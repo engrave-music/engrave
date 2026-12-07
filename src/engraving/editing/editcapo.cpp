@@ -22,6 +22,8 @@
 
 #include "editcapo.h"
 
+#include <loia/algo.h>
+
 #include "dom/chord.h"
 #include "dom/measure.h"
 #include "dom/note.h"
@@ -60,8 +62,8 @@ void EditCapo::apply_capo_transpose(int start_tick, int end_tick, UpdateCtx &ctx
                 ctx.string_data = chord->origin_part()->string_data(chord->tick(), staff_idx);
                 // Prefer not change strings for intervals and chords
                 ctx.possible_fret_conflict =
-                    chord->notes().size() > 1 || std::any_of(chord->notes().begin(), chord->notes().end(),
-                                                             [&](const Note *n) { return n->fret() < ctx.params.fret_position; });
+                    chord->notes().size() > 1 || loia::any_of(chord->notes().begin(), chord->notes().end(),
+                                                              [&](const Note *n) { return n->fret() < ctx.params.fret_position; });
 
                 for (auto note : chord->notes()) {
                     if (ctx.update_ignored_strings) {

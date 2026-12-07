@@ -21,8 +21,10 @@
  */
 #include "sharedpart.h"
 
+#include <loia/algo.h>
 #include <loia/fmt.h>
 #include <loia/hash_map.h>
+#include <loia/utility.h>
 
 #include "global/types/text_ops.h"
 #include "rendering/score/layoutdatastore.h"
@@ -63,14 +65,14 @@ void SharedPart::add_origin_part(Part *p, size_t position) {
 
     const auto &part_ids = score()->part_ids();
     if (position != muse::nidx) {
-        origin_parts_.insert(origin_parts_.begin() + std::min(position, origin_parts_.size()), p_id);
+        origin_parts_.insert(origin_parts_.begin() + loia::min(position, origin_parts_.size()), p_id);
     } else if (muse::contains(part_ids, p_id)) {
         loia::HashMap<PartId, size_t> order;
         for (size_t i = 0; i < part_ids.size(); ++i) {
             order[part_ids[i]] = i;
         }
 
-        auto it = std::lower_bound(origin_parts_.begin(), origin_parts_.end(), p_id, [&order](PartId part1, PartId part2) noexcept {
+        auto it = loia::lower_bound(origin_parts_.begin(), origin_parts_.end(), p_id, [&order](PartId part1, PartId part2) noexcept {
             const auto it1 = order.find(part1);
             const auto it2 = order.find(part2);
             const size_t o1 = it1 != order.end() ? it1->second : muse::nidx;
@@ -123,7 +125,7 @@ Part *SharedPart::origin_part_for_staff(staff_idx_t shared_staff_idx, const Frac
 
 const SharedTrackMap &SharedPart::track_map_at_tick(const Fraction &tick) const {
     static const SharedTrackMap empty;
-    const auto *state = rendered_state_at_tick(std::max(tick, Fraction(0, 1)));
+    const auto *state = rendered_state_at_tick(loia::max(tick, Fraction(0, 1)));
     return state ? state->shared_track_map : empty;
 }
 
@@ -138,13 +140,15 @@ const RenderedStaveSharingStates &SharedPart::rendered_states() const {
 
 const RenderedStaveSharingState *SharedPart::rendered_state_at_tick(const Fraction &tick) const {
     const auto &states = rendered_states();
-    const auto next = states.upper_bound(tick);
-    return next == states.begin() ? nullptr : &std::prev(next)->second;
+    auto next = states.upper_bound(tick);
+    if (next == states.begin()) return nullptr;
+    --next;
+    return &next->second;
 }
 
 void SharedPart::set_rendered_state(const Fraction &tick, RenderedStaveSharingState state) {
     auto &states = score()->renderer()->layout_data_store(*score()).score_output().stave_sharing_states[this];
-    states.insert_or_assign(tick, std::move(state));
+    states.insert_or_assign(tick, loia::move(state));
 }
 
 void SharedPart::remove_rendered_states(const Fraction &start_tick, const Fraction &end_tick) {
@@ -153,30 +157,34 @@ void SharedPart::remove_rendered_states(const Fraction &start_tick, const Fracti
 }
 
 const AuthoredStaveSharingState *SharedPart::exact_authored_state(const Fraction &tick) const {
-    const auto it = std::ranges::lower_bound(authored_states_, tick, std::less<>{}, &AuthoredStaveSharingStates::value_type::first);
+    const auto it = loia::lower_bound(authored_states_.begin(), authored_states_.end(), tick,
+                                      [](const auto &entry, const Fraction &t) noexcept { return entry.first < t; });
     return it != authored_states_.end() && it->first == tick ? &it->second : nullptr;
 }
 
 void SharedPart::set_authored_state(const Fraction &tick, AuthoredStaveSharingState state) {
-    const auto it = std::ranges::lower_bound(authored_states_, tick, std::less<>{}, &AuthoredStaveSharingStates::value_type::first);
+    const auto it = loia::lower_bound(authored_states_.begin(), authored_states_.end(), tick,
+                                      [](const auto &entry, const Fraction &t) noexcept { return entry.first < t; });
     if (it != authored_states_.end() && it->first == tick) {
-        it->second = std::move(state);
+        it->second = loia::move(state);
     } else {
         authored_states_.insert(it, {tick, loia::move(state)});
     }
 }
 
 void SharedPart::remove_authored_state(const Fraction &tick) {
-    const auto it = std::ranges::lower_bound(authored_states_, tick, std::less<>{}, &AuthoredStaveSharingStates::value_type::first);
+    const auto it = loia::lower_bound(authored_states_.begin(), authored_states_.end(), tick,
+                                      [](const auto &entry, const Fraction &t) noexcept { return entry.first < t; });
     if (it != authored_states_.end() && it->first == tick) authored_states_.erase(it);
 }
 
 void SharedPart::insert_time_shared(const Fraction &tick, const Fraction &len) {
-    const auto first = std::ranges::lower_bound(authored_states_, tick, std::less<>{}, &AuthoredStaveSharingStates::value_type::first);
+    const auto first = loia::lower_bound(authored_states_.begin(), authored_states_.end(), tick,
+                                         [](const auto &entry, const Fraction &t) noexcept { return entry.first < t; });
     auto shift_from = first;
     if (len.negative()) {
-        const auto last =
-            std::ranges::lower_bound(authored_states_, tick - len, std::less<>{}, &AuthoredStaveSharingStates::value_type::first);
+        const auto last = loia::lower_bound(authored_states_.begin(), authored_states_.end(), tick - len,
+                                            [](const auto &entry, const Fraction &t) noexcept { return entry.first < t; });
         shift_from = authored_states_.erase(first, last);
     }
     for (auto it = shift_from; it != authored_states_.end(); ++it) it->first += len;
@@ -215,8 +223,8 @@ loia::String SharedPart::part_name_impl() const {
 
     for (const Part *origin_part : origin_parts()) {
         int number = origin_part->instrument()->number();
-        first_number = std::min(first_number, number);
-        last_number = std::max(last_number, number);
+        first_number = loia::min(first_number, number);
+        last_number = loia::max(last_number, number);
     }
 
     if (first_number == last_number) {

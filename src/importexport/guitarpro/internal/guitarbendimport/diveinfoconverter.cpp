@@ -21,7 +21,8 @@
  */
 #include "diveinfoconverter.h"
 
-#include <cmath>
+#include <loia/math.h>
+#include <loia/utility.h>
 
 #include <engraving/dom/note.h>
 
@@ -33,9 +34,9 @@ static loia::Vec<SegmentData> classify_dive_segments(const PitchValues &pitch_va
 
     loia::Vec<SegmentData> segments;
     Dir prev_dir = Dir::NONE;
-    size_t seg_start_idx = 0;
+    loia::usize seg_start_idx = 0;
 
-    for (size_t i = 0; i + 1 < pitch_values.size(); ++i) {
+    for (loia::usize i = 0; i + 1 < pitch_values.size(); ++i) {
         const int dp = pitch_values[i + 1].pitch - pitch_values[i].pitch;
         if (dp == 0) {
             continue;
@@ -60,7 +61,7 @@ static loia::Vec<SegmentData> classify_dive_segments(const PitchValues &pitch_va
         seg.quarter_tones = qt;
         seg.start_factor = static_cast<double>(pitch_values[i].time) / PitchValue::max_time;
         seg.end_factor = static_cast<double>(pitch_values[i + 1].time) / PitchValue::max_time;
-        segments.push_back(std::move(seg));
+        segments.push_back(loia::move(seg));
 
         prev_dir = cur_dir;
     }
@@ -69,7 +70,7 @@ static loia::Vec<SegmentData> classify_dive_segments(const PitchValues &pitch_va
 }
 
 int gp_pitch_to_quarter_tones(int gp_pitch) {
-    return static_cast<int>(std::lround(static_cast<float>(gp_pitch) / ::mu::iex::guitarpro::gp_pitch_per_quartertone));
+    return static_cast<int>(loia::lround(static_cast<float>(gp_pitch) / ::mu::iex::guitarpro::gp_pitch_per_quartertone));
 }
 
 ImportedDiveInfo DiveInfoConverter::from_pitch_values(const PitchValues &pitch_values, bool is_continued_whammy) {
@@ -96,14 +97,14 @@ ImportedDiveInfo DiveInfoConverter::from_pitch_values(const PitchValues &pitch_v
         info.type = DiveType::PRE_DIVE;
         info.quarter_tones = -origin_quarter_tones;
         info.end_factor = 1.0;
-        info.grace_dive_segments = std::move(chain);
+        info.grace_dive_segments = loia::move(chain);
         return info;
     } else if (chain.empty()) {
         return info;
     }
 
     info.type = DiveType::DIVE;
-    info.grace_dive_segments = std::move(chain);
+    info.grace_dive_segments = loia::move(chain);
 
     if (info.grace_dive_segments.size() == 1) {
         SegmentData &only = info.grace_dive_segments.front();

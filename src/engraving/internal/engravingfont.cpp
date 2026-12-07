@@ -24,6 +24,8 @@
 #include <initializer_list>
 #include <stdexcept>
 
+#include <loia/algo.h>
+#include <loia/flat_set.h>
 #include <loia/hash_map.h>
 #include <loia/json.h>
 #include <loia/types.h>
@@ -37,7 +39,6 @@
 #include "engraving/dom/mscore.h"
 #include "engraving/style/styletypes.h"
 #include "engravingfontsprovider.h"
-#include "global/flatmap.h"
 #include "global/types/text_ops.h"
 #include "log.h"
 #include "smufl.h"
@@ -523,7 +524,7 @@ char32_t EngravingFont::sym_code(SymId id) const {
 }
 
 SymId EngravingFont::from_code(char32_t code) const {
-    auto it = std::find_if(symbols_.begin(), symbols_.end(), [code](const Sym &s) { return s.code == code; });
+    auto it = loia::find_if(symbols_.begin(), symbols_.end(), [code](const Sym &s) { return s.code == code; });
     return static_cast<SymId>(it == symbols_.end() ? 0 : it - symbols_.begin());
 }
 
@@ -620,10 +621,10 @@ void EngravingFont::construct_shape_with_cutouts(Shape &shape, SymId id) {
         cut_out_se = PointF(right, bottom);
     }
 
-    double left_inset = std::max(cut_out_nw.x(), cut_out_sw.x());
-    double right_inset = std::min(cut_out_ne.x(), cut_out_se.x());
-    double top_inset = std::max(cut_out_nw.y(), cut_out_ne.y());
-    double bottom_inset = std::min(cut_out_sw.y(), cut_out_se.y());
+    double left_inset = loia::max(cut_out_nw.x(), cut_out_sw.x());
+    double right_inset = loia::min(cut_out_ne.x(), cut_out_se.x());
+    double top_inset = loia::max(cut_out_nw.y(), cut_out_ne.y());
+    double bottom_inset = loia::min(cut_out_sw.y(), cut_out_se.y());
 
     loia::Vec<RectF> rects;
     rects.reserve(6); //at most
@@ -681,7 +682,7 @@ PointF EngravingFont::smufl_anchor(SymId sym_id, SmuflAnchorId anchor_id, double
         return engraving_fonts()->fallback_font()->smufl_anchor(sym_id, anchor_id, mag);
     }
 
-    const muse::FlatMap<SmuflAnchorId, PointF> &smufl_anchors = sym(sym_id).smufl_anchors;
+    const loia::FlatMap<SmuflAnchorId, PointF> &smufl_anchors = sym(sym_id).smufl_anchors;
 
     auto it = smufl_anchors.find(anchor_id);
     if (it == smufl_anchors.cend()) {

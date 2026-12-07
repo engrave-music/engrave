@@ -22,11 +22,10 @@
 
 #pragma once
 
-#include <cstddef>
-
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/limits.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -56,7 +55,7 @@ public:
     using Interval = FlatInterval<Value, Scalar>;
     using IntervalList = loia::Vec<Interval>;
 
-    static constexpr size_t kBlockSize = 16;
+    static constexpr loia::usize kBlockSize = 16;
 
     FlatIntervalIndex() = default;
 
@@ -84,21 +83,21 @@ public:
         const auto less_iv = [](const Interval &a, const Interval &b) noexcept {
             return a.start < b.start || (a.start == b.start && a.stop < b.stop);
         };
-        const size_t n = items_.size();
-        constexpr size_t kRun = 16;
-        for (size_t offset = 0; offset < n; offset += kRun) {
+        const loia::usize n = items_.size();
+        constexpr loia::usize kRun = 16;
+        for (loia::usize offset = 0; offset < n; offset += kRun) {
             loia::insertion_sort(items_.begin() + offset, items_.begin() + loia::min(offset + kRun, n), less_iv);
         }
         if (n > kRun) {
             IntervalList scratch;
             scratch.reserve(n);
-            for (size_t width = kRun; width < n; width *= 2) {
+            for (loia::usize width = kRun; width < n; width *= 2) {
                 scratch.clear();
-                for (size_t left = 0; left < n; left += 2 * width) {
-                    const size_t mid = loia::min(left + width, n);
-                    const size_t right = loia::min(left + 2 * width, n);
-                    size_t i = left;
-                    size_t j = mid;
+                for (loia::usize left = 0; left < n; left += 2 * width) {
+                    const loia::usize mid = loia::min(left + width, n);
+                    const loia::usize right = loia::min(left + 2 * width, n);
+                    loia::usize i = left;
+                    loia::usize j = mid;
                     while (i < mid && j < right) {
                         if (less_iv(items_[j], items_[i])) {
                             scratch.push_back(loia::move(items_[j++]));
@@ -117,22 +116,22 @@ public:
             return;
         }
 
-        const size_t num_blocks = (n + kBlockSize - 1) / kBlockSize;
+        const loia::usize num_blocks = (n + kBlockSize - 1) / kBlockSize;
         cap_ = next_pow2(num_blocks);
         tree_.clear();
         tree_.resize(2 * cap_, loia::lowest_value<Scalar>());
 
-        for (size_t b = 0; b < num_blocks; ++b) {
-            const size_t begin = b * kBlockSize;
-            const size_t end = loia::min(begin + kBlockSize, n);
+        for (loia::usize b = 0; b < num_blocks; ++b) {
+            const loia::usize begin = b * kBlockSize;
+            const loia::usize end = loia::min(begin + kBlockSize, n);
             Scalar block_max = items_[begin].stop;
-            for (size_t i = begin + 1; i < end; ++i) {
+            for (loia::usize i = begin + 1; i < end; ++i) {
                 block_max = loia::max(block_max, items_[i].stop);
             }
             tree_[cap_ + b] = block_max;
         }
 
-        for (size_t idx = cap_ - 1; idx >= 1; --idx) {
+        for (loia::usize idx = cap_ - 1; idx >= 1; --idx) {
             tree_[idx] = loia::max(tree_[idx << 1], tree_[(idx << 1) | 1]);
         }
     }
@@ -146,7 +145,7 @@ public:
 
     bool empty() const noexcept { return items_.empty(); }
 
-    size_t size() const noexcept { return items_.size(); }
+    loia::usize size() const noexcept { return items_.size(); }
 
     const IntervalList &intervals() const noexcept { return items_; }
 
@@ -158,13 +157,13 @@ public:
 
         const auto upper =
             loia::upper_bound(items_.begin(), items_.end(), stop, [](Scalar s, const Interval &iv) noexcept { return s < iv.start; });
-        const size_t end_idx = static_cast<size_t>(upper - items_.begin());
+        const loia::usize end_idx = static_cast<loia::usize>(upper - items_.begin());
         if (end_idx == 0) {
             return;
         }
 
         if (tree_.empty() || end_idx <= kBlockSize) {
-            for (size_t i = 0; i < end_idx; ++i) {
+            for (loia::usize i = 0; i < end_idx; ++i) {
                 if (items_[i].stop >= start) {
                     out.push_back(items_[i]);
                 }
@@ -177,20 +176,20 @@ public:
         }
 
         struct Frame {
-            size_t node;
-            size_t begin;
-            size_t span;
+            loia::usize node;
+            loia::usize begin;
+            loia::usize span;
         };
 
         loia::Array<Frame, 64> stack{};
-        size_t sp = 0;
+        loia::usize sp = 0;
         stack[sp++] = {1, 0, cap_ * kBlockSize};
 
         while (sp > 0) {
             const Frame f = stack[--sp];
             if (f.node >= cap_) {
-                const size_t limit = loia::min(f.begin + kBlockSize, end_idx);
-                for (size_t i = f.begin; i < limit; ++i) {
+                const loia::usize limit = loia::min(f.begin + kBlockSize, end_idx);
+                for (loia::usize i = f.begin; i < limit; ++i) {
                     if (items_[i].stop >= start) {
                         out.push_back(items_[i]);
                     }
@@ -198,10 +197,10 @@ public:
                 continue;
             }
 
-            const size_t half = f.span >> 1;
-            const size_t right_begin = f.begin + half;
-            const size_t left_node = f.node << 1;
-            const size_t right_node = left_node | 1;
+            const loia::usize half = f.span >> 1;
+            const loia::usize right_begin = f.begin + half;
+            const loia::usize left_node = f.node << 1;
+            const loia::usize right_node = left_node | 1;
 
             // Push right before left so left is popped first, preserving sorted order.
             if (right_begin < end_idx && tree_[right_node] >= start) {
@@ -248,15 +247,15 @@ public:
     }
 
 private:
-    static constexpr size_t next_pow2(size_t n) noexcept {
+    static constexpr loia::usize next_pow2(loia::usize n) noexcept {
         if (n <= 1) return 1;
         const int bits = static_cast<int>(sizeof(unsigned long long) * 8) - __builtin_clzll(static_cast<unsigned long long>(n - 1));
-        return size_t{1} << bits;
+        return loia::usize{1} << bits;
     }
 
     IntervalList items_;
     loia::Vec<Scalar> tree_;
-    size_t cap_ = 0;
+    loia::usize cap_ = 0;
     loia::u64 max_trim_ = 0;
 };
 

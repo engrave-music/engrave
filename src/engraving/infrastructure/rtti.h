@@ -22,7 +22,6 @@
 #pragma once
 
 #include <cassert>
-#include <typeinfo>
 
 #include <loia/traits.h>
 #include <loia/utility.h>
@@ -31,6 +30,16 @@
 
 namespace mu::engraving {
 void report_bad_cast(const char *from, const char *to, const char *file, int line);
+
+template <typename T>
+constexpr const char *type_name() noexcept {
+#if defined(_MSC_VER) && !defined(__clang__)
+    return __FUNCSIG__;
+#else
+    return __PRETTY_FUNCTION__;
+#endif
+}
+
 #define DECLARE_CLASSOF(Type)                                                     \
 public:                                                                           \
     constexpr ElementType declared_item_type() const noexcept { return Type; }    \
@@ -208,7 +217,7 @@ To item_cast(From from, CastMode mode = CastMode::CHECK) noexcept {
         }
         if (mode == CastMode::CHECK) {
             if (!(casted || !from)) {
-                report_bad_cast(typeid(From).name(), typeid(To).name(), __FILE__, __LINE__);
+                report_bad_cast(type_name<From>(), type_name<To>(), __FILE__, __LINE__);
             }
             assert(casted || !from);
         }

@@ -33,12 +33,12 @@ struct MStyle;
 
 template <typename T>
 struct PaddingVector : loia::Array<T, ::mu::engraving::tot_element_types> {
-    T &operator[](size_t i) { return loia::Array<T, ::mu::engraving::tot_element_types>::operator[](i); }
+    T &operator[](loia::usize i) { return loia::Array<T, ::mu::engraving::tot_element_types>::operator[](i); }
 
-    T &operator[](ElementType et) { return loia::Array<T, ::mu::engraving::tot_element_types>::operator[](static_cast<size_t>(et)); }
+    T &operator[](ElementType et) { return loia::Array<T, ::mu::engraving::tot_element_types>::operator[](static_cast<loia::usize>(et)); }
 
     const T &at(ElementType et) const {
-        const auto idx = static_cast<size_t>(et);
+        const auto idx = static_cast<loia::usize>(et);
         if (idx >= this->size()) {
             throw std::out_of_range("PaddingVector::at");
         }

@@ -22,11 +22,11 @@
 #pragma once
 
 #include <loia/btree.h>
+#include <loia/flat_set.h>
 #include <loia/string.h>
 #include <loia/vec.h>
 
 #include "../shared/musicxmltypes.h"
-#include "global/flatmap.h"
 #include "musicxmlvoicedesc.h"
 
 namespace mu::iex::musicxml {
@@ -46,9 +46,9 @@ struct MusicXmlPart {
 
     loia::String to_string() const;
     VoiceList voicelist; // the voice map information TODO: make private
-    engraving::Fraction measure_duration(size_t i) const;
+    engraving::Fraction measure_duration(loia::usize i) const;
 
-    size_t n_measures() const { return measure_durations_.size(); }
+    loia::usize n_measures() const { return measure_durations_.size(); }
 
     MusicXmlInstrList instr_list;   // TODO: make private
     MusicXmlIntervalList intervals; ///< Transpositions
@@ -73,7 +73,7 @@ struct MusicXmlPart {
 
     bool get_print_abbr() const { return print_abbr_; }
 
-    muse::FlatMap<int, int> staff_number_to_index() const { return staff_number_to_index_; }
+    loia::FlatMap<int, int> staff_number_to_index() const { return staff_number_to_index_; }
 
     int staff_number_to_index(const int staff_number) const;
 
@@ -105,7 +105,7 @@ private:
     LyricNumberHandler lyric_number_handler_;
     int max_staff_ = -1; // maximum staff value found (0 based), -1 = none
     bool has_lyrics_ = false;
-    muse::FlatMap<int, int> staff_number_to_index_; // Mapping from staff number to index in staff list.
+    loia::FlatMap<int, int> staff_number_to_index_; // Mapping from staff number to index in staff list.
     // Only for when staves are discarded in MusicXmlParserPass1::attributes.
 };
 } // namespace mu::iex::musicxml

@@ -1,9 +1,7 @@
 #pragma once
 
-#include <compare>
-#include <cstdint>
-
 #include <loia/hash.h>
+#include <loia/types.h>
 
 #include "../dom/domid.h"
 
@@ -14,7 +12,7 @@ enum struct SourceCollection { SEGMENTS, MEASURES, STAVES };
 
 // Runtime identity only. EIDs, not these handles, are stored in score files.
 struct SourceHandle {
-    uint64_t document = 0;
+    loia::u64 document = 0;
     DomId id{};
 
     constexpr bool is_valid() const noexcept { return document != 0 && !id.is_null() && id.generation() != 0; }
@@ -24,7 +22,17 @@ struct SourceHandle {
     explicit constexpr operator bool() const noexcept { return is_valid(); }
 
     friend constexpr bool operator==(const SourceHandle &, const SourceHandle &) noexcept = default;
-    friend constexpr auto operator<=>(const SourceHandle &, const SourceHandle &) noexcept = default;
+    friend constexpr bool operator!=(const SourceHandle &, const SourceHandle &) noexcept = default;
+
+    friend constexpr bool operator<(const SourceHandle &a, const SourceHandle &b) noexcept {
+        return a.document != b.document ? a.document < b.document : a.id < b.id;
+    }
+
+    friend constexpr bool operator<=(const SourceHandle &a, const SourceHandle &b) noexcept { return !(b < a); }
+
+    friend constexpr bool operator>(const SourceHandle &a, const SourceHandle &b) noexcept { return b < a; }
+
+    friend constexpr bool operator>=(const SourceHandle &a, const SourceHandle &b) noexcept { return !(a < b); }
 };
 
 static_assert(sizeof(SourceHandle) == 16 && alignof(SourceHandle) == 8);

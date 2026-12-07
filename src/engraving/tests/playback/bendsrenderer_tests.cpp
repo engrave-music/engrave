@@ -20,13 +20,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include <algorithm>
 #include <initializer_list>
-#include <utility>
 
 #include <gtest/gtest.h>
+#include <loia/algo.h>
 #include <loia/arc.h>
 #include <loia/optional.h>
+#include <loia/utility.h>
 
 #include "engraving/dom/guitarbend.h"
 #include "engraving/dom/measure.h"
@@ -47,7 +47,7 @@ static constexpr track_idx_t dives_track = staff2track(2);
 
 struct EngravingBendsRendererTests : ::testing::Test {
 protected:
-    using CurvePoints = std::initializer_list<std::pair<duration_percentage_t, pitch_level_t>>;
+    using CurvePoints = std::initializer_list<loia::Pair<duration_percentage_t, pitch_level_t>>;
 
     struct BendExpect {
         loia::Optional<pitch_level_t> pitch = loia::nullopt;
@@ -87,7 +87,7 @@ protected:
                                                  PitchPattern(ArticulationMap::expected_size, ten_percent, 0),
                                                  ExpressionPattern(ArticulationMap::expected_size, ten_percent, 0));
         ArticulationPattern pattern;
-        pattern.emplace(0, std::move(blank_segment));
+        pattern.emplace(0, loia::move(blank_segment));
         return pattern;
     }
 
@@ -129,14 +129,15 @@ protected:
 
         const auto articulations = events.note_articulations(event);
         if (exp.multibend_duration) {
-            auto it = std::ranges::find(articulations, ArticulationType::MULTIBEND, &ArticulationRecord::type);
+            auto it = loia::find_if(articulations.begin(), articulations.end(),
+                                    [](const ArticulationRecord &rec) noexcept { return rec.type == ArticulationType::MULTIBEND; });
             ASSERT_NE(it, articulations.end());
             EXPECT_EQ(it->timestamp,
                       exp.multibend_at_note_tick ? timestamp_from_ticks(s_score, note->tick().ticks()) : event.actual_timestamp);
             EXPECT_EQ(it->overall_duration, *exp.multibend_duration);
         }
         if (exp.require_distortion) EXPECT_TRUE(contains_articulation(articulations, ArticulationType::DISTORTION));
-        if (out_events) *out_events = std::move(events);
+        if (out_events) *out_events = loia::move(events);
     }
 
     static void expect_single_note_bend(int tick, track_idx_t track, CurvePoints curve, const BendExpect &exp) {
@@ -271,7 +272,9 @@ TEST_F(EngravingBendsRendererTests, BendOnTiedNotes) {
     profile->set_pattern(ArticulationType::MULTIBEND, pattern);
     ArticulationPatternSegment distortion;
     distortion.arrangement_pattern.duration_factor_value = hundred_percent;
-    profile->set_pattern(ArticulationType::DISTORTION, ArticulationPattern{{0, distortion}});
+    ArticulationPattern distortion_pattern;
+    distortion_pattern.emplace(0, loia::move(distortion));
+    profile->set_pattern(ArticulationType::DISTORTION, loia::move(distortion_pattern));
     RenderingContext ctx = build_rendering_ctx(chord, 0, profile, s_playback_ctx);
 
     TrackEvents events;

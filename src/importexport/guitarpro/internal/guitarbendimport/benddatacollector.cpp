@@ -21,6 +21,9 @@
  */
 #include "benddatacollector.h"
 
+#include <loia/algo.h>
+#include <loia/utility.h>
+
 #include "../utils.h"
 #include "bendinfoconverter.h"
 #include "log.h"
@@ -108,7 +111,7 @@ void fill_slight_bend_data(BendDataContext &bend_data_ctx, const ImportedBendInf
     slight_segment_data.start_factor = (double) distance_to_bend_start / current_segment_length;
     slight_segment_data.end_factor = (double) (distance_to_bend_start + bend_length) / current_segment_length;
 
-    slight_bend_chord_data[note_index_in_chord] = std::move(slight_segment_data);
+    slight_bend_chord_data[note_index_in_chord] = loia::move(slight_segment_data);
 }
 
 static void fill_prebend_data(BendDataContext &bend_data_ctx, const ImportedBendInfo &imported_info, int note_index_in_chord) {
@@ -119,7 +122,7 @@ static void fill_prebend_data(BendDataContext &bend_data_ctx, const ImportedBend
     SegmentData prebend_note_data;
     prebend_note_data.quarter_tones = imported_info.pitch_offset_from_start / ::mu::iex::guitarpro::gp_pitch_per_quartertone;
 
-    prebend_chord_data[note_index_in_chord] = std::move(prebend_note_data);
+    prebend_chord_data[note_index_in_chord] = loia::move(prebend_note_data);
 }
 
 static void fill_normal_bend_data(BendDataContext &bend_data_ctx, const ImportedBendInfo &imported_info) {
@@ -148,7 +151,7 @@ static void fill_normal_bend_data(BendDataContext &bend_data_ctx, const Imported
         size_t note_idx = muse::index_of(note->chord()->notes(), note);
 
         if (imported_info.connection_type == ConnectionToNextNoteType::MAIN_NOTE_CONNECTS) {
-            bend_data_ctx.tied_notes_bends_data[track][tick][note_idx] = std::move(data);
+            bend_data_ctx.tied_notes_bends_data[track][tick][note_idx] = loia::move(data);
         } else if (imported_info.connection_type == ConnectionToNextNoteType::LAST_GRACE_CONNECTS &&
                    i == imported_info.segments.size() - 1) {
             LastGraceNoteData last_note_data;
@@ -156,7 +159,7 @@ static void fill_normal_bend_data(BendDataContext &bend_data_ctx, const Imported
             last_note_data.end_factor = data.end_factor;
             bend_data_ctx.grace_after_bend_data[track][tick][note_idx].last_note_data = last_note_data;
         } else {
-            bend_data_ctx.grace_after_bend_data[track][tick][note_idx].data.push_back(std::move(data));
+            bend_data_ctx.grace_after_bend_data[track][tick][note_idx].data.push_back(loia::move(data));
         }
     }
 }
@@ -171,7 +174,7 @@ void BendDataCollector::regroup_bend_data_by_tied_chords() {
                 info_for_first_chord.chord = main_chord;
 
                 for (auto &[note, info] : tick_info) {
-                    info_for_first_chord.data_by_note[note] = std::move(info);
+                    info_for_first_chord.data_by_note[note] = loia::move(info);
                 }
             }
 
@@ -194,8 +197,8 @@ void BendDataCollector::regroup_bend_data_by_tied_chords() {
                             note_info.type = BendType::HOLD;
                             // rewriting first note's info about should it connect to next or not
                             auto &first_chord_data = regrouped_data_by_tied_chords_[track][main_tick].begin()->second;
-                            size_t note_index = std::min(muse::index_of(current_note->chord()->notes(), current_note),
-                                                         first_chord_data.chord->notes().size() - 1);
+                            size_t note_index = loia::min(muse::index_of(current_note->chord()->notes(), current_note),
+                                                          first_chord_data.chord->notes().size() - 1);
                             first_chord_data.data_by_note[first_chord_data.chord->notes()[note_index]].connection_type =
                                 ConnectionToNextNoteType::MAIN_NOTE_CONNECTS;
                         } else {
@@ -209,7 +212,7 @@ void BendDataCollector::regroup_bend_data_by_tied_chords() {
                     info_for_current_chord.chord = current_chord;
                     auto source = tick_info.find(current_note);
                     info_for_current_chord.data_by_note[current_note] =
-                        source == tick_info.end() ? ImportedBendInfo{} : std::move(source->second);
+                        source == tick_info.end() ? ImportedBendInfo{} : loia::move(source->second);
 
                     tie_for = current_note->tie_for();
                 }
@@ -238,7 +241,7 @@ void BendDataCollector::fill_bend_data_context(BendDataContext &bend_data_ctx) {
                         // last grace note should connect to next tied note instead of original note of chord
                         auto &last_chord_data = chunk.rbegin()->second;
                         size_t note_index =
-                            std::min(muse::index_of(main_note->chord()->notes(), main_note), last_chord_data.chord->notes().size() - 1);
+                            loia::min(muse::index_of(main_note->chord()->notes(), main_note), last_chord_data.chord->notes().size() - 1);
                         last_chord_data.data_by_note[last_chord_data.chord->notes()[note_index]].connection_type =
                             (data_for_first_note.segments.size() > 1 ? ConnectionToNextNoteType::LAST_GRACE_CONNECTS :
                                                                        ConnectionToNextNoteType::MAIN_NOTE_CONNECTS);
@@ -275,7 +278,7 @@ void BendDataCollector::move_segments_to_tied_notes(tied_chords_bend_data_chunk_
 
     for (size_t i = 1; new_segments_size > 1; i++, new_segments_size--) {
         const bool chord_exists = i < data_chunk.size();
-        data_chunk_it = std::next(data_chunk_it);
+        ++data_chunk_it;
         auto &next_chord_data = data_chunk_it->second;
 
         if (!chord_exists || note_idx >= next_chord_data.chord->notes().size()) {
@@ -287,7 +290,7 @@ void BendDataCollector::move_segments_to_tied_notes(tied_chords_bend_data_chunk_
         const Note *next_note = next_chord_data.chord->notes()[note_idx];
         auto &data_for_next_note = next_chord_data.data_by_note[next_note];
         data_for_next_note.note = next_note;
-        data_for_next_note.segments.push_back(std::move(data_for_first_note.segments[i]));
+        data_for_next_note.segments.push_back(loia::move(data_for_first_note.segments[i]));
         data_for_next_note.connection_type = ConnectionToNextNoteType::MAIN_NOTE_CONNECTS;
     }
 

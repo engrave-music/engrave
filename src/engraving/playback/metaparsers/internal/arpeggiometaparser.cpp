@@ -22,6 +22,8 @@
 
 #include "arpeggiometaparser.h"
 
+#include <loia/utility.h>
+
 #include "dom/arpeggio.h"
 
 using namespace mu::engraving;
@@ -62,5 +64,5 @@ void ArpeggioMetaParser::do_parse(const EngravingItem *item, const RenderingCont
     articulation_meta.timestamp = ctx.nominal_timestamp;
     articulation_meta.overall_duration = ctx.nominal_duration * arpeggio->stretch();
 
-    append_articulation_data(std::move(articulation_meta), result);
+    append_articulation_data(loia::move(articulation_meta), result);
 }

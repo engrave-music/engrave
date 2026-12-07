@@ -22,7 +22,7 @@
 
 #include "location.h"
 
-#include <climits>
+#include <loia/limits.h>
 
 #include "chord.h"
 #include "engravingitem.h"
@@ -43,7 +43,7 @@ static constexpr Location abs_defaults = Location::absolute();
 
 int Location::track() const {
     if ((staff_ == ::mu::engraving::abs_defaults.staff_) || (voice_ == ::mu::engraving::abs_defaults.voice_)) {
-        return INT_MIN;
+        return loia::min_value<int>();
     }
     return static_cast<int>(::mu::engraving::voices) * staff_ + voice_;
 }

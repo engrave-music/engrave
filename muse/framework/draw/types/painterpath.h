@@ -23,10 +23,9 @@
 #ifndef MUSE_DRAW_PAINTERPATH_H
 #define MUSE_DRAW_PAINTERPATH_H
 
-#include <cmath>
-#include <cstddef>
-
+#include <loia/math.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "bezier.h"
@@ -87,8 +86,8 @@ struct PainterPath {
     RectF bounding_rect() const;
 
     bool is_empty() const;
-    size_t element_count() const;
-    PainterPath::Element element_at(size_t i) const;
+    loia::usize element_count() const;
+    PainterPath::Element element_at(loia::usize i) const;
     void add_rect(const RectF &r);
 
     inline void add_rect(double x, double y, double w, double h) { add_rect(RectF(x, y, w, h)); }
@@ -134,7 +133,7 @@ private:
         return first.x == last.x && first.y == last.y;
     }
 
-    static inline bool is_valid_coord(double c) { return std::isfinite(c) && std::fabs(c) < 1e128; }
+    static inline bool is_valid_coord(double c) { return loia::is_finite(c) && loia::fabs(c) < 1e128; }
 
     static bool has_valid_coords(const PointF &p);
     static bool has_valid_coords(const RectF &r);
@@ -161,7 +160,7 @@ inline void dump(const PainterPath &p, loia::String &out) {
     out += "\nelements: ";
     muse::detail::append_dump_number(out, p.element_count());
     out += "\n";
-    for (size_t i = 0; i < p.element_count(); ++i) {
+    for (loia::usize i = 0; i < p.element_count(); ++i) {
         PainterPath::Element e = p.element_at(i);
         out += " type: ";
         muse::detail::append_dump_number(out, int(e.type));

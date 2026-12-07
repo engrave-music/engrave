@@ -20,13 +20,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_SYNTHESIZERSTATE_H
-#define MU_ENGRAVING_SYNTHESIZERSTATE_H
+#pragma once
 
-#include <initializer_list>
-
-#include <loia/span.h>
 #include <loia/string.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "global/types/text_ops.h"
@@ -76,8 +73,6 @@ private:
 struct SynthesizerState : loia::Vec<SynthesizerGroup> {
 
 public:
-    SynthesizerState(std::initializer_list<SynthesizerGroup> l) { append_range(loia::Span<const SynthesizerGroup>(l.begin(), l.size())); }
-
     SynthesizerState() : loia::Vec<SynthesizerGroup>() {}
 
     void write(XmlWriter &, bool force = false) const;
@@ -96,4 +91,3 @@ private:
     bool is_default_ = true;
 };
 } // namespace mu::engraving
-#endif

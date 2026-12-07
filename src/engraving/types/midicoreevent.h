@@ -22,18 +22,18 @@
 
 #pragma once
 
-#include <cstdint>
+#include <loia/types.h>
 
 namespace mu::engraving {
 struct PitchWheelSpecs {
     //! @note amplitude of the pitch wheel in semitones
-    uint16_t m_amplitude{12};
+    loia::u16 m_amplitude{12};
 
     //! @note absolute limit of the  wheel pitch value (thus,  pitch shift can be set using values from {-mLimit, mLimit} interval
-    uint16_t m_limit{8192};
+    loia::u16 m_limit{8192};
 
     //! @note step of pith wheel in ticks
-    uint16_t m_step{10};
+    loia::u16 m_step{10};
 };
 
 //---------------------------------------------------------
@@ -155,64 +155,64 @@ enum CntrType {
 
 struct MidiCoreEvent {
 protected:
-    uint8_t type_value = 0;
-    uint8_t channel_value = 0;
-    uint8_t a_value = 0;
-    uint8_t b_value = 0;
+    loia::u8 type_value = 0;
+    loia::u8 channel_value = 0;
+    loia::u8 a_value = 0;
+    loia::u8 b_value = 0;
 
 public:
     MidiCoreEvent() {}
 
-    MidiCoreEvent(uint8_t t, uint8_t c, uint8_t a, uint8_t b) : type_value(t), channel_value(c), a_value(a), b_value(b) {}
+    MidiCoreEvent(loia::u8 t, loia::u8 c, loia::u8 a, loia::u8 b) : type_value(t), channel_value(c), a_value(a), b_value(b) {}
 
-    void set(uint8_t t, uint8_t c, uint8_t a, uint8_t b) {
+    void set(loia::u8 t, loia::u8 c, loia::u8 a, loia::u8 b) {
         type_value = t;
         channel_value = c;
         a_value = a;
         b_value = b;
     }
 
-    uint8_t type() const { return type_value; }
+    loia::u8 type() const { return type_value; }
 
-    void set_type(uint8_t t) { type_value = t; }
+    void set_type(loia::u8 t) { type_value = t; }
 
-    uint8_t channel() const { return channel_value; }
+    loia::u8 channel() const { return channel_value; }
 
-    void set_channel(uint8_t c) { channel_value = c; }
+    void set_channel(loia::u8 c) { channel_value = c; }
 
-    uint8_t data_a() const { return a_value; }
+    loia::u8 data_a() const { return a_value; }
 
-    uint8_t pitch() const { return a_value; }
+    loia::u8 pitch() const { return a_value; }
 
-    uint8_t controller() const { return a_value; }
+    loia::u8 controller() const { return a_value; }
 
-    void set_data_a(int v) { a_value = static_cast<uint8_t>(v); }
+    void set_data_a(int v) { a_value = static_cast<loia::u8>(v); }
 
-    void set_pitch(int v) { a_value = static_cast<uint8_t>(v); }
+    void set_pitch(int v) { a_value = static_cast<loia::u8>(v); }
 
-    void set_controller(int v) { a_value = static_cast<uint8_t>(v); }
+    void set_controller(int v) { a_value = static_cast<loia::u8>(v); }
 
-    uint8_t data_b() const { return b_value; }
+    loia::u8 data_b() const { return b_value; }
 
-    uint8_t velo() const { return b_value; }
+    loia::u8 velo() const { return b_value; }
 
-    uint8_t value() const { return b_value; }
+    loia::u8 value() const { return b_value; }
 
-    void set_data_b(int v) { b_value = static_cast<uint8_t>(v); }
+    void set_data_b(int v) { b_value = static_cast<loia::u8>(v); }
 
-    void set_velo(int v) { b_value = static_cast<uint8_t>(v); }
+    void set_velo(int v) { b_value = static_cast<loia::u8>(v); }
 
-    void set_value(int v) { b_value = static_cast<uint8_t>(v); }
+    void set_value(int v) { b_value = static_cast<loia::u8>(v); }
 
     void set_data(int a, int b) {
-        a_value = static_cast<uint8_t>(a);
-        b_value = static_cast<uint8_t>(b);
+        a_value = static_cast<loia::u8>(a);
+        b_value = static_cast<loia::u8>(b);
     }
 
     void set_data(int t, int a, int b) {
-        type_value = static_cast<uint8_t>(t);
-        a_value = static_cast<uint8_t>(a);
-        b_value = static_cast<uint8_t>(b);
+        type_value = static_cast<loia::u8>(t);
+        a_value = static_cast<loia::u8>(a);
+        b_value = static_cast<loia::u8>(b);
     }
 
     bool is_channel_event() const {
@@ -236,10 +236,10 @@ public:
         return e.type_value == type_value && e.channel_value == channel_value && e.a_value == a_value && e.b_value == b_value;
     }
 
-    uint32_t to_package() const {
+    loia::u32 to_package() const {
         union {
             unsigned char data_as_bytes[4];
-            uint32_t data_as_uint32 = 0;
+            loia::u32 data_as_uint32 = 0;
         } u;
 
         switch (type()) {

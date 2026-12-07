@@ -22,7 +22,9 @@
 
 #include "gradualtempochange.h"
 
+#include <loia/algo.h>
 #include <loia/hash_map.h>
+#include <loia/utility.h>
 
 #include "engraving/style/styletypes.h"
 #include "log.h"
@@ -256,7 +258,7 @@ PointF GradualTempoChange::line_pos_impl(Grip grip, System **system) const {
 
     *system = segment->measure()->system();
 
-    x = start ? std::max(x, default_pos.x()) : x;
+    x = start ? loia::max(x, default_pos.x()) : x;
 
     return PointF(x, 0.0);
 }

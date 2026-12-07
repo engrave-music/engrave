@@ -3,15 +3,15 @@
 // Witnesses for the normalized articulation precedence (playback refactor step 1). Every case first
 // asserts that its input really contains the conflicting articulations, then checks the selected outcome.
 
-#include <algorithm>
 #include <initializer_list>
 #include <memory>
-#include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
+#include <loia/algo.h>
 #include <loia/arc.h>
 #include <loia/optional.h>
+#include <loia/utility.h>
 
 #include "audio/engine/internal/synthesizers/fluidsynth/fluidsequencer.h"
 #include "audio/engine/internal/synthesizers/fluidsynth/soundmapping.h"
@@ -47,7 +47,7 @@ constexpr duration_t quarter_note_duration = 500000; // 4/4 at 120 BPM
 ArticulationPattern pattern_with(PitchPattern pitch, ExpressionPattern expression) {
     ArticulationPattern pattern;
     pattern.emplace(
-        0, ArticulationPatternSegment(tests::create_arrangement_pattern(hundred_percent, 0), std::move(pitch), std::move(expression)));
+        0, ArticulationPatternSegment(tests::create_arrangement_pattern(hundred_percent, 0), loia::move(pitch), loia::move(expression)));
     return pattern;
 }
 
@@ -353,7 +353,7 @@ TEST(EngravingArticulationPrecedenceTests, GraceBeforeAndAfterInMultibend) {
 
     ASSERT_EQ(events.notes.size(), 1u);
     PitchCurve expected_pitch_curve;
-    for (const auto &[at, val] : std::initializer_list<std::pair<duration_percentage_t, pitch_level_t>>{
+    for (const auto &[at, val] : std::initializer_list<loia::Pair<duration_percentage_t, pitch_level_t>>{
              {0, 0}, {1600, 100}, {3300, 0}, {5000, 100}, {5800, 200}, {8700, 100}, {9500, 200}, {9700, 100}}) {
         expected_pitch_curve.emplace(at, val);
     }
@@ -401,10 +401,10 @@ TEST(EngravingArticulationPrecedenceTests, ProgramChoice) {
         ASSERT_TRUE(mapping.contains(c.timbre));
         ASSERT_NE(mapping.at(c.technique), mapping.at(c.timbre));
 
-        std::vector<std::pair<midi::channel_t, midi::Program>> added;
+        std::vector<loia::Pair<midi::channel_t, midi::Program>> added;
         ChannelMap channels;
         channels.on_channel_added = [&added](const midi::channel_t channel, const midi::Program &program) {
-            added.emplace_back(channel, program);
+            added.push_back({channel, program});
         };
         channels.init(c.setup, loia::nullopt, 16);
         ASSERT_EQ(channels.channel_count(), 1u);
@@ -416,11 +416,11 @@ TEST(EngravingArticulationPrecedenceTests, ProgramChoice) {
 
         EXPECT_EQ(resolve(channels, both), 1);
         ASSERT_EQ(added.size(), 2u);
-        EXPECT_EQ(added[1], std::make_pair(midi::channel_t(1), mapping.at(c.technique)));
+        EXPECT_EQ(added[1], (loia::Pair<midi::channel_t, midi::Program>{midi::channel_t(1), mapping.at(c.technique)}));
 
         EXPECT_EQ(resolve(channels, make_typed_track({c.timbre})), 2);
         ASSERT_EQ(added.size(), 3u);
-        EXPECT_EQ(added[2], std::make_pair(midi::channel_t(2), mapping.at(c.timbre)));
+        EXPECT_EQ(added[2], (loia::Pair<midi::channel_t, midi::Program>{midi::channel_t(2), mapping.at(c.timbre)}));
         EXPECT_EQ(resolve(channels, make_typed_track({c.technique, c.timbre})), 1);
         EXPECT_EQ(channels.channel_count(), 3u);
 
@@ -721,7 +721,7 @@ TEST(EngravingArticulationPrecedenceTests, MultibendInheritedGraceMarker) {
             // G4 is delayed by its own acciaccatura (31.25 ms), arriving at 531,250 us (53%) of the 1 s bend.
             EXPECT_EQ(bend->actual_timestamp + bend->actual_duration, 1000000);
             const auto curve = result.pitch_curve(*bend);
-            const auto point = std::ranges::find(curve, 5300, &CurvePoint::at);
+            const auto point = loia::find_if(curve.begin(), curve.end(), [](const CurvePoint &p) noexcept { return p.at == 5300; });
             ASSERT_NE(point, curve.end());
             EXPECT_EQ(point->value, 150);
         }

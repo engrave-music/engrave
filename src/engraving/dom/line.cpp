@@ -22,8 +22,9 @@
 
 #include "line.h"
 
-#include <algorithm>
-#include <cmath>
+#include <loia/algo.h>
+#include <loia/math.h>
+#include <loia/utility.h>
 
 #include "anchors.h"
 #include "authoredoverride.h"
@@ -107,7 +108,7 @@ void fill_symbol_line(SymbolLineSegmentData &seg, const Score *score, SymId star
     seg.symbols.push_back(start);
     const double w1 = f->advance(start, mag);
     const double w2 = f->advance(fill, mag);
-    const int n = lrint((w - w1) / w2);
+    const int n = loia::lrint((w - w1) / w2);
     for (int i = 0; i < n; ++i) {
         seg.symbols.push_back(fill);
     }
@@ -124,7 +125,7 @@ void fill_symbol_line(SymbolLineSegmentData &seg, const Score *score, SymId star
     const double w1 = f->advance(start, mag);
     const double w2 = f->advance(fill, mag);
     const double w3 = f->advance(end, mag);
-    const int n = lrint((w - w1 - w3) / w2);
+    const int n = loia::lrint((w - w1 - w3) / w2);
     for (int i = 0; i < n; ++i) {
         seg.symbols.push_back(fill);
     }
@@ -403,9 +404,10 @@ void SLine::sort_value_line_segments_by_system() {
                 segs[i].system->remove_spanner_refs(this, seg_type);
             }
         }
-        std::ranges::stable_sort(segs, {}, [](const auto &seg) {
-            const auto *system = seg.system;
-            return system ? system->first_measure()->tick() : Fraction::max();
+        loia::stable_sort(segs.begin(), segs.end(), [](const auto &lhs, const auto &rhs) noexcept {
+            const Fraction l = lhs.system ? lhs.system->first_measure()->tick() : Fraction::max();
+            const Fraction r = rhs.system ? rhs.system->first_measure()->tick() : Fraction::max();
+            return l < r;
         });
         for (uint32_t i = 0; i < static_cast<uint32_t>(segs.size()); ++i) {
             segs[i].authored_ordinal = i;
@@ -579,7 +581,7 @@ Note *SLine::guess_final_note(Note *start_note) {
     if (chord->is_grace_before()) {
         Chord *parent_chord = to_chord(chord->parent());
         const auto graces_before = parent_chord->grace_notes_before();
-        auto position_of_this = std::find(graces_before.begin(), graces_before.end(), chord);
+        auto position_of_this = loia::find(graces_before.begin(), graces_before.end(), chord);
         if (position_of_this != graces_before.end()) {
             auto next_position = ++position_of_this;
             if (next_position != graces_before.end()) {
@@ -590,7 +592,7 @@ Note *SLine::guess_final_note(Note *start_note) {
     } else if (chord->is_grace_after()) {
         Chord *parent_chord = to_chord(chord->parent());
         const auto graces_after = parent_chord->grace_notes_after();
-        auto position_of_this = std::find(graces_after.begin(), graces_after.end(), chord);
+        auto position_of_this = loia::find(graces_after.begin(), graces_after.end(), chord);
         if (position_of_this != graces_after.end()) {
             auto next_position = ++position_of_this;
             if (next_position != graces_after.end()) {
@@ -641,7 +643,7 @@ Note *SLine::guess_final_note(Note *start_note) {
         // normal case: try to return the note in the next chord that is in the
         // same position as the start note relative to the end chord
         size_t start_note_idx = muse::index_of(chord->notes(), start_note);
-        size_t end_note_idx = std::min(start_note_idx, target->notes().size() - 1);
+        size_t end_note_idx = loia::min(start_note_idx, target->notes().size() - 1);
         return target->notes()[end_note_idx];
     }
 

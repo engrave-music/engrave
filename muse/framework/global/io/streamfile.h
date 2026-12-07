@@ -8,6 +8,7 @@
 #include <loia/span.h>
 #include <loia/string.h>
 #include <loia/traits.h>
+#include <loia/types.h>
 #include <loia/unique_fn.h>
 #include <loia/utility.h>
 
@@ -53,21 +54,21 @@ protected:
         }
     }
 
-    size_t data_size() const override { return size_; }
+    loia::usize data_size() const override { return size_; }
 
-    const uint8_t *raw_data() const override { return nullptr; }
+    const loia::u8 *raw_data() const override { return nullptr; }
 
-    bool resize_data(size_t size) override {
+    bool resize_data(loia::usize size) override {
         if (limit_exceeded_ || (max_bytes_ && size > *max_bytes_)) {
             limit_exceeded_ = true;
             return false;
         }
-        if (size > static_cast<size_t>(loia::max_value<loia::i64>())) return false;
+        if (size > static_cast<loia::usize>(loia::max_value<loia::i64>())) return false;
         size_ = loia::max(size_, size);
         return true;
     }
 
-    size_t write_data(const uint8_t *data, size_t len) override {
+    loia::usize write_data(const loia::u8 *data, loia::usize len) override {
         if (cancelled_ && cancelled_()) return 0;
         // IODevice can overwrite already allocated space without resizeData.
         // Check both limits before touching the file, including final header
@@ -92,9 +93,9 @@ protected:
         }
 
         // Bound each file write, including writes issued inside codec flushes.
-        for (size_t offset = 0; offset < len;) {
+        for (loia::usize offset = 0; offset < len;) {
             if (offset && cancelled_ && cancelled_()) return 0;
-            const size_t count = loia::min<size_t>(4096, len - offset);
+            const loia::usize count = loia::min<loia::usize>(4096, len - offset);
             const loia::Span<const loia::u8> slice(data + offset, count);
             if (auto wrote = file_.write_all(slice); !wrote) {
                 set_error(static_cast<int>(loia::IoErrorCode::Io), "cannot write output");
@@ -111,8 +112,8 @@ protected:
 private:
     loia::String path_;
     engrave::fs::File file_;
-    size_t size_ = 0;
-    size_t stream_pos_ = 0;
+    loia::usize size_ = 0;
+    loia::usize stream_pos_ = 0;
     loia::Optional<loia::u64> max_bytes_;
     loia::Optional<loia::u64> max_write_bytes_;
     loia::u64 written_ = 0;

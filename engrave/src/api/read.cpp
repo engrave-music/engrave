@@ -169,7 +169,7 @@ loia::Vec<Pid> spanner_segment_pids(mu::engraving::ElementType segment_type) {
                 Pid::Z,
             };
             loia::Vec<Pid> out;
-            out.reserve(std::size(k_pids));
+            out.reserve(loia::Span(k_pids).size());
             for (const Pid pid : k_pids) out.push_back(pid);
             return out;
         }
@@ -214,7 +214,7 @@ loia::Vec<Pid> spanner_segment_pids(mu::engraving::ElementType segment_type) {
                 Pid::Z,
             };
             loia::Vec<Pid> out;
-            out.reserve(std::size(k_pids));
+            out.reserve(loia::Span(k_pids).size());
             for (const Pid pid : k_pids) out.push_back(pid);
             return out;
         }
@@ -242,7 +242,7 @@ loia::Vec<Pid> spanner_segment_pids(mu::engraving::ElementType segment_type) {
                 Pid::Z,
             };
             loia::Vec<Pid> out;
-            out.reserve(std::size(k_pids));
+            out.reserve(loia::Span(k_pids).size());
             for (const Pid pid : k_pids) out.push_back(pid);
             return out;
         }

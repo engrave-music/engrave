@@ -2,10 +2,10 @@
 #pragma once
 
 #include <exception>
-#include <iterator>
 
 #include <loia/fn.h>
 #include <loia/optional.h>
+#include <loia/types.h>
 
 namespace mu::engraving {
 // Remove from the back: no vector shifts, and unordered_dense erases without a bulk bucket clear.
@@ -13,7 +13,9 @@ template <class Container, class Step>
 void drain_playback_back(Container &items, const Step &step) {
     while (!items.empty()) {
         if constexpr (requires { typename Container::mapped_type; }) {
-            auto &value = std::prev(items.end())->second;
+            auto back_it = items.end();
+            --back_it;
+            auto &value = back_it->second;
             if constexpr (requires {
                               value.begin();
                               value.erase(value.begin());
@@ -21,10 +23,13 @@ void drain_playback_back(Container &items, const Step &step) {
                 drain_playback_back(value, step);
             }
         }
-        if constexpr (requires { items.pop_back(); })
+        if constexpr (requires { items.pop_back(); }) {
             items.pop_back();
-        else
-            items.erase(std::prev(items.end()));
+        } else {
+            auto back_it = items.end();
+            --back_it;
+            items.erase(back_it);
+        }
         step();
     }
 }
@@ -42,7 +47,7 @@ void release_playback_polled(loia::Optional<loia::FnRef<void()>> checkpoint, Rel
             }
         }
     };
-    std::size_t remaining = 4096;
+    loia::usize remaining = 4096;
     poll();
     release([&] {
         if (--remaining == 0) {

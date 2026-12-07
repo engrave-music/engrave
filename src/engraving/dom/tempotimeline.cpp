@@ -22,12 +22,12 @@
 
 #include "tempotimeline.h"
 
-#include <algorithm>
-#include <cmath>
 #include <cstdint>
-#include <iterator>
 
+#include <loia/algo.h>
 #include <loia/limits.h>
+#include <loia/math.h>
+#include <loia/utility.h>
 
 #include "automation/tempovalues.h"
 #include "global/log.h"
@@ -76,7 +76,8 @@ static TempoValues resample_tempo_values(const AutomationCurve &tempo_curve) {
     // `authored` forward once instead of a find() at every resampled tick
     auto authored_hint = authored.begin();
 
-    for (auto it = std::next(tempo_curve.begin()); it != tempo_curve.end(); ++it) {
+    auto it = tempo_curve.begin();
+    for (++it; it != tempo_curve.end(); ++it) {
         if (!loia::holds_alternative<AutomationPoint::ExplicitArrival>(it->second.value.in_value)) {
             current_norm = it->second.value.out_value;
             continue;
@@ -93,7 +94,7 @@ static TempoValues resample_tempo_values(const AutomationCurve &tempo_curve) {
         }
 
         const std::int64_t segment_ticks = static_cast<std::int64_t>(it->first) - static_cast<std::int64_t>(anchor_u_tick);
-        const std::int64_t steps = std::clamp(segment_ticks / Constants::division, ::min_tempo_resample_steps, ::max_tempo_resample_steps);
+        const std::int64_t steps = loia::clamp(segment_ticks / Constants::division, ::min_tempo_resample_steps, ::max_tempo_resample_steps);
         for (std::int64_t s = 1; s < steps; ++s) {
             const int utick = static_cast<int>(static_cast<std::int64_t>(anchor_u_tick) + (segment_ticks * s) / steps);
 
@@ -124,8 +125,21 @@ static TempoValues resample_tempo_values(const AutomationCurve &tempo_curve) {
 
     TempoValues merged;
     merged.reserve(authored.size() + resampled.size());
-    std::merge(authored.begin(), authored.end(), resampled.begin(), resampled.end(), std::back_inserter(merged),
-               [](const loia::Pair<int, double> &a, const loia::Pair<int, double> &b) noexcept { return a.first < b.first; });
+    loia::usize ai = 0;
+    loia::usize ri = 0;
+    while (ai < authored.size() && ri < resampled.size()) {
+        if (resampled[ri].first < authored[ai].first) {
+            merged.push_back(resampled[ri++]);
+        } else {
+            merged.push_back(authored[ai++]);
+        }
+    }
+    while (ai < authored.size()) {
+        merged.push_back(authored[ai++]);
+    }
+    while (ri < resampled.size()) {
+        merged.push_back(resampled[ri++]);
+    }
     return merged;
 }
 
@@ -155,7 +169,7 @@ void TempoTimeline::rebuild(const TempoValues &tempo_values, const PausesMap &pa
                 time = prev.time + tick_delta(utick, prev.utick) / (Constants::division * prev.bps);
             }
             // Clamp to the valid tempo range so a zero/negative bps can't make time math divide by zero
-            const double bps = std::clamp(vit->second, Constants::min_tempo.val, Constants::max_tempo.val);
+            const double bps = loia::clamp(vit->second, Constants::min_tempo.val, Constants::max_tempo.val);
             points_.push_back({utick, time, bps, 0.0});
             ++vit;
         }
@@ -181,9 +195,9 @@ double TempoTimeline::utick2utime(int utick) const {
         return 0.;
     }
 
-    const auto it =
-        std::upper_bound(points_.begin(), points_.end(), utick, [](int value, const TempoTimePoint &point) { return value < point.utick; });
-    const size_t index = it == points_.begin() ? 0 : size_t(std::prev(it) - points_.begin());
+    const auto it = loia::upper_bound(points_.begin(), points_.end(), utick,
+                                      [](int value, const TempoTimePoint &point) noexcept { return value < point.utick; });
+    const size_t index = it == points_.begin() ? 0 : size_t((it - 1) - points_.begin());
 
     const TempoTimePoint &from = points_[index];
     const double nominal_time = from.time + tick_delta(utick, from.utick) / (Constants::division * from.bps);
@@ -197,13 +211,13 @@ int TempoTimeline::utime2utick(double time) const {
     }
 
     const double nominal_secs = time * tempo_multiplier_.val;
-    if (std::isnan(nominal_secs)) {
+    if (loia::is_nan(nominal_secs)) {
         return points_.front().utick;
     }
 
-    const auto it = std::upper_bound(points_.begin(), points_.end(), nominal_secs,
-                                     [](double value, const TempoTimePoint &point) { return value < point.time; });
-    const size_t index = it == points_.begin() ? 0 : size_t(std::prev(it) - points_.begin());
+    const auto it = loia::upper_bound(points_.begin(), points_.end(), nominal_secs,
+                                      [](double value, const TempoTimePoint &point) noexcept { return value < point.time; });
+    const size_t index = it == points_.begin() ? 0 : size_t((it - 1) - points_.begin());
 
     const TempoTimePoint &from = points_[index];
 
@@ -216,11 +230,11 @@ int TempoTimeline::utime2utick(double time) const {
 
     const double elapsed = nominal_secs - from.time;
     const double delta = elapsed * Constants::division * from.bps;
-    if (std::isnan(delta)) {
+    if (loia::is_nan(delta)) {
         return from.utick;
     }
-    const double tick = static_cast<double>(from.utick) + std::round(delta);
-    return static_cast<int>(std::clamp(tick, static_cast<double>(loia::min_value<int>()), static_cast<double>(loia::max_value<int>())));
+    const double tick = static_cast<double>(from.utick) + loia::round(delta);
+    return static_cast<int>(loia::clamp(tick, static_cast<double>(loia::min_value<int>()), static_cast<double>(loia::max_value<int>())));
 }
 
 BeatsPerSecond TempoTimeline::tempo(int utick) const {
@@ -229,9 +243,9 @@ BeatsPerSecond TempoTimeline::tempo(int utick) const {
         return Constants::default_tempo;
     }
 
-    const auto it =
-        std::upper_bound(points_.begin(), points_.end(), utick, [](int value, const TempoTimePoint &point) { return value < point.utick; });
-    const size_t index = it == points_.begin() ? 0 : size_t(std::prev(it) - points_.begin());
+    const auto it = loia::upper_bound(points_.begin(), points_.end(), utick,
+                                      [](int value, const TempoTimePoint &point) noexcept { return value < point.utick; });
+    const size_t index = it == points_.begin() ? 0 : size_t((it - 1) - points_.begin());
 
     return BeatsPerSecond(points_[index].bps);
 }

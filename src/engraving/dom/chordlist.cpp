@@ -22,8 +22,7 @@
 
 #include "chordlist.h"
 
-#include <algorithm>
-
+#include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/charconv.h>
 #include <loia/path.h>
@@ -1349,7 +1348,7 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
     // construct handle
     if (!modifier_list_.empty()) {
         loia::Vec<loia::String> sorted_modifiers = modifier_list_;
-        std::sort(sorted_modifiers.begin(), sorted_modifiers.end());
+        loia::sort(sorted_modifiers.begin(), sorted_modifiers.end());
         modifiers_ = "<" + muse::text_ops::join(sorted_modifiers, loia::StrView("><")) + ">";
     }
     handle_ = "<" + quality_ + "><" + extension_ + ">" + modifiers_;
@@ -1772,7 +1771,7 @@ const loia::Vec<RenderAction> &ParsedChord::render_list(const ChordList *cl, boo
                 // Check if the next token is a closing paren
                 // Delay starting a new line until after the paren
                 // (parens are excluded from the modifier string)
-                const auto &next_tok_it = std::next(tok_it);
+                const auto next_tok_it = tok_it + 1;
                 if (next_tok_it != token_list_.end() && modifier_end) {
                     const ChordToken &next_tok = *next_tok_it;
                     if (next_tok.names.front() == ")") {
@@ -1785,8 +1784,8 @@ const loia::Vec<RenderAction> &ParsedChord::render_list(const ChordList *cl, boo
                 // Align vertically stacked modifier's x position by pushing it at the start of every modifier and popping at the end
                 // Make sure degrees are aligned when there are accidentals
                 // -- nextMod now searches to the end of modifierList to support stacks of 3+ modifiers
-                auto it = std::find_if(modifier_list_.begin() + (mod_idx + 1), modifier_list_.end(),
-                                       [&starts_with_acc](const loia::String &s) { return starts_with_acc(s); });
+                auto it = loia::find_if(modifier_list_.begin() + (mod_idx + 1), modifier_list_.end(),
+                                        [&starts_with_acc](const loia::String &s) { return starts_with_acc(s); });
                 const loia::StrView next_mod = (it != modifier_list_.end()) ? it->view() : loia::StrView{};
                 bool next_mod_starts_with_acc = (it != modifier_list_.end());
                 bool cur_mod_starts_with_acc = starts_with_acc(cur_mod);
@@ -2321,7 +2320,8 @@ bool legacy_chord_actions(const loia::Vec<RenderAction> &actions) {
 bool legacy_chord_list(const ChordList &list) {
     // Without a root program the legacy loader can replace this list with a preset.
     if (!list.loaded()) return false;
-    for (const auto *actions : {&list.render_list_root, &list.render_list_function, &list.render_list_bass, &list.render_list_bass_offset})
+    for (const auto *actions :
+         loia::Array{&list.render_list_root, &list.render_list_function, &list.render_list_bass, &list.render_list_bass_offset})
         if (!legacy_chord_actions(*actions)) return false;
     for (const ChordToken &token : list.chord_token_list) {
         poll_write_budget();

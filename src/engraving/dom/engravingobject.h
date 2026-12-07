@@ -22,7 +22,6 @@
 
 #pragma once
 
-#include <cstddef>
 #include <new>
 
 #include <loia/alloc.h>
@@ -416,7 +415,7 @@ struct EngravingObject {
 
     static void operator delete(void *ptr) noexcept { ::operator delete(ptr); }
 
-    static void operator delete(void *ptr, std::size_t sz) noexcept { ::operator delete(ptr, sz); }
+    static void operator delete(void *ptr, loia::usize sz) noexcept { ::operator delete(ptr, sz); }
 
     static void operator delete(void *ptr, void *place) noexcept { ::operator delete(ptr, place); }
 
@@ -557,9 +556,9 @@ struct EngravingObject {
 
     bool has_links() const noexcept { return link_group_id_ != 0; }
 
-    uint32_t link_group_id() const noexcept { return link_group_id_; }
+    loia::u32 link_group_id() const noexcept { return link_group_id_; }
 
-    size_t link_count() const;
+    loia::usize link_count() const;
     EngravingObject *main_linked_element() const;
 
     void unlink_tracked();
@@ -675,7 +674,7 @@ private:
 
     static const ElementStyle &empty_style();
 
-    enum class ParentListKind : uint8_t {
+    enum class ParentListKind : loia::u8 {
         NONE,
         DUMMY,
         SCORE,
@@ -689,7 +688,7 @@ private:
 
     ObjectId parent_{};
     DomId dom_id_{};
-    uint32_t link_group_id_ = 0;
+    loia::u32 link_group_id_ = 0;
     const ElementType type_ = ElementType::INVALID;
     bool layout_owned_ = false;
     ParentListKind parent_list_kind_ = ParentListKind::NONE;

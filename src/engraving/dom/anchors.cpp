@@ -22,7 +22,8 @@
 
 #include "anchors.h"
 
-#include <climits>
+#include <loia/algo.h>
+#include <loia/limits.h>
 
 #include "engraving/dom/dummyparent.h"
 #include "engraving/infrastructure/domchildren.h"
@@ -212,7 +213,7 @@ void MoveElementAnchors::do_move_segment(FiguredBass *element, Segment *new_seg,
             }
         }
         if (prev_fb) {
-            prev_fb->set_ticks(std::min(prev_fb->ticks(), new_seg->tick() - prev_fb->tick()));
+            prev_fb->set_ticks(loia::min(prev_fb->ticks(), new_seg->tick() - prev_fb->tick()));
         }
     }
 }
@@ -275,6 +276,6 @@ void MoveElementAnchors::move_snapped_items(EngravingItem *element, Segment *new
 
 TimeTickAnchor::TimeTickAnchor(DummyParentOr<Segment> parent)
     : EngravingItem(ElementType::TIME_TICK_ANCHOR, parent, ElementFlag::ON_STAFF | ElementFlag::GENERATED) {
-    set_z(-INT_MAX); // Make sure it is behind everything
+    set_z(-loia::max_value<int>()); // Make sure it is behind everything
 }
 } // namespace mu::engraving

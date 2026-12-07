@@ -26,6 +26,8 @@
 #include <loia/box.h>
 #include <loia/optional.h>
 #include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/utility.h>
 #include <loia/variant.h>
 #include <loia/vec.h>
 
@@ -149,16 +151,16 @@ struct PropertyValue {
     PropertyValue &operator=(const PropertyValue &v) {
         if (this != &v) {
             PropertyValue copy(v);
-            *this = std::move(copy);
+            *this = loia::move(copy);
         }
         return *this;
     }
 
-    PropertyValue(PropertyValue &&v) noexcept : type_(v.type_), data_(std::move(v.data_)) { v.type_ = PType::UNDEFINED; }
+    PropertyValue(PropertyValue &&v) noexcept : type_(v.type_), data_(loia::move(v.data_)) { v.type_ = PType::UNDEFINED; }
 
     PropertyValue &operator=(PropertyValue &&v) noexcept {
         if (this != &v) {
-            data_ = std::move(v.data_);
+            data_ = loia::move(v.data_);
             type_ = v.type_;
             v.type_ = PType::UNDEFINED;
         }
@@ -172,7 +174,7 @@ struct PropertyValue {
 
     PropertyValue(const loia::Vec<int> &v) : type_(PType::INT_VEC), data_(make_data<loia::Vec<int>>(v)) {}
 
-    PropertyValue(size_t v) : type_(PType::SIZE_T), data_(make_data<size_t>(v)) {}
+    PropertyValue(loia::usize v) : type_(PType::SIZE_T), data_(make_data<loia::usize>(v)) {}
 
     PropertyValue(double v) : type_(PType::REAL), data_(make_data<double>(v)) {}
 
@@ -349,7 +351,7 @@ struct PropertyValue {
             return T();
         }
 
-        if constexpr (std::is_enum_v<T>) {
+        if constexpr (loia::is_enum_v<T>) {
             if constexpr (requires { enum_type(T{}); }) {
                 if (type_ == enum_type(T{})) return static_cast<T>(loia::get<EnumValue>(data_).value);
             }
@@ -357,40 +359,40 @@ struct PropertyValue {
         const T *at = get<T>();
         if (!at) {
             //! HACK Temporary hack for int to enum
-            if constexpr (std::is_enum<T>::value) {
+            if constexpr (loia::is_enum_v<T>) {
                 if (PType::INT == type_) {
                     return static_cast<T>(value<int>());
                 }
             }
 
             //! HACK Temporary hack for enum to int
-            if constexpr (std::is_same<T, int>::value) {
+            if constexpr (loia::is_same_v<T, int>) {
                 if (is_enum()) {
                     return loia::get<EnumValue>(data_).value;
                 }
             }
 
             //! HACK Temporary hack for bool to int
-            if constexpr (std::is_same<T, int>::value) {
+            if constexpr (loia::is_same_v<T, int>) {
                 if (PType::BOOL == type_) {
                     return value<bool>();
                 }
             }
 
             //! HACK Temporary hack for int to bool
-            if constexpr (std::is_same<T, bool>::value) {
+            if constexpr (loia::is_same_v<T, bool>) {
                 return value<int>();
             }
 
             //! HACK Temporary hack for int to size_t
-            if constexpr (std::is_same<T, int>::value) {
+            if constexpr (loia::is_same_v<T, int>) {
                 if (PType::SIZE_T == type_) {
-                    return static_cast<int>(value<size_t>());
+                    return static_cast<int>(value<loia::usize>());
                 }
             }
 
             //! HACK Temporary hack for real to Spatium
-            if constexpr (std::is_same<T, Spatium>::value) {
+            if constexpr (loia::is_same_v<T, Spatium>) {
                 if (PType::REAL == type_) {
                     const double *srv = get<double>();
                     assert(srv);
@@ -399,20 +401,20 @@ struct PropertyValue {
             }
 
             //! HACK Temporary hack for Spatium to real
-            if constexpr (std::is_same<T, double>::value) {
+            if constexpr (loia::is_same_v<T, double>) {
                 if (PType::SPATIUM == type_) {
                     return value<Spatium>().val();
                 }
             }
 
             //! HACK Temporary hack for Spatium to real
-            if constexpr (std::is_same<T, double>::value) {
+            if constexpr (loia::is_same_v<T, double>) {
                 if (PType::ABSOLUTE == type_) {
                     return value<double>();
                 }
             }
 
-            if constexpr (std::is_same<T, loia::String>::value) {
+            if constexpr (loia::is_same_v<T, loia::String>) {
                 //! HACK Temporary hack for Fraction to String
                 if (PType::FRACTION == type_) {
                     return value<Fraction>().to_string();
@@ -477,9 +479,9 @@ private:
         bool operator==(const EnumValue &) const = default;
     };
 
-    using Storage = loia::Variant<loia::Monostate, EnumValue, bool, int, loia::Vec<int>, size_t, double, loia::String, PointF, PairF, SizeF,
-                                  PathValue, ScaleF, Spatium, Color, Align, Fraction, DurationTypeWithDots, PitchValues, BeatsPerSecond,
-                                  GroupNodes, OrnamentInterval>;
+    using Storage = loia::Variant<loia::Monostate, EnumValue, bool, int, loia::Vec<int>, loia::usize, double, loia::String, PointF, PairF,
+                                  SizeF, PathValue, ScaleF, Spatium, Color, Align, Fraction, DurationTypeWithDots, PitchValues,
+                                  BeatsPerSecond, GroupNodes, OrnamentInterval>;
 
     static constexpr PType enum_type(SymId) { return PType::SYMID; }
 
@@ -601,9 +603,9 @@ private:
 
     template <typename T>
     static Storage make_data(const T &v) {
-        if constexpr (std::is_enum_v<T>)
+        if constexpr (loia::is_enum_v<T>)
             return EnumValue{static_cast<int>(v)};
-        else if constexpr (std::is_same_v<T, PainterPath>)
+        else if constexpr (loia::is_same_v<T, PainterPath>)
             return PathValue(v);
         else
             return v;
@@ -611,12 +613,12 @@ private:
 
     template <typename T, typename... Ts>
     static constexpr bool stored_type(loia::Variant<Ts...> *) {
-        return (std::is_same_v<T, Ts> || ...);
+        return (loia::is_same_v<T, Ts> || ...);
     }
 
     template <typename T>
     const T *get() const noexcept {
-        if constexpr (std::is_same_v<T, PainterPath>) {
+        if constexpr (loia::is_same_v<T, PainterPath>) {
             const auto *path = loia::get_if<PathValue>(&data_);
             return path && path->value ? path->value->get() : nullptr;
         } else if constexpr (stored_type<T>(static_cast<Storage *>(nullptr))) {

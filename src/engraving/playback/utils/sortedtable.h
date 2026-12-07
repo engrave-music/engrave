@@ -7,15 +7,13 @@
 #include <loia/array.h>
 #include <loia/utility.h>
 
-#include "global/flatmap.h"
-
 namespace mu::engraving {
 // Immutable contiguous lookup. Stable sorting preserves the first initializer for duplicate keys.
 template <class K, class V, std::size_t N>
 struct SortedTable {
-    loia::Array<muse::FlatMapEntry<K, V>, N> entries;
+    loia::Array<loia::Pair<K, V>, N> entries;
 
-    explicit SortedTable(muse::FlatMapEntry<K, V> (&&values)[N]) {
+    explicit SortedTable(loia::Pair<K, V> (&&values)[N]) {
         for (std::size_t i = 0; i < N; ++i) {
             entries[i] = loia::move(values[i]);
         }
@@ -35,7 +33,7 @@ struct SortedTable {
 };
 
 template <class K, class V, std::size_t N>
-auto make_sorted_table(muse::FlatMapEntry<K, V> (&&values)[N]) {
+auto make_sorted_table(loia::Pair<K, V> (&&values)[N]) {
     return SortedTable<K, V, N>(loia::move(values));
 }
 

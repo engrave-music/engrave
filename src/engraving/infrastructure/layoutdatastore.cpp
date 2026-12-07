@@ -1,16 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "rendering/score/layoutdatastore.h"
 
-#include <algorithm>
 #include <cassert>
-#include <cstdint>
 #include <stdexcept>
-#include <type_traits>
-#include <utility>
 
+#include <loia/algo.h>
 #include <loia/box.h>
 #include <loia/hash_map.h>
 #include <loia/optional.h>
+#include <loia/traits.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -72,7 +71,7 @@ template <typename... Bindings>
 struct LayoutDataPools<LayoutDataDispatch<Bindings...>> : LayoutPool<Bindings>... {
     template <typename Data>
     auto &pool() {
-        constexpr auto chunk_size = (std::size_t{0} + ... + (std::is_same_v<Data, typename Bindings::Data> ? Bindings::chunk_size : 0));
+        constexpr auto chunk_size = (loia::usize{0} + ... + (loia::is_same_v<Data, typename Bindings::Data> ? Bindings::chunk_size : 0));
         return static_cast<muse::SlabPool<Data, EngravingItem, chunk_size> &>(*this);
     }
 
@@ -101,7 +100,7 @@ struct LayoutDataPools<LayoutDataDispatch<Bindings...>> : LayoutPool<Bindings>..
     void for_each_spanner_data(Fn &&visit) {
         (
             [&] {
-                if constexpr (std::is_base_of_v<Spanner::LayoutData, typename Bindings::Data>) {
+                if constexpr (loia::is_base_of_v<Spanner::LayoutData, typename Bindings::Data>) {
                     LayoutPool<Bindings>::for_each_live(visit);
                 }
             }(),
@@ -113,7 +112,7 @@ private:
     void for_each_derived_data(Fn &visit) {
         (
             [&] {
-                if constexpr (std::is_base_of_v<Base, typename Bindings::Data>) {
+                if constexpr (loia::is_base_of_v<Base, typename Bindings::Data>) {
                     LayoutPool<Bindings>::for_each_live_data(visit);
                 }
             }(),
@@ -124,7 +123,7 @@ private:
 template <typename Pool, typename Data>
 struct SlotDestroyGuard {
     Pool &pool;
-    std::uint32_t slot;
+    loia::u32 slot;
     Data *data;
 
     ~SlotDestroyGuard() noexcept { pool.finish_destroy(slot, data); }
@@ -155,7 +154,7 @@ void LayoutDataStore::register_layout_copy(const EngravingItem &source, Engravin
     const auto display_children = collect_direct_children(display);
     display.set_layout_copy(true);
     if (auto it = layout_copy_sources_.find(&source); it != layout_copy_sources_.end()) {
-        auto origins = std::move(it->second);
+        auto origins = loia::move(it->second);
         layout_copy_sources_.erase(it);
         auto &dest_origins = layout_copy_sources_[&display];
         for (const auto *origin : origins) {
@@ -173,10 +172,10 @@ void LayoutDataStore::register_layout_copy(const EngravingItem &source, Engravin
     layout_copy_sources_[&display].push_back(&source);
     // Composite annotations (e.g. a fret diagram's harmony) keep their own IDs.
     // Reconnected ties can move relative to other types; order within a type is stable.
-    loia::HashMap<ElementType, size_t> ordinals;
+    loia::HashMap<ElementType, loia::usize> ordinals;
     for (const auto *child : source_children) {
-        size_t ordinal = ordinals[child->type()]++;
-        const auto match = std::find_if(display_children.begin(), display_children.end(), [&](const auto *copy) {
+        loia::usize ordinal = ordinals[child->type()]++;
+        const auto match = loia::find_if(display_children.begin(), display_children.end(), [&](const auto *copy) {
             if (copy->type() != child->type()) return false;
             return ordinal-- == 0;
         });
@@ -220,7 +219,7 @@ void LayoutDataStore::note_shape_written() noexcept {
     if (!retired_measures_.empty()) retired_measures_.clear();
 }
 
-size_t LayoutDataStore::size() const { return total_size_; }
+loia::usize LayoutDataStore::size() const { return total_size_; }
 
 const ItemLayoutData *LayoutDataStore::find(const EngravingItem &item) const {
     return item.layout_store_ == this ? item.layout_data_ : nullptr;
@@ -354,13 +353,13 @@ void LayoutDataStore::clear_spanner_segment_skylines(const Spanner &spanner) {
             for (const auto &seg : static_cast<const SlurTie &>(sp).ldata()->slur_segments) add_system(seg.system);
         } else if (sp.is_s_line() || sp.is_lyrics_line()) {
             const auto &line = static_cast<const SLine &>(sp);
-            const size_t n = line.raw_value_line_segment_count();
-            for (size_t i = 0; i < n; ++i) {
+            const loia::usize n = line.raw_value_line_segment_count();
+            for (loia::usize i = 0; i < n; ++i) {
                 if (const auto *seg = line.raw_value_line_segment_at(i)) add_system(seg->system);
             }
             if (sp.is_text_line_base()) {
                 auto &segs = static_cast<TextLineBase &>(sp).mutldata()->segments;
-                for (uint32_t i = 0; i < static_cast<uint32_t>(segs.size()); ++i) {
+                for (loia::u32 i = 0; i < static_cast<loia::u32>(segs.size()); ++i) {
                     clear_snap_peer_links(SnapNode{&sp, i}, segs[i].snapped_before, segs[i].snapped_after);
                 }
             }
@@ -389,7 +388,7 @@ void LayoutDataStore::clear_spanner_segment_skylines(const Spanner &spanner) {
         return false;
     };
     const auto scrub_system = [&](System &sys) {
-        const size_t before = sys.segment_refs().size();
+        const loia::usize before = sys.segment_refs().size();
         sys.remove_spanner_refs(&sp);
         if (sys.segment_refs().size() != before || (!all_shapes_cleared_ && skyline_mentions(sys))) {
             for (auto *staff : sys.staves()) staff->skyline().clear();
@@ -551,7 +550,7 @@ void LayoutDataStore::retire_measure_borrowers(Measure &measure) {
 loia::Vec<Spanner *> LayoutDataStore::rendered_spanners(int first_tick, int last_tick) const {
     loia::Vec<Spanner *> result;
     for (auto interval : score_->spanner_map().find_overlapping(first_tick, last_tick)) {
-        if (std::find(output_.suppressed_shared_spanners.begin(), output_.suppressed_shared_spanners.end(), interval.value) ==
+        if (loia::find(output_.suppressed_shared_spanners.begin(), output_.suppressed_shared_spanners.end(), interval.value) ==
             output_.suppressed_shared_spanners.end())
             result.push_back(interval.value);
     }
@@ -592,8 +591,8 @@ void LayoutDataStore::retire_shared_auxiliary_output() {
         for_each_score_chord(score_, [&](Chord &chord) {
             if (!find(chord)) chord.remove_spanner_borrowers(is_retired);
         });
-        const bool has_note_shape_spanner = std::any_of(shared_spanners.begin(), shared_spanners.end(),
-                                                        [](const Spanner *s) { return s->is_guitar_bend() || s->is_laissez_vib(); });
+        const bool has_note_shape_spanner = loia::any_of(shared_spanners.begin(), shared_spanners.end(),
+                                                         [](const Spanner *s) { return s->is_guitar_bend() || s->is_laissez_vib(); });
         if (has_note_shape_spanner && !all_shapes_cleared_) {
             const auto has_retired_ref = [&](const Shape &s) {
                 for (const ShapeElement &el : s.elements()) {
@@ -668,7 +667,7 @@ void LayoutDataStore::discard_score_output() {
     records_->pool<Segment::LayoutData>().for_each_live(
         [](EngravingItem &owner, Segment::LayoutData &) { to_segment(&owner)->clear_shapes(); });
     records_->for_each_beam_data([](auto &data) {
-        if constexpr (std::is_same_v<std::remove_reference_t<decltype(data)>, Beam::LayoutData>) data.members.reset();
+        if constexpr (loia::is_same_v<loia::remove_reference_t<decltype(data)>, Beam::LayoutData>) data.members.reset();
         data.beam = nullptr;
         data.trem = nullptr;
     });
@@ -720,7 +719,7 @@ LayoutDataStore &ScoreRenderer::create_layout_data_store(Score &score) {
 loia::Optional<loia::Box<LayoutDataStore>> ScoreRenderer::take_layout_data_store(Score &score) {
     if (!scratch_layouts_) return loia::nullopt;
     auto &stores = (*scratch_layouts_)->stores;
-    const auto it = std::ranges::find_if(stores, [&](const auto &store) { return store->score() == &score; });
+    const auto it = loia::find_if(stores.begin(), stores.end(), [&](const auto &store) noexcept { return store->score() == &score; });
     if (it == stores.end()) return loia::nullopt;
     auto result = loia::move(*it);
     stores.erase(it);

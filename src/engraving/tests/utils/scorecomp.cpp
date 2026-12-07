@@ -22,13 +22,14 @@
 
 #include "scorecomp.h"
 
-#include <algorithm>
 #include <cstdio>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include <loia/algo.h>
 #include <loia/hash_map.h>
+#include <loia/span.h>
 
 #include "engrave/src/runtime/resource_filesystem.h"
 #include "global/io/buffer.h"
@@ -87,7 +88,7 @@ static std::vector<Edit> compute_diff(const std::vector<std::string_view> &lines
             if (lines1[i - 1] == lines2[j - 1]) {
                 dp[i][j] = dp[i - 1][j - 1] + 1;
             } else {
-                dp[i][j] = std::max(dp[i - 1][j], dp[i][j - 1]);
+                dp[i][j] = loia::max(dp[i - 1][j], dp[i][j - 1]);
             }
         }
     }
@@ -110,7 +111,7 @@ static std::vector<Edit> compute_diff(const std::vector<std::string_view> &lines
         }
     }
 
-    std::reverse(edits.begin(), edits.end());
+    loia::reverse(edits.begin(), edits.end());
     return edits;
 }
 
@@ -128,12 +129,13 @@ loia::Vec<loia::u8> ScoreComp::canonical_ids(loia::Span<const loia::u8> xml) {
 
     std::vector<Identity> matches;
     loia::HashMap<std::string_view, size_t> ids;
+    const loia::Span<const std::string_view> tag_span(tags);
     for (size_t opening = source.find('<'); opening != source.npos; opening = source.find('<', opening + 1)) {
-        const auto tag = std::ranges::find_if(tags, [&](auto candidate) {
+        const auto tag = loia::find_if(tag_span, [&](auto candidate) {
             const auto tail = source.substr(opening + 1);
             return tail.starts_with(candidate) && tail.size() > candidate.size() && tail[candidate.size()] == '>';
         });
-        if (tag == std::end(tags)) {
+        if (tag == tag_span.end()) {
             continue;
         }
 
@@ -250,7 +252,7 @@ bool ScoreComp::compare_files(const loia::String &full_path1, const loia::String
             }
         }
 
-        const size_t hunk_end = std::min(n, pos + ctx);
+        const size_t hunk_end = loia::min(n, pos + ctx);
 
         size_t start1 = 0;
         size_t start2 = 0;

@@ -21,6 +21,7 @@
  */
 
 #include <loia/hash_map.h>
+#include <loia/utility.h>
 
 #include "excerpt.h"
 #include "instrument.h"
@@ -184,7 +185,7 @@ void MasterScore::rebuild_excerpts_midi_mapping() {
 //---------------------------------------------------------
 
 void MasterScore::reorder_midi_mapping() {
-    using std::swap;
+    using loia::swap;
     int sequence_number = 0;
     for (Part *part : parts()) {
         for (const auto &pair : part->instruments()) {
@@ -238,7 +239,7 @@ void MasterScore::remove_deleted_midi_mapping() {
         }
         // Let's do a left shift by 'removeOffset' items if necessary
         if (index != 0 && remove_offset != 0) {
-            midi_mapping_[index - remove_offset] = std::move(midi_mapping_[index]);
+            midi_mapping_[index - remove_offset] = loia::move(midi_mapping_[index]);
 
             const int chan_val = midi_mapping_[index - remove_offset].articulation()->channel();
             midi_mapping_[index - remove_offset].articulation()->set_channel(chan_val - remove_offset);
@@ -358,7 +359,7 @@ void MasterScore::add_midi_mapping(InstrChannel *channel, Part *part, int midi_p
     (*mm.articulation_)->set_channel(mscore_channel);
     channel->set_channel(mscore_channel);
 
-    midi_mapping_.push_back(std::move(mm));
+    midi_mapping_.push_back(loia::move(mm));
 }
 
 //---------------------------------------------------------

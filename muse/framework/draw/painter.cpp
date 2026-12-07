@@ -23,7 +23,6 @@
 #include "painter.h"
 
 #include <cstdint>
-#include <cstring>
 #include <stdexcept>
 
 #include <cairo/cairo-ft.h>
@@ -33,6 +32,7 @@
 #include <loia/arc.h>
 #include <loia/array.h>
 #include <loia/box.h>
+#include <loia/flat_set.h>
 #include <loia/fmt.h>
 #include <loia/hash_map.h>
 #include <loia/limits.h>
@@ -55,7 +55,6 @@
 #include "draw/internal/fontfaceutils.h"
 #include "engrave/src/render/cairo_font_cache.h"
 #include "engrave/src/runtime/fonts_database.h"
-#include "global/flatmap.h"
 #include "global/types/text_ops.h"
 #include "log.h"
 
@@ -124,7 +123,7 @@ loia::Vec<cairo_rectangle_t> subtract_rects(const cairo_rectangle_t &background,
     const double background_left = background.x;
     const double background_right = background.x + background.width;
 
-    muse::FlatMap<loia::Pair<double, double>, size_t> previous_spans;
+    loia::FlatMap<loia::Pair<double, double>, size_t> previous_spans;
     for (size_t yi = 0; yi + 1 < ys.size(); ++yi) {
         const double y0 = ys[yi];
         const double y1 = ys[yi + 1];
@@ -153,7 +152,7 @@ loia::Vec<cairo_rectangle_t> subtract_rects(const cairo_rectangle_t &background,
             }
         }
 
-        muse::FlatMap<loia::Pair<double, double>, size_t> current_spans;
+        loia::FlatMap<loia::Pair<double, double>, size_t> current_spans;
         auto emit_run = [&](double x0, double x1) {
             if (!(x1 > x0)) {
                 return;
@@ -266,7 +265,7 @@ cairo_status_t read_png_stream(void *closure, unsigned char *data, unsigned int 
     if (length > c->size - c->pos) {
         return CAIRO_STATUS_READ_ERROR;
     }
-    std::memcpy(data, c->data + c->pos, length);
+    loia::mem_copy(data, c->data + c->pos, length);
     c->pos += length;
     return CAIRO_STATUS_SUCCESS;
 }
@@ -512,8 +511,8 @@ private:
     const music::RuntimeFontsDatabase &db;
     loia::Optional<loia::Arc<const music::ActiveTable>> active_;
     loia::Optional<loia::Arc<FtLibrary>> ft_library_;
-    muse::FlatMap<ActualKey, loia::Arc<CachedFont>> by_actual_;
-    muse::FlatMap<CacheKey, loia::Arc<CachedFont>> by_request_;
+    loia::FlatMap<ActualKey, loia::Arc<CachedFont>> by_actual_;
+    loia::FlatMap<CacheKey, loia::Arc<CachedFont>> by_request_;
 };
 
 CairoFontCache::CairoFontCache(const music::RuntimeFontsDatabase &fonts) : impl_(loia::make_box<Impl>(fonts)) {}

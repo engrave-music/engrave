@@ -99,7 +99,7 @@ struct Resolved {
 
 struct ResolvedSpannerSegment {
     mu::engraving::Spanner *spanner = nullptr;
-    uint32_t index = 0;
+    loia::u32 index = 0;
     mu::engraving::ElementType segment_type = mu::engraving::ElementType::INVALID;
 };
 

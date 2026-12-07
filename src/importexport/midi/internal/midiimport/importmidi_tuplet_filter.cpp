@@ -21,8 +21,7 @@
  */
 #include "importmidi_tuplet_filter.h"
 
-#include <algorithm>
-
+#include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/utility.h>
@@ -62,7 +61,7 @@ private:
         if (val1 == val2) {
             return 0;
         }
-        return (val1 - val2) / std::max(val1, val2);
+        return (val1 - val2) / loia::max(val1, val2);
     }
 
     double tuplet_average_error;
@@ -93,7 +92,7 @@ bool have_common_chords(int i, int j, const loia::Vec<TupletInfo> &tuplets) {
 
 void remove_useless_tuplets(loia::Vec<TupletInfo> &tuplets) {
     struct {
-        bool operator()(const TupletInfo &t1, const TupletInfo &t2) {
+        bool operator()(const TupletInfo &t1, const TupletInfo &t2) const noexcept {
             if (t1.tuplet_number != t2.tuplet_number) {
                 return t1.tuplet_number < t2.tuplet_number;
             }
@@ -101,7 +100,7 @@ void remove_useless_tuplets(loia::Vec<TupletInfo> &tuplets) {
         }
     } comparator;
 
-    std::sort(tuplets.begin(), tuplets.end(), comparator);
+    loia::sort(tuplets.begin(), tuplets.end(), comparator);
 
     size_t beg = 0;
     while (beg < tuplets.size()) {
@@ -131,7 +130,7 @@ void remove_useless_tuplets(loia::Vec<TupletInfo> &tuplets) {
 loia::BTreeSet<int> find_longest_uncommon_group(const loia::Vec<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords,
                                                 const ReducedFraction &basic_quant) {
     struct TInfo {
-        bool operator<(const TInfo &other) const {
+        bool operator<(const TInfo &other) const noexcept {
             if (off_time < other.off_time) {
                 return true;
             } else if (off_time > other.off_time) {
@@ -141,7 +140,7 @@ loia::BTreeSet<int> find_longest_uncommon_group(const loia::Vec<TupletInfo> &tup
             }
         }
 
-        bool operator==(const TInfo &other) const { return off_time == other.off_time; }
+        bool operator==(const TInfo &other) const noexcept { return off_time == other.off_time; }
 
         ReducedFraction on_time;
         ReducedFraction off_time;
@@ -155,8 +154,8 @@ loia::BTreeSet<int> find_longest_uncommon_group(const loia::Vec<TupletInfo> &tup
         info.push_back({interval.first, interval.second, static_cast<int>(i)});
     }
 
-    std::sort(info.begin(), info.end());
-    info.erase(std::unique(info.begin(), info.end()), info.end());
+    loia::sort(info.begin(), info.end());
+    info.erase(loia::unique(info.begin(), info.end()), info.end());
 
     // check for overlapping tuplets
     // and check for rare case: because of tol when detecting tuplets
@@ -363,7 +362,7 @@ bool can_use_index(int index_to_check, const loia::Vec<TupletInfo> &tuplets, con
     }
     // check tuplets for resulting voice count
     const int voice = find_available_voice(index_to_check, tuplet_intervals, voice_intervals);
-    const int voice_count = std::max((int) voice_intervals.size(), voice + 1); // index + 1 = count
+    const int voice_count = loia::max((int) voice_intervals.size(), voice + 1); // index + 1 = count
     if (voice_count > 1 && (int) tuplet.chords.size() < tuplet_limits(tuplet.tuplet_number).min_note_count_add_voice) {
         return false;
     }
@@ -580,7 +579,7 @@ void move_uncommon_tuplets_to_end(loia::Vec<TupletInfo> &tuplets, loia::BTreeSet
         auto it = uncommons.find(i);
         if (it != uncommons.end()) {
             if (i != swap_with) {
-                std::swap(tuplets[i], tuplets[swap_with]);
+                loia::swap(tuplets[i], tuplets[swap_with]);
             }
             --swap_with;
             uncommons.erase(it);
@@ -629,7 +628,7 @@ void remove_extra_tuplets(loia::Vec<TupletInfo> &tuplets) {
         }
     }
 
-    std::swap(tuplets, new_tuplets);
+    loia::swap(tuplets, new_tuplets);
 }
 
 // first chord in tuplet may belong to other tuplet at the same time
@@ -666,6 +665,6 @@ void filter_tuplets(loia::Vec<TupletInfo> &tuplets, const MidiTimeline<MidiChord
         new_tuplets.push_back(tuplets[i]);
     }
 
-    std::swap(tuplets, new_tuplets);
+    loia::swap(tuplets, new_tuplets);
 }
 }} // namespace mu::iex::midi::MidiTuplet

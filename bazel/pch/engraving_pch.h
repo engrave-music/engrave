@@ -1,22 +1,14 @@
 #pragma once
 
 #ifdef __cplusplus
-#include <algorithm>
-#include <array>
 #include <cassert>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
-#include <memory>
-#include <span>
-#include <string>
-#include <utility>
-#include <vector>
 
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/atomic.h>
+#include <loia/bit.h>
 #include <loia/box.h>
 #include <loia/btree.h>
 #include <loia/expected.h>

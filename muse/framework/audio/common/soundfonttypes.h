@@ -21,13 +21,13 @@
  */
 #pragma once
 
+#include <loia/flat_set.h>
 #include <loia/fs.h>
 #include <loia/path.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/vec.h>
 
-#include "global/flatmap.h"
 #include "midi/miditypes.h"
 
 namespace muse::audio::synth {
@@ -117,7 +117,7 @@ struct SoundFontMeta {
     loia::Vec<SoundFontPreset> presets;
 };
 
-using SoundFontsMap = FlatMap<SoundFontUri, SoundFontMeta>;
+using SoundFontsMap = loia::FlatMap<SoundFontUri, SoundFontMeta>;
 
 inline const loia::String soundfont_name_attribute("soundFontName");
 inline const loia::String preset_name_attribute("presetName");

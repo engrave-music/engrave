@@ -22,6 +22,8 @@
 
 #include "synthesizerstate.h"
 
+#include <loia/utility.h>
+
 #include "log.h"
 #include "rw/xmlreader.h"
 #include "rw/xmlwriter.h"
@@ -69,7 +71,7 @@ void SynthesizerState::read(XmlReader &e) {
                 e.unknown();
             }
         }
-        temp_groups.push_back(std::move(group));
+        temp_groups.push_back(loia::move(group));
     }
 
     if (!temp_groups.empty()) {

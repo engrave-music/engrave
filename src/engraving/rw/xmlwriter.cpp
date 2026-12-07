@@ -24,6 +24,7 @@
 
 #include <loia/types.h>
 #include <loia/utf8.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "dom/engravingitem.h"
@@ -316,7 +317,7 @@ loia::String sanitize_xml_text(const loia::String &text, bool line_breaks) {
                 muse::text_ops::append_char(sanitized, step.cp);
             }
         }
-        s = std::move(sanitized);
+        s = loia::move(sanitized);
     }
     return s;
 }

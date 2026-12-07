@@ -21,10 +21,9 @@
  */
 #include "importmidi_lrhand.h"
 
-#include <cstdlib>
-
 #include <loia/btree.h>
 #include <loia/limits.h>
+#include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -131,9 +130,9 @@ void split_chords(const loia::Vec<ChordSplitData> &splits, MidiTimeline<MidiChor
                 new_chord.notes.push_back(old_notes[i]);
             }
 
-            left_hand_chords.insert(on_time, std::move(new_chord));
+            left_hand_chords.insert(on_time, loia::move(new_chord));
         } else if (split_point == old_chord.notes.size()) {
-            left_hand_chords.insert(on_time, std::move(new_chord));
+            left_hand_chords.insert(on_time, loia::move(new_chord));
             chords.erase(chord_id);
         }
 
@@ -150,7 +149,7 @@ int find_pitch_width_penalty(const loia::Vec<MidiNote> &notes, int split_point) 
     int penalty = 0;
 
     if (split_point > 0) {
-        const int low_pitch_width = std::abs(notes[0].pitch - notes[split_point - 1].pitch);
+        const int low_pitch_width = loia::abs(notes[0].pitch - notes[split_point - 1].pitch);
         if (low_pitch_width <= octave) {
             penalty += 0;
         } else if (low_pitch_width <= max_pitch_width) {
@@ -161,7 +160,7 @@ int find_pitch_width_penalty(const loia::Vec<MidiNote> &notes, int split_point) 
     }
 
     if (split_point < notes.size()) {
-        const int high_pitch_width = std::abs(notes[split_point].pitch - notes[notes.size() - 1].pitch);
+        const int high_pitch_width = loia::abs(notes[split_point].pitch - notes[notes.size() - 1].pitch);
         if (high_pitch_width <= octave) {
             penalty += 0;
         } else if (high_pitch_width <= max_pitch_width) {
@@ -374,7 +373,7 @@ loia::Optional<MTrack> split_staff(MTrack &track) {
         return loia::nullopt;
     }
     MTrack left_hand_track(track);
-    left_hand_track.chords = std::move(left_hand_chords);
+    left_hand_track.chords = loia::move(left_hand_chords);
     left_hand_track.tuplets.clear();
     left_hand_track.update_tuplets_from_chords(track.tuplets);
     return left_hand_track;
@@ -384,7 +383,7 @@ void add_new_left_hand_chord(MidiTimeline<MidiChord> &left_hand_chords, const lo
                              const MidiTimeline<MidiChord> &chords) {
     MidiChord left_hand_chord = chords.event(chord_id);
     left_hand_chord.notes = left_hand_notes;
-    left_hand_chords.insert(chords.tick(chord_id), std::move(left_hand_chord));
+    left_hand_chords.insert(chords.tick(chord_id), loia::move(left_hand_chord));
 }
 
 void split_into_left_right_hands(loia::BTreeMultiMap<int, MTrack> &tracks) {
@@ -396,11 +395,11 @@ void split_into_left_right_hands(loia::BTreeMultiMap<int, MTrack> &tracks) {
             continue;
         }
         if (auto left = split_staff(track)) {
-            additions.emplace_back(key, std::move(*left));
+            additions.emplace_back(key, loia::move(*left));
         }
     }
     for (auto &[key, track] : additions) {
-        tracks.emplace(key, std::move(track));
+        tracks.emplace(key, loia::move(track));
     }
 }
 }} // namespace mu::iex::midi::LRHand

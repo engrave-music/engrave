@@ -22,6 +22,8 @@
 
 #include "tremolotwochord.h"
 
+#include <loia/algo.h>
+
 #include "chord.h"
 #include "draw/types/transform.h"
 #include "engraving/style/styletypes.h"
@@ -346,13 +348,13 @@ void TremoloTwoChord::clear_beam_segments_impl() {
 int TremoloTwoChord::max_cr_move_impl() const {
     const Chord *c1 = chord1();
     const Chord *c2 = chord2();
-    return (c1 && c2) ? std::max(c1->staff_move(), c2->staff_move()) : 0;
+    return (c1 && c2) ? loia::max(c1->staff_move(), c2->staff_move()) : 0;
 }
 
 int TremoloTwoChord::min_cr_move_impl() const {
     const Chord *c1 = chord1();
     const Chord *c2 = chord2();
-    return (c1 && c2) ? std::min(c1->staff_move(), c2->staff_move()) : 0;
+    return (c1 && c2) ? loia::min(c1->staff_move(), c2->staff_move()) : 0;
 }
 
 // used for palettes

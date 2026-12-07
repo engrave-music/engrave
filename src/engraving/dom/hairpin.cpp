@@ -22,7 +22,7 @@
 
 #include "hairpin.h"
 
-#include <cmath>
+#include <loia/algo.h>
 
 #include "draw/types/transform.h"
 #include "dynamic.h"
@@ -153,7 +153,7 @@ TextBase *Hairpin::find_start_dynamic_or_expression(PlacementV seg_placement, bo
     }
 
     if (dynamics_and_expr.size() > 1) {
-        std::sort(dynamics_and_expr.begin(), dynamics_and_expr.end(), [](TextBase *item1, TextBase *item2) {
+        loia::sort(dynamics_and_expr.begin(), dynamics_and_expr.end(), [](TextBase *item1, TextBase *item2) noexcept {
             bool dynamic_before_expression = item1->is_dynamic() && item2->is_expression();
             bool one_is_anchor_to_previous = item1->is_dynamic() && to_dynamic(item1)->anchor_to_end_of_previous() && item2->is_dynamic() &&
                                              !to_dynamic(item2)->anchor_to_end_of_previous();
@@ -214,7 +214,7 @@ TextBase *Hairpin::find_end_dynamic_or_expression(PlacementV placement_value, bo
     }
 
     if (dynamics_and_expr.size() > 1) {
-        std::sort(dynamics_and_expr.begin(), dynamics_and_expr.end(), [](TextBase *item1, TextBase *item2) {
+        loia::sort(dynamics_and_expr.begin(), dynamics_and_expr.end(), [](TextBase *item1, TextBase *item2) noexcept {
             bool dynamic_before_expression = item1->is_dynamic() && item2->is_expression();
             bool one_is_anchor_to_previous = item1->is_dynamic() && to_dynamic(item1)->anchor_to_end_of_previous() && item2->is_dynamic() &&
                                              !to_dynamic(item2)->anchor_to_end_of_previous();

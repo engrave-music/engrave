@@ -22,6 +22,7 @@
 
 #include "editstaffbrackets.h"
 
+#include <loia/algo.h>
 #include <loia/vec.h>
 
 #include "../dom/bracketitem.h"
@@ -149,7 +150,7 @@ void EditStaffBrackets::change_bracket_column(Score *score, staff_idx_t staff_id
         return;
     }
 
-    size_t idx = std::max(old_column, new_column);
+    size_t idx = loia::max(old_column, new_column);
     fill_brackets(score, staff_idx, idx);
     loia::Vec<BracketItemId> &staff_brackets = score->mut_bracket_ids(staff_idx);
     int step = new_column > old_column ? 1 : -1;

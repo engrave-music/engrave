@@ -21,10 +21,9 @@
  */
 #pragma once
 
-#include <cmath>
-#include <cstddef>
-
 #include <loia/algo.h>
+#include <loia/math.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 namespace muse {
@@ -80,11 +79,11 @@ inline void set_default_compare_real_precision() {
 }
 
 inline bool real_is_equal(double p1, double p2) noexcept {
-    return std::abs(p1 - p2) * compare_double_epsilon_value <= loia::min(std::abs(p1), std::abs(p2));
+    return loia::abs(p1 - p2) * compare_double_epsilon_value <= loia::min(loia::abs(p1), loia::abs(p2));
 }
 
 inline bool real_is_equal(float p1, float p2) noexcept {
-    return std::fabs(p1 - p2) * compare_float_epsilon_value <= loia::min(std::fabs(p1), std::fabs(p2));
+    return loia::fabs(p1 - p2) * compare_float_epsilon_value <= loia::min(loia::fabs(p1), loia::fabs(p2));
 }
 
 inline bool real_is_equal(const loia::Vec<double> &v1, const loia::Vec<double> &v2) noexcept {
@@ -92,7 +91,7 @@ inline bool real_is_equal(const loia::Vec<double> &v1, const loia::Vec<double> &
         return false;
     }
 
-    for (size_t i = 0; i < v1.size(); ++i) {
+    for (loia::usize i = 0; i < v1.size(); ++i) {
         if (!real_is_equal(v1[i], v2[i])) {
             return false;
         }
@@ -106,7 +105,7 @@ inline bool real_is_equal(const loia::Vec<float> &v1, const loia::Vec<float> &v2
         return false;
     }
 
-    for (size_t i = 0; i < v1.size(); ++i) {
+    for (loia::usize i = 0; i < v1.size(); ++i) {
         if (!real_is_equal(v1[i], v2[i])) {
             return false;
         }
@@ -123,20 +122,20 @@ inline bool real_is_equal_or_more(float p1, float p2) noexcept { return p1 > p2 
 
 inline bool real_is_equal_or_less(float p1, float p2) noexcept { return p1 < p2 || real_is_equal(p1, p2); }
 
-inline bool real_is_null(double d) noexcept { return std::abs(d) <= compare_double_null_value; }
+inline bool real_is_null(double d) noexcept { return loia::abs(d) <= compare_double_null_value; }
 
-inline bool real_is_null(float d) noexcept { return std::fabs(d) <= compare_float_null_value; }
+inline bool real_is_null(float d) noexcept { return loia::fabs(d) <= compare_float_null_value; }
 
 inline double real_round(double value, int prec) {
     int round = pow10(prec);
-    return std::floor(value * round + 0.5) / round;
+    return loia::floor(value * round + 0.5) / round;
 }
 
 inline double real_round(float value, int prec) { return real_round(static_cast<double>(value), prec); }
 
 inline double real_floor(double value, int prec) {
     int round = pow10(prec);
-    return std::floor(value * round) / round;
+    return loia::floor(value * round) / round;
 }
 
 inline double real_floor(float value, int prec) { return real_round(static_cast<double>(value), prec); }

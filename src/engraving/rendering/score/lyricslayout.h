@@ -24,6 +24,7 @@
 
 #include <loia/btree.h>
 #include <loia/optional.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "layoutcontext.h"
@@ -42,7 +43,7 @@ struct LyricsLayout {
 private:
     struct LyricsLineRef {
         LyricsLine *line = nullptr;
-        uint32_t seg_idx = 0;
+        loia::u32 seg_idx = 0;
     };
 
     struct LyricsVerse {
@@ -52,7 +53,7 @@ private:
     public:
         void add_lyrics(Lyrics *l) { lyrics_.push_back(l); }
 
-        void add_line(LyricsLine *line, uint32_t seg_idx) { lines_.push_back({line, seg_idx}); }
+        void add_line(LyricsLine *line, loia::u32 seg_idx) { lines_.push_back({line, seg_idx}); }
 
         const loia::Vec<Lyrics *> &lyrics() const { return lyrics_; }
 

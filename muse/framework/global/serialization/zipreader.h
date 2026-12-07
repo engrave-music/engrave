@@ -38,7 +38,7 @@ struct ZipReader {
         bool is_dir = false;
         bool is_file = false;
         bool is_sym_link = false;
-        uint64_t size = 0;
+        loia::u64 size = 0;
 
         bool is_valid() const { return is_dir || is_file || is_sym_link; }
     };

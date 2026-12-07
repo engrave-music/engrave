@@ -24,6 +24,7 @@
 #define MUSE_AUDIO_REVERBFILTERS_H
 
 #include <loia/algo.h>
+#include <loia/math.h>
 
 namespace muse::audio::fx::reverbfilters {
 template <typename T>
@@ -68,7 +69,7 @@ struct OnePoleCoeffs {
 /// this leads to gain 0 at nyquist.
 template <typename T>
 auto one_pole_coeffs_lowpass_blt(T freq, double sample_rate) {
-    auto alpha = std::tan(3.14159265358979323846 * freq / sample_rate); // prewarp
+    auto alpha = loia::tan(3.14159265358979323846 * freq / sample_rate); // prewarp
     OnePoleCoeffs<T> cf;
     auto n = 1 / (1 + alpha);
     cf.b0 = alpha * n;
@@ -83,9 +84,9 @@ template <typename T>
 auto one_pole_coeffs_lowpass1_point(T freq, T gain_fact, double sample_rate) {
     gain_fact = loia::min(T(0.9999), gain_fact);
 
-    auto cw = std::cos(6.28318530717958647692 * freq / sample_rate);
+    auto cw = loia::cos(6.28318530717958647692 * freq / sample_rate);
     T g2 = gain_fact * gain_fact;
-    T root = (T) std::sqrt((1 - cw * cw) * (1 - g2));
+    T root = (T) loia::sqrt((1 - cw * cw) * (1 - g2));
 
     OnePoleCoeffs<T> cf;
     cf.b0 = -T((gain_fact * root - (1 - cw) * g2) / (2 * g2 - 1 - cw));

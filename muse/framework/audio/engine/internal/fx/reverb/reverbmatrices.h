@@ -23,6 +23,8 @@
 #ifndef MUSE_AUDIO_REVERBMATRICES_H
 #define MUSE_AUDIO_REVERBMATRICES_H
 
+#include <loia/math.h>
+
 #include "global/asserts.h"
 
 namespace muse::audio::fx { namespace reverb_matrices {
@@ -37,7 +39,7 @@ template <>
 inline void hadamard<8>(const float i[8], float o[8]) {
     // log2(n)*n adds n muls = 24 adds, 8 muls
 
-    const float fact = 1.f / std::sqrt(8.f);
+    const float fact = 1.f / loia::sqrt(8.f);
 
     float a[] = {i[7] + i[0], i[6] + i[1], i[5] + i[3], i[2] + i[4]};
     float b[] = {i[7] - i[0], i[6] - i[1], i[5] - i[3], i[2] - i[4]};
@@ -63,7 +65,7 @@ inline void hadamard<12>(const float i[12], float o[12]) {
     // autism. The 12x12 hadamard matrix is quite irregular (there exists only one).
     // I grouped operations as simd-friendly as I could.
 
-    const float fact = 1.f / std::sqrt(12.f);
+    const float fact = 1.f / loia::sqrt(12.f);
 
     float a[] = {i[7] + i[4], i[10] + i[11], i[2] + i[5], i[0] + i[1], i[8] + i[9], i[6] + i[3]};
     float b[] = {i[7] - i[4], i[10] - i[11], i[2] - i[5], i[0] - i[1], i[8] - i[9], i[6] - i[3]};
@@ -90,7 +92,7 @@ template <>
 inline void hadamard<16>(const float i[16], float o[16]) {
     // 16 + 16 + 16 + 16 = 64 adds, 16 muls
 
-    const float fact = 1.f / std::sqrt(16.f);
+    const float fact = 1.f / loia::sqrt(16.f);
 
     float a[] = {i[10] + i[4], i[0] + i[5], i[15] + i[11], i[12] + i[7], i[2] + i[14], i[1] + i[8], i[3] + i[9], i[13] + i[6]};
     float b[] = {i[10] - i[4], i[0] - i[5], i[15] - i[11], i[12] - i[7], i[2] - i[14], i[1] - i[8], i[3] - i[9], i[13] - i[6]};
@@ -122,7 +124,7 @@ inline void hadamard<16>(const float i[16], float o[16]) {
 template <>
 inline void hadamard<24>(const float i[24], float o[24]) {
     // 24 + 48 + 48 = 120 adds, 24 muls
-    const float fact = 1.f / std::sqrt(24.f);
+    const float fact = 1.f / loia::sqrt(24.f);
 
     float a[] = {i[11] + i[12], i[23] + i[14], i[4] + i[2],   i[1] + i[22], i[3] + i[19], i[9] + i[0],
                  i[17] + i[7],  i[5] + i[10],  i[21] + i[13], i[6] + i[18], i[8] + i[15], i[20] + i[16]};

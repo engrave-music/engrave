@@ -21,8 +21,7 @@
  */
 #include "importmidi_simplify.h"
 
-#include <algorithm>
-
+#include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -154,7 +153,7 @@ void shorten_drum_note(MidiNote &note, MidiEventId it, const MidiTimeline<MidiCh
                               // set note off time to be inside that tuplet
         const auto &tuplet = tuplets.event(chord.tuplet);
         const auto len = tuplet.len / tuplet.tuplet_number;
-        const auto new_off_time = std::min(on_time + len, tuplet.on_time + tuplet.len);
+        const auto new_off_time = loia::min(on_time + len, tuplet.on_time + tuplet.len);
         if (note.off_time > new_off_time) {
             note.off_time = new_off_time;
             note.is_in_tuplet = true;

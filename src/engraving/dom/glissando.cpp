@@ -22,9 +22,7 @@
 
 #include "glissando.h"
 
-#include <algorithm>
-#include <cmath>
-
+#include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/flat_set.h>
 
@@ -157,8 +155,9 @@ bool Glissando::pitch_steps(const Spanner *spanner, loia::Vec<int> &pitch_offset
 
             for (int p = pitch_start + direction; p != pitch_end; p += direction) {
                 // Count times pitch occurs in harp pedalling - this accounts for enharmonics
-                int pitch_occurrences =
-                    std::count(playable_pitches.begin(), playable_pitches.end(), p % ::mu::engraving::pitch_delta_octave);
+                const int target_pitch = p % ::mu::engraving::pitch_delta_octave;
+                int pitch_occurrences = static_cast<int>(loia::count_if(playable_pitches.begin(), playable_pitches.end(),
+                                                                        [target_pitch](int v) noexcept { return v == target_pitch; }));
                 if (pitch_occurrences > 0) {
                     for (int i = 0; i < pitch_occurrences; ++i) {
                         pitch_offsets.push_back(p - pitch_start);

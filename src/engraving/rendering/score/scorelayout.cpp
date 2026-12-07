@@ -21,6 +21,8 @@
  */
 #include "scorelayout.h"
 
+#include <loia/algo.h>
+
 #include "dom/masterscore.h"
 #include "dom/measure.h"
 #include "dom/page.h"
@@ -100,8 +102,8 @@ void ScoreLayout::layout_range(Score *score, const Fraction &st, const Fraction 
         if (!collision) return;
         ctx.mut_layout_data().retire_measure_borrowers(*measure);
         if (auto *system = measure->system()) {
-            if (auto *first = system->first_measure()) stick = std::min(stick, first->tick());
-            if (auto *last = system->last_measure()) etick = std::max(etick, last->end_tick());
+            if (auto *first = system->first_measure()) stick = loia::min(stick, first->tick());
+            if (auto *last = system->last_measure()) etick = loia::max(etick, last->end_tick());
         }
     };
     const auto retire_segment_output = [&] {
@@ -138,9 +140,10 @@ void ScoreLayout::layout_range(Score *score, const Fraction &st, const Fraction 
         // Score-wide visibility must agree in all systems, including those
         // reused by a range layout. Refit them with the affected origins visible.
         for (const auto &[part, states] : sharing_output.stave_sharing_states) {
-            if (std::ranges::any_of(states, [](const auto &entry) { return entry.second.capacity_exhausted; })) {
-                if (!std::ranges::contains(sharing_output.suspended_shared_parts, part)) {
-                    sharing_output.suspended_shared_parts.push_back(part);
+            if (loia::any_of(states.begin(), states.end(), [](const auto &entry) noexcept { return entry.second.capacity_exhausted; })) {
+                auto &suspended = sharing_output.suspended_shared_parts;
+                if (loia::find(suspended.begin(), suspended.end(), part) == suspended.end()) {
+                    suspended.push_back(part);
                 }
             }
         }

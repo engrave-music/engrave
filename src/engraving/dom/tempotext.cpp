@@ -22,8 +22,7 @@
 
 #include "tempotext.h"
 
-#include <algorithm>
-#include <cmath>
+#include <loia/algo.h>
 
 #include "containers.h"
 #include "engraving/style/styletypes.h"
@@ -228,7 +227,7 @@ BeatsPerSecond TempoText::tempo() const {
     if (is_relative_) {
         const BeatsPerSecond tempo_before = score()->tempo(tick() - Fraction::eps());
         const BeatsPerSecond v = tempo_before * relative_;
-        return BeatsPerSecond(std::clamp(v.val, Constants::min_tempo.val, Constants::max_tempo.val));
+        return BeatsPerSecond(loia::clamp(v.val, Constants::min_tempo.val, Constants::max_tempo.val));
     }
     return tempo_;
 }
@@ -263,8 +262,10 @@ void TempoText::update_tempo() {
     muse::text_ops::replace_in_place(s, "c.", "");
     muse::text_ops::replace_in_place(s, "approx.", "");
     const auto text = s.view();
+    const TempoPattern *patterns_begin = tempo_patterns;
+    const TempoPattern *patterns_end = tempo_patterns + (sizeof(tempo_patterns) / sizeof(tempo_patterns[0]));
     for (const TempoPattern &left : tempo_patterns) {
-        const TempoPattern *relative_right = std::end(tempo_patterns);
+        const TempoPattern *relative_right = patterns_end;
         for (auto pos = text.find(left.glyph); pos; pos = text.find(left.glyph, *pos + left.glyph.size())) {
             const size_t length = left.match(text.substr(*pos));
             if (length == 0) {
@@ -284,14 +285,14 @@ void TempoText::update_tempo() {
                 }
                 return;
             }
-            for (const TempoPattern *pattern = std::begin(tempo_patterns); pattern < relative_right; ++pattern) {
+            for (const TempoPattern *pattern = patterns_begin; pattern < relative_right; ++pattern) {
                 if (pattern->match(right)) {
                     relative_right = pattern;
                     break;
                 }
             }
         }
-        if (relative_right != std::end(tempo_patterns)) {
+        if (relative_right != patterns_end) {
             relative_ = relative_right->factor / left.factor;
             is_relative_ = true;
             return;

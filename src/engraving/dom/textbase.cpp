@@ -22,8 +22,6 @@
 
 #include "textbase.h"
 
-#include <cmath>
-
 #include <loia/array.h>
 #include <loia/string.h>
 #include <loia/utility.h>
@@ -345,8 +343,8 @@ void TextBlock::insert(size_t column, const CharFormat &format, const loia::Stri
                 fragments_.insert(i, TextFragment(format, s));
             } else {
                 TextFragment f2 = i->split(rcol);
-                i = fragments_.insert(std::next(i), TextFragment(format, s));
-                fragments_.insert(std::next(i), std::move(f2));
+                i = fragments_.insert(i + 1, TextFragment(format, s));
+                fragments_.insert(i + 1, loia::move(f2));
             }
         } else {
             muse::text_ops::insert_at(i->text, static_cast<loia::usize>(ridx), s);
@@ -424,19 +422,19 @@ void TextBlock::change_format(FormatId id, const FormatValue &data, int start, i
             // left
             TextFragment f = i->split(start + n - col);
             i->change_format(id, data);
-            i = fragments_.insert(std::next(i), std::move(f));
+            i = fragments_.insert(i + 1, loia::move(f));
         } else if (start > col && ((start + n) < end_col)) {
             // middle
             TextFragment lf = i->split(start + n - col);
             TextFragment mf = i->split(start - col);
             mf.change_format(id, data);
-            i = fragments_.insert(std::next(i), std::move(mf));
-            i = fragments_.insert(std::next(i), std::move(lf));
+            i = fragments_.insert(i + 1, loia::move(mf));
+            i = fragments_.insert(i + 1, loia::move(lf));
         } else if (start > col) {
             // right
             TextFragment f = i->split(start - col);
             f.change_format(id, data);
-            i = fragments_.insert(std::next(i), std::move(f));
+            i = fragments_.insert(i + 1, loia::move(f));
         } else {
             if (id == FormatId::FONT_FAMILY && i->format.font_family() == "ScoreText") {
                 void(0); // do nothing, we need to leave that as is

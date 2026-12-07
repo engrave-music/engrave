@@ -22,8 +22,7 @@
 
 #include "navigation.h"
 
-#include <algorithm>
-#include <iterator>
+#include <loia/algo.h>
 
 #include "../dom/chord.h"
 #include "../dom/engravingitem.h"
@@ -50,7 +49,7 @@ ChordRest *Navigation::next_chord_rest(const ChordRest *cr, const ChordRestNavig
             cr = to_chord_rest(cr->ownership_parent());
         } else if (cr->is_grace_before()) {
             const auto group = pc->grace_notes_before();
-            auto i = std::find(group.begin(), group.end(), c);
+            auto i = loia::find(group.begin(), group.end(), c);
             if (i == group.end()) {
                 return nullptr; // unable to find self?
             }
@@ -62,7 +61,7 @@ ChordRest *Navigation::next_chord_rest(const ChordRest *cr, const ChordRestNavig
             return pc;
         } else {
             const auto group = pc->grace_notes_after();
-            auto i = std::find(group.begin(), group.end(), c);
+            auto i = loia::find(group.begin(), group.end(), c);
             if (i == group.end()) {
                 return nullptr; // unable to find self?
             }
@@ -128,24 +127,38 @@ ChordRest *Navigation::prev_chord_rest(const ChordRest *cr, const ChordRestNavig
         if (options.skip_grace) {
             cr = to_chord_rest(cr->ownership_parent());
         } else if (cr->is_grace_before()) {
-            const auto group = pc->grace_notes_before();
-            auto i = std::find(group.begin(), group.end(), c);
-            if (i == group.end()) {
+            Chord *prev_grace = nullptr;
+            bool found = false;
+            for (Chord *grace : pc->grace_notes_before()) {
+                if (grace == c) {
+                    found = true;
+                    break;
+                }
+                prev_grace = grace;
+            }
+            if (!found) {
                 return nullptr; // unable to find self?
             }
-            if (i != group.begin()) {
-                return group[static_cast<size_t>(std::distance(group.begin(), i) - 1)];
+            if (prev_grace) {
+                return prev_grace;
             }
             // if this was first grace note before, fall through to find previous main note
             cr = pc;
         } else {
-            const auto group = pc->grace_notes_after();
-            auto i = std::find(group.begin(), group.end(), c);
-            if (i == group.end()) {
+            Chord *prev_grace = nullptr;
+            bool found = false;
+            for (Chord *grace : pc->grace_notes_after()) {
+                if (grace == c) {
+                    found = true;
+                    break;
+                }
+                prev_grace = grace;
+            }
+            if (!found) {
                 return nullptr; // unable to find self?
             }
-            if (i != group.begin()) {
-                return group[static_cast<size_t>(std::distance(group.begin(), i) - 1)];
+            if (prev_grace) {
+                return prev_grace;
             }
             // if this was first grace note after, return parent
             return pc;

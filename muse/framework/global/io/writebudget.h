@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <cstdint>
 #include <exception>
 
 #include <loia/fn.h>
 #include <loia/optional.h>
+#include <loia/types.h>
 
 namespace muse::io {
 
@@ -13,12 +13,12 @@ namespace muse::io {
 // deliberately conservative; a stopped budget never invokes a callback again.
 struct WriteBudget {
     enum class Failure { NONE, LIMIT, CANCELLED };
-    loia::Optional<std::uint64_t> output;
-    loia::Optional<std::uint64_t> working;
-    loia::Optional<std::uint64_t> archive_entry;
-    std::uint64_t archive_written = 0;
+    loia::Optional<loia::u64> output;
+    loia::Optional<loia::u64> working;
+    loia::Optional<loia::u64> archive_entry;
+    loia::u64 archive_written = 0;
     loia::Optional<loia::FnRef<bool() const>> cancelled = loia::nullopt;
-    std::uint64_t charged = 0;
+    loia::u64 charged = 0;
     Failure failure = Failure::NONE;
     std::exception_ptr callback_error;
 
@@ -35,7 +35,7 @@ struct WriteBudget {
         return failure == Failure::NONE;
     }
 
-    bool charge(std::uint64_t bytes) {
+    bool charge(loia::u64 bytes) {
         if (!poll()) return false;
         if (working && (charged > *working || bytes > *working - charged)) {
             failure = Failure::LIMIT;
@@ -45,7 +45,7 @@ struct WriteBudget {
         return true;
     }
 
-    bool output_size(std::uint64_t bytes) {
+    bool output_size(loia::u64 bytes) {
         if (!poll()) return false;
         if (output && bytes > *output) {
             failure = Failure::LIMIT;
@@ -54,7 +54,7 @@ struct WriteBudget {
         return true;
     }
 
-    bool entry_size(std::uint64_t bytes) {
+    bool entry_size(loia::u64 bytes) {
         if (archive_entry && (bytes > *archive_entry || (output && (archive_written > *output || bytes > *output - archive_written)))) {
             if (failure == Failure::NONE) failure = Failure::LIMIT;
             return false;

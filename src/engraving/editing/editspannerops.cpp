@@ -20,6 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/vec.h>
 
@@ -391,7 +392,7 @@ void Score::remove_stale_tie_jump_point(Tie *tie, bool undo) {
             continue;
         }
 
-        if (std::find_if((*tie->tie_jump_points()).begin(), (*tie->tie_jump_points()).end(), find_end_tie) !=
+        if (loia::find_if((*tie->tie_jump_points()).begin(), (*tie->tie_jump_points()).end(), find_end_tie) !=
             (*tie->tie_jump_points()).end()) {
             continue;
         }

@@ -21,7 +21,9 @@
  */
 #include "tupletlayout.h"
 
+#include <loia/algo.h>
 #include <loia/utf8.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "autoplace.h"
@@ -579,7 +581,7 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
             if (item->number()) {
                 //set width of bracket hole
                 double x = x_number - number_width * .5 - number_gap;
-                item->mutldata()->p1.rx() = std::min(item->p1().x(), x - 0.5 * l1); // ensure enough space for the number
+                item->mutldata()->p1.rx() = loia::min(item->p1().x(), x - 0.5 * l1); // ensure enough space for the number
                 double y = item->p1().y() + (x - item->p1().x()) * slope;
                 item->mutldata()->bracket_l[0] = PointF(item->p1().x(), item->p1().y());
                 item->mutldata()->bracket_l[1] = PointF(item->p1().x(), item->p1().y() - l1);
@@ -587,7 +589,7 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
 
                 //set width of bracket hole
                 x = x_number + number_width * .5 + number_gap;
-                item->mutldata()->p2.rx() = std::max(item->p2().x(), x + 0.5 * l1); // ensure enough space for the number
+                item->mutldata()->p2.rx() = loia::max(item->p2().x(), x + 0.5 * l1); // ensure enough space for the number
                 y = item->p1().y() + (x - item->p1().x()) * slope;
                 item->mutldata()->bracket_r[0] = PointF(x, y - l1);
                 item->mutldata()->bracket_r[1] = PointF(item->p2().x(), item->p2().y() - l1);
@@ -602,7 +604,7 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
             if (item->number()) {
                 //set width of bracket hole
                 double x = x_number - number_width * .5 - number_gap;
-                item->mutldata()->p1.rx() = std::min(item->p1().x(), x - 0.5 * l1); // ensure enough space for the number
+                item->mutldata()->p1.rx() = loia::min(item->p1().x(), x - 0.5 * l1); // ensure enough space for the number
                 double y = item->p1().y() + (x - item->p1().x()) * slope;
                 item->mutldata()->bracket_l[0] = PointF(item->p1().x(), item->p1().y());
                 item->mutldata()->bracket_l[1] = PointF(item->p1().x(), item->p1().y() + l1);
@@ -610,7 +612,7 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
 
                 //set width of bracket hole
                 x = x_number + number_width * .5 + number_gap;
-                item->mutldata()->p2.rx() = std::max(item->p2().x(), x + 0.5 * l1);
+                item->mutldata()->p2.rx() = loia::max(item->p2().x(), x + 0.5 * l1);
                 y = item->p1().y() + (x - item->p1().x()) * slope;
                 item->mutldata()->bracket_r[0] = PointF(x, y + l1);
                 item->mutldata()->bracket_r[1] = PointF(item->p2().x(), item->p2().y() + l1);
@@ -748,7 +750,7 @@ void TupletLayout::extend_to_end_of_duration(Tuplet *item, const ChordRest *end_
     const double padding = 0.6 * item->spatium();
 
     Segment *next_seg = ref_segment->rendered_next1_with_elems_on_staff(end_cr->v_staff_idx(), ~SegmentType::TIME_TICK);
-    x_result = std::min(x_result, next_seg->page_pos().x() - padding);
+    x_result = loia::min(x_result, next_seg->page_pos().x() - padding);
 
     track_idx_t start_track = staff2track(end_cr->v_staff_idx());
     track_idx_t end_track = start_track + ::mu::engraving::voices;
@@ -758,7 +760,7 @@ void TupletLayout::extend_to_end_of_duration(Tuplet *item, const ChordRest *end_
                 if (Tuplet *next_tuplet = chord_rest->tuplet()) {
                     if (next_tuplet->elements().front() == chord_rest && next_tuplet->is_up() == item->is_up()) {
                         double x_start_of_next_tuplet = next_tuplet->page_pos().x() + next_tuplet->p1().x();
-                        x_result = std::min(x_result, x_start_of_next_tuplet - padding);
+                        x_result = loia::min(x_result, x_start_of_next_tuplet - padding);
                     }
                 }
             }
@@ -770,8 +772,8 @@ void TupletLayout::extend_to_end_of_duration(Tuplet *item, const ChordRest *end_
     double y_above = item->p2().y() - (item->is_up() ? item->style().style_absolute(Sid::TUPLET_BRACKET_HOOK_HEIGHT) : 0.0);
     double y_below = item->p2().y() + (item->is_up() ? 0.0 : item->style().style_absolute(Sid::TUPLET_BRACKET_HOOK_HEIGHT));
     double left = next_seg_shape.left_most_edge_at_height(y_above, y_below);
-    x_result = std::min(x_result, left - padding);
+    x_result = loia::min(x_result, left - padding);
 
     double cur_pos = item->p2().x();
-    item->mutldata()->p2.rx() = std::max(cur_pos, x_result - item->measure()->page_pos().x());
+    item->mutldata()->p2.rx() = loia::max(cur_pos, x_result - item->measure()->page_pos().x());
 }

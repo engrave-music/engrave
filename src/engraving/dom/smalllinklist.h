@@ -22,11 +22,10 @@
 #pragma once
 
 #include <cassert>
-#include <cstddef>
-#include <initializer_list>
 
 #include <loia/algo.h>
 #include <loia/array.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -34,7 +33,7 @@ namespace mu::engraving {
 struct EngravingObject;
 
 struct SmallLinkList {
-    static constexpr std::size_t inline_capacity = 8;
+    static constexpr loia::usize inline_capacity = 8;
 
     using value_type = EngravingObject *;
     using iterator = EngravingObject **;
@@ -60,8 +59,6 @@ struct SmallLinkList {
         other.size_ = 0;
         return *this;
     }
-
-    SmallLinkList(std::initializer_list<EngravingObject *> init) : SmallLinkList(init.begin(), init.end()) {}
 
     template <typename It>
     SmallLinkList(It first, It last) {
@@ -102,7 +99,7 @@ struct SmallLinkList {
 
     const_iterator cend() const noexcept { return end(); }
 
-    std::size_t size() const noexcept { return size_; }
+    loia::usize size() const noexcept { return size_; }
 
     bool empty() const noexcept { return size_ == 0; }
 
@@ -126,12 +123,12 @@ struct SmallLinkList {
         return data()[size_ - 1];
     }
 
-    EngravingObject *&operator[](std::size_t index) noexcept {
+    EngravingObject *&operator[](loia::usize index) noexcept {
         assert(index < size_);
         return data()[index];
     }
 
-    EngravingObject *operator[](std::size_t index) const noexcept {
+    EngravingObject *operator[](loia::usize index) const noexcept {
         assert(index < size_);
         return data()[index];
     }
@@ -143,6 +140,6 @@ struct SmallLinkList {
 private:
     loia::Array<EngravingObject *, inline_capacity> inline_{};
     loia::Vec<EngravingObject *> overflow_;
-    std::size_t size_ = 0;
+    loia::usize size_ = 0;
 };
 } // namespace mu::engraving

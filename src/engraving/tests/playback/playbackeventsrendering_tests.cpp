@@ -20,14 +20,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include <algorithm>
-#include <cstdlib>
 #include <initializer_list>
 #include <memory>
 #include <vector>
 
 #include <gtest/gtest.h>
+#include <loia/algo.h>
 #include <loia/arc.h>
+#include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 
@@ -159,11 +159,13 @@ protected:
         loia::Span<const NoteRecord> notes{track.notes.data(), track.notes.size()};
         while (!notes.empty()) {
             const timestamp_t timestamp = notes.front().group_timestamp;
-            const auto end = std::ranges::find_if(notes, [timestamp](const NoteRecord &note) { return note.group_timestamp != timestamp; });
+            const auto end = loia::find_if(notes.begin(), notes.end(),
+                                           [timestamp](const NoteRecord &note) noexcept { return note.group_timestamp != timestamp; });
             groups.emplace_back(notes.begin(), end);
             notes = notes.subspan(groups.back().size());
         }
-        std::ranges::sort(groups, {}, [](const auto group) { return group.front().group_timestamp; });
+        loia::sort(groups.begin(), groups.end(),
+                   [](const auto &lhs, const auto &rhs) noexcept { return lhs.front().group_timestamp < rhs.front().group_timestamp; });
         for (std::size_t i = 1; i < groups.size(); ++i) {
             EXPECT_NE(groups[i - 1].front().group_timestamp, groups[i].front().group_timestamp);
         }
@@ -446,7 +448,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, Ornaments_TiedTrills) {
 TEST_F(EngravingPlaybackEventsRendererTests, Glissando_DiscreteAndContinuous) {
     // Discrete chromatic glissando (F4 -> B4).
     {
-        const size_t steps = pitch_steps_count(std::abs(pitch_level_diff(PitchClass::F, 4, PitchClass::B, 4)));
+        const size_t steps = pitch_steps_count(loia::abs(pitch_level_diff(PitchClass::F, 4, PitchClass::B, 4)));
         const float step_dur = static_cast<float>(k_quarter) / steps;
         std::vector<ExpectedNote> expected;
         for (size_t i = 0; i < steps; ++i) {
@@ -484,7 +486,9 @@ TEST_F(EngravingPlaybackEventsRendererTests, Glissando_DiscreteAndContinuous) {
             EXPECT_EQ(note.nominal_pitch_level, pitch_level(PitchClass::F, 4));
             const auto arts = result.note_articulations(note);
             EXPECT_EQ(arts.size(), 1u);
-            auto it = std::ranges::find(arts, ArticulationType::CONTINUOUS_GLISSANDO, &ArticulationRecord::type);
+            auto it = loia::find_if(arts.begin(), arts.end(), [](const ArticulationRecord &rec) noexcept {
+                return rec.type == ArticulationType::CONTINUOUS_GLISSANDO;
+            });
             ASSERT_NE(it, arts.end());
             EXPECT_EQ(it->timestamp, expected_ts[g]);
             EXPECT_EQ(it->overall_duration, k_quarter);
@@ -977,7 +981,8 @@ TEST_F(EngravingPlaybackEventsRendererTests, HandbellsLetVibrate) {
         EXPECT_FALSE(group.empty());
         for (const NoteRecord &note : group) {
             const auto arts = result.note_articulations(note);
-            auto it = std::ranges::find(arts, ArticulationType::PEDAL, &ArticulationRecord::type);
+            auto it = loia::find_if(arts.begin(), arts.end(),
+                                    [](const ArticulationRecord &rec) noexcept { return rec.type == ArticulationType::PEDAL; });
             if (note.actual_timestamp < lv1_end) {
                 ASSERT_NE(it, arts.end());
                 EXPECT_EQ(it->timestamp, lv1_start);

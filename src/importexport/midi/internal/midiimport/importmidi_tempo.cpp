@@ -21,9 +21,8 @@
  */
 #include "importmidi_tempo.h"
 
-#include <cmath>
-
 #include <loia/btree.h>
+#include <loia/math.h>
 
 #include "engraving/dom/dummyparent.h"
 #include "engraving/dom/factory.h"
@@ -99,7 +98,7 @@ static void set_tempo_to_score(Score *score, int tick, double beats_per_second, 
         return;
     }
 
-    const double tempo_in_bpm = round_tempo ? static_cast<int>(std::lround(beats_per_second * 60.0)) : (beats_per_second * 60.0);
+    const double tempo_in_bpm = round_tempo ? static_cast<int>(loia::lround(beats_per_second * 60.0)) : (beats_per_second * 60.0);
 
     Segment *segment = measure->get_chord_rest_or_time_tick_segment(f);
     TempoText *tempo_text = mu::engraving::Factory::create_tempo_text(segment);
@@ -116,7 +115,7 @@ static void set_tempo_to_score(Score *score, int tick, double beats_per_second, 
     }
 }
 
-static inline double round_to_bpm(double beats_per_second) { return static_cast<int>(std::lround(beats_per_second * 60.0)) / 60.0; }
+static inline double round_to_bpm(double beats_per_second) { return static_cast<int>(loia::lround(beats_per_second * 60.0)) / 60.0; }
 
 static void apply_all_tempo_events(const loia::BTreeMultiMap<int, MTrack> &tracks, Score *score, const bool round_tempo) {
     // Tempo-only tracks all share the same key in `tracks`, so iterating it directly would visit

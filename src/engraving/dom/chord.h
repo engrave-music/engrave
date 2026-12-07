@@ -27,12 +27,12 @@
  Definition of classes Chord, HelpLine and NoteList.
 */
 
-#include <iterator>
-
 #include <loia/flat_set.h>
 #include <loia/fn.h>
+#include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/small_vec.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "articulation.h"
@@ -82,15 +82,14 @@ enum class PlayEventType : unsigned char {
 // traversal state; neither the view nor its iterators write to the chord.
 struct GraceNotesView {
     struct Iterator {
-        using iterator_category = std::forward_iterator_tag;
         using value_type = Chord *;
-        using difference_type = std::ptrdiff_t;
+        using difference_type = loia::isize;
         using reference = Chord *;
         using pointer = Chord **;
 
         const Score *score = nullptr;
         const loia::Vec<ChordId> *source = nullptr;
-        size_t index = 0;
+        loia::usize index = 0;
         bool after = false;
         bool filter_unplayable = false;
 
@@ -123,14 +122,20 @@ struct GraceNotesView {
 
     bool empty() const { return begin() == end(); }
 
-    size_t size() const { return static_cast<size_t>(std::distance(begin(), end())); }
+    loia::usize size() const {
+        loia::usize count = 0;
+        for (auto it = begin(), e = end(); it != e; ++it) {
+            ++count;
+        }
+        return count;
+    }
 
     Chord *front() const { return *begin(); }
 
     Chord *back() const;
-    Chord *at(size_t index) const;
+    Chord *at(loia::usize index) const;
 
-    Chord *operator[](size_t index) const { return at(index); }
+    Chord *operator[](loia::usize index) const { return at(index); }
 
     operator loia::Vec<Chord *>() const {
         loia::Vec<Chord *> res;
@@ -236,7 +241,7 @@ struct ChordStemData {
 
     bool add_to_skyline() const noexcept { return visible && autoplace; }
 
-    void set_base_length(Spatium value) noexcept { base_length = Spatium(std::abs(value.val())); }
+    void set_base_length(Spatium value) noexcept { base_length = Spatium(loia::abs(value.val())); }
 };
 
 struct ChordStemSlashData {
@@ -338,7 +343,7 @@ public:
 
     const loia::Vec<LedgerLineData> &ledger_lines() const { return ldata()->ledger_lines; }
 
-    void resize_ledger_lines_to(size_t new_size);
+    void resize_ledger_lines_to(loia::usize new_size);
 
     double default_stem_length() const { return ldata()->default_stem_length; }
 

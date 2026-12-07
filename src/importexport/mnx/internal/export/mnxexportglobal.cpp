@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include <cmath>
-
+#include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/types.h>
 #include <loia/utility.h>
@@ -230,7 +229,7 @@ static void create_tempo(model::MeasureGlobal &mnx_measure, const TempoText *tem
     }
 
     model::Tempo mnx_tempo;
-    mnx_tempo.bpm = static_cast<int>(std::lround(bpm));
+    mnx_tempo.bpm = static_cast<int>(loia::lround(bpm));
     mnx_tempo.value = *note_value;
     if (rel_tick.is_not_zero()) {
         mnx_tempo.location = model::RhythmicPosition{.fraction = location};

@@ -27,6 +27,8 @@
 
 #include "system.h"
 
+#include <loia/algo.h>
+
 #include "beam.h"
 #include "box.h"
 #include "bracketitem.h"
@@ -174,7 +176,7 @@ void System::BracketData::set_staff_span(const System *system, const MStyle &sty
         }
 
         if (style.style_st(Sid::MUSICAL_SYMBOL_FONT) == "Leland") {
-            v = std::min(4, v);
+            v = loia::min(4, v);
         }
 
         // 1.625 is a "magic" number based on akkoladeDistance/4.0 (default value 6.5).
@@ -282,7 +284,7 @@ void System::append_measure(MeasureBase *mb) {
 }
 
 void System::remove_measure(MeasureBase *mb) {
-    ml_.erase(std::remove(ml_.begin(), ml_.end(), mb), ml_.end());
+    ml_.erase_if([mb](MeasureBase *item) noexcept { return item == mb; });
     if (mb->system() == this) {
         mb->set_system(nullptr);
     }
@@ -338,7 +340,7 @@ size_t System::get_brackets_columns_count() const {
     size_t columns = 0;
     for (const Staff *staff : score()->staves()) {
         for (auto bi : score()->brackets(staff->idx())) {
-            columns = std::max(columns, bi->column() + 1);
+            columns = loia::max(columns, bi->column() + 1);
         }
     }
     return columns;
@@ -363,7 +365,7 @@ staff_idx_t System::prev_visible_staff(staff_idx_t start_staff_idx) const {
     if (start_staff_idx == 0 || staves_.empty()) {
         return muse::nidx;
     }
-    start_staff_idx = std::min(start_staff_idx, static_cast<staff_idx_t>(staves_.size()));
+    start_staff_idx = loia::min(start_staff_idx, static_cast<staff_idx_t>(staves_.size()));
 
     for (staff_idx_t i = start_staff_idx - 1;; --i) {
         Staff *s = score()->staff(i);
@@ -382,7 +384,7 @@ staff_idx_t System::prev_visible_staff(staff_idx_t start_staff_idx) const {
 }
 
 staff_idx_t System::last_visible_staff() const {
-    const size_t nstaves = std::min(score()->nstaves(), staves_.size());
+    const size_t nstaves = loia::min(score()->nstaves(), staves_.size());
     if (nstaves < 1 || staves_.empty()) {
         return muse::nidx;
     }
@@ -530,7 +532,7 @@ Fraction System::snap_note(const Fraction &tick, const PointF p, int staff) cons
 }
 
 Measure *System::first_measure() const {
-    auto i = std::find_if(ml_.begin(), ml_.end(), [](MeasureBase *mb) { return mb->is_measure(); });
+    auto i = loia::find_if(ml_.begin(), ml_.end(), [](MeasureBase *mb) { return mb->is_measure(); });
     return i != ml_.end() ? to_measure(*i) : 0;
 }
 
@@ -666,7 +668,7 @@ double System::spacer_distance(bool up) const {
                     dist = sp->absolute_gap();
                     break;
                 } else {
-                    dist = std::max(dist, sp->absolute_gap());
+                    dist = loia::max(dist, sp->absolute_gap());
                 }
             }
         }

@@ -20,8 +20,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <loia/algo.h>
 #include <loia/hash_map.h>
 #include <loia/limits.h>
+#include <loia/math.h>
 
 #include "containers.h"
 #include "engraving/dom/arpeggio.h"
@@ -148,12 +150,12 @@ int GuitarPro5::read_beat_effects(int track, Segment *segment) {
         if (strokeup > 0) {
             a->set_arpeggio_type(ArpeggioType::DOWN_STRAIGHT);
             if (strokeup < 7) {
-                a->set_stretch(1.0 / std::pow(2, 6 - strokeup));
+                a->set_stretch(1.0 / loia::pow(2, 6 - strokeup));
             }
         } else if (strokedown > 0) {
             a->set_arpeggio_type(ArpeggioType::UP_STRAIGHT);
             if (strokedown < 7) {
-                a->set_stretch(1.0 / std::pow(2, 6 - strokedown));
+                a->set_stretch(1.0 / loia::pow(2, 6 - strokedown));
             }
         } else {
             delete a;
@@ -711,7 +713,7 @@ void GuitarPro5::read_measures(int /*startingTempo*/) {
     }
 
     if (!gp_lyrics.segments.empty()) {
-        size_t size = std::min(gp_lyrics.segments.size(), gp_lyrics.lyrics.size());
+        size_t size = loia::min(gp_lyrics.segments.size(), gp_lyrics.lyrics.size());
         for (size_t i = 0; i < size; ++i) {
             loia::String str = gp_lyrics.lyrics[i];
             auto seg = gp_lyrics.segments[i];
@@ -1245,7 +1247,7 @@ GuitarPro::ReadNoteResult GuitarPro5::read_note_effects(Note *note) {
                    type <= ::mu::iex::guitarpro::GuitarPro::harmonic_mark_semi) {
             int fret = (type == ::mu::iex::guitarpro::GuitarPro::harmonic_mark_tap ? (read_char() - note->fret()) : note->fret());
             float midi = note->pitch() + fret;
-            int current_octave = floor(midi / 12);
+            int current_octave = loia::floor(midi / 12);
             auto harm_note = (type == ::mu::iex::guitarpro::GuitarPro::harmonic_mark_artificial ? read_char() : 0);
             if (type == ::mu::iex::guitarpro::GuitarPro::harmonic_mark_artificial) {
                 read_char();

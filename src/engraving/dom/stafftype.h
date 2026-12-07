@@ -331,7 +331,7 @@ public:
 
     TextStyleType fret_text_style() const { return fret_text_style_; }
 
-    size_t fret_preset_idx() const { return fret_preset_idx_; }
+    loia::usize fret_preset_idx() const { return fret_preset_idx_; }
 
     // properties setters (setting some props invalidates metrics)
     void set_duration_font_name(const loia::String &);
@@ -372,7 +372,7 @@ public:
     void set_fret_use_text_style(bool val) { fret_use_text_style_ = val; }
 
     void set_fret_text_style(const TextStyleType &val);
-    void set_fret_preset_idx(size_t idx);
+    void set_fret_preset_idx(loia::usize idx);
     void set_fret_preset(const loia::String &str);
     void set_jianpu_text_style(const TextStyleType &val);
     void set_jianpu_font_size(double val);
@@ -399,7 +399,7 @@ public:
 
     // static functions for font config files
     static loia::Vec<loia::String> tab_font_names(bool b_duration);
-    static bool tab_font_data(bool b_duration, size_t n_idx, double &p_size, double &p_y_off);
+    static bool tab_font_data(bool b_duration, loia::usize n_idx, double &p_size, double &p_y_off);
 
     static void init_staff_types(const Color &default_color);
 
@@ -468,12 +468,12 @@ private:
     // Note: values in RASTER UNITS are independent from score scaling and
     //    must be multiplied by magS() to be used in contexts using sp units
     double duration_box_h_ = 0.0;
-    double duration_box_y_ = 0.0;    // the height and the y rect.coord. (relative to staff top line)
-                                     // of a box bounding all duration symbols (raster units) internally computed:
-                                     // depends upon _onString and the metrics of the duration font
-    muse::draw::Font duration_font_; // font used to draw dur. symbols; cached for efficiency
-    size_t duration_font_idx_ = 0;   // the index of current dur. font in dur. font array
-    double duration_y_offset_ = 0.0; // the vertical offset to draw duration symbols with respect to the
+    double duration_box_y_ = 0.0;       // the height and the y rect.coord. (relative to staff top line)
+                                        // of a box bounding all duration symbols (raster units) internally computed:
+                                        // depends upon _onString and the metrics of the duration font
+    muse::draw::Font duration_font_;    // font used to draw dur. symbols; cached for efficiency
+    loia::usize duration_font_idx_ = 0; // the index of current dur. font in dur. font array
+    double duration_y_offset_ = 0.0;    // the vertical offset to draw duration symbols with respect to the
     // string lines (raster units); internally computed: depends upon _onString and duration font
     double duration_grid_y_offset_ = 0.0; // the vertical offset to draw the bottom of duration grid with respect to the
     // string lines (raster units); internally computed: depends upon _onstring and duration font
@@ -493,8 +493,8 @@ private:
     double jianpu_box_h_ = 0.0;     // raster units
     muse::draw::Font fret_font_;    // font used to draw fret marks; cached for efficiency
     TablatureFretFont fret_font_info_;
-    size_t fret_preset_idx_ = 0; // the index of current fret font in fret font array
-    double fret_y_offset_ = 0.0; // the vertical offset to draw fret marks with respect to the string lines;
+    loia::usize fret_preset_idx_ = 0; // the index of current fret font in fret font array
+    double fret_y_offset_ = 0.0;      // the vertical offset to draw fret marks with respect to the string lines;
     double dead_fret_y_offset_ = 0.0;
     // (raster units); internally computed: depends upon _onString, _useNumbers
     // and the metrics of the fret font

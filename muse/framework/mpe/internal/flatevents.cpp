@@ -1,27 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "flatevents.h"
 
-#include <cmath>
 #include <stdexcept>
 
 #include <loia/algo.h>
 #include <loia/fn.h>
 #include <loia/limits.h>
+#include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/span.h>
+#include <loia/types.h>
 
 #include "realfn.h"
 
 namespace muse::mpe {
 namespace {
-std::uint32_t take_seq(TrackEvents &track) {
-    const std::uint32_t seq = track.next_seq;
+loia::u32 take_seq(TrackEvents &track) {
+    const loia::u32 seq = track.next_seq;
     track.next_seq = checked_grow(seq, 1);
     return seq;
 }
 
 template <class T>
-std::uint32_t buffer_end(const Buf<T> &buf) {
+loia::u32 buffer_end(const Buf<T> &buf) {
     return checked_grow<T>(buf.size(), 0);
 }
 
@@ -64,7 +65,7 @@ void append_note(TrackEvents &track, const NoteRecord &record, [[maybe_unused]] 
 Span append_pitch_curve(TrackEvents &track, const ArticulationMap &articulations, loia::Span<const CurvePoint> custom_pitch_curve,
                         FreezeProgress &progress) {
     if (!custom_pitch_curve.empty()) {
-        for (std::size_t i = 1; i < custom_pitch_curve.size(); ++i) {
+        for (loia::usize i = 1; i < custom_pitch_curve.size(); ++i) {
             if (custom_pitch_curve[i].at <= custom_pitch_curve[i - 1].at) {
                 throw std::logic_error("custom pitch curve must have strictly ascending keys");
             }
@@ -74,11 +75,11 @@ Span append_pitch_curve(TrackEvents &track, const ArticulationMap &articulations
         const bool aliases_pool =
             !track.curve_points.empty() && !loia::Less{}(custom_pitch_curve.data(), begin) && loia::Less{}(custom_pitch_curve.data(), end);
         if (aliases_pool) {
-            const std::size_t src_first = static_cast<std::size_t>(custom_pitch_curve.data() - begin);
-            const std::size_t src_count = custom_pitch_curve.size();
+            const loia::usize src_first = static_cast<loia::usize>(custom_pitch_curve.data() - begin);
+            const loia::usize src_count = custom_pitch_curve.size();
             reserve_checked(track.curve_points, checked_grow<CurvePoint>(track.curve_points.size(), src_count));
             const Span span{buffer_end(track.curve_points), 0};
-            for (std::size_t i = 0; i < src_count; ++i) {
+            for (loia::usize i = 0; i < src_count; ++i) {
                 const CurvePoint point = track.curve_points[src_first + i];
                 emplace_checked(track.curve_points, point);
                 progress.advance();
@@ -116,7 +117,7 @@ Span append_expression_curve(TrackEvents &track, const NoteEmitInput &input, con
     constexpr dynamic_level_t natural_dynamic_level = dynamic_level_from_type(DynamicType::NATURAL);
     const auto dynamic_range = loia::max(articulations.average_dynamic_range(), dynamic_level_step);
     const double amplitude_diff = static_cast<double>(articulation_dynamic_level) - natural_dynamic_level;
-    const double amplification_diff = std::trunc(amplitude_diff * dynamic_range / dynamic_level_step);
+    const double amplification_diff = loia::trunc(amplitude_diff * dynamic_range / dynamic_level_step);
     const double actual_dynamic_level = input.nominal_dynamic_level + amplification_diff;
 
     if (articulation_dynamic_level == 0 || actual_dynamic_level == articulation_dynamic_level) {

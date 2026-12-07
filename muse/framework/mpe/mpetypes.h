@@ -22,22 +22,20 @@
 
 #pragma once
 
-#include <cstddef>
-#include <cstdint>
-#include <math.h>
-
 #include <loia/algo.h>
 #include <loia/arc.h>
 #include <loia/array.h>
+#include <loia/flat_set.h>
 #include <loia/limits.h>
+#include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/string.h>
 #include <loia/traits.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
-#include "global/flatmap.h"
 #include "sortedrange.h"
 #include "soundid.h"
 #include "types/enumset.h"
@@ -49,8 +47,8 @@
 
 namespace muse::mpe {
 // common
-using usecs_t = std::int64_t; // microseconds
-using percentage_t = std::int32_t;
+using usecs_t = loia::i64; // microseconds
+using percentage_t = loia::i32;
 constexpr percentage_t one_percent = 100;
 constexpr percentage_t fifty_percent = ::muse::mpe::one_percent * 50;
 constexpr percentage_t hundred_percent = ::muse::mpe::one_percent * 100;
@@ -68,9 +66,9 @@ constexpr inline percentage_t percentage_from_factor(const float factor) {
 using timestamp_t = usecs_t;
 using duration_t = usecs_t;
 using duration_percentage_t = percentage_t;
-using voice_layer_idx_t = std::uint8_t;
-using staff_layer_idx_t = std::uint32_t;
-using layer_idx_t = std::uint32_t;
+using voice_layer_idx_t = loia::u8;
+using staff_layer_idx_t = loia::u32;
+using layer_idx_t = loia::u32;
 
 static constexpr duration_t infinite_duration = loia::max_value<duration_t>();
 
@@ -100,7 +98,7 @@ loia::Pair<duration_percentage_t, sorted_value_t<Curve>> amplitude_value_point(c
                                                                      loia::conditional_t<sizeof(Value) == 4, loia::u32, loia::u64>>>;
             return value < 0 ? Unsigned(0) - static_cast<Unsigned>(value) : static_cast<Unsigned>(value);
         } else {
-            return std::abs(value);
+            return loia::abs(value);
         }
     };
     auto max_it = curve.begin();
@@ -134,21 +132,19 @@ float velocity_fraction(const Curve &curve) {
         return 1.f;
     }
 
-    float factor = log10f(amplitude_point.second / static_cast<float>(duration));
+    float factor = loia::log10(amplitude_point.second / static_cast<float>(duration));
     return (factor + 1.f) / 2.f;
 }
 
 template <typename T>
-struct ValuesCurve : public FlatMap<duration_percentage_t, T> {
+struct ValuesCurve : public loia::FlatMap<duration_percentage_t, T> {
     loia::Pair<duration_percentage_t, T> amplitude_value_point() const { return ::muse::mpe::amplitude_value_point(*this); }
 
     T max_amplitude_level() const { return ::muse::mpe::max_amplitude_level(*this); }
 
     duration_percentage_t attack_phase_duration() const { return amplitude_value_point().first; }
 
-    duration_percentage_t release_phase_duration() const {
-        return this->empty() ? 0 : this->rbegin()->first - amplitude_value_point().first;
-    }
+    duration_percentage_t release_phase_duration() const { return this->empty() ? 0 : this->back().first - amplitude_value_point().first; }
 
     float velocity_fraction() const { return ::muse::mpe::velocity_fraction(*this); }
 };
@@ -172,7 +168,7 @@ enum class PitchClass : signed char {
 
 constexpr int steps_per_octave = 12;
 
-using octave_t = int_fast8_t;
+using octave_t = loia::i8;
 using pitch_level_t = percentage_t;
 using PitchCurve = ValuesCurve<pitch_level_t>;
 
@@ -350,7 +346,7 @@ enum class ArticulationType : signed char {
     LAST
 };
 
-using ArticulationTypeSet = EnumSet<ArticulationType, static_cast<size_t>(ArticulationType::LAST) + 1>;
+using ArticulationTypeSet = EnumSet<ArticulationType, static_cast<loia::usize>(ArticulationType::LAST) + 1>;
 
 inline bool is_multi_note_articulation(const ArticulationType type) {
     static const ArticulationTypeSet multi_types{
@@ -389,7 +385,7 @@ constexpr dynamic_level_t min_dynamic_level = 0;
 constexpr dynamic_level_t dynamic_level_step = 5 * ::muse::mpe::one_percent;
 
 inline dynamic_level_t dynamic_level_from_normalized(const real_t normalized) {
-    return static_cast<dynamic_level_t>(lround(normalized.raw() * ::muse::mpe::max_dynamic_level));
+    return static_cast<dynamic_level_t>(loia::lround(normalized.raw() * ::muse::mpe::max_dynamic_level));
 }
 
 enum class DynamicType : percentage_t {
@@ -512,10 +508,10 @@ struct ArticulationPatternSegment {
     }
 };
 
-using ArticulationPattern = FlatMap<duration_percentage_t, ArticulationPatternSegment>;
+using ArticulationPattern = loia::FlatMap<duration_percentage_t, ArticulationPatternSegment>;
 using ArticulationPatternPtr = loia::Optional<loia::Arc<const ArticulationPattern>>;
 
-inline const ArticulationPattern &pattern_or_empty(const ArticulationPatternPtr &pattern) {
+inline const ArticulationPattern &pattern_or_empty(const ArticulationPatternPtr &pattern) noexcept {
     static const ArticulationPattern empty_pattern;
     return pattern ? **pattern : empty_pattern;
 }
@@ -544,7 +540,7 @@ struct ArticulationsProfile {
 
     void remove_pattern(const ArticulationType type) { patterns_.erase(type); }
 
-    const FlatMap<ArticulationType, ArticulationPatternPtr> &data() const { return patterns_; }
+    const loia::FlatMap<ArticulationType, ArticulationPatternPtr> &data() const { return patterns_; }
 
     bool contains(const ArticulationType type) const { return patterns_.find(type) != patterns_.cend(); }
 
@@ -558,7 +554,7 @@ struct ArticulationsProfile {
     }
 
 private:
-    FlatMap<ArticulationType, ArticulationPatternPtr> patterns_;
+    loia::FlatMap<ArticulationType, ArticulationPatternPtr> patterns_;
 };
 
 using ArticulationsProfilePtr = loia::Optional<loia::Arc<ArticulationsProfile>>;
@@ -582,7 +578,7 @@ struct ArticulationMeta {
         : type(input_type), pattern(loia::move(input_pattern)), timestamp(input_timestamp), overall_duration(input_duration),
           overall_pitch_changes_range(overall_pitch_range), overall_dynamic_changes_range(overall_dynamic_range) {}
 
-    bool operator==(const ArticulationMeta &other) const {
+    bool operator==(const ArticulationMeta &other) const noexcept {
         return type == other.type && (pattern == other.pattern || pattern_or_empty(pattern) == pattern_or_empty(other.pattern)) &&
                timestamp == other.timestamp && overall_duration == other.overall_duration &&
                overall_pitch_changes_range == other.overall_pitch_changes_range &&
@@ -617,7 +613,7 @@ struct ArticulationAppliedData {
         update_occupied_range(input_occupied_from, input_occupied_to);
     }
 
-    bool operator==(const ArticulationAppliedData &other) const {
+    bool operator==(const ArticulationAppliedData &other) const noexcept {
         return meta == other.meta && applied_pattern_segment() == other.applied_pattern_segment() &&
                occupied_from_value == other.occupied_from_value && occupied_to_value == other.occupied_to_value &&
                occupied_pitch_changes_range == other.occupied_pitch_changes_range &&
@@ -649,7 +645,7 @@ struct ArticulationAppliedData {
         segment_index_ = lower == pattern.end() ? 0 : lower - pattern.begin();
     }
 
-    const ArticulationPatternSegment &applied_pattern_segment() const {
+    const ArticulationPatternSegment &applied_pattern_segment() const noexcept {
         static const ArticulationPatternSegment empty_segment;
         const auto &pattern = pattern_or_empty(meta.pattern);
         return pattern.empty() ? empty_segment : (pattern.begin() + segment_index_)->second;
@@ -661,7 +657,7 @@ private:
 };
 
 //! Ascending ArticulationType determines precedence for averaging fallbacks, per-note emission, and articulation selection.
-struct ArticulationMap : public FlatMap<ArticulationType, ArticulationAppliedData> {
+struct ArticulationMap : public loia::FlatMap<ArticulationType, ArticulationAppliedData> {
     static constexpr size_t expected_size = (::muse::mpe::hundred_percent / ::muse::mpe::ten_percent) + 1;
 
     void update_occupied_range(const ArticulationType type, const duration_percentage_t input_occupied_from,
@@ -736,18 +732,18 @@ private:
     }
 
     struct ParamsSum {
-        std::int64_t duration_factor_value = 0;
-        std::int64_t timestamp_offset_value = 0;
-        std::int64_t max_amplitude_level = 0;
-        std::int64_t pitch_range = 0;
-        std::int64_t dynamic_range = 0;
-        loia::Array<std::int64_t, expected_size> pitch_offset_map{};
-        loia::Array<std::int64_t, expected_size> dynamic_offset_map{};
+        loia::i64 duration_factor_value = 0;
+        loia::i64 timestamp_offset_value = 0;
+        loia::i64 max_amplitude_level = 0;
+        loia::i64 pitch_range = 0;
+        loia::i64 dynamic_range = 0;
+        loia::Array<loia::i64, expected_size> pitch_offset_map{};
+        loia::Array<loia::i64, expected_size> dynamic_offset_map{};
     };
 
     template <typename T>
-    static T clamped_average(std::int64_t sum, int count) {
-        return static_cast<T>(loia::clamp<std::int64_t>(sum / count, loia::min_value<T>(), loia::max_value<T>()));
+    static T clamped_average(loia::i64 sum, int count) {
+        return static_cast<T>(loia::clamp<loia::i64>(sum / count, loia::min_value<T>(), loia::max_value<T>()));
     }
 
     void sum_up_data(const ArticulationAppliedData &applied_articulation, ParamsSum &out) {
@@ -769,7 +765,7 @@ private:
             !exp_pattern.dynamic_offset_map.empty() && exp_pattern.max_amplitude_level() != dynamic_level_from_type(DynamicType::NATURAL);
 
         if (has_meaningful_dynamic_offset) {
-            std::size_t idx = 0;
+            loia::usize idx = 0;
             for (auto seg_it = exp_pattern.dynamic_offset_map.cbegin();
                  idx < out.dynamic_offset_map.size() && seg_it != exp_pattern.dynamic_offset_map.cend(); ++idx, ++seg_it) {
                 out.dynamic_offset_map[idx] += seg_it->second;
@@ -781,7 +777,7 @@ private:
         const bool has_meaningful_pitch_offset = !pitch_pattern.pitch_offset_map.empty() && pitch_pattern.max_amplitude_level() != 0;
 
         if (has_meaningful_pitch_offset) {
-            std::size_t idx = 0;
+            loia::usize idx = 0;
             for (auto seg_it = pitch_pattern.pitch_offset_map.cbegin();
                  idx < out.pitch_offset_map.size() && seg_it != pitch_pattern.pitch_offset_map.cend(); ++idx, ++seg_it) {
                 out.pitch_offset_map[idx] += seg_it->second;
@@ -834,7 +830,7 @@ private:
             average_dynamic_range_ = clamped_average<dynamic_level_t>(params_sum.dynamic_range, dynamic_changes_count);
             average_dynamic_offset_map_.reserve(expected_size);
 
-            for (std::size_t i = 0; i < expected_size; ++i) {
+            for (loia::usize i = 0; i < expected_size; ++i) {
                 average_dynamic_offset_map_.insert_or_assign(
                     static_cast<int>(i) * ::muse::mpe::ten_percent,
                     clamped_average<dynamic_level_t>(params_sum.dynamic_offset_map[i], dynamic_changes_count));
@@ -849,7 +845,7 @@ private:
             average_pitch_range_ = clamped_average<pitch_level_t>(params_sum.pitch_range, pitch_changes_count);
             average_pitch_offset_map_.reserve(expected_size);
 
-            for (std::size_t i = 0; i < expected_size; ++i) {
+            for (loia::usize i = 0; i < expected_size; ++i) {
                 average_pitch_offset_map_.insert_or_assign(
                     static_cast<int>(i) * ::muse::mpe::ten_percent,
                     clamped_average<pitch_level_t>(params_sum.pitch_offset_map[i], pitch_changes_count));
@@ -879,7 +875,7 @@ inline ArticulationType articulation_type(const ArticulationMap::value_type &ent
 template <typename Articulations, typename Accept>
 ArticulationType select_articulation(const Articulations &articulations, loia::Span<const ArticulationType> precedence, Accept &&accept) {
     ArticulationType best = ArticulationType::UNDEFINED;
-    std::size_t best_rank = precedence.size() + 1;
+    loia::usize best_rank = precedence.size() + 1;
 
     // ascending ArticulationType, so the first type of a rank wins
     for (const auto &entry : articulations) {
@@ -888,7 +884,7 @@ ArticulationType select_articulation(const Articulations &articulations, loia::S
             continue;
         }
 
-        const std::size_t rank = static_cast<std::size_t>(loia::find(precedence.begin(), precedence.end(), type) - precedence.begin());
+        const loia::usize rank = static_cast<loia::usize>(loia::find(precedence.begin(), precedence.end(), type) - precedence.begin());
         if (rank < best_rank) {
             best = type;
             best_rank = rank;

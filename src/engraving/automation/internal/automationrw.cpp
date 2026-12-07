@@ -22,12 +22,12 @@
 
 #include "automationrw.h"
 
-#include <cmath>
 #include <cstdint>
 #include <stdexcept>
 
 #include <loia/charconv.h>
 #include <loia/json.h>
+#include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
@@ -86,7 +86,7 @@ AutomationCurveKey read_key(loia::JsonRef curve) {
         loia::Optional<size_t> voice_idx;
         if (const loia::JsonRef voice_field = curve["voiceId"]) {
             const auto voice = voice_field.try_f64();
-            if (!voice || *voice < 0 || *voice >= ::mu::engraving::voices || std::trunc(*voice) != *voice) {
+            if (!voice || *voice < 0 || *voice >= ::mu::engraving::voices || loia::trunc(*voice) != *voice) {
                 return {};
             }
             voice_idx = static_cast<size_t>(*voice);
@@ -134,8 +134,8 @@ AutomationPoint read_point(loia::JsonRef source) {
 
 // Older MSCZ writers stored decimals with up to six places, without exponents.
 loia::String automation_number(double value) {
-    if (!std::isfinite(value)) throw std::overflow_error("Non-finite automation point");
-    if (std::abs(value) < 0x1p53 && std::trunc(value) == value) {
+    if (!loia::is_finite(value)) throw std::overflow_error("Non-finite automation point");
+    if (loia::abs(value) < 0x1p53 && loia::trunc(value) == value) {
         char buffer[loia::kMaxIntChars];
         const auto written = loia::to_chars(loia::Span<char>(buffer), static_cast<loia::i64>(value));
         if (!written) throw std::overflow_error("Cannot write automation point");

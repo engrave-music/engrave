@@ -22,8 +22,10 @@
 
 #include "figuredbass.h"
 
+#include <loia/math.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "chord.h"
@@ -624,7 +626,7 @@ double FiguredBass::additional_cont_line_x(double page_pos_y) const {
         // and item Y coord near enough to pagePosY
         if (fbi->cont_line() != FiguredBassItem::ContLine::NONE && fbi->digit() == ::mu::engraving::fbi_digit_none &&
             fbi->prefix() == FiguredBassItem::Modifier::NONE && fbi->suffix() == FiguredBassItem::Modifier::NONE &&
-            fbi->parenth4() == FiguredBassItem::Parenthesis::NONE && std::abs(pg_pos.y() + fbi->ldata()->pos().y() - page_pos_y) < 0.05) {
+            fbi->parenth4() == FiguredBassItem::Parenthesis::NONE && loia::abs(pg_pos.y() + fbi->ldata()->pos().y() - page_pos_y) < 0.05) {
             return pg_pos.x() + fbi->ldata()->pos().x();
         }
     }

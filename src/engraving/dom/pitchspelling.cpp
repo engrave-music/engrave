@@ -26,9 +26,9 @@
 
 #include "pitchspelling.h"
 
-#include <cstdlib>
-
+#include <loia/algo.h>
 #include <loia/array.h>
+#include <loia/math.h>
 
 #include "global/types/text_ops.h"
 #include "key.h"
@@ -510,7 +510,7 @@ JianpuSpelling tpc2_jianpu(int tpc, int tonic_tpc, KeyMode mode) {
     JianpuSpelling spelling;
     spelling.step_name = loia::String::repeated(step_names[jianpu_degree], 1);
     const char accidental = alteration < 0 ? 'b' : '#';
-    for (int i = 0; i < std::abs(alteration); ++i) {
+    for (int i = 0; i < loia::abs(alteration); ++i) {
         spelling.accidental.push_back(accidental);
     }
     return spelling;
@@ -645,7 +645,7 @@ void tpc2_function(int tpc, Key key, loia::String &acc_name, loia::String &step_
     step_name = loia::String::repeated(step_names.get(static_cast<loia::usize>(step)).value_or('\0'), 1);
 
     int alter = tpc2alter_by_key(tpc, key);
-    int accidental_no = std::abs(alter);
+    int accidental_no = loia::abs(alter);
     acc_name = loia::String();
     bool flat = alter < 0;
     for (int i = 0; i < accidental_no; i++) {
@@ -869,7 +869,7 @@ int clamp_enharmonic(int tpc, bool use_double_sharps_flats) {
     return tpc;
 }
 
-int clamp_pitch(int pitch) { return std::clamp(pitch, ::mu::engraving::min_pitch, ::mu::engraving::max_pitch); }
+int clamp_pitch(int pitch) { return loia::clamp(pitch, ::mu::engraving::min_pitch, ::mu::engraving::max_pitch); }
 
 int clamp_pitch_octaved(int pitch) {
     while (pitch > ::mu::engraving::max_pitch) {

@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/fn.h>
+#include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/small_vec.h>
 #include <loia/string.h>
@@ -203,7 +204,7 @@ public:
 
     void set_cent_offset(double v) { cent_offset_ = v; }
 
-    int quarter_tone_offset() const { return std::round(cent_offset_ / 50); }
+    int quarter_tone_offset() const { return static_cast<int>(loia::round(cent_offset_ / 50)); }
 
     int ottave_capo_fret() const;
     int linked_ottava_pitch_offset() const;

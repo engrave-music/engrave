@@ -22,9 +22,9 @@
 
 #include "edittimesig.h"
 
-#include <algorithm>
 #include <stdexcept>
 
+#include <loia/algo.h>
 #include <loia/hash_map.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -244,8 +244,10 @@ bool EditTimeSig::rewrite_measures(Score *score, Measure *start_measure, Measure
         loia::Vec<loia::Pair<SharedPart *, AuthoredStaveSharingStates>> preserved_states;
         for (auto *part : s->shared_parts()) {
             const auto &states = part->authored_states();
-            const auto first = std::ranges::lower_bound(states, tick1, std::less<>{}, &AuthoredStaveSharingStates::value_type::first);
-            const auto last = std::ranges::lower_bound(states, tick2, std::less<>{}, &AuthoredStaveSharingStates::value_type::first);
+            const auto first = loia::lower_bound(states.begin(), states.end(), tick1,
+                                                 [](const auto &entry, const Fraction &t) noexcept { return entry.first < t; });
+            const auto last = loia::lower_bound(states.begin(), states.end(), tick2,
+                                                [](const auto &entry, const Fraction &t) noexcept { return entry.first < t; });
             if (first != last) preserved_states.push_back({part, AuthoredStaveSharingStates(first, last)});
         }
         auto spanners = s->spanner_map().find_overlapping(tick1.ticks(), tick2.ticks());

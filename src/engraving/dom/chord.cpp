@@ -22,11 +22,13 @@
 
 #include "chord.h"
 
-#include <cmath>
 #include <new>
 #include <stdexcept>
 
+#include <loia/algo.h>
+#include <loia/array.h>
 #include <loia/flat_set.h>
+#include <loia/utility.h>
 
 #include "../editing/addremoveelement.h"
 #include "../editing/editchord.h"
@@ -77,7 +79,7 @@ using namespace mu::engraving;
 
 namespace mu::engraving {
 NoteParenthesisInfo::NoteParenthesisInfo(loia::Vec<Note *> n_list, bool generated) : generated_(generated) {
-    std::sort(n_list.begin(), n_list.end(), note_is_before);
+    loia::sort(n_list.begin(), n_list.end(), note_is_before);
     notes_.reserve(n_list.size());
     for (Note *note : n_list) {
         if (!note) continue;
@@ -515,7 +517,7 @@ double Chord::note_head_width() const { return score()->note_head_width() * mag(
 double Chord::right_edge_impl() const {
     double right = 0.0;
     for (Note *n : notes()) {
-        right = std::max(right, x() + n->x() + n->bbox_right_pos());
+        right = loia::max(right, x() + n->x() + n->bbox_right_pos());
     }
 
     return right;
@@ -705,7 +707,7 @@ void Chord::add_impl(EngravingItem *e) {
             assert(gc->note_type() != NoteType::NORMAL);
             assert(!gc->dom_id().is_null());
             // A linked chord may have fewer grace notes than the chord being edited.
-            size_t idx = std::min(gc->grace_index(), grace_notes_.size());
+            size_t idx = loia::min(gc->grace_index(), grace_notes_.size());
             grace_notes_.insert(grace_notes_.begin() + idx, EngravingObject::dom_handle(gc));
             for (size_t i = idx; i < grace_notes_.size(); ++i) resolve(grace_notes_[i])->set_grace_index(i);
         } break;
@@ -746,7 +748,7 @@ void Chord::remove_impl(EngravingItem *e) {
     switch (e->type()) {
         case ElementType::NOTE: {
             Note *note = to_note(e);
-            auto i = std::find(notes_.begin(), notes_.end(), EngravingObject::dom_handle(note));
+            auto i = loia::find(notes_.begin(), notes_.end(), EngravingObject::dom_handle(note));
             if (i != notes_.end()) {
                 notes_.erase(i);
                 if (has_layout_data())
@@ -779,7 +781,7 @@ void Chord::remove_impl(EngravingItem *e) {
         case ElementType::CHORDLINE: remove_el(e); break;
         case ElementType::CHORD: {
             Chord *grace = to_chord(e);
-            auto i = std::find(grace_notes_.begin(), grace_notes_.end(), EngravingObject::dom_handle(grace));
+            auto i = loia::find(grace_notes_.begin(), grace_notes_.end(), EngravingObject::dom_handle(grace));
             IF_ASSERT_FAILED(i != grace_notes_.end()) { break; }
             grace->set_grace_index(i - grace_notes_.begin());
             grace_notes_.erase(i);
@@ -1003,8 +1005,8 @@ void Chord::resize_ledger_lines_to(size_t new_size) { mutldata()->ledger_lines.r
 void Chord::set_beam_extension(double extension) {
     if (StemData *s = mut_stem()) {
         double base_length = absolute_from_spatium(s->base_length);
-        s->set_base_length(std::max(Spatium::from_absolute(base_length + extension, spatium()), 0.0_sp));
-        mutldata()->default_stem_length = std::max(ldata()->default_stem_length + extension, absolute_from_spatium(s->base_length));
+        s->set_base_length(loia::max(Spatium::from_absolute(base_length + extension, spatium()), 0.0_sp));
+        mutldata()->default_stem_length = loia::max(ldata()->default_stem_length + extension, absolute_from_spatium(s->base_length));
     }
 }
 
@@ -1195,9 +1197,11 @@ const NoteParenthesisInfo *Chord::matching_parenthesis_group(const NoteParenthes
     for (loia::usize i = note_parens_.size(); i-- > 0;) {
         const NoteParenthesisInfo &info = note_parens_[i];
         const auto notes = info.notes();
-        if (!notes.empty() && notes.size() == group_notes.size() && std::ranges::all_of(group_notes, [&](const Note *note) {
-                return std::ranges::any_of(
-                    notes, [&](const Note *candidate) { return candidate == note || note->is_linked(const_cast<Note *>(candidate)); });
+        if (!notes.empty() && notes.size() == group_notes.size() &&
+            loia::all_of(group_notes.begin(), group_notes.end(), [&](const Note *note) {
+                return loia::any_of(notes.begin(), notes.end(), [&](const Note *candidate) {
+                    return candidate == note || note->is_linked(const_cast<Note *>(candidate));
+                });
             }))
             return &info;
     }
@@ -1226,7 +1230,7 @@ void Chord::add_note_parenthesis_info(NoteParenthesisInfo note_paren_info) {
     if (!note_paren_info.score()) {
         note_paren_info.set_score(score());
     }
-    for (auto role : {AuthoredChildRole::PAREN_LEFT, AuthoredChildRole::PAREN_RIGHT}) {
+    for (auto role : loia::Array{AuthoredChildRole::PAREN_LEFT, AuthoredChildRole::PAREN_RIGHT}) {
         const AuthoredChildKey key{role, static_cast<uint32_t>(note_parens_.size()), 0, 1};
         if (!authored_overrides.carrier(key))
             authored_overrides.set_carrier({key, ElementType::PARENTHESIS, master_score()->eid_register()->new_eid(false)});
@@ -1843,7 +1847,7 @@ void Chord::request_show_stem_slash(bool show) {
 }
 
 void Chord::sort_notes() {
-    std::sort(notes_.begin(), notes_.end(), [this](NoteId a, NoteId b) { return note_is_before(resolve(a), resolve(b)); });
+    loia::sort(notes_.begin(), notes_.end(), [this](NoteId a, NoteId b) noexcept { return note_is_before(resolve(a), resolve(b)); });
 }
 
 //    Return next chord if all notes in this chord are tied to it.
@@ -1947,7 +1951,7 @@ TremoloChordType Chord::tremolo_chord_type() const {
 
 void Chord::change_property_impl(Pid id, const PropertyValue &new_value, PropertyFlags ps) {
     if (id == Pid::VISIBLE) {
-        for (auto role : {AuthoredChildRole::STEM, AuthoredChildRole::HOOK, AuthoredChildRole::STEM_SLASH})
+        for (auto role : loia::Array{AuthoredChildRole::STEM, AuthoredChildRole::HOOK, AuthoredChildRole::STEM_SLASH})
             EditVisibility::change_chord_child_visible(this, role, new_value.to_bool());
         process_siblings([=](EngravingItem *element) { element->change_property(id, new_value, ps); });
     }

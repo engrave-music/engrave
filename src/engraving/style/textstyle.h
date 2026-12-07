@@ -64,7 +64,7 @@ struct TextStyleProperty {
     Pid pid;
 };
 
-constexpr size_t text_style_size = 16;
+constexpr loia::usize text_style_size = 16;
 
 struct TextStyle {
     loia::Array<TextStyleProperty, ::mu::engraving::text_style_size> properties;
@@ -80,18 +80,18 @@ struct TextStyle {
 
     auto size() const { return properties.size(); }
 
-    auto &operator[](size_t i) { return properties[i]; }
+    auto &operator[](loia::usize i) { return properties[i]; }
 
-    const auto &operator[](size_t i) const { return properties[i]; }
+    const auto &operator[](loia::usize i) const { return properties[i]; }
 
-    auto &at(size_t i) {
+    auto &at(loia::usize i) {
         if (i >= properties.size()) {
             throw std::out_of_range("TextStyle::at");
         }
         return properties[i];
     }
 
-    const auto &at(size_t i) const {
+    const auto &at(loia::usize i) const {
         if (i >= properties.size()) {
             throw std::out_of_range("TextStyle::at");
         }

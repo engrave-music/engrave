@@ -27,9 +27,8 @@
  Definition of class Measure.
 */
 
-#include <cstdint>
-
 #include <loia/fn.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "measurebase.h"

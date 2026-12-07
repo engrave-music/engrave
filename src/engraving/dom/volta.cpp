@@ -22,7 +22,7 @@
 
 #include "volta.h"
 
-#include <algorithm>
+#include <loia/algo.h>
 
 #include "barline.h"
 #include "engraving/style/styletypes.h"
@@ -81,7 +81,7 @@ Volta::Volta(DummyParentOr<EngravingItem> parent) : TextLineBase(ElementType::VO
 ///
 void Volta::set_endings(const loia::Vec<int> &l) {
     endings_ = l;
-    std::sort(endings_.begin(), endings_.end());
+    loia::sort(endings_.begin(), endings_.end());
 }
 
 //---------------------------------------------------------

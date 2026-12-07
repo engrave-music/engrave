@@ -20,6 +20,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <loia/algo.h>
+#include <loia/math.h>
+
 #include "engraving/dom/arpeggio.h"
 #include "engraving/dom/articulation.h"
 #include "engraving/dom/capo.h"
@@ -148,12 +151,12 @@ int GuitarPro4::read_beat_effects(int track, Segment *segment) {
         if (strokeup > 0) {
             a->set_arpeggio_type(ArpeggioType::UP_STRAIGHT);
             if (strokeup < 7) {
-                a->set_stretch(1.0 / std::pow(2, 6 - strokeup));
+                a->set_stretch(1.0 / loia::pow(2, 6 - strokeup));
             }
         } else if (strokedown > 0) {
             a->set_arpeggio_type(ArpeggioType::DOWN_STRAIGHT);
             if (strokedown < 7) {
-                a->set_stretch(1.0 / std::pow(2, 6 - strokedown));
+                a->set_stretch(1.0 / loia::pow(2, 6 - strokedown));
             }
         } else {
             delete a;
@@ -447,7 +450,7 @@ GuitarPro::ReadNoteResult GuitarPro4::read_note(int string, int staff_idx, Note 
     int pitch = staff->part()->instrument()->string_data()->get_pitch(string, fret_number, staff, note->tick());
     note->set_fret(fret_number);
     note->set_string(string);
-    note->set_pitch(std::min(pitch, mu::engraving::max_pitch));
+    note->set_pitch(loia::min(pitch, mu::engraving::max_pitch));
 
     if (mod_mask2 & 0x10) {
         int type = read_u_int8(); // harmonic kind
@@ -1009,7 +1012,7 @@ bool GuitarPro4::read(IODevice *io) {
                             has_harmonic_pinch = read_result.harmonic_pinch || has_harmonic_pinch;
                             has_harmonic_tap = read_result.harmonic_tap || has_harmonic_tap;
                             has_harmonic_semi = read_result.harmonic_semi || has_harmonic_semi;
-                            dynam = std::max(dynam, previous_dynamic_by_track[track]);
+                            dynam = loia::max(dynam, previous_dynamic_by_track[track]);
                             note->set_tpc_from_pitch();
                         }
                     }

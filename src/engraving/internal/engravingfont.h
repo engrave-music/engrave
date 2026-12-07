@@ -21,6 +21,7 @@
  */
 #pragma once
 
+#include <loia/flat_set.h>
 #include <loia/hash_map.h>
 #include <loia/string.h>
 #include <loia/vec.h>
@@ -28,7 +29,6 @@
 #include "draw/types/font.h"
 #include "draw/types/geometry.h"
 #include "engraving/types/propertyvalue.h"
-#include "global/flatmap.h"
 #include "infrastructure/shape.h"
 #include "infrastructure/smufl.h"
 #include "style/sid.h"
@@ -98,7 +98,7 @@ private:
         Shape shape_with_cutouts;
         double advance = 0.0;
 
-        muse::FlatMap<SmuflAnchorId, PointF> smufl_anchors;
+        loia::FlatMap<SmuflAnchorId, PointF> smufl_anchors;
         SymIdList sub_symbol_ids;
 
         bool is_valid() const { return code != 0 && bbox.is_valid(); }

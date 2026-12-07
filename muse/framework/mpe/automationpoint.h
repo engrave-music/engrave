@@ -150,7 +150,8 @@ inline real_t evaluate_curve_at(const Curve &curve, const sorted_key_t<Curve> &p
     }
 
     real_t normalized = entry_value(*it).out_value;
-    const auto next = std::next(it);
+    auto next = it;
+    ++next;
     if (next != curve.end()) {
         const real_t t = static_cast<real_t>(pos - entry_key(*it)) / static_cast<real_t>(entry_key(*next) - entry_key(*it));
         normalized = evaluate_at(entry_value(*next), entry_value(*it).out_value, t);
@@ -181,7 +182,8 @@ void resample_curve(const Curve &curve, sorted_key_t<Curve> step_interval, Callb
             return;
         }
 
-        const auto next = std::next(it);
+        auto next = it;
+        ++next;
         if (next == curve.end()) {
             continue;
         }
@@ -194,9 +196,9 @@ void resample_curve(const Curve &curve, sorted_key_t<Curve> step_interval, Callb
         }
 
         const Key interval_duration = entry_key(*next) - entry_key(*it);
-        const size_t steps = loia::max(size_t((interval_duration + step_interval - 1) / step_interval), size_t(1));
+        const loia::usize steps = loia::max(loia::usize((interval_duration + step_interval - 1) / step_interval), loia::usize(1));
 
-        for (size_t j = 1; j < steps; ++j) {
+        for (loia::usize j = 1; j < steps; ++j) {
             const Key t = entry_key(*it) + interval_duration * j / steps;
             const real_t normalized = evaluate_at(entry_value(*next), entry_value(*it).out_value, real_t(j) / real_t(steps));
             if (!emit(t, normalized)) {

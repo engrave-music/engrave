@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "harmonydisplay.h"
 
+#include <loia/utility.h>
+
 #include "global/types/text_ops.h"
 #include "staff.h"
 
@@ -162,7 +164,7 @@ loia::String mu::engraving::harmony_display_name(const Harmony &harmony, Key sou
         for (loia::usize i = chords.size(); i-- > 0;) {
             DisplayBuilder builder{harmony, source_key};
             builder.chord(chords[i]);
-            groups.push_back(std::move(builder.actions));
+            groups.push_back(loia::move(builder.actions));
         }
     }
     loia::String name;
@@ -176,6 +178,6 @@ loia::String mu::engraving::harmony_display_name(const Harmony &harmony, Key sou
         }
     }
     muse::text_ops::replace_in_place(name, "\uE87C", "/");
-    if (output) *output = std::move(groups);
+    if (output) *output = loia::move(groups);
     return name;
 }

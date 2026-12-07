@@ -83,7 +83,7 @@ struct MusicXmlDynamic {
     loia::String text;
     // Escaped literal text with markup-looking content must not be parsed as
     // dynamic symbols. Ranges exist only while importing, not in the score.
-    loia::Vec<loia::Pair<size_t, size_t>> protected_literal_ranges;
+    loia::Vec<loia::Pair<loia::usize, loia::usize>> protected_literal_ranges;
     engraving::Color color;
     loia::String placement;
     loia::String enclosure;
@@ -515,7 +515,7 @@ private:
     void divisions();
     engraving::Note *note(const loia::String &part_id, engraving::Measure *measure, const engraving::Fraction s_time,
                           const engraving::Fraction prev_time, engraving::Fraction &missing_prev, engraving::Fraction &dura,
-                          engraving::Fraction &missing_curr, loia::String &current_voice, GraceChordList &gcl, size_t &gac,
+                          engraving::Fraction &missing_curr, loia::String &current_voice, GraceChordList &gcl, loia::usize &gac,
                           Beams &curr_beams, FiguredBassList &fbl, int &alt, MusicXmlTupletStates &tuplet_states, Tuplets &tuplets,
                           ArpeggioMap &arp_map, DelayedArpMap &delayed_arps);
     void note_print_spacing_no(engraving::Fraction &dura);
@@ -592,7 +592,7 @@ private:
 
     MusicXmlSlash measure_style_slash_ = MusicXmlSlash::NONE; // Are we inside a measure to be displayed as slashes?
 
-    size_t nstaves_ = 0; // Number of staves in current part
+    loia::usize nstaves_ = 0; // Number of staves in current part
     loia::Vec<int> measure_repeat_num_measures_;
     loia::Vec<int> measure_repeat_count_;
 

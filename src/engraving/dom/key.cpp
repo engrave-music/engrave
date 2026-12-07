@@ -22,6 +22,10 @@
 
 #include "key.h"
 
+#include <loia/algo.h>
+#include <loia/math.h>
+#include <loia/utility.h>
+
 #include "accidental.h"
 #include "log.h"
 #include "part.h"
@@ -257,7 +261,7 @@ static const int acc_state_flat = int(AccidentalVal::FLAT) - int(AccidentalVal::
 static const int acc_state_sharp = int(AccidentalVal::SHARP) - int(AccidentalVal::MIN);
 
 void AccidentalState::init(Key key) {
-    memset(state_, ::mu::engraving::acc_state_natural, ::mu::engraving::max_acc_state);
+    loia::mem_set(state_, ::mu::engraving::acc_state_natural, ::mu::engraving::max_acc_state);
     // The numerical value of key tells us the number of sharps (or flats, if negative) in the key signature
     if (key > 0 && key <= Key::MAX) {
         for (int i = 0; i < int(key); ++i) {
@@ -363,20 +367,22 @@ int KeySigEvent::deg_in_key(int degree) const { return (degree + ((static_cast<i
 SymId KeySigEvent::sym_in_key(SymId sym, int degree) const {
     degree = deg_in_key(degree);
     int keyval = static_cast<int>(key());
-    int acc_index = std::distance(std::begin(::mu::engraving::acc_table),
-                                  std::find(std::begin(::mu::engraving::acc_table), std::end(::mu::engraving::acc_table), sym));
+    constexpr int kAccTableSize = static_cast<int>(sizeof(::mu::engraving::acc_table) / sizeof(::mu::engraving::acc_table[0]));
+    const SymId *acc_begin = ::mu::engraving::acc_table;
+    const SymId *acc_end = acc_begin + kAccTableSize;
+    int acc_index = static_cast<int>(loia::find(acc_begin, acc_end, sym) - acc_begin);
 
     // non transposed key
-    if (keyval == 0 || std::abs(keyval) > 7) {
+    if (keyval == 0 || loia::abs(keyval) > 7) {
         return sym;
     }
 
     // sym is not transposable (it is not in table)
-    if (!(acc_index < std::end(::mu::engraving::acc_table) - std::begin(::mu::engraving::acc_table))) {
+    if (!(acc_index < kAccTableSize)) {
         return SymId::NO_SYM;
     }
 
-    for (int i = 1; i <= std::abs(keyval); ++i) {
+    for (int i = 1; i <= loia::abs(keyval); ++i) {
         if ((degree * 2 + 2) % 7 == (keyval < 0 ? 8 - i : i) % 7) {
             acc_index += keyval < 0 ? -1 : 1;
         }

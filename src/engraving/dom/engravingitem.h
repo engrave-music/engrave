@@ -22,10 +22,10 @@
 
 #pragma once
 
-#include <cstdint>
-
 #include <loia/fn.h>
+#include <loia/math.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../infrastructure/ld_access.h"
@@ -122,10 +122,10 @@ enum class KerningType : unsigned char {
 int default_z(ElementType type);
 
 struct SnapNode {
-    static constexpr uint32_t no_segment = UINT32_MAX;
+    static constexpr loia::u32 no_segment = ~loia::u32{0};
 
     EngravingItem *item = nullptr;
-    uint32_t seg_idx = no_segment;
+    loia::u32 seg_idx = no_segment;
 
     bool is_segment() const noexcept { return seg_idx != no_segment; }
 
@@ -220,10 +220,10 @@ struct ItemLayoutData {
     void set_bbox(double x, double y, double w, double h) { set_bbox(RectF(x, y, w, h)); }
 
     void add_bbox(const RectF &r) {
-        DO_ASSERT(!std::isnan(r.x()) && !std::isinf(r.x()));
-        DO_ASSERT(!std::isnan(r.y()) && !std::isinf(r.y()));
-        DO_ASSERT(!std::isnan(r.width()) && !std::isinf(r.width()));
-        DO_ASSERT(!std::isnan(r.height()) && !std::isinf(r.height()));
+        DO_ASSERT(!loia::is_nan(r.x()) && !loia::is_inf(r.x()));
+        DO_ASSERT(!loia::is_nan(r.y()) && !loia::is_inf(r.y()));
+        DO_ASSERT(!loia::is_nan(r.width()) && !loia::is_inf(r.width()));
+        DO_ASSERT(!loia::is_nan(r.height()) && !loia::is_inf(r.height()));
 
         //DO_ASSERT(!isShapeComposite());
         mut_shape().add_b_box(r);
@@ -321,14 +321,14 @@ protected:
     friend void clear_snap_peer_links(SnapNode self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept;
     friend void remap_snap_peer_links(SnapNode old_self, SnapNode new_self, SnapNode &snapped_before, SnapNode &snapped_after) noexcept;
 
-    static constexpr uint16_t k_no_snap_seg = UINT16_MAX;
+    static constexpr loia::u16 k_no_snap_seg = static_cast<loia::u16>(~loia::u16{0});
 
-    static constexpr uint32_t decode_snap_seg(uint16_t v) noexcept {
-        return v == k_no_snap_seg ? SnapNode::no_segment : static_cast<uint32_t>(v);
+    static constexpr loia::u32 decode_snap_seg(loia::u16 v) noexcept {
+        return v == k_no_snap_seg ? SnapNode::no_segment : static_cast<loia::u32>(v);
     }
 
-    static constexpr uint16_t encode_snap_seg(uint32_t v) noexcept {
-        return v == SnapNode::no_segment ? k_no_snap_seg : static_cast<uint16_t>(v);
+    static constexpr loia::u16 encode_snap_seg(loia::u32 v) noexcept {
+        return v == SnapNode::no_segment ? k_no_snap_seg : static_cast<loia::u16>(v);
     }
 
     void set_snapped_before_raw(SnapNode v) noexcept {
@@ -348,8 +348,8 @@ protected:
     bool has_pos_ : 1 = false;
     bool has_shape_ : 1 = false;
     bool has_mask_ : 1 = false;
-    uint16_t snapped_before_seg_ = k_no_snap_seg;
-    uint16_t snapped_after_seg_ = k_no_snap_seg;
+    loia::u16 snapped_before_seg_ = k_no_snap_seg;
+    loia::u16 snapped_after_seg_ = k_no_snap_seg;
     double mag_ = 1.0; // standard magnification (derived value)
     PointF pos_;       // Reference position, relative to _parent, set by autoplace
     Shape shape_;
@@ -373,8 +373,8 @@ private:
     M_PROPERTY2(bool, is_appearance_linked_to_master, set_appearance_linked_to_master, true)
     M_PROPERTY2(bool, exclude_from_other_parts, set_exclude_from_other_parts, false)
     bool exclude_vertical_align_ = false;
-    static constexpr std::uint32_t invalid_layout_slot = ~std::uint32_t{0};
-    std::uint32_t layout_slot_ = invalid_layout_slot;
+    static constexpr loia::u32 invalid_layout_slot = ~loia::u32{0};
+    loia::u32 layout_slot_ = invalid_layout_slot;
 
 public:
     using LayoutData = ItemLayoutData;

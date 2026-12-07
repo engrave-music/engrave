@@ -22,16 +22,15 @@
 
 #pragma once
 
-#include <cstdint>
-
 #include <loia/array.h>
+#include <loia/types.h>
 
 namespace mu::engraving {
 struct OrnamentInterval;
 
 struct Interval {
-    int8_t diatonic = 0;
-    int8_t chromatic = 0;
+    loia::i8 diatonic = 0;
+    loia::i8 chromatic = 0;
 
     Interval() = default;
     Interval(int diatonic, int chromatic);

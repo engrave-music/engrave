@@ -22,6 +22,9 @@
 
 #include "stemlayout.h"
 
+#include <loia/algo.h>
+#include <loia/math.h>
+
 #include "dom/chord.h"
 #include "dom/note.h"
 #include "dom/rest.h"
@@ -65,8 +68,8 @@ double StemLayout::calc_default_stem_length(Chord *item, const LayoutContext &ct
     // eg. slashed noteheads etc
     double extra_height =
         (ldata->up ? item->up_note()->stem_up_se().y() : item->down_note()->stem_down_nw().y()) / item->intrinsic_mag() / spatium;
-    int shortest_stem = style.style_b(Sid::USE_WIDE_BEAMS) ? 12 : (style.style_d(Sid::SHORTEST_STEM) + std::abs(extra_height)) * 4;
-    int quarter_spaces_per_line = std::floor(line_distance * 2);
+    int shortest_stem = style.style_b(Sid::USE_WIDE_BEAMS) ? 12 : (style.style_d(Sid::SHORTEST_STEM) + loia::abs(extra_height)) * 4;
+    int quarter_spaces_per_line = loia::floor(line_distance * 2);
     int chord_height = (item->down_line() - item->up_line()) * quarter_spaces_per_line; // convert to quarter spaces
     int stem_length = default_stem_length;
 
@@ -85,33 +88,33 @@ double StemLayout::calc_default_stem_length(Chord *item, const LayoutContext &ct
         double stem_end_position_mag = (double) item->up_line() * quarter_spaces_per_line - (default_stem_length * item->intrinsic_mag());
 
         if (stem_end_position_mag <= -short_stem_start) {
-            int reduction = max_reduction(item, ctx, std::abs((int) floor(stem_end_position_mag) + short_stem_start));
-            ideal_stem_length = std::max(ideal_stem_length - reduction, shortest_stem);
+            int reduction = max_reduction(item, ctx, loia::abs((int) loia::floor(stem_end_position_mag) + short_stem_start));
+            ideal_stem_length = loia::max(ideal_stem_length - reduction, shortest_stem);
         } else if (stem_end_position > middle_line) {
             // this case will be taken care of below; even if we were to adjust here we'd have
             // to adjust again later if the line spacing != 1.0 or if _relativeMag != 1.0
         } else {
             ideal_stem_length -= stem_optical_adjustment(item, stem_end_position);
-            ideal_stem_length = std::max(ideal_stem_length, shortest_stem);
+            ideal_stem_length = loia::max(ideal_stem_length, shortest_stem);
         }
-        stem_length = std::max(ideal_stem_length, min_stem_length_quarter_spaces);
+        stem_length = loia::max(ideal_stem_length, min_stem_length_quarter_spaces);
     } else {
         int stem_end_position = item->down_line() * quarter_spaces_per_line + default_stem_length;
         double stem_end_position_mag = (double) item->down_line() * quarter_spaces_per_line + (default_stem_length * item->intrinsic_mag());
 
         int down_short_stem_start = (staff_line_count - 1) * (2 * quarter_spaces_per_line) + short_stem_start;
         if (stem_end_position_mag >= down_short_stem_start) {
-            int reduction = max_reduction(item, ctx, std::abs((int) ceil(stem_end_position_mag) - down_short_stem_start));
-            ideal_stem_length = std::max(ideal_stem_length - reduction, shortest_stem);
+            int reduction = max_reduction(item, ctx, loia::abs((int) loia::ceil(stem_end_position_mag) - down_short_stem_start));
+            ideal_stem_length = loia::max(ideal_stem_length - reduction, shortest_stem);
         } else if (stem_end_position < middle_line) {
             // this case will be taken care of below; even if we were to adjust here we'd have
             // to adjust again later if the line spacing != 1.0 or if _relativeMag != 1.0
         } else {
             ideal_stem_length -= stem_optical_adjustment(item, stem_end_position);
-            ideal_stem_length = std::max(ideal_stem_length, shortest_stem);
+            ideal_stem_length = loia::max(ideal_stem_length, shortest_stem);
         }
 
-        stem_length = std::max(ideal_stem_length, min_stem_length_quarter_spaces);
+        stem_length = loia::max(ideal_stem_length, min_stem_length_quarter_spaces);
     }
     if (beam_count == 4 && !item->hook()) {
         stem_length = calc4_beams_exception(item, stem_length);
@@ -169,7 +172,7 @@ int StemLayout::min_staff_overlap(bool up, int staff_lines, int beam_count, bool
     }
 
     int staff_line_offset = is_full_size ? 1 : 4;
-    int staff_overlap = std::min(beam_overlap, (staff_lines - staff_line_offset) * 4);
+    int staff_overlap = loia::min(beam_overlap, (staff_lines - staff_line_offset) * 4);
     if (!up) {
         return staff_overlap;
     }
@@ -342,19 +345,19 @@ int StemLayout::max_reduction(const Chord *item, const LayoutContext &ctx, int e
     }
     bool has_trad_hook = item->hook() && !style.style_b(Sid::USE_STRAIGHT_NOTE_FLAGS);
     if (item->hook() && !has_trad_hook) {
-        beam_count = std::min(beam_count, 2); // the straight glyphs extend outwards after 2 beams
+        beam_count = loia::min(beam_count, 2); // the straight glyphs extend outwards after 2 beams
     }
     if (beam_count >= 4) {
         return 0;
     }
-    int extension_half_spaces = floor(extension_outside_staff / 2.0);
-    extension_half_spaces = std::min(extension_half_spaces, 4);
+    int extension_half_spaces = loia::floor(extension_outside_staff / 2.0);
+    extension_half_spaces = loia::min(extension_half_spaces, 4);
     int reduction = max_reductions[beam_count][extension_half_spaces];
     if (item->intrinsic_mag() < 1) {
         // there is an exception for grace-sized stems with hooks.
         // reducing by the full amount puts the hooks too low. Limit reduction to 0.5sp
         if (has_trad_hook) {
-            reduction = std::min(reduction, 1);
+            reduction = loia::min(reduction, 1);
         }
     } else {
         // there are a few exceptions for normal-sized (non-grace) beams
@@ -368,7 +371,7 @@ int StemLayout::max_reduction(const Chord *item, const LayoutContext &ctx, int e
             reduction = 0;
         }
         if (has_trad_hook) {
-            reduction = std::min(reduction, 1);
+            reduction = loia::min(reduction, 1);
         } else if (item->hook() && item->beams() > 2) {
             reduction += 1;
         }
@@ -384,7 +387,7 @@ int StemLayout::stem_optical_adjustment(const Chord *item, int stem_end_position
     if (beam_count == 0 || beam_count > 2) {
         return 0;
     }
-    bool is_on_even_line = fmod(stem_end_position + 4, 4) == 2;
+    bool is_on_even_line = loia::fmod(stem_end_position + 4, 4) == 2;
     if (is_on_even_line) {
         return 1;
     }
@@ -402,7 +405,7 @@ int StemLayout::calc_min_stem_length(Chord *item, const LayoutContext &ctx) {
         // buzz roll's height is actually half of the visual height,
         // so we need to multiply it by 2 to get the actual height
         int buzz_roll_multiplier = item->tremolo_single_chord()->is_buzz_roll() ? 2 : 1;
-        min_stem_length += ceil(item->tremolo_single_chord()->min_height() / item->intrinsic_mag() * 4.0 * buzz_roll_multiplier);
+        min_stem_length += loia::ceil(item->tremolo_single_chord()->min_height() / item->intrinsic_mag() * 4.0 * buzz_roll_multiplier);
         int out_side_padding = style.style_absolute(Sid::TREMOLO_OUT_SIDE_PADDING) / spatium * 4.0;
         int note_side_padding = style.style_absolute(Sid::TREMOLO_NOTE_SIDE_PADDING) / spatium * 4.0;
 
@@ -422,15 +425,15 @@ int StemLayout::calc_min_stem_length(Chord *item, const LayoutContext &ctx) {
                 outside_staff_offset = line - (staff->lines(item->tick()) * 4) + 4;
             }
         }
-        min_stem_length += (out_side_padding + std::max(note_side_padding, outside_staff_offset));
+        min_stem_length += (out_side_padding + loia::max(note_side_padding, outside_staff_offset));
 
         if (const Chord::HookData *hook = item->hook()) {
             bool straight_flags = style.style_b(Sid::USE_STRAIGHT_NOTE_FLAGS);
             double smufl_anchor = item->hook_smufl_anchor().y() * (ldata->up ? 1 : -1);
-            int hook_offset = floor((hook->height() / item->intrinsic_mag() + smufl_anchor) / spatium * 4) - (straight_flags ? 0 : 2);
+            int hook_offset = loia::floor((hook->height() / item->intrinsic_mag() + smufl_anchor) / spatium * 4) - (straight_flags ? 0 : 2);
             // some fonts have hooks that extend very far down (making the height of the hook very large)
             // so we constrain to a reasonable maximum for hook length
-            hook_offset = std::min(hook_offset, 11);
+            hook_offset = loia::min(hook_offset, 11);
             // TODO: when the SMuFL metadata includes a cutout for flags, replace this with that metadata
             // https://github.com/w3c/smufl/issues/203
             int cutout = ldata->up ? 5 : 7;
@@ -452,9 +455,9 @@ int StemLayout::calc_min_stem_length(Chord *item, const LayoutContext &ctx) {
     if (item->beam() || item->tremolo_two_chord()) {
         int beam_count = calc_beam_count(item);
         static const int min_inner_stem_lengths[4] = {10, 9, 8, 7};
-        int inner_stem_length = min_inner_stem_lengths[std::min(beam_count, 3)];
+        int inner_stem_length = min_inner_stem_lengths[loia::min(beam_count, 3)];
         int beams_height = beam_count * (style.style_b(Sid::USE_WIDE_BEAMS) ? 4 : 3) - 1;
-        int new_min_stem_length = std::max(min_stem_length, inner_stem_length);
+        int new_min_stem_length = loia::max(min_stem_length, inner_stem_length);
         new_min_stem_length += beams_height;
         // for 4+ beams, there are a few situations where we need to lengthen the stem by 1
         int note_line = item->line();
@@ -463,7 +466,7 @@ int StemLayout::calc_min_stem_length(Chord *item, const LayoutContext &ctx) {
         if (beam_count >= 4 && note_in_staff) {
             new_min_stem_length++;
         }
-        min_stem_length = std::max(min_stem_length, new_min_stem_length);
+        min_stem_length = loia::max(min_stem_length, new_min_stem_length);
     }
     return min_stem_length;
 }
@@ -475,12 +478,12 @@ int StemLayout::calc4_beams_exception(const Chord *item, int stem_length) {
     if (ldata->up && item->up_note()->line() > staff_lines) {
         difference = item->up_note()->line() - staff_lines;
     } else if (!ldata->up && item->down_note()->line() < 0) {
-        difference = std::abs(item->down_note()->line());
+        difference = loia::abs(item->down_note()->line());
     }
     switch (difference) {
-        case 2: return std::max(stem_length, 21);
+        case 2: return loia::max(stem_length, 21);
         case 3:
-        case 4: return std::max(stem_length, 23);
+        case 4: return loia::max(stem_length, 23);
         default: return stem_length;
     }
 }

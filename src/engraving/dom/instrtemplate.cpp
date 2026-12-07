@@ -25,7 +25,9 @@
 #include <loia/algo.h>
 #include <loia/hash_map.h>
 #include <loia/limits.h>
+#include <loia/math.h>
 #include <loia/str_view.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "containers.h"
@@ -808,7 +810,7 @@ const InstrumentTemplate *combined_template_search(const Instrument &instrument)
                 }
             }
 
-            const int chromatic_diff = std::abs(transpose_chromatic - templ->transpose.chromatic);
+            const int chromatic_diff = loia::abs(transpose_chromatic - templ->transpose.chromatic);
 
             if (chromatic_diff % 12 == 0) { // Same key.
                 match_strength += transposition_key_weight;

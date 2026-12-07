@@ -21,6 +21,8 @@
  */
 #include "divedatacollector.h"
 
+#include <loia/utility.h>
+
 #include "diveinfoconverter.h"
 #include <engraving/dom/chord.h>
 #include <engraving/dom/note.h>
@@ -53,7 +55,7 @@ void DiveDataCollector::collect_dive_data(const Chord *chord, const PitchValues 
             continue;
         }
 
-        const size_t note_idx = muse::index_of(chord->notes(), note);
+        const loia::usize note_idx = muse::index_of(chord->notes(), note);
 
         const bool is_compound_pre_dive = (info.type == DiveType::PRE_DIVE);
 
@@ -66,7 +68,7 @@ void DiveDataCollector::collect_dive_data(const Chord *chord, const PitchValues 
         }
 
         if (info.grace_dive_segments.size() == 1 && note->tie_for()) {
-            ctx_.tied_notes_dives_data[track][tick][note_idx] = std::move(info.grace_dive_segments.front());
+            ctx_.tied_notes_dives_data[track][tick][note_idx] = loia::move(info.grace_dive_segments.front());
             continue;
         }
 
@@ -80,7 +82,7 @@ void DiveDataCollector::collect_dive_data(const Chord *chord, const PitchValues 
             }
         }
 
-        grace_info.data = std::move(info.grace_dive_segments);
+        grace_info.data = loia::move(info.grace_dive_segments);
     }
 }
 } // namespace mu::iex::guitarpro

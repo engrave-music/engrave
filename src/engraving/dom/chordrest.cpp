@@ -22,6 +22,9 @@
 
 #include "chordrest.h"
 
+#include <loia/algo.h>
+#include <loia/utility.h>
+
 #include "barline.h"
 #include "beam.h"
 #include "breath.h"
@@ -230,7 +233,7 @@ void ChordRest::remove_impl(EngravingItem *e) {
         case ElementType::LYRICS: {
             Lyrics *l = to_lyrics(e);
             l->remove_from_score();
-            auto i = std::find(lyrics_.begin(), lyrics_.end(), EngravingObject::dom_handle(l));
+            auto i = loia::find(lyrics_.begin(), lyrics_.end(), EngravingObject::dom_handle(l));
             if (i != lyrics_.end()) {
                 lyrics_.erase(i);
                 source_child_removed(*this, e);

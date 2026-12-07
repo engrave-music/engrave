@@ -6,7 +6,9 @@
 #include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/math.h>
 #include <loia/string.h>
+#include <loia/utility.h>
 
 #include "../guitarprodrumset.h"
 #include "../utils.h"
@@ -1092,10 +1094,10 @@ void GPConverter::set_up_track(const loia::Box<GPTrack> &t_r) {
     part->set_midi_program(programm);
     part->set_midi_channel(midi_channel);
 
-    int vol_val = static_cast<int>(std::lround(t_r->rse().volume * 127));
+    int vol_val = static_cast<int>(loia::lround(t_r->rse().volume * 127));
     part->instrument()->channel(0)->set_volume(loia::clamp(vol_val, 0, 127));
 
-    int pan_val = static_cast<int>(std::lround(t_r->rse().pan * 127));
+    int pan_val = static_cast<int>(loia::lround(t_r->rse().pan * 127));
     part->instrument()->channel(0)->set_pan(loia::clamp(pan_val, 0, 127));
 
     Instrument *instr = part->instrument();
@@ -1141,7 +1143,7 @@ void GPConverter::set_up_track(const loia::Box<GPTrack> &t_r) {
             k |= (uint64_t) tuning[i] << 8 * i;
         }
         bool use_flats =
-            use_preset_table ? std::find(flat_presets.begin(), flat_presets.end(), k) != flat_presets.end() : staff_properties.use_flats;
+            use_preset_table ? loia::find(flat_presets.begin(), flat_presets.end(), k) != flat_presets.end() : staff_properties.use_flats;
         auto fret_count = staff_properties.fret_count;
 
         if (tuning.empty()) {
@@ -1237,10 +1239,10 @@ void GPConverter::add_continuous_slide_hammer_on() {
 
             if (it == parent_grace->grace_notes().end()) {
                 next_cr = nullptr;
-            } else if (std::next(it) == parent_grace->grace_notes().end()) {
+            } else if (++it == parent_grace->grace_notes().end()) {
                 next_cr = parent_grace;
             } else {
-                next_cr = *(++it);
+                next_cr = *it;
             }
         } else {
             next_cr = start->chord()->segment()->next1()->next_chord_rest(start->track());
@@ -1471,7 +1473,7 @@ void GPConverter::add_tempo_map() {
             TempoText *tt = Factory::create_tempo_text(segment);
             tt->set_tempo((double) real_temp / 60);
             loia::String &label_text = temp_it->second.text;
-            loia::String tempo_text = muse::text_ops::arg("<sym>metNoteQuarterUp</sym> = %1", round(real_temp));
+            loia::String tempo_text = muse::text_ops::arg("<sym>metNoteQuarterUp</sym> = %1", loia::round(real_temp));
 
             if (!label_text.empty()) {
                 label_text.push_back(' ');
@@ -1954,8 +1956,8 @@ static mu::engraving::PitchValues gp_bend_curve_to_pitch_values(const GPNote::Be
     auto gp_time_to_mu_time = [](float time) { return time * PitchValue::max_time / 100; };
 
     //! NOTE: In GPX format, -1 means "not set". Normalize to sensible defaults.
-    const float origin_offset = std::max(0.f, b.origin_offset);
-    const float dest_offset = std::max(0.f, b.destination_offset);
+    const float origin_offset = loia::max(0.f, b.origin_offset);
+    const float dest_offset = loia::max(0.f, b.destination_offset);
     const bool has_middle_value = (b.middle_value != -1) && !(b.middle_offset1 == 12 && b.middle_offset2 == 12);
 
     PitchValues pitch_values;
@@ -1966,12 +1968,12 @@ static mu::engraving::PitchValues gp_bend_curve_to_pitch_values(const GPNote::Be
     if (has_middle_value) {
         if (PitchValue value(gp_time_to_mu_time(b.middle_offset1), b.middle_value);
             b.middle_offset1 >= 0 && b.middle_offset1 < dest_offset && value != last_point) {
-            pitch_values.push_back(std::move(value));
+            pitch_values.push_back(loia::move(value));
         }
 
         if (PitchValue value(gp_time_to_mu_time(b.middle_offset2), b.middle_value);
             b.middle_offset2 >= 0 && b.middle_offset2 != b.middle_offset1 && b.middle_offset2 < dest_offset && value != last_point) {
-            pitch_values.push_back(std::move(value));
+            pitch_values.push_back(loia::move(value));
         }
 
         if (b.middle_offset1 == -1 && b.middle_offset2 == -1 && b.middle_value != -1) {
@@ -1993,7 +1995,7 @@ static mu::engraving::PitchValues gp_bend_curve_to_pitch_values(const GPNote::Be
         pitch_values.push_back(PitchValue(gp_time_to_mu_time(100), b.destination_value)); //! In .gpx this value might be exist
     } else {
         if (PitchValue value(gp_time_to_mu_time(dest_offset), b.destination_value); value != pitch_values.back()) {
-            pitch_values.push_back(std::move(value));
+            pitch_values.push_back(loia::move(value));
         }
     }
 
@@ -2014,9 +2016,10 @@ void GPConverter::add_bend(const GPNote *gpnote, Note *note) {
     }
 
     /// not adding "hold" on 0 pitch
-    int max_pitch = (std::max_element(pitch_values.begin(), pitch_values.end(), [](const PitchValue &l, const PitchValue &r) {
-                        return l.pitch < r.pitch;
-                    }))->pitch;
+    int max_pitch = pitch_values.front().pitch;
+    for (const PitchValue &pv : pitch_values) {
+        max_pitch = loia::max(max_pitch, pv.pitch);
+    }
 
     if (max_pitch == 0) {
         return;
@@ -2204,7 +2207,7 @@ void GPConverter::add_legato(const GPBeat *beat, ChordRest *cr) {
     using slurMap = loia::HashMap<track_idx_t, Slur *>;
 
     auto start_slur = [](ChordRest *cr, Score *sc, slurMap &slurs, track_idx_t cur_track, Fraction cur_tick) {
-        if (auto it = slurs.find(cur_track); it != std::end(slurs)) {
+        if (auto it = slurs.find(cur_track); it != slurs.end()) {
             slurs.erase(it);
         }
 
@@ -2555,7 +2558,7 @@ void GPConverter::add_tuplet(const GPBeat *beat, ChordRest *cr) {
         return;
     }
 
-    next_tuplet_info_.lowest_base = std::min(next_tuplet_info_.lowest_base, cr->ticks().denominator());
+    next_tuplet_info_.lowest_base = loia::min(next_tuplet_info_.lowest_base, cr->ticks().denominator());
 
     if (!next_tuplet_info_.tuplet) {
         next_tuplet_info_.tuplet = Factory::create_tuplet(score_value->dummy());

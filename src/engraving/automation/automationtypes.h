@@ -55,8 +55,12 @@ using AutomationCurve = loia::BTreeMap<utick_t, AutomationPoint>;
 inline loia::Optional<AutomationPoint::Ease> ease(const AutomationPoint &point) noexcept { return muse::mpe::ease(point.value); }
 
 inline muse::real_t resolve_in_value(const AutomationCurve &curve, AutomationCurve::const_iterator it) {
-    const loia::Optional<muse::real_t> prev_out_value =
-        it == curve.begin() ? loia::nullopt : loia::Optional(std::prev(it)->second.value.out_value);
+    loia::Optional<muse::real_t> prev_out_value;
+    if (it != curve.begin()) {
+        auto prev = it;
+        --prev;
+        prev_out_value = prev->second.value.out_value;
+    }
     return muse::mpe::resolve_in_value(it->second.value, prev_out_value);
 }
 
@@ -83,7 +87,7 @@ struct AutomationCurveKey {
     //! NOTE: applies to a specific staff (and optionally voice) (e.g. Dynamics)
     struct StaffVoice {
         muse::ID staff_id;
-        loia::Optional<size_t> voice_idx;
+        loia::Optional<loia::usize> voice_idx;
 
         bool is_valid() const { return staff_id.is_valid(); }
 
@@ -115,7 +119,7 @@ struct AutomationCurveKey {
         return key;
     }
 
-    static AutomationCurveKey staff(AutomationType type, const muse::ID &staff_id, loia::Optional<size_t> voice_idx = loia::nullopt) {
+    static AutomationCurveKey staff(AutomationType type, const muse::ID &staff_id, loia::Optional<loia::usize> voice_idx = loia::nullopt) {
         AutomationCurveKey key;
         key.type = type;
         key.scope = StaffVoice{staff_id, voice_idx};
@@ -151,7 +155,7 @@ struct AutomationCurveKey {
         return staff_voice ? loia::Optional(staff_voice->staff_id) : loia::nullopt;
     }
 
-    loia::Optional<size_t> voice_idx() const {
+    loia::Optional<loia::usize> voice_idx() const {
         const StaffVoice *staff_voice = loia::get_if<StaffVoice>(&scope);
         return staff_voice ? staff_voice->voice_idx : loia::nullopt;
     }

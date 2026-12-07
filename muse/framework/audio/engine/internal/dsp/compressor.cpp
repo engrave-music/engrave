@@ -22,6 +22,7 @@
 #include "compressor.h"
 
 #include <loia/algo.h>
+#include <loia/math.h>
 
 #include "audiomathutils.h"
 #include "log.h"
@@ -57,7 +58,7 @@ volume_db_t Compressor::compute_gain(const volume_db_t &logarithm_sample) const 
     }
 
     if (logarithm_sample >= soft_threshold_lower_ && logarithm_sample <= soft_threshold_upper_) {
-        return logarithm_sample + ((((1 / filter_config_.ratio()) - 1) * std::pow(logarithm_sample - soft_threshold_upper_, 2)) /
+        return logarithm_sample + ((((1 / filter_config_.ratio()) - 1) * loia::pow(logarithm_sample - soft_threshold_upper_, 2)) /
                                    (2 * filter_config_.knee_width()));
     }
 

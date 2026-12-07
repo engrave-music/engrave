@@ -22,6 +22,10 @@
 
 #include "skyline.h"
 
+#include <loia/algo.h>
+#include <loia/limits.h>
+#include <loia/math.h>
+
 #include "../dom/arpeggio.h"
 #include "../dom/beam.h"
 #include "../dom/chord.h"
@@ -119,7 +123,7 @@ void SkylineLine::add(const ShapeElement &r) {
 
     if (r.is_type(ElementType::STAFF_LINES)) {
         if (!(muse::real_is_equal(top, staff_lines_top) && muse::real_is_equal(bottom, staff_lines_bottom))) {
-            staff_line_edges_.emplace(round(x), StaffLineEdge(top, bottom));
+            staff_line_edges_.emplace(loia::round(x), StaffLineEdge(top, bottom));
         }
     } else if (has_valid_staff_line_edges()) {
         if (is_north_ && muse::real_is_equal_or_more(top, staff_lines_top)) {
@@ -138,7 +142,7 @@ double SkylineLine::staff_lines_top_at_x(double x) const {
         return 0.0;
     }
 
-    auto upper_bound_value = staff_line_edges_.upper_bound(std::round(x)); // iterator to first element in map with key larger than x
+    auto upper_bound_value = staff_line_edges_.upper_bound(loia::round(x)); // iterator to first element in map with key larger than x
     if (upper_bound_value != staff_line_edges_.begin()) {
         --upper_bound_value; // back by one (i.e. get last element with key smaller than x)
     }
@@ -151,7 +155,7 @@ double SkylineLine::staff_lines_bottom_at_x(double x) const {
         return 0.0;
     }
 
-    auto upper_bound_value = staff_line_edges_.upper_bound(std::round(x)); // iterator to first element in map with key larger than x
+    auto upper_bound_value = staff_line_edges_.upper_bound(loia::round(x)); // iterator to first element in map with key larger than x
     if (upper_bound_value != staff_line_edges_.begin()) {
         --upper_bound_value; // back by one (i.e. get last element with key smaller than x)
     }
@@ -209,14 +213,14 @@ SkylineLine &SkylineLine::translate_y(double y) {
 }
 
 double SkylineLine::top(double start_x, double end_x) {
-    double top = DBL_MAX;
+    double top = loia::max_value<double>();
     for (const ShapeElement &element : shape_.elements()) {
         if (element.right() > start_x && element.left() < end_x) {
-            top = std::min(top, element.top());
+            top = loia::min(top, element.top());
         }
     }
 
-    if (top == DBL_MAX) {
+    if (top == loia::max_value<double>()) {
         top = 0.0;
     }
 
@@ -224,14 +228,14 @@ double SkylineLine::top(double start_x, double end_x) {
 }
 
 double SkylineLine::bottom(double start_x, double end_x) {
-    double bottom = -DBL_MAX;
+    double bottom = loia::lowest_value<double>();
     for (const ShapeElement &element : shape_.elements()) {
         if (element.right() > start_x && element.left() < end_x) {
-            bottom = std::max(bottom, element.bottom());
+            bottom = loia::max(bottom, element.bottom());
         }
     }
 
-    if (bottom == -DBL_MAX) {
+    if (bottom == loia::lowest_value<double>()) {
         bottom = 0.0;
     }
 

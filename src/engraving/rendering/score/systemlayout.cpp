@@ -21,10 +21,10 @@
  */
 #include "systemlayout.h"
 
-#include <cfloat>
-
+#include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/limits.h>
 #include <loia/utility.h>
 
 #include "alignmentlayout.h"
@@ -844,24 +844,24 @@ void SystemLayout::update_time_sig_above_staves_x_pos(System *system, LayoutCont
                     time_sig->mutldata()->set_pos_x(new_x_pos);
                 } else if (!seg.is_time_sig_repeat_announce_type()) {
                     // Left-align to parenthesis if present
-                    double x_left_parens = DBL_MAX;
+                    double x_left_parens = loia::max_value<double>();
                     if (left_paren) {
                         x_left_parens = left_paren->x() + left_paren->ldata()->bbox().left();
                     }
-                    if (x_left_parens != DBL_MAX) {
+                    if (x_left_parens != loia::max_value<double>()) {
                         time_sig->mutldata()->move_x(-x_left_parens);
                     }
                 } else {
                     // TimeSigRepeatAnnounce: right-align to segment
-                    double x_right = -DBL_MAX;
-                    x_right = std::max(x_right, time_sig->shape().right() + time_sig->x());
+                    double x_right = loia::lowest_value<double>();
+                    x_right = loia::max(x_right, time_sig->shape().right() + time_sig->x());
                     if (left_paren) {
-                        x_right = std::max(x_right, left_paren->ldata()->bbox().right() + left_paren->x());
+                        x_right = loia::max(x_right, left_paren->ldata()->bbox().right() + left_paren->x());
                     }
                     if (right_paren) {
-                        x_right = std::max(x_right, right_paren->ldata()->bbox().right() + right_paren->x());
+                        x_right = loia::max(x_right, right_paren->ldata()->bbox().right() + right_paren->x());
                     }
-                    if (x_right != -DBL_MAX) {
+                    if (x_right != loia::lowest_value<double>()) {
                         time_sig->mutldata()->move_x(-x_right);
                     }
                 }
@@ -1118,7 +1118,7 @@ void SystemLayout::layout_fret_diagrams(const ElementsToLayout &elements, System
         if (fret_harmony_positions.contains(loia::Pair{fd->tick(), fd->staff_idx()})) {
             fret_or_harmony_items_no_align.push_back(fd);
             if (fd->harmony()) {
-                harmony_items_align.erase(std::remove(harmony_items_align.begin(), harmony_items_align.end(), fd->harmony()));
+                harmony_items_align.erase_if([target = fd->harmony()](Harmony *item) noexcept { return item == target; });
                 fret_or_harmony_items_no_align.push_back(fd->harmony());
             }
             continue;
@@ -1136,7 +1136,7 @@ void SystemLayout::layout_fret_diagrams(const ElementsToLayout &elements, System
             continue;
         }
         if (fret_harmony_positions.contains(loia::Pair{h->tick(), h->staff_idx()})) {
-            harmony_items_align.erase(std::remove(harmony_items_align.begin(), harmony_items_align.end(), h));
+            harmony_items_align.erase_if([h](Harmony *item) noexcept { return item == h; });
             fret_or_harmony_items_no_align.push_back(h);
             continue;
         }
@@ -1542,8 +1542,8 @@ void SystemLayout::collect_spanners_to_layout(ElementsToLayout &elements, const 
     Fraction etick = system->measures().back()->end_tick();
 
     auto all_spanners = ctx.dom().score()->layout_data_store()->rendered_spanners(stick.ticks(), etick.ticks());
-    std::sort(all_spanners.begin(), all_spanners.end(),
-              [](const auto *first, const auto *second) { return first->tick() < second->tick(); });
+    loia::sort(all_spanners.begin(), all_spanners.end(),
+               [](const auto *first, const auto *second) noexcept { return first->tick() < second->tick(); });
 
     for (Spanner *spanner : all_spanners) {
         if (!spanner->system_flag() && !system->staff(spanner->staff_idx())->show()) {
@@ -1882,18 +1882,18 @@ void SystemLayout::process_lines(System *system, LayoutContext &ctx, const loia:
     if (align && segments.size() > 1) {
         const size_t nstaves = system->staves().size();
         const double default_y = segments[0].pos_y();
-        loia::Vec<double> y_above = loia::Vec<double>::filled(nstaves, -DBL_MAX);
-        loia::Vec<double> y_below = loia::Vec<double>::filled(nstaves, -DBL_MAX);
+        loia::Vec<double> y_above = loia::Vec<double>::filled(nstaves, loia::lowest_value<double>());
+        loia::Vec<double> y_below = loia::Vec<double>::filled(nstaves, loia::lowest_value<double>());
 
         for (const LineSegEntry &ss : segments) {
             if (ss.is_visible()) {
                 double &staff_y = ss.place_above() ? y_above[ss.staff_idx()] : y_below[ss.staff_idx()];
-                staff_y = std::max(staff_y, ss.pos_y());
+                staff_y = loia::max(staff_y, ss.pos_y());
             }
         }
         for (const LineSegEntry &ss : segments) {
             const double &staff_y = ss.place_above() ? y_above[ss.staff_idx()] : y_below[ss.staff_idx()];
-            if (staff_y > -DBL_MAX) {
+            if (staff_y > loia::lowest_value<double>()) {
                 ss.set_pos_y(staff_y);
             } else {
                 ss.set_pos_y(default_y);
@@ -2192,7 +2192,7 @@ void SystemLayout::layout2(System *system, LayoutContext &ctx) {
         SysStaff *ss = i->second;
         staff_idx_t si1 = i->first;
         const Staff *staff = ctx.dom().staff(si1);
-        auto ni = std::next(i);
+        auto ni = i + 1;
 
         double dist = staff->staff_height();
         double y_offset;
@@ -2236,12 +2236,12 @@ void SystemLayout::layout2(System *system, LayoutContext &ctx) {
                     fixed_space = true;
                     break;
                 } else {
-                    dist = std::max(dist, staff->staff_height(m->tick()) + sp->absolute_gap());
+                    dist = loia::max(dist, staff->staff_height(m->tick()) + sp->absolute_gap());
                 }
             }
             sp = m->vspacer_up(si2);
             if (sp) {
-                dist = std::max(dist, staff->staff_height(m->tick()) + sp->absolute_gap());
+                dist = loia::max(dist, staff->staff_height(m->tick()) + sp->absolute_gap());
             }
         }
         if (!fixed_space) {
@@ -2264,8 +2264,8 @@ void SystemLayout::layout2(System *system, LayoutContext &ctx) {
                     d = previous_dist;
                 }
             }
-            dist = std::max(dist, d + min_vertical_distance);
-            dist = std::max(dist, min_vert_space_for_cross_staff_beams(system, si1, si2, ctx));
+            dist = loia::max(dist, d + min_vertical_distance);
+            dist = loia::max(dist, min_vert_space_for_cross_staff_beams(system, si1, si2, ctx));
         }
         ss->set_y_off(y_offset);
         ss->setbbox(system->left_margin(), y - y_offset, system->width() - system->left_margin(), h);
@@ -2293,7 +2293,7 @@ void SystemLayout::layout2(System *system, LayoutContext &ctx) {
 
 double SystemLayout::min_vert_space_for_cross_staff_beams(System *system, staff_idx_t staff_idx1, staff_idx_t staff_idx2,
                                                           LayoutContext &ctx) {
-    double min_space = -DBL_MAX;
+    double min_space = loia::lowest_value<double>();
     track_idx_t start_track = staff_idx1 * ::mu::engraving::voices;
     track_idx_t end_track = staff_idx2 * ::mu::engraving::voices + ::mu::engraving::voices;
     for (MeasureBase *mb : system->measures()) {
@@ -2318,8 +2318,8 @@ double SystemLayout::min_vert_space_for_cross_staff_beams(System *system, staff_
                 }
                 const Chord *limiting_chord_above = nullptr;
                 const Chord *limiting_chord_below = nullptr;
-                double limit_from_above = -DBL_MAX;
-                double limit_from_below = DBL_MAX;
+                double limit_from_above = loia::lowest_value<double>();
+                double limit_from_below = loia::max_value<double>();
                 for (const ChordRest *cr : beam->rendered_elements()) {
                     if (!cr->is_chord()) {
                         continue;
@@ -2334,7 +2334,7 @@ double SystemLayout::min_vert_space_for_cross_staff_beams(System *system, staff_
                             limit_from_below = note_limit;
                             limiting_chord_below = chord;
                         }
-                        limit_from_below = std::min(limit_from_below, note_limit);
+                        limit_from_below = loia::min(limit_from_below, note_limit);
                     } else if (!is_under_cross_beam && chord->v_staff_idx() == staff_idx1) {
                         const Note *bottom_note = chord->down_note();
                         double note_limit = bottom_note->y() + min_stem_length;
@@ -2353,12 +2353,12 @@ double SystemLayout::min_vert_space_for_cross_staff_beams(System *system, staff_
                     const BeamSegment *top_beam_segment_for_chord_below = beam->top_level_segment_for_element(limiting_chord_below);
                     if (top_beam_segment_for_chord_above->above == top_beam_segment_for_chord_below->above) {
                         // In this case the two opposing stems overlap the beam height, so we must subtract it
-                        int stroke_count = std::min(BeamTremoloLayout::stroke_count(beam->ldata(), limiting_chord_above),
-                                                    BeamTremoloLayout::stroke_count(beam->ldata(), limiting_chord_below));
+                        int stroke_count = loia::min(BeamTremoloLayout::stroke_count(beam->ldata(), limiting_chord_above),
+                                                     BeamTremoloLayout::stroke_count(beam->ldata(), limiting_chord_below));
                         double beam_height = ctx.conf().style_absolute(Sid::BEAM_WIDTH) + beam->beam_dist() * (stroke_count - 1);
                         min_space_required -= beam_height;
                     }
-                    min_space = std::max(min_space, min_space_required);
+                    min_space = loia::max(min_space, min_space_required);
                 }
             }
         }
@@ -2424,16 +2424,16 @@ double SystemLayout::min_distance(const System *top, const System *bottom, const
     const VBox *bottom_v_box = static_cast<VBox *>(bottom->vbox());
 
     if (top_v_box && !bottom_v_box) {
-        return std::max(top_v_box->absolute_from_spatium(top_v_box->bottom_gap()),
-                        bottom->min_top() + top_v_box->absolute_from_spatium(top_v_box->padding_to_notation_below()));
+        return loia::max(top_v_box->absolute_from_spatium(top_v_box->bottom_gap()),
+                         bottom->min_top() + top_v_box->absolute_from_spatium(top_v_box->padding_to_notation_below()));
     } else if (!top_v_box && bottom_v_box) {
-        return std::max(bottom_v_box->absolute_from_spatium(bottom_v_box->top_gap()),
-                        top->min_bottom() + bottom_v_box->absolute_from_spatium(bottom_v_box->padding_to_notation_above()));
+        return loia::max(bottom_v_box->absolute_from_spatium(bottom_v_box->top_gap()),
+                         top->min_bottom() + bottom_v_box->absolute_from_spatium(bottom_v_box->padding_to_notation_above()));
     } else if (top_v_box && bottom_v_box) {
         const double top_to_bottom_gap = top_v_box->absolute_from_spatium(top_v_box->bottom_gap());
         const double bottom_to_top_gap = bottom_v_box->absolute_from_spatium(bottom_v_box->top_gap());
         if (top_to_bottom_gap >= 0 && bottom_to_top_gap >= 0) {
-            double largest_gap = std::max(bottom_to_top_gap, top_to_bottom_gap);
+            double largest_gap = loia::max(bottom_to_top_gap, top_to_bottom_gap);
             return largest_gap;
         } else {
             return top_to_bottom_gap + bottom_to_top_gap;
@@ -2463,7 +2463,7 @@ double SystemLayout::min_distance(const System *top, const System *bottom, const
 
     const Staff *staff = dom.staff(first_staff);
     double user_dist = staff ? staff->absolute_from_spatium(staff->user_dist()) : 0.0;
-    dist = std::max(dist, user_dist);
+    dist = loia::max(dist, user_dist);
     top->set_fixed_down_distance(false);
 
     const SysStaff *sys_staff = top->staff(last_staff);
@@ -2472,7 +2472,7 @@ double SystemLayout::min_distance(const System *top, const System *bottom, const
     sld -= sys_staff ? sys_staff->bbox().height() - min_vertical_distance : 0;
 
     if (conf.is_float_mode()) {
-        return std::max(dist, sld);
+        return loia::max(dist, sld);
     }
 
     for (const MeasureBase *mb1 : top->measures()) {
@@ -2485,7 +2485,7 @@ double SystemLayout::min_distance(const System *top, const System *bottom, const
                     top->set_fixed_down_distance(true);
                     break;
                 } else {
-                    dist = std::max(dist, sp->absolute_gap());
+                    dist = loia::max(dist, sp->absolute_gap());
                 }
             }
         }
@@ -2496,12 +2496,12 @@ double SystemLayout::min_distance(const System *top, const System *bottom, const
                 const Measure *m = to_measure(mb2);
                 const Spacer *sp = m->vspacer_up(first_staff);
                 if (sp) {
-                    dist = std::max(dist, sp->absolute_gap());
+                    dist = loia::max(dist, sp->absolute_gap());
                 }
             }
         }
 
-        dist = std::max(dist, sld);
+        dist = loia::max(dist, sld);
     }
     return dist;
 }
@@ -2627,7 +2627,7 @@ void SystemLayout::collect_centerable_items(const System *system, loia::Vec<Gap>
             // Inside a gap, everything is expressed relative to its upper staff
             shape.translate(PointF(0.0, gap.y_staff_diff));
         }
-        gap.items.push_back(CenterableItem{item, std::move(shape), is_lyrics, !above, CenterableItem::no_segment});
+        gap.items.push_back(CenterableItem{item, loia::move(shape), is_lyrics, !above, CenterableItem::no_segment});
     };
 
     for (const System::SpannerSegmentRef &ref : system->segment_refs()) {
@@ -2664,7 +2664,7 @@ void SystemLayout::collect_centerable_items(const System *system, loia::Vec<Gap>
             if (above) {
                 shape.translate(PointF(0.0, gap.y_staff_diff));
             }
-            gap.items.push_back(CenterableItem{tl, std::move(shape), false, !above, ref.seg_idx});
+            gap.items.push_back(CenterableItem{tl, loia::move(shape), false, !above, ref.seg_idx});
             continue;
         }
         if (!ref.spanner->is_lyrics_line()) {
@@ -2696,7 +2696,7 @@ void SystemLayout::collect_centerable_items(const System *system, loia::Vec<Gap>
         if (above) {
             shape.translate(PointF(0.0, gap.y_staff_diff));
         }
-        gap.items.push_back(CenterableItem{line, std::move(shape), true, !above, ref.seg_idx});
+        gap.items.push_back(CenterableItem{line, loia::move(shape), true, !above, ref.seg_idx});
     }
 
     for (const MeasureBase *mb : system->measures()) {
@@ -3058,7 +3058,7 @@ double SystemLayout::gap_converge_distance(const loia::Vec<const CenterableItem 
      * function calculates how much slack there is for the lower items to converge towards the upper ones
      * before centering, so that they will be centered together. */
 
-    double slack = DBL_MAX;
+    double slack = loia::max_value<double>();
     for (const CenterableItem *upper : group) {
         if (!upper->on_upper_gap_staff || upper->shape.empty()) {
             continue;
@@ -3079,11 +3079,11 @@ double SystemLayout::gap_converge_distance(const loia::Vec<const CenterableItem 
 
             if (upper_lyrics && lower_lyrics) {
                 // The distance between the top-staff and bottom-staff lyrics blocks will be like between verses:
-                const double verse_space = std::max(upper_lyrics->line_spacing(), lower_lyrics->line_spacing()) *
+                const double verse_space = loia::max(upper_lyrics->line_spacing(), lower_lyrics->line_spacing()) *
                                            upper_item->style().style_d(Sid::LYRICS_LINE_HEIGHT);
                 const double space_between_lyrics = (lower_lyrics->y_relative_to_staff() - lower_lyrics->offset().y()) + y_staff_diff -
                                                     (upper_lyrics->y_relative_to_staff() - upper_lyrics->offset().y());
-                slack = std::min(slack, space_between_lyrics - verse_space);
+                slack = loia::min(slack, space_between_lyrics - verse_space);
                 continue;
             }
 
@@ -3096,22 +3096,22 @@ double SystemLayout::gap_converge_distance(const loia::Vec<const CenterableItem 
                 }
                 return ci->item->absolute_from_spatium(ci->item->min_distance());
             };
-            const double min_dist = std::max(item_min_dist(upper), item_min_dist(lower));
-            slack = std::min(slack, upper->shape.vertical_clearance(lower->shape, min_horizontal_clearance) - min_dist);
+            const double min_dist = loia::max(item_min_dist(upper), item_min_dist(lower));
+            slack = loia::min(slack, upper->shape.vertical_clearance(lower->shape, min_horizontal_clearance) - min_dist);
         }
     }
 
     // Nothing to do for a group that is on one staff only, or whose halves are already as close as possible
-    return slack == DBL_MAX ? 0.0 : std::max(slack, 0.0);
+    return slack == loia::max_value<double>() ? 0.0 : loia::max(slack, 0.0);
 }
 
 void SystemLayout::center_item_group(const loia::Vec<const CenterableItem *> &group, const System *system, const SkylineLine &upper_skyline,
                                      const SkylineLine &lower_skyline, double y_staff_diff, double min_horizontal_clearance) {
     // The least space each half has on either side
-    double upper_half_space_above = DBL_MAX;
-    double upper_half_space_below = DBL_MAX;
-    double lower_half_space_above = DBL_MAX;
-    double lower_half_space_below = DBL_MAX;
+    double upper_half_space_above = loia::max_value<double>();
+    double upper_half_space_below = loia::max_value<double>();
+    double lower_half_space_above = loia::max_value<double>();
+    double lower_half_space_below = loia::max_value<double>();
 
     for (const CenterableItem *centerable_item : group) {
         const Shape item_shape = centerable_item->shape.adjusted(-min_horizontal_clearance, 0.0, min_horizontal_clearance, 0.0);
@@ -3144,26 +3144,26 @@ void SystemLayout::center_item_group(const loia::Vec<const CenterableItem *> &gr
         const double space_below = (on_upper_staff ? lower_skyline : own_skyline).vertical_clearance_above(item_shape) - min_dist;
 
         if (on_upper_staff) {
-            upper_half_space_above = std::min(upper_half_space_above, space_above);
-            upper_half_space_below = std::min(upper_half_space_below, space_below);
+            upper_half_space_above = loia::min(upper_half_space_above, space_above);
+            upper_half_space_below = loia::min(upper_half_space_below, space_below);
         } else {
-            lower_half_space_above = std::min(lower_half_space_above, space_above);
-            lower_half_space_below = std::min(lower_half_space_below, space_below);
+            lower_half_space_above = loia::min(lower_half_space_above, space_above);
+            lower_half_space_below = loia::min(lower_half_space_below, space_below);
         }
     }
 
     double converge_distance = gap_converge_distance(group, y_staff_diff, min_horizontal_clearance);
-    if (lower_half_space_above != DBL_MAX && upper_half_space_below != DBL_MAX) {
+    if (lower_half_space_above != loia::max_value<double>() && upper_half_space_below != loia::max_value<double>()) {
         /* Convergence only measures the items of the two halves, but there might be other non-centered
          * items in the gap, so we cap it at the space the group actually has in the gap */
-        converge_distance = std::min(converge_distance, std::max(lower_half_space_above + upper_half_space_below, 0.0));
+        converge_distance = loia::min(converge_distance, loia::max(lower_half_space_above + upper_half_space_below, 0.0));
     }
 
     // Space left above and below the entire group once converged, i.e. how far it can move as one rigid unit
-    const double group_space_above = std::min(upper_half_space_above, lower_half_space_above - converge_distance);
-    const double group_space_below = std::min(upper_half_space_below, lower_half_space_below + converge_distance);
+    const double group_space_above = loia::min(upper_half_space_above, lower_half_space_above - converge_distance);
+    const double group_space_below = loia::min(upper_half_space_below, lower_half_space_below + converge_distance);
 
-    if (group_space_above == DBL_MAX || group_space_below == DBL_MAX) {
+    if (group_space_above == loia::max_value<double>() || group_space_below == loia::max_value<double>()) {
         return;
     }
 
@@ -3219,7 +3219,7 @@ void SystemLayout::MeasureState::restore_measure(LayoutContext &ctx) {
     const Fraction end_tick = measure->end_tick();
     for (const auto &[part, saved] : stave_sharing_states) {
         const auto &current = part->rendered_states();
-        if (std::equal(current.lower_bound(tick), current.lower_bound(end_tick), saved.begin(), saved.end())) continue;
+        if (loia::equal(current.lower_bound(tick), current.lower_bound(end_tick), saved.begin(), saved.end())) continue;
         part->remove_rendered_states(tick, end_tick);
         for (const auto &[state_tick, state] : saved) part->set_rendered_state(state_tick, state);
         map_changed = true;

@@ -22,6 +22,7 @@
 
 #include "groups.h"
 
+#include <loia/algo.h>
 #include <loia/hash_map.h>
 
 #include "chordrest.h"
@@ -135,7 +136,7 @@ BeamMode Groups::base_beam_mode(const ChordRest *cr, const ChordRest *prev, TDur
     assert(cr->staff());
 
     // we need to figure out the longest note value beat upon which cr falls in the measure
-    Fraction max_tick_len = std::max(cr->ticks(), prev ? prev->ticks() : Fraction());
+    Fraction max_tick_len = loia::max(cr->ticks(), prev ? prev->ticks() : Fraction());
     Fraction smallest_tick_len = Fraction(1, 8); // start with 8th
     Fraction tick_len_limit = Fraction(1, 32);   // only check up to 32nds because that's all thats available
                                                  // in timesig properties
@@ -206,7 +207,7 @@ BeamMode Groups::actual_beam_mode(const ChordRest *cr, const ChordRest *prev) {
                 }
                 int beat = (mcr->rtick() * stretch).ticks() / Constants::division;
                 if (muse::contains(beat_subdivision, beat)) {
-                    beat_subdivision[beat] = std::min(beat_subdivision[beat], mcr->duration_type());
+                    beat_subdivision[beat] = loia::min(beat_subdivision[beat], mcr->duration_type());
                 } else {
                     beat_subdivision[beat] = mcr->duration_type();
                 }
@@ -260,7 +261,7 @@ BeamMode Groups::actual_beam_mode(const ChordRest *cr, const ChordRest *prev, co
                 auto it_prev = beat_subdivision->find(beat - 1);
                 TDuration current_min = (it_current != beat_subdivision->end()) ? it_current->second : TDuration(DurationType::V_INVALID);
                 TDuration prev_min = (it_prev != beat_subdivision->end()) ? it_prev->second : TDuration(DurationType::V_INVALID);
-                TDuration min_duration = std::min(current_min, prev_min);
+                TDuration min_duration = loia::min(current_min, prev_min);
                 // re-calculate beam as if this were the duration of current chordrest
                 bm = Groups::base_beam_mode(cr, prev, min_duration);
             }

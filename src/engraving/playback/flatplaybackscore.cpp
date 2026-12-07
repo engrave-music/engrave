@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "flatplaybackscore.h"
 
-#include <algorithm>
 #include <exception>
 
+#include <loia/algo.h>
 #include <loia/arc.h>
 #include <loia/span.h>
+#include <loia/utility.h>
 
 #include "playbackwalk.h"
 
 namespace mu::engraving {
 namespace {
-bool track_less(const loia::Pair<InstrumentTrackId, muse::mpe::TrackEvents> &entry, const InstrumentTrackId &id) {
+bool track_less(const loia::Pair<InstrumentTrackId, muse::mpe::TrackEvents> &entry, const InstrumentTrackId &id) noexcept {
     return entry.first < id;
 }
 
@@ -23,7 +24,7 @@ struct FlatStore {
     bool contains(const InstrumentTrackId &track_id) const { return score.find(track_id) != nullptr; }
 
     void touch(const InstrumentTrackId &track_id) {
-        std::ignore = score.track(track_id);
+        loia::ignore = score.track(track_id);
         if (on_grow) (*on_grow)();
     }
 
@@ -85,7 +86,7 @@ std::uint64_t score_working_bytes(const PlaybackScore &score) {
 } // namespace
 
 muse::mpe::TrackEvents &PlaybackScore::track(const InstrumentTrackId &id) {
-    auto it = std::lower_bound(tracks.begin(), tracks.end(), id, track_less);
+    auto it = loia::lower_bound(tracks.begin(), tracks.end(), id, track_less);
     if (it == tracks.end() || it->first != id) {
         it = tracks.insert(it, loia::Pair<InstrumentTrackId, muse::mpe::TrackEvents>{id, muse::mpe::TrackEvents{}});
     }
@@ -93,7 +94,7 @@ muse::mpe::TrackEvents &PlaybackScore::track(const InstrumentTrackId &id) {
 }
 
 const muse::mpe::TrackEvents *PlaybackScore::find(const InstrumentTrackId &id) const {
-    const auto it = std::lower_bound(tracks.begin(), tracks.end(), id, track_less);
+    const auto it = loia::lower_bound(tracks.begin(), tracks.end(), id, track_less);
     return it == tracks.end() || it->first != id ? nullptr : &it->second;
 }
 
@@ -147,7 +148,7 @@ PlaybackScore PlaybackScoreBuilder::build(Score *score, loia::Optional<loia::FnR
 
     if (score->measures()->empty() || !score->last_measure()) {
         // Legacy export creates this entry before the empty-score load returns.
-        std::ignore = result.track(playback_metronome_track_id());
+        loia::ignore = result.track(playback_metronome_track_id());
         charge_growth();
         return result;
     }

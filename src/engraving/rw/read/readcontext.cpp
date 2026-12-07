@@ -22,10 +22,11 @@
 
 #include "readcontext.h"
 
-#include <climits>
-
+#include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/limits.h>
+#include <loia/utility.h>
 
 #include "connectorinforeader.h"
 #include "dom/masterscore.h"
@@ -184,7 +185,7 @@ void ReadContext::add_connector_info(loia::Box<ConnectorInfoReader> c) {
 }
 
 static bool distance_sort(const loia::Pair<int, loia::Pair<ConnectorInfoReader *, ConnectorInfoReader *>> &p1,
-                          const loia::Pair<int, loia::Pair<ConnectorInfoReader *, ConnectorInfoReader *>> &p2) {
+                          const loia::Pair<int, loia::Pair<ConnectorInfoReader *, ConnectorInfoReader *>> &p2) noexcept {
     return p1.first < p2.first;
 }
 
@@ -206,10 +207,10 @@ void ReadContext::reconnect_broken_connectors() {
             }
         }
     }
-    std::sort(broken_pairs.begin(), broken_pairs.end(), distance_sort);
+    loia::sort(broken_pairs.begin(), broken_pairs.end(), distance_sort);
     loia::HashSet<ConnectorInfoReader *> processed;
     for (auto &dist_pair : broken_pairs) {
-        if (dist_pair.first == INT_MAX) {
+        if (dist_pair.first == loia::max_value<int>()) {
             continue;
         }
         auto &pair = dist_pair.second;

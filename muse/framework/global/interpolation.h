@@ -22,8 +22,7 @@
 
 #pragma once
 
-#include <cstddef>
-
+#include <loia/types.h>
 #include <loia/vec.h>
 
 namespace muse::interpolation {
@@ -32,7 +31,7 @@ struct Point {
     double y = 0.0;
 };
 
-inline loia::Vec<Point> lerp(const Point &start, const Point &end, std::size_t steps) {
+inline loia::Vec<Point> lerp(const Point &start, const Point &end, loia::usize steps) {
     if (steps == 0) {
         return {};
     }
@@ -43,7 +42,7 @@ inline loia::Vec<Point> lerp(const Point &start, const Point &end, std::size_t s
     const double dx = end.x - start.x;
     const double dy = end.y - start.y;
 
-    for (std::size_t i = 0; i <= steps; ++i) {
+    for (loia::usize i = 0; i <= steps; ++i) {
         const double t = static_cast<double>(i) / steps;
 
         result.emplace_back(Point{start.x + dx * t, start.y + dy * t});

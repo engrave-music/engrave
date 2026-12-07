@@ -22,6 +22,7 @@
 
 #include "style.h"
 
+#include <loia/algo.h>
 #include <loia/str_view.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -270,8 +271,8 @@ void MStyle::read(XmlReader &e, compat::ReadChordListHook *read_chord_list_hook,
                 read_chord_list_hook->read(e);
             }
         } else if (msc_version < 470 && tag.contains("FrameRound")) {
-            auto i = std::find_if(StyleDef::style_values.begin(), StyleDef::style_values.end(),
-                                  [&](const StyleDef::StyleValue &s) noexcept { return s.xml_name == tag; });
+            auto i = loia::find_if(StyleDef::style_values.begin(), StyleDef::style_values.end(),
+                                   [&](const StyleDef::StyleValue &s) noexcept { return s.xml_name == tag; });
             if (i != StyleDef::style_values.end()) {
                 const StyleDef::StyleValue &s = *i;
                 set(s.sid, compat::CompatUtils::convert_pre470_frame_radius(e.read_double()));

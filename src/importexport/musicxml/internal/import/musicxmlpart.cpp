@@ -22,6 +22,8 @@
 
 #include "musicxmlpart.h"
 
+#include <loia/algo.h>
+
 #include "engraving/dom/interval.h"
 #include "engraving/dom/mscore.h"
 #include "global/types/text_ops.h"
@@ -167,7 +169,7 @@ int MusicXmlPart::staff_number_to_index(const int staff_number) const {
 }
 
 bool MusicXmlPart::is_vocal_staff() const {
-    return std::find(::vocal_instrument_names.begin(), ::vocal_instrument_names.end(), name_) != ::vocal_instrument_names.end();
+    return loia::find(::vocal_instrument_names.begin(), ::vocal_instrument_names.end(), name_) != ::vocal_instrument_names.end();
 }
 
 bool MusicXmlPart::is_percussion_staff() const {

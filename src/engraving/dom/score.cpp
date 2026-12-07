@@ -27,11 +27,12 @@
 
 #include "score.h"
 
-#include <cmath>
 #include <stdexcept>
 
+#include <loia/algo.h>
 #include <loia/flat_set.h>
 #include <loia/hash_map.h>
+#include <loia/math.h>
 #include <loia/utility.h>
 
 #include "../rendering/paddingtable.h"
@@ -769,7 +770,7 @@ void Score::remove_element(EngravingItem *element) {
                 // Remove this page, since it is now empty.
                 // This involves renumbering and repositioning all subsequent pages.
                 PointF pos = page->pos();
-                auto ii = std::find(pages().begin(), pages().end(), page);
+                auto ii = loia::find(pages().begin(), pages().end(), page);
                 pages().erase(ii);
                 page->delete_later();
 
@@ -978,7 +979,7 @@ const TempoTimeline &Score::tempo_timeline() const { return master_score()->temp
 const TempoTimeline &Score::tempo_timeline(bool expand_repeats) const { return master_score()->tempo_timeline(expand_repeats); }
 
 void Score::set_tempo_timeline_override(loia::Optional<TempoTimeline> timeline) {
-    master_score()->set_tempo_timeline_override(std::move(timeline));
+    master_score()->set_tempo_timeline_override(loia::move(timeline));
 }
 
 Text *Score::get_text(TextStyleType tid) const {
@@ -1274,7 +1275,7 @@ static void rebase_stave_sharing_tracks(Score &score, size_t old_staff_count, au
 
             // Keep the boundary so a deleted assignment cannot extend the preceding map.
             note_change(part);
-            part->set_authored_state(tick, {std::move(map), state.is_reset});
+            part->set_authored_state(tick, {loia::move(map), state.is_reset});
             changed = true;
         }
     }
@@ -1376,7 +1377,7 @@ ID Score::new_staff_id() const {
     ID max_id = 0;
 
     for (const Staff *staff : score()->staves()) {
-        max_id = std::max(max_id, staff->id());
+        max_id = loia::max(max_id, staff->id());
     }
 
     return max_id + 1;
@@ -1386,7 +1387,7 @@ ID Score::new_part_id() const {
     ID max_id = 0;
 
     for (const Part *part : score()->parts()) {
-        max_id = std::max(max_id, part->id());
+        max_id = loia::max(max_id, part->id());
     }
 
     return max_id + 1;
@@ -1819,7 +1820,7 @@ void Score::remap_brackets_and_barlines() {
             // There is no guarantee that bracket->bracketSpan() is correctly bounded,
             // so masterStaffIdx + bracket->bracketSpan() might be > master->nstaves(),
             // in which case masterStaff below will become null.
-            size_t end_spanned_master_staff_idx = std::min(master_staff_idx + bracket->bracket_span(), master->nstaves());
+            size_t end_spanned_master_staff_idx = loia::min(master_staff_idx + bracket->bracket_span(), master->nstaves());
 
             for (staff_idx_t spanned_master_st_idx = master_staff_idx; spanned_master_st_idx < end_spanned_master_staff_idx;
                  ++spanned_master_st_idx) {
@@ -2422,7 +2423,7 @@ int Score::duration() const {
         return 0;
     }
     const RepeatSegment *rs = rl.back();
-    return lrint(utick2utime(rs->utick + rs->len()));
+    return loia::lrint(utick2utime(rs->utick + rs->len()));
 }
 
 int Score::duration_without_repeats() const {
@@ -2431,7 +2432,7 @@ int Score::duration_without_repeats() const {
         return 0;
     }
     const RepeatSegment *rs = rl.back();
-    return lrint(utick2utime(rs->utick + rs->len()));
+    return loia::lrint(utick2utime(rs->utick + rs->len()));
 }
 
 loia::FlatSet<staff_idx_t> Score::staff_idx_set_from_range(const track_idx_t track_from, const track_idx_t track_to,
@@ -2563,7 +2564,7 @@ void Score::add_system_object_staff(Staff *staff, size_t position) {
     if (!staff) {
         return;
     }
-    position = std::min(position, system_object_staves_.size());
+    position = loia::min(position, system_object_staves_.size());
     system_object_staves_.insert(system_object_staves_.begin() + position, EngravingObject::dom_handle(staff));
 }
 
@@ -2777,8 +2778,8 @@ void Score::invalidate_layout(const Fraction &start, const Fraction &end) {
         layout_state.start = start;
         layout_state.end = end;
     } else {
-        layout_state.start = std::min(layout_state.start, start);
-        layout_state.end = (layout_state.end < Fraction(0, 1) || end < Fraction(0, 1)) ? Fraction(-1, 1) : std::max(layout_state.end, end);
+        layout_state.start = loia::min(layout_state.start, start);
+        layout_state.end = (layout_state.end < Fraction(0, 1) || end < Fraction(0, 1)) ? Fraction(-1, 1) : loia::max(layout_state.end, end);
     }
     layout_state.dirty = true;
 }
@@ -2816,8 +2817,8 @@ void Score::do_layout_range(const Fraction &st, const Fraction &et) {
     Fraction start = st;
     Fraction end = et;
     if (layout_state.dirty) {
-        start = std::min(start, layout_state.start);
-        end = (end < Fraction(0, 1) || layout_state.end < Fraction(0, 1)) ? Fraction(-1, 1) : std::max(end, layout_state.end);
+        start = loia::min(start, layout_state.start);
+        end = (end < Fraction(0, 1) || layout_state.end < Fraction(0, 1)) ? Fraction(-1, 1) : loia::max(end, layout_state.end);
     }
 
     auto spanners = score()->spanner_map().find_overlapping(start.ticks(), end.ticks());
@@ -2826,8 +2827,8 @@ void Score::do_layout_range(const Fraction &st, const Fraction &et) {
         if (!spanner->staff()->visible()) {
             continue;
         }
-        start = std::min(start, spanner->tick());
-        end = std::max(end, spanner->tick2());
+        start = loia::min(start, spanner->tick());
+        end = loia::max(end, spanner->tick2());
     }
 
     engraving_font_ = engraving_fonts()->font_by_name(style().value(Sid::MUSICAL_SYMBOL_FONT).value<loia::String>());
@@ -3076,7 +3077,7 @@ DomHandleRange<BracketItem> Score::brackets(staff_idx_t staff_idx) const {
 }
 
 loia::Vec<BracketItemId> &Score::mut_bracket_ids(staff_idx_t staff_idx) {
-    const size_t new_size = std::max(static_cast<size_t>(staff_idx) + 1, staves_.size());
+    const size_t new_size = loia::max(static_cast<size_t>(staff_idx) + 1, staves_.size());
     if (brackets_.size() < new_size) {
         brackets_.resize(new_size);
     }
@@ -3086,7 +3087,7 @@ loia::Vec<BracketItemId> &Score::mut_bracket_ids(staff_idx_t staff_idx) {
 size_t Score::bracket_levels(staff_idx_t staff_idx) const {
     size_t columns = 0;
     for (const BracketItem *bi : brackets(staff_idx)) {
-        columns = std::max(columns, bi->column());
+        columns = loia::max(columns, bi->column());
     }
     return columns;
 }

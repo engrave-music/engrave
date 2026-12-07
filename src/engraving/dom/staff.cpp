@@ -22,7 +22,9 @@
 
 #include "staff.h"
 
+#include <loia/algo.h>
 #include <loia/btree.h>
+#include <loia/utility.h>
 
 #include "../editing/editcapo.h"
 #include "../editing/editstaffbrackets.h"
@@ -645,7 +647,7 @@ double Staff::staff_height() const { return staff_height(Fraction(0, 1)); }
 
 // A staff without lines (Jianpu) is as high as a one-line staff, not one line distance below zero.
 double Staff::staff_height(const Fraction &tick) const {
-    return std::max(lines(tick) - 1, 0) * spatium(tick) * staff_type(tick)->line_distance().val();
+    return loia::max(lines(tick) - 1, 0) * spatium(tick) * staff_type(tick)->line_distance().val();
 }
 
 double Staff::spatium(const Fraction &tick) const { return style().spatium() * staff_mag(tick); }
@@ -708,11 +710,13 @@ void Staff::insert_capo_params(const Fraction &tick, const CapoParams &params, b
 
     if (auto it = capo_map_.find(start_tick); it == capo_map_.end()) {
         auto result = capo_map_.insert({start_tick, new_params});
-        if (const auto next_it = std::next(result.first); next_it != capo_map_.end()) {
+        auto next_it = result.first;
+        if (++next_it != capo_map_.end()) {
             end_tick = next_it->first;
         }
         if (result.first != capo_map_.begin()) {
-            const auto prev_it = std::prev(result.first);
+            auto prev_it = result.first;
+            --prev_it;
             CapoParams old_params = prev_it->second;
             // We don't need to apply any changes if the previous capo is inactive
             if (old_params.active) {
@@ -733,7 +737,8 @@ void Staff::insert_capo_params(const Fraction &tick, const CapoParams &params, b
             return;
         }
         it->second = new_params;
-        if (const auto next_it = std::next(it); next_it != capo_map_.end()) {
+        auto next_it = it;
+        if (++next_it != capo_map_.end()) {
             end_tick = next_it->first;
         }
         EditCapo::update_notation_for_capo_change(old_params, new_params, this, start_tick, end_tick);
@@ -749,7 +754,8 @@ void Staff::remove_capo_params(const mu::engraving::Fraction &tick) {
         return;
     }
 
-    const auto next_capo_it = std::next(it);
+    auto next_capo_it = it;
+    ++next_capo_it;
     const int end_tick = next_capo_it == capo_map_.end() ? -1 : next_capo_it->first;
 
     CapoParams revert_params;
@@ -762,7 +768,9 @@ void Staff::remove_capo_params(const mu::engraving::Fraction &tick) {
     }
 
     if (it != capo_map_.begin()) {
-        revert_params = std::prev(it)->second;
+        auto prev_it = it;
+        --prev_it;
+        revert_params = prev_it->second;
         // If not active, treat as PLAYBACK_ONLY
         if (!revert_params.active) {
             revert_params.transpose_mode = CapoParams::TransposeMode::PLAYBACK_ONLY;

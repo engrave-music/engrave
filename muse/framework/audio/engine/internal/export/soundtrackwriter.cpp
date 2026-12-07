@@ -27,6 +27,7 @@
 
 #include <loia/algo.h>
 #include <loia/array.h>
+#include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/sync.h>
 #include <loia/thread.h>
@@ -345,7 +346,7 @@ SoundTrackWriter::SoundTrackWriter(
 
     auto duration_to_samples = [&](const secs_t &duration) {
         const double sec = loia::max(0.0, duration.raw());
-        return static_cast<samples_t>(std::llround(sec * static_cast<double>(output_spec.sample_rate)));
+        return static_cast<samples_t>(loia::llround(sec * static_cast<double>(output_spec.sample_rate)));
     };
 
     data_samples_ = duration_to_samples(total_duration);

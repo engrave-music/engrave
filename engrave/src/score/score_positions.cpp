@@ -101,7 +101,7 @@ loia::Optional<loia::Pair<double, double>> visit_score_positions(mu::engraving::
             if (it == ids.end() || it->item != item) throw std::runtime_error("Playback element has no layout position");
             id = static_cast<int>(it->id);
         }
-        const auto time = checked_int(std::nearbyint(score->utick2utime(tick) * 1000.0));
+        const auto time = checked_int(loia::nearbyint(score->utick2utime(tick) * 1000.0));
         return visitor.event(id, time);
     };
     for (const auto *repeat : repeats) {

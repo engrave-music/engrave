@@ -21,8 +21,8 @@
  */
 #include "tlayout.h"
 
-#include <cfloat>
-
+#include <loia/algo.h>
+#include <loia/math.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -600,7 +600,7 @@ void TLayout::layout_arpeggio(const Arpeggio *item, Arpeggio::LayoutData *ldata,
         double w = data->bottom - data->top;
         double w1 = f->advance(end, data->mag_s);
         double w2 = f->advance(fill, data->mag_s);
-        int n = lrint((w - w1) / w2);
+        int n = loia::lrint((w - w1) / w2);
         for (int i = 0; i < n; ++i) {
             data->symbols.push_back(fill);
         }
@@ -715,7 +715,7 @@ void TLayout::layout_chord_bracket(const ChordBracket *item, Arpeggio::LayoutDat
     ldata->bottom = ArpeggioLayout::calc_bottom(item, ldata->arpeggio_height, conf) + 0.5 * spatium;
 
     const double min_len = 2 * item->spatium();
-    double diff = min_len - std::abs(ldata->bottom);
+    double diff = min_len - loia::abs(ldata->bottom);
     if (diff > 0) {
         ldata->bottom += diff;
         if (item->hook_pos() == DirectionV::DOWN) {
@@ -737,11 +737,11 @@ void TLayout::layout_chord_bracket(const ChordBracket *item, Arpeggio::LayoutDat
     Shape item_shape = item->shape().translated(PointF(0.0, item->ldata()->pos().y()));
     if (item->right_side()) {
         double x = HorizontalSpacing::min_horizontal_distance(chord_shape, item_shape, spatium);
-        x = std::max(x, 0.0);
+        x = loia::max(x, 0.0);
         ldata->set_pos_x(x);
     } else {
         double x = HorizontalSpacing::min_horizontal_distance(item_shape, chord_shape, spatium);
-        x = std::max(x, 0.0);
+        x = loia::max(x, 0.0);
         ldata->set_pos_x(-x);
     }
 
@@ -1070,7 +1070,7 @@ void TLayout::layout_bend(const Bend *item, Bend::LayoutData *ldata) {
 
     const Note::LayoutData *note_ld = item->note()->ldata();
     PointF note_pos = note_ld->pos();
-    note_pos.ry() = std::max(note_pos.y(), 0.0);
+    note_pos.ry() = loia::max(note_pos.y(), 0.0);
 
     ldata->note_width = note_ld->bbox().width();
     ldata->note_pos = note_pos;
@@ -1285,7 +1285,7 @@ void TLayout::layout_group_bracket(System *system, System::BracketData &b, const
     double h = (b.bracket_height * 0.5 + w) * 2;
     double width = conf.style_absolute(Sid::GROUP_BRACKET_HOOK_LEN);
 
-    b.bracket_width = std::max(width, 2 * w);
+    b.bracket_width = loia::max(width, 2 * w);
 
     Shape shape;
     shape.add(RectF(x, y, width, h), system, ElementType::BRACKET, false, b.visible);
@@ -1467,9 +1467,9 @@ void TLayout::layout_chord_line(const ChordLine *item, ChordLine::LayoutData *ld
                 continue;
             }
 
-            x_min = std::max(x_min, shape_el.right());
+            x_min = loia::max(x_min, shape_el.right());
         }
-        chord_edge = std::max(chord_edge, x_min);
+        chord_edge = loia::max(chord_edge, x_min);
     }
 
     x += item->is_to_the_left() ? chord_edge - hor_offset : chord_edge + hor_offset;
@@ -2136,7 +2136,7 @@ void TLayout::layout_fingering(const Fingering *item, Fingering::LayoutData *lda
                         top = stem->effective_pos().y() + stem->bbox.top();
                     } else {
                         const Note *un = chord->up_note();
-                        top = std::min(0.0, un->y() + un->ldata()->bbox().top());
+                        top = loia::min(0.0, un->y() + un->ldata()->bbox().top());
                     }
                     top -= md;
                     double diff = (ldata->bbox().bottom() + ldata->pos().y() + yd + note->y()) - top;
@@ -2166,7 +2166,7 @@ void TLayout::layout_fingering(const Fingering *item, Fingering::LayoutData *lda
                         bottom = stem->effective_pos().y() + stem->bbox.bottom();
                     } else {
                         const Note *dn = chord->down_note();
-                        bottom = std::max(v_staff->staff_height(item->tick()), dn->y() + dn->ldata()->bbox().bottom());
+                        bottom = loia::max(v_staff->staff_height(item->tick()), dn->y() + dn->ldata()->bbox().bottom());
                     }
                     bottom += md;
                     double diff = bottom - (ldata->bbox().top() + ldata->pos().y() + yd + note->y());
@@ -2433,7 +2433,7 @@ void TLayout::layout_grace_notes_group(GraceNotesGroup *item, LayoutContext &ctx
             return false;
         });
         double offset;
-        offset = -std::max(HorizontalSpacing::min_horizontal_distance(grace_shape, group_shape, grace->spatium()), 0.0);
+        offset = -loia::max(HorizontalSpacing::min_horizontal_distance(grace_shape, group_shape, grace->spatium()), 0.0);
         // Adjust spacing for cross-beam situations
         if (i < item->size() - 1 && grace->stem()) {
             Chord *prev_grace = (*item)[i + 1];
@@ -2468,17 +2468,18 @@ void TLayout::layout_grace_notes_group(GraceNotesGroup *item, LayoutContext &ctx
     if (item->parent()->staff_move() != 0) {
         double x_pos_cross = -HorizontalSpacing::min_horizontal_distance(
             shape_value, appended_seg->staff_shape(item->parent()->v_staff_idx()), shape_spatium);
-        x_pos = std::min(x_pos, x_pos_cross);
+        x_pos = loia::min(x_pos, x_pos_cross);
     }
     // Same if the grace note itself is cross-staff
     Chord *first_gn = item->back();
     if (first_gn->staff_move() != 0) {
         double x_pos_cross =
             -HorizontalSpacing::min_horizontal_distance(shape_value, appended_seg->staff_shape(first_gn->v_staff_idx()), shape_spatium);
-        x_pos = std::min(x_pos, x_pos_cross);
+        x_pos = loia::min(x_pos, x_pos_cross);
     }
     // Safety net in case the shape checks don't succeed
-    x_pos = std::min(x_pos, -double(ctx.conf().style_absolute(Sid::GRACE_TO_MAIN_NOTE_DIST) + first_gn->notes().front()->head_width() / 2));
+    x_pos =
+        loia::min(x_pos, -double(ctx.conf().style_absolute(Sid::GRACE_TO_MAIN_NOTE_DIST) + first_gn->notes().front()->head_width() / 2));
 
     item->set_pos(x_pos, 0.0);
 
@@ -2635,7 +2636,7 @@ void TLayout::fill_guitar_bend_segment_shape(const GuitarBend *bend, GuitarBendS
     if (seg.bend_text && !seg.bend_text->empty()) {
         shape.add(seg.bend_text->shape.translated(seg.bend_text->effective_pos()));
     }
-    seg.shape = std::move(shape);
+    seg.shape = loia::move(shape);
 }
 
 void TLayout::layout_hairpin_segment(Hairpin *hp, uint32_t seg_idx, TextLineBaseSegmentData &seg, LayoutContext &ctx) {
@@ -2680,8 +2681,8 @@ void TLayout::layout_hairpin_segment(Hairpin *hp, uint32_t seg_idx, TextLineBase
             x = spatium_value;
         }
         double y = seg.pos2().y();
-        double len = sqrt(x * x + y * y);
-        t.rotate_radians(asin(y / len));
+        double len = loia::sqrt(x * x + y * y);
+        t.rotate_radians(loia::asin(y / len));
 
         seg.draw_circled_tip = hp->hairpin_circled_tip();
         seg.circled_tip_radius = seg.draw_circled_tip ? 0.6 * spatium_value * .5 : 0.0;
@@ -2895,13 +2896,13 @@ void TLayout::layout_hammer_on_pull_off_segment(HammerOnPullOff *hopo, SlurTieSe
 
         double y = above ? -skyline.min_distance_to_shape_above(hopo_text_shape) : skyline.min_distance_to_shape_below(hopo_text_shape);
         y += above ? -vert_padding : vert_padding;
-        y = above ? std::min(y, -vert_padding) : std::max(y, hopo->staff()->staff_height(hopo->tick()) + vert_padding);
+        y = above ? loia::min(y, -vert_padding) : loia::max(y, hopo->staff()->staff_height(hopo->tick()) + vert_padding);
 
         Note *start_note = above ? start_chord->up_note() : start_chord->down_note();
         Note *end_note = above ? end_chord->up_note() : end_chord->down_note();
-        double y_note_limit = above ? std::min(start_note->y(), end_note->y()) - 2 * vert_padding :
-                                      std::max(start_note->y(), end_note->y()) + 2 * vert_padding;
-        y = above ? std::min(y, y_note_limit) : std::max(y, y_note_limit);
+        double y_note_limit = above ? loia::min(start_note->y(), end_note->y()) - 2 * vert_padding :
+                                      loia::max(start_note->y(), end_note->y()) + 2 * vert_padding;
+        y = above ? loia::min(y, y_note_limit) : loia::max(y, y_note_limit);
 
         ht.text.pos = PointF(center_x, y);
 
@@ -3171,7 +3172,7 @@ void TLayout::layout_key_sig(const KeySig *item, KeySig::LayoutData *ldata, cons
     if (item->is_custom() && !item->is_atonal()) {
         Spatium accidental_gap = conf.style_s(Sid::KEYSIG_ACCIDENTAL_DISTANCE);
         // add standard key accidentals first, if necessary
-        for (int i = 1; i <= std::abs(t1) && std::abs(t1) <= 7; ++i) {
+        for (int i = 1; i <= loia::abs(t1) && loia::abs(t1) <= 7; ++i) {
             bool drop = false;
             for (const CustDef &cd : item->custom_key_defs()) {
                 int degree = item->deg_in_key(cd.degree);
@@ -3237,13 +3238,13 @@ void TLayout::layout_key_sig(const KeySig *item, KeySig::LayoutData *ldata, cons
         }
     } else {
         auto layout_sharps_flats = [&]() {
-            if (std::abs(t1) > 7) {
+            if (loia::abs(t1) > 7) {
                 LOGD("illegal t1 key %d", t1);
                 return;
             }
             SymId symbol = t1 > 0 ? SymId::ACCIDENTAL_SHARP : SymId::ACCIDENTAL_FLAT;
             int line_index_offset = t1 > 0 ? 0 : 7;
-            for (int i = 0; i < std::abs(t1); ++i) {
+            for (int i = 0; i < loia::abs(t1); ++i) {
                 key_sig_add_layout(item, conf, symbol, lines[line_index_offset + i], ldata);
             }
         };
@@ -3272,7 +3273,7 @@ void TLayout::layout_key_sig(const KeySig *item, KeySig::LayoutData *ldata, cons
             const bool same_accidentals = t1 * t2 >= 0;
             if (t2 != 0 && (same_accidentals || conf.style_b(Sid::KEY_SIG_SHOW_NATURALS_CHANGING_SHARPS_FLATS))) {
                 auto key2accidentals = [](int key) -> int {
-                    switch (std::abs(key)) {
+                    switch (loia::abs(key)) {
                         case 7: return 0x7f;
                         case 6: return 0x3f;
                         case 5: return 0x1f;
@@ -3549,7 +3550,7 @@ void TLayout::layout_measure_repeat(const MeasureRepeat *item, MeasureRepeat::La
         const StaffType *staff_type = item->staff_type();
 
         // Only need to set y position here; x position is handled in MeasureLayout::layoutMeasureElements()
-        ldata->set_pos(0, std::floor(staff_type->middle_line() / 2.0) * staff_type->line_distance().val() * item->spatium() + offset);
+        ldata->set_pos(0, loia::floor(staff_type->middle_line() / 2.0) * staff_type->line_distance().val() * item->spatium() + offset);
     }
 
     ChordLayout::fill_shape(item, ldata, ctx.conf());
@@ -3637,7 +3638,7 @@ void TLayout::layout_mm_rest(const MMRest *item, MMRest::LayoutData *ldata, cons
 
     const Staff *staff = item->staff();
     if (staff->lines(item->tick()) == 1) {
-        ldata->y_number_pos = std::min(ldata->y_number_pos, -item->spatium());
+        ldata->y_number_pos = loia::min(ldata->y_number_pos, -item->spatium());
     }
 
     if (item->is_old_style()) {
@@ -3676,7 +3677,7 @@ void TLayout::layout_mm_rest(const MMRest *item, MMRest::LayoutData *ldata, cons
     const StaffType *staff_type = item->staff_type();
     double midline = staff_type->middle_line() / 2.0;
     if (item->is_old_style()) {
-        midline = std::max(1.0, midline);
+        midline = loia::max(1.0, midline);
     }
     ldata->set_pos(0, midline * staff_type->line_distance().val() * item->spatium());
 
@@ -3711,7 +3712,7 @@ void TLayout::layout_note(const Note *item, Note::LayoutData *ldata) {
         if (item->fixed()) {
             ldata->fret_string = "/";
         } else {
-            ldata->fret_string = tab->fret_string(std::fabs(item->fret()), item->string(), item->dead_note());
+            ldata->fret_string = tab->fret_string(loia::fabs(item->fret()), item->string(), item->dead_note());
 
             if (item->negative_fret_used() && !item->dead_note()) {
                 ldata->fret_string = "-" + item->fret_string();
@@ -3967,7 +3968,7 @@ void TLayout::layout_ornament_cue_note(Ornament *item, LayoutContext &ctx) {
         Segment *segment = parent_chord->segment();
         ChordRest *cr = segment->effective_element(staff) ? to_chord_rest(segment->effective_element(staff)) : nullptr;
         if (cr) {
-            min_dist = std::max(min_dist, HorizontalSpacing::min_horizontal_distance(cr->shape(), note_shape, cr->spatium()));
+            min_dist = loia::max(min_dist, HorizontalSpacing::min_horizontal_distance(cr->shape(), note_shape, cr->spatium()));
         }
     }
     cue_note_chord->mutldata()->set_pos_x(min_dist);
@@ -4022,7 +4023,7 @@ void TLayout::layout_pedal_segment(Pedal *item, TextLineBaseSegmentData &seg, La
         double end_text_width = seg.end_text->bbox.width();
         double x_end_text = end_point.x() - end_text_width;
         if (seg.begin_text) {
-            x_end_text = std::max(x_end_text, seg.begin_text->bbox.width());
+            x_end_text = loia::max(x_end_text, seg.begin_text->bbox.width());
         }
         seg.end_text->pos.set_x(x_end_text);
 
@@ -4167,7 +4168,7 @@ void TLayout::layout_rehearsal_mark(const RehearsalMark *item, RehearsalMark::La
     // special case for right aligned rehearsal marks at start of system
     // left align with start of measure if that is further left
     if (item->position() == AlignH::RIGHT) {
-        ldata->set_pos_x(std::min(ldata->pos().x(), measure_x + ldata->bbox().width()));
+        ldata->set_pos_x(loia::min(ldata->pos().x(), measure_x + ldata->bbox().width()));
     }
 
     check_rehearsal_mark_vs_big_time_sig(item, ldata);
@@ -4277,7 +4278,7 @@ void TLayout::layout_value_line(SLine *item, LayoutContext &ctx) {
         } else if (i == sys_idx2) {
             double min_len = 0.0;
             double x1 = system->first_note_rest_segment_x(true);
-            double len = std::max(min_len, p2.x() - x1);
+            double len = loia::max(min_len, p2.x() - x1);
             line_segm->segment_type = SpannerSegmentType::END;
             line_segm->pos = PointF(p2.x() - len, p2.y());
             line_segm->p2 = PointF(len, 0.0);
@@ -4436,7 +4437,7 @@ void TLayout::layout_spacer(Spacer *item, LayoutContext &) {
     double w = spatium;
     double b = w * .5;
     double h = item->ownership_parent() ? item->absolute_gap() :
-                                          item->absolute_from_spatium(std::min(item->gap(), 4.0_sp)); // limit length for palette
+                                          item->absolute_from_spatium(loia::min(item->gap(), 4.0_sp)); // limit length for palette
 
     switch (item->spacer_type()) {
         case SpacerType::DOWN:
@@ -4694,7 +4695,7 @@ void TLayout::layout_stem_slash(const Chord *c, Chord::StemSlashData &slash, con
     const RectF stem_rect = stem->bbox.translated(stem->effective_pos());
     double stem_tip_y = c->up() ? stem_rect.top() : stem_rect.bottom();
     double left_hang = conf.note_head_width() * mag / 2;
-    double angle = conf.style_d(Sid::STEM_SLASH_ANGLE) * M_PI / 180; // converting to radians
+    double angle = conf.style_d(Sid::STEM_SLASH_ANGLE) * loia::kPi / 180; // converting to radians
     bool straight = conf.style_b(Sid::USE_STRAIGHT_NOTE_FLAGS);
     double grace_note_mag = mag;
 
@@ -4712,24 +4713,24 @@ void TLayout::layout_stem_slash(const Chord *c, Chord::StemSlashData &slash, con
             angle *= angle_increase;
         }
         end_x = hook->bbox.translated(hook->pos).right(); // always ends at the right bbox margin of the hook
-        end_y = start_y + up * (end_x - start_x) * tan(angle);
+        end_y = start_y + up * (end_x - start_x) * loia::tan(angle);
     } else if (beam) {
         PointF p1 = beam->start_anchor();
         PointF p2 = beam->end_anchor();
-        double beam_angle = p2.x() > p1.x() ? atan((p2.y() - p1.y()) / (p2.x() - p1.x())) : 0;
+        double beam_angle = p2.x() > p1.x() ? loia::atan((p2.y() - p1.y()) / (p2.x() - p1.x())) : 0;
         angle += up * beam_angle / 2;
         double length = 2 * c->spatium();
         bool obtuse_angle = (c->up() && beam_angle < 0) || (!c->up() && beam_angle > 0);
         if (obtuse_angle) {
             length *= length_increase; // needs to be slightly longer
         }
-        end_x = start_x + length * cos(angle);
-        end_y = start_y + up * length * sin(angle);
+        end_x = start_x + length * loia::cos(angle);
+        end_y = start_y + up * length * loia::sin(angle);
     } else {
         double right_hang =
             (conf.note_head_width() * mag / 2) - stem->width(); //  subtract the stem width so the slash is optically centered on the stem
         end_x = stem_rect.right() + right_hang;
-        end_y = start_y + up * (end_x - start_x) * tan(angle);
+        end_y = start_y + up * (end_x - start_x) * loia::tan(angle);
     }
 
     slash.line = LineF(PointF(start_x, start_y), PointF(end_x, end_y));
@@ -4788,7 +4789,7 @@ void TLayout::layout_string_tunings(StringTunings *item, LayoutContext &ctx) {
     double second_string_x_align = 0.0;
     for (const TextFragment &fragment : item->fragment_list()) {
         if (fragment.font(item).type() == Font::Type::MUSIC_SYMBOL) {
-            second_string_x_align = std::max(second_string_x_align, fragment.pos.x());
+            second_string_x_align = loia::max(second_string_x_align, fragment.pos.x());
         }
     }
 
@@ -4982,7 +4983,7 @@ void TLayout::layout_tab_duration_symbol2(const Chord *chord, ChordRest::TabDura
     const double length = (previous->page_pos().x() + previous->tab_dur()->pos.x()) - (chord->page_pos().x() + td.pos.x());
     const double mag_s = td.mag * (chord->style().spatium() / chord->default_spatium());
     td.beam_length = length / mag_s;
-    td.bbox.set_left(std::min(td.bbox.left(), length));
+    td.bbox.set_left(loia::min(td.bbox.left(), length));
 }
 
 void TLayout::layout_tapping(Tapping *item, Tapping::LayoutData *ldata, LayoutContext &ctx) {
@@ -5029,7 +5030,7 @@ void TLayout::layout_tempo_text(const TempoText *item, TempoText::LayoutData *ld
             const double font_size_scale_factor = item->size() / 10.0;
             const double padding = 0.5 * item->spatium() * font_size_scale_factor;
             double cur_x = ldata->pos().x();
-            ldata->set_pos_x(std::max(cur_x, right_edge + padding));
+            ldata->set_pos_x(loia::max(cur_x, right_edge + padding));
         }
     }
     Autoplace::autoplace_segment_element(item, ldata);
@@ -5090,10 +5091,10 @@ static inline void extend_lines(const PointF &l1p1, PointF &l1p2, PointF &l2p1, 
     double added_length = line_width * 0.5;
 
     if (check_angle) {
-        double angle = M_PI - acos(PointF::dot_product(l1_unit_vector, l2_unit_vector));
+        double angle = loia::kPi - loia::acos(PointF::dot_product(l1_unit_vector, l2_unit_vector));
 
-        if (angle <= M_PI_2) {
-            added_length *= tan(0.5 * angle);
+        if (angle <= loia::kHalfPi) {
+            added_length *= loia::tan(0.5 * angle);
         }
     }
 
@@ -5125,7 +5126,7 @@ static PolygonF create_arrow(bool start, bool filled, PointF &start_point, Point
 
     const double y_diff = end_point.y() - start_point.y();
     const double x_diff = end_point.x() - start_point.x();
-    const double rotate = atan(y_diff / x_diff) + (end_point.x() < start_point.x() ? M_PI : 0.0);
+    const double rotate = loia::atan(y_diff / x_diff) + (end_point.x() < start_point.x() ? loia::kPi : 0.0);
 
     Transform t;
     t.rotate_radians(rotate);
@@ -5280,7 +5281,7 @@ void TLayout::layout_text_line_base_segment(TextLineBase *tl, TextLineBaseSegmen
         seg.npoints = 2;
         seg.points[0] = pp1;
         seg.points[1] = pp2;
-        seg.line_length = sqrt(PointF::dot_product(pp2 - pp1, pp2 - pp1));
+        seg.line_length = loia::sqrt(PointF::dot_product(pp2 - pp1, pp2 - pp1));
 
         seg.bbox = TextLineBase::bounding_box_of_line(pp1, pp2, line_width / 2, is_dotted_line);
         seg.shape.clear();
@@ -5322,7 +5323,7 @@ void TLayout::layout_text_line_base_segment(TextLineBase *tl, TextLineBaseSegmen
                 default: break;
             }
         }
-        const double end_text_x = std::max(pp2.x(), shape.bbox().right() + l2); // prevent end text from overlapping begin text
+        const double end_text_x = loia::max(pp2.x(), shape.bbox().right() + l2); // prevent end text from overlapping begin text
         seg.end_text->pos.set_x(end_text_x);
         shape.add(seg.end_text->bbox.translated(seg.end_text->effective_pos()), tl, seg_type, false, seg.visible);
     }
@@ -5349,12 +5350,12 @@ void TLayout::layout_text_line_base_segment(TextLineBase *tl, TextLineBaseSegmen
         double end_hook_width = 0.0;
 
         if (tl->begin_hook_type() == HookType::HOOK_45) {
-            begin_hook_width = std::fabs(begin_hook_height * .4);
+            begin_hook_width = loia::fabs(begin_hook_height * .4);
             pp1.rx() += begin_hook_width;
         }
 
         if (tl->end_hook_type() == HookType::HOOK_45) {
-            end_hook_width = std::fabs(end_hook_height * .4);
+            end_hook_width = loia::fabs(end_hook_height * .4);
             pp2.rx() -= end_hook_width;
         }
 
@@ -5446,7 +5447,7 @@ void TLayout::layout_text_line_base_segment(TextLineBase *tl, TextLineBaseSegmen
             seg.points[seg.npoints++] = end_hook_endpoint;
         }
 
-        seg.line_length = sqrt(PointF::dot_product(pp22 - pp1, pp22 - pp1));
+        seg.line_length = loia::sqrt(PointF::dot_product(pp22 - pp1, pp22 - pp1));
     }
 
     // Calculate shape of line
@@ -5786,7 +5787,7 @@ void TLayout::fill_trill_segment_shape(const Trill *trill, SymbolLineSegmentData
         }
     }
 
-    seg.shape = std::move(s);
+    seg.shape = loia::move(s);
 }
 
 void TLayout::layout_triplet_feel(const TripletFeel *item, TripletFeel::LayoutData *ldata) {
@@ -5826,7 +5827,7 @@ void TLayout::fill_tuplet_shape(const Tuplet *item, Tuplet::LayoutData *ldata) {
         auto tuplet_rect = [](const PointF &p1, const PointF &p2, double height, const Tuplet *item) {
             Shape shape;
             double x_length = p2.x() - p1.x();
-            int n_steps = 2 * std::ceil(x_length / item->spatium());
+            int n_steps = 2 * loia::ceil(x_length / item->spatium());
             double x_step = x_length / n_steps;
             double y_step = (p2.y() - p1.y()) / n_steps;
             double rect_height = (item->is_up() ? height : -height) - y_step;

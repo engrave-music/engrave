@@ -22,8 +22,6 @@
 
 #pragma once
 
-#include <cstddef>
-
 #include <loia/types.h>
 #include <loia/vec.h>
 
@@ -35,8 +33,8 @@ struct Buffer : IODevice {
     static Buffer opened(OpenMode, loia::Vec<loia::u8> &&);
 
     Buffer();
-    Buffer(size_t size);
-    Buffer(const loia::u8 *data, size_t size);
+    Buffer(loia::usize size);
+    Buffer(const loia::u8 *data, loia::usize size);
     Buffer(loia::Vec<loia::u8> *ba);
     Buffer(loia::Vec<loia::u8> &&ba);
 
@@ -46,10 +44,10 @@ protected:
 
     bool do_open(OpenMode m) override;
     loia::Vec<loia::u8> do_read_all() override;
-    size_t data_size() const override;
-    const uint8_t *raw_data() const override;
-    bool resize_data(size_t size) override;
-    size_t write_data(const uint8_t *data, size_t len) override;
+    loia::usize data_size() const override;
+    const loia::u8 *raw_data() const override;
+    bool resize_data(loia::usize size) override;
+    loia::usize write_data(const loia::u8 *data, loia::usize len) override;
 
 private:
 

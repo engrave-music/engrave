@@ -30,6 +30,7 @@
 
 #include <loia/fn.h>
 #include <loia/span.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "engravingitem.h"
@@ -88,9 +89,9 @@ public:
 
     void set_score_impl(Score *s);
 
-    static constexpr uint32_t invalid_list_index = ~uint32_t{0};
+    static constexpr loia::u32 invalid_list_index = ~loia::u32{0};
 
-    uint32_t list_index() const noexcept { return list_index_; }
+    loia::u32 list_index() const noexcept { return list_index_; }
 
     MeasureBase *next() const;
 
@@ -210,7 +211,7 @@ protected:
 private:
     friend struct MeasureBaseList;
 
-    uint32_t list_index_ = invalid_list_index;
+    loia::u32 list_index_ = invalid_list_index;
 
     Fraction tick_ = Fraction(0, 1);
 };
@@ -226,7 +227,7 @@ struct MeasureBaseList {
 
     const loia::Vec<MeasureBaseId> &item_ids() const noexcept { return items_; }
 
-    MeasureBase *at(size_t idx) const noexcept { return idx < items_.size() ? resolve_dom_handle(owner_, items_[idx]) : nullptr; }
+    MeasureBase *at(loia::usize idx) const noexcept { return idx < items_.size() ? resolve_dom_handle(owner_, items_[idx]) : nullptr; }
 
     void clear();
     loia::Vec<MeasureBase *> take_all();
@@ -241,7 +242,7 @@ struct MeasureBaseList {
 
     bool empty() const { return items_.empty(); }
 
-    void sync_tick(uint32_t idx, int tick);
+    void sync_tick(loia::u32 idx, int tick);
     void update_tick_index();
 
     Measure *measure_by_tick(int tick) const;
@@ -249,7 +250,7 @@ struct MeasureBaseList {
 
 private:
     friend struct CheckpointAccess;
-    void reindex_from(size_t start_idx);
+    void reindex_from(loia::usize start_idx);
 
     Score *owner_ = nullptr;
     loia::Vec<MeasureBaseId> items_;

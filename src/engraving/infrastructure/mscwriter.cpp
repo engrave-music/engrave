@@ -21,8 +21,10 @@
  */
 #include "mscwriter.h"
 
-#include <algorithm>
 #include <exception>
+
+#include <loia/algo.h>
+#include <loia/utility.h>
 
 #include "engrave/src/runtime/resource_filesystem.h"
 #include "global/types/text_ops.h"
@@ -175,7 +177,7 @@ void MscWriter::write_container(const loia::Vec<loia::String> &paths) {
 }
 
 bool MscWriter::Meta::contains(const loia::String &file) const {
-    if (std::find(files.begin(), files.end(), file) != files.end()) {
+    if (loia::find(files.begin(), files.end(), file) != files.end()) {
         return true;
     }
     return false;

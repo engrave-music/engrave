@@ -23,8 +23,6 @@
 #ifndef MUSE_AUDIO_SIMDTYPES_SCALAR_H
 #define MUSE_AUDIO_SIMDTYPES_SCALAR_H
 
-#include <cmath>
-
 #if _MSC_VER
 #define __finl __forceinline
 #define __vecc __vectorcall

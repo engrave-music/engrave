@@ -27,7 +27,9 @@
 
 #include <assert.h>
 
+#include <loia/algo.h>
 #include <loia/flat_set.h>
+#include <loia/math.h>
 
 #include "../dom/accidental.h"
 #include "../dom/articulation.h"
@@ -419,8 +421,8 @@ GuitarBend *Score::add_guitar_bend(GuitarBendType type, Note *note, Note *end_no
             // Add to existing grace chord only if it already has a bend/dive ghost.
             const bool has_ghost_grace =
                 !graces_before.empty() &&
-                std::any_of(graces_before.back()->notes().begin(), graces_before.back()->notes().end(),
-                            [](const Note *n) { return n->is_pre_bend_or_dive_start() || n->is_grace_bend_start(); });
+                loia::any_of(graces_before.back()->notes().begin(), graces_before.back()->notes().end(),
+                             [](const Note *n) { return n->is_pre_bend_or_dive_start() || n->is_grace_bend_start(); });
             Note *grace_note = has_ghost_grace ? NoteInput::add_note_to_chord(this, graces_before.back(), note->note_val()) :
                                                  set_grace_note(chord, note->pitch(), NoteType::APPOGGIATURA, Constants::division / 2);
             grace_note->transpose_diatonic(type == GuitarBendType::PRE_DIVE ? 1 : -1, true, false);
@@ -459,7 +461,7 @@ GuitarBend *Score::add_guitar_bend(GuitarBendType type, Note *note, Note *end_no
     score()->add_element_linked(bend);
 
     if (GuitarBend *overlapping = bend->overlapping_bend_or_dive()) {
-        int half_bend_amount = std::floor(overlapping->bend_amount_in_quarter_tones() / 2);
+        int half_bend_amount = loia::floor(overlapping->bend_amount_in_quarter_tones() / 2);
         if (bend->is_dive()) {
             bend->change_property(Pid::GUITAR_BEND_AMOUNT, half_bend_amount);
         } else {
@@ -785,7 +787,7 @@ Fraction Score::make_gap(Segment *segment, track_idx_t track, const Fraction &in
             loia::Vec<TDuration> d_list;
             if (tuplet) {
                 d_list = to_duration_list(rd, false);
-                std::reverse(d_list.begin(), d_list.end());
+                loia::reverse(d_list.begin(), d_list.end());
             } else {
                 TimeSig *time_sig = stf->time_sig(tick);
                 TimeSigFrac ref_time_sig = time_sig ? time_sig->sig() : sigmap()->timesig(tick).nominal();

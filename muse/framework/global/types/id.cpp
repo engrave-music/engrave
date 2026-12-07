@@ -29,7 +29,7 @@ using namespace muse;
 
 ID::ID(loia::StrView id) {
     if (!id.empty()) {
-        if (const auto parsed = loia::from_chars<uint64_t>(id)) {
+        if (const auto parsed = loia::from_chars<loia::u64>(id)) {
             id_ = *parsed;
         }
     }
@@ -48,7 +48,7 @@ ID ID::operator^(const ID &id) const { return ID(id_ ^ id.id_); }
 
 bool ID::operator==(const ID &id) const noexcept { return id_ == id.id_; }
 
-bool ID::operator==(uint64_t id) const noexcept { return id_ == id; }
+bool ID::operator==(loia::u64 id) const noexcept { return id_ == id; }
 
 bool ID::operator!=(const ID &id) const noexcept { return id_ != id.id_; }
 
@@ -56,6 +56,6 @@ bool ID::operator<(const ID &id) const noexcept { return id_ < id.id_; }
 
 bool ID::operator>(const ID &id) const noexcept { return id_ > id.id_; }
 
-uint64_t ID::to_uint64() const { return id_; }
+loia::u64 ID::to_uint64() const { return id_; }
 
 loia::String ID::to_string() const { return loia::format("{}", id_); }

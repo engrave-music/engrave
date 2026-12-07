@@ -22,19 +22,17 @@
 
 #pragma once
 
-#include <cmath>
-
 #include <loia/btree.h>
 #include <loia/flat_set.h>
 #include <loia/fmt.h>
 #include <loia/hash_map.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/variant.h>
 #include <loia/vec.h>
 
 #include "automatablevalue.h"
-#include "global/flatmap.h"
 #include "global/types/number.h"
 #include "global/types/ratio.h"
 #include "global/types/secs.h"
@@ -53,21 +51,21 @@ using secs_t = muse::secs_t;
 using msecs_t = muse::msecs_t;
 using usecs_t = muse::usecs_t;
 
-using samples_t = uint64_t;
-using sample_rate_t = uint64_t;
-using audioch_t = uint8_t;
+using samples_t = loia::u64;
+using sample_rate_t = loia::u64;
+using audioch_t = loia::u8;
 using volume_db_t = db_t;
 using volume_dbfs_t = db_t;
 using gain_t = float;
 using balance_t = NumberT<float>;
 
-using AudioCtxId = uint16_t;
+using AudioCtxId = loia::u16;
 
-using TrackId = int32_t;
+using TrackId = loia::i32;
 using TrackIdList = loia::Vec<TrackId>;
 using TrackName = loia::String;
 
-using aux_channel_idx_t = uint8_t;
+using aux_channel_idx_t = loia::u8;
 
 using PlaybackSetupData = mpe::PlaybackSetupData;
 
@@ -150,7 +148,7 @@ struct AudioEngineConfig {
 };
 
 using AudioSourceName = loia::String;
-using AudioUnitConfig = muse::FlatMap<loia::String, loia::String>;
+using AudioUnitConfig = loia::FlatMap<loia::String, loia::String>;
 
 // Audio-pipeline resource id; distinct role from audioplugins::PluginResourceId (both loia::String).
 using AudioResourceId = loia::String;
@@ -165,7 +163,7 @@ inline AudioResourceIdList to_audio_resource_id_list(const muse::audioplugins::P
 // audioplugins::PluginMeta is the cache-domain twin of AudioResourceMeta;
 // kept separate so neither module depends on the other.
 using AudioResourceVendor = loia::String;
-using AudioResourceAttributes = muse::FlatMap<loia::String, loia::String>;
+using AudioResourceAttributes = loia::FlatMap<loia::String, loia::String>;
 
 struct AudioResourceMeta {
     AudioResourceId id;
@@ -337,7 +335,7 @@ inline const loia::HashMap<AudioFxCategory, loia::String> audio_fx_category_to_s
 }();
 
 using AudioFxCategories = loia::FlatSet<AudioFxCategory>;
-using AudioFxChainOrder = int8_t;
+using AudioFxChainOrder = loia::i8;
 
 struct AudioFxParams {
     AudioFxCategories categories;
@@ -358,19 +356,21 @@ struct AudioFxParams {
         return AudioFxType::UNDEFINED;
     }
 
-    bool operator==(const AudioFxParams &other) const {
+    bool operator==(const AudioFxParams &other) const noexcept {
         return active == other.active && chain_order == other.chain_order && resource_meta == other.resource_meta &&
                categories == other.categories && configuration == other.configuration;
     }
 
-    bool operator!=(const AudioFxParams &other) const { return !(*this == other); }
+    bool operator!=(const AudioFxParams &other) const noexcept { return !(*this == other); }
 
-    bool operator<(const AudioFxParams &other) const { return resource_meta < other.resource_meta && chain_order < other.chain_order; }
+    bool operator<(const AudioFxParams &other) const noexcept {
+        return resource_meta < other.resource_meta && chain_order < other.chain_order;
+    }
 
     bool is_valid() const { return resource_meta.is_valid(); }
 };
 
-using AudioFxChain = muse::FlatMap<AudioFxChainOrder, AudioFxParams>;
+using AudioFxChain = loia::FlatMap<AudioFxChainOrder, AudioFxParams>;
 
 struct AuxSendParams {
     gain_t signal_amount = 0.f; // [0; 1]
@@ -439,10 +439,10 @@ struct TrackParams {
 struct AudioSignalVal {
     volume_dbfs_t pressure = 0.f;
 
-    inline bool operator==(const AudioSignalVal &other) const { return pressure == other.pressure; }
+    inline bool operator==(const AudioSignalVal &other) const noexcept { return pressure == other.pressure; }
 };
 
-using AudioSignalValuesMap = muse::FlatMap<audioch_t, AudioSignalVal>;
+using AudioSignalValuesMap = loia::FlatMap<audioch_t, AudioSignalVal>;
 
 struct AutomatedControlParams {
     volume_db_t volume = 0.f;
@@ -462,7 +462,7 @@ struct AudioDevice {
 
 using AudioDeviceList = loia::Vec<AudioDevice>;
 
-using SoundPresetAttributes = muse::FlatMap<loia::String, loia::String>;
+using SoundPresetAttributes = loia::FlatMap<loia::String, loia::String>;
 static const loia::String playing_techniques_attribute("playing_techniques");
 
 struct SoundPreset {
@@ -505,8 +505,8 @@ struct InputProcessingProgress {
     using ChunkInfoList = loia::Vec<ChunkInfo>;
 
     struct ProgressInfo {
-        int64_t current = 0;
-        int64_t total = 0;
+        loia::i64 current = 0;
+        loia::i64 total = 0;
     };
 
     enum Status : unsigned int { UNDEFINED = 0, STARTED, PROCESSING, FINISHED };
@@ -515,7 +515,7 @@ struct InputProcessingProgress {
         Status status = Status::UNDEFINED;
         int error_code = 0;
         loia::String error_text;
-        using StatusData = muse::FlatMap<loia::String, loia::String>;
+        using StatusData = loia::FlatMap<loia::String, loia::String>;
         StatusData data;
     };
 

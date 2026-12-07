@@ -22,8 +22,6 @@
 
 #include "editsystemlocks.h"
 
-#include <algorithm>
-
 #include <loia/vec.h>
 
 #include "../dom/measure.h"

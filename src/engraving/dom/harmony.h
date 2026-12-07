@@ -21,6 +21,7 @@
  */
 #pragma once
 
+#include <loia/limits.h>
 #include <loia/string.h>
 #include <loia/utility.h>
 #include <loia/variant.h>
@@ -90,9 +91,9 @@ struct ChordSymbolParen : HarmonyRenderItemCommon {
 
     RectF tight_bounding_rect() const { return paren.bbox(); }
 
-    double top = DBL_MAX;
-    double bottom = -DBL_MAX;
-    double closing_paren_pos = -DBL_MAX;
+    double top = loia::max_value<double>();
+    double bottom = -loia::max_value<double>();
+    double closing_paren_pos = -loia::max_value<double>();
 
     ParenthesisData paren;
 

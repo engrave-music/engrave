@@ -23,6 +23,7 @@
 #include "articulationprofilesrepository.h"
 
 #include <loia/arc.h>
+#include <loia/flat_set.h>
 #include <loia/io_error.h>
 #include <loia/json.h>
 #include <loia/str_view.h>
@@ -37,12 +38,16 @@
 using namespace muse;
 using namespace muse::mpe;
 
-static const FlatMap<ArticulationFamily, loia::StrView> default_articulation_profiles = {
-    {ArticulationFamily::KEYBOARDS, ":/mpe/resources/general_keyboard_articulations_profile.json"},
-    {ArticulationFamily::STRINGS, ":/mpe/resources/general_strings_articulations_profile.json"},
-    {ArticulationFamily::WINDS, ":/mpe/resources/general_winds_articulations_profile.json"},
-    {ArticulationFamily::PERCUSSIONS, ":/mpe/resources/general_percussion_articulations_profile.json"},
-    {ArticulationFamily::VOICES, ":/mpe/resources/general_voice_articulations_profile.json"}};
+static const loia::FlatMap<ArticulationFamily, loia::StrView> default_articulation_profiles = [] {
+    static constexpr loia::Pair<ArticulationFamily, loia::StrView> entries[] = {
+        {ArticulationFamily::KEYBOARDS, ":/mpe/resources/general_keyboard_articulations_profile.json"},
+        {ArticulationFamily::STRINGS, ":/mpe/resources/general_strings_articulations_profile.json"},
+        {ArticulationFamily::WINDS, ":/mpe/resources/general_winds_articulations_profile.json"},
+        {ArticulationFamily::PERCUSSIONS, ":/mpe/resources/general_percussion_articulations_profile.json"},
+        {ArticulationFamily::VOICES, ":/mpe/resources/general_voice_articulations_profile.json"},
+    };
+    return loia::FlatMap<ArticulationFamily, loia::StrView>::from_span(entries);
+}();
 
 namespace {
 

@@ -23,6 +23,7 @@
 #include "tremolorenderer.h"
 
 #include <loia/hash_map.h>
+#include <loia/math.h>
 
 #include "dom/chord.h"
 #include "dom/tremolosinglechord.h"
@@ -174,7 +175,7 @@ void TremoloRenderer::do_render(const EngravingItem *item, const mpe::Articulati
     }
 
     // ... and use that here
-    const int steps_count = std::round(overall_duration_ticks / (float) step_duration_ticks);
+    const int steps_count = loia::round(overall_duration_ticks / (float) step_duration_ticks);
     if (steps_count == 0) {
         return;
     }

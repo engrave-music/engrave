@@ -32,7 +32,7 @@
 
 #include "../types/types.h"
 #include "engraving/automation/automationtypes.h"
-#include "global/flatmap.h"
+#include "global/checkedbuf.h"
 #include "mpe/events.h"
 #include "mpe/mpetypes.h"
 
@@ -58,17 +58,17 @@ struct PlaybackContext {
     muse::mpe::timestamp_t find_playing_technique_timestamp(const track_idx_t track_idx, PlayingTechniqueType type,
                                                             const int start_from_tick) const;
 
-    muse::FlatMap<muse::mpe::timestamp_t, muse::mpe::SoundPresetChangeEventList>
+    loia::FlatMap<muse::mpe::timestamp_t, muse::mpe::SoundPresetChangeEventList>
     sound_presets(const track_idx_t track_from, const track_idx_t track_to,
                   loia::Optional<loia::FnRef<void()>> checkpoint = loia::nullopt) const;
     muse::mpe::SoundPresetChangeEventList sound_presets(const track_idx_t track_idx, const int nominal_position_tick) const;
 
-    muse::FlatMap<muse::mpe::timestamp_t, muse::mpe::TextArticulationEventList>
+    loia::FlatMap<muse::mpe::timestamp_t, muse::mpe::TextArticulationEventList>
     text_articulations(const track_idx_t track_from, const track_idx_t track_to,
                        loia::Optional<loia::FnRef<void()>> checkpoint = loia::nullopt) const;
     muse::mpe::TextArticulationEvent text_articulation(const track_idx_t track_idx, const int nominal_position_tick) const;
 
-    muse::FlatMap<muse::mpe::timestamp_t, muse::mpe::SyllableEventList>
+    loia::FlatMap<muse::mpe::timestamp_t, muse::mpe::SyllableEventList>
     syllables(const track_idx_t track_from, const track_idx_t track_to,
               loia::Optional<loia::FnRef<void()>> checkpoint = loia::nullopt) const;
     muse::mpe::SyllableEvent syllable(const track_idx_t track_idx, const int nominal_position_tick) const;
@@ -84,21 +84,21 @@ struct PlaybackContext {
 
 private:
     friend struct PlaybackContextReleaseTestAccess;
-    using SoundPresetsMap = muse::FlatMap<int /*nominalPositionTick*/, muse::mpe::SoundPresetChangeEventList>;
-    using SoundPresetsByTrack = muse::FlatMap<track_idx_t, SoundPresetsMap>;
+    using SoundPresetsMap = loia::FlatMap<int /*nominalPositionTick*/, muse::mpe::SoundPresetChangeEventList>;
+    using SoundPresetsByTrack = loia::FlatMap<track_idx_t, SoundPresetsMap>;
 
-    using TextArticulationMap = muse::FlatMap<int /*nominalPositionTick*/, muse::mpe::TextArticulationEvent>;
-    using TextArticulationsByTrack = muse::FlatMap<track_idx_t, TextArticulationMap>;
+    using TextArticulationMap = loia::FlatMap<int /*nominalPositionTick*/, muse::mpe::TextArticulationEvent>;
+    using TextArticulationsByTrack = loia::FlatMap<track_idx_t, TextArticulationMap>;
 
-    using SyllableMap = muse::FlatMap<int /*nominalPositionTick*/, muse::mpe::SyllableEvent>;
-    using SyllablesByTrack = muse::FlatMap<track_idx_t, SyllableMap>;
+    using SyllableMap = loia::FlatMap<int /*nominalPositionTick*/, muse::mpe::SyllableEvent>;
+    using SyllablesByTrack = loia::FlatMap<track_idx_t, SyllableMap>;
 
-    using PlayTechniquesMap = muse::FlatMap<int /*nominalPositionTick*/, mu::engraving::PlayingTechniqueType>;
-    using PlayTechniquesByTrack = muse::FlatMap<track_idx_t, PlayTechniquesMap>;
+    using PlayTechniquesMap = loia::FlatMap<int /*nominalPositionTick*/, mu::engraving::PlayingTechniqueType>;
+    using PlayTechniquesByTrack = loia::FlatMap<track_idx_t, PlayTechniquesMap>;
 
     // Flags are applied in read/insertion order, with the first flag on each staff winning.
     // This preserves the Windows baseline when several all-staff flags compete for an unflagged staff.
-    using SoundFlagMap = muse::Buf<muse::FlatMapEntry<staff_idx_t, const SoundFlag *>>;
+    using SoundFlagMap = muse::Buf<loia::Pair<staff_idx_t, const SoundFlag *>>;
 
     void update_play_tech_map(const Part *part, const PlayTechAnnotation *annotation, const int segment_position_tick);
     void update_sound_preset_and_text_articulation_map(const Part *part, const SoundFlagMap &flags_on_segment,
@@ -126,7 +126,7 @@ private:
     PlayTechniquesByTrack play_techniques_by_track_;
 
     loia::HashMap<const ChordRest *, int> current_verse_num_by_chord_rest_;
-    muse::FlatMap<track_idx_t, loia::FlatSet<int /*tick*/>> multi_verse_lyrics_position_map_;
+    loia::FlatMap<track_idx_t, loia::FlatSet<int /*tick*/>> multi_verse_lyrics_position_map_;
 };
 
 using PlaybackContextPtr = loia::Optional<loia::Arc<PlaybackContext>>;

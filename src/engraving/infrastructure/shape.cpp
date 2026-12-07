@@ -21,8 +21,7 @@
  */
 #include "shape.h"
 
-#include <cfloat>
-
+#include <loia/algo.h>
 #include <loia/flat_set.h>
 #include <loia/fmt.h>
 #include <loia/limits.h>
@@ -186,7 +185,7 @@ RectF Shape::bbox() const {
 }
 
 loia::Optional<ShapeElement> Shape::find_if(loia::FnRef<bool(const ShapeElement &)> func) const {
-    auto it = std::find_if(elements_.begin(), elements_.end(), func);
+    auto it = loia::find_if(elements_.begin(), elements_.end(), func);
     if (it == elements_.end()) {
         return loia::nullopt;
     }
@@ -224,7 +223,7 @@ double Shape::min_vertical_distance(const Shape &a, double min_horizontal_cleara
         return 0.0;
     }
 
-    double dist = -DBL_MAX; // min real
+    double dist = loia::lowest_value<double>(); // min real
     for (const RectF &r2 : a.elements_) {
         if (r2.height() <= 0.0) {
             continue;
@@ -238,7 +237,7 @@ double Shape::min_vertical_distance(const Shape &a, double min_horizontal_cleara
             double ax1 = r1.left();
             double ax2 = r1.right();
             if (mu::engraving::intersects(ax1, ax2, bx1, bx2, min_horizontal_clearance)) {
-                dist = std::max(dist, r1.bottom() - r2.top());
+                dist = loia::max(dist, r1.bottom() - r2.top());
             }
         }
     }
@@ -258,7 +257,7 @@ double Shape::vertical_clearance(const Shape &a, double min_horizontal_distance)
         return 0.0;
     }
 
-    double dist = DBL_MAX; // max real
+    double dist = loia::max_value<double>(); // max real
     for (const RectF &r2 : a.elements_) {
         if (r2.height() <= 0.0) {
             continue;
@@ -272,7 +271,7 @@ double Shape::vertical_clearance(const Shape &a, double min_horizontal_distance)
             double ax1 = r1.left();
             double ax2 = r1.right();
             if (mu::engraving::intersects(ax1, ax2, bx1, bx2, min_horizontal_distance)) {
-                dist = std::min(dist, r2.top() - r1.bottom());
+                dist = loia::min(dist, r2.top() - r1.bottom());
             }
         }
     }
@@ -289,7 +288,7 @@ bool Shape::clears_vertically(const Shape &a) const {
     for (const RectF &r1 : a.elements_) {
         for (const RectF &r2 : elements_) {
             if (mu::engraving::intersects(r1.left(), r1.right(), r2.left(), r2.right())) {
-                if (std::min(r1.top(), r1.bottom()) <= std::max(r2.top(), r2.bottom())) {
+                if (loia::min(r1.top(), r1.bottom()) <= loia::max(r2.top(), r2.bottom())) {
                     return false;
                 }
             }
@@ -304,7 +303,7 @@ bool Shape::clears_vertically(const Shape &a) const {
 //---------------------------------------------------------
 
 double Shape::left() const {
-    double dist = DBL_MAX;
+    double dist = loia::max_value<double>();
     for (const ShapeElement &r : elements_) {
         // TURBO-HACK: the only purpose of this is to ignore fingering for spacing the first CR segment after the header.
         if (!real_is_null(r.height()) && !r.is_type(ElementType::FINGERING) && r.left() < dist) {
@@ -320,7 +319,7 @@ double Shape::left() const {
 //---------------------------------------------------------
 
 double Shape::right() const {
-    double dist = -DBL_MAX;
+    double dist = loia::lowest_value<double>();
     for (const RectF &r : elements_) {
         if (r.right() > dist) {
             dist = r.right();
@@ -334,7 +333,7 @@ double Shape::right() const {
 //---------------------------------------------------------
 
 double Shape::top() const {
-    double dist = DBL_MAX;
+    double dist = loia::max_value<double>();
     for (const RectF &r : elements_) {
         if (r.top() < dist) {
             dist = r.top();
@@ -348,7 +347,7 @@ double Shape::top() const {
 //---------------------------------------------------------
 
 double Shape::bottom() const {
-    double dist = -DBL_MAX;
+    double dist = loia::lowest_value<double>();
     for (const RectF &r : elements_) {
         if (r.bottom() > dist) {
             dist = r.bottom();
@@ -358,54 +357,54 @@ double Shape::bottom() const {
 }
 
 double Shape::width() const {
-    double left = DBL_MAX;
-    double right = -DBL_MAX;
+    double left = loia::max_value<double>();
+    double right = loia::lowest_value<double>();
     for (const RectF &r : elements_) {
-        left = std::min(left, r.left());
-        right = std::max(right, r.right());
+        left = loia::min(left, r.left());
+        right = loia::max(right, r.right());
     }
 
     return right - left;
 }
 
 double Shape::height() const {
-    double top = DBL_MAX;
-    double bottom = -DBL_MAX;
+    double top = loia::max_value<double>();
+    double bottom = loia::lowest_value<double>();
     for (const RectF &r : elements_) {
-        top = std::min(top, r.top());
-        bottom = std::max(bottom, r.bottom());
+        top = loia::min(top, r.top());
+        bottom = loia::max(bottom, r.bottom());
     }
 
     return bottom - top;
 }
 
 double Shape::top_at_x(double x) const {
-    double local_top = DBL_MAX;
+    double local_top = loia::max_value<double>();
     for (const ShapeElement &el : elements_) {
         if (el.left() < x && el.right() > x) {
-            local_top = std::min(local_top, el.top());
+            local_top = loia::min(local_top, el.top());
         }
     }
 
-    return local_top != DBL_MAX ? local_top : top();
+    return local_top != loia::max_value<double>() ? local_top : top();
 }
 
 double Shape::bottom_at_x(double x) const {
-    double local_bottom = -DBL_MAX;
+    double local_bottom = loia::lowest_value<double>();
     for (const ShapeElement &el : elements_) {
         if (el.left() < x && el.right() > x) {
-            local_bottom = std::max(local_bottom, el.bottom());
+            local_bottom = loia::max(local_bottom, el.bottom());
         }
     }
 
-    return local_bottom != DBL_MAX ? local_bottom : bottom();
+    return local_bottom != loia::max_value<double>() ? local_bottom : bottom();
 }
 
 double Shape::right_most_edge_at_height(double y_above, double y_below) const {
-    double edge = -DBL_MAX;
+    double edge = loia::lowest_value<double>();
     for (const ShapeElement &sh : elements_) {
         if (sh.bottom() > y_above && sh.top() < y_below) {
-            edge = std::max(edge, sh.right());
+            edge = loia::max(edge, sh.right());
         }
     }
 
@@ -413,10 +412,10 @@ double Shape::right_most_edge_at_height(double y_above, double y_below) const {
 }
 
 double Shape::left_most_edge_at_height(double y_above, double y_below) const {
-    double edge = DBL_MAX;
+    double edge = loia::max_value<double>();
     for (const ShapeElement &sh : elements_) {
         if (sh.bottom() > y_above && sh.top() < y_below) {
-            edge = std::min(edge, sh.left());
+            edge = loia::min(edge, sh.left());
         }
     }
 
@@ -424,11 +423,11 @@ double Shape::left_most_edge_at_height(double y_above, double y_below) const {
 }
 
 double Shape::left_most_edge_at_top() const {
-    double edge = DBL_MAX;
+    double edge = loia::max_value<double>();
     const double shape_top = top();
     for (const ShapeElement &sh : elements_) {
         if (muse::real_is_equal(sh.top(), shape_top)) {
-            edge = std::min(edge, sh.left());
+            edge = loia::min(edge, sh.left());
         }
     }
 
@@ -442,10 +441,10 @@ double Shape::left_most_edge_at_top() const {
 //---------------------------------------------------------
 
 double Shape::top_distance(const PointF &p) const {
-    double dist = DBL_MAX;
+    double dist = loia::max_value<double>();
     for (const RectF &r : elements_) {
         if (p.x() >= r.left() && p.x() < r.right()) {
-            dist = std::min(dist, r.top() - p.y());
+            dist = loia::min(dist, r.top() - p.y());
         }
     }
     return dist;
@@ -458,10 +457,10 @@ double Shape::top_distance(const PointF &p) const {
 //---------------------------------------------------------
 
 double Shape::bottom_distance(const PointF &p) const {
-    double dist = DBL_MAX;
+    double dist = loia::max_value<double>();
     for (const RectF &r : elements_) {
         if (p.x() >= r.left() && p.x() < r.right()) {
-            dist = std::min(dist, p.y() - r.bottom());
+            dist = loia::min(dist, p.y() - r.bottom());
         }
     }
     return dist;
@@ -502,7 +501,7 @@ void Shape::add_translated(const Shape &other, const PointF &offset) {
     type_ = Type::COMPOSITE;
     const auto count = other.elements_.size();
     const auto required = elements_.size() + count;
-    if (required > elements_.capacity()) elements_.reserve(std::max(required, elements_.capacity() * 2));
+    if (required > elements_.capacity()) elements_.reserve(loia::max(required, elements_.capacity() * 2));
     for (size_t i = 0; i < count; ++i) {
         auto element = other.elements_[i];
         element.translate(offset);

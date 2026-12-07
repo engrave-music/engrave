@@ -20,9 +20,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include <algorithm>
 #include <stdexcept>
 
+#include <loia/algo.h>
 #include <loia/hash_map.h>
 #include <pugixml.hpp>
 
@@ -365,7 +365,7 @@ loia::Vec<loia::u8> GuitarPro6::read_string(loia::Vec<loia::u8> *buffer, int off
     loia::Vec<loia::u8> filename;
     const size_t start = static_cast<size_t>(offset);
     const size_t available = buffer->size() - start;
-    const size_t limit = std::min(static_cast<size_t>(length), available);
+    const size_t limit = loia::min(static_cast<size_t>(length), available);
     // compute the string by iterating through the buffer
     for (size_t i = 0; i < limit; i++) {
         const loia::u8 char_value = (*buffer)[start + i];
@@ -445,7 +445,7 @@ void GuitarPro6::read_gpx(loia::Vec<loia::u8> *buffer, int depth) {
         }
 
         loia::Vec<loia::u8> bcfs_buffer;
-        bcfs_buffer.reserve(std::min<size_t>(static_cast<size_t>(length), 1024 * 1024));
+        bcfs_buffer.reserve(loia::min<size_t>(static_cast<size_t>(length), 1024 * 1024));
         while (bcfs_buffer.size() < static_cast<size_t>(length)) {
             try {
                 // read the bit indicating compression information

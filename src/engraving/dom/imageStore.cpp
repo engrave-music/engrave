@@ -183,14 +183,12 @@ ImageStoreItem *ImageStore::add(loia::StrView name, loia::Span<const loia::u8> b
 //---------------------------------------------------------
 
 void ImageStore::clear_unused() {
-    items_.erase(std::remove_if(items_.begin(), items_.end(),
-                                [](ImageStoreItem *i) {
-                                    const bool remove = !i->is_used();
-                                    if (remove) {
-                                        delete i;
-                                    }
-                                    return remove;
-                                }),
-                 items_.end());
+    items_.erase_if([](ImageStoreItem *i) {
+        const bool remove = !i->is_used();
+        if (remove) {
+            delete i;
+        }
+        return remove;
+    });
 }
 } // namespace mu::engraving

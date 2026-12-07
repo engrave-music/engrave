@@ -21,6 +21,8 @@
  */
 #include "tdraw.h"
 
+#include <loia/algo.h>
+#include <loia/math.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -294,7 +296,7 @@ static void set_dash_and_gap_len(const SLine *line, double &dash, double &gap, P
 }
 
 static loia::Vec<double> distributed_dash_pattern(double dash, double gap, double line_length) {
-    int num_pairs = std::max(1.0, line_length / (dash + gap));
+    int num_pairs = loia::max(1.0, line_length / (dash + gap));
     double new_gap = (line_length - dash * (num_pairs + 1)) / num_pairs;
 
     return loia::Vec<double>::of(dash, new_gap);
@@ -348,7 +350,7 @@ void TDraw::draw_layout_artifact(ElementType kind, const EngravingItem *owner, u
                 if (staff_type->stem_through()) {
                     const double half_line_dist = staff_type->line_distance().val() * sp * 0.5;
                     const double half_slash_hgt = StemLayout::stafftype_tab_slash_2_totheight * sp * 0.5;
-                    y = lrint((y + half_slash_hgt) / half_line_dist) * half_line_dist - half_slash_hgt;
+                    y = loia::lrint((y + half_slash_hgt) / half_line_dist) * half_line_dist - half_slash_hgt;
                 }
                 const double hlf_wdt = sp * StemLayout::stafftype_tab_slash_width * 0.5;
                 const double sln = sp * StemLayout::stafftype_tab_slash_slanty;
@@ -718,8 +720,8 @@ void TDraw::draw_layout_artifact(ElementType kind, const EngravingItem *owner, u
 
             const double w = seg->pos2().x();
             const double h = seg->pos2().y();
-            const double l = sqrt(w * w + h * h);
-            const double wi = asin(-h / l) * 180.0 / M_PI;
+            const double l = loia::sqrt(w * w + h * h);
+            const double wi = loia::asin(-h / l) * 180.0 / loia::kPi;
             painter->rotate(-wi);
 
             if (glissando->glissando_type() == GlissandoType::STRAIGHT) {
@@ -788,7 +790,7 @@ void TDraw::draw_layout_artifact(ElementType kind, const EngravingItem *owner, u
             if (tab_staff && bend->bend_type() == GuitarBendType::PRE_DIVE) {
                 const PainterPath &path = seg->path;
                 if (path.element_count() > 1) {
-                    const double line_length = std::abs(path.element_at(1).y);
+                    const double line_length = loia::abs(path.element_at(1).y);
                     pen.set_dash_pattern(distributed_dash_pattern(3, 3, line_length / pen.width_f()));
                 } else {
                     pen.set_dash_pattern({3, 3});
@@ -1279,20 +1281,20 @@ void TDraw::draw(const Beam *item, Painter *painter) {
     // (expression can be simplified?)
 
     const LineF bs = item->beam_segments().front().line;
-    double d = (std::abs(bs.y2() - bs.y1())) / (bs.x2() - bs.x1());
-    if (item->beam_segments().size() > 1 && d > M_PI / 6.0) {
-        d = M_PI / 6.0;
+    double d = (loia::abs(bs.y2() - bs.y1())) / (bs.x2() - bs.x1());
+    if (item->beam_segments().size() > 1 && d > loia::kPi / 6.0) {
+        d = loia::kPi / 6.0;
     }
-    double ww = (item->beam_width() / 2.0) / sin(M_PI_2 - atan(d));
+    double ww = (item->beam_width() / 2.0) / loia::sin(loia::kHalfPi - loia::atan(d));
 
     for (const BeamSegment &bs1 : item->beam_segments()) {
-        painter->draw_polygon(PolygonF({
-                                  PointF(bs1.line.x1(), bs1.line.y1() - ww),
-                                  PointF(bs1.line.x2(), bs1.line.y2() - ww),
-                                  PointF(bs1.line.x2(), bs1.line.y2() + ww),
-                                  PointF(bs1.line.x1(), bs1.line.y1() + ww),
-                              }),
-                              FillRule::ODD_EVEN_FILL);
+        const PointF poly[] = {
+            PointF(bs1.line.x1(), bs1.line.y1() - ww),
+            PointF(bs1.line.x2(), bs1.line.y2() - ww),
+            PointF(bs1.line.x2(), bs1.line.y2() + ww),
+            PointF(bs1.line.x1(), bs1.line.y1() + ww),
+        };
+        painter->draw_polygon(poly, 4, FillRule::ODD_EVEN_FILL);
     }
 }
 
@@ -1602,10 +1604,12 @@ void TDraw::draw(const FretDiagram *item, Painter *painter) {
                     painter->set_brush(BrushStyle::NO_BRUSH);
                     painter->draw_rect(RectF(x, y, dotd, dotd));
                     break;
-                case FretDotType::TRIANGLE:
+                case FretDotType::TRIANGLE: {
                     painter->set_brush(BrushStyle::NO_BRUSH);
-                    painter->draw_polygon(PolygonF({PointF(x, y + dotd), PointF(x + .5 * dotd, y), PointF(x + dotd, y + dotd)}));
+                    const PointF tri[] = {PointF(x, y + dotd), PointF(x + .5 * dotd, y), PointF(x + dotd, y + dotd)};
+                    painter->draw_polygon(tri, 3);
                     break;
+                }
                 case FretDotType::NORMAL:
                 default:
                     painter->set_brush(sym_pen.color());
@@ -1872,7 +1876,7 @@ void TDraw::draw_text_line_base_segment(const TextLineBase *tl, const TextLineBa
                         if (is_t_hook) {
                             painter->set_pen(solid_pen);
                         } else {
-                            double hook_length = sqrt(PointF::dot_product(p2 - p1, p2 - p1));
+                            double hook_length = loia::sqrt(PointF::dot_product(p2 - p1, p2 - p1));
                             pen.set_dash_pattern(distributed_dash_pattern(dash, gap, hook_length / line_width));
                             painter->set_pen(pen);
                         }
@@ -1905,7 +1909,7 @@ void TDraw::draw_text_line_base_segment(const TextLineBase *tl, const TextLineBa
                         if (is_t_hook) {
                             painter->set_pen(solid_pen);
                         } else {
-                            double hook_length = sqrt(PointF::dot_product(p2 - p1, p2 - p1));
+                            double hook_length = loia::sqrt(PointF::dot_product(p2 - p1, p2 - p1));
                             pen.set_dash_pattern(distributed_dash_pattern(dash, gap, hook_length / line_width));
                             painter->set_pen(pen);
                         }
@@ -2422,21 +2426,21 @@ void TDraw::draw(const TremoloTwoChord *item, Painter *painter) {
         // make beam thickness independent of slant
         // (expression can be simplified?)
         const LineF bs = item->beam_segments().front().line;
-        double d = (std::abs(bs.y2() - bs.y1())) / (bs.x2() - bs.x1());
-        if (item->beam_segments().size() > 1 && d > M_PI / 6.0) {
-            d = M_PI / 6.0;
+        double d = (loia::abs(bs.y2() - bs.y1())) / (bs.x2() - bs.x1());
+        if (item->beam_segments().size() > 1 && d > loia::kPi / 6.0) {
+            d = loia::kPi / 6.0;
         }
-        double ww = (ldata->beam_width / 2.0) / sin(M_PI_2 - atan(d));
+        double ww = (ldata->beam_width / 2.0) / loia::sin(loia::kHalfPi - loia::atan(d));
         painter->set_brush(Brush(item->cur_color()));
         painter->set_no_pen();
         for (const BeamSegment &bs1 : item->beam_segments()) {
-            painter->draw_polygon(PolygonF({
-                                      PointF(bs1.line.x1(), bs1.line.y1() - ww),
-                                      PointF(bs1.line.x2(), bs1.line.y2() - ww),
-                                      PointF(bs1.line.x2(), bs1.line.y2() + ww),
-                                      PointF(bs1.line.x1(), bs1.line.y1() + ww),
-                                  }),
-                                  FillRule::ODD_EVEN_FILL);
+            const PointF poly[] = {
+                PointF(bs1.line.x1(), bs1.line.y1() - ww),
+                PointF(bs1.line.x2(), bs1.line.y2() - ww),
+                PointF(bs1.line.x2(), bs1.line.y2() + ww),
+                PointF(bs1.line.x1(), bs1.line.y1() + ww),
+            };
+            painter->draw_polygon(poly, 4, FillRule::ODD_EVEN_FILL);
         }
     }
 }

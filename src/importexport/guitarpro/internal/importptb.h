@@ -248,7 +248,7 @@ private:
             return a[0] < other.a[0];
         }
 
-        bool operator==(const ChordData &other) const noexcept { return memcmp(a, other.a, 3 * sizeof(int)) == 0; }
+        bool operator==(const ChordData &other) const noexcept { return a[0] == other.a[0] && a[1] == other.a[1] && a[2] == other.a[2]; }
     };
 
     struct PtTrack {

@@ -22,8 +22,6 @@
 
 #include "mp3encoder.h"
 
-#include <cmath>
-
 #ifdef SYSTEM_LAME
 #include <lame/lame.h>
 #else
@@ -31,6 +29,7 @@
 #endif
 
 #include <loia/fmt.h>
+#include <loia/math.h>
 
 #include "global/io/iodevice.h"
 #include "log.h"
@@ -70,7 +69,7 @@ bool Mp3Encoder::begin(const samples_t /*totalSamplesNumber*/) {
     // flush needs at least 7200. Same buffer is used for encode + lame_encode_flush, hence margin + ceil.
     const samples_t n = format_.output_spec.samples_per_channel > 0 ? format_.output_spec.samples_per_channel : 4096;
     const double sz = 7200.0 + 1.25 * static_cast<double>(n) + 7200.0;
-    output_buffer_.resize(static_cast<size_t>(std::ceil(sz)) + 512);
+    output_buffer_.resize(static_cast<size_t>(loia::ceil(sz)) + 512);
 
     if (!handler_->init()) {
         return false;

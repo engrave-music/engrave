@@ -22,8 +22,6 @@
 
 #include "editnote.h"
 
-#include <algorithm>
-
 #include "dom/accidental.h"
 #include "dom/articulation.h"
 #include "dom/chord.h"

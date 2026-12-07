@@ -22,7 +22,7 @@
 
 #include "rest.h"
 
-#include <cmath>
+#include <loia/math.h>
 
 #include "../editing/addremoveelement.h"
 #include "../editing/editchord.h"
@@ -107,7 +107,7 @@ DeadSlapped *Rest::dead_slapped() const { return resolve(dead_slapped_); }
 
 void Rest::set_offset_impl(const PointF &o) {
     double spatium_value = spatium();
-    int line = lrint(o.y() / spatium_value);
+    int line = loia::lrint(o.y() / spatium_value);
 
     //! NOTE We need to find out why this is being done here.
     //! We rewrite sym in the layout (we get from the Rest::getSymbol method )

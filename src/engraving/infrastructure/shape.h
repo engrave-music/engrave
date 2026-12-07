@@ -101,7 +101,7 @@ struct Shape {
 
     bool is_composite() const { return type_ == Type::COMPOSITE; }
 
-    size_t size() const { return elements_.size(); }
+    loia::usize size() const { return elements_.size(); }
 
     bool empty() const { return elements_.empty(); }
 

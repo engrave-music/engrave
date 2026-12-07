@@ -22,17 +22,17 @@
 
 #include "tread.h"
 
-#include <cmath>
-#include <cstring>
 #include <stdexcept>
 
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/box.h>
 #include <loia/charconv.h>
+#include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/utility.h>
 
 #include "../../dom/accidental.h"
 #include "../../dom/ambitus.h"
@@ -864,7 +864,7 @@ void TRead::read(TempoText *t, XmlReader &e, ReadContext &ctx) {
     }
     // check sanity
     if (t->xml_text().empty()) {
-        t->set_xml_text(muse::text_ops::arg("<sym>metNoteQuarterUp</sym> = %1", int(lrint(t->tempo().to_bpm().val))));
+        t->set_xml_text(muse::text_ops::arg("<sym>metNoteQuarterUp</sym> = %1", int(loia::lrint(t->tempo().to_bpm().val))));
         t->set_visible(false);
     }
 
@@ -1539,7 +1539,7 @@ void TRead::read(StaffState *s, XmlReader &e, ReadContext &ctx) {
         } else if (tag == "Instrument") {
             Instrument i;
             read(&i, e, ctx, nullptr);
-            s->set_instrument(std::move(i));
+            s->set_instrument(loia::move(i));
         } else if (!read_item_properties(s, e, ctx)) {
             e.unknown();
         }
@@ -1727,7 +1727,8 @@ void TRead::read(Tuplet *t, XmlReader &e, ReadContext &ctx) {
             base_len.set_dots(e.read_int());
         } else if (tag == "Number") {
             has_number = true;
-            for (auto p : {Pid::FONT_FACE, Pid::FONT_STYLE, Pid::FONT_SIZE, Pid::ALIGN, Pid::POSITION, Pid::SIZE_SPATIUM_DEPENDENT}) {
+            for (auto p :
+                 loia::Array{Pid::FONT_FACE, Pid::FONT_STYLE, Pid::FONT_SIZE, Pid::ALIGN, Pid::POSITION, Pid::SIZE_SPATIUM_DEPENDENT}) {
                 t->reset_property(p);
             }
             const AuthoredChildKey key{AuthoredChildRole::TUPLET_NUMBER};
@@ -1758,8 +1759,8 @@ void TRead::read(Beam *b, XmlReader &e, ReadContext &ctx) {
         } else if (tag == "growRight") {
             b->set_grow_right(e.read_double());
         } else if (tag == "Fragment") {
-            const int direction = std::clamp(e.int_attribute("direction", b->direction_idx()), 0, 1);
-            const uint32_t ordinal = static_cast<uint32_t>(std::max(0, e.int_attribute("no", next_ordinal[direction])));
+            const int direction = loia::clamp(e.int_attribute("direction", b->direction_idx()), 0, 1);
+            const uint32_t ordinal = static_cast<uint32_t>(loia::max(0, e.int_attribute("no", next_ordinal[direction])));
             next_ordinal[direction] = ordinal + 1;
             PairF endpoints(0.0, 0.0);
             while (e.read_next_start_element()) {
@@ -2675,7 +2676,7 @@ void TRead::read(ChordLine *l, XmlReader &e, ReadContext &ctx) {
                     } else {
                         double type_value = -1.0;
                         if (!chord_line_number(e.attribute("type"), type_value) || type_value < 0 || type_value > 3 ||
-                            std::floor(type_value) != type_value || !chord_line_number(e.attribute("x"), x) ||
+                            loia::floor(type_value) != type_value || !chord_line_number(e.attribute("x"), x) ||
                             !chord_line_number(e.attribute("y"), y)) {
                             invalid_offsets = true;
                             e.skip_current_element();
@@ -2686,7 +2687,8 @@ void TRead::read(ChordLine *l, XmlReader &e, ReadContext &ctx) {
                     double spatium = ctx.spatium();
                     x *= spatium;
                     y *= spatium;
-                    if (!legacy_format && (!std::isfinite(x) || !std::isfinite(y) || std::abs(x) > 1000000.0 || std::abs(y) > 1000000.0)) {
+                    if (!legacy_format &&
+                        (!loia::is_finite(x) || !loia::is_finite(y) || loia::abs(x) > 1000000.0 || loia::abs(y) > 1000000.0)) {
                         invalid_offsets = true;
                         e.skip_current_element();
                         continue;
@@ -2787,8 +2789,8 @@ void TRead::read(ChordLine *l, XmlReader &e, ReadContext &ctx) {
     const double point_unit = ctx.transaction_snapshot ? 1.0 : (l->offset_is_spatium_dependent() ? ctx.spatium() : ::mu::engraving::dpmm);
     if (has_position && !ctx.should_skip_property(Pid::OFFSET)) {
         const PointF physical = position * point_unit;
-        if (!std::isfinite(physical.x()) || !std::isfinite(physical.y()) || std::abs(physical.x()) > 1000000.0 ||
-            std::abs(physical.y()) > 1000000.0) {
+        if (!loia::is_finite(physical.x()) || !loia::is_finite(physical.y()) || loia::abs(physical.x()) > 1000000.0 ||
+            loia::abs(physical.y()) > 1000000.0) {
             e.raise_error(muse::text_ops::from_utf8("ChordLine position exceeds supported geometry range"));
             return;
         }
@@ -3607,7 +3609,7 @@ void TRead::read(Parenthesis *p, XmlReader &xml, ReadContext &ctx) {
         table->entries.erase_if([&](const auto &entry) { return entry.child == pending; });
         for (auto &entry : entries) {
             entry.child = key;
-            table->set(std::move(entry));
+            table->set(loia::move(entry));
         }
         auto carrier = *table->carrier(pending);
         table->erase_carrier(pending);
@@ -3649,7 +3651,7 @@ static void read_stave_sharing_state(SharedPart *part, XmlReader &e) {
         }
     }
     if (!valid_map) state.user_track_map.clear();
-    if (valid_tick && tick.is_valid() && !tick.negative()) part->set_authored_state(tick, std::move(state));
+    if (valid_tick && tick.is_valid() && !tick.negative()) part->set_authored_state(tick, loia::move(state));
 }
 
 void TRead::read(SharedPart *p, XmlReader &e, ReadContext &ctx) {
@@ -4346,7 +4348,7 @@ static loia::String parse_legacy_html(const loia::String &in_html) {
             bool started = false;
             for (loia::usize i = *fontsize_b; i < block.size(); ++i) {
                 const char c = block[i];
-                if (std::strchr(".0123456789", c) != nullptr) {
+                if (loia::StrView(".0123456789").contains(c)) {
                     started = true;
                     font_size += c;
                 } else if (started) {
@@ -4741,7 +4743,7 @@ void TRead::read(compat::TremoloCompat *tc, XmlReader &e, ReadContext &ctx) {
             if (tc->two && !ctx.should_skip_property(Pid::STEM_DIRECTION)) tc->two->do_set_direction(direction.value<DirectionV>());
         } else if (tag == "Fragment") {
             if (tc->two) {
-                const int direction = std::clamp(e.int_attribute("direction", tc->two->direction_idx()), 0, 1);
+                const int direction = loia::clamp(e.int_attribute("direction", tc->two->direction_idx()), 0, 1);
                 PairF endpoints(0.0, 0.0);
                 while (e.read_next_start_element()) {
                     if (e.name() == "y1")

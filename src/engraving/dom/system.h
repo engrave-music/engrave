@@ -27,6 +27,7 @@
  Definition of classes SysStaff and System
 */
 
+#include <loia/flat_set.h>
 #include <loia/fn.h>
 #include <loia/optional.h>
 #include <loia/string.h>
@@ -35,7 +36,6 @@
 #include "bracketitem.h"
 #include "draw/types/painterpath.h"
 #include "engravingitem.h"
-#include "global/flatmap.h"
 #include "instrumentname.h"
 #include "ownedptr.h"
 #include "systemdivider.h"
@@ -57,7 +57,7 @@ struct SysStaff {
 
     ~SysStaff();
 
-    const muse::FlatMap<InstrumentNameRole, InstrumentName *> &instrument_names() const { return instrument_names_; }
+    const loia::FlatMap<InstrumentNameRole, InstrumentName *> &instrument_names() const { return instrument_names_; }
 
     InstrumentName *name(InstrumentNameRole role) const;
     void add_instrument_name(InstrumentName *n);
@@ -95,7 +95,7 @@ struct SysStaff {
     Skyline &skyline() { return skyline_; }
 
 private:
-    muse::FlatMap<InstrumentNameRole, InstrumentName *> instrument_names_;
+    loia::FlatMap<InstrumentNameRole, InstrumentName *> instrument_names_;
 
     RectF bbox_; // Bbox of StaffLines.
     Skyline skyline_;
@@ -345,7 +345,7 @@ public:
 
         void set_total_names_width(double v) { total_names_width_ = v; }
 
-        const muse::FlatMap<staff_idx_t, double> &group_brackets_width() const { return group_brackets_width_; }
+        const loia::FlatMap<staff_idx_t, double> &group_brackets_width() const { return group_brackets_width_; }
 
         void set_group_brackets_width_at_staff_idx(staff_idx_t i, double w) { group_brackets_width_[i] = w; }
 
@@ -355,7 +355,7 @@ public:
 
         void clear_group_brackets_width() { group_brackets_width_.clear(); }
 
-        const muse::FlatMap<Part *, InstrumentName *> &parts_with_group_name() const { return parts_with_group_name_; }
+        const loia::FlatMap<Part *, InstrumentName *> &parts_with_group_name() const { return parts_with_group_name_; }
 
         void add_part_with_group_names(Part *p, InstrumentName *n) { parts_with_group_name_.emplace(p, n); }
 
@@ -369,9 +369,9 @@ public:
         double second_column_width_ = 0.0;
         double total_names_width_ = 0.0;
 
-        muse::FlatMap<staff_idx_t, double> group_brackets_width_;
+        loia::FlatMap<staff_idx_t, double> group_brackets_width_;
 
-        muse::FlatMap<Part *, InstrumentName *> parts_with_group_name_;
+        loia::FlatMap<Part *, InstrumentName *> parts_with_group_name_;
     };
     DECLARE_LAYOUTDATA_METHODS(System)
 

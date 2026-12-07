@@ -22,10 +22,11 @@
 
 #include "systemheaderlayout.h"
 
-#include <climits>
-
 #include <loia/algo.h>
+#include <loia/array.h>
 #include <loia/hash_map.h>
+#include <loia/limits.h>
+#include <loia/utility.h>
 
 #include "dom/factory.h"
 #include "dom/part.h"
@@ -61,7 +62,7 @@ double SystemHeaderLayout::layout_brackets(System *system, LayoutContext &ctx) {
                     b->has_bracket_height = true;
                     TLayout::layout_bracket(system, *b, ctx.conf());
                     if (bi->bracket_type() != BracketType::GROUP) { // Because Group brackets always stay outside
-                        bracket_width[i] = std::max(bracket_width[i], b->bracket_width);
+                        bracket_width[i] = loia::max(bracket_width[i], b->bracket_width);
                     }
                 }
             }
@@ -197,7 +198,7 @@ double SystemHeaderLayout::total_bracket_offset(LayoutContext &ctx) {
     size_t columns = 0;
     for (const Staff *staff : ctx.dom().staves()) {
         for (const BracketItem *bi : ctx.dom().brackets(staff->idx())) {
-            columns = std::max(columns, bi->column() + 1);
+            columns = loia::max(columns, bi->column() + 1);
         }
     }
 
@@ -249,7 +250,7 @@ double SystemHeaderLayout::total_bracket_offset(LayoutContext &ctx) {
 
     double total_brackets_width = 0.0;
     for (double w : bracket_width) {
-        total_brackets_width = std::max(total_brackets_width, w);
+        total_brackets_width = loia::max(total_brackets_width, w);
     }
     ctx.mut_state().set_total_brackets_width(total_brackets_width);
 
@@ -351,7 +352,7 @@ void SystemHeaderLayout::compute_instrument_name_offset(System *system, LayoutCo
     if (!follow_staff_size) {
         text_size_scaling *= DefaultStyle::default_style().value(Sid::SPATIUM).to_double() / ctx.conf().style_d(Sid::SPATIUM);
     }
-    text_size_scaling = std::max(text_size_scaling, 1.0);
+    text_size_scaling = loia::max(text_size_scaling, 1.0);
     instrument_name_offset *= text_size_scaling;
 
     system->mutldata()->set_instrument_name_offset(instrument_name_offset);
@@ -372,8 +373,8 @@ void SystemHeaderLayout::compute_group_brackets_widths(System *system, LayoutCon
         return;
     }
 
-    std::sort(group_brackets.begin(), group_brackets.end(),
-              [](const System::BracketData *b1, const System::BracketData *b2) noexcept { return b1->column() < b2->column(); });
+    loia::sort(group_brackets.begin(), group_brackets.end(),
+               [](const System::BracketData *b1, const System::BracketData *b2) noexcept { return b1->column() < b2->column(); });
 
     bool hang_into_margin = ctx.conf().style_b(Sid::GROUP_BRACKET_HANG_TEXT_INTO_MARGIN) &&
                             ctx.conf().style_v(Sid::GROUP_BRACKET_TEXT_ORIENTATION).value<Orientation>() == Orientation::VERTICAL;
@@ -405,7 +406,7 @@ void SystemHeaderLayout::compute_group_brackets_widths(System *system, LayoutCon
     if (!ctx.conf().style_b(Sid::INSTRUMENT_NAMES_ALIGN_INCLUDE_GROUP_BRACKETS)) {
         double max_group_bracket_width = 0.0;
         for (const auto &pair : ldata->group_brackets_width()) {
-            max_group_bracket_width = std::max(max_group_bracket_width, pair.second);
+            max_group_bracket_width = loia::max(max_group_bracket_width, pair.second);
         }
         for (staff_idx_t staff_idx = 0; staff_idx < system->staves().size(); ++staff_idx) {
             ldata->set_group_brackets_width_at_staff_idx(staff_idx, max_group_bracket_width);
@@ -476,8 +477,9 @@ void SystemHeaderLayout::compute_instrument_names_width(System *system, LayoutCo
             for (staff_idx_t group_idx = group_name->staff_idx(); group_idx < group_name->ldata()->end_idx_of_group(); ++group_idx) {
                 parts_with_group_names.insert(ctx.dom().staff(group_idx)->part());
             }
-            ldata->set_second_column_width(std::max(ldata->second_column_width(), name_width_including_group_brackets(group_name, system)));
-            ldata->set_total_names_width(std::max(ldata->total_names_width(), name_width_including_group_brackets(group_name, system)));
+            ldata->set_second_column_width(
+                loia::max(ldata->second_column_width(), name_width_including_group_brackets(group_name, system)));
+            ldata->set_total_names_width(loia::max(ldata->total_names_width(), name_width_including_group_brackets(group_name, system)));
         }
 
         if (!staff->layout_show()) {
@@ -496,8 +498,8 @@ void SystemHeaderLayout::compute_instrument_names_width(System *system, LayoutCo
 
             name->mutldata()->set_column(0);
             parts_with_individual_staff_names.insert(ctx.dom().staff(staff_idx)->part());
-            ldata->set_first_column_width(std::max(ldata->first_column_width(), name->width()));
-            ldata->set_total_names_width(std::max(ldata->total_names_width(), name_width_including_group_brackets(name, system)));
+            ldata->set_first_column_width(loia::max(ldata->first_column_width(), name->width()));
+            ldata->set_total_names_width(loia::max(ldata->total_names_width(), name_width_including_group_brackets(name, system)));
         }
     }
 
@@ -533,14 +535,15 @@ void SystemHeaderLayout::compute_instrument_names_width(System *system, LayoutCo
             shared_stave_names.push_back(instr_name);
         }
 
-        ldata->set_total_names_width(std::max(ldata->total_names_width(), name_width_including_group_brackets(instr_name, system)));
+        ldata->set_total_names_width(loia::max(ldata->total_names_width(), name_width_including_group_brackets(instr_name, system)));
 
         if (parts_with_group_names.count(part)) {
             instr_name->mutldata()->set_column(0);
-            ldata->set_first_column_width(std::max(ldata->first_column_width(), instr_name->width()));
+            ldata->set_first_column_width(loia::max(ldata->first_column_width(), instr_name->width()));
         } else {
             instr_name->mutldata()->set_column(1);
-            ldata->set_second_column_width(std::max(ldata->second_column_width(), name_width_including_group_brackets(instr_name, system)));
+            ldata->set_second_column_width(
+                loia::max(ldata->second_column_width(), name_width_including_group_brackets(instr_name, system)));
         }
     }
 
@@ -565,7 +568,7 @@ void SystemHeaderLayout::compute_instrument_names_width(System *system, LayoutCo
         Part *part = ctx.dom().staff(shared_staff_name->staff_idx())->part();
         for (staff_idx_t idx : part->stave_idx_list()) {
             if (InstrumentName *n = system->staff(idx)->name(InstrumentNameRole::STAFF); n && !n->ldata()->is_skip_draw()) {
-                ldata->set_total_names_width(std::max(ldata->total_names_width(), sum_width(shared_staff_name, n)));
+                ldata->set_total_names_width(loia::max(ldata->total_names_width(), sum_width(shared_staff_name, n)));
             }
         }
     }
@@ -583,10 +586,10 @@ void SystemHeaderLayout::compute_instrument_names_width(System *system, LayoutCo
         }
         for (staff_idx_t idx = start_staff; idx < end_staff; ++idx) {
             if (InstrumentName *n = system->staff(idx)->name(InstrumentNameRole::STAFF); n && !n->ldata()->is_skip_draw()) {
-                ldata->set_total_names_width(std::max(ldata->total_names_width(), sum_width(group_name, n)));
+                ldata->set_total_names_width(loia::max(ldata->total_names_width(), sum_width(group_name, n)));
             }
             if (InstrumentName *n = system->staff(idx)->name(InstrumentNameRole::PART); n && !n->ldata()->is_skip_draw()) {
-                ldata->set_total_names_width(std::max(ldata->total_names_width(), sum_width(group_name, n)));
+                ldata->set_total_names_width(loia::max(ldata->total_names_width(), sum_width(group_name, n)));
             }
         }
     }
@@ -601,7 +604,7 @@ void SystemHeaderLayout::compute_instrument_names_width(System *system, LayoutCo
         }
         for (staff_idx_t idx : part->stave_idx_list()) {
             if (InstrumentName *n = system->staff(idx)->name(InstrumentNameRole::STAFF); n && !n->ldata()->is_skip_draw()) {
-                ldata->set_total_names_width(std::max(ldata->total_names_width(), sum_width(instr_name, n)));
+                ldata->set_total_names_width(loia::max(ldata->total_names_width(), sum_width(instr_name, n)));
             }
         }
     }
@@ -612,7 +615,7 @@ void SystemHeaderLayout::set_instrument_names_vertical_pos(System *system, Layou
 
     for (staff_idx_t staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
         SysStaff *s = system->staff(staff_idx);
-        for (InstrumentNameRole role : {InstrumentNameRole::STAFF, InstrumentNameRole::SHARED_STAFF}) {
+        for (InstrumentNameRole role : loia::Array{InstrumentNameRole::STAFF, InstrumentNameRole::SHARED_STAFF}) {
             if (InstrumentName *individual_name = s->name(role)) {
                 const RectF &staff_b_box = s->bbox();
                 const RectF &name_b_box = individual_name->ldata()->bbox();
@@ -822,7 +825,7 @@ void SystemHeaderLayout::set_instrument_names_horizontal_pos(System *system) {
     };
 
     for (const SysStaff *s : system->staves()) {
-        for (InstrumentNameRole role : {InstrumentNameRole::STAFF, InstrumentNameRole::SHARED_STAFF, InstrumentNameRole::PART}) {
+        for (InstrumentNameRole role : loia::Array{InstrumentNameRole::STAFF, InstrumentNameRole::SHARED_STAFF, InstrumentNameRole::PART}) {
             InstrumentName *n = s->name(role);
             if (n && n->ldata()->column() == 0 && n->effective_staff_idx() != muse::nidx) {
                 place_first_column_name(n);
@@ -949,8 +952,8 @@ void SystemHeaderLayout::set_group_brackets_horizontal_pos(System *system) {
             group_brackets.push_back(&b);
         }
     }
-    std::sort(group_brackets.begin(), group_brackets.end(),
-              [](const System::BracketData *b1, const System::BracketData *b2) noexcept { return b1->column() > b2->column(); });
+    loia::sort(group_brackets.begin(), group_brackets.end(),
+               [](const System::BracketData *b1, const System::BracketData *b2) noexcept { return b1->column() > b2->column(); });
 
     const MStyle &style = system->style();
     bool into_margin = style.style_b(Sid::GROUP_BRACKET_HANG_TEXT_INTO_MARGIN) &&
@@ -1125,8 +1128,8 @@ loia::String SystemHeaderLayout::formatted_shared_staff_label(staff_idx_t staff_
     SharedLabelOrientation orientation = style.style_v(Sid::INSTRUMENT_NUMERALS_ORIENTATION).value<SharedLabelOrientation>();
     int horizontal_limit = style.style_i(Sid::INSTRUMENT_NUMERALS_HORIZONTAL_THRESHOLD);
     int vertical_limit = style.style_i(Sid::INSTRUMENT_NUMERALS_VERTICAL_THRESHOLD);
-    int hyphen_limit =
-        style.style_b(Sid::INSTRUMENT_NUMERALS_HYPHEN_ENABLE) ? style.style_i(Sid::INSTRUMENT_NUMERALS_HYPHEN_THRESHOLD) : INT_MAX;
+    int hyphen_limit = style.style_b(Sid::INSTRUMENT_NUMERALS_HYPHEN_ENABLE) ? style.style_i(Sid::INSTRUMENT_NUMERALS_HYPHEN_THRESHOLD) :
+                                                                               loia::max_value<int>();
 
     loia::Vec<const Instrument *> instruments_mapped_to_first_voice;
     loia::Vec<const Instrument *> instruments_mapped_to_second_voice;
@@ -1160,8 +1163,8 @@ loia::String SystemHeaderLayout::formatted_shared_staff_label(staff_idx_t staff_
     if (actual_orientation == SharedLabelOrientation::HORIZONTAL || actual_orientation == SharedLabelOrientation::VERTICAL) {
         // Put all instruments in single vector
         instruments_mapped_to_first_voice.append_range(instruments_mapped_to_second_voice.as_span());
-        std::sort(instruments_mapped_to_first_voice.begin(), instruments_mapped_to_first_voice.end(),
-                  [](const Instrument *a, const Instrument *b) { return a->number() < b->number(); });
+        loia::sort(instruments_mapped_to_first_voice.begin(), instruments_mapped_to_first_voice.end(),
+                   [](const Instrument *a, const Instrument *b) noexcept { return a->number() < b->number(); });
 
         loia::String result;
 
@@ -1568,7 +1571,7 @@ void SystemHeaderLayout::update_system_header_width(System *system, LayoutContex
     double max_names_width = system->ldata()->total_names_width();
     double indent = max_names_width > 0 ? max_names_width + instrument_name_offset : 0.0;
     if (ctx.state().first_system() && ctx.state().first_system_indent()) {
-        indent = std::max(indent, system->style_p(Sid::FIRST_SYSTEM_INDENTATION_VALUE) * system->mag() - max_brackets_width);
+        indent = loia::max(indent, system->style_p(Sid::FIRST_SYSTEM_INDENTATION_VALUE) * system->mag() - max_brackets_width);
         max_names_width = indent - instrument_name_offset;
     }
 

@@ -21,11 +21,10 @@
  */
 #include "symnames.h"
 
-#include <algorithm>
-#include <compare>
 #include <cstdint>
 #include <stdexcept>
 
+#include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/limits.h>
 #include <loia/str_view.h>
@@ -38,13 +37,15 @@ namespace {
 constexpr auto symbol_count = static_cast<size_t>(SymId::LAST_SYM) + 1;
 static_assert(symbol_count - 1 <= loia::max_value<uint16_t>());
 
-constexpr std::strong_ordering compare_names(loia::StrView left, loia::StrView right) noexcept {
+constexpr int compare_names(loia::StrView left, loia::StrView right) noexcept {
     // Length-first ordering so binary search avoids memcmp on mismatched lengths.
-    const auto lengths = left.size() <=> right.size();
-    if (lengths != 0 || left.empty()) {
-        return lengths;
+    if (left.size() != right.size()) {
+        return left.size() < right.size() ? -1 : 1;
     }
-    return __builtin_memcmp(left.data(), right.data(), left.size()) <=> 0;
+    if (left.empty()) {
+        return 0;
+    }
+    return __builtin_memcmp(left.data(), right.data(), left.size());
 }
 
 template <typename T, loia::usize N, loia::usize... Is>
@@ -685,9 +686,13 @@ constexpr loia::Array<loia::StrView, symbol_count> symbol_names{
      "noteLongaUp", "noteLongaDown", "noteLongaSquareUp", "noteLongaSquareDown", "space"}};
 
 constexpr auto canonical_index = [] {
-    constexpr auto longest = std::max_element(symbol_names.begin(), symbol_names.end(), [](auto left, auto right) {
-                                 return left.size() < right.size();
-                             })->size();
+    constexpr size_t longest = [] {
+        size_t best = 0;
+        for (const auto name : symbol_names) {
+            if (name.size() > best) best = name.size();
+        }
+        return best;
+    }();
 
     // Group by length before sorting so constexpr evaluation stays within Clang's step limit.
     loia::Array<size_t, longest + 1> ends{};
@@ -709,7 +714,7 @@ constexpr auto canonical_index = [] {
     auto start = index.begin();
     for (const auto end : ends) {
         auto stop = index.begin() + end;
-        std::sort(start, stop, [](uint16_t left, uint16_t right) noexcept {
+        loia::sort(start, stop, [](uint16_t left, uint16_t right) noexcept {
             const auto a = symbol_names[left];
             const auto b = symbol_names[right];
             const int order = a.empty() ? 0 : __builtin_memcmp(a.data(), b.data(), a.size());
@@ -998,8 +1003,8 @@ constexpr auto legacy_aliases = [] {
         {"time sig O dot", SymId::MENSURAL_PROLATION1},           // timesig.Odot
         {"clefs.tab2", SymId::SIX_STRING_TAB_CLEF_SERIF},         // clefs.tab2  -- pre 2.0 only
     });
-    std::sort(aliases.begin(), aliases.end(),
-              [](const LegacyAlias &left, const LegacyAlias &right) noexcept { return compare_names(left.name, right.name) < 0; });
+    loia::sort(aliases.begin(), aliases.end(),
+               [](const LegacyAlias &left, const LegacyAlias &right) noexcept { return compare_names(left.name, right.name) < 0; });
     return aliases;
 }();
 } // namespace
@@ -1013,14 +1018,14 @@ loia::StrView SymNames::name_for_sym_id(SymId id) {
 }
 
 SymId SymNames::sym_id_by_name(loia::StrView name, SymId def) {
-    const auto it = std::lower_bound(canonical_index.begin(), canonical_index.end(), name,
-                                     [](uint16_t id, loia::StrView key) noexcept { return compare_names(symbol_names[id], key) < 0; });
+    const auto it = loia::lower_bound(canonical_index.begin(), canonical_index.end(), name,
+                                      [](uint16_t id, loia::StrView key) noexcept { return compare_names(symbol_names[id], key) < 0; });
     return it != canonical_index.end() && symbol_names[*it] == name ? static_cast<SymId>(*it) : def;
 }
 
 SymId SymNames::sym_id_by_old_name(loia::StrView old_name) {
     const auto it =
-        std::lower_bound(legacy_aliases.begin(), legacy_aliases.end(), old_name,
-                         [](const LegacyAlias &alias, loia::StrView key) noexcept { return compare_names(alias.name, key) < 0; });
+        loia::lower_bound(legacy_aliases.begin(), legacy_aliases.end(), old_name,
+                          [](const LegacyAlias &alias, loia::StrView key) noexcept { return compare_names(alias.name, key) < 0; });
     return it != legacy_aliases.end() && it->name == old_name ? it->id : SymId::NO_SYM;
 }

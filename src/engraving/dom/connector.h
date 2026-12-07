@@ -23,7 +23,7 @@
 #ifndef MU_ENGRAVING_CONNECTOR_H
 #define MU_ENGRAVING_CONNECTOR_H
 
-#include <climits>
+#include <loia/limits.h>
 
 #include "../types/types.h"
 #include "location.h"
@@ -67,9 +67,9 @@ public:
     int connection_distance(const ConnectorInfo &c2) const;
     void force_connect(ConnectorInfo *c2);
 
-    bool has_previous() const { return prev_loc_.measure() != INT_MIN; }
+    bool has_previous() const { return prev_loc_.measure() != loia::min_value<int>(); }
 
-    bool has_next() const { return next_loc_.measure() != INT_MIN; }
+    bool has_next() const { return next_loc_.measure() != loia::min_value<int>(); }
 
     bool is_start() const { return !has_previous() && has_next(); }
 

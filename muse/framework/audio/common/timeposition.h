@@ -21,6 +21,9 @@
  */
 
 #pragma once
+
+#include <loia/math.h>
+
 #include "audiotypes.h"
 #include "global/asserts.h"
 
@@ -79,7 +82,7 @@ struct TimePosition {
 
         IF_ASSERT_FAILED(time >= 0.0) { return TimePosition(); }
 
-        return TimePosition(static_cast<samples_t>(std::llround(time.raw() * sample_rate)), sample_rate);
+        return TimePosition(static_cast<samples_t>(loia::llround(time.raw() * sample_rate)), sample_rate);
     }
 
 private:

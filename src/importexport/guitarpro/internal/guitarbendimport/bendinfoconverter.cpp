@@ -62,7 +62,7 @@ ImportedBendInfo BendInfoConverter::fill_bend_info(const Note *note, const Pitch
         }
     };
 
-    for (size_t i = 0; i < pitch_values.size() - 1; i++) {
+    for (loia::usize i = 0; i < pitch_values.size() - 1; i++) {
         current_pitch_diff = pitch_diff(pitch_values[i], pitch_values[i + 1]);
         if (current_pitch_diff == pvd::SAME_PITCH_AND_TIME) {
             continue;

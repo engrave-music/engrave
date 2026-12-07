@@ -22,11 +22,12 @@
 
 #include "utils.h"
 
-#include <algorithm>
-#include <cmath>
-
+#include <loia/algo.h>
 #include <loia/btree.h>
+#include <loia/flat_set.h>
 #include <loia/hash_map.h>
+#include <loia/math.h>
+#include <loia/utility.h>
 
 #include "accidental.h"
 #include "arpeggio.h"
@@ -37,7 +38,6 @@
 #include "containers.h"
 #include "drumset.h"
 #include "fret.h"
-#include "global/flatmap.h"
 #include "global/types/text_ops.h"
 #include "harmony.h"
 #include "keysig.h"
@@ -308,14 +308,14 @@ int pitch_key_adjust(int step, Key key) {
 }
 
 int y2pitch(double y, ClefType clef, double spatium) {
-    int l = lrint(y / spatium * 2.0);
+    int l = loia::lrint(y / spatium * 2.0);
     return line2pitch(l, clef, Key::C);
 }
 
 //    key  -7 ... +7
 
 int line2pitch(int line, ClefType clef, Key key) {
-    int l = std::max(ClefInfo::pitch_offset(clef) - line, 0);
+    int l = loia::max(ClefInfo::pitch_offset(clef) - line, 0);
     int octave = l / ::mu::engraving::step_delta_octave;
     l %= ::mu::engraving::step_delta_octave;
 
@@ -759,96 +759,105 @@ Segment *skip_tuplet(Tuplet *tuplet) {
 //    replace ascii with bravura symbols
 
 SymIdList time_sig_sym_ids_from_string(const loia::String &string, TimeSigStyle time_sig_style) {
-    static const muse::FlatMap<char32_t, SymId> dict = {
-        {U'+', SymId::TIME_SIG_PLUS_SMALL},
-        {U'0', SymId::TIME_SIG0},
-        {U'1', SymId::TIME_SIG1},
-        {U'2', SymId::TIME_SIG2},
-        {U'3', SymId::TIME_SIG3},
-        {U'4', SymId::TIME_SIG4},
-        {U'5', SymId::TIME_SIG5},
-        {U'6', SymId::TIME_SIG6},
-        {U'7', SymId::TIME_SIG7},
-        {U'8', SymId::TIME_SIG8},
-        {U'9', SymId::TIME_SIG9},
-        {U'C', SymId::TIME_SIG_COMMON},
-        {U'(', SymId::TIME_SIG_PARENS_LEFT_SMALL},
-        {U')', SymId::TIME_SIG_PARENS_RIGHT_SMALL},
-        {U'[', SymId::TIME_SIG_BRACKET_LEFT_SMALL},
-        {U']', SymId::TIME_SIG_BRACKET_RIGHT_SMALL},
-        {U'¢', SymId::TIME_SIG_CUT_COMMON},
-        {U'½', SymId::TIME_SIG_FRACTION_HALF},
-        {U'¼', SymId::TIME_SIG_FRACTION_QUARTER},
-        {U'*', SymId::TIME_SIG_MULTIPLY},
-        {U'X', SymId::TIME_SIG_MULTIPLY},
-        {U'x', SymId::TIME_SIG_MULTIPLY},
-        {U'×', SymId::TIME_SIG_MULTIPLY},
-        {U'\uE910', SymId::MENSURAL_PROLATION1},
-        {U'O', SymId::MENSURAL_PROLATION2},
-        {U'\uE911', SymId::MENSURAL_PROLATION2},
-        {U'\u00D8', SymId::MENSURAL_PROLATION3},
-        {U'\uE912', SymId::MENSURAL_PROLATION3},
-        {U'\uE913', SymId::MENSURAL_PROLATION4},
-        {U'\uE914', SymId::MENSURAL_PROLATION5},
-        {U'\uE915', SymId::MENSURAL_PROLATION6},
-        {U'\uE916', SymId::MENSURAL_PROLATION7},
-        {U'\uE917', SymId::MENSURAL_PROLATION8},
-        {U'\uE918', SymId::MENSURAL_PROLATION9},
-        {U'\uE919', SymId::MENSURAL_PROLATION10},
-        {U'\uE91A', SymId::MENSURAL_PROLATION11},
-    };
+    static const loia::FlatMap<char32_t, SymId> dict = [] {
+        static constexpr loia::Pair<char32_t, SymId> entries[] = {
+            {U'+', SymId::TIME_SIG_PLUS_SMALL},
+            {U'0', SymId::TIME_SIG0},
+            {U'1', SymId::TIME_SIG1},
+            {U'2', SymId::TIME_SIG2},
+            {U'3', SymId::TIME_SIG3},
+            {U'4', SymId::TIME_SIG4},
+            {U'5', SymId::TIME_SIG5},
+            {U'6', SymId::TIME_SIG6},
+            {U'7', SymId::TIME_SIG7},
+            {U'8', SymId::TIME_SIG8},
+            {U'9', SymId::TIME_SIG9},
+            {U'C', SymId::TIME_SIG_COMMON},
+            {U'(', SymId::TIME_SIG_PARENS_LEFT_SMALL},
+            {U')', SymId::TIME_SIG_PARENS_RIGHT_SMALL},
+            {U'[', SymId::TIME_SIG_BRACKET_LEFT_SMALL},
+            {U']', SymId::TIME_SIG_BRACKET_RIGHT_SMALL},
+            {U'¢', SymId::TIME_SIG_CUT_COMMON},
+            {U'½', SymId::TIME_SIG_FRACTION_HALF},
+            {U'¼', SymId::TIME_SIG_FRACTION_QUARTER},
+            {U'*', SymId::TIME_SIG_MULTIPLY},
+            {U'X', SymId::TIME_SIG_MULTIPLY},
+            {U'x', SymId::TIME_SIG_MULTIPLY},
+            {U'×', SymId::TIME_SIG_MULTIPLY},
+            {U'\uE910', SymId::MENSURAL_PROLATION1},
+            {U'O', SymId::MENSURAL_PROLATION2},
+            {U'\uE911', SymId::MENSURAL_PROLATION2},
+            {U'\u00D8', SymId::MENSURAL_PROLATION3},
+            {U'\uE912', SymId::MENSURAL_PROLATION3},
+            {U'\uE913', SymId::MENSURAL_PROLATION4},
+            {U'\uE914', SymId::MENSURAL_PROLATION5},
+            {U'\uE915', SymId::MENSURAL_PROLATION6},
+            {U'\uE916', SymId::MENSURAL_PROLATION7},
+            {U'\uE917', SymId::MENSURAL_PROLATION8},
+            {U'\uE918', SymId::MENSURAL_PROLATION9},
+            {U'\uE919', SymId::MENSURAL_PROLATION10},
+            {U'\uE91A', SymId::MENSURAL_PROLATION11},
+        };
+        return loia::FlatMap<char32_t, SymId>::from_span(entries);
+    }();
 
-    static const muse::FlatMap<char32_t, SymId> dict_large = {
-        {U'+', SymId::TIME_SIG_PLUS_SMALL_LARGE},
-        {U'0', SymId::TIME_SIG0_LARGE},
-        {U'1', SymId::TIME_SIG1_LARGE},
-        {U'2', SymId::TIME_SIG2_LARGE},
-        {U'3', SymId::TIME_SIG3_LARGE},
-        {U'4', SymId::TIME_SIG4_LARGE},
-        {U'5', SymId::TIME_SIG5_LARGE},
-        {U'6', SymId::TIME_SIG6_LARGE},
-        {U'7', SymId::TIME_SIG7_LARGE},
-        {U'8', SymId::TIME_SIG8_LARGE},
-        {U'9', SymId::TIME_SIG9_LARGE},
-        {U'C', SymId::TIME_SIG_COMMON_LARGE},
-        {U'(', SymId::TIME_SIG_PARENS_LEFT_SMALL_LARGE},
-        {U')', SymId::TIME_SIG_PARENS_RIGHT_SMALL_LARGE},
-        {U'[', SymId::TIME_SIG_BRACKET_LEFT_SMALL_LARGE},
-        {U']', SymId::TIME_SIG_BRACKET_RIGHT_SMALL_LARGE},
-        {U'¢', SymId::TIME_SIG_CUT_COMMON_LARGE},
-        {U'½', SymId::TIME_SIG_FRACTION_HALF_LARGE},
-        {U'¼', SymId::TIME_SIG_FRACTION_QUARTER_LARGE},
-        {U'*', SymId::TIME_SIG_MULTIPLY_LARGE},
-        {U'X', SymId::TIME_SIG_MULTIPLY_LARGE},
-        {U'x', SymId::TIME_SIG_MULTIPLY_LARGE},
-        {U'×', SymId::TIME_SIG_MULTIPLY_LARGE},
-    };
+    static const loia::FlatMap<char32_t, SymId> dict_large = [] {
+        static constexpr loia::Pair<char32_t, SymId> entries[] = {
+            {U'+', SymId::TIME_SIG_PLUS_SMALL_LARGE},
+            {U'0', SymId::TIME_SIG0_LARGE},
+            {U'1', SymId::TIME_SIG1_LARGE},
+            {U'2', SymId::TIME_SIG2_LARGE},
+            {U'3', SymId::TIME_SIG3_LARGE},
+            {U'4', SymId::TIME_SIG4_LARGE},
+            {U'5', SymId::TIME_SIG5_LARGE},
+            {U'6', SymId::TIME_SIG6_LARGE},
+            {U'7', SymId::TIME_SIG7_LARGE},
+            {U'8', SymId::TIME_SIG8_LARGE},
+            {U'9', SymId::TIME_SIG9_LARGE},
+            {U'C', SymId::TIME_SIG_COMMON_LARGE},
+            {U'(', SymId::TIME_SIG_PARENS_LEFT_SMALL_LARGE},
+            {U')', SymId::TIME_SIG_PARENS_RIGHT_SMALL_LARGE},
+            {U'[', SymId::TIME_SIG_BRACKET_LEFT_SMALL_LARGE},
+            {U']', SymId::TIME_SIG_BRACKET_RIGHT_SMALL_LARGE},
+            {U'¢', SymId::TIME_SIG_CUT_COMMON_LARGE},
+            {U'½', SymId::TIME_SIG_FRACTION_HALF_LARGE},
+            {U'¼', SymId::TIME_SIG_FRACTION_QUARTER_LARGE},
+            {U'*', SymId::TIME_SIG_MULTIPLY_LARGE},
+            {U'X', SymId::TIME_SIG_MULTIPLY_LARGE},
+            {U'x', SymId::TIME_SIG_MULTIPLY_LARGE},
+            {U'×', SymId::TIME_SIG_MULTIPLY_LARGE},
+        };
+        return loia::FlatMap<char32_t, SymId>::from_span(entries);
+    }();
 
-    static const muse::FlatMap<char32_t, SymId> dict_narrow = {
-        {U'+', SymId::TIME_SIG_PLUS_SMALL_NARROW},
-        {U'0', SymId::TIME_SIG0_NARROW},
-        {U'1', SymId::TIME_SIG1_NARROW},
-        {U'2', SymId::TIME_SIG2_NARROW},
-        {U'3', SymId::TIME_SIG3_NARROW},
-        {U'4', SymId::TIME_SIG4_NARROW},
-        {U'5', SymId::TIME_SIG5_NARROW},
-        {U'6', SymId::TIME_SIG6_NARROW},
-        {U'7', SymId::TIME_SIG7_NARROW},
-        {U'8', SymId::TIME_SIG8_NARROW},
-        {U'9', SymId::TIME_SIG9_NARROW},
-        {U'C', SymId::TIME_SIG_COMMON_NARROW},
-        {U'(', SymId::TIME_SIG_PARENS_LEFT_SMALL_NARROW},
-        {U')', SymId::TIME_SIG_PARENS_RIGHT_SMALL_NARROW},
-        {U'[', SymId::TIME_SIG_BRACKET_LEFT_SMALL_NARROW},
-        {U']', SymId::TIME_SIG_BRACKET_RIGHT_SMALL_NARROW},
-        {U'¢', SymId::TIME_SIG_CUT_COMMON_NARROW},
-        {U'½', SymId::TIME_SIG_FRACTION_HALF_NARROW},
-        {U'¼', SymId::TIME_SIG_FRACTION_QUARTER_NARROW},
-        {U'*', SymId::TIME_SIG_MULTIPLY_NARROW},
-        {U'X', SymId::TIME_SIG_MULTIPLY_NARROW},
-        {U'X', SymId::TIME_SIG_MULTIPLY_NARROW},
-        {U'×', SymId::TIME_SIG_MULTIPLY_NARROW},
-    };
+    static const loia::FlatMap<char32_t, SymId> dict_narrow = [] {
+        static constexpr loia::Pair<char32_t, SymId> entries[] = {
+            {U'+', SymId::TIME_SIG_PLUS_SMALL_NARROW},
+            {U'0', SymId::TIME_SIG0_NARROW},
+            {U'1', SymId::TIME_SIG1_NARROW},
+            {U'2', SymId::TIME_SIG2_NARROW},
+            {U'3', SymId::TIME_SIG3_NARROW},
+            {U'4', SymId::TIME_SIG4_NARROW},
+            {U'5', SymId::TIME_SIG5_NARROW},
+            {U'6', SymId::TIME_SIG6_NARROW},
+            {U'7', SymId::TIME_SIG7_NARROW},
+            {U'8', SymId::TIME_SIG8_NARROW},
+            {U'9', SymId::TIME_SIG9_NARROW},
+            {U'C', SymId::TIME_SIG_COMMON_NARROW},
+            {U'(', SymId::TIME_SIG_PARENS_LEFT_SMALL_NARROW},
+            {U')', SymId::TIME_SIG_PARENS_RIGHT_SMALL_NARROW},
+            {U'[', SymId::TIME_SIG_BRACKET_LEFT_SMALL_NARROW},
+            {U']', SymId::TIME_SIG_BRACKET_RIGHT_SMALL_NARROW},
+            {U'¢', SymId::TIME_SIG_CUT_COMMON_NARROW},
+            {U'½', SymId::TIME_SIG_FRACTION_HALF_NARROW},
+            {U'¼', SymId::TIME_SIG_FRACTION_QUARTER_NARROW},
+            {U'*', SymId::TIME_SIG_MULTIPLY_NARROW},
+            {U'X', SymId::TIME_SIG_MULTIPLY_NARROW},
+            {U'X', SymId::TIME_SIG_MULTIPLY_NARROW},
+            {U'×', SymId::TIME_SIG_MULTIPLY_NARROW},
+        };
+        return loia::FlatMap<char32_t, SymId>::from_span(entries);
+    }();
 
     const auto &active_dict = time_sig_style == TimeSigStyle::NARROW ? dict_narrow :
                               time_sig_style == TimeSigStyle::LARGE  ? dict_large :
@@ -1211,7 +1220,7 @@ loia::String bend_amount_to_string(int fulls, int quarts, bool use_fractions) {
     loia::String string = fulls != 0 ? muse::text_ops::number(fulls) : loia::String();
 
     if (use_fractions) {
-        switch (std::abs(quarts)) {
+        switch (loia::abs(quarts)) {
             case 1: string += "\u00BC"; break;
             case 2: string += "\u00BD"; break;
             case 3: string += "\u00BE"; break;
@@ -1221,7 +1230,7 @@ loia::String bend_amount_to_string(int fulls, int quarts, bool use_fractions) {
         if (!string.empty() && quarts != 0) {
             string += " ";
         }
-        switch (std::abs(quarts)) {
+        switch (loia::abs(quarts)) {
             case 1: string += "1/4"; break;
             case 2: string += "1/2"; break;
             case 3: string += "3/4"; break;
@@ -1255,7 +1264,7 @@ loia::Vec<Measure *> find_following_repeat_measures(const Measure *measure, bool
 
     for (auto it = repeat_list.begin(); it != repeat_list.end(); it++) {
         const RepeatSegment *rs = *it;
-        const auto next_seg_it = std::next(it);
+        const auto next_seg_it = it + 1;
         if (!rs->ends_with_measure(master_measure) || next_seg_it == repeat_list.end()) {
             continue;
         }
@@ -1292,7 +1301,7 @@ loia::Vec<Measure *> find_previous_repeat_measures(const Measure *measure) {
 
     for (auto it = repeat_list.begin() + 1; it != repeat_list.end(); it++) {
         const RepeatSegment *rs = *it;
-        const auto prev_seg_it = std::prev(it);
+        const auto prev_seg_it = it - 1;
         if (!rs->starts_with_measure(master_measure) || prev_seg_it == repeat_list.end()) {
             continue;
         }
@@ -1357,7 +1366,7 @@ bool segments_are_adjacent(const Segment *first_seg, const Segment *second_seg) 
 
     for (auto it = repeat_list.begin(); it != repeat_list.end(); it++) {
         const RepeatSegment *rs = *it;
-        const auto next_seg_it = std::next(it);
+        const auto next_seg_it = it + 1;
 
         // Check if measures are in the same repeat segment
         bool contains_first_measure = rs->contains_measure(first_master_measure);
@@ -1547,7 +1556,7 @@ Lyrics *search_next_lyrics(Segment *s, staff_idx_t staff_idx, int verse, Placeme
     return l;
 }
 
-bool note_is_before(const Note *n1, const Note *n2) {
+bool note_is_before(const Note *n1, const Note *n2) noexcept {
     const int l1 = n1->line();
     const int l2 = n2->line();
     if (l1 != l2) {
@@ -1712,7 +1721,7 @@ int jianpu_residual_dots(DurationType type, int dots) {
         case DurationType::V_HALF: dots_as_lines = 1; break;
         default: break;
     }
-    return std::max(0, dots - dots_as_lines);
+    return loia::max(0, dots - dots_as_lines);
 }
 
 loia::String escape_file_name(const loia::String &input_fn) {

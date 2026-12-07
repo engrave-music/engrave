@@ -1,10 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #pragma once
 
-#include <compare>
-#include <cstdint>
-
 #include <loia/optional.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../infrastructure/eid.h"
@@ -31,7 +29,7 @@ struct TappingHalfSlurData;
 struct ValueTextData;
 class EIDRegister;
 
-enum class AuthoredChildRole : uint8_t {
+enum class AuthoredChildRole : loia::u8 {
     NONE,
     STEM,
     HOOK,
@@ -52,25 +50,32 @@ enum class AuthoredChildRole : uint8_t {
 // Direction qualifies the legacy fragment ordinal; it is not a system/page key.
 struct AuthoredChildKey {
     AuthoredChildRole role = AuthoredChildRole::NONE;
-    uint8_t direction = 0;
-    uint32_t ordinal = 0;
-    uint32_t subordinal = 0;
+    loia::u8 direction = 0;
+    loia::u32 ordinal = 0;
+    loia::u32 subordinal = 0;
     AuthoredChildKey() = default;
 
-    AuthoredChildKey(AuthoredChildRole role, uint32_t ordinal = 0, uint8_t direction = 0, uint32_t subordinal = 0)
+    AuthoredChildKey(AuthoredChildRole role, loia::u32 ordinal = 0, loia::u8 direction = 0, loia::u32 subordinal = 0)
         : role(role), direction(direction), ordinal(ordinal), subordinal(subordinal) {}
 
-    auto operator<=>(const AuthoredChildKey &other) const noexcept {
-        if (role != other.role) return role <=> other.role;
-        if (ordinal != other.ordinal) return ordinal <=> other.ordinal;
-        if (subordinal != other.subordinal) return subordinal <=> other.subordinal;
-        return direction <=> other.direction;
+    bool operator==(const AuthoredChildKey &) const noexcept = default;
+    bool operator!=(const AuthoredChildKey &) const noexcept = default;
+
+    bool operator<(const AuthoredChildKey &other) const noexcept {
+        if (role != other.role) return role < other.role;
+        if (ordinal != other.ordinal) return ordinal < other.ordinal;
+        if (subordinal != other.subordinal) return subordinal < other.subordinal;
+        return direction < other.direction;
     }
 
-    bool operator==(const AuthoredChildKey &) const noexcept = default;
+    bool operator<=(const AuthoredChildKey &other) const noexcept { return !(other < *this); }
+
+    bool operator>(const AuthoredChildKey &other) const noexcept { return other < *this; }
+
+    bool operator>=(const AuthoredChildKey &other) const noexcept { return !(*this < other); }
 };
 
-enum class AuthoredOverrideUnit : uint8_t { NATIVE, SPATIUM, MILLIMETRE };
+enum class AuthoredOverrideUnit : loia::u8 { NATIVE, SPATIUM, MILLIMETRE };
 
 struct AuthoredOverrideEntry {
     AuthoredChildKey child;
@@ -107,11 +112,11 @@ const AuthoredOverrideTable *authored_override_table(const EngravingItem *owner)
 loia::Optional<PropertyValue> child_override(const EngravingItem &owner, AuthoredChildKey key, Pid pid);
 bool set_child_override(EngravingItem &owner, AuthoredChildKey key, Pid pid, const PropertyValue &value, PropertyFlags flags);
 bool reset_child_override(EngravingItem &owner, AuthoredChildKey key, Pid pid);
-void apply_dot_overrides(const EngravingItem &owner, uint32_t ordinal, NoteDotData &dot);
+void apply_dot_overrides(const EngravingItem &owner, loia::u32 ordinal, NoteDotData &dot);
 void apply_stem_overrides(const Chord &chord, ChordStemData &stem);
 void apply_hook_overrides(const Chord &chord, ChordHookData &hook);
 void apply_stem_slash_overrides(const Chord &chord, ChordStemSlashData &slash);
-void apply_chord_parenthesis_overrides(const Chord &chord, uint32_t group_idx, bool is_left, const NoteParenthesisInfo &info,
+void apply_chord_parenthesis_overrides(const Chord &chord, loia::u32 group_idx, bool is_left, const NoteParenthesisInfo &info,
                                        ParenthesisData &paren);
 void apply_value_text_overrides(const EngravingItem &owner, AuthoredChildKey key, ValueTextData &text);
 void apply_slur_tie_segment_overrides(const EngravingItem &owner, AuthoredChildKey key, SlurTieSegmentData &seg);
@@ -119,7 +124,7 @@ void apply_tapping_half_slur_overrides(const Tapping &tapping, AuthoredChildRole
 void apply_line_segment_overrides(const SLine &owner, AuthoredChildKey key, LineSegmentDataBase &seg);
 void apply_guitar_bend_segment_overrides(const GuitarBend &owner, AuthoredChildKey key, GuitarBendSegmentData &seg);
 void apply_guitar_bend_hold_overrides(const GuitarBend &bend);
-void apply_guitar_bend_hold_segment_overrides(const GuitarBend &bend, uint32_t seg_idx, GuitarBendHoldSegmentData &seg);
+void apply_guitar_bend_hold_segment_overrides(const GuitarBend &bend, loia::u32 seg_idx, GuitarBendHoldSegmentData &seg);
 void clone_authored_overrides(AuthoredOverrideTable &destination, const AuthoredOverrideTable &source, EIDRegister &registry);
 
 } // namespace mu::engraving

@@ -74,7 +74,7 @@ struct ScoreAutomationController {
 
     void restore_runtime_tempo_state(RuntimeTempoState state) {
         set_tempo_multiplier(state.multiplier);
-        tempo_timeline_override_ = std::move(state.override_timeline);
+        tempo_timeline_override_ = loia::move(state.override_timeline);
     }
 
 private:

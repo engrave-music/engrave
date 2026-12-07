@@ -19,12 +19,10 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include <cmath>
-#include <cstdlib>
-
 #include <loia/algo.h>
 #include <loia/fmt.h>
 #include <loia/hash_map.h>
+#include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/string.h>
@@ -109,7 +107,7 @@ static int calc_written_diatonic_delta(const Note *note) {
     int delta = abs_step(written_tpc, written_pitch) - abs_step(expected_written_tpc, written_pitch);
 
     static constexpr int max_delta = ::mu::engraving::step_delta_octave / 2;
-    if (std::abs(delta) > max_delta) {
+    if (loia::abs(delta) > max_delta) {
         LOGW() << "Skipping written pitch override with large diatonic delta:"
                << " concert=" << tpc_user_name(concert_tpc, concert_pitch, true)
                << " transposed=" << tpc_user_name(written_tpc, written_pitch, true) << " delta=" << delta;
@@ -444,7 +442,7 @@ static loia::Optional<int> rest_staff_position(const Rest *rest) {
     }
     const int middle_line = staff->middle_line(rest->tick());
     const double y = rest->pos().y();
-    const int line_index = static_cast<int>(std::lround(y / staff_step));
+    const int line_index = static_cast<int>(loia::lround(y / staff_step));
     return middle_line - line_index;
 }
 

@@ -22,6 +22,7 @@
 #include "fontsengine.h"
 
 #include <loia/algo.h>
+#include <loia/math.h>
 #include <loia/utility.h>
 
 #include "fontfaceft.h"
@@ -40,7 +41,7 @@ static int font_metrics_pixel_size(const Font &f) {
     }
 
     double pixel_size = f.point_size_f() * ::font_metrics_dpi / ::ppi;
-    return static_cast<int>(std::round(pixel_size));
+    return static_cast<int>(loia::round(pixel_size));
 }
 
 static FaceKey face_key_for_metrics_font(const Font &f) { return FaceKey(data_key_for_font(f), f.type(), font_metrics_pixel_size(f)); }

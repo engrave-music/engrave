@@ -247,7 +247,7 @@ void TDuration::shift_type(int n_steps, bool step_dotted) {
 //   operator<
 //---------------------------------------------------------
 
-bool TDuration::operator<(const TDuration &t) const {
+bool TDuration::operator<(const TDuration &t) const noexcept {
     if (t.val_ < val_) {
         return true;
     }
@@ -263,7 +263,7 @@ bool TDuration::operator<(const TDuration &t) const {
 //   operator>=
 //---------------------------------------------------------
 
-bool TDuration::operator>=(const TDuration &t) const {
+bool TDuration::operator>=(const TDuration &t) const noexcept {
     if (t.val_ > val_) {
         return true;
     }
@@ -279,7 +279,7 @@ bool TDuration::operator>=(const TDuration &t) const {
 //   operator<=
 //---------------------------------------------------------
 
-bool TDuration::operator<=(const TDuration &t) const {
+bool TDuration::operator<=(const TDuration &t) const noexcept {
     if (t.val_ < val_) {
         return true;
     }
@@ -295,7 +295,7 @@ bool TDuration::operator<=(const TDuration &t) const {
 //   operator>
 //---------------------------------------------------------
 
-bool TDuration::operator>(const TDuration &t) const {
+bool TDuration::operator>(const TDuration &t) const noexcept {
     if (t.val_ > val_) {
         return true;
     }

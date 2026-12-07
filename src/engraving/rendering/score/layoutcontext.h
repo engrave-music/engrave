@@ -138,23 +138,23 @@ struct DomAccessor {
 
     // Const access
     DomHandleRange<Part> parts() const;
-    size_t visible_part_count() const;
+    loia::usize visible_part_count() const;
     loia::Vec<Part *> visible_parts() const;
 
-    size_t npages() const;
+    loia::usize npages() const;
     const loia::Vec<Page *> &pages() const;
 
     const loia::Vec<System *> &systems() const;
 
-    size_t nstaves() const;
-    size_t visible_staff_count() const;
+    loia::usize nstaves() const;
+    loia::usize visible_staff_count() const;
     DomHandleRange<Staff> staves() const;
     const Staff *staff(staff_idx_t idx) const;
     bool all_staves_invisible() const;
 
-    size_t ntracks() const;
+    loia::usize ntracks() const;
 
-    size_t nmeasures() const;
+    loia::usize nmeasures() const;
 
     const Measure *tick2measure(const Fraction &tick) const;
     const Measure *tick2measure_mm(const Fraction &tick) const;

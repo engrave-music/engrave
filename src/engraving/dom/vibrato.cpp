@@ -21,8 +21,6 @@
  */
 #include "vibrato.h"
 
-#include <cmath>
-
 #include "engraving/internal/engravingfont.h"
 #include "engraving/style/styletypes.h"
 #include "log.h"

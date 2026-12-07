@@ -22,6 +22,8 @@
 
 #include "stringtunings.h"
 
+#include <loia/math.h>
+
 #include "../editing/editpart.h"
 #include "containers.h"
 #include "engraving/style/styletypes.h"
@@ -225,7 +227,7 @@ loia::String StringTunings::generate_text() const {
         row_count = visible_string_list.size();
         column_count = 1;
     } else {
-        row_count = std::ceil(static_cast<double>(visible_string_list.size()) / 2);
+        row_count = loia::ceil(static_cast<double>(visible_string_list.size()) / 2);
         column_count = 2;
     }
 

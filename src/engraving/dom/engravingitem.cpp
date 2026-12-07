@@ -27,9 +27,11 @@
 
 #include "engravingitem.h"
 
-#include <cmath>
 #include <cstddef>
-#include <iterator>
+
+#include <loia/algo.h>
+#include <loia/array.h>
+#include <loia/math.h>
 
 #include "../editing/addremoveelement.h"
 #include "../editing/mutationsession.h"
@@ -265,14 +267,16 @@ constexpr LegacyZ legacy_z[] = {
     {ElementType::DUMMY, 156},
 };
 
+constexpr std::size_t kLegacyZCount = sizeof(legacy_z) / sizeof(legacy_z[0]);
+
 constexpr bool legacy_z_matches_enum() {
-    for (std::size_t i = 0; i < std::size(legacy_z); ++i) {
+    for (std::size_t i = 0; i < kLegacyZCount; ++i) {
         if (legacy_z[i].type != static_cast<ElementType>(i)) return false;
     }
     return true;
 }
 
-static_assert(std::size(legacy_z) == static_cast<std::size_t>(ElementType::MAXTYPE), "every ElementType needs a pinned z order");
+static_assert(kLegacyZCount == static_cast<std::size_t>(ElementType::MAXTYPE), "every ElementType needs a pinned z order");
 static_assert(legacy_z_matches_enum(), "legacy_z rows must follow ElementType order");
 } // namespace
 
@@ -1001,7 +1005,7 @@ bool EngravingItem::intersects(const RectF &rr) const { return shape().intersect
 ///   Remove \a el from the list. Return true on success.
 
 bool ElementList::remove(EngravingItem *el) {
-    auto i = std::find(begin(), end(), el);
+    auto i = loia::find(begin(), end(), el);
     if (i == end()) {
         return false;
     }
@@ -1010,7 +1014,7 @@ bool ElementList::remove(EngravingItem *el) {
 }
 
 void ElementList::replace(EngravingItem *o, EngravingItem *n) {
-    auto i = std::find(begin(), end(), o);
+    auto i = loia::find(begin(), end(), o);
     if (i == end()) {
         LOGD("ElementList::replace: element not found");
         return;
@@ -1230,8 +1234,8 @@ void EngravingItem::connect_shared_item(EngravingItem *shared_item, EngravingIte
     IF_ASSERT_FAILED(shared_item->shared_item() == nullptr && origin_item->origin_items().empty()) { return; }
     auto &origin = origin_item->mut_sharing_links();
     auto &destination = shared_item->mut_sharing_links().origin_items;
-    const auto it = std::lower_bound(destination.begin(), destination.end(), origin_item,
-                                     [](auto *first, auto *second) { return first->track() < second->track(); });
+    const auto it = loia::lower_bound(destination.begin(), destination.end(), origin_item,
+                                      [](auto *first, auto *second) noexcept { return first->track() < second->track(); });
     // Allocate the new edge before changing the old reciprocal relationship.
     destination.insert(it, origin_item);
     if (auto *previous = origin.shared_item) disconnect_shared_item(previous, origin_item);
@@ -1839,7 +1843,7 @@ bool EngravingItem::is_user_modified_impl() const {
         PropertyValue default_value = property_default(pid);
 
         if (property_type(pid) == PType::ABSOLUTE) {
-            if (std::abs(val.value<double>() - default_value.value<double>()) > 0.0001) { // we don’t care spatium diffs that small
+            if (loia::abs(val.value<double>() - default_value.value<double>()) > 0.0001) { // we don’t care spatium diffs that small
                 return true;
             }
         } else {
@@ -1848,7 +1852,7 @@ bool EngravingItem::is_user_modified_impl() const {
             }
         }
     }
-    for (Pid p : {Pid::VISIBLE, Pid::OFFSET, Pid::COLOR, Pid::Z, Pid::AUTOPLACE}) {
+    for (Pid p : loia::Array{Pid::VISIBLE, Pid::OFFSET, Pid::COLOR, Pid::Z, Pid::AUTOPLACE}) {
         if (get_property(p) != property_default(p)) {
             return true;
         }
@@ -2181,10 +2185,10 @@ void ItemLayoutData::set_shape(const Shape &sh) {
 }
 
 void ItemLayoutData::set_bbox(const RectF &r) {
-    DO_ASSERT(!std::isnan(r.x()) && !std::isinf(r.x()));
-    DO_ASSERT(!std::isnan(r.y()) && !std::isinf(r.y()));
-    DO_ASSERT(!std::isnan(r.width()) && !std::isinf(r.width()));
-    DO_ASSERT(!std::isnan(r.height()) && !std::isinf(r.height()));
+    DO_ASSERT(!loia::is_nan(r.x()) && !loia::is_inf(r.x()));
+    DO_ASSERT(!loia::is_nan(r.y()) && !loia::is_inf(r.y()));
+    DO_ASSERT(!loia::is_nan(r.width()) && !loia::is_inf(r.width()));
+    DO_ASSERT(!loia::is_nan(r.height()) && !loia::is_inf(r.height()));
 
     //DO_ASSERT(!isShapeComposite());
     shape_ = Shape(r, item_, Shape::Type::FIXED);
@@ -2452,7 +2456,7 @@ Shape ItemLayoutData::shape([[maybe_unused]] LdAccess mode) const {
 
     Shape result = shape_;
     if (item_) {
-        for (const auto *paren : {item_->left_paren(), item_->right_paren()}) {
+        for (const auto *paren : loia::Array{item_->left_paren(), item_->right_paren()}) {
             if (paren && paren->add_to_skyline()) paren->append_shape(result, paren->pos());
         }
     }
@@ -2474,7 +2478,7 @@ void ItemLayoutData::append_shape(Shape &dst, const ShapeOffset &offset) const {
     }
 
     if (access != LdAccess::CHECK && item_) {
-        for (const auto *paren : {item_->left_paren(), item_->right_paren()}) {
+        for (const auto *paren : loia::Array{item_->left_paren(), item_->right_paren()}) {
             if (paren && paren->add_to_skyline()) paren->ldata()->append_shape(dst, ShapeOffset{paren->pos(), &offset});
         }
     }

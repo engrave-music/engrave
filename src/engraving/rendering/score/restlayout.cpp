@@ -22,11 +22,9 @@
 
 #include "restlayout.h"
 
-#include <algorithm>
-#include <cfloat>
-#include <cmath>
-
+#include <loia/algo.h>
 #include <loia/limits.h>
+#include <loia/math.h>
 
 #include "beamlayout.h"
 #include "chordlayout.h"
@@ -47,18 +45,18 @@ using namespace mu::engraving;
 namespace mu::engraving::rendering::score {
 namespace {
 int clamp_to_int(double value) {
-    if (std::isnan(value)) {
+    if (loia::is_nan(value)) {
         return 0;
     }
     constexpr double k_min = static_cast<double>(loia::min_value<int>());
     constexpr double k_max = static_cast<double>(loia::max_value<int>());
-    return static_cast<int>(std::clamp(value, k_min, k_max));
+    return static_cast<int>(loia::clamp(value, k_min, k_max));
 }
 
 // Dots start start_x after the rest origin; visible ones keep the dot-note distance.
 void layout_rest_dots(const Rest *item, Rest::LayoutData *ldata, const LayoutContext &ctx, size_t count, double start_x, double y) {
     ldata->dots.resize(count);
-    const size_t authored = size_t(std::max(item->dots(), 0));
+    const size_t authored = size_t(loia::max(item->dots(), 0));
     const size_t first = authored > count && item->on_jianpu_staff() ? authored - count : 0;
     const double dot_mag = item->mag() * ctx.conf().style_d(Sid::DOT_MAG);
     const double dot_mag_s = dot_mag * (item->style().spatium() / item->default_spatium());
@@ -176,7 +174,7 @@ void RestLayout::layout_rest(const Rest *item, Rest::LayoutData *ldata, const La
     double y_off = item->offset().y();
     const StaffType *st = stf ? stf->staff_type_for_element(item) : 0;
     double line_dist = st ? st->line_distance().val() : 1.0;
-    int user_line = real_is_null(y_off) ? 0 : lrint(y_off / (line_dist * spatium));
+    int user_line = real_is_null(y_off) ? 0 : loia::lrint(y_off / (line_dist * spatium));
     int lines = st ? st->lines() : 5;
 
     int natural_line = compute_natural_line(lines);       // Measured in 1sp steps
@@ -294,7 +292,7 @@ void RestLayout::resolve_rest_vs_chord(loia::Vec<Rest *> &rests, loia::Vec<Chord
     int lines = staff->lines(tick);
     double spatium = staff->spatium(tick);
     double line_distance = staff->line_distance(tick) * spatium;
-    if (line_distance <= 0.0 || !std::isfinite(line_distance)) {
+    if (line_distance <= 0.0 || !loia::is_finite(line_distance)) {
         return;
     }
 
@@ -338,11 +336,11 @@ void RestLayout::resolve_rest_vs_chord(loia::Vec<Rest *> &rests, loia::Vec<Chord
                 min_rest_to_chord_clearance = 0.0;
             }
 
-            if (clearance == DBL_MAX || !std::isfinite(clearance)) {
+            if (clearance == loia::max_value<double>() || !loia::is_finite(clearance)) {
                 continue;
             }
             double margin = clearance - min_rest_to_chord_clearance;
-            int margin_in_steps = clamp_to_int(std::floor(margin / line_distance));
+            int margin_in_steps = clamp_to_int(loia::floor(margin / line_distance));
             if (rest_above) {
                 rest_vertical_clearance.set_below(margin_in_steps);
             } else {
@@ -358,11 +356,11 @@ void RestLayout::resolve_rest_vs_chord(loia::Vec<Rest *> &rests, loia::Vec<Chord
             bool use_half_space_steps = (out_above_staff || out_below_staff) && !is_whole_or_half;
             double y_move;
             if (use_half_space_steps) {
-                int steps = clamp_to_int(std::ceil(std::abs(margin) / (line_distance / 2)));
+                int steps = clamp_to_int(loia::ceil(loia::abs(margin) / (line_distance / 2)));
                 y_move = steps * line_distance / 2 * up_sign;
                 rest->mutldata()->move_y(y_move);
             } else {
-                int steps = clamp_to_int(std::ceil(std::abs(margin) / line_distance));
+                int steps = clamp_to_int(loia::ceil(loia::abs(margin) / line_distance));
                 y_move = steps * line_distance * up_sign;
                 rest->mutldata()->move_y(y_move);
             }
@@ -385,7 +383,7 @@ void RestLayout::resolve_rest_vs_rest(loia::Vec<Rest *> &rests, const Staff *sta
     Fraction tick = segment->tick();
     double spatium = staff->spatium(tick);
     double line_distance = staff->line_distance(tick) * spatium;
-    if (line_distance <= 0.0 || !std::isfinite(line_distance)) {
+    if (line_distance <= 0.0 || !loia::is_finite(line_distance)) {
         return;
     }
     int lines = staff->lines(tick);
@@ -419,11 +417,11 @@ void RestLayout::resolve_rest_vs_rest(loia::Vec<Rest *> &rests, const Staff *sta
         } else {
             clearance = shape2.vertical_clearance(shape1);
         }
-        if (clearance == DBL_MAX || !std::isfinite(clearance)) {
+        if (clearance == loia::max_value<double>() || !loia::is_finite(clearance)) {
             continue;
         }
         double margin = clearance - min_rest_to_rest_clearance;
-        int margin_in_steps = clamp_to_int(std::floor(margin / line_distance));
+        int margin_in_steps = clamp_to_int(loia::floor(margin / line_distance));
         if (first_above) {
             rest1_clearance.set_below(margin_in_steps);
             rest2_clearance.set_above(margin_in_steps);
@@ -436,22 +434,22 @@ void RestLayout::resolve_rest_vs_rest(loia::Vec<Rest *> &rests, const Staff *sta
             continue;
         }
 
-        int steps = clamp_to_int(std::ceil(std::abs(margin) / line_distance));
+        int steps = clamp_to_int(loia::ceil(loia::abs(margin) / line_distance));
         // Move the two rests away from each other
-        int step1 = floor(double(steps) / 2);
-        int step2 = ceil(double(steps) / 2);
+        int step1 = loia::floor(double(steps) / 2);
+        int step2 = loia::ceil(double(steps) / 2);
         int max_step1 = first_above ? rest1_clearance.above() : rest1_clearance.below();
         int max_step2 = first_above ? rest2_clearance.below() : rest2_clearance.above();
-        max_step1 = std::max(max_step1, 0);
-        max_step2 = std::max(max_step2, 0);
+        max_step1 = loia::max(max_step1, 0);
+        max_step2 = loia::max(max_step2, 0);
         if (step1 > max_step1) {
             step2 += step1 - max_step1; // First rest is locked, try move the second more
         }
         if (step2 > max_step2) {
             step1 += step2 - max_step2; // Second rest is locked, try move the first more
         }
-        step1 = std::min(step1, max_step1);
-        step2 = std::min(step2, max_step2);
+        step1 = loia::min(step1, max_step1);
+        step2 = loia::min(step2, max_step2);
         rest1->mutldata()->move_y(step1 * line_distance * (first_above ? -1 : 1));
         rest2->mutldata()->move_y(step2 * line_distance * (first_above ? 1 : -1));
 
@@ -479,9 +477,9 @@ void RestLayout::resolve_rest_vs_rest(loia::Vec<Rest *> &rests, const Staff *sta
             double lower_bound = shape2.top();
             int steps2 = 0;
             if (center_y < upper_bound) {
-                steps2 = floor((center_y - upper_bound) / line_distance);
+                steps2 = loia::floor((center_y - upper_bound) / line_distance);
             } else if (center_y > lower_bound) {
-                steps2 = ceil((center_y - lower_bound) / line_distance);
+                steps2 = loia::ceil((center_y - lower_bound) / line_distance);
             }
             double move_y = steps2 * line_distance;
             rest1->mutldata()->move_y(move_y);
@@ -526,10 +524,10 @@ void RestLayout::align_rests(const System *system, LayoutContext &ctx) {
         const bool align_upwards = first_rest->voice() == 0;
         const double line_dist = first_rest->staff()->line_distance(first_rest->tick()) * first_rest->spatium();
 
-        double y_outer_rest = align_upwards ? DBL_MAX : -DBL_MAX;
+        double y_outer_rest = align_upwards ? loia::max_value<double>() : loia::lowest_value<double>();
         for (Rest *rest : group) {
             double y_rest = rest->ldata()->pos().y();
-            y_outer_rest = align_upwards ? std::min(y_outer_rest, y_rest) : std::max(y_outer_rest, y_rest);
+            y_outer_rest = align_upwards ? loia::min(y_outer_rest, y_rest) : loia::max(y_outer_rest, y_rest);
         }
         for (Rest *rest : group) {
             double y_cur = rest->ldata()->pos().y();
@@ -537,9 +535,9 @@ void RestLayout::align_rests(const System *system, LayoutContext &ctx) {
             double rest_vert_clearance =
                 line_dist * (align_upwards ? rest->vertical_clearance().above() : rest->vertical_clearance().below());
             double vert_padding = line_dist;
-            rest_vert_clearance = std::max(0.0, rest_vert_clearance - vert_padding);
+            rest_vert_clearance = loia::max(0.0, rest_vert_clearance - vert_padding);
             double required_move = y_outer_rest - y_cur;
-            if (std::abs(required_move) > rest_vert_clearance) {
+            if (loia::abs(required_move) > rest_vert_clearance) {
                 y_result = align_upwards ? y_cur - rest_vert_clearance : y_cur + rest_vert_clearance;
             }
             rest->mutldata()->set_pos_y(y_result);
@@ -675,8 +673,8 @@ InterruptionPoints RestLayout::compute_interruption_points(const Measure *measur
 
     for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
         auto &points = interruption_points[voice];
-        std::sort(points.begin(), points.end());
-        points.erase(std::unique(points.begin(), points.end()), points.end());
+        loia::sort(points.begin(), points.end());
+        points.erase(loia::unique(points.begin(), points.end()), points.end());
     }
 
     return interruption_points;
@@ -736,7 +734,7 @@ void RestLayout::check_full_measure_rest_collisions(const System *system, Layout
 
             const double spatium = full_measure_rest->spatium();
             const double line_dist = full_measure_rest->staff()->line_distance(full_measure_rest->tick()) * spatium;
-            if (line_dist <= 0.0 || !std::isfinite(line_dist)) {
+            if (line_dist <= 0.0 || !loia::is_finite(line_dist)) {
                 continue;
             }
             const double min_horizontal_distance = 4 * spatium;
@@ -746,12 +744,12 @@ void RestLayout::check_full_measure_rest_collisions(const System *system, Layout
             double vertical_clearance = align_above ? rest_shape.vertical_clearance(measure_shape, min_horizontal_distance) :
                                                       measure_shape.vertical_clearance(rest_shape, min_horizontal_distance);
 
-            if (vertical_clearance == DBL_MAX || !std::isfinite(vertical_clearance)) {
+            if (vertical_clearance == loia::max_value<double>() || !loia::is_finite(vertical_clearance)) {
                 continue;
             }
             if (vertical_clearance < min_vert_clearance) {
                 double diff = min_vert_clearance - vertical_clearance;
-                int step_moves = clamp_to_int(std::ceil(diff / line_dist));
+                int step_moves = clamp_to_int(loia::ceil(diff / line_dist));
                 double y_move = step_moves * line_dist;
                 full_measure_rest->mutldata()->move_y(align_above ? -y_move : y_move);
                 update_symbol(full_measure_rest, full_measure_rest->mutldata());
@@ -805,7 +803,7 @@ void RestLayout::fill_shape(const MMRest *item, MMRest::LayoutData *ldata, const
 }
 
 int RestLayout::compute_natural_line(int lines) {
-    int line = (lines % 2) ? floor(double(lines) / 2) : ceil(double(lines) / 2);
+    int line = (lines % 2) ? loia::floor(double(lines) / 2) : loia::ceil(double(lines) / 2);
     return line;
 }
 
@@ -907,7 +905,7 @@ void RestLayout::update_symbol(const Rest *item, Rest::LayoutData *ldata) {
     int lines = st->lines(t);
 
     double y = item->pos().y();
-    int line = floor(y / line_distance);
+    int line = loia::floor(y / line_distance);
 
     ldata->sym = item->get_symbol(item->duration_type().type(), line, lines);
     fill_shape(item, ldata);

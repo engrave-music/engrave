@@ -21,9 +21,6 @@
  */
 #pragma once
 
-#include <cstddef>
-#include <cstdint>
-
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
@@ -46,19 +43,19 @@ struct IODevice {
     bool is_readable() const;
     bool is_writeable() const;
 
-    size_t size() const;
-    size_t pos() const;
+    loia::usize size() const;
+    loia::usize pos() const;
 
-    bool seek(size_t pos);
+    bool seek(loia::usize pos);
 
-    size_t read(uint8_t *data, size_t len);
-    loia::Vec<loia::u8> read(size_t count);
+    loia::usize read(loia::u8 *data, loia::usize len);
+    loia::Vec<loia::u8> read(loia::usize count);
     loia::Vec<loia::u8> read_all();
 
-    const uint8_t *read_data();
+    const loia::u8 *read_data();
 
-    size_t write(const uint8_t *data, size_t len);
-    size_t write(loia::Span<const loia::u8> ba);
+    loia::usize write(const loia::u8 *data, loia::usize len);
+    loia::usize write(loia::Span<const loia::u8> ba);
 
     bool has_error() const;
     int error() const;
@@ -71,10 +68,10 @@ protected:
     virtual void do_close() {}
 
     virtual loia::Vec<loia::u8> do_read_all();
-    virtual size_t data_size() const = 0;
-    virtual const uint8_t *raw_data() const = 0;
-    virtual bool resize_data(size_t size) = 0;
-    virtual size_t write_data(const uint8_t *data, size_t len) = 0;
+    virtual loia::usize data_size() const = 0;
+    virtual const loia::u8 *raw_data() const = 0;
+    virtual bool resize_data(loia::usize size) = 0;
+    virtual loia::usize write_data(const loia::u8 *data, loia::usize len) = 0;
 
     bool is_open_mode_readable() const;
     bool is_open_mode_writeable() const;
@@ -83,10 +80,10 @@ protected:
 
 private:
 
-    const uint8_t *cdata_offsetted() const;
+    const loia::u8 *cdata_offsetted() const;
 
     OpenMode mode_ = OpenMode::UNKNOWN;
-    size_t pos_ = 0;
+    loia::usize pos_ = 0;
 
     int error_ = 0;
     loia::String error_string_;

@@ -21,10 +21,10 @@
  */
 #include "masterscore.h"
 
-#include <algorithm>
 #include <exception>
 #include <stdexcept>
 
+#include <loia/algo.h>
 #include <loia/path.h>
 #include <loia/utility.h>
 
@@ -123,7 +123,7 @@ loia::String MasterScore::name_master() const { return muse::text_ops::from_utf8
 
 AutomationDataConstPtr MasterScore::automation_data_master() const { return automation_controller_->automation_data(); }
 
-void MasterScore::set_automation_data(AutomationDataPtr data) { automation_controller_->set_automation_data(std::move(data)); }
+void MasterScore::set_automation_data(AutomationDataPtr data) { automation_controller_->set_automation_data(loia::move(data)); }
 
 void MasterScore::apply_automation_points(const AutomationCurveKey &key, AutomationPointEdits &edits) {
     if ((*mutation_session_)->is_active()) throw std::logic_error("automation source setup requires no active batch");
@@ -217,11 +217,11 @@ RuntimeTempoState MasterScore::runtime_tempo_state() const { return automation_c
 const TempoTimeline *MasterScore::tempo_timeline_override() const { return automation_controller_->tempo_timeline_override(); }
 
 void MasterScore::restore_runtime_tempo_state(RuntimeTempoState state) {
-    automation_controller_->restore_runtime_tempo_state(std::move(state));
+    automation_controller_->restore_runtime_tempo_state(loia::move(state));
 }
 
 void MasterScore::set_tempo_timeline_override(loia::Optional<TempoTimeline> timeline) {
-    automation_controller_->set_tempo_timeline_override(std::move(timeline));
+    automation_controller_->set_tempo_timeline_override(loia::move(timeline));
 }
 
 //---------------------------------------------------------
@@ -256,12 +256,13 @@ void MasterScore::add_excerpt(Excerpt *ex, size_t index) {
 //---------------------------------------------------------
 
 void MasterScore::remove_excerpt(Excerpt *ex) {
-    const auto found = std::ranges::find(excerpts(), ex);
-    if (found == excerpts().end()) return;
-    for (auto it = found; it != excerpts().end(); ++it)
+    auto &list = excerpts();
+    const auto found = loia::find(list.begin(), list.end(), ex);
+    if (found == list.end()) return;
+    for (auto it = found; it != list.end(); ++it)
         if (auto *score = (*it)->excerpt_score()) touch_source_subtree(*score);
     source_child_removed(*this, ex->excerpt_score());
-    excerpts().erase(found);
+    list.erase(found);
     set_excerpts_changed(true);
 }
 

@@ -21,16 +21,16 @@
  */
 #include "importmidi_tuplet.h"
 
-#include <algorithm>
-#include <cmath>
-
+#include <loia/algo.h>
 #include <loia/btree.h>
+#include <loia/flat_set.h>
 #include <loia/hash_map.h>
+#include <loia/math.h>
 #include <loia/string.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "engraving/dom/sig.h"
-#include "global/flatmap.h"
 #include "global/types/text_ops.h"
 #include "importmidi_chord.h"
 #include "importmidi_inner.h"
@@ -43,10 +43,14 @@
 #include "log.h"
 
 namespace mu::iex::midi { namespace MidiTuplet {
-const muse::FlatMap<int, TupletLimits> &tuplets_limits() {
-    const static muse::FlatMap<int, TupletLimits> values = {{2, {{2, 3}, 1, 2, 2, 2}}, {3, {{3, 2}, 1, 3, 3, 2}},
-                                                            {4, {{4, 3}, 3, 4, 3, 3}}, {5, {{5, 4}, 3, 4, 4, 4}},
-                                                            {7, {{7, 8}, 4, 6, 5, 6}}, {9, {{9, 8}, 6, 7, 7, 8}}};
+const loia::FlatMap<int, TupletLimits> &tuplets_limits() {
+    static const loia::FlatMap<int, TupletLimits> values = [] {
+        const loia::Pair<int, TupletLimits> entries[] = {
+            {2, {{2, 3}, 1, 2, 2, 2}}, {3, {{3, 2}, 1, 3, 3, 2}}, {4, {{4, 3}, 3, 4, 3, 3}},
+            {5, {{5, 4}, 3, 4, 4, 4}}, {7, {{7, 8}, 4, 6, 5, 6}}, {9, {{9, 8}, 6, 7, 7, 8}},
+        };
+        return loia::FlatMap<int, TupletLimits>::from_span(entries);
+    }();
     return values;
 }
 
@@ -59,7 +63,7 @@ const TupletLimits &tuplet_limits(int tuplet_number) {
 }
 
 const TupletInfo &tuplet_from_id(int id, const loia::Vec<TupletInfo> &tuplets) {
-    auto it = std::find_if(tuplets.begin(), tuplets.end(), [=](const TupletInfo &t) { return t.id == id; });
+    auto it = loia::find_if(tuplets.begin(), tuplets.end(), [=](const TupletInfo &t) { return t.id == id; });
 
     assert(it != tuplets.end());
 
@@ -186,22 +190,22 @@ int average_pitch(const loia::BTreeMap<ReducedFraction, MidiEventId> &tuplet_cho
         }
     }
 
-    return static_cast<int>(std::lround(sum_pitch * 1.0 / note_counter));
+    return static_cast<int>(loia::lround(sum_pitch * 1.0 / note_counter));
 }
 
 void sort_notes_by_pitch(MidiTimeline<MidiChord> &chords, MidiEventId start_bar_chord_id, MidiEventId end_bar_chord_id) {
     struct {
-        bool operator()(const MidiNote &n1, const MidiNote &n2) { return n1.pitch > n2.pitch; }
+        bool operator()(const MidiNote &n1, const MidiNote &n2) const noexcept { return n1.pitch > n2.pitch; }
     } pitch_comparator;
 
     for (auto entry : chords.entries(start_bar_chord_id, end_bar_chord_id)) {
         auto &midi_notes = entry.event.notes;
-        std::sort(midi_notes.begin(), midi_notes.end(), pitch_comparator);
+        loia::sort(midi_notes.begin(), midi_notes.end(), pitch_comparator);
     }
 }
 
 void sort_tuplets_by_average_pitch(loia::Vec<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords) {
-    std::sort(tuplets.begin(), tuplets.end(), [&chords](const TupletInfo &t1, const TupletInfo &t2) {
+    loia::sort(tuplets.begin(), tuplets.end(), [&chords](const TupletInfo &t1, const TupletInfo &t2) noexcept {
         return average_pitch(t1.chords, chords) > average_pitch(t2.chords, chords);
     });
 }
@@ -251,7 +255,7 @@ loia::Vec<TupletData> find_tuplets_in_bar_for_duration(int voice, const ReducedF
             auto tuplet_data = tuplet;
             // convert tuplet onTime to local bar ticks
             tuplet_data.on_time -= bar_start_tick;
-            tuplets_data.push_back(std::move(tuplet_data));
+            tuplets_data.push_back(loia::move(tuplet_data));
         }
     }
     return tuplets_data;
@@ -333,7 +337,7 @@ void split_tuplet_chord(const loia::Vec<TupletInfo>::iterator &last_match, MidiT
     new_chord.notes.erase(++beg, new_chord.notes.end());
     // erase the first note
     prev_chord.notes.erase(prev_chord.notes.begin());
-    chord_id = chords.insert(on_time, std::move(new_chord));
+    chord_id = chords.insert(on_time, loia::move(new_chord));
 
     assert(!prev_chord.notes.empty());
 }
@@ -423,7 +427,7 @@ void minimize_off_time_error(loia::Vec<TupletInfo> &tuplets, MidiTimeline<MidiCh
             // force add chord to this bar, even if it has barIndex of another bar
             non_tuplets.push_back(first_chord_id);
             if (!new_tuplet_chord.notes.empty()) {
-                first_chord->second = chords.insert(orig_on_time, std::move(new_tuplet_chord));
+                first_chord->second = chords.insert(orig_on_time, loia::move(new_tuplet_chord));
             } else {
                 tuplet_info.chords.erase(tuplet_info.chords.begin());
                 if (tuplet_info.chords.empty()) {
@@ -728,7 +732,7 @@ void add_tuplet_events(MidiTimeline<TupletData> &tuplet_events, MidiTimeline<Mid
         TupletData tuplet_data = {
             chords.event(tuplet_info.chords.begin()->second).voice, tuplet_info.on_time, tuplet_info.len, tuplet_info.tuplet_number, {}};
 
-        const MidiEventId tuplet_id = tuplet_events.insert(tuplet_data.on_time, std::move(tuplet_data));
+        const MidiEventId tuplet_id = tuplet_events.insert(tuplet_data.on_time, loia::move(tuplet_data));
         for (const auto &chord : tuplet_info.chords) {
             MidiChord &midi_chord = chords.event(chord.second);
             midi_chord.tuplet = tuplet_id;

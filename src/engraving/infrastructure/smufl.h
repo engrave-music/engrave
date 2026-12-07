@@ -22,6 +22,7 @@
 #pragma once
 
 #include <loia/array.h>
+#include <loia/types.h>
 
 #include "../types/symid.h"
 
@@ -44,6 +45,6 @@ private:
 
     static bool load_glyph_names_json();
 
-    static loia::Array<Code, size_t(SymId::LAST_SYM) + 1> s_sym_id_codes;
+    static loia::Array<Code, loia::usize(SymId::LAST_SYM) + 1> s_sym_id_codes;
 };
 } // namespace mu::engraving

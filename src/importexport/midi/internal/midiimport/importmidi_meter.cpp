@@ -21,8 +21,7 @@
  */
 #include "importmidi_meter.h"
 
-#include <algorithm>
-
+#include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/ring.h>
 #include <loia/vec.h>
@@ -294,8 +293,8 @@ bool is_simple_note_duration(const ReducedFraction &duration) {
     auto div = (duration > division) ? duration / division : division / duration;
     if (div > ReducedFraction(0, 1)) {
         div.reduce();
-        int min_val = std::min(div.numerator(), div.denominator());
-        int max_val = std::max(div.numerator(), div.denominator());
+        int min_val = loia::min(div.numerator(), div.denominator());
+        int max_val = loia::max(div.numerator(), div.denominator());
         return min_val == 1 && is_power_of_two((unsigned int) max_val);
     }
     return false;
@@ -418,8 +417,10 @@ void exclude_nodes(loia::BTreeMap<ReducedFraction, Node> &nodes, int tol, bool u
         if (!bad_level_condition(p2->second.mid_level - p1->second.edge_level, p2->second.mid_level - p3->second.edge_level, tol) &&
             is_less_note_count(p1->first, p2->first, p3->first, use_dots)) {
             p2 = nodes.erase(p2);
-            p1 = std::prev(p2);
-            p3 = std::next(p2);
+            p1 = p2;
+            --p1;
+            p3 = p2;
+            ++p3;
             continue;
         }
         ++p1;

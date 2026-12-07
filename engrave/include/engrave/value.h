@@ -1,7 +1,5 @@
 #pragma once
 
-#include <compare>
-
 #include <loia/string.h>
 #include <loia/types.h>
 #include <loia/variant.h>
@@ -27,10 +25,10 @@ namespace detail {
 
 // Compare positive-denominator fractions without multiplying their terms. Each
 // reciprocal reverses the order; unsigned magnitudes also cover INT64_MIN.
-constexpr std::strong_ordering compare_fraction(loia::i64 a, loia::i64 b, loia::i64 c, loia::i64 d) noexcept {
-    if (a < 0 && c >= 0) return std::strong_ordering::less;
-    if (a >= 0 && c < 0) return std::strong_ordering::greater;
-    const auto magnitude = [](loia::i64 n) {
+constexpr int compare_fraction(loia::i64 a, loia::i64 b, loia::i64 c, loia::i64 d) noexcept {
+    if (a < 0 && c >= 0) return -1;
+    if (a >= 0 && c < 0) return 1;
+    const auto magnitude = [](loia::i64 n) noexcept {
         const auto bits = static_cast<loia::u64>(n);
         return n < 0 ? loia::u64{0} - bits : bits;
     };
@@ -41,13 +39,13 @@ constexpr std::strong_ordering compare_fraction(loia::i64 a, loia::i64 b, loia::
         const auto aq = an / ad, cq = cn / cd;
         if (aq != cq) {
             const bool less = (aq < cq) != reversed;
-            return less ? std::strong_ordering::less : std::strong_ordering::greater;
+            return less ? -1 : 1;
         }
         const auto ar = an % ad, cr = cn % cd;
         if (ar == 0 || cr == 0) {
-            if (ar == cr) return std::strong_ordering::equal;
+            if (ar == cr) return 0;
             const bool less = (ar == 0) != reversed;
-            return less ? std::strong_ordering::less : std::strong_ordering::greater;
+            return less ? -1 : 1;
         }
         an = ad;
         ad = ar;
@@ -71,19 +69,31 @@ struct Fraction {
     loia::i64 num = 0;
     loia::i64 den = 1;
 
-    constexpr std::strong_ordering operator<=>(const Fraction &other) const noexcept {
+    constexpr bool operator==(const Fraction &other) const noexcept {
+        if (den <= 0 || other.den <= 0) {
+            return den <= 0 && other.den <= 0 && num == other.num && den == other.den;
+        }
+        return detail::compare_fraction(num, den, other.num, other.den) == 0;
+    }
+
+    constexpr bool operator!=(const Fraction &other) const noexcept { return !(*this == other); }
+
+    constexpr bool operator<(const Fraction &other) const noexcept {
         // Invalid denominators are outside the API contract. Keep them safely
         // ordered by their stored terms, before valid fractions.
         if (den <= 0 || other.den <= 0) {
-            if (den > 0) return std::strong_ordering::greater;
-            if (other.den > 0) return std::strong_ordering::less;
-            if (const auto by_num = num <=> other.num; by_num != 0) return by_num;
-            return den <=> other.den;
+            if (den > 0) return false;
+            if (other.den > 0) return true;
+            return num != other.num ? num < other.num : den < other.den;
         }
-        return detail::compare_fraction(num, den, other.num, other.den);
+        return detail::compare_fraction(num, den, other.num, other.den) < 0;
     }
 
-    constexpr bool operator==(const Fraction &other) const noexcept { return (*this <=> other) == 0; }
+    constexpr bool operator<=(const Fraction &other) const noexcept { return !(other < *this); }
+
+    constexpr bool operator>(const Fraction &other) const noexcept { return other < *this; }
+
+    constexpr bool operator>=(const Fraction &other) const noexcept { return !(*this < other); }
 };
 
 struct Point {

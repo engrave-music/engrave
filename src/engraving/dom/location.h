@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include <climits>
+#include <loia/limits.h>
 
 #include "../types/propertyvalue.h"
 
@@ -39,9 +39,12 @@ struct Location {
     constexpr Location(int staff, int voice, int measure, Fraction frac, int grace_index, int note, bool rel)
         : staff_(staff), voice_(voice), measure_(measure), frac_(frac), grace_index_(grace_index), note_(note), rel_(rel) {}
 
-    static constexpr Location absolute() { return Location(INT_MIN, INT_MIN, INT_MIN, Fraction(INT_MIN, 1), INT_MIN, INT_MIN, false); }
+    static constexpr Location absolute() {
+        constexpr int int_min = loia::min_value<int>();
+        return Location(int_min, int_min, int_min, Fraction(int_min, 1), int_min, int_min, false);
+    }
 
-    static constexpr Location relative() { return Location(0, 0, 0, Fraction(0, 1), INT_MIN, 0, true); }
+    static constexpr Location relative() { return Location(0, 0, 0, Fraction(0, 1), loia::min_value<int>(), 0, true); }
 
     void to_absolute(const Location &ref);
     void to_relative(const Location &ref);

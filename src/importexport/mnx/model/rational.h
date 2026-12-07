@@ -2,8 +2,6 @@
 // Exact rational numbers for MNX durations and rhythmic positions.
 #pragma once
 
-#include <compare>
-
 #include <loia/algo.h>
 #include <loia/types.h>
 
@@ -56,10 +54,15 @@ struct Rational {
     constexpr Rational &operator-=(const Rational &rhs) { return *this = *this - rhs; }
 
     constexpr bool operator==(const Rational &) const noexcept = default;
+    constexpr bool operator!=(const Rational &) const noexcept = default;
 
-    constexpr std::strong_ordering operator<=>(const Rational &rhs) const noexcept {
-        return numerator * rhs.denominator <=> rhs.numerator * denominator;
-    }
+    constexpr bool operator<(const Rational &rhs) const noexcept { return numerator * rhs.denominator < rhs.numerator * denominator; }
+
+    constexpr bool operator<=(const Rational &rhs) const noexcept { return !(rhs < *this); }
+
+    constexpr bool operator>(const Rational &rhs) const noexcept { return rhs < *this; }
+
+    constexpr bool operator>=(const Rational &rhs) const noexcept { return !(*this < rhs); }
 
     constexpr double to_double() const { return double(numerator) / double(denominator); }
 

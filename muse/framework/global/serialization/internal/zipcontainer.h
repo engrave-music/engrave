@@ -34,7 +34,7 @@
 
 namespace muse {
 struct ZipContainer {
-    static bool starts_with_entry(const loia::u8 *data, size_t size, loia::Span<const loia::u8> name);
+    static bool starts_with_entry(const loia::u8 *data, loia::usize size, loia::Span<const loia::u8> name);
 
     explicit ZipContainer(io::IODevice *device);
     ~ZipContainer();
@@ -50,7 +50,7 @@ struct ZipContainer {
         bool is_file = false;
         bool is_sym_link = false;
         unsigned int crc = 0;
-        int64_t size = 0;
+        loia::i64 size = 0;
         std::tm last_modified;
 
         bool is_valid() const { return is_dir || is_file || is_sym_link; }

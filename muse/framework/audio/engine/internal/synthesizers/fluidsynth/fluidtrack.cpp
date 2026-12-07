@@ -24,7 +24,9 @@
 
 #include <fluidsynth.h>
 #include <loia/algo.h>
+#include <loia/array.h>
 #include <loia/atomic.h>
+#include <loia/fmt.h>
 #include <loia/optional.h>
 #include <loia/sync.h>
 #include <loia/utility.h>
@@ -114,7 +116,7 @@ void muse::audio::synth::initialize_fluid_globals() {
 #define LOG_TAG CLASSFUNC
         };
 
-        for (const int level : {FLUID_PANIC, FLUID_ERR, FLUID_WARN, FLUID_INFO, FLUID_DBG})
+        for (const int level : loia::Array{FLUID_PANIC, FLUID_ERR, FLUID_WARN, FLUID_INFO, FLUID_DBG})
             fluid_set_log_function(level, fluid_log_out, nullptr);
 
         // new_fluid_synth() is the only entry to fluid_synth_init(), which fills the
@@ -410,8 +412,8 @@ samples_t FluidTrack::process(float *buffer, samples_t samples_per_channel) {
     const engine::Buf<engine::ChunkSlice> &plan = sequencer_.move_playback_forward(next_msecs);
 #ifdef ENGRAVE_PLAYBACK_HARNESS
     if (test::PlaybackCapture::synth)
-        *test::PlaybackCapture::synth << "process " << test::PlaybackCapture::id(&sequencer_) << ' ' << samples_per_channel << ' '
-                                      << sequencer_.playback_position().raw() << '\n';
+        test::PlaybackCapture::synth(loia::format("process {} {} {}\n", test::PlaybackCapture::id(&sequencer_), samples_per_channel,
+                                                  sequencer_.playback_position().raw()));
 #endif
     samples_t sample_offset = 0;
 
@@ -430,12 +432,13 @@ samples_t FluidTrack::process(float *buffer, samples_t samples_per_channel) {
 
 #ifdef ENGRAVE_PLAYBACK_HARNESS
         if (test::PlaybackCapture::synth) {
-            auto &out = *test::PlaybackCapture::synth;
-            out << "slice " << slice.at << ' ' << sample_offset << ' ' << duration_in_samples << ' ' << events.size() << '\n';
+            loia::StrBuf out;
+            loia::format_to(out, "slice {} {} {} {}\n", slice.at, sample_offset, duration_in_samples, events.size());
             for (const engine::TimedMidiEvent &item : events) {
                 const auto *words = item.event.midi20_words();
-                out << "slice_midi " << words[0] << ' ' << words[1] << ' ' << words[2] << ' ' << words[3] << '\n';
+                loia::format_to(out, "slice_midi {} {} {} {}\n", words[0], words[1], words[2], words[3]);
             }
+            test::PlaybackCapture::synth(out.view());
         }
 #endif
         if (!process_sequence(events, duration_in_samples, buffer + sample_offset * ::fluid_audio_channels_count)) {

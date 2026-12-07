@@ -55,7 +55,7 @@ struct Groups {
         if (g.nodes_.size() != nodes_.size()) {
             return false;
         }
-        for (size_t i = 0; i < nodes_.size(); ++i) {
+        for (loia::usize i = 0; i < nodes_.size(); ++i) {
             if (!(g.nodes_[i] == nodes_[i])) {
                 return false;
             }

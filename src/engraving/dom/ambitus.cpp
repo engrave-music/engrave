@@ -22,6 +22,8 @@
 
 #include "ambitus.h"
 
+#include <loia/utility.h>
+
 #include "accidental.h"
 #include "chord.h"
 #include "engraving/dom/dummyparent.h"
@@ -238,8 +240,8 @@ double Ambitus::head_width() const { return sym_width(note_head()); }
 
 void Ambitus::normalize() {
     if (top_pitch_ < bottom_pitch_) {
-        std::swap(top_pitch_, bottom_pitch_);
-        std::swap(top_tpc_, bottom_tpc_);
+        loia::swap(top_pitch_, bottom_pitch_);
+        loia::swap(top_tpc_, bottom_tpc_);
     }
 }
 

@@ -46,7 +46,8 @@ inline PartiallyTiedNoteInfo find_outgoing_note_in_previous_repeat(const Note *i
         return PartiallyTiedNoteInfo(); // the incoming note is not the first note in this repeat
     }
 
-    auto prev_repeat_it = std::prev(curr_repeat_it);
+    auto prev_repeat_it = curr_repeat_it;
+    --prev_repeat_it;
     const RepeatSegment *prev_repeat = (*prev_repeat_it);
     const Measure *last_measure = prev_repeat->last_measure();
     if (!last_measure) {
@@ -80,7 +81,8 @@ inline PartiallyTiedNoteInfo find_incoming_note_in_next_repeat(const Note *outgo
         return PartiallyTiedNoteInfo(); // the outgoing note is not the last note in this repeat
     }
 
-    auto next_repeat_it = std::next(curr_repeat_it);
+    auto next_repeat_it = curr_repeat_it;
+    ++next_repeat_it;
     if (next_repeat_it == repeats.cend()) {
         return PartiallyTiedNoteInfo();
     }

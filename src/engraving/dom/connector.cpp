@@ -22,7 +22,8 @@
 
 #include "connector.h"
 
-#include <climits>
+#include <loia/limits.h>
+#include <loia/math.h>
 
 #include "engravingitem.h"
 #include "engravingobject.h"
@@ -124,9 +125,9 @@ static int distance(const Location &l1, const Location &l2) {
     constexpr int common_denominator = 1000;
     Fraction dfrac = (l2.frac() - l1.frac()).abs_value();
     int dpos = dfrac.numerator() * common_denominator / dfrac.denominator();
-    dpos += 10000 * std::abs(l2.measure() - l1.measure());
-    return 1000 * dpos + 100 * std::abs(l2.track() - l1.track()) + 10 * std::abs(l2.note() - l1.note()) +
-           std::abs(l2.grace_index() - l1.grace_index());
+    dpos += 10000 * loia::abs(l2.measure() - l1.measure());
+    return 1000 * dpos + 100 * loia::abs(l2.track() - l1.track()) + 10 * loia::abs(l2.note() - l1.note()) +
+           loia::abs(l2.grace_index() - l1.grace_index());
 }
 
 //---------------------------------------------------------
@@ -141,7 +142,7 @@ int ConnectorInfo::ordered_connection_distance(const ConnectorInfo &c1, const Co
     if (c1_next == c2_prev) {
         return distance(c1.next_loc_, c2.current_loc_);
     }
-    return INT_MAX;
+    return loia::max_value<int>();
 }
 
 //---------------------------------------------------------
@@ -155,10 +156,10 @@ int ConnectorInfo::ordered_connection_distance(const ConnectorInfo &c1, const Co
 
 int ConnectorInfo::connection_distance(const ConnectorInfo &other) const {
     if (type_ != other.type_ || score_ != other.score_) {
-        return INT_MAX;
+        return loia::max_value<int>();
     }
-    int dist_this_other = INT_MAX;
-    int dist_other_this = INT_MAX;
+    int dist_this_other = loia::max_value<int>();
+    int dist_other_this = loia::max_value<int>();
     if (has_next() && next_ == nullptr && other.has_previous() && other.prev_ == nullptr) {
         dist_this_other = ordered_connection_distance(*this, other);
     }

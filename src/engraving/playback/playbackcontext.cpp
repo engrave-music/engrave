@@ -22,11 +22,13 @@
 
 #include "playbackcontext.h"
 
-#include <cmath>
 #include <cstdint>
 
+#include <loia/algo.h>
 #include <loia/arc.h>
 #include <loia/flat_set.h>
+#include <loia/math.h>
+#include <loia/utility.h>
 
 #include "dom/lyrics.h"
 #include "dom/measure.h"
@@ -40,8 +42,8 @@
 #include "dom/staff.h"
 #include "dom/stafftext.h"
 #include "engraving/automation/automationdata.h"
+#include "global/checkedbuf.h"
 #include "global/containers.h"
-#include "global/flatmap.h"
 #include "global/realfn.h"
 #include "log.h"
 #include "playbackrelease.h"
@@ -62,7 +64,7 @@ static bool sound_flag_playable(const SoundFlag *flag) {
 }
 
 static dynamic_level_t to_dynamic_level(double normalized_value) {
-    return static_cast<dynamic_level_t>(std::lround(normalized_value * ::muse::mpe::max_dynamic_level));
+    return static_cast<dynamic_level_t>(loia::lround(normalized_value * ::muse::mpe::max_dynamic_level));
 }
 
 template <typename ByTrackMap, typename ResultMap, typename MergeFn>
@@ -113,7 +115,8 @@ dynamic_level_t PlaybackContext::appliable_dynamic_level(const track_idx_t track
         return ::mu::engraving::natural_dynamic_level;
     }
 
-    const auto next = std::next(it);
+    auto next = it;
+    ++next;
     if (next == curve->cend()) {
         return to_dynamic_level(it->second.value.out_value);
     }
@@ -161,10 +164,10 @@ muse::mpe::timestamp_t PlaybackContext::find_playing_technique_timestamp(const t
     return -1;
 }
 
-muse::FlatMap<timestamp_t, SoundPresetChangeEventList>
+loia::FlatMap<timestamp_t, SoundPresetChangeEventList>
 PlaybackContext::sound_presets(const track_idx_t track_from, const track_idx_t track_to,
                                loia::Optional<loia::FnRef<void()>> checkpoint) const {
-    muse::FlatMap<timestamp_t, SoundPresetChangeEventList> result;
+    loia::FlatMap<timestamp_t, SoundPresetChangeEventList> result;
 
     collect_by_track_range(sound_presets_by_track_, track_from, track_to, score_, used_tracks_, result, checkpoint,
                            [&](SoundPresetChangeEventList &list, const SoundPresetChangeEventList &events) {
@@ -192,10 +195,10 @@ SoundPresetChangeEventList PlaybackContext::sound_presets(const track_idx_t trac
     return it->second;
 }
 
-muse::FlatMap<timestamp_t, TextArticulationEventList>
+loia::FlatMap<timestamp_t, TextArticulationEventList>
 PlaybackContext::text_articulations(const track_idx_t track_from, const track_idx_t track_to,
                                     loia::Optional<loia::FnRef<void()>> checkpoint) const {
-    muse::FlatMap<timestamp_t, TextArticulationEventList> result;
+    loia::FlatMap<timestamp_t, TextArticulationEventList> result;
 
     collect_by_track_range(text_articulations_by_track_, track_from, track_to, score_, used_tracks_, result, checkpoint,
                            [](TextArticulationEventList &list, const TextArticulationEvent &event) { list.push_back(event); });
@@ -221,9 +224,9 @@ TextArticulationEvent PlaybackContext::text_articulation(const track_idx_t track
     return result;
 }
 
-muse::FlatMap<timestamp_t, SyllableEventList> PlaybackContext::syllables(const track_idx_t track_from, const track_idx_t track_to,
+loia::FlatMap<timestamp_t, SyllableEventList> PlaybackContext::syllables(const track_idx_t track_from, const track_idx_t track_to,
                                                                          loia::Optional<loia::FnRef<void()>> checkpoint) const {
-    muse::FlatMap<timestamp_t, SyllableEventList> result;
+    loia::FlatMap<timestamp_t, SyllableEventList> result;
 
     collect_by_track_range(syllables_by_track_, track_from, track_to, score_, used_tracks_, result, checkpoint,
                            [](SyllableEventList &list, const SyllableEvent &event) { list.push_back(event); });
@@ -257,7 +260,7 @@ DynamicAutomationLayers PlaybackContext::dynamic_level_layers(const track_idx_t 
     }
 
     DynamicAutomationLayers result;
-    muse::FlatMap<const AutomationCurve *, loia::Arc<const DynamicAutomationMap>> converted;
+    loia::FlatMap<const AutomationCurve *, loia::Arc<const DynamicAutomationMap>> converted;
 
     for (track_idx_t track_idx = track_from; track_idx < track_to; ++track_idx) {
         if (checkpoint) (*checkpoint)();
@@ -416,8 +419,8 @@ void PlaybackContext::update_sound_preset_and_text_articulation_map(const Part *
         }
 
         if (flag->apply_to_all_staves()) {
-            return std::none_of(flags_on_segment.begin(), flags_on_segment.end(),
-                                [staff_idx](const auto &entry) { return entry.first == staff_idx; });
+            return loia::none_of(flags_on_segment.begin(), flags_on_segment.end(),
+                                 [staff_idx](const auto &entry) { return entry.first == staff_idx; });
         }
 
         return false;
@@ -443,7 +446,7 @@ void PlaybackContext::update_sound_preset_and_text_articulation_map(const Part *
                 SoundPresetChangeEvent event;
                 event.code = sound_preset;
                 event.layer_idx = static_cast<layer_idx_t>(track_idx);
-                presets.emplace_back(std::move(event));
+                presets.emplace_back(loia::move(event));
             }
 
             if (!presets.empty()) {
@@ -458,7 +461,7 @@ void PlaybackContext::update_sound_preset_and_text_articulation_map(const Part *
                 TextArticulationEvent event;
                 event.text = flag->playing_technique();
                 event.layer_idx = static_cast<layer_idx_t>(track_idx);
-                text_articulations_by_track_[track_idx][segment_position_tick] = std::move(event);
+                text_articulations_by_track_[track_idx][segment_position_tick] = loia::move(event);
             }
         }
 
@@ -529,9 +532,9 @@ void PlaybackContext::handle_segment_annotations(const Segment *segment, const i
         if (annotation->is_staff_text()) {
             if (const SoundFlag *flag = to_staff_text(annotation)->sound_flag()) {
                 if (sound_flag_playable(flag)) {
-                    const auto part_index = std::find(parts.begin(), parts.end(), annotation_part) - parts.begin();
+                    const auto part_index = loia::find(parts.begin(), parts.end(), annotation_part) - parts.begin();
                     auto &flags = sound_flags_by_part[part_index];
-                    if (std::none_of(flags.begin(), flags.end(), [flag](const auto &entry) { return entry.first == flag->staff_idx(); })) {
+                    if (loia::none_of(flags.begin(), flags.end(), [flag](const auto &entry) { return entry.first == flag->staff_idx(); })) {
                         muse::emplace_checked(flags, flag->staff_idx(), flag);
                     }
                 }
@@ -564,7 +567,7 @@ void PlaybackContext::handle_segment_elements(const RepeatSegment *repeat, const
         }
 
         if (item->is_chord_rest()) {
-            std::ignore = muse::checked_grow<track_idx_t>(used_tracks_.size(), 1);
+            loia::ignore = muse::checked_grow<track_idx_t>(used_tracks_.size(), 1);
             used_tracks_.insert(track);
 
             const ChordRest *chord_rest = to_chord_rest(item);
@@ -580,7 +583,7 @@ void PlaybackContext::handle_segment_elements(const RepeatSegment *repeat, const
                 lyrics = chord_rest->lyrics(0);
                 if (chord_rest->lyrics().size() > 1) {
                     auto &positions = multi_verse_lyrics_position_map_[track];
-                    std::ignore = muse::checked_grow<int>(positions.size(), 1);
+                    loia::ignore = muse::checked_grow<int>(positions.size(), 1);
                     positions.insert(chord_rest->tick().ticks());
                 }
             } else if (has_only_one_lyrics_verse(repeat, track)) {
@@ -616,7 +619,7 @@ static void copy_items_in_range(ItemsMap &source, const int range_start_tick, co
 }
 
 template <typename ItemsMap>
-static void copy_items_in_range(muse::FlatMap<track_idx_t, ItemsMap> &source, const track_idx_t track_from, const track_idx_t track_to,
+static void copy_items_in_range(loia::FlatMap<track_idx_t, ItemsMap> &source, const track_idx_t track_from, const track_idx_t track_to,
                                 const int range_start_tick, const int range_end_tick, const int new_items_offset_tick) {
     for (auto it = source.lower_bound(track_from); it != source.end() && it->first < track_to; ++it) {
         copy_items_in_range(it->second, range_start_tick, range_end_tick, new_items_offset_tick);

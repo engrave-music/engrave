@@ -1,8 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #pragma once
 
-#include <cstdint>
-
 #include <loia/array.h>
 #include <loia/box.h>
 #include <loia/optional.h>
@@ -85,7 +83,7 @@ struct DomPoolStore {
     T *alloc(Args &&...args);
 
     template <typename T>
-    void destroy(T *ptr, uint32_t slot_index) noexcept;
+    void destroy(T *ptr, loia::u32 slot_index) noexcept;
 
     template <typename T>
     T *get(DomHandle<T> h) const noexcept {
@@ -106,7 +104,7 @@ struct DomPoolStore {
 
     EngravingObject *get_object(DomId id) const noexcept;
     EngravingObject *get_object_unchecked(DomId id) const noexcept;
-    uint64_t total_live() const noexcept;
+    loia::u64 total_live() const noexcept;
     void release_all_empty_chunks() noexcept;
 
     DomPoolSnapshot capture_snapshot() const;

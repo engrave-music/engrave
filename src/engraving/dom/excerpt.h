@@ -72,7 +72,7 @@ struct Excerpt {
     bool has_file_name() const;
     const loia::String &file_name() const;
     void set_file_name(const loia::String &file_name);
-    void update_file_name(size_t index = muse::nidx);
+    void update_file_name(loia::usize index = muse::nidx);
 
     loia::Vec<Part *> parts() const;
 
@@ -86,7 +86,7 @@ struct Excerpt {
 
     void remove_part(const ID &id);
 
-    size_t nstaves() const;
+    loia::usize nstaves() const;
     bool is_empty() const;
 
     TracksMap compute_tracks_mapping() const;

@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #include <cstddef>
-#include <iterator>
-#include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
 #include <loia/optional.h>
 #include <loia/span.h>
+#include <loia/utility.h>
 
 #include "audio/engine/internal/synthesizers/fluidsynth/soundmapping.h"
 #include "global/containers.h"
@@ -18,11 +17,12 @@ using namespace muse::mpe;
 using namespace muse::audio::synth;
 
 TEST(MpeFlatMapTest, SoundMappingProgramTablesAndLookups) {
-    // Duplicate keys in initializer lists keep the first entry, matching single-key insertion.
-    const ProgramMapping flat_dup = {
+    // Duplicate keys in initializer arrays keep the first entry, matching single-key insertion.
+    const ProgramMapping::value_type flat_dup_entries[] = {
         {{SoundId::LUTE, {SoundSubCategory::PLUCKED}}, {midi::Program(8, 25)}},
         {{SoundId::LUTE, {SoundSubCategory::PLUCKED}}, {midi::Program(99, 99)}},
     };
+    const ProgramMapping flat_dup = ProgramMapping::from_span(flat_dup_entries);
     ASSERT_EQ(flat_dup.size(), 1u);
     EXPECT_EQ(flat_dup.at({SoundId::LUTE, {SoundSubCategory::PLUCKED}}), (midi::Programs{midi::Program(8, 25)}));
 
@@ -64,7 +64,7 @@ TEST(MpeFlatMapTest, ChannelMapSameProgramAndExhaustionReusePreserveOrder) {
     // 1. 3-channel budget: init, same-layer same-program sharing (before & after), existing hit,
     // new-layer allocation to budget limit, exhaustion fallback storing actual_program, and cross-layer reuse.
     ChannelMap traced;
-    std::vector<std::pair<midi::channel_t, midi::Program>> callbacks;
+    std::vector<loia::Pair<midi::channel_t, midi::Program>> callbacks;
     traced.on_channel_added = [&](const midi::channel_t ch, const midi::Program &prog) { callbacks.emplace_back(ch, prog); };
     traced.init(violin_sec, loia::nullopt, 3);
     EXPECT_EQ(traced.channel_count(), 1u);
@@ -89,12 +89,12 @@ TEST(MpeFlatMapTest, ChannelMapSameProgramAndExhaustionReusePreserveOrder) {
         {1, 0, ArticulationType::TREMOLO8TH, 2, 3},     // layer 9 stored actual Program(20, 48), so layer 4 falls back to ch 2
         {0, 0, ArticulationType::STANDARD, 0, 3},       // cached standard hit
     };
-    for (std::size_t i = 0; i < std::size(steps); ++i) {
+    for (std::size_t i = 0; i < sizeof(steps) / sizeof(steps[0]); ++i) {
         EXPECT_EQ(resolve(traced, steps[i].staff, steps[i].voice, steps[i].art), steps[i].expected_ch) << "step " << i;
         EXPECT_EQ(traced.channel_count(), steps[i].expected_count) << "step " << i;
     }
 
-    const std::vector<std::pair<midi::channel_t, midi::Program>> expected_callbacks = {
+    const std::vector<loia::Pair<midi::channel_t, midi::Program>> expected_callbacks = {
         {0, midi::Program(20, 48)},
         {1, midi::Program(20, 45)},
         {2, midi::Program(20, 48)},
@@ -141,7 +141,9 @@ TEST(MpeFlatMapTest, ProfileReplacementKeepsExistingAppliedPattern) {
     const auto make_pattern = [](duration_percentage_t factor) {
         ArticulationPatternSegment segment;
         segment.arrangement_pattern.duration_factor_value = factor;
-        return ArticulationPattern{{0, std::move(segment)}};
+        ArticulationPattern pattern;
+        pattern.emplace(0, loia::move(segment));
+        return pattern;
     };
     profile.set_pattern(ArticulationType::STANDARD, make_pattern(7500));
     ArticulationsProfile equal_profile;

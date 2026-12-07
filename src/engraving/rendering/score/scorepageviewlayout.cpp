@@ -21,6 +21,7 @@
  */
 #include "scorepageviewlayout.h"
 
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "containers.h"
@@ -135,9 +136,9 @@ void ScorePageViewLayout::prepare_score(Score *score, const LayoutContext &ctx) 
         score->systems().erase(score->systems().begin() + system_index, score->systems().end());
     } else {
         auto &store = *score->layout_data_store();
-        auto suspended = std::move(store.score_output().suspended_shared_parts);
+        auto suspended = loia::move(store.score_output().suspended_shared_parts);
         store.discard_score_output();
-        store.score_output().suspended_shared_parts = std::move(suspended);
+        store.score_output().suspended_shared_parts = loia::move(suspended);
     }
 }
 

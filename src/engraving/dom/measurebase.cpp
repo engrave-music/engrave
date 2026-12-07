@@ -22,8 +22,7 @@
 
 #include "measurebase.h"
 
-#include <algorithm>
-
+#include <loia/algo.h>
 #include <loia/utility.h>
 
 #include "../editing/editpagelocks.h"
@@ -886,7 +885,7 @@ Measure *MeasureBaseList::measure_by_tick(int tick) const {
         return nullptr;
     }
 
-    auto it = std::upper_bound(ticks_.begin(), ticks_.end(), tick);
+    auto it = loia::upper_bound(ticks_.begin(), ticks_.end(), tick);
     const size_t pos = static_cast<size_t>(it - ticks_.begin());
     if (pos == 0) {
         MeasureBase *first_mb = resolve_dom_handle(owner_, items_[0]);
@@ -915,7 +914,7 @@ MeasureBase *MeasureBaseList::first_measure_base_at_tick(int tick) const {
         return nullptr;
     }
 
-    auto it = std::upper_bound(ticks_.begin(), ticks_.end(), tick);
+    auto it = loia::upper_bound(ticks_.begin(), ticks_.end(), tick);
     const size_t pos = static_cast<size_t>(it - ticks_.begin());
     return resolve_dom_handle(owner_, items_[pos > 0 ? pos - 1 : 0]);
 }

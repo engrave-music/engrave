@@ -21,6 +21,7 @@
  */
 #include "arpeggiolayout.h"
 
+#include <loia/algo.h>
 #include <loia/utility.h>
 
 #include "chordlayout.h"
@@ -199,7 +200,7 @@ void ArpeggioLayout::clear_accidentals(Arpeggio *item, LayoutContext &ctx) {
 
         if (!muse::real_is_null(diff)) {
             double inset = inset_distance(item, ctx, item->mag(), chord);
-            largest_overlap = std::min(largest_overlap, diff + inset);
+            largest_overlap = loia::min(largest_overlap, diff + inset);
         }
     }
     if (!muse::real_is_null(largest_overlap)) {

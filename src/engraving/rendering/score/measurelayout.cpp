@@ -21,9 +21,10 @@
  */
 #include "measurelayout.h"
 
-#include <cfloat>
-
+#include <loia/algo.h>
+#include <loia/array.h>
 #include <loia/btree.h>
+#include <loia/limits.h>
 #include <loia/vec.h>
 
 #include "arpeggiolayout.h"
@@ -580,7 +581,7 @@ MeasureLayout::MeasureStartEndPos MeasureLayout::get_measure_start_end_pos(const
     double x1 = 0.0;
     while (s1) {
         if (!s1->has_time_sig_above_staves() && !s1->all_elements_invisible()) {
-            x1 = std::max(x1, s1->x() + s1->min_right());
+            x1 = loia::max(x1, s1->x() + s1->min_right());
             if (s1->is_courtesy_segment()) {
                 break;
             }
@@ -893,7 +894,7 @@ void MeasureLayout::create_end_bar_lines(Measure *m, bool is_last_measure_in_sys
             }
 
             TLayout::layout_bar_line(bar_line, bar_line->mutldata(), ctx);
-            barline_width = std::max(barline_width, bar_line->width());
+            barline_width = loia::max(barline_width, bar_line->width());
         }
         // right align within segment
         for (staff_idx_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
@@ -1381,8 +1382,8 @@ static void calc_paren_top_bottom(Parenthesis *item, double &top, double &bottom
 
     RectF bbox = parent->ldata()->bbox();
 
-    top = std::min(top, bbox.top() + parent->pos().y() + spatium / 4);
-    bottom = std::max(bottom, bbox.bottom() + parent->pos().y() - spatium / 4);
+    top = loia::min(top, bbox.top() + parent->pos().y() + spatium / 4);
+    bottom = loia::max(bottom, bbox.bottom() + parent->pos().y() - spatium / 4);
 }
 
 void MeasureLayout::add_repeat_courtesy_parentheses(Measure *m, const bool continuation, LayoutContext &ctx) {
@@ -1427,8 +1428,8 @@ void MeasureLayout::add_repeat_courtesy_parentheses(Measure *m, const bool conti
     };
 
     auto create_parentheses_for_segments = [&](Segment *left_seg, Segment *right_seg, track_idx_t track) -> void {
-        double top = DBL_MAX;
-        double bottom = -DBL_MAX;
+        double top = loia::max_value<double>();
+        double bottom = loia::lowest_value<double>();
         EngravingItem *left_item = left_seg ? left_seg->effective_element(track) : nullptr;
         EngravingItem *right_item = right_seg ? right_seg->effective_element(track) : nullptr;
         Parenthesis *left_paren = nullptr;
@@ -1462,7 +1463,7 @@ void MeasureLayout::add_repeat_courtesy_parentheses(Measure *m, const bool conti
             left_paren->mutldata()->height.set_value(height);
             left_paren->mutldata()->mid_point_thickness.set_value(height / 60 * left_paren->ldata()->mag()); // 0.1sp for a height of 6sp
 
-            double mag = std::max(left_paren->ldata()->mag(), right_paren->ldata()->mag());
+            double mag = loia::max(left_paren->ldata()->mag(), right_paren->ldata()->mag());
             left_paren->mutldata()->set_mag(mag);
             right_paren->mutldata()->set_mag(mag);
         } else if (left_paren || right_paren) {
@@ -1513,7 +1514,7 @@ void MeasureLayout::add_repeat_courtesy_parentheses(Measure *m, const bool conti
         }
 
         // Remove stale parentheses
-        for (Segment *seg : {clef_seg, ks_seg, ts_seg}) {
+        for (Segment *seg : loia::Array{clef_seg, ks_seg, ts_seg}) {
             if (seg == left_most_seg || !seg || (seg == ts_seg && separate_ts_parens) || !seg->effective_element(track)) {
                 continue;
             }
@@ -1536,7 +1537,7 @@ void MeasureLayout::add_repeat_courtesy_parentheses(Measure *m, const bool conti
         }
 
         // Remove stale parentheses
-        for (Segment *seg : {clef_seg, ks_seg, ts_seg}) {
+        for (Segment *seg : loia::Array{clef_seg, ks_seg, ts_seg}) {
             if (seg == right_most_seg || !seg || (seg == ts_seg && separate_ts_parens) || !seg->effective_element(track)) {
                 continue;
             }
@@ -1563,7 +1564,7 @@ void MeasureLayout::remove_repeat_courtesy_parentheses_measure(Measure *m, const
     Segment *ks_seg = m->find_rendered_segment_r(ks_seg_type, sig_tick);
     Segment *ts_seg = m->find_rendered_segment_r(ts_seg_type, sig_tick);
 
-    for (Segment *seg : {clef_seg, ks_seg, ts_seg}) {
+    for (Segment *seg : loia::Array{clef_seg, ks_seg, ts_seg}) {
         if (!seg) {
             continue;
         }
@@ -1897,7 +1898,7 @@ void MeasureLayout::add_system_header(Measure *m, bool is_first_system, LayoutCo
             const Fraction clef_tick = staff->current_clef_tick(m->tick());
             const Fraction key_sig_tick = staff->current_key_tick(m->tick());
             // Get first measure whether MMR or not
-            Measure *search_measure = ctx.mut_dom().tick2measure(std::min(clef_tick, key_sig_tick));
+            Measure *search_measure = ctx.mut_dom().tick2measure(loia::min(clef_tick, key_sig_tick));
             search_measure = search_measure->has_mm_rest() && ctx.conf().style_b(Sid::CREATE_MULTI_MEASURE_RESTS) ?
                                  search_measure->mm_rest() :
                                  search_measure;

@@ -21,8 +21,7 @@
  */
 #include "importmidi_tuplet_detect.h"
 
-#include <algorithm>
-
+#include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/vec.h>
@@ -349,7 +348,7 @@ loia::Vec<TupletInfo> detect_tuplets(MidiEventId start_bar_chord_id, MidiEventId
             const auto end_div_time = start_bar_tick + div_len * (i + 1);
             // check which chords can be inside tuplet period
             // [startDivTime - tol, endDivTime]
-            const auto start_div_time_with_tol = std::max(start_bar_tick, start_div_time - tol);
+            const auto start_div_time_with_tol = loia::max(start_bar_tick, start_div_time - tol);
             const MidiEventId start_div_chord_id =
                 MChord::find_first_chord_in_range(chords, start_div_time_with_tol, end_div_time, start_bar_chord_id, end_bar_chord_id);
             if (start_div_chord_id == end_bar_chord_id) {

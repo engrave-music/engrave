@@ -21,6 +21,8 @@
  */
 #pragma once
 
+#include <loia/types.h>
+
 #include "dom/articulation.h"
 #include "dom/engravingitem.h"
 #include "dom/spanner.h"
@@ -41,13 +43,13 @@ struct Autoplace {
 
     static void autoplace_spanner_segment(const Spanner *spanner, const System *system, ElementType seg_type, const Shape &shape,
                                           Spatium min_distance, bool autoplace, PointF &pos, staff_idx_t staff_idx = muse::nidx,
-                                          uint32_t seg_idx = SnapNode::no_segment);
+                                          loia::u32 seg_idx = SnapNode::no_segment);
 
     static double distance_to_move_item(const EngravingItem *item, const SkylineLine &staff_skyline, const Shape &shape, bool above,
                                         double min_skyline_horizontal_clearance, double min_distance);
     static double distance_to_move_item(const EngravingItem *item, ElementType item_type, const SkylineLine &staff_skyline,
                                         const Shape &shape, bool above, double min_skyline_horizontal_clearance, double min_distance,
-                                        uint32_t seg_idx = SnapNode::no_segment);
+                                        loia::u32 seg_idx = SnapNode::no_segment);
 
     static void do_autoplace_element(const EngravingItem *item, EngravingItem::LayoutData *ldata, const System *system, bool above,
                                      bool add, double min_skyline_horizontal_clearance, double spatium);
@@ -55,6 +57,6 @@ struct Autoplace {
     static bool items_should_ignore_each_other(const EngravingItem *item_to_autoplace, const EngravingItem *item_in_skyline);
     static bool items_should_ignore_each_other(const EngravingItem *item_to_autoplace, ElementType type1,
                                                const EngravingItem *item_in_skyline, ElementType type2,
-                                               uint32_t seg_idx1 = SnapNode::no_segment);
+                                               loia::u32 seg_idx1 = SnapNode::no_segment);
 };
 } // namespace mu::engraving::rendering::score

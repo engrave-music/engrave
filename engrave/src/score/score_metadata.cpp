@@ -31,11 +31,11 @@
 
 #include "score_metadata.h"
 
-#include <cfloat>
 #include <stdexcept>
 
 #include <loia/algo.h>
 #include <loia/array.h>
+#include <loia/flat_set.h>
 #include <loia/fmt.h>
 #include <loia/limits.h>
 #include <loia/math.h>
@@ -58,7 +58,6 @@
 #include "engraving/dom/textbase.h"
 #include "engraving/dom/timesig.h"
 #include "engraving/style/style.h"
-#include "global/flatmap.h"
 #include "global/realfn.h"
 #include "global/types/text_ops.h"
 
@@ -85,7 +84,7 @@ loia::String recognize_title(const Score *score) {
     }
 
     const Text *title_text = nullptr;
-    double max_font_size = DBL_MIN;
+    double max_font_size = loia::min_positive<double>();
 
     for (const EngravingItem *item : mb->el()) {
         if (!item || !item->is_text()) {
@@ -317,7 +316,7 @@ Json track_json(const InstrumentTrackId &id, const MetadataTrack &track) {
 
 Json tracks_json_array(const Score *score, loia::Span<const MetadataTrack> tracks) {
     loia::JsonArray json_tracks_array;
-    muse::FlatMap<InstrumentTrackId, Json> sorted_json_tracks;
+    loia::FlatMap<InstrumentTrackId, Json> sorted_json_tracks;
 
     for (const MetadataTrack &track : tracks) {
         loia::u64 part_id_value = 0;

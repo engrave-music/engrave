@@ -21,13 +21,11 @@
  */
 #include "importmidi_voice.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstdlib>
-
+#include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/limits.h>
+#include <loia/math.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -189,8 +187,8 @@ int find_duration_count(const loia::Vec<MidiNote> &notes, int voice, int split_p
         high_group.push_back(i);
     }
 
-    std::sort(low_group.begin(), low_group.end(), [&](int i1, int i2) { return notes[i1].off_time < notes[i2].off_time; });
-    std::sort(high_group.begin(), high_group.end(), [&](int i1, int i2) { return notes[i1].off_time < notes[i2].off_time; });
+    loia::sort(low_group.begin(), low_group.end(), [&](int i1, int i2) noexcept { return notes[i1].off_time < notes[i2].off_time; });
+    loia::sort(high_group.begin(), high_group.end(), [&](int i1, int i2) noexcept { return notes[i1].off_time < notes[i2].off_time; });
 
     return find_duration_count_in_group(chord_on_time, notes, voice, low_group, sigmap, tuplets) +
            find_duration_count_in_group(chord_on_time, notes, voice, high_group, sigmap, tuplets);
@@ -385,7 +383,7 @@ int find_prev_pitch_dist(MidiEventId chord_id, int average_pitch, const MidiTime
     while (it != chords.first()) {
         it = chords.prev(it);
         if (chords.event(it).voice == voice) {
-            return std::abs(MChord::chord_average_pitch(chords.event(it).notes) - average_pitch);
+            return loia::abs(MChord::chord_average_pitch(chords.event(it).notes) - average_pitch);
         }
     }
     return ::mu::iex::midi::MidiVoice::max_pitch_dist;
@@ -394,7 +392,7 @@ int find_prev_pitch_dist(MidiEventId chord_id, int average_pitch, const MidiTime
 int find_next_pitch_dist(MidiEventId chord_id, int average_pitch, const MidiTimeline<MidiChord> &chords, int voice) {
     for (const auto entry : chords.entries(chords.next(chord_id))) {
         if (entry.event.voice == voice) {
-            return std::abs(MChord::chord_average_pitch(entry.event.notes) - average_pitch);
+            return loia::abs(MChord::chord_average_pitch(entry.event.notes) - average_pitch);
         }
     }
     return ::mu::iex::midi::MidiVoice::max_pitch_dist;
@@ -421,7 +419,7 @@ int find_average_low_pitch(const loia::Vec<MidiNote> &notes, int split_point) {
     for (int j = 0; j != split_point; ++j) {
         average_low_pitch += notes[j].pitch;
     }
-    average_low_pitch = static_cast<int>(std::lround(average_low_pitch * 1.0 / split_point));
+    average_low_pitch = static_cast<int>(loia::lround(average_low_pitch * 1.0 / split_point));
 
     return average_low_pitch;
 }
@@ -431,7 +429,7 @@ int find_average_high_pitch(const loia::Vec<MidiNote> &notes, int split_point) {
     for (int j = split_point; j != notes.size(); ++j) {
         average_high_pitch += notes[j].pitch;
     }
-    average_high_pitch = static_cast<int>(std::lround(average_high_pitch * 1.0 / (notes.size() - split_point)));
+    average_high_pitch = static_cast<int>(loia::lround(average_high_pitch * 1.0 / (notes.size() - split_point)));
 
     return average_high_pitch;
 }
@@ -480,7 +478,7 @@ void insert_new_tuplet(MidiEventId &tuplet_id, const ReducedFraction &tuplet_on_
 #ifndef NDEBUG
     assert(!does_tuplet_already_exist(new_tuplet.on_time, new_voice, tuplets));
 #endif
-    tuplet_id = tuplets.insert(tuplet_on_time, std::move(new_tuplet));
+    tuplet_id = tuplets.insert(tuplet_on_time, loia::move(new_tuplet));
     inserted_tuplets.emplace(tuplet_on_time, tuplet_id);
     // maybe impossible due to intersection check but check anyway:
     // if there is a non-tuplet chord with on time = tuplet on time
@@ -696,7 +694,7 @@ bool split_chord_to_voice(MidiEventId &chord_id, const loia::HashSet<int> &notes
             assert(!notes.empty());
             assert(!new_chord.notes.empty());
 
-            chord_id = chords.insert(on_time, std::move(new_chord));
+            chord_id = chords.insert(on_time, loia::move(new_chord));
         } else {
             notes = remembered_notes; // rollback
             split_done = false;
@@ -803,7 +801,7 @@ int average_pitch_of_chords(const loia::Vec<MidiEventId> &chord_ids, const MidiT
         }
     }
 
-    return static_cast<int>(std::lround(sum_pitch * 1.0 / note_counter));
+    return static_cast<int>(loia::lround(sum_pitch * 1.0 / note_counter));
 }
 
 void sort_voices_by_pitch(const loia::BTreeMap<int, loia::Vec<MidiEventId>> &voice_chords, MidiTimeline<MidiChord> &chords,
@@ -823,7 +821,7 @@ void sort_voices_by_pitch(const loia::BTreeMap<int, loia::Vec<MidiEventId>> &voi
         }
     } comparator;
 
-    std::sort(pitch_voices.begin(), pitch_voices.end(), comparator);
+    loia::sort(pitch_voices.begin(), pitch_voices.end(), comparator);
 
     for (int new_voice = 0; new_voice != (int) pitch_voices.size(); ++new_voice) {
         const int old_voice = pitch_voices[new_voice].second;

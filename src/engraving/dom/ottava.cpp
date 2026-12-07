@@ -22,6 +22,7 @@
 
 #include "ottava.h"
 
+#include <loia/algo.h>
 #include <loia/array.h>
 
 #include "chordrest.h"
@@ -241,7 +242,7 @@ PointF Ottava::line_pos_impl(Grip grip, System **system) const {
     double x = staff_shape.right() + seg->x() + seg->measure()->x() + spatium();
     Segment *following_c_rseg = score()->tick2segment(end_cr->end_tick(), true, SegmentType::CHORD_REST);
     if (following_c_rseg && following_c_rseg->system() == seg->system()) {
-        x = std::min(x, following_c_rseg->x() + following_c_rseg->measure()->x());
+        x = loia::min(x, following_c_rseg->x() + following_c_rseg->measure()->x());
     }
 
     x -= 0.5 * absolute_from_spatium(line_width());

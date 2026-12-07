@@ -21,6 +21,9 @@
  */
 #include "lyricslayout.h"
 
+#include <loia/algo.h>
+#include <loia/math.h>
+
 #include "dom/chordrest.h"
 #include "dom/factory.h"
 #include "dom/lyrics.h"
@@ -307,15 +310,15 @@ void LyricsLayout::layout_dashes(LyricsLine *lyrics_line, LyricsLineSegmentData 
     bool force_dash = style.style_b(Sid::LYRICS_DASH_FORCE) ||
                       (style.style_b(Sid::LYRICS_SHOW_DASH_IF_SYLLABLE_ON_FIRST_NOTE) && is_dash_on_first_syllable);
     double max_dash_distance = style.style_absolute(Sid::LYRICS_DASH_MAX_DISTANCE);
-    int dash_count = first_and_last_gap_are_half && cur_length > max_dash_distance ? std::ceil(cur_length / max_dash_distance) :
-                                                                                     std::floor(cur_length / max_dash_distance);
+    int dash_count = first_and_last_gap_are_half && cur_length > max_dash_distance ? loia::ceil(cur_length / max_dash_distance) :
+                                                                                     loia::floor(cur_length / max_dash_distance);
 
     if (cur_length > dash_min_length || force_dash) {
-        dash_count = std::max(dash_count, 1);
+        dash_count = loia::max(dash_count, 1);
     }
 
     if (style.style_b(Sid::LYRICS_LIMIT_DASH_COUNT)) {
-        dash_count = std::min(dash_count, style.style_i(Sid::LYRICS_MAX_DASH_COUNT));
+        dash_count = loia::min(dash_count, style.style_i(Sid::LYRICS_MAX_DASH_COUNT));
     }
 
     if (cur_length < dash_min_length && dash_count > 0) {
@@ -331,7 +334,7 @@ void LyricsLayout::layout_dashes(LyricsLine *lyrics_line, LyricsLineSegmentData 
         cur_length = end_x - start_x;
     }
 
-    double dash_width = std::min(cur_length, style.style_absolute(Sid::LYRICS_DASH_MAX_LENGTH));
+    double dash_width = loia::min(cur_length, style.style_absolute(Sid::LYRICS_DASH_MAX_LENGTH));
 
     LyricsDashSystemStart lyrics_dash_system_start = style.style_v(Sid::LYRICS_DASH_POS_AT_START_OF_SYSTEM).value<LyricsDashSystemStart>();
     bool dashes_left_aligned = lyrics_dash_system_start != LyricsDashSystemStart::STANDARD && !seg.is_single_begin_type();

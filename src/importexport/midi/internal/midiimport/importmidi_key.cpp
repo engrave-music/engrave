@@ -21,9 +21,8 @@
  */
 #include "importmidi_key.h"
 
-#include <algorithm>
-#include <cstdlib>
-
+#include <loia/algo.h>
+#include <loia/math.h>
 #include <loia/vec.h>
 
 #include "engraving/dom/dummyparent.h"
@@ -53,7 +52,7 @@ struct KeyData {
 
     Key key() const { return key_; }
 
-    bool operator<(const KeyData &second) const {
+    bool operator<(const KeyData &second) const noexcept {
         // choose key with max sum count of transitions
         if (count_ > second.count_) {
             return true;
@@ -61,7 +60,7 @@ struct KeyData {
             return false;
         }
         // if equal - prefer key with less accitential count
-        return std::abs((int) key_) < std::abs((int) second.key_);
+        return loia::abs((int) key_) < loia::abs((int) second.key_);
     }
 
 private:
@@ -108,8 +107,8 @@ Key find_key(const loia::Vec<MTrack> &tracks) {
             if (prev_chord) {
                 for (const auto &note1 : prev_chord->notes) {
                     for (const auto &note2 : entry.event.notes) {
-                        if (std::abs(note1.pitch - note2.pitch) == 1) {
-                            ++counts[std::min(note1.pitch, note2.pitch) % octave];
+                        if (loia::abs(note1.pitch - note2.pitch) == 1) {
+                            ++counts[loia::min(note1.pitch, note2.pitch) % octave];
                         }
                     }
                 }
@@ -125,7 +124,7 @@ Key find_key(const loia::Vec<MTrack> &tracks) {
         KeyData{Key::D, counts[6] + counts[1]}, KeyData{Key::A, counts[1] + counts[8]}, KeyData{Key::E, counts[8] + counts[3]},
         KeyData{Key::B, counts[3] + counts[10]}, KeyData{Key::F_S, counts[10] + counts[5]}, KeyData{Key::C_S, counts[5] + counts[0]});
 
-    std::sort(keys.begin(), keys.end());
+    loia::sort(keys.begin(), keys.end());
 
     return keys[0].key();
 }

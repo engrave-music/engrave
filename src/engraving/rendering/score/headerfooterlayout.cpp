@@ -22,8 +22,10 @@
 
 #include "headerfooterlayout.h"
 
+#include <loia/algo.h>
 #include <loia/fs.h>
 #include <loia/path.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "dom/factory.h"
@@ -378,7 +380,7 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
     }
 
     TextBlock new_block;
-    new_block.fragments() = std::move(new_fragments);
+    new_block.fragments() = loia::move(new_fragments);
     return new_block;
 }
 
@@ -405,7 +407,7 @@ void HeaderFooterLayout::append_formatted_string(TextFragments &fragments, const
     }
     TextFragment new_fragment(string);
     new_fragment.format = new_format;
-    fragments.emplace_back(std::move(new_fragment));
+    fragments.emplace_back(loia::move(new_fragment));
     fragments.emplace_back(TextFragment());   // Start next fragment
     fragments.back().format = default_format; // reset to default for next fragment
 }
@@ -427,7 +429,7 @@ double HeaderFooterLayout::header_extension(const LayoutContext &ctx, const Page
             }
         }
         const double offset = ctx.conf().style_v(Sid::HEADER_OFFSET).value<PointF>().y() * ::mu::engraving::dpmm;
-        return std::max(0.0, max_height - offset);
+        return loia::max(0.0, max_height - offset);
     }
 
     return 0.0;
@@ -450,7 +452,7 @@ double HeaderFooterLayout::footer_extension(const LayoutContext &ctx, const Page
             }
         }
         const double offset = ctx.conf().style_v(Sid::FOOTER_OFFSET).value<PointF>().y() * ::mu::engraving::dpmm;
-        return std::max(0.0, max_height - offset);
+        return loia::max(0.0, max_height - offset);
     }
     return 0.0;
 }

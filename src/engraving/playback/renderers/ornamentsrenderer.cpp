@@ -22,6 +22,10 @@
 
 #include "ornamentsrenderer.h"
 
+#include <loia/algo.h>
+#include <loia/math.h>
+#include <loia/utility.h>
+
 #include "dom/ornament.h"
 #include "dom/utils.h"
 #include "noteemitter.h"
@@ -289,7 +293,7 @@ void OrnamentsRenderer::do_render(const EngravingItem *item, const ArticulationT
         NoteArticulationsParser::build_note_articulation_map(note, note_ctx.chord_ctx, note_ctx.articulations);
 
         convert(preferred_type, nominal_pattern.build_actual_pattern(note, intervals_info, ornament_ctx.beats_per_second.val),
-                std::move(note_ctx), emitter);
+                loia::move(note_ctx), emitter);
     }
 }
 
@@ -350,7 +354,7 @@ int OrnamentsRenderer::alterations_number_by_tempo(const double beats_per_second
                                                    const DisclosurePattern &pattern) {
     float sub_notes_count = principal_note_duration_ticks / pattern.sub_note_duration_ticks(beats_per_seconds);
 
-    return static_cast<int>(std::max(sub_notes_count / 2, 0.f));
+    return static_cast<int>(loia::max(sub_notes_count / 2, 0.f));
 }
 
 void OrnamentsRenderer::create_events(const ArticulationType type, NominalNoteCtx &note_ctx, const int alterations_count,
@@ -419,13 +423,13 @@ void DisclosurePattern::update_pitch_offsets(const Note *note, const IntervalsIn
 
         if (pitch_offset < 0) {
             if (intervals_info.interval_below_is_auto) {
-                semitones = std::abs(chromatic_pitch_steps(note, note, -intervals_info.interval_below.diatonic));
+                semitones = loia::abs(chromatic_pitch_steps(note, note, -intervals_info.interval_below.diatonic));
             } else {
                 semitones = intervals_info.interval_below.chromatic;
             }
         } else if (pitch_offset > 0) {
             if (intervals_info.interval_above_is_auto) {
-                semitones = std::abs(chromatic_pitch_steps(note, note, intervals_info.interval_above.diatonic));
+                semitones = loia::abs(chromatic_pitch_steps(note, note, intervals_info.interval_above.diatonic));
             } else {
                 semitones = intervals_info.interval_above.chromatic;
             }

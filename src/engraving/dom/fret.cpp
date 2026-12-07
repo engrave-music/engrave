@@ -22,11 +22,11 @@
 
 #include "fret.h"
 
-#include <algorithm>
-
+#include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "../editing/addremoveelement.h"
@@ -134,7 +134,7 @@ static HarmonyMapKey create_harmony_map_key(const loia::String &harmony, const N
     return HarmonyMapKey(keys, root_tpc, bass_tpc);
 }
 
-static bool is_simpler_harmony_name(const loia::String &a, const loia::String &b) {
+static bool is_simpler_harmony_name(const loia::String &a, const loia::String &b) noexcept {
     if (a.size() != b.size()) {
         return a.size() < b.size();
     }
@@ -296,7 +296,7 @@ void FretDiagram::set_strings(int n) {
                 continue;
             }
 
-            barres_[fret].start_string = std::max(0, barres_[fret].start_string + difference);
+            barres_[fret].start_string = loia::max(0, barres_[fret].start_string + difference);
             barres_[fret].end_string = barres_[fret].end_string == -1 ? -1 : barres_[fret].end_string + difference;
         }
     }
@@ -817,7 +817,7 @@ void FretDiagram::set_track_impl(track_idx_t val) {
     }
 }
 
-void FretDiagram::set_fingering(loia::Vec<int> v) { fingering_ = std::move(v); }
+void FretDiagram::set_fingering(loia::Vec<int> v) { fingering_ = loia::move(v); }
 
 FretDiagram *FretDiagram::make_from_harmony_or_fret_diagram(const EngravingItem *harmony_or_fret_diagram) {
     IF_ASSERT_FAILED(!harmony_or_fret_diagram || !harmony_or_fret_diagram->is_harmony() || !harmony_or_fret_diagram->is_fret_diagram()) {
@@ -934,7 +934,7 @@ void FretDiagram::read_harmony_to_diagram_file(loia::StrView file_path) const {
 
     // Keep pattern-to-harmony lookup independent of dense hash iteration order.
     for (auto &[pattern, harmonies] : s_diagram_pattern_to_harmonies_map) {
-        std::sort(harmonies.begin(), harmonies.end(), is_simpler_harmony_name);
+        loia::sort(harmonies.begin(), harmonies.end(), is_simpler_harmony_name);
     }
 }
 

@@ -22,7 +22,7 @@
 #ifndef IMPORTMIDI_FRACTION_H
 #define IMPORTMIDI_FRACTION_H
 
-#include <cstdlib>
+#include <loia/math.h>
 
 #include "engraving/types/fraction.h"
 
@@ -41,7 +41,7 @@ struct ReducedFraction {
     static ReducedFraction from_ticks(int ticks);
     ReducedFraction reduced() const;
 
-    ReducedFraction abs_value() const { return ReducedFraction(std::abs(numerator_), std::abs(denominator_)); }
+    ReducedFraction abs_value() const { return ReducedFraction(loia::abs(numerator_), loia::abs(denominator_)); }
 
     double to_double() const { return numerator_ * 1.0 / denominator_; }
 

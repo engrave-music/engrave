@@ -3,6 +3,7 @@
 #include <exception>
 
 #include <loia/algo.h>
+#include <loia/array.h>
 #include <loia/expected.h>
 #include <loia/fmt.h>
 #include <loia/limits.h>
@@ -137,7 +138,7 @@ void warn_mismatched_ties(MasterScore &master, const loia::Vec<mu::engraving::So
         const EngravingObject *object = master.eid_register()->live_item(handle);
         if (!object || !object->is_note()) continue;
         const Note *note = mu::engraving::to_note(object);
-        for (const Tie *tie : {note->tie_back(), note->tie_for()}) {
+        for (const Tie *tie : loia::Array{note->tie_back(), note->tie_for()}) {
             if (!tie || !tie->start_note() || !tie->end_note() || tie->start_note()->ppitch() == tie->end_note()->ppitch()) continue;
             const bool duplicate = loia::any_of(reported.begin(), reported.end(), [&](const Tie *prev) {
                 return prev == tie || (prev->has_links() && prev->link_group_id() == tie->link_group_id());

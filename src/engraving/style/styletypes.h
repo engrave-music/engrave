@@ -44,12 +44,12 @@ public:
         loia::StrView xml_name;
         PropertyValue default_value;
 
-        inline size_t idx() const { return size_t(sid); }
+        inline loia::usize idx() const { return loia::usize(sid); }
 
         inline PType value_type() const { return default_value.type(); }
     };
 
-    static const loia::Array<StyleValue, size_t(Sid::STYLES)> style_values;
+    static const loia::Array<StyleValue, loia::usize(Sid::STYLES)> style_values;
 
     static double default_smufl_point_size();
 };

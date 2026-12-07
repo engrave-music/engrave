@@ -22,10 +22,10 @@
 
 #include "importmidi.h"
 
-#include <algorithm>
 #include <cstdint>
 #include <exception>
 
+#include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/span.h>
 #include <loia/string.h>
@@ -109,7 +109,7 @@ bool do_notes_overlap(const MTrack &track) {
     for (const auto entry1 : chords.entries()) {
         const auto &chord1 = entry1.event;
         for (auto note_it1 = chord1.notes.begin(); note_it1 != chord1.notes.end(); ++note_it1) {
-            for (auto note_it2 = std::next(note_it1); note_it2 != chord1.notes.end(); ++note_it2) {
+            for (auto note_it2 = note_it1 + 1; note_it2 != chord1.notes.end(); ++note_it2) {
                 if (note_it2->pitch == note_it1->pitch) {
                     return true;
                 }
@@ -212,7 +212,7 @@ void find_all_tuplets_for_drums(MTrack &mtrack, TimeSigMap *sigmap, const Reduce
             MidiChord chord = entry.event;
             // correct voice because it can be changed during tuplet detection
             set_chord_voice(chord, int(voice), tuplets[voice]);
-            mtrack.chords.insert(entry.tick, std::move(chord));
+            mtrack.chords.insert(entry.tick, loia::move(chord));
         }
     }
     for (auto entry : mtrack.chords.entries()) {
@@ -371,11 +371,11 @@ loia::Vec<loia::Pair<ReducedFraction, TDuration>> MTrack::to_duration_list(const
     auto tuplets_data = MidiTuplet::find_tuplets_in_bar_for_duration(voice, bar_tick, start_tick, len, tuplets);
 
     struct {
-        bool operator()(const MidiTuplet::TupletData &d1, const MidiTuplet::TupletData &d2) { return d1.len > d2.len; }
+        bool operator()(const MidiTuplet::TupletData &d1, const MidiTuplet::TupletData &d2) const noexcept { return d1.len > d2.len; }
     } comparator;
 
     // sort by tuplet length in desc order
-    std::sort(tuplets_data.begin(), tuplets_data.end(), comparator);
+    loia::sort(tuplets_data.begin(), tuplets_data.end(), comparator);
 
     const ReducedFraction start_tick_in_bar = start_tick - bar_tick;
     const ReducedFraction end_tick_in_bar = start_tick_in_bar + len;
@@ -684,7 +684,7 @@ loia::BTreeMultiMap<int, MTrack> create_m_track_list(TimeSigMap *sigmap, const M
                 MidiChord c;
                 c.notes.push_back(n);
 
-                track.chords.insert(tick, std::move(c));
+                track.chords.insert(tick, loia::move(c));
             } else if (e.type() == ME_PROGRAM) {
                 track.program = to_gm1_program(e.data_b()).value_or(GM1Program::ACOUSTIC_GRAND_PIANO);
             } else if (e.type() == ME_CONTROLLER && e.controller() == CTRL_VOLUME) {
@@ -870,7 +870,8 @@ void create_time_signatures(Score *score) {
         const bool pickup_measure = opers.data()->track_opers.search_pickup_measure.value();
 
         if (pickup_measure && is == sigmap.cbegin()) {
-            auto next = std::next(is);
+            auto next = is;
+            ++next;
             if (next != sigmap.cend()) {
                 Measure *mm = score->tick2measure(Fraction::from_ticks(next->first));
                 if (m && mm && m == bar_from_index(score, 0) && mm == bar_from_index(score, 1) && m->timesig() == mm->timesig() &&
@@ -987,7 +988,8 @@ void set_left_right_hand_split(const loia::BTreeMultiMap<int, MTrack> &tracks) {
         }
 
         // don't split staff if it is already in Grand Staff
-        const auto next_it = std::next(it);
+        auto next_it = it;
+        ++next_it;
         if (next_it != tracks.end()) {
             if (MidiInstr::is_grand_staff(mtrack, next_it->second)) {
                 ++it;

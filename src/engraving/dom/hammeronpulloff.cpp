@@ -22,6 +22,8 @@
 
 #include "hammeronpulloff.h"
 
+#include <loia/algo.h>
+
 #include "chord.h"
 #include "engraving/style/styletypes.h"
 #include "mscore.h"
@@ -136,8 +138,8 @@ void HammerOnPullOff::resolve_start_end_notes(Note **start_note, Note **end_note
     int larger_note_count = start_notes_size > end_notes_size ? start_notes_size : end_notes_size;
 
     for (int i = larger_note_count - 1; i >= 0; --i) {
-        int start_note_idx = std::min(i, start_notes_size - 1);
-        int end_note_idx = std::min(i, end_notes_size - 1);
+        int start_note_idx = loia::min(i, start_notes_size - 1);
+        int end_note_idx = loia::min(i, end_notes_size - 1);
         Note *s_note = start_notes[start_note_idx];
         Note *e_note = end_notes[end_note_idx];
         if (s_note->tie_for() && s_note->tie_for() == e_note->tie_back()) {

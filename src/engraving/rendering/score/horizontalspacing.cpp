@@ -21,9 +21,11 @@
  */
 #include "horizontalspacing.h"
 
-#include <cfloat>
-
+#include <loia/algo.h>
 #include <loia/hash_map.h>
+#include <loia/limits.h>
+#include <loia/math.h>
+#include <loia/utility.h>
 
 #include "chordbracketlayout.h"
 #include "dom/barline.h"
@@ -51,7 +53,8 @@ using namespace mu::engraving::rendering::score;
 double HorizontalSpacing::compute_spacing_for_full_system(System *system, double stretch_reduction, double squeeze_factor,
                                                           bool override_min_measure_width) {
 
-    if (std::ranges::none_of(system->score()->staves(), &Staff::layout_show)) {
+    const auto score_staves = system->score()->staves();
+    if (loia::none_of(score_staves.begin(), score_staves.end(), [](const Staff *staff) noexcept { return staff->layout_show(); })) {
         return 0.0;
     }
 
@@ -91,7 +94,8 @@ double HorizontalSpacing::compute_spacing_for_full_system(System *system, double
 
 double HorizontalSpacing::update_spacing_for_last_added_measure(System *system, bool start_of_continuous_layout_region) {
 
-    if (std::ranges::none_of(system->score()->staves(), &Staff::layout_show)) {
+    const auto score_staves = system->score()->staves();
+    if (loia::none_of(score_staves.begin(), score_staves.end(), [](const Staff *staff) noexcept { return staff->layout_show(); })) {
         return 0.0;
     }
 
@@ -288,8 +292,8 @@ loia::Vec<HorizontalSpacing::SegmentPosition> HorizontalSpacing::space_segments(
                 double x_min_system_header_dist =
                     ctx.system->left_margin() + cur_seg->style().style_absolute(Sid::SYSTEM_HEADER_MIN_START_OF_SYSTEM_DISTANCE);
                 placed_segments.back().x_pos_in_system_coords =
-                    std::max(placed_segments.back().x_pos_in_system_coords, x_min_system_header_dist);
-                ctx.x_cur = std::max(ctx.x_cur, x_min_system_header_dist);
+                    loia::max(placed_segments.back().x_pos_in_system_coords, x_min_system_header_dist);
+                ctx.x_cur = loia::max(ctx.x_cur, x_min_system_header_dist);
             }
 
             double chord_rest_seg_width = chord_rest_segment_natural_width(cur_seg, ctx);
@@ -298,7 +302,7 @@ loia::Vec<HorizontalSpacing::SegmentPosition> HorizontalSpacing::space_segments(
             if (next_seg) {
                 double next_seg_leading_space = next_seg->extra_leading_space().to_absolute(ctx.spatium);
                 if (!muse::real_is_null(next_seg_leading_space)) {
-                    next_seg_leading_space = std::max(next_seg_leading_space, -chord_rest_seg_width);
+                    next_seg_leading_space = loia::max(next_seg_leading_space, -chord_rest_seg_width);
                     cur_seg->add_width_offset(next_seg_leading_space);
                 }
                 if (next_seg->is_chord_rest_type()) {
@@ -334,7 +338,7 @@ bool HorizontalSpacing::ignore_all_segments_for_spacing(const loia::Vec<SegmentP
 
 void HorizontalSpacing::space_against_previous_segments(Segment *segment, loia::Vec<SegmentPosition> &prev_seg_positions,
                                                         HorizontalSpacingContext &ctx) {
-    double x = -DBL_MAX;
+    double x = loia::lowest_value<double>();
     int prev_cr_segments_count = 0;
 
     if (segment->measure()->is_first_in_system()) {
@@ -373,9 +377,9 @@ void HorizontalSpacing::space_against_previous_segments(Segment *segment, loia::
             x = x_prev_seg + prev_seg->min_right();
         } else {
             double min_hor_dist = min_horizontal_distance(prev_seg, segment, ctx.squeeze_factor);
-            min_hor_dist = std::max(min_hor_dist, space_lyrics_against_barlines(prev_seg, segment, ctx));
+            min_hor_dist = loia::max(min_hor_dist, space_lyrics_against_barlines(prev_seg, segment, ctx));
             double x_non_collision = x_prev_seg + min_hor_dist;
-            x = std::max(x, x_non_collision);
+            x = loia::max(x, x_non_collision);
         }
 
         if (x > ctx.x_cur || time_sig_above_barline_case) {
@@ -424,10 +428,10 @@ bool HorizontalSpacing::stop_checking_previous_segments(const SegmentPosition &p
 
     bool cur_has_lyrics_or_harmony = false;
     double cur_x = cur_seg_pos.x_pos_in_system_coords;
-    double cur_min_left = DBL_MAX;
+    double cur_min_left = loia::max_value<double>();
     for (const Shape &shape : cur_seg->shapes()) {
         for (const ShapeElement &shape_el : shape.elements()) {
-            cur_min_left = std::min(cur_min_left, shape_el.left());
+            cur_min_left = loia::min(cur_min_left, shape_el.left());
             if (shape_el.is_type(ElementType::LYRICS) || shape_el.is_type(ElementType::HARMONY)) {
                 cur_has_lyrics_or_harmony = true;
             }
@@ -437,10 +441,10 @@ bool HorizontalSpacing::stop_checking_previous_segments(const SegmentPosition &p
 
     bool prev_has_lyrics_or_harmony = false;
     double prev_x = prev_seg_pos.x_pos_in_system_coords;
-    double prev_min_right = -DBL_MAX;
+    double prev_min_right = loia::lowest_value<double>();
     for (const Shape &shape : prev_seg->shapes()) {
         for (const ShapeElement &shape_el : shape.elements()) {
-            prev_min_right = std::max(prev_min_right, shape_el.right());
+            prev_min_right = loia::max(prev_min_right, shape_el.right());
             if (shape_el.is_type(ElementType::LYRICS) || shape_el.is_type(ElementType::HARMONY)) {
                 prev_has_lyrics_or_harmony = true;
             }
@@ -463,7 +467,7 @@ void HorizontalSpacing::check_lyrics_against_left_margin(Segment *segment, doubl
     for (const Shape &staff_shape : segment->shapes()) {
         for (const ShapeElement &shape_el : staff_shape.elements()) {
             if (shape_el.is_type(ElementType::LYRICS)) {
-                x = std::max(x, ctx.x_left_barrier - shape_el.left());
+                x = loia::max(x, ctx.x_left_barrier - shape_el.left());
             }
         }
     }
@@ -510,7 +514,7 @@ void HorizontalSpacing::check_lyrics_against_right_margin(loia::Vec<SegmentPosit
                     } else if (has_melisma) {
                         right_edge += min_space_for_melisma;
                     }
-                    x_max_lyrics = std::max(x_max_lyrics, right_edge);
+                    x_max_lyrics = loia::max(x_max_lyrics, right_edge);
                 }
             }
         }
@@ -579,7 +583,7 @@ double HorizontalSpacing::space_lyrics_against_barlines(Segment *first_seg, Segm
                         cr_seg_is_before ? lyrics_shape.right() - barline_shape.left() : barline_shape.right() - lyrics_shape.left();
                     const double padding = 0.3 * lyrics->font_metrics().x_height();
                     min_dist += padding;
-                    w = std::max(w, min_dist);
+                    w = loia::max(w, min_dist);
                 }
             }
         }
@@ -606,7 +610,7 @@ void HorizontalSpacing::check_large_time_sig_against_right_margin(loia::Vec<Segm
     for (loia::usize i = seg_positions.size(); i-- > 0;) {
         const SegmentPosition &seg_pos = seg_positions[i];
         if (seg_pos.segment->is_type(SegmentType::END_BAR_LINE | SegmentType::KEY_SIG_ANNOUNCE)) {
-            x_max = std::max(x_max, seg_pos.x_pos_in_system_coords + seg_pos.segment->min_right());
+            x_max = loia::max(x_max, seg_pos.x_pos_in_system_coords + seg_pos.segment->min_right());
         }
     }
 
@@ -628,7 +632,7 @@ void HorizontalSpacing::move_right_aligned_segments(loia::Vec<SegmentPosition> &
             continue;
         }
 
-        double x = DBL_MAX;
+        double x = loia::max_value<double>();
 
         for (size_t j = i + 1; j < placed_segments.size(); ++j) {
             SegmentPosition &seg_pos = placed_segments[j];
@@ -650,10 +654,10 @@ void HorizontalSpacing::move_right_aligned_segments(loia::Vec<SegmentPosition> &
                 continue;
             }
 
-            x = std::min(x, following_seg_x - min_dist);
+            x = loia::min(x, following_seg_x - min_dist);
         }
 
-        if (x != DBL_MAX) {
+        if (x != loia::max_value<double>()) {
             placed_segments[i].x_pos_in_system_coords = x;
             SegmentPosition &next_seg_pos = placed_segments[i + 1];
             for (size_t j = i + 2; next_seg_pos.ignore_for_spacing && j < placed_segments.size(); ++j) {
@@ -671,7 +675,7 @@ void HorizontalSpacing::move_right_aligned_segments(loia::Vec<SegmentPosition> &
 void HorizontalSpacing::check_collisions_with_cross_staff_stems(const Segment *this_seg, const Segment *next_seg, staff_idx_t staff_idx,
                                                                 double &cur_min_dist) {
     // Returning true aborts the scan early, matching the original early returns.
-    std::ignore = next_seg->any_effective_element([&](EngravingItem *item) {
+    loia::ignore = next_seg->any_effective_element([&](EngravingItem *item) {
         if (item->v_staff_idx() != staff_idx) return false;
         ChordRest *cr = to_chord_rest(item);
         if (!cr->beam() || !cr->beam()->cross()) return false;
@@ -705,7 +709,7 @@ void HorizontalSpacing::check_collisions_with_cross_staff_stems(const Segment *t
 
         double min_dist = min_horizontal_distance(prev_stem_shape, staff_shape, potential_colliding_chord->spatium());
 
-        cur_min_dist = std::max(cur_min_dist, min_dist);
+        cur_min_dist = loia::max(cur_min_dist, min_dist);
         return false;
     });
 }
@@ -714,7 +718,7 @@ double HorizontalSpacing::chord_rest_segment_natural_width(Segment *segment, Hor
     double duration_stretch = compute_segment_duration_stretch(segment, segment->prev(SegmentType::CHORD_REST));
 
     Measure *measure = segment->measure();
-    double user_stretch = std::clamp(measure->user_stretch(), 0.1, 10.0); // TODO: enforce via UI, not here
+    double user_stretch = loia::clamp(measure->user_stretch(), 0.1, 10.0); // TODO: enforce via UI, not here
 
     double seg_total_stretch = duration_stretch * user_stretch;
     segment->set_stretch(seg_total_stretch);
@@ -774,8 +778,8 @@ double HorizontalSpacing::duration_stretch_for_mm_rests(const Segment *segment) 
 
     Fraction base_duration = constant_width ? style.style_i(Sid::MM_REST_REFERENCE_WIDTH) * quarter : time_sig;
     Fraction duration_increment = constant_width ? quarter : Fraction(1, time_sig.denominator());
-    int increment_count = std::max(measure->mm_rest_count() - min_mmrest_count, 0);
-    increment_count = std::min(increment_count, mm_rest_width_increment_cap);
+    int increment_count = loia::max(measure->mm_rest_count() - min_mmrest_count, 0);
+    increment_count = loia::min(increment_count, mm_rest_width_increment_cap);
 
     Fraction result_duration = base_duration + increment_count * duration_increment;
 
@@ -787,7 +791,7 @@ double HorizontalSpacing::duration_stretch_for_ticks(double slope, const Fractio
 
     Fraction duration_ratio = ticks / reference_duration;
 
-    return pow(slope, log2(duration_ratio.to_double()));
+    return loia::pow(slope, loia::log2(duration_ratio.to_double()));
 }
 
 bool HorizontalSpacing::needs_cue_size_spacing(const Segment *segment) {
@@ -830,18 +834,18 @@ void HorizontalSpacing::apply_cross_beam_spacing_correction(Segment *this_seg, S
         if (cross_beam_spacing.has_opposing_beamlets) {
             double min_beamlet_clearance =
                 style.style_absolute(Sid::BEAM_MIN_LEN) * 2.0 + padding_table.at(ElementType::BEAM).at(ElementType::BEAM);
-            width = std::max(width, displacement + min_beamlet_clearance);
+            width = loia::max(width, displacement + min_beamlet_clearance);
         } else {
-            width = std::max(width, 2 * displacement);
+            width = loia::max(width, 2 * displacement);
         }
     }
 
     if (cross_beam_spacing.prevent_cross_staff_kerning) {
         double padding = cross_beam_spacing.ensure_min_stem_distance ? padding_table.at(ElementType::STEM).at(ElementType::STEM) :
                                                                        style.style_absolute(Sid::MIN_NOTE_DISTANCE);
-        width = std::max(width, score->note_head_width() + padding);
+        width = loia::max(width, score->note_head_width() + padding);
     } else if (cross_beam_spacing.ensure_min_stem_distance) {
-        width = std::max(width, padding_table.at(ElementType::STEM).at(ElementType::STEM));
+        width = loia::max(width, padding_table.at(ElementType::STEM).at(ElementType::STEM));
     }
 }
 
@@ -849,7 +853,7 @@ double HorizontalSpacing::min_stem_dist_on_non_adjacent_cross(const Segment *thi
     // Extreme edge-case of chords that are a) adjacent in a cross-staff beam but b) on non-adjacent segments
     // (which causes them to escape the previous cross-staff spacing checks) c) stemmed up->down (see #27786)
     const PaddingTable &padding_table = this_seg->score()->padding_tables().horizontal_padding_table();
-    double dist = -DBL_MAX;
+    double dist = loia::lowest_value<double>();
     next_seg->for_each_effective_element([&](EngravingItem *item) {
         if (!item->is_chord()) {
             return;
@@ -881,7 +885,7 @@ double HorizontalSpacing::min_stem_dist_on_non_adjacent_cross(const Segment *thi
             prev_chord_on_beam->x() + prev_chord_on_beam->stem()->effective_pos().x() - (chord->x() + chord->stem()->effective_pos().x());
         min_stem_dist += padding_table.at(ElementType::STEM).at(ElementType::STEM);
 
-        dist = std::max(dist, min_stem_dist);
+        dist = loia::max(dist, min_stem_dist);
     });
 
     return dist;
@@ -992,7 +996,7 @@ double HorizontalSpacing::compute_min_measure_width(Measure *m) {
     if (max_sys_width <= 0) {
         max_sys_width = min_width;
     }
-    min_width = std::min(min_width, max_sys_width);
+    min_width = loia::min(min_width, max_sys_width);
 
     if (m->ticks() < m->timesig()) {
         min_width *= (m->ticks() / m->timesig()).to_double();
@@ -1014,7 +1018,7 @@ double HorizontalSpacing::compute_min_measure_width(Measure *m) {
     }
 
     min_width += start_position;
-    min_width = std::min(min_width, max_sys_width);
+    min_width = loia::min(min_width, max_sys_width);
 
     return min_width;
 }
@@ -1060,7 +1064,7 @@ void HorizontalSpacing::stretch_segments_to_width(loia::Vec<Spring> &springs, do
         return;
     }
 
-    std::sort(springs.begin(), springs.end(), [](const Spring &a, const Spring &b) { return a.pre_tension < b.pre_tension; });
+    loia::sort(springs.begin(), springs.end(), [](const Spring &a, const Spring &b) noexcept { return a.pre_tension < b.pre_tension; });
     double inverse_spring_const = 0.0;
     double force = 0.0;
 
@@ -1136,7 +1140,7 @@ void HorizontalSpacing::set_positions_and_widths(const loia::Vec<SegmentPosition
                 if (prev_seg->trailer()) {
                     min_space_for_prev_seg += prev_seg->style().style_absolute(Sid::SYSTEM_TRAILER_RIGHT_MARGIN);
                 }
-                next_seg_width = std::max(next_seg_width, min_space_for_prev_seg);
+                next_seg_width = loia::max(next_seg_width, min_space_for_prev_seg);
             } else if (next_seg->trailer()) {
                 next_seg_width = next_seg->min_right() + next_seg->style().style_absolute(Sid::SYSTEM_TRAILER_RIGHT_MARGIN);
             } else {
@@ -1156,10 +1160,10 @@ double HorizontalSpacing::get_first_segment_x_pos(Segment *segment, HorizontalSp
     switch (segment->segment_type()) {
         case SegmentType::BEGIN_BAR_LINE: return 0.0;
         case SegmentType::CHORD_REST: {
-            Shape left_barrier(RectF(0.0, -0.5 * DBL_MAX, 0.0, DBL_MAX));
+            Shape left_barrier(RectF(0.0, -0.5 * loia::max_value<double>(), 0.0, loia::max_value<double>()));
             x = min_left(segment, left_barrier);
             x += style.style_absolute(segment->has_accidentals() ? Sid::BAR_ACCIDENTAL_DISTANCE : Sid::BAR_NOTE_DISTANCE);
-            x = std::max(x, style.style_absolute(Sid::SYSTEM_HEADER_MIN_START_OF_SYSTEM_DISTANCE));
+            x = loia::max(x, style.style_absolute(Sid::SYSTEM_HEADER_MIN_START_OF_SYSTEM_DISTANCE));
             break;
         }
         case SegmentType::CLEF:
@@ -1173,7 +1177,7 @@ double HorizontalSpacing::get_first_segment_x_pos(Segment *segment, HorizontalSp
 }
 
 double HorizontalSpacing::min_horizontal_distance(const Shape &f, const Shape &s, double spatium, double squeeze_factor) {
-    double dist = -DBL_MAX; // min real
+    double dist = loia::lowest_value<double>(); // min real
     double absolute_min_padding = 0.1 * spatium * squeeze_factor;
     for (const ShapeElement &r2 : s.elements()) {
         if (r2.is_null()) {
@@ -1199,7 +1203,7 @@ double HorizontalSpacing::min_horizontal_distance(const Shape &f, const Shape &s
             if (item1 && item2) {
                 padding = compute_padding(r1, r2);
                 padding *= squeeze_factor;
-                padding = std::max(padding, absolute_min_padding);
+                padding = loia::max(padding, absolute_min_padding);
                 kerning_type = compute_kerning(r1, r2);
             }
 
@@ -1210,14 +1214,14 @@ double HorizontalSpacing::min_horizontal_distance(const Shape &f, const Shape &s
             if (kerning_type == KerningType::NON_KERNING || intersection ||
                 (r1.width() == 0 || r2.width() == 0) // Temporary hack: shapes of zero-width are assumed to collide with everyghin
                 || (!item1 && r2.is_type(ElementType::LYRICS))) {
-                dist = std::max(dist, r1.right() - r2.left() + padding);
+                dist = loia::max(dist, r1.right() - r2.left() + padding);
                 continue;
             }
 
             switch (kerning_type) {
-                case KerningType::KERN_UNTIL_LEFT_EDGE: dist = std::max(dist, r1.left() - r2.left()); break;
-                case KerningType::KERN_UNTIL_CENTER: dist = std::max(dist, r1.left() + 0.5 * r1.width() - r2.left()); break;
-                case KerningType::KERN_UNTIL_RIGHT_EDGE: dist = std::max(dist, r1.right() - r2.left()); break;
+                case KerningType::KERN_UNTIL_LEFT_EDGE: dist = loia::max(dist, r1.left() - r2.left()); break;
+                case KerningType::KERN_UNTIL_CENTER: dist = loia::max(dist, r1.left() + 0.5 * r1.width() - r2.left()); break;
+                case KerningType::KERN_UNTIL_RIGHT_EDGE: dist = loia::max(dist, r1.right() - r2.left()); break;
                 default: break;
             }
         }
@@ -1248,7 +1252,7 @@ double HorizontalSpacing::min_horizontal_distance(const Segment *f, const Segmen
             }
             double prev_barline_width = f->min_right();
             double thick_barline_width = f->style().style_absolute(Sid::END_BAR_WIDTH);
-            return std::max(prev_barline_width - thick_barline_width, 0.0);
+            return loia::max(prev_barline_width - thick_barline_width, 0.0);
         }
         if (ns->is_mm_rest_segment()) {
             return f->min_right() + f->style().style_absolute(Sid::BAR_NOTE_DISTANCE);
@@ -1265,7 +1269,7 @@ double HorizontalSpacing::min_horizontal_distance(const Segment *f, const Segmen
 
     bool system_header_gap = needs_header_spacing_exceptions(f, ns);
 
-    double ww = -DBL_MAX; // can remain negative
+    double ww = loia::lowest_value<double>(); // can remain negative
     double d = 0.0;
     Score *score = f->score();
     for (unsigned staff_idx = 0; staff_idx < f->shapes().size(); ++staff_idx) {
@@ -1279,7 +1283,7 @@ double HorizontalSpacing::min_horizontal_distance(const Segment *f, const Segmen
         if (system_header_gap) {
             // first chordrest of a staff should clear the widest header for any staff
             // so make sure segment is as wide as it needs to be
-            d = std::max(d, f->staff_shape(staff_idx).right());
+            d = loia::max(d, f->staff_shape(staff_idx).right());
         }
 
         // Multi-staff ChordBrackets are stored on their owner chords
@@ -1293,19 +1297,19 @@ double HorizontalSpacing::min_horizontal_distance(const Segment *f, const Segmen
             check_collisions_with_cross_staff_stems(f, ns, staff_idx, d);
         }
 
-        ww = std::max(ww, d);
+        ww = loia::max(ww, d);
     }
-    double w = std::max(ww, 0.0); // non-negative
+    double w = loia::max(ww, 0.0); // non-negative
 
     // Header exceptions that need additional space (more than the padding)
     double absolute_min_header_dist = 1.5 * f->spatium() * squeeze_factor;
     if (system_header_gap) {
         if (f->is_time_sig_type()) {
             double time_sig_header_dist = squeeze_factor * f->style().style_absolute(Sid::SYSTEM_HEADER_TIME_SIG_DISTANCE);
-            w = std::max(w, f->min_right() + time_sig_header_dist);
+            w = loia::max(w, f->min_right() + time_sig_header_dist);
         } else {
             double header_dist = squeeze_factor * f->style().style_absolute(Sid::SYSTEM_HEADER_DISTANCE);
-            w = std::max(w, f->min_right() + header_dist);
+            w = loia::max(w, f->min_right() + header_dist);
         }
         if (ns && ns->is_start_repeat_bar_line_type()) {
             // Align the thin barline of the start repeat to the header
@@ -1329,13 +1333,13 @@ double HorizontalSpacing::min_horizontal_distance(const Segment *f, const Segmen
             } else if (f->is_time_sig_type()) {
                 min_dist += padding_table.at(ElementType::TIMESIG).at(ElementType::REST);
             }
-            w = std::max(w, min_dist);
+            w = loia::max(w, min_dist);
         } else if (f->is_chord_rest_type()) {
             double min_width = f->style().style_absolute(Sid::MIN_MM_REST_WIDTH);
             if (!f->style().style_b(Sid::OLD_STYLE_MULTI_MEASURE_RESTS)) {
                 min_width += f->style().style_absolute(Sid::MULTI_MEASURE_REST_MARGIN);
             }
-            w = std::max(w, min_width);
+            w = loia::max(w, min_width);
         }
     }
 
@@ -1343,7 +1347,7 @@ double HorizontalSpacing::min_horizontal_distance(const Segment *f, const Segmen
     // These only occur when one segment is a ChordRest and the other isn't
     // Allocate space to ensure minimum length of partial ties
     if (f->is_chord_rest_type() == ns->is_chord_rest_type()) {
-        w = std::max(w, min_stem_dist_on_non_adjacent_cross(f, ns));
+        w = loia::max(w, min_stem_dist_on_non_adjacent_cross(f, ns));
         return w;
     }
 
@@ -1451,7 +1455,7 @@ void HorizontalSpacing::compute_note_padding(const Note *note, const EngravingIt
             intersection = note->ldata()->intersects_shape_translated(note->pos(), *item2->ldata(), item2->pos());
         }
         if (intersection) {
-            padding = std::max(padding, static_cast<double>(style.style_absolute(Sid::MIN_NOTE_DISTANCE)));
+            padding = loia::max(padding, static_cast<double>(style.style_absolute(Sid::MIN_NOTE_DISTANCE)));
         }
     }
 
@@ -1463,13 +1467,13 @@ void HorizontalSpacing::compute_note_padding(const Note *note, const EngravingIt
 
     if (note->is_grace() && type2 == ElementType::NOTE && to_note(item2)->is_grace()) {
         // Grace-to-grace
-        padding = std::max(padding, static_cast<double>(style.style_absolute(Sid::GRACE_TO_GRACE_NOTE_DIST)));
+        padding = loia::max(padding, static_cast<double>(style.style_absolute(Sid::GRACE_TO_GRACE_NOTE_DIST)));
     } else if (note->is_grace() && (type2 == ElementType::REST || (type2 == ElementType::NOTE && !to_note(item2)->is_grace()))) {
         // Grace-to-main
-        padding = std::max(padding, static_cast<double>(style.style_absolute(Sid::GRACE_TO_MAIN_NOTE_DIST)));
+        padding = loia::max(padding, static_cast<double>(style.style_absolute(Sid::GRACE_TO_MAIN_NOTE_DIST)));
     } else if (!note->is_grace() && type2 == ElementType::NOTE && to_note(item2)->is_grace()) {
         // Main-to-grace
-        padding = std::max(padding, static_cast<double>(style.style_absolute(Sid::GRACE_TO_MAIN_NOTE_DIST)));
+        padding = loia::max(padding, static_cast<double>(style.style_absolute(Sid::GRACE_TO_MAIN_NOTE_DIST)));
     }
 
     if (!note->fret_string().empty() && type2 == ElementType::NOTE) { // This is a TAB fret mark
@@ -1514,7 +1518,7 @@ void HorizontalSpacing::compute_note_padding(const Note *note, const EngravingIt
             double lap_padding = (la_point1.pos().x() - note->width()) + min_end_points_distance - la_point2.pos().x();
             lap_padding *= scaling;
 
-            padding = std::max(padding, lap_padding);
+            padding = loia::max(padding, lap_padding);
         }
     }
 }
@@ -1545,7 +1549,7 @@ void HorizontalSpacing::compute_lyrics_padding(const Lyrics *lyrics1, const Engr
         lyrics1->separator() && lyrics1->separator()->is_end_melisma() && style.style_b(Sid::LYRICS_MELISMA_FORCE);
     if (leave_space_for_melisma) {
         double space_for_melisma = style.style_absolute(Sid::LYRICS_MELISMA_MIN_LENGTH) + 2 * style.style_absolute(Sid::LYRICS_MELISMA_PAD);
-        padding = std::max(padding, space_for_melisma);
+        padding = loia::max(padding, space_for_melisma);
         return;
     }
 
@@ -1555,7 +1559,7 @@ void HorizontalSpacing::compute_lyrics_padding(const Lyrics *lyrics1, const Engr
             (syllabic_type == LyricsSyllabic::BEGIN || syllabic_type == LyricsSyllabic::MIDDLE) && style.style_b(Sid::LYRICS_DASH_FORCE);
         if (leave_space_for_dash) {
             double space_for_dash = style.style_absolute(Sid::LYRICS_DASH_MIN_LENGTH) + 2 * style.style_absolute(Sid::LYRICS_DASH_PAD);
-            padding = std::max(padding, space_for_dash);
+            padding = loia::max(padding, space_for_dash);
         }
     }
 }
@@ -1851,7 +1855,10 @@ void HorizontalSpacing::compute_hanging_line_width(const Segment *first_seg, con
         return;
     }
 
-    const double max_length = *std::max_element(tie_lengths.begin(), tie_lengths.end());
+    double max_length = tie_lengths.front();
+    for (double length : tie_lengths) {
+        max_length = loia::max(max_length, length);
+    }
     const double old_width = width;
     for (double &tie_length : tie_lengths) {
         // Adjust for new width

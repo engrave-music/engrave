@@ -1,8 +1,7 @@
 #ifndef MU_IMPORTEXPORT_GPNOTE_H
 #define MU_IMPORTEXPORT_GPNOTE_H
 
-#include <bitset>
-
+#include <loia/bitset.h>
 #include <loia/box.h>
 #include <loia/string.h>
 
@@ -120,13 +119,17 @@ struct GPNote {
 
     bool left_hand_tapped() const { return left_hand_tapped_value; }
 
-    void set_accent(const std::bitset<4> &b) { accent = b; }
+    void set_accent(const loia::BitSet<4> &b) { accent = b; }
 
-    const std::bitset<4> &accents() const { return accent; }
+    void set_accent(loia::u64 mask) { accent = bitset_from_mask<4>(mask); }
 
-    void set_slides(const std::bitset<6> &s) { slides_value = s; }
+    const loia::BitSet<4> &accents() const { return accent; }
 
-    const std::bitset<6> &slides() const { return slides_value; }
+    void set_slides(const loia::BitSet<6> &s) { slides_value = s; }
+
+    void set_slides(loia::u64 mask) { slides_value = bitset_from_mask<6>(mask); }
+
+    const loia::BitSet<6> &slides() const { return slides_value; }
 
     void set_left_fingering(const loia::String &ch) { left_fingering_value = ch; }
 
@@ -180,10 +183,22 @@ private:
     bool palm_muted{false};
     bool ghost_note_value{false};
     bool muted_value{false};
+
+    template <loia::usize N>
+    static constexpr loia::BitSet<N> bitset_from_mask(loia::u64 mask) noexcept {
+        loia::BitSet<N> bits;
+        for (loia::usize i = 0; i < N; ++i) {
+            if ((mask & (loia::u64{1} << i)) != 0) {
+                bits.set(i);
+            }
+        }
+        return bits;
+    }
+
     //[0] - staccato, [1] - unknown, [2] - heavily accidental, [3] - accidental
-    std::bitset<4> accent{0};
+    loia::BitSet<4> accent{};
     //[0] shifSlide, [1] - legatoSlide, [2] - slideDownWard, [3] - slidewUpWard, [4] - slideInFormBelow, [5] - slideInFormAbove,
-    std::bitset<6> slides_value{0};
+    loia::BitSet<6> slides_value{};
     loia::String left_fingering_value;
     loia::String right_fingering_value;
     VibratoType vibrato{VibratoType::NONE};

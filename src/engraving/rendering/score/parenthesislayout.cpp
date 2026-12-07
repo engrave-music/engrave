@@ -22,6 +22,10 @@
 
 #include "parenthesislayout.h"
 
+#include <loia/algo.h>
+#include <loia/limits.h>
+#include <loia/math.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "dom/chord.h"
@@ -292,22 +296,22 @@ void ParenthesisLayout::create_path_and_shape(Parenthesis *item, Parenthesis::La
     const double x_pos = ldata->pos().x();
     const double mag = ldata->mag();
     const double max_mid_point_thickness = ::max_mid_thickness.to_absolute(spatium);
-    const double mid_point_thickness = std::min(ldata->mid_point_thickness.value(), max_mid_point_thickness);
+    const double mid_point_thickness = loia::min(ldata->mid_point_thickness.value(), max_mid_point_thickness);
 
     const double height_in_spatium = height / spatium;
     const double shoulder_y_offset = 0.2 * height;
 
-    if (std::isinf(height)) {
+    if (loia::is_inf(height)) {
         LOGE() << "Error: parenthesis height is infinite";
         return;
     }
 
     // Control width of parentheses. We don't want tall parens to be too wide, nor do we want parens at a small scale to lose their curve too much
     double shoulder_x =
-        !muse::real_is_null(ldata->shoulder_width()) ? ldata->shoulder_width() : 0.2 * std::pow(height, 0.95) * std::pow(mag, 0.1);
+        !muse::real_is_null(ldata->shoulder_width()) ? ldata->shoulder_width() : 0.2 * loia::pow(height, 0.95) * loia::pow(mag, 0.1);
 
     const double min_shoulder_x = 0.25 * spatium * ldata->intrinsic_mag();
-    shoulder_x = std::max(shoulder_x, min_shoulder_x);
+    shoulder_x = loia::max(shoulder_x, min_shoulder_x);
 
     PointF start = PointF(x_pos, start_y);
     const PointF end = PointF(x_pos, start.y() + height);
@@ -334,16 +338,16 @@ void ParenthesisLayout::create_path_and_shape(Parenthesis *item, Parenthesis::La
 
     PointF start_point = PointF();
     double mid_thickness = 2 * mid_point_thickness;
-    int nb_shapes = round(2.0 * height_in_spatium);
-    nb_shapes = std::clamp(nb_shapes, 3, 10);
+    int nb_shapes = loia::round(2.0 * height_in_spatium);
+    nb_shapes = loia::clamp(nb_shapes, 3, 10);
     PointF bezier1mid = bezier1for - PointF(mid_point_thickness * direction, 0.0);
     PointF bezier2mid = bezier2for - PointF(mid_point_thickness * direction, 0.0);
     const CubicBezier b(start_point, bezier1mid, bezier2mid, end_normalised);
     for (int i = 1; i <= nb_shapes; i++) {
-        double percent = pow(sin(0.5 * M_PI * (double(i) / double(nb_shapes))), 2);
+        double percent = loia::pow(loia::sin(0.5 * loia::kPi * (double(i) / double(nb_shapes))), 2);
         const PointF point = b.point_at_percent(percent);
         RectF re = RectF(start_point, point).normalized();
-        double approx_thickness_at_percent = (1 - 2 * std::abs(0.5 - percent)) * mid_thickness;
+        double approx_thickness_at_percent = (1 - 2 * loia::abs(0.5 - percent)) * mid_thickness;
         if (re.width() < approx_thickness_at_percent) {
             double adjust = (approx_thickness_at_percent - re.width()) * .5;
             re.adjust(-adjust, 0.0, adjust, 0.0);
@@ -372,21 +376,22 @@ void ParenthesisLayout::create_path_and_shape(const EngravingItem *owner, Parent
     const double x_pos = data.pos.x();
     const double mag = data.mag;
     const double max_mid_point_thickness = ::max_mid_thickness.to_absolute(spatium);
-    const double mid_point_thickness = std::min(data.mid_point_thickness, max_mid_point_thickness);
+    const double mid_point_thickness = loia::min(data.mid_point_thickness, max_mid_point_thickness);
 
     const double height_in_spatium = height / spatium;
     const double shoulder_y_offset = 0.2 * height;
 
-    if (std::isinf(height)) {
+    if (loia::is_inf(height)) {
         LOGE() << "Error: parenthesis height is infinite";
         return;
     }
 
     // Control width of parentheses. We don't want tall parens to be too wide, nor do we want parens at a small scale to lose their curve too much
-    double shoulder_x = !muse::real_is_null(data.shoulder_width) ? data.shoulder_width : 0.2 * std::pow(height, 0.95) * std::pow(mag, 0.1);
+    double shoulder_x =
+        !muse::real_is_null(data.shoulder_width) ? data.shoulder_width : 0.2 * loia::pow(height, 0.95) * loia::pow(mag, 0.1);
 
     const double min_shoulder_x = 0.25 * spatium * data.intrinsic_mag;
-    shoulder_x = std::max(shoulder_x, min_shoulder_x);
+    shoulder_x = loia::max(shoulder_x, min_shoulder_x);
 
     const PointF start(x_pos, start_y);
     const PointF end(x_pos, start.y() + height);
@@ -406,22 +411,22 @@ void ParenthesisLayout::create_path_and_shape(const EngravingItem *owner, Parent
     path.cubic_to(bezier1for, bezier2for, end_normalised);
     path.cubic_to(bezier1back, bezier2back, PointF());
 
-    data.path = std::move(path);
+    data.path = loia::move(path);
 
     Shape shape(Shape::Type::COMPOSITE);
 
     PointF start_point;
     const double mid_thickness = 2 * mid_point_thickness;
-    int nb_shapes = round(2.0 * height_in_spatium);
-    nb_shapes = std::clamp(nb_shapes, 3, 10);
+    int nb_shapes = loia::round(2.0 * height_in_spatium);
+    nb_shapes = loia::clamp(nb_shapes, 3, 10);
     const PointF bezier1mid = bezier1for - PointF(mid_point_thickness * direction, 0.0);
     const PointF bezier2mid = bezier2for - PointF(mid_point_thickness * direction, 0.0);
     const CubicBezier b(start_point, bezier1mid, bezier2mid, end_normalised);
     for (int i = 1; i <= nb_shapes; i++) {
-        const double percent = pow(sin(0.5 * M_PI * (double(i) / double(nb_shapes))), 2);
+        const double percent = loia::pow(loia::sin(0.5 * loia::kPi * (double(i) / double(nb_shapes))), 2);
         const PointF point = b.point_at_percent(percent);
         RectF re = RectF(start_point, point).normalized();
-        const double approx_thickness_at_percent = (1 - 2 * std::abs(0.5 - percent)) * mid_thickness;
+        const double approx_thickness_at_percent = (1 - 2 * loia::abs(0.5 - percent)) * mid_thickness;
         if (re.width() < approx_thickness_at_percent) {
             const double adjust = (approx_thickness_at_percent - re.width()) * .5;
             re.adjust(-adjust, 0.0, adjust, 0.0);
@@ -430,7 +435,7 @@ void ParenthesisLayout::create_path_and_shape(const EngravingItem *owner, Parent
         start_point = point;
     }
 
-    data.shape = std::move(shape);
+    data.shape = loia::move(shape);
     data.pos = start;
 }
 
@@ -438,7 +443,7 @@ void ParenthesisLayout::create_smufl_shape(const EngravingItem *owner, Parenthes
     Shape bbox;
     bbox.add(owner->score()->engraving_font()->bbox(data.sym_id, mag_s), owner, ElementType::PARENTHESIS, false, data.visible);
     bbox.scale(SizeF(data.sym_scale, data.sym_scale));
-    data.shape = std::move(bbox);
+    data.shape = loia::move(bbox);
 }
 
 void ParenthesisLayout::set_layout_values(Parenthesis *item, Parenthesis::LayoutData *ldata, const LayoutContext &ctx) {
@@ -532,8 +537,8 @@ void ParenthesisLayout::set_chord_values(const Chord *chord, const NoteParenthes
 
         // Scale factor that keeps the normalized formula compatible with the
         // original formula at the default spatium.
-        const double scale_normalization = sp / std::pow(sp0, exponent_complement);
-        const double normalized_thickness = std::pow(normalized_height, exponent) * scale_normalization * data.intrinsic_mag;
+        const double scale_normalization = sp / loia::pow(sp0, exponent_complement);
+        const double normalized_thickness = loia::pow(normalized_height, exponent) * scale_normalization * data.intrinsic_mag;
 
         return normalized_thickness;
     };
@@ -560,12 +565,12 @@ void ParenthesisLayout::set_harmony_values(Parenthesis *item, Parenthesis::Layou
 
     double default_cap_height = muse::draw::FontMetrics::cap_height(parent->font());
 
-    double top_cap_height = DBL_MAX;
+    double top_cap_height = loia::max_value<double>();
     const TextSegment *root_text_seg = nullptr;
     if (!parent->ldata()->render_item_list.value().empty()) {
         for (const HarmonyRenderItem &render_item : parent->ldata()->render_item_list.value()) {
             if (const TextSegment *ts = render_item.as_text()) {
-                top_cap_height = std::min(top_cap_height, ts->pos().y() - ts->cap_height());
+                top_cap_height = loia::min(top_cap_height, ts->pos().y() - ts->cap_height());
 
                 root_text_seg = !root_text_seg ? ts : root_text_seg;
             }
@@ -592,10 +597,10 @@ void ParenthesisLayout::set_harmony_values(Parenthesis *item, Parenthesis::Layou
     ldata->start_y = top;
     ldata->height = height;
     static constexpr double height_to_width_ratio = 20;
-    ldata->mid_point_thickness.set_value(ldata->height / height_to_width_ratio * ldata->mag() * 1 / std::sqrt(scale));
+    ldata->mid_point_thickness.set_value(ldata->height / height_to_width_ratio * ldata->mag() * 1 / loia::sqrt(scale));
     ldata->end_point_thickness.set_value(end_point_thickness);
 
-    double shoulder = 0.2 * ldata->height * std::pow(ldata->mag(), 0.1) * 1 / std::sqrt(scale);
+    double shoulder = 0.2 * ldata->height * loia::pow(ldata->mag(), 0.1) * 1 / loia::sqrt(scale);
     ldata->shoulder_width = shoulder;
 
     const double padding_value = spatium * 0.2;

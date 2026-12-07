@@ -2,7 +2,6 @@
 // Native runtime font services and retained asset storage.
 #include "runtime_assets.h"
 
-#include <cstring>
 #include <exception>
 
 #include <ft2build.h>
@@ -280,7 +279,7 @@ loia::Expected<loia::Vec<loia::u8>, loia::String> read_resource_file(loia::StrVi
 // not initialise the audio engine just to validate runtime_set_soundfont, so
 // this is a structural check only; the worker's engine parses the font fully.
 loia::Expected<void, loia::String> validate_sound_font_header(loia::Span<const loia::u8> bytes, loia::StrView input_source_path) {
-    if (bytes.size() < 12 || std::memcmp(bytes.data(), "RIFF", 4) != 0 || std::memcmp(bytes.data() + 8, "sfbk", 4) != 0) {
+    if (bytes.size() < 12 || loia::mem_cmp(bytes.data(), "RIFF", 4) != 0 || loia::mem_cmp(bytes.data() + 8, "sfbk", 4) != 0) {
         return loia::Unexpected(loia::format("Invalid SoundFont file: {}", input_source_path));
     }
     return {};
@@ -416,7 +415,7 @@ loia::Expected<RuntimeFontInfo, loia::String> RuntimeAssets::add_font(loia::StrV
 
     for (const FontRecord &retained : d.retained_fonts) {
         if (retained.bytes && (*retained.bytes)->size() == bytes.size() &&
-            std::memcmp((*retained.bytes)->data(), bytes.data(), bytes.size()) == 0) {
+            loia::mem_cmp((*retained.bytes)->data(), bytes.data(), bytes.size()) == 0) {
             return d.reactivate_retained(retained);
         }
     }

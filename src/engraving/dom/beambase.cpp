@@ -21,6 +21,10 @@
  */
 #include "beambase.h"
 
+#include <loia/algo.h>
+#include <loia/math.h>
+#include <loia/utility.h>
+
 #include "beam.h"
 #include "tremolotwochord.h"
 
@@ -93,13 +97,13 @@ int BeamBase::cross_staff_idx() const {
 
 int BeamBase::default_cross_staff_idx() const {
     double average = 0.5 * (static_cast<double>(min_cr_move()) + static_cast<double>(max_cr_move()));
-    return std::ceil(average);
+    return loia::ceil(average);
 }
 
 bool BeamBase::accept_cross_staff_move(int move) const {
     const auto [min_move, max_move] =
         is_beam() ? static_cast<const Beam *>(this)->source_staff_move_bounds() : loia::Pair{min_cr_move(), max_cr_move()};
-    const int default_idx = std::ceil(0.5 * (static_cast<double>(min_move) + static_cast<double>(max_move)));
+    const int default_idx = loia::ceil(0.5 * (static_cast<double>(min_move) + static_cast<double>(max_move)));
     const int new_cross_staff_idx = default_idx + move;
     return new_cross_staff_idx >= min_move && new_cross_staff_idx <= max_move + 1;
 }
@@ -108,7 +112,7 @@ bool BeamBase::user_modified() const {
     int idx = direction_idx();
     if (const auto *table = authored_override_table(this)) {
         const auto &entries = table->entries;
-        return std::any_of(entries.begin(), entries.end(), [idx](const auto &entry) {
+        return loia::any_of(entries.begin(), entries.end(), [idx](const auto &entry) {
             return entry.child.role == AuthoredChildRole::BEAM_FRAGMENT && entry.child.direction == idx && entry.pid == Pid::BEAM_POS;
         });
     }
@@ -128,7 +132,7 @@ void BeamBase::set_user_modified(bool val) {
         return;
     }
     if (auto *table = authored_override_table(this)) {
-        const AuthoredChildKey key{AuthoredChildRole::BEAM_FRAGMENT, 0, static_cast<uint8_t>(idx)};
+        const AuthoredChildKey key{AuthoredChildRole::BEAM_FRAGMENT, 0, static_cast<loia::u8>(idx)};
         if (val && !table->find(key, Pid::BEAM_POS))
             table->set({key, Pid::BEAM_POS, PropertyValue::from_value(PairF(0.0, 0.0)), PropertyFlags::NOSTYLE});
         else if (!val)

@@ -21,6 +21,7 @@
  */
 #include "layoutcontext.h"
 
+#include <loia/algo.h>
 #include <loia/btree.h>
 
 #include "dom/chord.h"
@@ -153,7 +154,8 @@ size_t DomAccessor::nstaves() const {
 size_t DomAccessor::visible_staff_count() const {
     IF_ASSERT_FAILED(score()) { return 0; }
 
-    return std::ranges::count_if(staves(), &Staff::layout_show);
+    const auto s = staves();
+    return static_cast<size_t>(loia::count_if(s.begin(), s.end(), [](const Staff *staff) noexcept { return staff->layout_show(); }));
 }
 
 DomHandleRange<Staff> DomAccessor::staves() const {
@@ -168,7 +170,8 @@ const Staff *DomAccessor::staff(staff_idx_t idx) const {
 
 bool DomAccessor::all_staves_invisible() const {
     IF_ASSERT_FAILED(score()) { return false; }
-    return std::ranges::none_of(staves(), &Staff::layout_show);
+    const auto s = staves();
+    return loia::none_of(s.begin(), s.end(), [](const Staff *staff) noexcept { return staff->layout_show(); });
 }
 
 size_t DomAccessor::ntracks() const {

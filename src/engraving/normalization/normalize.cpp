@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "normalize.h"
 
-#include <algorithm>
-
+#include <loia/algo.h>
 #include <loia/vec.h>
 
 #include "dom/box.h"
@@ -484,9 +483,10 @@ static void normalize_note_spanner(Spanner &spanner) {
         Note *end = bend.end_note();
         const auto type = bend.bend_type();
         const bool tab = bend.staff_type()->is_tab_staff();
-        const bool parenthesized = start->parentheses_mode() != ParenthesesMode::NONE ||
-                                   std::ranges::any_of(start->chord()->note_parentheses(),
-                                                       [&](const NoteParenthesisInfo &group) { return group.contains(start); });
+        const auto &parens = start->chord()->note_parentheses();
+        const bool parenthesized =
+            start->parentheses_mode() != ParenthesesMode::NONE ||
+            loia::any_of(parens.begin(), parens.end(), [&](const NoteParenthesisInfo &group) noexcept { return group.contains(start); });
         // These derived rules apply per staff; generic property propagation would
         // overwrite linked TAB notes with the standard staff's display convention.
         if (!tab && (type == GuitarBendType::PRE_BEND || type == GuitarBendType::PRE_DIVE) && !parenthesized && !start->ghost())

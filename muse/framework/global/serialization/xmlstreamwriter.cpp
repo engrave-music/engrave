@@ -23,6 +23,7 @@
 
 #include <loia/algo.h>
 #include <loia/limits.h>
+#include <loia/types.h>
 #include <loia/utf8.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -100,8 +101,8 @@ loia::String XmlStreamWriter::escape_string(const loia::StrView str, bool compac
     // that temporary before constructing it, and poll inside a large value.
     auto *budget = io::active_write_budget;
     if (budget) {
-        const auto max = loia::max_value<std::uint64_t>();
-        const auto amount = str.size() > max / 6 ? max : static_cast<std::uint64_t>(str.size()) * 6;
+        const auto max = loia::max_value<loia::u64>();
+        const auto amount = str.size() > max / 6 ? max : static_cast<loia::u64>(str.size()) * 6;
         if (!budget->charge(amount)) throw io::WriteBudgetStop{};
     }
     loia::String escaped;

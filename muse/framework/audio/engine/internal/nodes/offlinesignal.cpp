@@ -22,6 +22,8 @@
 
 #include "offlinesignal.h"
 
+#include <loia/math.h>
+
 using namespace muse::audio;
 using namespace muse::audio::engine;
 
@@ -40,7 +42,7 @@ void OfflineSignal::do_self_process(float *buffer, samples_t samples_per_channel
         const size_t frame_offset = s * channels_count;
         for (size_t ch = 0; ch < channels_count; ++ch) {
             const size_t idx = frame_offset + ch;
-            const float a = std::fabs(buffer[idx]);
+            const float a = loia::fabs(buffer[idx]);
             if (a > channel_peaks_[ch]) {
                 channel_peaks_[ch] = a;
             }

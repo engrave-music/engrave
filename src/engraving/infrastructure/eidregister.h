@@ -21,12 +21,10 @@
  */
 #pragma once
 
-#include <cstddef>
-#include <cstdint>
-
 #include <loia/array.h>
 #include <loia/hash_map.h>
 #include <loia/span.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -44,8 +42,8 @@ struct EngravingObject;
 // id, or another element already had it. The reader repairs both, so these count
 // load-time repairs, not a live inconsistency.
 struct EIDRepairCount {
-    size_t malformed = 0;
-    size_t duplicate = 0;
+    loia::usize malformed = 0;
+    loia::usize duplicate = 0;
 
     bool any() const { return malformed > 0 || duplicate > 0; }
 };
@@ -54,7 +52,21 @@ struct IdPlacement {
     int score = -1;
     int tick = -1;
     int track = -1;
-    friend auto operator<=>(const IdPlacement &, const IdPlacement &) = default;
+
+    friend constexpr bool operator==(const IdPlacement &, const IdPlacement &) noexcept = default;
+    friend constexpr bool operator!=(const IdPlacement &, const IdPlacement &) noexcept = default;
+
+    friend constexpr bool operator<(const IdPlacement &a, const IdPlacement &b) noexcept {
+        if (a.score != b.score) return a.score < b.score;
+        if (a.tick != b.tick) return a.tick < b.tick;
+        return a.track < b.track;
+    }
+
+    friend constexpr bool operator<=(const IdPlacement &a, const IdPlacement &b) noexcept { return !(b < a); }
+
+    friend constexpr bool operator>(const IdPlacement &a, const IdPlacement &b) noexcept { return b < a; }
+
+    friend constexpr bool operator>=(const IdPlacement &a, const IdPlacement &b) noexcept { return !(a < b); }
 };
 
 struct TouchedSlot {
@@ -67,7 +79,7 @@ struct TouchedSlot {
 struct EIDRegister {
     explicit EIDRegister(const DomPoolStore *dom_pool = nullptr);
 
-    uint64_t document_id() const noexcept { return document_; }
+    loia::u64 document_id() const noexcept { return document_; }
 
     EID new_eid(bool sequential = true);
     EID new_eid_for_item(const EngravingObject *item);
@@ -120,28 +132,28 @@ struct EIDRegister {
 
     // Every pair in the register, for the id bijection checks of the tests.
     loia::Vec<loia::Pair<EID, const EngravingObject *>> entries() const;
-    size_t size() const;
+    loia::usize size() const;
 
 private:
     friend struct CheckpointAccess;
     EIDRegister(const EIDRegister &) = delete;
     EIDRegister &operator=(const EIDRegister &) = delete;
 
-    static constexpr uint8_t flag_live = 1u << 0;
-    static constexpr uint8_t flag_published = 1u << 1;
+    static constexpr loia::u8 flag_live = 1u << 0;
+    static constexpr loia::u8 flag_published = 1u << 1;
 
     struct PoolSlotMeta {
         EID eid = EID::invalid();
-        uint32_t generation = 0; // 0 = unenrolled; matches DomId::generation() when enrolled
-        uint8_t flags = 0;
+        loia::u32 generation = 0; // 0 = unenrolled; matches DomId::generation() when enrolled
+        loia::u8 flags = 0;
     };
 
     struct SideSlot {
         EngravingObject *item = nullptr;
         EID eid = EID::invalid();
-        uint32_t generation = 1;
-        uint32_t next_free = 0;
-        uint8_t flags = 0;
+        loia::u32 generation = 1;
+        loia::u32 next_free = 0;
+        loia::u8 flags = 0;
     };
 
     static constexpr bool is_side_id(DomId id) noexcept {
@@ -160,13 +172,13 @@ private:
     TouchedSlot id_state_with_object(DomId id, const EngravingObject *obj_override, bool destroying) const;
     void touch(DomId id, const EngravingObject *obj_override = nullptr, bool destroying = false);
 
-    uint64_t document_ = 0;
+    loia::u64 document_ = 0;
     const DomPoolStore *dom_pool_ = nullptr;
     loia::Array<loia::Vec<PoolSlotMeta>, tot_element_types> pool_slots_;
     loia::Vec<SideSlot> side_slots_;
-    uint32_t free_side_slot_ = 0;
+    loia::u32 free_side_slot_ = 0;
     loia::HashMap<const EngravingObject *, DomId> side_by_ptr_;
-    uint32_t non_score_side_count_ = 0;
+    loia::u32 non_score_side_count_ = 0;
     loia::HashMap<EID, DomId> eid_to_id_;
     bool membership_ready_ = false;
     bool tracking_ = false;
@@ -174,6 +186,6 @@ private:
 
     EIDRepairCount repairs_;
 
-    uint64_t max_val_test_mode_ = 0;
+    loia::u64 max_val_test_mode_ = 0;
 };
 } // namespace mu::engraving

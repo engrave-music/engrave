@@ -24,10 +24,10 @@
 #define MUSE_AUDIO_IIRBIQUADFILTER_H
 
 #include <cassert>
-#include <cmath>
 
 #include <loia/algo.h>
 #include <loia/array.h>
+#include <loia/math.h>
 
 /**
  * Biquad filter routines with per-sample processing
@@ -48,19 +48,20 @@ inline void matched_zpole_coeffs(coeffT normf, coeffT Q, coeffT &a1, coeffT &a2)
     auto q = 1 / (2 * Q);
     auto w0 = normf * 6.28318530717958647692;
 
-    auto ex = std::exp(-q * w0);
+    auto ex = loia::exp(-q * w0);
     a1 = -2 * ex;
     if (q <= 1.0) {
-        a1 *= std::cos(std::sqrt(1 - sq(q)) * w0);
+        a1 *= loia::cos(loia::sqrt(1 - sq(q)) * w0);
     } else {
-        a1 *= std::cosh(std::sqrt(sq(q) - 1) * w0);
+        const auto x = loia::sqrt(sq(q) - 1) * w0;
+        a1 *= coeffT(0.5) * (loia::exp(x) + loia::exp(-x));
     }
     a2 = sq(ex);
 }
 
 /// calculate the phi angles for vicanek's matching form
 inline loia::Array<double, 3> phi_factors_for_freq(double normf) {
-    auto cw = 0.5 * cos(normf * 6.28318530717958647692);
+    auto cw = 0.5 * loia::cos(normf * 6.28318530717958647692);
     loia::Array<double, 3> phi;
     phi[0] = 0.5 + cw;
     phi[1] = 0.5 - cw;
@@ -75,9 +76,9 @@ inline loia::Array<double, 3> phi_coeffs_for_biquad_coeffs(double c0, double c1,
 
 /// convert phi matching form coeffs to biquad coeffs
 inline void biquad_coeffs_for_phi_coeffs(const loia::Array<double, 3> &C, double &c0, double &c1, double &c2) {
-    auto W = 0.5 * (std::sqrt(C[0]) + std::sqrt(C[1]));
-    c0 = 0.5 * (W + std::sqrt(sq(W) + C[2]));
-    c1 = 0.5 * (std::sqrt(C[0]) - std::sqrt(C[1]));
+    auto W = 0.5 * (loia::sqrt(C[0]) + loia::sqrt(C[1]));
+    c0 = 0.5 * (W + loia::sqrt(sq(W) + C[2]));
+    c1 = 0.5 * (loia::sqrt(C[0]) - loia::sqrt(C[1]));
     c2 = -0.25 * C[2] / c0;
 }
 } // namespace
@@ -281,7 +282,7 @@ inline Coeffs<double> create_band_shelf_matched(double cut_off_frequency, double
     normf = loia::min(normf, 0.5);
 
     Coeffs<double> cf;
-    matched_zpole_coeffs(normf, std::sqrt(gain_fact) * Q, cf.a1, cf.a2);
+    matched_zpole_coeffs(normf, loia::sqrt(gain_fact) * Q, cf.a1, cf.a2);
     auto phi = phi_factors_for_freq(normf);
     auto A = phi_coeffs_for_biquad_coeffs(1.0, cf.a1, cf.a2);
 
@@ -312,11 +313,11 @@ inline Coeffs<coeffT> create_low_pass1_p_matched(coeffT cut_off_frequency, coeff
 
     Coeffs<coeffT> cf;
     coeffT w0 = normf * 6.28318530717958647692;
-    cf.a1 = -std::exp(-w0);
+    cf.a1 = -loia::exp(-w0);
     cf.a2 = 0;
 
     coeffT normf_sq = sq(normf);
-    coeffT gn = std::sqrt(normf_sq / (coeffT(0.25) + normf_sq));
+    coeffT gn = loia::sqrt(normf_sq / (coeffT(0.25) + normf_sq));
     // 1. gain 1 at DC
     // 2. match gain at nyquist
     cf.b0 = coeffT(0.5) * (gn * (1 - cf.a1) + 1 + cf.a1);
@@ -340,10 +341,10 @@ inline Coeffs<coeffT> create_high_pass1_p_matched(coeffT cut_off_frequency, coef
 
     Coeffs<coeffT> cf;
     coeffT w0 = normf * 6.28318530717958647692;
-    cf.a1 = -std::exp(-w0);
+    cf.a1 = -loia::exp(-w0);
     cf.a2 = 0;
 
-    coeffT gn = std::sqrt(0.25 / (0.25 + sq(normf))); // analog gain at nyquist
+    coeffT gn = loia::sqrt(0.25 / (0.25 + sq(normf))); // analog gain at nyquist
     // 1. gain 0 at DC
     // 2. match gain at nyquist
     cf.b0 = coeffT(0.5) * (gn * (1 - cf.a1));
@@ -364,10 +365,10 @@ inline Coeffs<coeffT> create_high_pass1_p_matched(coeffT cut_off_frequency, coef
 template <typename T>
 inline Coeffs<T> create_allpass2_p(T cutoff_frequency, T Q, T sample_rate) {
     T w0 = 6.28318530717958647692 * cutoff_frequency / sample_rate;
-    auto alpha = 0.5 * std::sin(w0) / Q;
+    auto alpha = 0.5 * loia::sin(w0) / Q;
 
     auto b0 = 1 - alpha;
-    auto b1 = -2 * std::cos(w0);
+    auto b1 = -2 * loia::cos(w0);
     auto b2 = 1 + alpha;
     auto a0 = b2;
     auto a1 = b1;
@@ -386,11 +387,11 @@ inline Coeffs<T> create_allpass2_p(T cutoff_frequency, T Q, T sample_rate) {
 template <typename T>
 inline Coeffs<T> create_high_shelf2_p(T freq, T gain_fact, T sample_rate) {
     auto w = (6.28318530717958647692 * freq) / sample_rate;
-    auto alpha = std::sin(w) / sqrt(2.0);
-    auto cosw = std::cos(w);
-    auto A = std::sqrt(gain_fact);
+    auto alpha = loia::sin(w) / loia::sqrt(2.0);
+    auto cosw = loia::cos(w);
+    auto A = loia::sqrt(gain_fact);
     auto B = A + 1;
-    auto C = 2 * std::sqrt(A) * alpha;
+    auto C = 2 * loia::sqrt(A) * alpha;
     auto D = (A - 1) * cosw;
 
     auto b0 = A * (B + D + C);
@@ -426,7 +427,7 @@ inline void create3_band_tone_control4_p(T xover_freq_lm, T xover_freq_mh, T gai
     cf2 = create_high_shelf2_p(xover_freq_mh, gain_fact_h / gain_fact_m, sample_rate);
 
     // adjust gain to match at DC
-    float gain_l = std::sqrt(gain_fact_l);
+    float gain_l = loia::sqrt(gain_fact_l);
     cf1.b0 *= gain_l;
     cf1.b1 *= gain_l;
     cf1.b2 *= gain_l;

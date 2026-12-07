@@ -22,6 +22,8 @@
 
 #include "instrument.h"
 
+#include <loia/algo.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "drumset.h"
@@ -540,10 +542,9 @@ PartChannelSettingsLink &PartChannelSettingsLink::operator=(PartChannelSettingsL
 void swap(PartChannelSettingsLink &l1, PartChannelSettingsLink &l2) noexcept {
     mu::engraving::swap(static_cast<ChannelListener &>(l1), static_cast<ChannelListener &>(l2));
     mu::engraving::swap(l1.bound_lifetime_, l2.bound_lifetime_);
-    using std::swap;
-    swap(l1.main_, l2.main_);
-    swap(l1.bound_, l2.bound_);
-    swap(l1.excerpt_, l2.excerpt_);
+    loia::swap(l1.main_, l2.main_);
+    loia::swap(l1.bound_, l2.bound_);
+    loia::swap(l1.excerpt_, l2.excerpt_);
 }
 
 //---------------------------------------------------------
@@ -617,7 +618,7 @@ void Instrument::update_gate_time(int *gate_time, const loia::String &name) cons
             // Imagine ["staccato", "accent"] articulations
             // accent will override the gate time,
             // so we have to take the minimum value from all articulations
-            *gate_time = std::min(*gate_time, a.gate_time);
+            *gate_time = loia::min(*gate_time, a.gate_time);
             break;
         }
     }

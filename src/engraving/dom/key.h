@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/array.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../types/types.h"
@@ -149,7 +150,7 @@ struct AccidentalState {
 
 private:
 
-    uint8_t state_[::mu::engraving::max_acc_state] = {}; // (0 -- 4) | TIE_CONTEXT
+    loia::u8 state_[::mu::engraving::max_acc_state] = {}; // (0 -- 4) | TIE_CONTEXT
     loia::Array<bool, ::mu::engraving::max_acc_state> force_restate_accidental_;
 };
 

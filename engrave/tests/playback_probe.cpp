@@ -9,6 +9,7 @@
 
 #include <loia/box.h>
 #include <loia/fmt.h>
+#include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/time.h>
 #include <loia/utility.h>
@@ -121,7 +122,7 @@ int export_probe(int argc, char **argv, loia::Optional<loia::Box<engrave::Engine
                 music::test::FlatDump{text}.track(id, instrument, events);
                 a.write(text.view().data(), static_cast<std::streamsize>(text.view().size()));
             };
-            test::PlaybackCapture::synth = &c;
+            test::PlaybackCapture::synth = [&](loia::StrView text) { c.write(text.data(), static_cast<std::streamsize>(text.size())); };
             music::FlatPlaybackCapture::projection = [&](const mu::engraving::PlaybackScore &flat) {
                 music::test::FlatProjection projection;
                 projection.score(flat);
@@ -164,7 +165,7 @@ int export_probe(int argc, char **argv, loia::Optional<loia::Box<engrave::Engine
         const auto returned = Clock::now();
         test::AllocationMetrics::enabled = false;
         test::PlaybackCapture::track = {};
-        test::PlaybackCapture::synth = nullptr;
+        test::PlaybackCapture::synth = {};
         music::FlatPlaybackCapture::projection = {};
         music::FlatPlaybackCapture::dump_note = {};
         if (!measure) {

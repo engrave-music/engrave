@@ -23,6 +23,8 @@
 #ifndef MU_ENGRAVING_PARSERBASE_H
 #define MU_ENGRAVING_PARSERBASE_H
 
+#include <loia/utility.h>
+
 #include "global/asserts.h"
 #include "mpe/mpetypes.h"
 #include "playback/renderingcontext.h"
@@ -41,7 +43,7 @@ struct MetaParserBase {
 protected:
     static void append_articulation_data(muse::mpe::ArticulationMeta &&meta, muse::mpe::ArticulationMap &result) {
         result.emplace(meta.type,
-                       muse::mpe::ArticulationAppliedData(std::forward<muse::mpe::ArticulationMeta>(meta), 0, muse::mpe::hundred_percent));
+                       muse::mpe::ArticulationAppliedData(loia::forward<muse::mpe::ArticulationMeta>(meta), 0, muse::mpe::hundred_percent));
     }
 };
 } // namespace mu::engraving

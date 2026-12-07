@@ -22,6 +22,7 @@
 
 #include "importmusicxmlnotepitch.h"
 
+#include <loia/math.h>
 #include <loia/str_view.h>
 
 #include "../shared/musicxmlsupport.h"
@@ -139,7 +140,7 @@ void MusicXmlNotePitch::pitch(muse::XmlStreamReader &e) {
                 logger_->log_error(muse::text_ops::arg("invalid alter '%1'", alter), &e);
                 bool ok2;
                 const double altervalue = muse::text_ops::to_double(alter, &ok2);
-                if (ok2 && (std::abs(altervalue) < 2.0) && (acc_type_ == AccidentalType::NONE)) {
+                if (ok2 && (loia::abs(altervalue) < 2.0) && (acc_type_ == AccidentalType::NONE)) {
                     // try to see if a microtonal accidental is needed
                     acc_type_ = microtonal_guess(altervalue);
 

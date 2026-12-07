@@ -22,9 +22,8 @@
 
 #include "image.h"
 
-#include <cmath>
-
 #include <loia/fs.h>
+#include <loia/math.h>
 #include <loia/path.h>
 #include <loia/string.h>
 
@@ -67,7 +66,7 @@ static muse::SizeF svg_intrinsic_size(loia::Span<const loia::u8> data) {
         if (scale != 1.0 || unit == "px") value = muse::text_ops::left(value, value.size() - 2);
         bool ok = false;
         const double result = muse::text_ops::to_double(value, &ok) * scale;
-        return ok && std::isfinite(result) && result > 0.0 ? result : 0.0;
+        return ok && loia::is_finite(result) && result > 0.0 ? result : 0.0;
     };
     double width = length(xml.attribute("width"));
     double height = length(xml.attribute("height"));

@@ -22,6 +22,8 @@
 
 #include "spannersmetaparser.h"
 
+#include <loia/utility.h>
+
 #include "dom/glissando.h"
 #include "dom/note.h"
 #include "dom/pedal.h"
@@ -136,5 +138,5 @@ void SpannersMetaParser::do_parse(const EngravingItem *item, const RenderingCont
     articulation_meta.overall_duration = duration_from_start_and_ticks(spanner_ctx.score, spanner_ctx.nominal_position_start_tick,
                                                                        overall_duration_ticks, spanner_ctx.position_tick_offset);
 
-    append_articulation_data(std::move(articulation_meta), result);
+    append_articulation_data(loia::move(articulation_meta), result);
 }

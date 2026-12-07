@@ -21,6 +21,7 @@
  */
 #include "guitardivelayout.h"
 
+#include <loia/algo.h>
 #include <loia/flat_set.h>
 #include <loia/hash_map.h>
 #include <loia/ring.h>
@@ -428,7 +429,7 @@ void GuitarDiveLayout::layout_dip(GuitarBend *bend, GuitarBendSegmentData &seg, 
     PointF note_pos = start_note->system_pos();
     double center_x = note_pos.x() + 0.5 * start_note->width();
     double spatium = bend->spatium();
-    double base_y = std::min(-spatium, note_pos.y() - 0.5 * start_note->height() - spatium);
+    double base_y = loia::min(-spatium, note_pos.y() - 0.5 * start_note->height() - spatium);
 
     const double v_height = 2 * spatium;
     const double v_width = 2 * spatium;

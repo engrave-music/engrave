@@ -21,12 +21,11 @@
  */
 #pragma once
 
-#include <functional>
-
 #include <loia/btree.h>
 #include <loia/hash.h>
 #include <loia/hash_map.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "draw/types/color.h"
@@ -63,20 +62,20 @@ enum class Grip : signed char {
     GRIPS = 6 // number of grips for slur
 };
 
-using staff_idx_t = size_t;
+using staff_idx_t = loia::usize;
 
-using track_idx_t = size_t;
+using track_idx_t = loia::usize;
 using TracksMap = loia::BTreeMultiMap<track_idx_t, track_idx_t>;
 
-using voice_idx_t = size_t;
+using voice_idx_t = loia::usize;
 
-using system_idx_t = size_t;
-using part_idx_t = size_t;
-using page_idx_t = size_t;
+using system_idx_t = loia::usize;
+using part_idx_t = loia::usize;
+using page_idx_t = loia::usize;
 
-using string_idx_t = size_t;
+using string_idx_t = loia::usize;
 
-using semitone_t = int8_t;
+using semitone_t = loia::i8;
 
 ///   The value of this enum determines the "stacking order"
 ///   of elements on the canvas.
@@ -236,7 +235,7 @@ enum class ElementType : unsigned char {
     MAXTYPE
 };
 
-constexpr size_t tot_element_types = static_cast<size_t>(ElementType::MAXTYPE);
+constexpr loia::usize tot_element_types = static_cast<loia::usize>(ElementType::MAXTYPE);
 
 // Items must be added here to enable autoplace
 // Add new types to the appropriate group below as needed
@@ -1318,15 +1317,6 @@ enum class TupletNumberType : unsigned char { SHOW_NUMBER, SHOW_RELATION, NO_TEX
 
 enum class TupletBracketType : unsigned char { AUTO_BRACKET, SHOW_BRACKET, SHOW_NO_BRACKET };
 } // namespace mu::engraving
-
-template <>
-struct std::hash<mu::engraving::InstrumentTrackId> {
-    std::size_t operator()(const mu::engraving::InstrumentTrackId &s) const noexcept {
-        std::size_t h1 = std::hash<int>{}(static_cast<int>(s.part_id.to_uint64()));
-        std::size_t h2 = static_cast<std::size_t>(s.instrument_id.hash());
-        return h1 ^ (h2 << 1);
-    }
-};
 
 namespace loia {
 template <>

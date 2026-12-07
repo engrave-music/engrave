@@ -21,10 +21,10 @@
  */
 #pragma once
 
+#include <loia/flat_set.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
-#include "global/flatmap.h"
 #include "noteemitter.h"
 
 namespace mu::engraving {
@@ -47,7 +47,7 @@ private:
     };
 
     using PitchOffsets = loia::Vec<loia::Pair<muse::mpe::timestamp_t, muse::mpe::pitch_level_t>>;
-    using BendTimeFactorMap = muse::FlatMap<muse::mpe::timestamp_t, BendTimeFactors>;
+    using BendTimeFactorMap = loia::FlatMap<muse::mpe::timestamp_t, BendTimeFactors>;
 
     static void render_multibend(const Note *start_note, const RenderingContext &start_note_ctx, const NoteEmitter &emitter);
     static void render_note(const Note *note, const RenderingContext &ctx, const NoteEmitter &emitter);

@@ -23,6 +23,7 @@
 #include "transform.h"
 
 #include <loia/algo.h>
+#include <loia/math.h>
 
 #include "log.h"
 #include "painterpath.h"
@@ -439,8 +440,8 @@ Transform &Transform::rotate(double a) noexcept {
         cosa = -1.;
     } else {
         double b = deg2rad * a;
-        sina = std::sin(b);
-        cosa = std::cos(b);
+        sina = loia::sin(b);
+        cosa = loia::cos(b);
     }
     switch (inline_type()) {
         case TransformationType::NONE:
@@ -489,8 +490,8 @@ Transform &Transform::rotate(double a) noexcept {
 }
 
 Transform &Transform::rotate_radians(double a) noexcept {
-    double sina = std::sin(a);
-    double cosa = std::cos(a);
+    double sina = loia::sin(a);
+    double cosa = loia::cos(a);
     switch (inline_type()) {
         case TransformationType::NONE:
         case TransformationType::TRANSLATE:

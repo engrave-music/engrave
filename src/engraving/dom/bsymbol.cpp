@@ -22,7 +22,7 @@
 
 #include "bsymbol.h"
 
-#include <cmath>
+#include <loia/utility.h>
 
 #include "containers.h"
 #include "log.h"

@@ -23,6 +23,7 @@
 
 #include <loia/algo.h>
 #include <loia/limits.h>
+#include <loia/math.h>
 
 #include "log.h"
 
@@ -61,7 +62,10 @@ loia::Vec<Fraction> BendChordDurationSplitter::find_valid_note_split(const Fract
     do {
         durations = fill_durations_by_proportions(total_duration, proportions, input_max_denominator, skip_first_best);
 
-        Fraction accumulated_duration = std::accumulate(durations.begin(), durations.end(), Fraction(0, 1));
+        Fraction accumulated_duration(0, 1);
+        for (const Fraction &d : durations) {
+            accumulated_duration += d;
+        }
         Fraction last_duration = total_duration - accumulated_duration;
 
         if (last_duration.is_not_zero() && !last_duration.negative() &&
@@ -166,7 +170,7 @@ static Fraction find_closest_displayable_duration(const Fraction &total_duration
         double original_fraction = static_cast<double>(numerator) / denominator;
         double candidate_fraction = static_cast<double>(candidate_numerator) / requested_denominator;
 
-        double difference = std::fabs(original_fraction - candidate_fraction);
+        double difference = loia::fabs(original_fraction - candidate_fraction);
 
         if (difference < min_difference) {
             Fraction result_candidate_fraction(candidate_numerator, requested_denominator);

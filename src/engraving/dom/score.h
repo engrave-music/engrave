@@ -27,8 +27,6 @@
  Definition of Score class.
 */
 
-#include <cstdint>
-
 #include <loia/arc.h>
 #include <loia/array.h>
 #include <loia/box.h>
@@ -37,6 +35,7 @@
 #include <loia/fn.h>
 #include <loia/optional.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../automation/automationtypes_fwd.h"
@@ -159,7 +158,7 @@ enum class SystemDividerType : unsigned char;
 struct ScoreSlotTable {
     struct Slot {
         Score *score = nullptr;
-        uint32_t generation = 1;
+        loia::u32 generation = 1;
     };
 
     loia::Vec<Slot> slots;
@@ -168,16 +167,16 @@ struct ScoreSlotTable {
         for (loia::usize i = 0; i < slots.size(); ++i) {
             if (!slots[i].score && slots[i].generation < DomId::max_generation) {
                 slots[i].score = score;
-                return DomId::make(static_cast<uint32_t>(i + 1u), slots[i].generation, ElementType::SCORE);
+                return DomId::make(static_cast<loia::u32>(i + 1u), slots[i].generation, ElementType::SCORE);
             }
         }
         slots.push_back(Slot{score, 1u});
-        return DomId::make(static_cast<uint32_t>(slots.size()), 1u, ElementType::SCORE);
+        return DomId::make(static_cast<loia::u32>(slots.size()), 1u, ElementType::SCORE);
     }
 
     void unregister_score(DomId id) noexcept {
         if (id.is_null() || id.is_layout_pool() || id.type() != ElementType::SCORE) return;
-        const uint32_t idx = id.index();
+        const loia::u32 idx = id.index();
         if (idx >= slots.size()) return;
         Slot &slot = slots[idx];
         if (slot.generation != id.generation()) return;
@@ -187,7 +186,7 @@ struct ScoreSlotTable {
 
     Score *get(DomId id) const noexcept {
         if (id.is_null() || id.is_layout_pool() || id.type() != ElementType::SCORE) return nullptr;
-        const uint32_t idx = id.index();
+        const loia::u32 idx = id.index();
         if (idx >= slots.size()) return nullptr;
         const Slot &slot = slots[idx];
         return slot.score && slot.generation == id.generation() ? slot.score : nullptr;
@@ -243,7 +242,7 @@ public:
 
     bool no_staves() const { return staves_.empty(); }
 
-    void insert_part(Part *, size_t target_part_idx);
+    void insert_part(Part *, loia::usize target_part_idx);
     void append_part(Part *);
     void remove_part(Part *);
     void insert_staff(Staff *, staff_idx_t);
@@ -264,23 +263,23 @@ public:
 
     const loia::Vec<StaffId> &staff_ids() const noexcept { return staves_; }
 
-    size_t nstaves() const { return staves_.size(); }
+    loia::usize nstaves() const { return staves_.size(); }
 
-    size_t visible_staves_count() const;
+    loia::usize visible_staves_count() const;
     bool all_staves_invisible() const;
 
-    size_t ntracks() const { return staves_.size() * ::mu::engraving::voices; }
+    loia::usize ntracks() const { return staves_.size() * ::mu::engraving::voices; }
 
     staff_idx_t staff_idx(const Staff *) const;
     staff_idx_t staff_idx(const Part *) const;
 
-    Staff *staff(size_t n) const { return (n < staves_.size()) ? resolve(staves_[n]) : nullptr; }
+    Staff *staff(loia::usize n) const { return (n < staves_.size()) ? resolve(staves_[n]) : nullptr; }
 
     Staff *staff_by_id(const muse::ID &staff_id) const;
     Part *part_by_id(const muse::ID &part_id) const;
 
     void clear_system_object_staves();
-    void add_system_object_staff(Staff *staff, size_t position = muse::nidx);
+    void add_system_object_staff(Staff *staff, loia::usize position = muse::nidx);
     void remove_system_object_staff(Staff *staff);
 
     loia::Vec<Staff *> system_object_staves() const;
@@ -296,8 +295,8 @@ public:
     void change_spanner_elements(Spanner *spanner, EngravingItem *start_element, EngravingItem *end_element);
     void change_element(EngravingItem *old_element, EngravingItem *new_element);
     void change_chord_rest_len(ChordRest *cr, const TDuration &);
-    void remove_part_tracked(Part *part, size_t part_idx = muse::nidx);
-    void insert_part_tracked(Part *part, size_t target_part_index);
+    void remove_part_tracked(Part *part, loia::usize part_idx = muse::nidx);
+    void insert_part_tracked(Part *part, loia::usize target_part_index);
     void remove_staff_tracked(Staff *staff);
     void insert_staff_tracked(Staff *staff, staff_idx_t idx, bool create_rests = true);
 
@@ -314,8 +313,8 @@ public:
 
     void update_instrument_change_transpositions(KeySigEvent &key, Staff *staff, const Fraction &tick);
 
-    Note *set_grace_note(Chord *, int pitch, NoteType type, int len, std::size_t index = 0);
-    Note *set_grace_note(Chord *, int pitch, NoteType type, const TDuration &duration, std::size_t index = 0);
+    Note *set_grace_note(Chord *, int pitch, NoteType type, int len, loia::usize index = 0);
+    Note *set_grace_note(Chord *, int pitch, NoteType type, const TDuration &duration, loia::usize index = 0);
 
     GuitarBend *add_guitar_bend(GuitarBendType type, Note *note, Note *end_note = nullptr);
 
@@ -373,7 +372,7 @@ public:
 
     const loia::Vec<PartId> &part_ids() const noexcept { return parts_; }
 
-    size_t visible_part_count() const;
+    loia::usize visible_part_count() const;
     loia::Vec<Part *> visible_parts() const;
     loia::Vec<SharedPart *> shared_parts() const;
     bool has_shared_parts() const;
@@ -417,7 +416,9 @@ public:
     MeasureBase *get_next_prev_section_break(MeasureBase *, bool) const;
     EngravingItem *get_score_element_of_measure_base(MeasureBase *) const;
 
-    int file_division(int t) const { return static_cast<int>(((int64_t) t * Constants::division + file_division_ / 2) / file_division_); }
+    int file_division(int t) const {
+        return static_cast<int>((static_cast<loia::i64>(t) * Constants::division + file_division_ / 2) / file_division_);
+    }
 
     void set_file_division(int t) { file_division_ = t; }
 
@@ -492,7 +493,7 @@ public:
 
     ScoreOrder score_order() const;
     void set_score_order(ScoreOrder order);
-    void update_braces_and_barlines(Part *part, size_t index);
+    void update_braces_and_barlines(Part *part, loia::usize index);
     void set_brackets_and_barlines();
     void remap_brackets_and_barlines();
 
@@ -521,7 +522,7 @@ public:
     const TempoTimeline &tempo_timeline(bool expand_repeats) const;
     void set_tempo_timeline_override(loia::Optional<TempoTimeline> timeline);
 
-    size_t npages() const { return pages().size(); }
+    loia::usize npages() const { return pages().size(); }
 
     page_idx_t page_idx(const Page *page) const { return muse::index_of(pages(), page); }
 
@@ -576,10 +577,10 @@ public:
         bool dirty = true;
         Fraction start{0, 1};
         Fraction end{-1, 1};
-        std::uint64_t whole_count = 0;
-        std::uint64_t range_count = 0;
-        std::uint64_t font_generation = 0;
-        std::uint64_t revision = 0;
+        loia::u64 whole_count = 0;
+        loia::u64 range_count = 0;
+        loia::u64 font_generation = 0;
+        loia::u64 revision = 0;
         Fraction last_start{0, 1};
         Fraction last_end{-1, 1};
     };
@@ -769,7 +770,7 @@ public:
 
     loia::Vec<staff_idx_t> unique_staves() const;
 
-    size_t nmeasures() const;
+    loia::usize nmeasures() const;
 
     bool has_harmonies() const;
     int harmony_count() const;
@@ -830,18 +831,18 @@ public:
 
     const auto &system_dividers() const { return system_dividers_; }
 
-    const SystemDivider *system_divider(size_t system_idx, SystemDividerType type) const;
-    void add_system_divider(size_t system_idx, OwnedPtr<SystemDivider> divider);
+    const SystemDivider *system_divider(loia::usize system_idx, SystemDividerType type) const;
+    void add_system_divider(loia::usize system_idx, OwnedPtr<SystemDivider> divider);
 
     AutomationDataConstPtr automation_data() const;
 
     friend struct Chord;
 
-    BracketType bracket_type(staff_idx_t staff_idx, size_t idx) const;
-    size_t bracket_span(staff_idx_t staff_idx, size_t idx) const;
+    BracketType bracket_type(staff_idx_t staff_idx, loia::usize idx) const;
+    loia::usize bracket_span(staff_idx_t staff_idx, loia::usize idx) const;
     DomHandleRange<BracketItem> brackets(staff_idx_t staff_idx) const;
     loia::Vec<BracketItemId> &mut_bracket_ids(staff_idx_t staff_idx);
-    size_t bracket_levels(staff_idx_t staff_idx) const;
+    loia::usize bracket_levels(staff_idx_t staff_idx) const;
 
 protected:
     void on_time_inserted(const Fraction &tick, const Fraction &len, const loia::Vec<RepeatSegmentInfo> &old_segments);
@@ -914,7 +915,7 @@ private:
     //
 
     // Authored entries never participate in layout; systems own generated clones.
-    loia::BTreeMap<size_t, loia::Array<SystemDividerId, 2>> system_dividers_;
+    loia::BTreeMap<loia::usize, loia::Array<SystemDividerId, 2>> system_dividers_;
 
     MStyle style_;
     ChordList chord_list_;
@@ -946,7 +947,7 @@ private:
 
     loia::Optional<loia::Box<PaddingTables>> padding_tables_;
     double minimum_padding_unit_ = 0.0;
-    uint32_t layout_alloc_depth_ = 0;
+    loia::u32 layout_alloc_depth_ = 0;
 };
 
 struct ScopedLayoutAllocation {

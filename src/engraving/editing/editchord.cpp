@@ -22,8 +22,10 @@
 
 #include "editchord.h"
 
+#include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/flat_set.h>
+#include <loia/utility.h>
 
 #include "../dom/arpeggio.h"
 #include "../dom/articulation.h"
@@ -114,7 +116,7 @@ void EditChord::remove_chord_parentheses(Chord *chord, loia::Vec<Note *> notes, 
         group_it->second.push_back(n);
     }
 
-    for (auto pair_iterator = notes_by_group.rbegin(); pair_iterator != notes_by_group.rend(); pair_iterator = std::next(pair_iterator)) {
+    for (auto pair_iterator = notes_by_group.rbegin(); pair_iterator != notes_by_group.rend(); ++pair_iterator) {
         auto group_notes_pair = *pair_iterator;
         const NoteParenthesisInfo *paren_info = &chord->note_parentheses()[group_notes_pair.first];
         const auto paren_notes = paren_info->notes();
@@ -124,14 +126,13 @@ void EditChord::remove_chord_parentheses(Chord *chord, loia::Vec<Note *> notes, 
         }
 
         // Only some notes marked for removal. Remove from lowest note up. This keeps the paren group splitting logic safe
-        for (auto note_iterator = group_notes_pair.second.begin(); note_iterator != group_notes_pair.second.end();
-             note_iterator = std::next(note_iterator)) {
+        for (auto note_iterator = group_notes_pair.second.begin(); note_iterator != group_notes_pair.second.end(); ++note_iterator) {
             Note *note = *note_iterator;
             const NoteParenthesisInfo *cur_paren_info = note->parenthesis_info();
             const auto notes_list = cur_paren_info->notes();
-            auto note_pos = std::find(notes_list.begin(), notes_list.end(), note);
+            auto note_pos = loia::find(notes_list.begin(), notes_list.end(), note);
 
-            if (note_pos != notes_list.end() && std::next(note_pos) != notes_list.end() && note_pos != notes_list.begin()) {
+            if (note_pos != notes_list.end() && (note_pos + 1) != notes_list.end() && note_pos != notes_list.begin()) {
                 loia::Vec<Note *> new_note_group(note_pos + 1, notes_list.end());
 
                 for (Note *note_to_remove : new_note_group) {

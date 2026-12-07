@@ -24,10 +24,10 @@
 
 #include <cassert>
 
+#include <loia/flat_set.h>
 #include <loia/string.h>
 
 #include "../types/types.h"
-#include "global/flatmap.h"
 
 namespace mu::engraving {
 int ticks_beat(int n);
@@ -125,7 +125,7 @@ struct SigEvent {
 
     SigEvent(const Fraction &s, const Fraction &ss, int bar = 0) : timesig_(s), nominal_(ss), bar_(bar) {}
 
-    bool operator==(const SigEvent &e) const;
+    bool operator==(const SigEvent &e) const noexcept;
 
     bool valid() const { return timesig_.is_valid(); }
 
@@ -154,7 +154,7 @@ private:
 //   SigList
 //---------------------------------------------------------
 
-struct TimeSigMap : muse::FlatMap<int, SigEvent> {
+struct TimeSigMap : loia::FlatMap<int, SigEvent> {
 
 public:
     TimeSigMap() {}

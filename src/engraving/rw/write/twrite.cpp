@@ -23,9 +23,11 @@
 
 #include <stdexcept>
 
+#include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/charconv.h>
 #include <loia/hash_map.h>
+#include <loia/math.h>
 #include <loia/span.h>
 #include <loia/string.h>
 #include <loia/utf8.h>
@@ -386,7 +388,7 @@ void write_property_value(XmlWriter &xml, Pid pid, PropertyValue p, PropertyValu
     const bool round_trip = xml.round_trip_doubles();
     if (PType::ABSOLUTE == type) {
         double f1 = p.to_real();
-        if (d.is_valid() && (round_trip ? f1 == d.to_real() : std::abs(f1 - d.to_real()) < 0.0001)) {
+        if (d.is_valid() && (round_trip ? f1 == d.to_real() : loia::abs(f1 - d.to_real()) < 0.0001)) {
             return;
         }
         p = PropertyValue(round_trip ? Spatium(f1) : Spatium::from_absolute(f1, spatium));
@@ -396,7 +398,7 @@ void write_property_value(XmlWriter &xml, Pid pid, PropertyValue p, PropertyValu
         if (d.is_valid()) {
             PointF p2 = d.value<PointF>();
             if (round_trip ? (p1.x() == p2.x() && p1.y() == p2.y()) :
-                             (std::abs(p1.x() - p2.x()) < 0.0001 && std::abs(p1.y() - p2.y()) < 0.0001)) {
+                             (loia::abs(p1.x() - p2.x()) < 0.0001 && loia::abs(p1.y() - p2.y()) < 0.0001)) {
                 return;
             }
         }
@@ -545,8 +547,8 @@ void write_authored_common(const EngravingItem *owner, AuthoredChildKey child, X
         if (track != ctx.cur_track() && track != muse::nidx) xml.tag("track", static_cast<int>(track) + ctx.track_diff());
     }
     write_authored_unit(owner, child, xml);
-    for (auto pid :
-         {Pid::COLOR, Pid::VISIBLE, Pid::Z, Pid::OFFSET, Pid::PLACEMENT, Pid::POSITION_LINKED_TO_MASTER, Pid::APPEARANCE_LINKED_TO_MASTER})
+    for (auto pid : loia::Array{Pid::COLOR, Pid::VISIBLE, Pid::Z, Pid::OFFSET, Pid::PLACEMENT, Pid::POSITION_LINKED_TO_MASTER,
+                                Pid::APPEARANCE_LINKED_TO_MASTER})
         if (pid != Pid::OFFSET || child.role != AuthoredChildRole::SPANNER_SEGMENT ||
             (table.find(child, pid) && !table.find(child, pid)->value.value<PointF>().is_null()))
             write_authored_property(owner, child, xml, ctx, pid);
@@ -657,8 +659,8 @@ void write_merged_authored_paren(const Chord *owner, AuthoredChildRole role, loi
         if (wrote_unit) break;
     }
 
-    for (Pid pid :
-         {Pid::COLOR, Pid::VISIBLE, Pid::Z, Pid::OFFSET, Pid::PLACEMENT, Pid::POSITION_LINKED_TO_MASTER, Pid::APPEARANCE_LINKED_TO_MASTER})
+    for (Pid pid : loia::Array{Pid::COLOR, Pid::VISIBLE, Pid::Z, Pid::OFFSET, Pid::PLACEMENT, Pid::POSITION_LINKED_TO_MASTER,
+                               Pid::APPEARANCE_LINKED_TO_MASTER})
         write_first_authored(pid);
 
     loia::Vec<Pid> emitted;
@@ -667,7 +669,7 @@ void write_merged_authored_paren(const Chord *owner, AuthoredChildRole role, loi
         for (const auto &entry : table.entries) {
             if (entry.child != key || entry.flags == PropertyFlags::STYLED || !entry.value.is_valid() ||
                 common_authored_property(entry.pid) || entry.pid == Pid::HORIZONTAL_DIRECTION ||
-                std::find(emitted.begin(), emitted.end(), entry.pid) != emitted.end())
+                loia::find(emitted.begin(), emitted.end(), entry.pid) != emitted.end())
                 continue;
             write_authored_property(owner, key, xml, ctx, entry.pid);
             emitted.push_back(entry.pid);
@@ -698,7 +700,7 @@ void write_authored_segment_text(const EngravingItem *owner, const AuthoredOverr
     }
     for (const auto &entry : table.entries) {
         if (entry.child != key || common_authored_property(entry.pid) || entry.pid == Pid::TEXT_STYLE || entry.pid == Pid::TEXT ||
-            std::find(written.begin(), written.end(), entry.pid) != written.end())
+            loia::find(written.begin(), written.end(), entry.pid) != written.end())
             continue;
         write_authored_property(owner, key, xml, ctx, entry.pid);
     }
@@ -743,7 +745,7 @@ void write_authored_segments(const EngravingItem *owner, bool slur, XmlWriter &x
         if (!slur) {
             const auto *subtype = table.find(key, Pid::SUBTYPE);
             if (subtype) xml.tag("subtype", subtype->value.to_int());
-            for (auto pid : {Pid::OFFSET, Pid::OFFSET2}) {
+            for (auto pid : loia::Array{Pid::OFFSET, Pid::OFFSET2}) {
                 const auto *entry = table.find(key, pid);
                 if (!entry) continue;
                 PointF point = entry->value.value<PointF>();
@@ -753,7 +755,7 @@ void write_authored_segments(const EngravingItem *owner, bool slur, XmlWriter &x
             }
             write_authored_property(owner, key, xml, ctx, Pid::BEND_VERTEX_OFF);
         } else {
-            for (auto pid : {Pid::SLUR_UOFF1, Pid::SLUR_UOFF2, Pid::SLUR_UOFF3, Pid::SLUR_UOFF4})
+            for (auto pid : loia::Array{Pid::SLUR_UOFF1, Pid::SLUR_UOFF2, Pid::SLUR_UOFF3, Pid::SLUR_UOFF4})
                 write_authored_property(owner, key, xml, ctx, pid);
         }
         write_authored_property(owner, key, xml, ctx, Pid::MIN_DISTANCE);
@@ -1000,7 +1002,7 @@ void TWrite::write_item_properties(const EngravingItem *item, XmlWriter &xml, Wr
         xml.tag("track", t);
     }
 
-    for (Pid pid : {Pid::COLOR, Pid::VISIBLE, Pid::Z}) {
+    for (Pid pid : loia::Array{Pid::COLOR, Pid::VISIBLE, Pid::Z}) {
         if (item->property_flags(pid) == PropertyFlags::NOSTYLE) {
             write_property(item, xml, pid);
         }
@@ -1185,7 +1187,7 @@ void TWrite::write(const Beam *item, XmlWriter &xml, WriteContext &ctx) {
     write_property(item, xml, Pid::BEAM_CROSS_STAFF_MOVE);
 
     int idx = item->direction_idx();
-    for (int direction : {idx, 1 - idx}) {
+    for (int direction : loia::Array{idx, 1 - idx}) {
         uint32_t next = 0;
         for (const auto &entry : item->authored_overrides.entries) {
             if (entry.child.role != AuthoredChildRole::BEAM_FRAGMENT || entry.child.direction != direction || entry.pid != Pid::BEAM_POS)
@@ -1234,8 +1236,8 @@ void TWrite::write_box_properties(const Box *item, XmlWriter &xml, WriteContext 
 }
 
 void TWrite::write_properties(const Box *item, XmlWriter &xml, WriteContext &ctx) {
-    for (Pid id : {Pid::BOX_HEIGHT, Pid::BOX_WIDTH, Pid::TOP_GAP, Pid::BOTTOM_GAP, Pid::LEFT_MARGIN, Pid::RIGHT_MARGIN, Pid::TOP_MARGIN,
-                   Pid::BOTTOM_MARGIN, Pid::BOX_AUTOSIZE, Pid::SIZE_SPATIUM_DEPENDENT}) {
+    for (Pid id : loia::Array{Pid::BOX_HEIGHT, Pid::BOX_WIDTH, Pid::TOP_GAP, Pid::BOTTOM_GAP, Pid::LEFT_MARGIN, Pid::RIGHT_MARGIN,
+                              Pid::TOP_MARGIN, Pid::BOTTOM_MARGIN, Pid::BOX_AUTOSIZE, Pid::SIZE_SPATIUM_DEPENDENT}) {
         bool force = ((item->is_v_box() || item->is_f_box()) && id == Pid::BOX_HEIGHT) || (item->is_h_box() && id == Pid::BOX_WIDTH);
         write_property(item, xml, id, force);
     }
@@ -1371,7 +1373,7 @@ void TWrite::write(const Chord *item, XmlWriter &xml, WriteContext &ctx) {
             if (const auto it = sp->note_paren_groups.find(item); it != sp->note_paren_groups.end()) {
                 for (const Write470NoteParenMerge &group : it->second) {
                     xml.start_element("NoteParenGroup");
-                    for (auto role : {AuthoredChildRole::PAREN_LEFT, AuthoredChildRole::PAREN_RIGHT}) {
+                    for (auto role : loia::Array{AuthoredChildRole::PAREN_LEFT, AuthoredChildRole::PAREN_RIGHT}) {
                         write_merged_authored_paren(item, role, group.source_ordinals, xml, ctx);
                     }
                     xml.start_element("Notes");
@@ -1388,7 +1390,7 @@ void TWrite::write(const Chord *item, XmlWriter &xml, WriteContext &ctx) {
         for (const NoteParenthesisInfo &paren_pair : item->note_parentheses()) {
             xml.start_element("NoteParenGroup");
 
-            for (auto role : {AuthoredChildRole::PAREN_LEFT, AuthoredChildRole::PAREN_RIGHT}) {
+            for (auto role : loia::Array{AuthoredChildRole::PAREN_LEFT, AuthoredChildRole::PAREN_RIGHT}) {
                 const AuthoredChildKey key{role, paren_ordinal, 0, 1};
                 write_authored_child(item, key, "Parenthesis", xml, ctx);
             }
@@ -1773,7 +1775,7 @@ void TWrite::write(const Glissando *item, XmlWriter &xml, WriteContext &ctx) {
         xml.tag_property("isHarpGliss", PropertyValue(item->is_harp_gliss().value()));
     }
 
-    for (auto id : {Pid::GLISS_SHIFT, Pid::GLISS_EASEIN, Pid::GLISS_EASEOUT}) {
+    for (auto id : loia::Array{Pid::GLISS_SHIFT, Pid::GLISS_EASEIN, Pid::GLISS_EASEOUT}) {
         write_property(item, xml, id);
     }
 
@@ -1819,7 +1821,7 @@ void TWrite::write_properties(const SLine *item, XmlWriter &xml, WriteContext &c
         xml.tag("diagonal", item->diagonal());
     }
 
-    for (Pid pid : {Pid::LINE_WIDTH, Pid::LINE_STYLE, Pid::DASH_LINE_LEN, Pid::DASH_GAP_LEN}) {
+    for (Pid pid : loia::Array{Pid::LINE_WIDTH, Pid::LINE_STYLE, Pid::DASH_LINE_LEN, Pid::DASH_GAP_LEN}) {
         if (item->property_flags(pid) == PropertyFlags::NOSTYLE) {
             write_property(item, xml, pid);
         }
@@ -1863,7 +1865,7 @@ void TWrite::write_properties(const Spanner *item, XmlWriter &xml, WriteContext 
 
 void TWrite::write(const GradualTempoChange *item, XmlWriter &xml, WriteContext &ctx) {
     xml.start_element(item);
-    for (Pid pid : {Pid::TEMPO_CHANGE_TYPE, Pid::TEMPO_EASING_METHOD, Pid::TEMPO_CHANGE_FACTOR, Pid::SNAP_AFTER}) {
+    for (Pid pid : loia::Array{Pid::TEMPO_CHANGE_TYPE, Pid::TEMPO_EASING_METHOD, Pid::TEMPO_CHANGE_FACTOR, Pid::SNAP_AFTER}) {
         if (item->property_flags(pid) == PropertyFlags::NOSTYLE) {
             write_property(item, xml, pid);
         }
@@ -1894,9 +1896,9 @@ void TWrite::write(const Hairpin *item, XmlWriter &xml, WriteContext &ctx) {
     xml.start_element(item);
     xml.tag("subtype", int(item->hairpin_type()));
 
-    for (Pid pid :
-         {Pid::VELO_CHANGE, Pid::HAIRPIN_CIRCLEDTIP, Pid::SINGLE_NOTE_DYNAMICS, Pid::VELO_CHANGE_METHOD, Pid::VOICE_ASSIGNMENT,
-          Pid::DIRECTION, Pid::CENTER_BETWEEN_STAVES, Pid::SNAP_BEFORE, Pid::SNAP_AFTER, Pid::HAIRPIN_HEIGHT, Pid::HAIRPIN_CONT_HEIGHT}) {
+    for (Pid pid : loia::Array{Pid::VELO_CHANGE, Pid::HAIRPIN_CIRCLEDTIP, Pid::SINGLE_NOTE_DYNAMICS, Pid::VELO_CHANGE_METHOD,
+                               Pid::VOICE_ASSIGNMENT, Pid::DIRECTION, Pid::CENTER_BETWEEN_STAVES, Pid::SNAP_BEFORE, Pid::SNAP_AFTER,
+                               Pid::HAIRPIN_HEIGHT, Pid::HAIRPIN_CONT_HEIGHT}) {
         if (item->property_flags(pid) == PropertyFlags::NOSTYLE) {
             write_property(item, xml, pid);
         }
@@ -2442,8 +2444,8 @@ void TWrite::write(const LayoutBreak *item, XmlWriter &xml, WriteContext &ctx) {
     xml.start_element(item);
     write_item_properties(item, xml, ctx);
 
-    for (auto id : {Pid::LAYOUT_BREAK, Pid::PAUSE, Pid::START_WITH_LONG_NAMES, Pid::START_WITH_MEASURE_ONE, Pid::FIRST_SYSTEM_INDENTATION,
-                    Pid::SHOW_COURTESY}) {
+    for (auto id : loia::Array{Pid::LAYOUT_BREAK, Pid::PAUSE, Pid::START_WITH_LONG_NAMES, Pid::START_WITH_MEASURE_ONE,
+                               Pid::FIRST_SYSTEM_INDENTATION, Pid::SHOW_COURTESY}) {
         write_property(item, xml, id);
     }
 
@@ -2574,9 +2576,9 @@ void TWrite::write(const Note *item, XmlWriter &xml, WriteContext &ctx) {
         }
         xml.end_element();
     }
-    for (Pid id : {Pid::PITCH, Pid::CENT_OFFSET, Pid::TPC1, Pid::TPC2, Pid::SMALL, Pid::MIRROR_HEAD, Pid::DOT_POSITION, Pid::HEAD_SCHEME,
-                   Pid::HEAD_GROUP, Pid::USER_VELOCITY, Pid::PLAY, Pid::TUNING, Pid::FRET, Pid::STRING, Pid::GHOST, Pid::DEAD,
-                   Pid::HEAD_TYPE, Pid::FIXED, Pid::FIXED_LINE}) {
+    for (Pid id : loia::Array{Pid::PITCH, Pid::CENT_OFFSET, Pid::TPC1, Pid::TPC2, Pid::SMALL, Pid::MIRROR_HEAD, Pid::DOT_POSITION,
+                              Pid::HEAD_SCHEME, Pid::HEAD_GROUP, Pid::USER_VELOCITY, Pid::PLAY, Pid::TUNING, Pid::FRET, Pid::STRING,
+                              Pid::GHOST, Pid::DEAD, Pid::HEAD_TYPE, Pid::FIXED, Pid::FIXED_LINE}) {
         write_property(item, xml, id);
     }
 
@@ -2623,7 +2625,7 @@ void TWrite::write(const NoteLine *item, XmlWriter &xml, WriteContext &ctx) {
 
 void TWrite::write(const Ottava *item, XmlWriter &xml, WriteContext &ctx) {
     xml.start_element(item);
-    for (Pid pid : {Pid::OTTAVA_TYPE, Pid::NUMBERS_ONLY}) {
+    for (Pid pid : loia::Array{Pid::OTTAVA_TYPE, Pid::NUMBERS_ONLY}) {
         if (item->property_flags(pid) == PropertyFlags::NOSTYLE) {
             write_property(item, xml, pid);
         }
@@ -2766,7 +2768,7 @@ void TWrite::write(const PartialTie *item, XmlWriter &xml, WriteContext &ctx) {
 
 void TWrite::write(const PartialLyricsLine *item, XmlWriter &xml, WriteContext &ctx) {
     xml.start_element(item);
-    for (Pid pid : {Pid::VERSE, Pid::CENTER_BETWEEN_STAVES}) {
+    for (Pid pid : loia::Array{Pid::VERSE, Pid::CENTER_BETWEEN_STAVES}) {
         if (ctx.is_470() && pid == Pid::CENTER_BETWEEN_STAVES &&
             (item->center_between_staves() != AutoOnOff::ON || item->score()->nstaves() < 2)) {
             continue;
@@ -3234,7 +3236,7 @@ void TWrite::write(const System *item, XmlWriter &xml, WriteContext &ctx) {
     xml.start_element(item);
     const auto *score = item->score();
     const auto index = muse::index_of(score->systems(), item);
-    for (auto side : {SystemDividerType::LEFT, SystemDividerType::RIGHT}) {
+    for (auto side : loia::Array{SystemDividerType::LEFT, SystemDividerType::RIGHT}) {
         if (const auto *authored = score->system_divider(index, side)) write(authored, xml, ctx);
     }
     xml.end_element();
@@ -3369,7 +3371,7 @@ void TWrite::write(const TremoloTwoChord *item, XmlWriter &xml, WriteContext &ct
     write_item_properties(item, xml, ctx);
 
     const int idx = item->direction_idx();
-    for (int direction : {idx, 1 - idx}) {
+    for (int direction : loia::Array{idx, 1 - idx}) {
         const auto *entry =
             item->authored_overrides.find({AuthoredChildRole::BEAM_FRAGMENT, 0, static_cast<uint8_t>(direction)}, Pid::BEAM_POS);
         if (!entry) continue;

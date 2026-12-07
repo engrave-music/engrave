@@ -1,18 +1,17 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #pragma once
 
-#include <cstddef>
-
 #include <loia/box.h>
+#include <loia/flat_set.h>
 #include <loia/fn.h>
 #include <loia/hash_map.h>
 #include <loia/optional.h>
+#include <loia/types.h>
 #include <loia/unique_fn.h>
 #include <loia/vec.h>
 
 #include "engraving/infrastructure/dompoolstore.h"
 #include "engraving/types/stavesharing.h"
-#include "global/flatmap.h"
 
 namespace mu::engraving {
 struct Beam;
@@ -43,7 +42,7 @@ struct LayoutDataStore {
         loia::Vec<Spanner *> shared_spanners;
         loia::Vec<const Spanner *> suppressed_shared_spanners;
         loia::Vec<Tuplet *> shared_tuplets;
-        muse::FlatMap<const SharedPart *, RenderedStaveSharingStates> stave_sharing_states;
+        loia::FlatMap<const SharedPart *, RenderedStaveSharingStates> stave_sharing_states;
         loia::Vec<const SharedPart *> suspended_shared_parts;
     };
 
@@ -72,7 +71,7 @@ struct LayoutDataStore {
     void note_shape_written() noexcept;
     void prune_spanner_segments();
 
-    size_t size() const;
+    loia::usize size() const;
     const ItemLayoutData *find(const EngravingItem &item) const;
     ItemLayoutData *mut_data(EngravingItem &item);
     void erase(EngravingItem &item);
@@ -94,7 +93,7 @@ private:
     // Declared first so layout_dom_pool_ outlives output_ and records_.
     loia::Box<DomPoolStore> layout_dom_pool_;
     loia::Box<Records> records_;
-    size_t total_size_ = 0;
+    loia::usize total_size_ = 0;
     Score *score_;
     ScoreOutput output_;
     loia::HashMap<const EngravingItem *, EngravingItem *> layout_copies_;

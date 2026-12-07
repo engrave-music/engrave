@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include <loia/flat_set.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/vec.h>
@@ -29,7 +30,6 @@
 #include "engraving/dom/guitarbend.h"
 #include "engraving/dom/pitchspelling.h"
 #include "engraving/dom/tremolobar.h"
-#include "global/flatmap.h"
 #include "types.h"
 
 namespace mu::engraving {
@@ -107,9 +107,9 @@ struct TConv {
 
     static loia::StrView to_xml(ChangeMethod v);
     static ChangeMethod from_xml(loia::StrView tag, ChangeMethod def);
-    static muse::FlatMap<int /*positionTick*/, int> easing_value_curve(const int ticks_duration, const int steps_count, const int amplitude,
+    static loia::FlatMap<int /*positionTick*/, int> easing_value_curve(const int ticks_duration, const int steps_count, const int amplitude,
                                                                        const ChangeMethod method);
-    static muse::FlatMap<int /*positionTick*/, double> easing_value_curve(const int ticks_duration, const int steps_count,
+    static loia::FlatMap<int /*positionTick*/, double> easing_value_curve(const int ticks_duration, const int steps_count,
                                                                           const double amplitude, const ChangeMethod method);
 
     static loia::String to_xml(const PitchValue &v);

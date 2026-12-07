@@ -22,10 +22,8 @@
 
 #pragma once
 
-#include <cstddef>
-#include <iterator>
-
 #include <loia/btree.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "dom/domid.h"
@@ -47,9 +45,8 @@ struct SpannerMap {
     using IdIntervalList = FlatIntervalIndex<SpannerId>::IntervalList;
 
     struct ConstIterator {
-        using iterator_category = std::forward_iterator_tag;
         using value_type = loia::Pair<int, Spanner *>;
-        using difference_type = std::ptrdiff_t;
+        using difference_type = loia::isize;
         using reference = value_type;
 
         struct ArrowProxy {
@@ -131,7 +128,7 @@ struct SpannerMap {
             return storage ? ConstIterator(storage->upper_bound(tick), storage->cend(), score) : ConstIterator{};
         }
 
-        size_t size() const noexcept { return storage ? storage->size() : 0; }
+        loia::usize size() const noexcept { return storage ? storage->size() : 0; }
 
         bool empty() const noexcept { return !storage || storage->empty(); }
     };
@@ -159,7 +156,7 @@ struct SpannerMap {
 
     bool empty() const noexcept { return map_.empty(); }
 
-    size_t size() const noexcept { return map_.size(); }
+    loia::usize size() const noexcept { return map_.size(); }
 
     void add_spanner(Spanner *s);
     bool remove_spanner(Spanner *s);

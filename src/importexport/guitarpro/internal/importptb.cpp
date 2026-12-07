@@ -21,12 +21,13 @@
  */
 #include "importptb.h"
 
-#include <cmath>
-#include <iterator>
 #include <stdexcept>
 
+#include <loia/algo.h>
 #include <loia/fmt.h>
+#include <loia/math.h>
 #include <loia/utf8.h>
+#include <loia/utility.h>
 
 #include "assert.h"
 #include "engraving/dom/articulation.h"
@@ -358,7 +359,7 @@ void PowerTab::read_time_signature(PtBar *bar) {
     read_u_int8(); // measure pulses
 
     bar->numerator = ((data - (data % 8)) / 8) + 1;
-    bar->denominator = pow(2, data % 8);
+    bar->denominator = loia::pow(2, data % 8);
 }
 
 void PowerTab::read_bar_line(PtSection &sec) {
@@ -463,7 +464,7 @@ void PowerTab::read_position(int staff, int voice, PtSection &sec) {
     beat.tuplet = (data3 & 0x20) != 0;
 
     if (beat.duration != 0) {
-        duration_value = std::max((int) duration_value, beat.duration);
+        duration_value = loia::max((int) duration_value, beat.duration);
     }
 
     beat.duration = duration_value;
@@ -649,7 +650,7 @@ void PowerTab::fill_measure(tBeatList &elist, Measure *measure, int staff, loia:
                 }
 
                 const StringData *sd = score->staff(staff)->part()->instrument()->string_data();
-                const int k = std::max(int(track_strings.size()) - n.str - 1, 0);
+                const int k = loia::max(int(track_strings.size()) - n.str - 1, 0);
                 if (!sd || static_cast<size_t>(k) >= sd->string_list().size()) {
                     LOGE() << "string data missing for note pitch";
                     continue;
@@ -871,7 +872,7 @@ void PowerTab::add_to_score(PtSection &sec) {
     loia::Vec<loia::Vec<Note *>> tied_notes(staves);
     for (auto &nvec : tied_notes) {
         nvec.resize(10);
-        memset(nvec.data(), 0, sizeof(Note *) * 10);
+        loia::mem_set(nvec.data(), 0, sizeof(Note *) * 10);
     }
 
     if (sec.beats.size() > static_cast<size_t>(staves)) {
@@ -1196,7 +1197,7 @@ Err PowerTab::read() {
                     sec.beats.push_back({});
                 }
                 for (auto &beat : sec.beats[i]) {
-                    parts[i].push_back(std::move(beat));
+                    parts[i].push_back(loia::move(beat));
                 }
                 sec.beats[i].clear();
             }
@@ -1206,15 +1207,15 @@ Err PowerTab::read() {
             for (int i = 0; i < staves; ++i) {
                 if (!parts[i].empty()) {
                     for (auto &beat : sec.beats[i]) {
-                        parts[i].push_back(std::move(beat));
+                        parts[i].push_back(loia::move(beat));
                     }
-                    sec.beats[i] = std::move(parts[i]);
+                    sec.beats[i] = loia::move(parts[i]);
                     parts[i].clear();
                 }
             }
             add_to_score(sec);
             for (int i = 0; i < staves; ++i) {
-                parts[i] = std::move(sec.beats[i]);
+                parts[i] = loia::move(sec.beats[i]);
             }
         }
 

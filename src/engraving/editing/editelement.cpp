@@ -20,6 +20,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <loia/algo.h>
+#include <loia/flat_set.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "../dom/accidental.h"
@@ -70,7 +73,6 @@
 #include "editstaffbrackets.h"
 #include "edittimesig.h"
 #include "engraving/dom/dummyparent.h"
-#include "global/flatmap.h"
 #include "log.h"
 #include "mutationsession.h"
 #include "transpose.h"
@@ -250,10 +252,14 @@ TextBase *Score::add_text(TextStyleType type, EngravingItem *destination_element
             Harmony *harmony = Factory::create_harmony(new_parent);
             harmony->set_track(track);
 
-            static const muse::FlatMap<TextStyleType, HarmonyType> harmony_types = {
-                {TextStyleType::HARMONY_A, HarmonyType::STANDARD},
-                {TextStyleType::HARMONY_ROMAN, HarmonyType::ROMAN},
-                {TextStyleType::HARMONY_NASHVILLE, HarmonyType::NASHVILLE}};
+            static const loia::FlatMap<TextStyleType, HarmonyType> harmony_types = [] {
+                static constexpr loia::Pair<TextStyleType, HarmonyType> entries[] = {
+                    {TextStyleType::HARMONY_A, HarmonyType::STANDARD},
+                    {TextStyleType::HARMONY_ROMAN, HarmonyType::ROMAN},
+                    {TextStyleType::HARMONY_NASHVILLE, HarmonyType::NASHVILLE},
+                };
+                return loia::FlatMap<TextStyleType, HarmonyType>::from_span(entries);
+            }();
             harmony->set_harmony_type(harmony_types.at(type));
 
             text_box = harmony;
@@ -287,7 +293,7 @@ TextBase *Score::add_text(TextStyleType type, EngravingItem *destination_element
                 }
                 const PartialLyricsLine *line = to_partial_lyrics_line(spanner.value);
 
-                no = std::max(no, line->verse() + 1);
+                no = loia::max(no, line->verse() + 1);
             }
 
             // Also check how many partial lines there are

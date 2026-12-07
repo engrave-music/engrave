@@ -22,6 +22,8 @@
 
 #include "tremolometaparser.h"
 
+#include <loia/utility.h>
+
 #include "../../renderingcontext.h"
 #include "dom/chord.h"
 #include "dom/tremolosinglechord.h"
@@ -78,7 +80,7 @@ void TremoloSingleMetaParser::do_parse(const EngravingItem *item, const Renderin
     articulation_meta.overall_duration =
         timestamp_from_ticks(ctx.score, ctx.nominal_position_start_tick + overall_duration_ticks) - ctx.nominal_timestamp;
 
-    append_articulation_data(std::move(articulation_meta), result);
+    append_articulation_data(loia::move(articulation_meta), result);
 }
 
 void TremoloTwoMetaParser::do_parse(const EngravingItem *item, const RenderingContext &ctx, mpe::ArticulationMap &result) {
@@ -115,5 +117,5 @@ void TremoloTwoMetaParser::do_parse(const EngravingItem *item, const RenderingCo
     articulation_meta.overall_duration =
         timestamp_from_ticks(ctx.score, ctx.nominal_position_start_tick + overall_duration_ticks) - ctx.nominal_timestamp;
 
-    append_articulation_data(std::move(articulation_meta), result);
+    append_articulation_data(loia::move(articulation_meta), result);
 }

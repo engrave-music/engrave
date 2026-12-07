@@ -21,13 +21,11 @@
  */
 #include "beamlayout.h"
 
-#include <algorithm>
-#include <cfloat>
-#include <cmath>
-
+#include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/limits.h>
+#include <loia/math.h>
 
 #include "beamtremololayout.h"
 #include "chordlayout.h"
@@ -101,8 +99,8 @@ void BeamLayout::layout(Beam *item, const LayoutContext &ctx) {
     Beam::LayoutData *ldata = item->mutldata();
     // all of the beam layout code depends on _elements being in order by tick
     // this may not be the case if two cr's were recently swapped.
-    std::sort(item->rendered_elements().begin(), item->rendered_elements().end(),
-              [](const ChordRest *a, const ChordRest *b) -> bool { return a->tick() < b->tick(); });
+    loia::sort(item->rendered_elements().begin(), item->rendered_elements().end(),
+               [](const ChordRest *a, const ChordRest *b) noexcept -> bool { return a->tick() < b->tick(); });
     System *system = item->system();
 
     loia::Vec<ChordRest *> crl;
@@ -241,13 +239,13 @@ void BeamLayout::layout1(Beam *item, LayoutContext &ctx) {
     staff_idx_t staff_idx = muse::nidx;
     for (ChordRest *cr : item->rendered_elements()) {
         double m = cr->is_small() ? ctx.conf().style_d(Sid::SMALL_NOTE_MAG) : 1.0;
-        mag = std::max(mag, m);
+        mag = loia::max(mag, m);
         if (cr->is_chord()) {
             Chord *chord = to_chord(cr);
             staff_idx = chord->v_staff_idx();
             int i = chord->staff_move();
-            item->set_min_move(std::min(item->min_cr_move(), i));
-            item->set_max_move(std::max(item->max_cr_move(), i));
+            item->set_min_move(loia::min(item->min_cr_move(), i));
+            item->set_max_move(loia::max(item->max_cr_move(), i));
 
             for (int distance : chord->note_distances()) {
                 item->note_positions().push_back(BeamBase::NotePosition(distance, cr->v_staff_idx()));
@@ -255,7 +253,7 @@ void BeamLayout::layout1(Beam *item, LayoutContext &ctx) {
         }
     }
 
-    std::sort(item->note_positions().begin(), item->note_positions().end());
+    loia::sort(item->note_positions().begin(), item->note_positions().end());
     ldata->set_mag(mag);
 
     item->set_cross(item->min_cr_move() != item->max_cr_move());
@@ -395,8 +393,8 @@ void BeamLayout::layout2(Beam *item, const LayoutContext &ctx, const loia::Vec<C
         double end_y = item->beam_fragments()[frag]->py2[fragment_index];
         if (ctx.conf().style_b(Sid::SNAP_CUSTOM_BEAMS_TO_GRID)) {
             const double quarter_space = item->visual_spatium() / 4;
-            start_y = round(start_y / quarter_space) * quarter_space;
-            end_y = round(end_y / quarter_space) * quarter_space;
+            start_y = loia::round(start_y / quarter_space) * quarter_space;
+            end_y = loia::round(end_y / quarter_space) * quarter_space;
         }
         if (is_jianpu_staff && BeamTremoloLayout::no_slope(item)) {
             // A styled Jianpu beam is horizontal; flatten here, as editing a no-slope beam does.
@@ -695,7 +693,7 @@ void BeamLayout::create_beams(LayoutContext &ctx, Measure *measure) {
                 }
                 int beat = (mcr->rtick() * stretch).ticks() / Constants::division;
                 if (muse::contains(beat_subdivision, beat)) {
-                    beat_subdivision[beat] = std::min(beat_subdivision[beat], mcr->duration_type());
+                    beat_subdivision[beat] = loia::min(beat_subdivision[beat], mcr->duration_type());
                 } else {
                     beat_subdivision[beat] = mcr->duration_type();
                 }
@@ -871,25 +869,25 @@ void BeamLayout::vertical_adjust_beamed_rests(Rest *rest, Beam *beam, LayoutCont
     const double rest_to_beam_clearance =
         up ? beam_shape.vertical_clearance(rest_shape, min_beam_to_rest_x_dist) : rest_shape.vertical_clearance(beam_shape);
     const double line_distance = rest->staff()->line_distance(rest->tick()) * spatium;
-    if (line_distance <= 0.0 || !std::isfinite(line_distance)) {
+    if (line_distance <= 0.0 || !loia::is_finite(line_distance)) {
         return;
     }
 
-    // vertical_clearance() returns DBL_MAX when shapes do not overlap horizontally.
-    if (rest_to_beam_clearance == DBL_MAX || !std::isfinite(rest_to_beam_clearance)) {
+    // vertical_clearance() returns max_value<double>() when shapes do not overlap horizontally.
+    if (rest_to_beam_clearance == loia::max_value<double>() || !loia::is_finite(rest_to_beam_clearance)) {
         return;
     }
 
     auto clamp_to_int = [](double value) -> int {
-        if (std::isnan(value)) {
+        if (loia::is_nan(value)) {
             return 0;
         }
         constexpr double k_min = static_cast<double>(loia::min_value<int>());
         constexpr double k_max = static_cast<double>(loia::max_value<int>());
-        return static_cast<int>(std::clamp(value, k_min, k_max));
+        return static_cast<int>(loia::clamp(value, k_min, k_max));
     };
 
-    int clearance_in_steps = clamp_to_int(std::ceil(rest_to_beam_clearance / line_distance));
+    int clearance_in_steps = clamp_to_int(loia::ceil(rest_to_beam_clearance / line_distance));
     up ? rest->vertical_clearance().set_above(clearance_in_steps) : rest->vertical_clearance().set_below(clearance_in_steps);
 
     if (rest_to_beam_clearance > rest_to_beam_padding) {
@@ -899,7 +897,7 @@ void BeamLayout::vertical_adjust_beamed_rests(Rest *rest, Beam *beam, LayoutCont
     const bool rest_is_locked = rest->vertical_clearance().locked();
     if (!rest_is_locked) {
         double overlap = (rest_to_beam_padding - rest_to_beam_clearance);
-        int line_moves = clamp_to_int(std::ceil(overlap / line_distance));
+        int line_moves = clamp_to_int(loia::ceil(overlap / line_distance));
         if (line_moves == loia::min_value<int>()) {
             line_moves = loia::max_value<int>();
         }
@@ -947,9 +945,9 @@ void BeamLayout::check_cross_pos_and_stem_consistency(Beam *beam, LayoutContext 
             chord->segment()->create_shape(chord->staff_idx());
         }
         if (actual_up) {
-            correct_cross_staff_idx = std::min(correct_cross_staff_idx, chord->staff_move());
+            correct_cross_staff_idx = loia::min(correct_cross_staff_idx, chord->staff_move());
         } else {
-            correct_cross_staff_idx = std::max(correct_cross_staff_idx, chord->staff_move() + 1);
+            correct_cross_staff_idx = loia::max(correct_cross_staff_idx, chord->staff_move() + 1);
         }
     }
 
@@ -1120,9 +1118,9 @@ bool BeamLayout::calc_is_beamlet_before(const Beam *item, Chord *chord, int i, i
         if (previous->is_chord()) {
             previous_chord_level = to_chord(previous)->beams();
             if (is_after16_break) {
-                previous_chord_level = std::min(previous_chord_level, 1);
+                previous_chord_level = loia::min(previous_chord_level, 1);
             } else if (is_after32_break) {
-                previous_chord_level = std::min(previous_chord_level, 2);
+                previous_chord_level = loia::min(previous_chord_level, 2);
             }
             break;
         }

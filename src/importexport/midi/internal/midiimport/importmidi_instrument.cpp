@@ -21,10 +21,9 @@
  */
 #include "importmidi_instrument.h"
 
-#include <algorithm>
 #include <cstdint>
-#include <iterator>
 
+#include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/limits.h>
@@ -324,12 +323,21 @@ static const InstrumentTemplate *find_instrument(const loia::String &group_id, c
 
 // returns number of pitches which are present in p1, but missing in p2
 static int count_missing_pitches(const loia::BTreeSet<int> &p1, const loia::BTreeSet<int> &p2) {
-    loia::Vec<int> missing_pitches;
-    missing_pitches.reserve(p1.size());
-
-    std::set_difference(p1.begin(), p1.end(), p2.begin(), p2.end(), std::back_inserter(missing_pitches));
-
-    return static_cast<int>(missing_pitches.size());
+    int count = 0;
+    auto it1 = p1.begin();
+    auto it2 = p2.begin();
+    while (it1 != p1.end()) {
+        if (it2 == p2.end() || *it1 < *it2) {
+            ++count;
+            ++it1;
+        } else if (*it2 < *it1) {
+            ++it2;
+        } else {
+            ++it1;
+            ++it2;
+        }
+    }
+    return count;
 }
 
 // find instrument with maximum MIDI program
@@ -475,8 +483,8 @@ static loia::Pair<int, int> find_min_max_pitch(const MTrack &track) {
 
     for (const auto entry : track.chords.entries()) {
         for (const auto &note : entry.event.notes) {
-            min_pitch = std::min(min_pitch, note.pitch);
-            max_pitch = std::max(max_pitch, note.pitch);
+            min_pitch = loia::min(min_pitch, note.pitch);
+            max_pitch = loia::max(max_pitch, note.pitch);
         }
     }
     return loia::Pair{min_pitch, max_pitch};
@@ -488,7 +496,7 @@ static int find_max_pitch_diff(const loia::Pair<int, int> &min_max_pitch, const 
         diff = templ->min_pitch_p - min_max_pitch.first;
     }
     if (min_max_pitch.second > templ->max_pitch_p) {
-        diff = std::max(diff, min_max_pitch.second - templ->max_pitch_p);
+        diff = loia::max(diff, min_max_pitch.second - templ->max_pitch_p);
     }
 
     return diff;
@@ -504,34 +512,34 @@ static bool has_common_genre(const loia::Vec<const InstrumentGenre *> &genres) {
 }
 
 void sort_instrument_templates(loia::Vec<const InstrumentTemplate *> &templates, const loia::Pair<int, int> &min_max_pitch) {
-    std::stable_sort(templates.begin(), templates.end(),
-                     [min_max_pitch](const InstrumentTemplate *templ1, const InstrumentTemplate *templ2) {
-                         const int diff1 = find_max_pitch_diff(min_max_pitch, templ1);
-                         const int diff2 = find_max_pitch_diff(min_max_pitch, templ2);
+    loia::stable_sort(templates.begin(), templates.end(),
+                      [min_max_pitch](const InstrumentTemplate *templ1, const InstrumentTemplate *templ2) noexcept {
+                          const int diff1 = find_max_pitch_diff(min_max_pitch, templ1);
+                          const int diff2 = find_max_pitch_diff(min_max_pitch, templ2);
 
-                         if (diff1 != diff2) {
-                             return diff1 < diff2;
-                         }
-                         // if drumset is not null - it's a particular drum instrument
-                         // if drum set is null - it's a common drumset
-                         // so prefer particular drum instruments
-                         if (templ1->drumset && !templ2->drumset) {
-                             return true;
-                         }
-                         if (!templ1->drumset && templ2->drumset) {
-                             return false;
-                         }
-                         // prefer instruments with the "common" genre
-                         const bool has_common1 = has_common_genre(templ1->genres);
-                         const bool has_common2 = has_common_genre(templ2->genres);
-                         if (has_common1 && !has_common2) {
-                             return true;
-                         }
-                         if (!has_common1 && has_common2) {
-                             return false;
-                         }
-                         return templ1->genres.size() > templ2->genres.size();
-                     });
+                          if (diff1 != diff2) {
+                              return diff1 < diff2;
+                          }
+                          // if drumset is not null - it's a particular drum instrument
+                          // if drum set is null - it's a common drumset
+                          // so prefer particular drum instruments
+                          if (templ1->drumset && !templ2->drumset) {
+                              return true;
+                          }
+                          if (!templ1->drumset && templ2->drumset) {
+                              return false;
+                          }
+                          // prefer instruments with the "common" genre
+                          const bool has_common1 = has_common_genre(templ1->genres);
+                          const bool has_common2 = has_common_genre(templ2->genres);
+                          if (has_common1 && !has_common2) {
+                              return true;
+                          }
+                          if (!has_common1 && has_common2) {
+                              return false;
+                          }
+                          return templ1->genres.size() > templ2->genres.size();
+                      });
 }
 
 loia::Vec<const InstrumentTemplate *> find_suitable_instruments(const MTrack &track) {

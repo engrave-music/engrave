@@ -20,6 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/vec.h>
 
@@ -221,7 +222,7 @@ loia::Vec<Rest *> Score::set_rests(const Fraction &input_tick, track_idx_t track
             loia::Vec<TDuration> d_list;
             if (tuplet || f == Fraction(0, 1)) {
                 d_list = to_duration_list(l, use_dots);
-                std::reverse(d_list.begin(), d_list.end());
+                loia::reverse(d_list.begin(), d_list.end());
             } else {
                 Fraction time_stretch = staff->time_stretch(tick);
                 d_list = to_rhythmic_duration_list(f, true, (tick - measure->tick()) * time_stretch, sigmap()->timesig(tick).nominal(),

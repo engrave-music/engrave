@@ -23,6 +23,7 @@
 
 #include <cassert>
 
+#include <loia/algo.h>
 #include <loia/limits.h>
 
 #include "engraving/dom/mscore.h"
@@ -97,7 +98,7 @@ namespace {
 //---------------------------------------------------------
 
 static unsigned lcm(int a, int b) {
-    const int g = std::gcd(a, b);
+    const int g = loia::gcd(a, b);
 
 #ifndef NDEBUG
     assert(!is_division_overflow(a, g));
@@ -121,7 +122,7 @@ ReducedFraction::ReducedFraction(const engraving::Fraction &fraction)
 ReducedFraction ReducedFraction::from_ticks(int ticks) { return ReducedFraction(ticks, engraving::Constants::division * 4).reduced(); }
 
 ReducedFraction ReducedFraction::reduced() const {
-    const int tmp = std::gcd(numerator_, denominator_);
+    const int tmp = loia::gcd(numerator_, denominator_);
 
 #ifndef NDEBUG
     assert(!is_division_overflow(numerator_, tmp));
@@ -157,7 +158,7 @@ void ReducedFraction::reduce() {
         denominator_ = 1;
         return;
     }
-    const int tmp = std::gcd(numerator_, denominator_);
+    const int tmp = loia::gcd(numerator_, denominator_);
 
 #ifndef NDEBUG
     assert(!is_division_overflow(numerator_, tmp));

@@ -1,10 +1,10 @@
 #include "read_test_fixture.h"
 
 #include <loia/btree.h>
+#include <loia/flat_set.h>
 
 #include "engraving/dom/dummyparent.h"
 #include "engraving/infrastructure/domchildren.h"
-#include "global/flatmap.h"
 
 namespace read_test {
 
@@ -163,9 +163,9 @@ void query_rows(loia::Span<const engrave::ElementInfo> elements, loia::BTreeMult
 /// Compares two row sets, reporting the rows whose counts differ rather than the whole
 /// set.
 void expect_same_rows(const loia::BTreeMultiSet<Row> &expected, const loia::BTreeMultiSet<Row> &actual, loia::StrView what) {
-    muse::FlatMap<Row, int> wanted;
+    loia::FlatMap<Row, int> wanted;
     for (const Row &row : expected) ++wanted[row];
-    muse::FlatMap<Row, int> got;
+    loia::FlatMap<Row, int> got;
     for (const Row &row : actual) ++got[row];
     int reported = 0;
     for (const auto &[row, count] : wanted) {
@@ -392,8 +392,8 @@ void expect_discard_rebuild_parity(engrave::Document &document, mu::engraving::S
         if (const auto *table = authored_override_table(item)) overrides.emplace_back(item, *table);
     }
     if (require_chord_overrides) {
-        ASSERT_TRUE(
-            std::ranges::any_of(overrides, [](const auto &entry) { return entry.first->is_chord() && !entry.second.entries.empty(); }));
+        ASSERT_TRUE(std::any_of(overrides.begin(), overrides.end(),
+                                [](const auto &entry) { return entry.first->is_chord() && !entry.second.entries.empty(); }));
     }
     const auto check_source = [&] {
         EXPECT_EQ(document.revision(), revision);

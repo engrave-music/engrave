@@ -23,6 +23,7 @@
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "../midishared/midifile.h"
@@ -73,7 +74,7 @@ void split_chord(MidiEventId &chord_id, const loia::HashSet<int> &notes_to_move,
         assert(!notes.empty());
         assert(!new_chord.notes.empty());
 
-        chord_id = chords.insert(chords.tick(chord_id), std::move(new_chord));
+        chord_id = chords.insert(chords.tick(chord_id), loia::move(new_chord));
     }
 }
 
@@ -144,7 +145,7 @@ loia::BTreeMap<int, MTrack> split_drum_track(const MTrack &drum_track) {
             new_chord.notes.clear();
             new_chord.notes.push_back(note);
             MTrack &new_track = get_new_track(new_tracks, drum_track, note.pitch);
-            new_track.chords.insert(on_time, std::move(new_chord));
+            new_track.chords.insert(on_time, loia::move(new_chord));
         }
     }
 
@@ -158,14 +159,14 @@ void split_drum_tracks(loia::BTreeMultiMap<int, MTrack> &tracks) {
         const int key = it->first;
         auto &track = it->second;
         if (!track.mtrack->drum_track() || track.chords.empty() || !opers.do_staff_split.value(track.index_of_operation)) {
-            split.emplace(key, std::move(track));
+            split.emplace(key, loia::move(track));
             ++it;
             continue;
         }
         auto drums = split_drum_track(track);
         ++it;
         while (it != tracks.end() && it->first == key) {
-            split.emplace(key, std::move(it->second));
+            split.emplace(key, loia::move(it->second));
             ++it;
         }
         for (auto drum = drums.rbegin(); drum != drums.rend(); ++drum) {

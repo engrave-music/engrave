@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/btree.h>
+#include <loia/types.h>
 
 #include "../types/fraction.h"
 
@@ -81,7 +82,7 @@ struct RealizedHarmony {
 
 private:
     PitchMap get_intervals(int root_tpc, bool literal = true) const;
-    PitchMap normalize_note_map(const PitchMap &intervals, int root_tpc, int root_pitch, size_t max = 128,
+    PitchMap normalize_note_map(const PitchMap &intervals, int root_tpc, int root_pitch, loia::usize max = 128,
                                 bool enforce_max_as_goal = false) const;
     void cascade_dirty(bool dirty);
 

@@ -21,10 +21,10 @@
  */
 #pragma once
 
+#include <loia/flat_set.h>
 #include <loia/vec.h>
 
 #include "../../dom/articulation.h"
-#include "global/flatmap.h"
 
 namespace mu::engraving {
 struct MasterScore;
@@ -33,7 +33,7 @@ struct MasterScore;
 namespace mu::engraving::compat {
 struct CompatUtils {
     static void do_compatibility_conversions(MasterScore *master_score);
-    static const muse::FlatMap<Sid, Sid> align_vals_to_convert;
+    static const loia::FlatMap<Sid, Sid> align_vals_to_convert;
     static void set_position_styles_from_align(MStyle *style, loia::Vec<Sid> ignore_sids = {});
     static void set_text_line_text_position_from_align(TextLineBase *tl);
     static void set_music_symbol_size470(MStyle &style);

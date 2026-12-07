@@ -22,10 +22,11 @@
 
 #include "beam.h"
 
-#include <algorithm>
-#include <cmath>
-
+#include <loia/algo.h>
+#include <loia/array.h>
+#include <loia/math.h>
 #include <loia/optional.h>
+#include <loia/utility.h>
 
 #include "beamgrouping.h"
 #include "chord.h"
@@ -166,7 +167,7 @@ bool Beam::contains(const ChordRest *cr) const {
         return false;
     }
     const ChordRestId id{cr->dom_id()};
-    return std::find(elements_.begin(), elements_.end(), id) != elements_.end();
+    return loia::find(elements_.begin(), elements_.end(), id) != elements_.end();
 }
 
 loia::SmallVec<ChordRest *, 8> Beam::rendered_elements() const {
@@ -200,8 +201,8 @@ loia::Vec<ChordRest *> &Beam::rendered_elements() {
 void Beam::add_rendered(ChordRest *cr) {
     auto &members = rendered_elements();
     if (!muse::contains(members, cr)) {
-        const auto at = std::upper_bound(members.begin(), members.end(), cr,
-                                         [](const auto *left, const auto *right) { return left->tick() < right->tick(); });
+        const auto at = loia::upper_bound(members.begin(), members.end(), cr,
+                                          [](const auto *left, const auto *right) noexcept { return left->tick() < right->tick(); });
         members.insert(at, cr);
     }
     cr->mutldata()->rendered_beam = this;
@@ -367,14 +368,14 @@ void Beam::calc_beam_breaks(const ChordRest *cr, const ChordRest *prev_cr, int l
     if (level > 0 && prev_cr && cr->beam_mode() == BeamMode::AUTO) {
         if (cr->tuplet() && cr->tuplet() != prev_cr->tuplet()) {
             // this cr starts a tuplet
-            int beams = std::max(TDuration(cr->tuplet()->ticks(), /*truncate*/ true).hooks(), 1);
+            int beams = loia::max(TDuration(cr->tuplet()->ticks(), /*truncate*/ true).hooks(), 1);
             if (beams <= level) {
                 is_broken16 = level == 1;
                 is_broken32 = level >= 2;
             }
         } else if (prev_cr->tuplet() && prev_cr->tuplet() != cr->tuplet()) {
             // this is a non-tuplet cr that is first after a tuplet
-            int beams = std::max(TDuration(prev_cr->tuplet()->ticks(), /*truncate*/ true).hooks(), 1);
+            int beams = loia::max(TDuration(prev_cr->tuplet()->ticks(), /*truncate*/ true).hooks(), 1);
             if (beams <= level) {
                 is_broken16 = level == 1;
                 is_broken32 = level >= 2;
@@ -409,9 +410,9 @@ loia::Vec<ChordRest *> Beam::source_elements() const {
         loia::Vec<ChordRest *> group;
         bool found = false;
         const auto finish = [&] {
-            const auto at = std::find(group.begin(), group.end(), anchor);
+            const auto at = loia::find(group.begin(), group.end(), anchor);
             if (at != group.end()) {
-                const auto first = std::find_if(group.begin(), group.end(), [](const auto *cr) { return cr->authored_beam(); });
+                const auto first = loia::find_if(group.begin(), group.end(), [](const auto *cr) { return cr->authored_beam(); });
                 auto *owner = first == group.end() ? nullptr : (*first)->authored_beam();
                 // Leading members belong to the first anchor; subsequent members
                 // stay with the latest anchor, so authored ownership never overlaps.
@@ -433,8 +434,8 @@ loia::Vec<ChordRest *> Beam::source_elements() const {
         };
         if (anchor->is_grace()) {
             auto *main = to_chord(anchor->ownership_parent());
-            for (const auto &notes : {main->grace_notes_before(), main->grace_notes_after()}) {
-                if (std::find(notes.begin(), notes.end(), anchor) == notes.end()) continue;
+            for (const auto &notes : loia::Array{main->grace_notes_before(), main->grace_notes_after()}) {
+                if (loia::find(notes.begin(), notes.end(), anchor) == notes.end()) continue;
                 for (auto *cr : notes) consume(cr, Groups::grace_beam_mode(cr), true);
                 finish();
             }
@@ -477,8 +478,8 @@ loia::Pair<int, int> Beam::source_staff_move_bounds() const {
         if (!bounds)
             bounds = {move, move};
         else {
-            bounds->first = std::min(bounds->first, move);
-            bounds->second = std::max(bounds->second, move);
+            bounds->first = loia::min(bounds->first, move);
+            bounds->second = loia::max(bounds->second, move);
         }
     }
     return bounds.value_or(loia::Pair{0, 0});
@@ -566,7 +567,7 @@ void Beam::set_beam_pos(const PairF &bp) {
     for (const auto &entry : authored_overrides.entries) {
         if (entry.child.role == AuthoredChildRole::BEAM_FRAGMENT && entry.child.direction == direction_idx() &&
             entry.pid == Pid::BEAM_POS) {
-            ordinal = found ? std::max(ordinal, entry.child.ordinal) : entry.child.ordinal;
+            ordinal = found ? loia::max(ordinal, entry.child.ordinal) : entry.child.ordinal;
             found = true;
         }
     }
@@ -585,7 +586,7 @@ void Beam::set_no_slope(bool b) {
 void Beam::compute_and_set_slope() {
     double x_diff = end_anchor_.x() - start_anchor_.x();
     double y_diff = end_anchor_.y() - start_anchor_.y();
-    if (std::abs(x_diff) < 0.5 * visual_spatium()) {
+    if (loia::abs(x_diff) < 0.5 * visual_spatium()) {
         // Temporary safeguard: a beam this short is invalid, and exists only as a temporary state,
         // so don't try to compute the slope as it will be wrong. Needs a better solution in future.
         set_slope(0.0);
@@ -747,7 +748,7 @@ Shape BeamSegment::shape() const {
                                                     item_cast<const TremoloTwoChord *>(parent_element)->ldata()->beam_width;
     // This is the case of right-beamlets
     if (start_point.x() > end_point.x()) {
-        std::swap(start_point, end_point);
+        loia::swap(start_point, end_point);
     }
     double beam_horizontal_length = end_point.x() - start_point.x();
     // If beam is horizontal, one rectangle is enough
@@ -760,8 +761,8 @@ Shape BeamSegment::shape() const {
     // If not, break the beam shape into multiple rectangles
     double beam_height_diff = end_point.y() - start_point.y();
     const double spatium = parent_element->is_beam() ? to_beam(parent_element)->visual_spatium() : parent_element->spatium();
-    int sub_boxes_count = floor(beam_horizontal_length / spatium);
-    sub_boxes_count = std::max(sub_boxes_count, 1); // at least one rectangle, of course (avoid division by zero)
+    int sub_boxes_count = loia::floor(beam_horizontal_length / spatium);
+    sub_boxes_count = loia::max(sub_boxes_count, 1); // at least one rectangle, of course (avoid division by zero)
     double horizontal_step = beam_horizontal_length / sub_boxes_count;
     double vertical_step = beam_height_diff / sub_boxes_count;
     loia::Vec<PointF> points_on_beam_line;

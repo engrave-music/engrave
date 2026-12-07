@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/box.h>
+#include <loia/flat_set.h>
 #include <loia/optional.h>
 #include <loia/string.h>
 #include <loia/vec.h>
@@ -30,7 +31,6 @@
 #include "../types/midicoreevent.h"
 #include "clef.h"
 #include "global/containers.h"
-#include "global/flatmap.h"
 #include "interval.h"
 #include "notifier.h"
 #include "stafflabel.h"
@@ -467,7 +467,7 @@ private:
 //   InstrumentList
 //---------------------------------------------------------
 
-struct InstrumentList : muse::FlatMap<int, Instrument *> {
+struct InstrumentList : loia::FlatMap<int, Instrument *> {
 
 public:
     InstrumentList() {}

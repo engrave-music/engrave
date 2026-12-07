@@ -22,11 +22,14 @@
 
 #include "importmusicxmlpass1.h"
 
-#include <algorithm>
 #include <stdexcept>
 
+#include <loia/algo.h>
+#include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/io.h>
+#include <loia/math.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/utf8.h>
@@ -128,20 +131,20 @@ void NoteList::add_note(const int start_tick, const int end_tick, const size_t s
 void NoteList::dump(const int &voice) const {
     // dump contents
     for (int i = 0; i < ::mu::engraving::max_staves; ++i) {
-        printf("voice %d staff %d:", voice, i);
+        loia::print("voice {} staff {}:", voice, i);
         for (size_t j = 0; j < staff_note_lists[i].size(); ++j) {
-            printf(" %d-%d", staff_note_lists[i][j].first, staff_note_lists[i][j].second);
+            loia::print(" {}-{}", staff_note_lists[i][j].first, staff_note_lists[i][j].second);
         }
-        printf("\n");
+        loia::println("");
     }
     // show overlap
-    printf("overlap voice %d:", voice);
+    loia::print("overlap voice {}:", voice);
     for (int i = 0; i < ::mu::engraving::max_staves - 1; ++i) {
         for (int j = i + 1; j < ::mu::engraving::max_staves; ++j) {
             staves_overlap(i, j);
         }
     }
-    printf("\n");
+    loia::println("");
 }
 
 /**
@@ -440,7 +443,8 @@ bool MusicXmlParserPass1::determine_measure_length(loia::Vec<Fraction> &ml) cons
             n_measures = part.n_measures();
         }
     }
-    std::ranges::sort(ordered_parts, [](const auto &lhs, const auto &rhs) { return *lhs.first < *rhs.first; });
+    loia::sort(ordered_parts.begin(), ordered_parts.end(),
+               [](const auto &lhs, const auto &rhs) noexcept { return *lhs.first < *rhs.first; });
 
     // determine max length of a specific measure in all parts
     for (size_t i = 0; i < n_measures; ++i) {
@@ -963,12 +967,13 @@ bool is_likely_credit_text(const loia::String &text, const bool case_insensitive
     }
 
     constexpr loia::StrView prefixes[] = {"Words", "Music", "Lyrics", "Composed"};
+    const loia::Span<const loia::StrView> prefix_span(prefixes);
     while (!tail.empty()) {
         if (starts_with(tail, "By", case_insensitive) || tail.starts_with("by")) {
             return tail.size() > 2 && muse::text_ops::is_ascii_space(static_cast<unsigned char>(tail[2]));
         }
-        const auto prefix = std::ranges::find_if(prefixes, [&](auto p) { return starts_with(tail, p, case_insensitive); });
-        if (prefix == std::end(prefixes)) {
+        const auto prefix = loia::find_if(prefix_span, [&](auto p) { return starts_with(tail, p, case_insensitive); });
+        if (prefix == prefix_span.end()) {
             return false;
         }
         tail.remove_prefix(prefix->size());
@@ -979,7 +984,7 @@ bool is_likely_credit_text(const loia::String &text, const bool case_insensitive
             return false;
         }
         tail.remove_prefix(1);
-        for (const loia::StrView join : {"and", "&amp;", "&"}) {
+        for (const loia::StrView join : loia::Array<loia::StrView, 3>{"and", "&amp;", "&"}) {
             if (tail.size() > join.size() && starts_with(tail, join, case_insensitive) &&
                 muse::text_ops::is_ascii_space(static_cast<unsigned char>(tail[join.size()]))) {
                 tail.remove_prefix(join.size() + 1);
@@ -1595,7 +1600,7 @@ static loia::String text2syms(const loia::String &t, const EngravingFontsProvide
 
     while (!in.empty()) {
         // try to find the largest match possible
-        int max_match = int(std::min(in.size(), max_string_size));
+        int max_match = int(loia::min(in.size(), max_string_size));
         loia::StrView sym;
         while (max_match > 0) {
             loia::String to_be_matched(muse::text_ops::left(in, max_match));
@@ -1891,7 +1896,7 @@ static double scale_text(const loia::String &str, const Sid font_face_sid, const
     double longest_line = 0.0;
     for (const loia::String &line : muse::text_ops::split_strings(str, "\n")) {
         const double text_width = fm.bounding_rect(line).width();
-        longest_line = std::max(longest_line, text_width);
+        longest_line = loia::max(longest_line, text_width);
     }
 
     return page_printable_width / longest_line;
@@ -1907,7 +1912,7 @@ static void scale_copyright_text(Score *score) {
     const double size_ratio = scale_text(copyright, Sid::COPYRIGHT_FONT_FACE, font_size, score);
 
     if (size_ratio < 1) {
-        const double new_size = floor(font_size * size_ratio * 10) / 10;
+        const double new_size = loia::floor(font_size * size_ratio * 10) / 10;
         score->style().set(Sid::COPYRIGHT_FONT_SIZE, new_size);
     }
 }
@@ -1922,7 +1927,7 @@ static void scale_title(Score *score, Text *t) {
     const double size_ratio = scale_text(title, Sid::TITLE_FONT_FACE, font_size, score);
 
     if (size_ratio < 1) {
-        const double new_size = floor(font_size * size_ratio * 10) / 10;
+        const double new_size = loia::floor(font_size * size_ratio * 10) / 10;
         // Need to layout text to generate fragments before changing its size
         TLayout::layout_text(t, t->mutldata());
         t->set_property(Pid::FONT_SIZE, new_size);
@@ -2189,7 +2194,7 @@ void MusicXmlParserPass1::page_layout(PageFormat &pf, const double conversion) {
     pf.size = size;
     double w1 = size.width() - pf.odd_left_margin - odd_right_margin;
     double w2 = size.width() - pf.even_left_margin - even_right_margin;
-    pf.printable_width = std::max(w1, w2); // silently adjust right margins
+    pf.printable_width = loia::max(w1, w2); // silently adjust right margins
 }
 
 //---------------------------------------------------------
@@ -3459,8 +3464,8 @@ Fraction MusicXmlParserPass1::calc_ticks(const int &int_ticks, const int &input_
         } else if (dura.reduced().denominator() > 64) {
             for (int seen_denominator : seen_denominators_) {
                 int seen_denominator_ticks = Fraction(1, seen_denominator).ticks();
-                if (std::abs(dura.ticks() % seen_denominator_ticks) <= max_diff_) {
-                    Fraction rounded_dura = Fraction(std::round(dura.ticks() / double(seen_denominator_ticks)), seen_denominator);
+                if (loia::abs(dura.ticks() % seen_denominator_ticks) <= max_diff_) {
+                    Fraction rounded_dura = Fraction(loia::round(dura.ticks() / double(seen_denominator_ticks)), seen_denominator);
                     rounded_dura.reduce();
                     logger_->log_error(muse::text_ops::arg("calculated duration (%1) assumed to be a rounding error by proximity to (%2)",
                                                            dura.to_string(), rounded_dura.to_string()));

@@ -23,7 +23,6 @@
 #include "bend.h"
 
 #include <cstdint>
-#include <iterator>
 
 #include <loia/fmt.h>
 #include <loia/string.h>
@@ -46,7 +45,7 @@ loia::String Bend::pitch_label(int pitch) {
     const std::int64_t p = pitch;
     if (p >= 0) {
         const std::int64_t idx = (p + 12) / 25;
-        if (idx < static_cast<std::int64_t>(std::size(label))) {
+        if (idx < static_cast<std::int64_t>(sizeof(label) / sizeof(label[0]))) {
             return loia::String(label[idx]);
         }
     }

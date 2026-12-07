@@ -22,6 +22,7 @@
 
 #include "importmusicxmlnoteduration.h"
 
+#include <loia/math.h>
 #include <loia/str_view.h>
 
 #include "engraving/dom/interval.h"
@@ -142,7 +143,7 @@ loia::String MusicXmlNoteDuration::check_timing(const loia::String &type, const 
                 error_str = "";
                 dura_ = spec_dura_;
             } else {
-                if (std::abs(calc_dura_.ticks() - spec_dura_.ticks()) <= pass1_->max_diff()) {
+                if (loia::abs(calc_dura_.ticks() - spec_dura_.ticks()) <= pass1_->max_diff()) {
                     error_str += " -> assuming rounding error";
                     pass1_->insert_adjusted_duration(dura_, calc_dura_);
                     dura_ = calc_dura_;

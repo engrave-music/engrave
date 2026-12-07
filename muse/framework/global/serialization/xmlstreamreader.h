@@ -22,13 +22,13 @@
 #pragma once
 
 #include <loia/box.h>
+#include <loia/flat_set.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/types.h>
 #include <loia/vec.h>
 
-#include "global/flatmap.h"
 #include "io/iodevice.h"
 
 namespace muse {
@@ -98,7 +98,7 @@ struct XmlStreamReader {
     int read_int(bool *ok = nullptr, int base = 10);
     double read_double(bool *ok = nullptr);
 
-    int64_t byte_offset() const;
+    loia::i64 byte_offset() const;
     Error error() const;
     bool is_error() const;
     loia::String error_string() const;
@@ -113,6 +113,6 @@ private:
     loia::Box<Xml> xml_;
     TokenType token_ = TokenType::NO_TOKEN;
 
-    muse::FlatMap<loia::String, loia::String> entities_;
+    loia::FlatMap<loia::String, loia::String> entities_;
 };
 } // namespace muse

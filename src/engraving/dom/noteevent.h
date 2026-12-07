@@ -23,6 +23,7 @@
 #ifndef MU_ENGRAVING_NOTEEVENT_H
 #define MU_ENGRAVING_NOTEEVENT_H
 
+#include <loia/types.h>
 #include <loia/vec.h>
 
 namespace mu::engraving {
@@ -94,7 +95,7 @@ public:
             return 0;
         }
         int max_offtime = front().offtime();
-        for (size_t i = 1; i < size(); ++i) {
+        for (loia::usize i = 1; i < size(); ++i) {
             if ((*this)[i].offtime() > max_offtime) {
                 max_offtime = (*this)[i].offtime();
             }

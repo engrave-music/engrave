@@ -23,11 +23,11 @@
 #ifndef MU_ENGRAVING_BAGPEMBELL_H
 #define MU_ENGRAVING_BAGPEMBELL_H
 
+#include <loia/flat_set.h>
 #include <loia/str_view.h>
 #include <loia/vec.h>
 
 #include "engravingitem.h"
-#include "global/flatmap.h"
 
 namespace mu::engraving {
 using BagpipeNoteList = loia::Vec<int>;
@@ -96,7 +96,7 @@ public:
         SymId headsym = SymId::NO_SYM; // grace note head symbol
         SymId flagsym = SymId::NO_SYM; // grace note flag symbol
         double stem_line_w = 0.0;      // line width for stem
-        muse::FlatMap<size_t /*note index*/, NoteData> notes_data;
+        loia::FlatMap<size_t /*note index*/, NoteData> notes_data;
         BeamData beam_data;
     };
     DECLARE_LAYOUTDATA_METHODS(BagpipeEmbellishment)

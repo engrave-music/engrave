@@ -21,21 +21,21 @@
  */
 #pragma once
 
-#include <cmath>
-#include <cstdint>
+#include <loia/math.h>
+#include <loia/types.h>
 
 #include "number.h"
 
 namespace muse {
 using secs_t = NumberT<double>;
-using msecs_t = NumberT<int64_t>;
-using usecs_t = NumberT<int64_t>;
+using msecs_t = NumberT<loia::i64>;
+using usecs_t = NumberT<loia::i64>;
 
 inline secs_t msecs_to_secs(msecs_t msecs) { return secs_t(msecs.raw() / 1000.0); }
 
-inline msecs_t secs_to_msecs(secs_t secs) { return msecs_t(static_cast<int64_t>(std::llround(secs.raw() * 1000.0))); }
+inline msecs_t secs_to_msecs(secs_t secs) { return msecs_t(static_cast<loia::i64>(loia::llround(secs.raw() * 1000.0))); }
 
 inline secs_t usecs_to_secs(usecs_t usecs) { return secs_t(usecs.raw() / 1000000.0); }
 
-inline usecs_t secs_to_usecs(secs_t secs) { return usecs_t(static_cast<int64_t>(std::llround(secs.raw() * 1000000.0))); }
+inline usecs_t secs_to_usecs(secs_t secs) { return usecs_t(static_cast<loia::i64>(loia::llround(secs.raw() * 1000000.0))); }
 } // namespace muse

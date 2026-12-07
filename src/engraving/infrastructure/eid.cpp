@@ -21,8 +21,7 @@
  */
 #include "eid.h"
 
-#include <algorithm>
-
+#include <loia/algo.h>
 #include <loia/rng.h>
 #include <loia/types.h>
 
@@ -32,10 +31,10 @@ using namespace mu::engraving;
 
 static constexpr char separator_constant = '_';
 
-static char *to_base64_chars(char *const first, char *const last, uint64_t n) {
+static char *to_base64_chars(char *const first, char *const last, loia::u64 n) {
     static constexpr char chars[65] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-    IF_ASSERT_FAILED(static_cast<size_t>(last - first) >= EID::max_uin_t64_bas_e64_size) { return first; }
+    IF_ASSERT_FAILED(static_cast<loia::usize>(last - first) >= EID::max_uin_t64_bas_e64_size) { return first; }
 
     char *it = first;
     do {
@@ -118,18 +117,18 @@ static constexpr int char_to_int(char c) {
 
 // The half a base64 string encodes; false when it is empty, longer than a uint64
 // needs, or contains a character outside the alphabet.
-static bool base64_str_to_int64(const loia::StrView s, uint64_t &result) {
+static bool base64_str_to_int64(const loia::StrView s, loia::u64 &result) {
     if (s.empty() || s.size() > EID::max_uin_t64_bas_e64_size) {
         return false;
     }
 
-    uint64_t value = 0;
-    for (size_t i = s.size(); i > 0; --i) {
+    loia::u64 value = 0;
+    for (loia::usize i = s.size(); i > 0; --i) {
         const int digit = char_to_int(s[i - 1]);
         if (digit < 0) {
             return false;
         }
-        value = (value << 6) | static_cast<uint64_t>(digit);
+        value = (value << 6) | static_cast<loia::u64>(digit);
     }
 
     result = value;
@@ -137,7 +136,7 @@ static bool base64_str_to_int64(const loia::StrView s, uint64_t &result) {
 }
 
 char *EID::to_chars(char *const first, char *const last) const {
-    IF_ASSERT_FAILED(static_cast<size_t>(last - first) >= ::mu::engraving::EID::max_str_size) { return first; }
+    IF_ASSERT_FAILED(static_cast<loia::usize>(last - first) >= ::mu::engraving::EID::max_str_size) { return first; }
 
     char *it = to_base64_chars(first, last, first_);
     *it++ = ::separator_constant;
@@ -158,8 +157,8 @@ EID EID::from_string(const loia::StrView s) {
         return EID::invalid();
     }
 
-    uint64_t first = 0;
-    uint64_t second = 0;
+    loia::u64 first = 0;
+    loia::u64 second = 0;
     if (!base64_str_to_int64(s.substr(0, *separator), first) || !base64_str_to_int64(s.substr(*separator + 1), second)) {
         return EID::invalid();
     }
@@ -181,12 +180,12 @@ EID EID::new_unique() {
 // FOR UNIT TESTING
 // EIDs are creates sequentially instead of randomly for test repeatability
 
-EID EID::new_unique_test_mode(uint64_t &max_val) {
+EID EID::new_unique_test_mode(loia::u64 &max_val) {
     ++max_val;
     return EID(max_val, max_val);
 }
 
-void EID::update_max_val_test_mode(const EID &cur_eid, uint64_t &max_val) {
-    max_val = std::max(max_val, cur_eid.first_);
-    max_val = std::max(max_val, cur_eid.second_);
+void EID::update_max_val_test_mode(const EID &cur_eid, loia::u64 &max_val) {
+    max_val = loia::max(max_val, cur_eid.first_);
+    max_val = loia::max(max_val, cur_eid.second_);
 }

@@ -21,10 +21,9 @@
  */
 #include "samplerateconvertor.h"
 
-#include <cmath>
-
 #include <loia/algo.h>
 #include <loia/limits.h>
+#include <loia/math.h>
 
 #include "log.h"
 
@@ -93,7 +92,7 @@ void SampleRateConvertor::set_sample_rate_out(unsigned int sample_rate) {
 
 float SampleRateConvertor::y_sinc(unsigned int sample, unsigned int channel) const {
     double current_output_sample_time = sample / static_cast<double>(sample_rate_out_);
-    auto zero_input_sample = std::floor(current_output_sample_time * sample_rate_in_);
+    auto zero_input_sample = loia::floor(current_output_sample_time * sample_rate_in_);
 
     float out = 0.f;
     for (unsigned int i = 0; i < ::muse::audio::engine::SampleRateConvertor::use_samples; ++i) {
@@ -128,7 +127,7 @@ float SampleRateConvertor::y_fir(unsigned int sample, unsigned int channel) cons
 bool SampleRateConvertor::available_samples(unsigned int sample) const {
     float current_output_sample_time = sample / static_cast<float>(sample_rate_out_);
     auto first_input_sample =
-        std::floor(current_output_sample_time * sample_rate_in_) - ::muse::audio::engine::SampleRateConvertor::use_samples / 2;
+        loia::floor(current_output_sample_time * sample_rate_in_) - ::muse::audio::engine::SampleRateConvertor::use_samples / 2;
 
     // first sample for conversion points out of the input buffer
     if (first_input_sample * channels_count_ >= data_.size()) {
@@ -172,12 +171,12 @@ void SampleRateConvertor::init_window() {
 
     A[0] = 2 * f_stop / f_intermediate_sample_rate;
     for (int j = 1; j <= np; j++) {
-        A[j] = std::sin(2 * j * M_PI * f_stop / f_intermediate_sample_rate) / j * M_PI;
+        A[j] = loia::sin(2 * j * loia::kPi * f_stop / f_intermediate_sample_rate) / j * loia::kPi;
     }
 
     for (int j = 0; j <= np; j++) {
         fir_[np + j] = A[j];
-        fir_[np + j] *= zero_bessel(alpha * std::sqrt(1 - (j * j / (np * np))));
+        fir_[np + j] *= zero_bessel(alpha * loia::sqrt(1 - (j * j / (np * np))));
         fir_[np + j] /= zero_bessel(alpha);
     }
 
@@ -190,7 +189,7 @@ double SampleRateConvertor::sinc(double value) const {
     if (value == 0) {
         return 1.f;
     }
-    double sinc_arg = M_PI * value * sample_rate_in_;
+    double sinc_arg = loia::kPi * value * sample_rate_in_;
     double gain = loia::min(1.0, sample_rate_out_ / static_cast<double>(sample_rate_in_));
-    return gain * std::sin(sinc_arg) / sinc_arg;
+    return gain * loia::sin(sinc_arg) / sinc_arg;
 }

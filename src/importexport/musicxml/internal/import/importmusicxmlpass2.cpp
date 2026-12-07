@@ -22,16 +22,16 @@
 
 #include "importmusicxmlpass2.h"
 
-#include <algorithm>
-#include <cmath>
 #include <cstdint>
 #include <stdexcept>
 
+#include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/box.h>
 #include <loia/btree.h>
 #include <loia/charconv.h>
 #include <loia/hash_map.h>
+#include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
@@ -293,7 +293,7 @@ static void xml_set_pitch(Note *n, int step, int alter, double tuning, int octav
     pitch += intval.chromatic;  // assume not in concert pitch
     pitch += 12 * octave_shift; // correct for octave shift
     // ensure sane values
-    pitch = std::clamp(pitch, 0, 127);
+    pitch = loia::clamp(pitch, 0, 127);
 
     int tpc2 = step2tpc(step, AccidentalVal(alter));
     int tpc1 = Transpose::transpose_tpc(tpc2, intval, true);
@@ -817,7 +817,7 @@ static loia::String text2syms(const loia::String &t, const EngravingFontsProvide
 
     while (!in.empty()) {
         // try to find the largest match possible
-        int max_match = int(std::min(in.size(), max_string_size));
+        int max_match = int(loia::min(in.size(), max_string_size));
         loia::StrView sym;
         while (max_match > 0) {
             loia::String to_be_matched(muse::text_ops::left(in, max_match));
@@ -964,7 +964,7 @@ static int music_xml_dynamic_velocity(const loia::String &value, int minimum, in
     const double percent = *parsed;
     if (percent <= minimum / 0.9) return minimum;
     if (percent >= 127.0 / 0.9) return 127;
-    return static_cast<int>(std::round(percent * 0.9));
+    return static_cast<int>(loia::round(percent * 0.9));
 }
 
 // readText() keeps only the last character token. Accumulate the tokens
@@ -1040,11 +1040,11 @@ static void append_dynamic_literal(MusicXmlDynamic &result, const loia::String &
         }
         scan = *end + 1;
     }
-    std::sort(spans.begin(), spans.end());
+    loia::sort(spans.begin(), spans.end());
     loia::Vec<loia::Pair<size_t, size_t>> merged;
     for (const auto &span : spans) {
         if (!merged.empty() && span.first <= merged.back().second) {
-            merged.back().second = std::max(merged.back().second, span.second);
+            merged.back().second = loia::max(merged.back().second, span.second);
         } else {
             merged.push_back(span);
         }
@@ -1838,7 +1838,7 @@ static void add_text_to_note(int64_t byte_offset, loia::String txt, loia::String
                 t->set_family(font_family);
                 t->set_property_flags(Pid::FONT_FACE, PropertyFlags::UNSTYLED);
             }
-            if (std::isnormal(font_size) && font_size > 0.0) {
+            if (loia::is_normal(font_size) && font_size > 0.0) {
                 t->set_size(font_size);
                 t->set_property_flags(Pid::FONT_SIZE, PropertyFlags::UNSTYLED);
             }
@@ -2142,8 +2142,10 @@ static void cleanup_unterminated_tie(Tie *tie, const Score *score, bool fix_for_
 
 static bool is_likely_incorrect_part_name(const loia::String &part_name) {
     const auto text = part_name.view();
-    return text.size() > 1 && text.front() == 'P' &&
-           std::ranges::all_of(text.substr(1), [](char c) { return muse::text_ops::is_unicode_digit(static_cast<unsigned char>(c)); });
+    const auto sub = text.substr(1);
+    return text.size() > 1 && text.front() == 'P' && loia::all_of(sub.begin(), sub.end(), [](char c) noexcept {
+               return muse::text_ops::is_unicode_digit(static_cast<unsigned char>(c));
+           });
 }
 
 //---------------------------------------------------------
@@ -3148,11 +3150,11 @@ void MusicXmlParserPass2::measure(const loia::String &part_id, const Fraction ti
     }
 
     // Sort and add inferred fingerings
-    std::sort(inferred_fingerings.begin(), inferred_fingerings.end(),
-              // Lambda: sort by absolute value of totalY
-              [](const MusicXmlInferredFingering *a, const MusicXmlInferredFingering *b) -> bool {
-                  return std::abs(a->total_y()) < std::abs(b->total_y());
-              });
+    loia::sort(inferred_fingerings.begin(), inferred_fingerings.end(),
+               // Lambda: sort by absolute value of totalY
+               [](const MusicXmlInferredFingering *a, const MusicXmlInferredFingering *b) noexcept -> bool {
+                   return loia::abs(a->total_y()) < loia::abs(b->total_y());
+               });
     for (MusicXmlInferredFingering *inferred_fingering : inferred_fingerings) {
         if (!inferred_fingering->find_and_add_to_notes(measure)) {
             // Could not find notes to add to; print as direction
@@ -3181,11 +3183,11 @@ void MusicXmlParserPass2::measure(const loia::String &part_id, const Fraction ti
     }
 
     // Sort and add delayed directions
-    std::sort(delayed_directions.begin(), delayed_directions.end(),
-              // Lambda: sort by absolute value of totalY
-              [](const MusicXmlDelayedDirectionElement *a, const MusicXmlDelayedDirectionElement *b) -> bool {
-                  return std::abs(a->total_y()) < std::abs(b->total_y());
-              });
+    loia::sort(delayed_directions.begin(), delayed_directions.end(),
+               // Lambda: sort by absolute value of totalY
+               [](const MusicXmlDelayedDirectionElement *a, const MusicXmlDelayedDirectionElement *b) noexcept -> bool {
+                   return loia::abs(a->total_y()) < loia::abs(b->total_y());
+               });
     for (MusicXmlDelayedDirectionElement *direction : delayed_directions) {
         add_elem_offset(direction->element(), direction->track(), direction->placement(), direction->measure(), direction->tick());
         delete direction;
@@ -4102,10 +4104,11 @@ bool MusicXmlParserDirection::is_likely_tempo_line(const track_idx_t track) cons
 
     const loia::String plain_text = MScoreTextToMusicXml::to_plain_text(words_text_);
     constexpr loia::StrView keywords[] = {"accel", "faster", "mosso", "rit", "rubato", "slower", "stretto"};
+    const loia::Span<const loia::StrView> keyword_span(keywords);
     const auto text = plain_text.view();
     bool word_start = true;
     for (const auto step : loia::utf8::codepoints(plain_text.view())) {
-        if (word_start && std::ranges::any_of(keywords, [&](auto keyword) {
+        if (word_start && loia::any_of(keyword_span.begin(), keyword_span.end(), [&](auto keyword) {
                 return muse::text_ops::starts_with_ignore_case(text.substr(step.pos), keyword);
             })) {
             return true;
@@ -4389,8 +4392,8 @@ void MusicXmlParserDirection::harp_pedal() {
         PedalPosition pedpos = PedalPosition::UNSET;
         while (e_.read_next_start_element()) {
             if (e_.name() == "pedal-step") {
-                step_index =
-                    std::distance(std::begin(pedal_steps), std::find(std::begin(pedal_steps), std::end(pedal_steps), e_.read_text()));
+                const auto it = loia::find(pedal_steps.begin(), pedal_steps.end(), e_.read_text());
+                step_index = static_cast<int>(it - pedal_steps.begin());
             } else if (e_.name() == "pedal-alter") {
                 bool ok = false;
                 const int alter = muse::text_ops::to_int(muse::text_ops::trim_unicode(e_.read_text()), &ok);
@@ -4466,7 +4469,7 @@ static loia::String get_marker_id(const loia::String &words) {
         return {};
     }
     const size_t end = text.find_first_not_of('i', *first).value_or(text.size());
-    return loia::String(text.substr(*first, std::min<size_t>(end - *first, 3)));
+    return loia::String(text.substr(*first, loia::min<size_t>(end - *first, 3)));
 }
 
 static bool consume_prefix(loia::StrView &text, loia::StrView prefix) {
@@ -4589,7 +4592,7 @@ RepeatDirection parse_repeat_direction(loia::StrView text, bool allow_space_befo
         return {"fine", {}, {}, {}};
     }
 
-    for (const loia::StrView marker : {"segno", "to coda", "coda"}) {
+    for (const loia::StrView marker : loia::Array<loia::StrView, 3>{"segno", "to coda", "coda"}) {
         auto tail = text;
         if (!consume_prefix(tail, marker)) {
             continue;
@@ -4683,13 +4686,13 @@ void MusicXmlInferredFingering::round_tick(Measure *measure) {
     int gcd_ticks = Fraction(1, 1).ticks();
     for (auto &s : measure->segments()) {
         if (s.is_chord_rest_type()) {
-            gcd_ticks = std::gcd(gcd_ticks, s.ticks().ticks());
+            gcd_ticks = loia::gcd(gcd_ticks, s.ticks().ticks());
         }
     }
     if (!gcd_ticks || gcd_ticks == Fraction(1, 1).ticks() || !(tick_.ticks() % gcd_ticks)) {
         return;
     }
-    int rounded_tick = std::round(static_cast<double>(tick_.ticks()) / static_cast<double>(gcd_ticks)) * (gcd_ticks);
+    int rounded_tick = loia::round(static_cast<double>(tick_.ticks()) / static_cast<double>(gcd_ticks)) * (gcd_ticks);
     tick_ = Fraction::from_ticks(rounded_tick);
 }
 
@@ -4781,7 +4784,7 @@ void MusicXmlParserDirection::text_to_dynamic(loia::String &text) {
     if (!single_char_dynamic && TConv::dynamic_valid(simplified_text.view())) {
         DynamicType dt = TConv::from_xml(simplified_text.view(), DynamicType::OTHER);
         if (dt != DynamicType::OTHER) {
-            dyna_velocity_ = muse::text_ops::number(round(Dynamic::dynamic_velocity(dt) / 0.9));
+            dyna_velocity_ = muse::text_ops::number(loia::round(Dynamic::dynamic_velocity(dt) / 0.9));
             MusicXmlDynamic dynamic;
             dynamic.text = Dynamic::dynamic_text(dt);
             dynamic.placement = placement();
@@ -5203,11 +5206,12 @@ loia::Optional<double> substitute_tempo_note(loia::String &words, bool sibelius,
         const size_t line_end = line_length == muse::text_ops::npos ? text.size() : line + line_length;
 
         // Prefer the rightmost complete equation on the first matching line.
-        for (size_t cursor = std::min(line_end, *last_digit); cursor > line;) {
+        for (size_t cursor = loia::min(line_end, *last_digit); cursor > line;) {
             const auto step = muse::text_ops::decode_before(plain, cursor);
             const size_t pos = step.pos;
             cursor = pos;
-            const auto note = std::ranges::find(notes, text.substr(pos, step.len), &TempoNote::glyph);
+            const auto glyph = text.substr(pos, step.len);
+            const auto note = loia::find_if(notes.begin(), notes.end(), [&](const TempoNote &n) noexcept { return n.glyph == glyph; });
             if (note == notes.end()) {
                 continue;
             }
@@ -5217,8 +5221,8 @@ loia::Optional<double> substitute_tempo_note(loia::String &words, bool sibelius,
             if (!consume_prefix(rhs, "=")) {
                 continue;
             }
-            const auto digit =
-                std::ranges::find_if(rhs, [](char c) { return muse::text_ops::is_unicode_digit(static_cast<unsigned char>(c)); });
+            const auto digit = loia::find_if(
+                rhs.begin(), rhs.end(), [](char c) noexcept { return muse::text_ops::is_unicode_digit(static_cast<unsigned char>(c)); });
             if (digit == rhs.end()) {
                 continue;
             }
@@ -7072,7 +7076,7 @@ static void set_pitch(Note *note, const MusicXmlInstruments &instruments, const 
             // step and oct are display-step and ...-oct
             // get pitch from instrument definition in drumset instead
             int unpitched = instruments.at(instrument_id).unpitched;
-            note->set_pitch(std::clamp(unpitched, 0, 127));
+            note->set_pitch(loia::clamp(unpitched, 0, 127));
             note->set_tpc_from_pitch();
         } else {
             //LOGD("disp step %d oct %d", displayStep, displayOctave);
@@ -9667,7 +9671,7 @@ void MusicXmlParserNotations::add_to_score(ChordRest *const cr, Note *const note
         }
     }
 
-    for (const MusicXmlDynamic &d : std::as_const(dynamics_list_)) {
+    for (const MusicXmlDynamic &d : dynamics_list_) {
         Dynamic *dynamic = create_imported_dynamic(score_, d);
         pass2_.add_elem_offset(dynamic, cr->track(), d.placement, cr->measure(), tick);
     }

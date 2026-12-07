@@ -22,9 +22,11 @@
 
 #include "arpeggiorenderer.h"
 
+#include <loia/algo.h>
+#include <loia/flat_set.h>
+
 #include "dom/arpeggio.h"
 #include "dom/chord.h"
-#include "global/flatmap.h"
 #include "noterenderer.h"
 
 using namespace mu::engraving;
@@ -46,11 +48,11 @@ static usecs_t timestamp_offset_step(const RenderingContext &ctx, int step_count
     constexpr int max_timestamp_offset_step = 60000;
     const int offset_step = ctx.nominal_duration / step_count;
 
-    return std::min(offset_step, max_timestamp_offset_step);
+    return loia::min(offset_step, max_timestamp_offset_step);
 }
 
-static muse::FlatMap<int /*pitch*/, const Note *> arpeggio_notes(const Chord *chord) {
-    muse::FlatMap<int, const Note *> result;
+static loia::FlatMap<int /*pitch*/, const Note *> arpeggio_notes(const Chord *chord) {
+    loia::FlatMap<int, const Note *> result;
     for (const Note *note : chord->notes()) {
         result.emplace(note->pitch(), note);
     }
@@ -88,15 +90,15 @@ void ArpeggioRenderer::do_render(const EngravingItem *item, const mpe::Articulat
         NoteRenderer::render(note, note_ctx, emitter);
     };
 
-    const muse::FlatMap<int, const Note *> notes = arpeggio_notes(chord);
+    const loia::FlatMap<int, const Note *> notes = arpeggio_notes(chord);
 
     if (is_direction_up(preferred_type)) {
         for (auto it = notes.begin(); it != notes.end(); ++it) {
-            render_event(it->second, std::distance(notes.begin(), it));
+            render_event(it->second, static_cast<int>(it - notes.begin()));
         }
     } else {
         for (auto it = notes.rbegin(); it != notes.rend(); ++it) {
-            render_event(it->second, std::distance(notes.rbegin(), it));
+            render_event(it->second, static_cast<int>(it - notes.rbegin()));
         }
     }
 }

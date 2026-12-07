@@ -21,7 +21,7 @@
  */
 #include "bendbuilder.h"
 
-#include <algorithm>
+#include <loia/algo.h>
 
 #include "../utils.h"
 #include "engraving/dom/dummyparent.h"
@@ -185,7 +185,7 @@ static loia::Vec<Chord *> create_grace_chords(Chord *chord, const grace_segment_
         if (!muse::contains(bend_info, note_index)) {
             continue;
         }
-        max_grace_amount = std::max(max_grace_amount, bend_info.at(note_index).data.size());
+        max_grace_amount = loia::max(max_grace_amount, bend_info.at(note_index).data.size());
     }
 
     for (size_t i = 0; i < max_grace_amount; i++) {

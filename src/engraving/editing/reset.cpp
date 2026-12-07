@@ -22,6 +22,7 @@
 
 #include "reset.h"
 
+#include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -57,9 +58,9 @@ static void reset_element_position(EngravingItem *e) {
         e->reset_property_linked(Pid::OFFSET2);
     }
     // Generic parentheses are owned source children outside handle membership.
-    for (auto *child : {e->left_paren(), e->right_paren()}) {
+    for (auto *child : loia::Array{e->left_paren(), e->right_paren()}) {
         if (!child || child->generated()) continue;
-        for (const auto pid : {Pid::AUTOPLACE, Pid::OFFSET}) {
+        for (const auto pid : loia::Array{Pid::AUTOPLACE, Pid::OFFSET}) {
             if (child->get_property(pid) == child->property_default(pid) && child->property_flags(pid) != PropertyFlags::UNSTYLED) continue;
             e->notify_property_change(pid);
             child->reset_property_linked(pid);

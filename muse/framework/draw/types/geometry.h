@@ -22,14 +22,13 @@
 #pragma once
 
 #include <cassert>
-#include <cmath>
-#include <cstddef>
-#include <initializer_list>
 
 #include <loia/algo.h>
 #include <loia/charconv.h>
+#include <loia/math.h>
 #include <loia/string.h>
 #include <loia/traits.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -110,7 +109,7 @@ struct PointX {
         return *this;
     }
 
-    inline T manhattan_length() const noexcept { return std::abs(x_) + std::abs(y_); }
+    inline T manhattan_length() const noexcept { return loia::abs(x_.raw()) + loia::abs(y_.raw()); }
 
     static inline double dot_product(const PointX<T> &p1, const PointX<T> &p2) noexcept { return p1.x_ * p2.x_ + p1.y_ * p2.y_; }
 
@@ -121,7 +120,7 @@ struct PointX {
             return;
         }
 
-        len = std::sqrt(len);
+        len = loia::sqrt(len);
 
         x_ /= len;
         y_ /= len;
@@ -566,9 +565,7 @@ struct PolygonX : loia::Vec<PointX<T>> {
 
     inline PolygonX(const Base &v) : Base(v) {}
 
-    inline PolygonX(size_t size) : Base(size) {}
-
-    inline PolygonX(std::initializer_list<PointX<T>> init) : Base(init.begin(), init.end()) {}
+    inline PolygonX(loia::usize size) : Base(size) {}
 
     inline PolygonX<T> &operator<<(const PointX<T> &p) {
         this->push_back(p);
@@ -580,7 +577,7 @@ struct PolygonX : loia::Vec<PointX<T>> {
             return;
         }
         PointX<T> *p = this->data();
-        size_t i = this->size();
+        loia::usize i = this->size();
         while (i--) {
             *p += offset;
             ++p;
@@ -862,7 +859,7 @@ T RectX<T>::distance_to(const PointX<T> &p) const noexcept {
     NumberT<T> dx =
         loia::max(loia::max(static_cast<double>(bottom_left().x() - p.x()), 0.0), static_cast<double>(p.x() - bottom_right().x()));
     NumberT<T> dy = loia::max(loia::max(static_cast<double>(bottom_left().y() - p.y()), 0.0), static_cast<double>(p.y() - top_left().y()));
-    return std::sqrt(dx * dx + dy * dy);
+    return static_cast<T>(loia::sqrt((dx * dx + dy * dy).raw()));
 }
 
 template <typename T>

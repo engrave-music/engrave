@@ -23,6 +23,8 @@
 #ifndef MUSE_AUDIO_ALLPASSMODULATEDDELAY_H
 #define MUSE_AUDIO_ALLPASSMODULATEDDELAY_H
 
+#include <loia/math.h>
+
 #include "circularsamplebuffer.h"
 
 namespace muse::audio::fx {
@@ -45,7 +47,7 @@ struct AllPassModulatedDelay {
 
     void set_mod_offset(float smp_offset) {
         float total = -base_delay_ + smp_offset; // negative!
-        float flr = std::floor(total);
+        float flr = loia::floor(total);
         mod_fraction_ = total - flr;
         read_offset_ = int(flr);
     }

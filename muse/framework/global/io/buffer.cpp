@@ -21,8 +21,6 @@
  */
 #include "buffer.h"
 
-#include <cstring>
-
 #include <loia/algo.h>
 #include <loia/utility.h>
 
@@ -48,12 +46,12 @@ Buffer Buffer::opened(const OpenMode mode, loia::Vec<loia::u8> &&ba) {
 
 Buffer::Buffer() { ref_ = &ba_; }
 
-Buffer::Buffer(size_t size) {
+Buffer::Buffer(loia::usize size) {
     ba_.resize(size);
     ref_ = &ba_;
 }
 
-Buffer::Buffer(const loia::u8 *data, size_t size) {
+Buffer::Buffer(const loia::u8 *data, loia::usize size) {
     if (size > 0) {
         ba_ = loia::Vec<loia::u8>::from_span({data, size});
     }
@@ -86,30 +84,30 @@ loia::Vec<loia::u8> Buffer::do_read_all() {
 
 bool Buffer::do_open(OpenMode) { return true; }
 
-size_t Buffer::data_size() const { return ref_->size(); }
+loia::usize Buffer::data_size() const { return ref_->size(); }
 
-const uint8_t *Buffer::raw_data() const { return ref_->data(); }
+const loia::u8 *Buffer::raw_data() const { return ref_->data(); }
 
-bool Buffer::resize_data(size_t size) {
+bool Buffer::resize_data(loia::usize size) {
     if (active_write_budget && size > ref_->size() && !active_write_budget->charge(size - ref_->size())) return false;
     ref_->resize(size);
     return true;
 }
 
-size_t Buffer::write_data(const uint8_t *data, size_t len) {
+loia::usize Buffer::write_data(const loia::u8 *data, loia::usize len) {
     auto *budget = active_write_budget;
     if (budget && !budget->poll()) return 0;
     if (len == 0) return 0;
     auto *dest = ref_->data() + pos();
     if (budget && budget->archive_entry && budget->cancelled) {
-        for (size_t offset = 0; offset < len;) {
-            const auto count = loia::min<size_t>(4096, len - offset);
+        for (loia::usize offset = 0; offset < len;) {
+            const auto count = loia::min<loia::usize>(4096, len - offset);
             if (!budget->poll()) return 0;
-            std::memcpy(dest + offset, data + offset, count);
+            loia::mem_copy(dest + offset, data + offset, count);
             offset += count;
         }
     } else {
-        std::memcpy(dest, data, len);
+        loia::mem_copy(dest, data, len);
     }
     return len;
 }

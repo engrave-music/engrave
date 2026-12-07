@@ -21,6 +21,10 @@
  */
 #include "tremololayout.h"
 
+#include <loia/algo.h>
+#include <loia/array.h>
+#include <loia/math.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "beamtremololayout.h"
@@ -142,9 +146,9 @@ void TremoloLayout::layout_one_note_tremolo(TremoloSingleChord *item, const Layo
     if (up) {
         double height = item->is_buzz_roll() ? 0 : item->min_height();
         double stave_height = (((item->staff()->lines(item->tick()) - 1) - height) * spatium / mag);
-        y = std::min(y, stave_height);
+        y = loia::min(y, stave_height);
     } else {
-        y = std::max(y, 0.0);
+        y = loia::max(y, 0.0);
     }
     item->set_pos(x, y);
     ChordLayout::refresh_shape(item->chord());
@@ -177,7 +181,7 @@ void TremoloLayout::calc_is_up(TremoloTwoChord *item) {
         for (int distance : chord2_distances) {
             note_distances.push_back(distance);
         }
-        std::sort(note_distances.begin(), note_distances.end());
+        loia::sort(note_distances.begin(), note_distances.end());
         up = ChordLayout::compute_auto_stem_direction(note_distances);
 
         is_up = up > 0;
@@ -237,8 +241,8 @@ void TremoloLayout::layout_two_notes_tremolo(TremoloTwoChord *item, const Layout
         double end_y = authored.second * item->spatium();
         if (ctx.conf().style_b(Sid::SNAP_CUSTOM_BEAMS_TO_GRID)) {
             const double quarter_space = item->EngravingItem::spatium() / 4;
-            start_y = round(start_y / quarter_space) * quarter_space;
-            end_y = round(end_y / quarter_space) * quarter_space;
+            start_y = loia::round(start_y / quarter_space) * quarter_space;
+            end_y = loia::round(end_y / quarter_space) * quarter_space;
         }
         start_y += item->page_pos().y();
         end_y += item->page_pos().y();
@@ -260,7 +264,7 @@ void TremoloLayout::layout_two_notes_tremolo(TremoloTwoChord *item, const Layout
     notes.clear();
     for (ChordRest *cr : chord_rests) {
         double m = cr->is_small() ? ctx.conf().style_d(Sid::SMALL_NOTE_MAG) : 1.0;
-        mag = std::max(mag, m);
+        mag = loia::max(mag, m);
         if (cr->is_chord()) {
             Chord *chord = to_chord(cr);
             //int i = chord->staffMove();
@@ -273,7 +277,7 @@ void TremoloLayout::layout_two_notes_tremolo(TremoloTwoChord *item, const Layout
         }
     }
 
-    std::sort(notes.begin(), notes.end());
+    loia::sort(notes.begin(), notes.end());
     ldata->set_mag(mag);
     BeamTremoloLayout::calculate_anchors(item, item->mutldata(), ctx, chord_rests, notes);
     item->set_start_anchor(item->ldata()->start_anchor);
@@ -308,11 +312,11 @@ loia::Pair<double, double> TremoloLayout::extended_stem_len_with_two_note_tremol
     // same staff & same direction: extend one of the stems
     if (c1->staff_move() == c2->staff_move() && c1->up() == c2->up()) {
         const bool stem1_higher = stem_tip_distance > 0.0;
-        if (std::abs(stem_tip_distance) > 1.0 * spatium) {
+        if (loia::abs(stem_tip_distance) > 1.0 * spatium) {
             if ((c1->up() && !stem1_higher) || (!c1->up() && stem1_higher)) {
-                return {stem_len1 + (std::abs(stem_tip_distance) - spatium), stem_len2};
+                return {stem_len1 + (loia::abs(stem_tip_distance) - spatium), stem_len2};
             } else { /* if ((c1->up() && stem1Higher) || (!c1->up() && !stem1Higher)) */
-                return {stem_len1, stem_len2 + (std::abs(stem_tip_distance) - spatium)};
+                return {stem_len1, stem_len2 + (loia::abs(stem_tip_distance) - spatium)};
             }
         }
     }
@@ -341,7 +345,7 @@ void TremoloLayout::create_beam_segments(TremoloTwoChord *item, const LayoutCont
         double width_sp = (end_anchor.x() - start_anchor.x()) / item->spatium() - (stem_gap_sp * 2);
         if (!muse::real_is_equal_or_more(width_sp, 0.6)) {
             // tremolo beam is too short; we can eat into the gap spacing a little
-            gap_sp = std::max(stem_gap_sp - ((0.6 - width_sp) * 0.5), 0.4);
+            gap_sp = loia::max(stem_gap_sp - ((0.6 - width_sp) * 0.5), 0.4);
         }
     } else {
         gap_sp = 0.0;
@@ -368,8 +372,8 @@ void TremoloLayout::create_beam_segments(TremoloTwoChord *item, const LayoutCont
 
     LineF line = main_stroke.line;
     double half_width = 0.5 * ctx.conf().style_absolute(Sid::BEAM_WIDTH);
-    double bbox_top = std::min(line.y1(), line.y2()) - half_width;
-    double bbox_bottom = std::max(line.y1(), line.y2()) + half_width;
+    double bbox_top = loia::min(line.y1(), line.y2()) - half_width;
+    double bbox_bottom = loia::max(line.y1(), line.y2()) + half_width;
 
     RectF bbox = RectF(line.x1(), bbox_top, line.x2() - line.x1(), bbox_bottom - bbox_top);
 
@@ -389,7 +393,7 @@ void TremoloLayout::create_beam_segments(TremoloTwoChord *item, const LayoutCont
         // we don't need to do anything if these chords are part of the same beam--their stems are taken care of
         // by the beam layout
         int beam_spacing = ctx.conf().style_b(Sid::USE_WIDE_BEAMS) ? 4 : 3;
-        for (ChordRest *cr : {item->chord1(), item->chord2()}) {
+        for (ChordRest *cr : loia::Array{item->chord1(), item->chord2()}) {
             Chord *chord = to_chord(cr);
             double addition = 0.0;
             if (cr->up() != item->up() && item->lines() > 1) {

@@ -414,7 +414,7 @@ Result<void> read_attached_marks(const ChordRest &event, Fraction offset, int st
     if (auto result = read_event_marks(event, mark, read); !result) return result;
     if (!event.is_chord()) return {};
     const auto &chord = static_cast<const Chord &>(event);
-    for (bool after : {false, true}) {
+    for (bool after : loia::Array{false, true}) {
         int ordinal = 0;
         const auto graces = after ? chord.grace_notes_after() : chord.grace_notes_before();
         for (const auto *grace : graces) {
@@ -741,8 +741,8 @@ Result<void> read_spans(const Score &score, Tick begin, Tick end, const loia::Ve
         auto detail = read_span_detail(source, subtype);
         if (subtype && !charge_text(budget, *subtype)) return music_limit();
         if (detail) {
-            for (const auto *text : {&detail->direction, &detail->text, &detail->begin_text, &detail->continue_text, &detail->end_text,
-                                     &detail->begin_hook, &detail->end_hook}) {
+            for (const auto *text : loia::Array{&detail->direction, &detail->text, &detail->begin_text, &detail->continue_text,
+                                                &detail->end_text, &detail->begin_hook, &detail->end_hook}) {
                 if (*text && !charge_text(budget, **text)) return music_limit();
             }
         }

@@ -23,15 +23,16 @@
 #ifndef MU_ENGRAVING_CLEFLIST_H
 #define MU_ENGRAVING_CLEFLIST_H
 
+#include <loia/flat_set.h>
+
 #include "clef.h"
-#include "global/flatmap.h"
 
 namespace mu::engraving {
 //---------------------------------------------------------
 //   ClefList
 //---------------------------------------------------------
 
-struct ClefList : muse::FlatMap<int, ClefTypeList> {
+struct ClefList : loia::FlatMap<int, ClefTypeList> {
 public:
     ClefList() {}
 

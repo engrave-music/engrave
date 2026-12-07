@@ -69,13 +69,13 @@ struct XmlReader : muse::XmlStreamReader {
     loia::String doc_name() const { return doc_name_; }
 
     // for reading old files (< 3.01)
-    void set_byte_offset_adjustment(int64_t val) { byte_offset_adjustment_ = val; }
+    void set_byte_offset_adjustment(loia::i64 val) { byte_offset_adjustment_ = val; }
 
 private:
 
     void html_to_string(int level, loia::String *);
 
     loia::String doc_name_; // used for error reporting
-    int64_t byte_offset_adjustment_ = 0;
+    loia::i64 byte_offset_adjustment_ = 0;
 };
 } // namespace mu::engraving

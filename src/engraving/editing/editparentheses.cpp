@@ -22,9 +22,9 @@
 
 #include "editparentheses.h"
 
-#include <algorithm>
-
+#include <loia/algo.h>
 #include <loia/btree.h>
+#include <loia/utility.h>
 
 #include "../dom/accidental.h"
 #include "../dom/chord.h"
@@ -74,12 +74,14 @@ static loia::BTreeMap<Chord *, loia::BTreeSet<Note *, NoteComparator>> get_notes
 
         const auto chord_notes = chord->notes();
 
-        auto first_note_it = std::find(chord_notes.begin(), chord_notes.end(), first_note);
-        auto second_note_it = std::find(chord_notes.begin(), chord_notes.end(), second_note);
+        auto first_note_it = loia::find(chord_notes.begin(), chord_notes.end(), first_note);
+        auto second_note_it = loia::find(chord_notes.begin(), chord_notes.end(), second_note);
 
         assert(first_note_it != chord_notes.end() && second_note_it != chord_notes.end());
 
-        for (auto chord_note_it = first_note_it; chord_note_it != std::next(second_note_it); chord_note_it = std::next(chord_note_it)) {
+        auto end_note_it = second_note_it;
+        ++end_note_it;
+        for (auto chord_note_it = first_note_it; chord_note_it != end_note_it; ++chord_note_it) {
             Note *note = *chord_note_it;
             notes_by_chord_it->second.insert(note);
         }
@@ -106,6 +108,6 @@ void EditParentheses::add_parentheses_to_notes(const loia::Vec<Note *> &notes) {
         }
 
         EditChord::remove_chord_parentheses(chord, note_vec);
-        EditChord::add_chord_parentheses(chord, std::move(note_vec));
+        EditChord::add_chord_parentheses(chord, loia::move(note_vec));
     }
 }

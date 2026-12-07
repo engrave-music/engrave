@@ -28,7 +28,7 @@
 #include "global/containers.h"
 
 namespace mu::engraving {
-static constexpr size_t voices = 4;
+static constexpr loia::usize voices = 4;
 
 inline constexpr track_idx_t staff2track(staff_idx_t staff_idx, voice_idx_t voice_idx = 0) {
     return staff_idx != muse::nidx ? staff_idx * ::mu::engraving::voices + voice_idx : muse::nidx;

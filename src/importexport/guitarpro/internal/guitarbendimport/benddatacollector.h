@@ -61,6 +61,7 @@ private:
     void fill_bend_data_context(BendDataContext &bend_data_ctx);
 
     // if first chord in chunk has more segments than tied notes, move segments forward to other notes
-    void move_segments_to_tied_notes(tied_chords_bend_data_chunk_t &data_chunk, ImportedBendInfo &data_for_first_note, size_t note_idx);
+    void move_segments_to_tied_notes(tied_chords_bend_data_chunk_t &data_chunk, ImportedBendInfo &data_for_first_note,
+                                     loia::usize note_idx);
 };
 } // namespace mu::iex::guitarpro

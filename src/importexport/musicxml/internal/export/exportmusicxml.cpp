@@ -35,13 +35,13 @@
 
 #include "exportmusicxml.h"
 
-#include <algorithm>
 #include <cassert>
-#include <math.h>
 
+#include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/path.h>
 #include <loia/span.h>
@@ -505,16 +505,16 @@ static loia::String position_to_string(const PointF def, const PointF rel, const
 
     // generate string representation
     loia::String res;
-    if (fabsf(default_x) > position_elipson) {
+    if (loia::fabs(default_x) > position_elipson) {
         res += muse::text_ops::arg(" default-x=\"%1\"", muse::text_ops::number(default_x, 2));
     }
-    if (fabsf(default_y) > position_elipson) {
+    if (loia::fabs(default_y) > position_elipson) {
         res += muse::text_ops::arg(" default-y=\"%1\"", muse::text_ops::number(default_y, 2));
     }
-    if (fabsf(relative_x) > position_elipson) {
+    if (loia::fabs(relative_x) > position_elipson) {
         res += muse::text_ops::arg(" relative-x=\"%1\"", muse::text_ops::number(relative_x, 2));
     }
-    if (fabsf(relative_y) > position_elipson) {
+    if (loia::fabs(relative_y) > position_elipson) {
         res += muse::text_ops::arg(" relative-y=\"%1\"", muse::text_ops::number(relative_y, 2));
     }
 
@@ -1268,7 +1268,7 @@ void ExportMusicXml::calc_divisions() {
     // compute divisions
     int divisions{4}; // ensure divisions > 0 for half and whole note
     for (auto f : fractions) {
-        divisions = std::lcm(divisions, f.denominator());
+        divisions = loia::lcm(divisions, f.denominator());
     }
     divisions /= 4;
 
@@ -1559,7 +1559,7 @@ void ExportMusicXml::credits(XmlWriter &xml) {
         f.change_format(FormatId::FONT_FAMILY, style.style_st(Sid::FOOTER_FONT_FACE));
         f.change_format(FormatId::FONT_SIZE, style.style_d(Sid::FOOTER_FONT_SIZE));
         loia::Vec<TextFragment> list;
-        list.push_back(std::move(f));
+        list.push_back(loia::move(f));
         for (page_idx_t page_idx = 0; page_idx < score_->npages(); ++page_idx) {
             credit_words(xml, style, page_idx + 1, w / 2, bm, "center", "bottom", list, "rights");
         }
@@ -1863,10 +1863,10 @@ loia::String ExportMusicXml::fermata_position(const Fermata *const fermata) {
         const double def_y = -1 * spatiu_m2_tenths * fermata->ldata()->pos().y() / spatium;
         const double rel_y = -1 * spatiu_m2_tenths * fermata->offset().y() / spatium;
 
-        if (std::abs(def_y) >= epsilon_value) {
+        if (loia::abs(def_y) >= epsilon_value) {
             res += muse::text_ops::arg(" default-y=\"%1\"", muse::text_ops::number(def_y, 2));
         }
-        if (std::abs(rel_y) >= epsilon_value) {
+        if (loia::abs(rel_y) >= epsilon_value) {
             res += muse::text_ops::arg(" relative-y=\"%1\"", muse::text_ops::number(rel_y, 2));
         }
     }
@@ -2365,8 +2365,8 @@ static constexpr loia::Array clef_infos = {
 };
 
 static const MusicXmlClefInfo find_clef_info_by_type(const ClefType &v) {
-    auto it = std::find_if(::mu::iex::musicxml::clef_infos.begin(), ::mu::iex::musicxml::clef_infos.end(),
-                           [v](const MusicXmlClefInfo &i) { return i.type == v; });
+    auto it = loia::find_if(::mu::iex::musicxml::clef_infos.begin(), ::mu::iex::musicxml::clef_infos.end(),
+                            [v](const MusicXmlClefInfo &i) { return i.type == v; });
 
     IF_ASSERT_FAILED(it != ::mu::iex::musicxml::clef_infos.end()) {
         static MusicXmlClefInfo dummy_value;
@@ -3312,7 +3312,7 @@ static void arpeggiate(Arpeggio *arp, bool front, bool back, XmlWriter &xml, Not
             found = true;
             arp_no = arp_desc.no;
         } else {
-            arp_no = std::max(arp_no, arp_desc.no) + 1;
+            arp_no = loia::max(arp_no, arp_desc.no) + 1;
         }
     }
 
@@ -3603,8 +3603,8 @@ static void write_notehead(XmlWriter &xml, const Note *const note) {
         if (name.starts_with("note") && name.size() > 4 && muse::text_ops::is_ascii_upper(static_cast<unsigned char>(name[4]))) {
             const auto pitch = name.substr(4);
             const size_t length =
-                static_cast<size_t>(std::find_if_not(pitch.begin() + 1, pitch.end(),
-                                                     [](char c) { return muse::text_ops::is_ascii_lower(static_cast<unsigned char>(c)); }) -
+                static_cast<size_t>(loia::find_if(pitch.begin() + 1, pitch.end(),
+                                                  [](char c) { return !muse::text_ops::is_ascii_lower(static_cast<unsigned char>(c)); }) -
                                     pitch.begin());
             xml.start_element("notehead-text");
             xml.tag("display-text", muse::text_ops::from_utf8(pitch.substr(0, length)));
@@ -3661,7 +3661,7 @@ static void write_guitar_bend(XmlWriter &xml, Notations &notations, const Note *
                 if (!v.pitch) {
                     continue;
                 }
-                max_pitch = v.pitch < 0 ? std::min(max_pitch, v.pitch) : std::max(max_pitch, v.pitch);
+                max_pitch = v.pitch < 0 ? loia::min(max_pitch, v.pitch) : loia::max(max_pitch, v.pitch);
             }
             add_color_attr(bend, bend_attrs);
             xml.start_element("bend", bend_attrs);
@@ -4184,7 +4184,7 @@ void ExportMusicXml::rest(Rest *rest, staff_idx_t staff, DomHandleRange<Lyrics> 
         // C0 (lowest value allowed in MusicXML) has po == 0   (y offset = 17 (treble clef) 11 (bass clef))
         // B9 (highest value allowed in MusicXML) has po == 69 (y offset = -17.5 (treble clef) -23.5 (bass clef))
 
-        po = std::clamp(po, 0, 69);
+        po = loia::clamp(po, 0, 69);
         oct = po / 7; // octave (MusicXML spec: must be 0..9, C4 is middle C)
         stp = po % 7; // step (must be 0..6, as display-step must be A..G)
         LOGN() << " pitchOffset (initial po) " << ClefInfo::pitch_offset(clef) << " offset().y() " << rest->offset().y() << " spatium() "
@@ -4545,7 +4545,7 @@ void ExportMusicXml::tempo_sound(TempoText const *const text) {
     if (text->is_a_tempo() || text->is_tempo_primo()) {
         bpm = score_->tempo(text->tick()).to_bpm();
     }
-    double bpm_rounded = round(bpm.val * 100) / 100;
+    double bpm_rounded = loia::round(bpm.val * 100) / 100;
     xml_.tag("sound", {{"tempo", bpm_rounded}});
 }
 
@@ -4556,7 +4556,7 @@ void ExportMusicXml::swing_sound(StaffTextBase const *const text, const bool off
         xml_.tag("straight");
     } else {
         const int swing_percentage = text->swing_parameters().swing_ratio;
-        const int swing_divisor = std::gcd(text->swing_parameters().swing_ratio, 100);
+        const int swing_divisor = loia::gcd(text->swing_parameters().swing_ratio, 100);
         xml_.tag("first", 100 / swing_divisor);
         xml_.tag("second", swing_percentage / swing_divisor);
         if (text->swing_parameters().swing_unit == Constants::division / 2) {
@@ -5359,11 +5359,11 @@ void ExportMusicXml::text_line(TextLineBase const *const tl, staff_idx_t staff, 
     switch (hook_type) {
         case HookType::HOOK_90:
             line_end = (tl->placement() == PlacementV::BELOW) ? "up" : "down";
-            rest += muse::text_ops::arg(" end-length=\"%1\"", std::abs(hook_height * 10));
+            rest += muse::text_ops::arg(" end-length=\"%1\"", loia::abs(hook_height * 10));
             break;
         case HookType::HOOK_90T:
             line_end = "both";
-            rest += muse::text_ops::arg(" end-length=\"%1\"", std::abs(hook_height * 20));
+            rest += muse::text_ops::arg(" end-length=\"%1\"", loia::abs(hook_height * 20));
             break;
         case HookType::ARROW:
         case HookType::ARROW_FILLED: line_end = "arrow"; break;
@@ -6872,7 +6872,8 @@ void ExportMusicXml::identification(XmlWriter &xml, Score const *const score) {
 
     if (!MScore::debug_mode) {
         // do not write miscellaneous in debug mode
-        for (const auto *name : {"workTitle", "workNumber", "movementTitle", "movementNumber", "originalFormat"}) {
+        for (const char *name :
+             loia::Array<const char *, 5>{"workTitle", "workNumber", "movementTitle", "movementNumber", "originalFormat"}) {
             meta_tag_names.emplace(name);
         }
         xml.start_element("miscellaneous");
@@ -7605,7 +7606,7 @@ void ExportMusicXml::write_element(EngravingItem *el, const Measure *m, staff_id
  Clamps octave to min and max value as per MusicXML Schema
  */
 
-static void clamp_music_xml_octave(int &octave) { octave = std::clamp(octave, 0, 9); }
+static void clamp_music_xml_octave(int &octave) { octave = loia::clamp(octave, 0, 9); }
 
 //---------------------------------------------------------
 //  writeStaffDetails
@@ -8625,11 +8626,11 @@ static void write_music_xml(const FretDiagram *item, XmlWriter &xml) {
             // TODO: write fingerings
 
             // Also write barre if it starts at this dot
-            if (std::find(b_starts.begin(), b_starts.end(), d.fret) != b_starts.end()) {
+            if (loia::find(b_starts.begin(), b_starts.end(), d.fret) != b_starts.end()) {
                 xml.tag("barre", {{"type", "start"}});
                 b_starts.erase_if([&](int fret) noexcept { return fret == d.fret; });
             }
-            if (std::find(b_ends.begin(), b_ends.end(), d.fret) != b_ends.end()) {
+            if (loia::find(b_ends.begin(), b_ends.end(), d.fret) != b_ends.end()) {
                 xml.tag("barre", {{"type", "stop"}});
                 b_ends.erase_if([&](int fret) noexcept { return fret == d.fret; });
             }

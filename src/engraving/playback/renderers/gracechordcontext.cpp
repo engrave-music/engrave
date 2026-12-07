@@ -22,7 +22,8 @@
 
 #include "gracechordcontext.h"
 
-#include <algorithm>
+#include <loia/algo.h>
+#include <loia/utility.h>
 
 #include "playback/utils/expressionutils.h"
 
@@ -55,7 +56,7 @@ static duration_t grace_notes_max_available_duration(const ArticulationType type
 
     const duration_t min_acciacatura_duration =
         duration_from_tempo_and_ticks(ctx.beats_per_second.val, ::mu::engraving::demisemiquaver_ticks / 2);
-    return std::min(min_acciacatura_duration * static_cast<duration_t>(grace_notes_count), halved_duration);
+    return loia::min(min_acciacatura_duration * static_cast<duration_t>(grace_notes_count), halved_duration);
 }
 
 static timestamp_t grace_notes_start_timestamp(const mpe::ArticulationType type, const mpe::duration_t available_duration,
@@ -152,9 +153,9 @@ static GraceChordCtx build_grouped_ctx(const Chord *chord, const ArticulationTyp
                                        const loia::Vec<Chord *> &after_chords, const RenderingContext &ctx) {
     const duration_t before_notated = grace_notes_total_duration(before_chords, ctx.beats_per_second);
     const duration_t after_notated = grace_notes_total_duration(after_chords, ctx.beats_per_second);
-    duration_t before_duration = std::min(grace_notes_max_available_duration(before_type, ctx, before_chords.size()), before_notated);
+    duration_t before_duration = loia::min(grace_notes_max_available_duration(before_type, ctx, before_chords.size()), before_notated);
     duration_t after_duration =
-        std::min(grace_notes_max_available_duration(ArticulationType::POST_APPOGGIATURA, ctx, after_chords.size()), after_notated);
+        loia::min(grace_notes_max_available_duration(ArticulationType::POST_APPOGGIATURA, ctx, after_chords.size()), after_notated);
 
     const duration_t halved_duration = 0.5 * ctx.nominal_duration;
     if (!after_chords.empty() && before_duration + after_duration > halved_duration) {
@@ -185,7 +186,7 @@ GraceChordCtx GraceChordCtx::build_ctx(const Chord *chord, const mpe::Articulati
         }
 
         const auto has_type = [&before_chords](const ArticulationType type) {
-            return std::any_of(before_chords.begin(), before_chords.end(), [type](const Chord *c) { return grace_type_of(c) == type; });
+            return loia::any_of(before_chords.begin(), before_chords.end(), [type](const Chord *c) { return grace_type_of(c) == type; });
         };
         const bool mixed_before = has_type(ArticulationType::PRE_APPOGGIATURA) && has_type(ArticulationType::ACCIACCATURA);
 
@@ -205,7 +206,7 @@ GraceChordCtx GraceChordCtx::build_ctx(const Chord *chord, const mpe::Articulati
 
     const duration_t available_grace_notes_duration = grace_notes_max_available_duration(type, ctx, grace_chords.size());
     const duration_t accumulated_grace_notes_duration = grace_notes_total_duration(grace_chords, ctx.beats_per_second);
-    const duration_t actual_grace_notes_duration = std::min(available_grace_notes_duration, accumulated_grace_notes_duration);
+    const duration_t actual_grace_notes_duration = loia::min(available_grace_notes_duration, accumulated_grace_notes_duration);
     const timestamp_t principal_chord_timestamp = principal_notes_start_timestamp(type, actual_grace_notes_duration, ctx.nominal_timestamp);
     const duration_t principal_chord_duration = ctx.nominal_duration - actual_grace_notes_duration;
 

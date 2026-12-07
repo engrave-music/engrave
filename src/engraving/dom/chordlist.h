@@ -534,8 +534,8 @@ public:
     void configure_auto_adjust(double emag = 1.0, double eadjust = 0.0, double mmag = 1.0, double madjust = 0.0, double stackedmmag = 0.0,
                                bool stack_modifiers = false, bool exclude_mods_h_align = false, loia::String symbol_font = "",
                                const ChordStylePreset &preset = ChordStylePreset::STANDARD);
-    double position(const loia::Vec<loia::String> &names, bool stack_modifiers, bool super_script, ChordTokenClass ctc, size_t modifier_idx,
-                    size_t nmodifiers) const;
+    double position(const loia::Vec<loia::String> &names, bool stack_modifiers, bool super_script, ChordTokenClass ctc,
+                    loia::usize modifier_idx, loia::usize nmodifiers) const;
 
     void check_chord_list(const MStyle &style);
     bool read(const loia::String &name);

@@ -22,10 +22,9 @@
 
 #include "importmidi_clef.h"
 
-#include <algorithm>
-#include <cmath>
-
+#include <loia/algo.h>
 #include <loia/limits.h>
+#include <loia/math.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -56,7 +55,7 @@ struct AveragePitch {
 
     AveragePitch(int sum_pitch, int count) : sum_pitch_(sum_pitch), count_(count) {}
 
-    int pitch() const { return static_cast<int>(std::lround(sum_pitch_ * 1.0 / count_)); }
+    int pitch() const { return static_cast<int>(loia::lround(sum_pitch_ * 1.0 / count_)); }
 
     void add_pitch(int pitch) {
         sum_pitch_ += pitch;
@@ -237,7 +236,7 @@ static loia::Pair<ElementType, ReducedFraction> find_chord_rest(const Segment *s
             break;
         } else if (cr->is_rest()) {
             el_type = ElementType::REST;
-            new_rest_len = std::max(new_rest_len, ReducedFraction(cr->global_ticks()));
+            new_rest_len = loia::max(new_rest_len, ReducedFraction(cr->global_ticks()));
         }
     }
     return {el_type, new_rest_len};

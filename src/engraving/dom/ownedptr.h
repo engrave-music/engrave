@@ -1,9 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #pragma once
 
-#include <cstddef>
-
 #include <loia/traits.h>
+#include <loia/types.h>
 
 namespace mu::engraving {
 struct EngravingObject;
@@ -17,7 +16,7 @@ struct OwnedPtr {
 
     constexpr OwnedPtr() noexcept = default;
 
-    constexpr OwnedPtr(std::nullptr_t) noexcept {}
+    constexpr OwnedPtr(loia::nullptr_t) noexcept {}
 
     explicit constexpr OwnedPtr(T *ptr) noexcept : ptr_(ptr) {}
 
@@ -46,7 +45,7 @@ struct OwnedPtr {
         return *this;
     }
 
-    OwnedPtr &operator=(std::nullptr_t) noexcept {
+    OwnedPtr &operator=(loia::nullptr_t) noexcept {
         reset();
         return *this;
     }
@@ -75,7 +74,7 @@ struct OwnedPtr {
 
     friend constexpr bool operator==(const OwnedPtr &a, const OwnedPtr &b) noexcept { return a.ptr_ == b.ptr_; }
 
-    friend constexpr bool operator==(const OwnedPtr &a, std::nullptr_t) noexcept { return a.ptr_ == nullptr; }
+    friend constexpr bool operator==(const OwnedPtr &a, loia::nullptr_t) noexcept { return a.ptr_ == nullptr; }
 
 private:
     T *ptr_ = nullptr;

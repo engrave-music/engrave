@@ -22,6 +22,8 @@
 
 #include "tuplet.h"
 
+#include <loia/algo.h>
+
 #include "beam.h"
 #include "chord.h"
 #include "engraving/dom/dummyparent.h"
@@ -124,7 +126,7 @@ bool Tuplet::contains(const DurationElement *el) const {
         return false;
     }
     const DurationElementId id{el->dom_id()};
-    return std::find(current_elements_.begin(), current_elements_.end(), id) != current_elements_.end();
+    return loia::find(current_elements_.begin(), current_elements_.end(), id) != current_elements_.end();
 }
 
 void Tuplet::set_ownership_parent(DummyParentOr<Measure> parent) { EngravingItem::set_ownership_parent(parent); }
@@ -257,7 +259,7 @@ void Tuplet::remove_impl(EngravingItem *e) {
         case ElementType::REST:
         case ElementType::TUPLET: {
             const DurationElementId de_id = EngravingObject::dom_handle(to_duration_element(e));
-            auto i = std::find(current_elements_.begin(), current_elements_.end(), de_id);
+            auto i = loia::find(current_elements_.begin(), current_elements_.end(), de_id);
             if (i == current_elements_.end()) {
                 LOGD("Tuplet::remove: cannot find element <%s>", e->type_name());
                 LOGD("  elements %zu", current_elements_.size());
@@ -306,7 +308,7 @@ void Tuplet::set_track_impl(track_idx_t val) {
 }
 
 void Tuplet::sort_elements() {
-    std::sort(current_elements_.begin(), current_elements_.end(), [this](DurationElementId a_id, DurationElementId b_id) noexcept {
+    loia::sort(current_elements_.begin(), current_elements_.end(), [this](DurationElementId a_id, DurationElementId b_id) noexcept {
         const DurationElement *a = resolve(a_id);
         const DurationElement *b = resolve(b_id);
         if (!a || !b) {
@@ -573,7 +575,7 @@ void Tuplet::add_missing_elements() {
             Fraction f = missing_elements_duration / ratio();
             Fraction ticks_required = f;
             Fraction end_tick = elements().front()->tick();
-            Fraction start_tick = std::max(first_available_tick, end_tick - ticks_required);
+            Fraction start_tick = loia::max(first_available_tick, end_tick - ticks_required);
             if (expected_tick > start_tick) {
                 start_tick = expected_tick;
             }

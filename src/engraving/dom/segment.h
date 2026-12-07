@@ -22,11 +22,11 @@
 
 #pragma once
 
-#include <bit>
-
+#include <loia/bit.h>
 #include <loia/fn.h>
 #include <loia/small_vec.h>
 #include <loia/span.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "engravingitem.h"
@@ -136,9 +136,9 @@ public:
 
     inline bool is_active() const { return !is_time_tick_type() && enabled() && visible(); }
 
-    static constexpr uint32_t invalid_seg_index = ~uint32_t{0};
+    static constexpr loia::u32 invalid_seg_index = ~loia::u32{0};
 
-    uint32_t seg_index() const noexcept { return seg_index_; }
+    loia::u32 seg_index() const noexcept { return seg_index_; }
 
     Segment *next() const;
 
@@ -231,8 +231,8 @@ public:
         bool enabled = true;
         bool header = false;
         bool trailer = false;
-        static constexpr std::uint32_t invalid_rendered_index = ~std::uint32_t{0};
-        std::uint32_t rendered_index = invalid_rendered_index;
+        static constexpr loia::u32 invalid_rendered_index = ~loia::u32{0};
+        loia::u32 rendered_index = invalid_rendered_index;
     };
     DECLARE_LAYOUTDATA_METHODS(Segment)
 
@@ -274,8 +274,8 @@ public:
         if (track >= ntracks_) {
             return nullptr;
         }
-        const size_t word = track >> 6;
-        const uint64_t bit = uint64_t{1} << (track & 63);
+        const loia::usize word = track >> 6;
+        const loia::u64 bit = loia::u64{1} << (track & 63);
         if ((elist_mask_[word] & bit) == 0) {
             return nullptr;
         }
@@ -369,9 +369,9 @@ public:
             return false;
         }
         const track_idx_t start_track = staff_idx * ::mu::engraving::voices;
-        const size_t word = start_track >> 6;
+        const loia::usize word = start_track >> 6;
         const unsigned shift = static_cast<unsigned>(start_track & 63);
-        return (elist_mask_[word] & (uint64_t{0xF} << shift)) != 0;
+        return (elist_mask_[word] & (loia::u64{0xF} << shift)) != 0;
     }
 
     bool all_elements_invisible() const;
@@ -516,7 +516,7 @@ public:
             pre_appended_items_ = loia::Vec<GraceNotesGroup *>::filled(ntracks_, nullptr);
         }
         auto *&slot = pre_appended_items_[track];
-        pre_appended_count_ += static_cast<uint32_t>(slot == nullptr);
+        pre_appended_count_ += static_cast<loia::u32>(slot == nullptr);
         slot = item;
     }
 
@@ -563,7 +563,7 @@ private:
     void set_empty(bool val) const { set_flag(ElementFlag::EMPTY, val); }
 
     SegmentType segment_type_ = SegmentType::INVALID;
-    uint32_t seg_index_ = invalid_seg_index;
+    loia::u32 seg_index_ = invalid_seg_index;
     Fraction tick_;  // { Fraction(0, 1) };
     Fraction ticks_; // { Fraction(0, 1) };
     Spatium extra_leading_space_;
@@ -579,26 +579,26 @@ private:
         return track < ld.generated.size() ? ld.generated[track] : nullptr;
     }
 
-    static constexpr size_t mask_words_for(size_t tracks) noexcept { return (tracks + 63) / 64; }
+    static constexpr loia::usize mask_words_for(loia::usize tracks) noexcept { return (tracks + 63) / 64; }
 
-    size_t element_rank(track_idx_t track) const noexcept {
-        const size_t word = track >> 6;
+    loia::usize element_rank(track_idx_t track) const noexcept {
+        const loia::usize word = track >> 6;
         const unsigned bit = static_cast<unsigned>(track & 63);
-        size_t rank = 0;
-        for (size_t w = 0; w < word; ++w) {
-            rank += static_cast<size_t>(std::popcount(elist_mask_[w]));
+        loia::usize rank = 0;
+        for (loia::usize w = 0; w < word; ++w) {
+            rank += static_cast<loia::usize>(loia::popcount(elist_mask_[w]));
         }
-        const uint64_t below_mask = (uint64_t{1} << bit) - 1;
-        rank += static_cast<size_t>(std::popcount(elist_mask_[word] & below_mask));
+        const loia::u64 below_mask = (loia::u64{1} << bit) - 1;
+        rank += static_cast<loia::usize>(loia::popcount(elist_mask_[word] & below_mask));
         return rank;
     }
 
     void store_element(track_idx_t track, EngravingItem *el);
 
-    uint32_t ntracks_ = 0;
-    uint32_t pre_appended_count_ : 31 = 0;
-    uint32_t has_pre_appended_shapes_ : 1 = 0;
-    loia::SmallVec<uint64_t, 1> elist_mask_;          // 1 bit per track; inline word covers up to 16 staves (64 tracks).
+    loia::u32 ntracks_ = 0;
+    loia::u32 pre_appended_count_ : 31 = 0;
+    loia::u32 has_pre_appended_shapes_ : 1 = 0;
+    loia::SmallVec<loia::u64, 1> elist_mask_;         // 1 bit per track; inline word covers up to 16 staves (64 tracks).
     loia::SmallVec<ItemId, 4> elist_;                 // Packed non-null items in ascending track order.
     loia::Vec<GraceNotesGroup *> pre_appended_items_; // Lazily allocated to ntracks_ only while pre_appended_count_ > 0.
     loia::Vec<Shape> shapes_;                         // size = staves

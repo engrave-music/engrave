@@ -22,8 +22,6 @@
 
 #include "timesig.h"
 
-#include <functional>
-
 #include <loia/vec.h>
 
 #include "../editing/edittimesig.h"

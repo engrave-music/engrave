@@ -21,6 +21,10 @@
  */
 #include "scoreorder.h"
 
+#include <loia/algo.h>
+#include <loia/types.h>
+#include <loia/utility.h>
+
 #include "../editing/editstaffbrackets.h"
 #include "dom/bracketitem.h"
 #include "dom/instrtemplate.h"
@@ -372,10 +376,13 @@ void ScoreOrder::set_brackets_and_barlines(Score *score) {
         const bool is_multi_staff_instrument = instr_template->staff_count > 1;
         const size_t part_staff_count = part->nstaves();
 
-        const int template_bracket_span =
-            std::accumulate(instr_template->bracket_span, instr_template->bracket_span + ::mu::engraving::max_staves, 0);
+        int template_bracket_span = 0;
+        for (loia::usize i = 0; i < ::mu::engraving::max_staves; ++i) {
+            template_bracket_span += instr_template->bracket_span[i];
+        }
         const bool bracket_spans_all_staves = template_bracket_span == (int) instr_template->staff_count;
-        const int template_barline_span = std::count(instr_template->barline_span.begin(), instr_template->barline_span.end(), true);
+        const int template_barline_span = static_cast<int>(
+            loia::count_if(instr_template->barline_span.begin(), instr_template->barline_span.end(), [](bool v) noexcept { return v; }));
         const bool barline_spans_all_staves = template_barline_span == (int) instr_template->staff_count - 1;
         for (Staff *staff : part->staves()) {
             // Create copy, because the original is modified while we are iterating over it
@@ -564,7 +571,7 @@ void ScoreOrder::update_instruments(const Score *score) {
         InstrumentOverwrite io;
         io.id = ii.instr_template->family->id;
         io.name = ii.instr_template->family->name;
-        instrument_map.emplace(ii.instr_template->id, std::move(io));
+        instrument_map.emplace(ii.instr_template->id, loia::move(io));
     }
 }
 } // namespace mu::engraving

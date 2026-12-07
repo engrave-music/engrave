@@ -4,6 +4,7 @@
 // (cairo, system libraries, CRT internals) are outside this accounting boundary.
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>

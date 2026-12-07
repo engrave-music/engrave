@@ -21,13 +21,12 @@
  */
 #include "importmidi_tuplet_voice.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstdlib>
-
+#include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/limits.h>
+#include <loia/math.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "engraving/dom/mscore.h"
@@ -138,7 +137,7 @@ int find_pitch_dist(const loia::Vec<MidiNote> &notes, const loia::Vec<TupletInfo
             tuplet_pitch += MChord::chord_average_pitch(c.notes);
             ++counter;
         }
-        tuplet_pitch = static_cast<int>(std::lround(tuplet_pitch * 1.0 / counter));
+        tuplet_pitch = static_cast<int>(loia::lround(tuplet_pitch * 1.0 / counter));
         break;
     }
 
@@ -147,7 +146,7 @@ int find_pitch_dist(const loia::Vec<MidiNote> &notes, const loia::Vec<TupletInfo
     }
 
     const int chord_pitch = MChord::chord_average_pitch(notes);
-    pitch_dist = std::abs(chord_pitch - tuplet_pitch);
+    pitch_dist = loia::abs(chord_pitch - tuplet_pitch);
 
     return pitch_dist;
 }
@@ -163,8 +162,8 @@ void set_non_tuplet_voices(const loia::Vec<MidiEventId> &non_tuplets, loia::Hash
             ordered_pending.push_back(chord_id);
         }
     }
-    std::stable_sort(ordered_pending.begin(), ordered_pending.end(),
-                     [&chords](MidiEventId lhs, MidiEventId rhs) { return chords.tick(lhs) < chords.tick(rhs); });
+    loia::stable_sort(ordered_pending.begin(), ordered_pending.end(),
+                      [&chords](MidiEventId lhs, MidiEventId rhs) noexcept { return chords.tick(lhs) < chords.tick(rhs); });
 
     const int limit = MidiVoice::voice_limit();
     for (const MidiEventId chord_id : ordered_pending) {
@@ -390,7 +389,7 @@ void remove_unused_tuplets(loia::Vec<TupletInfo> &tuplets, loia::Vec<MidiEventId
         }
     }
     pending_tuplets.clear();
-    std::swap(tuplets, new_tuplets);
+    loia::swap(tuplets, new_tuplets);
 }
 
 loia::BTreeSet<int> find_pending_tuplets(const loia::Vec<TupletInfo> &tuplets) {

@@ -22,13 +22,12 @@
 
 #pragma once
 
-#include <cstddef>
-
+#include <loia/flat_set.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../types/fraction.h"
 #include "../types/types.h"
-#include "global/flatmap.h"
 
 namespace mu::engraving {
 struct Chord;
@@ -74,7 +73,7 @@ struct StringData {
     static int pitch_offset_at(const Staff *staff, const Fraction &tick);
     static int pitch_offset_at(const Staff *staff, const Fraction &tick, int string);
 
-    size_t strings() const { return string_table_.size(); }
+    loia::usize strings() const { return string_table_.size(); }
 
     int fretted_strings() const;
 
@@ -97,7 +96,7 @@ struct StringData {
 private:
 
     int fret(int pitch, int string, int pitch_offset) const;
-    void sort_chord_notes(muse::FlatMap<int, Note *> &sorted_notes, const Chord *chord, int *count) const;
+    void sort_chord_notes(loia::FlatMap<int, Note *> &sorted_notes, const Chord *chord, int *count) const;
     void sort_chord_notes_use_same_string(const Chord *chord) const;
     bool has_pending_pitch_change(const Chord *chord) const;
     void update_frets_on_same_strings(const Chord *chord) const;

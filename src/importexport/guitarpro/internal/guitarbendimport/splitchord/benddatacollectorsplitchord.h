@@ -44,7 +44,7 @@ struct BendDataCollectorSplitChord {
 private:
     struct ChordBends {
         loia::Vec<ImportedBendInfo> bends;
-        loia::HashMap<const mu::engraving::Note *, size_t> index_by_note;
+        loia::HashMap<const mu::engraving::Note *, loia::usize> index_by_note;
     };
 
     loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeMap<mu::engraving::Fraction, ChordBends>> bend_info_for_note_;

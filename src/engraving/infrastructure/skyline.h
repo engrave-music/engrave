@@ -23,10 +23,9 @@
 #ifndef MU_ENGRAVING_SKYLINE_H
 #define MU_ENGRAVING_SKYLINE_H
 
-#include <cfloat>
-
 #include <loia/btree.h>
 #include <loia/fn.h>
+#include <loia/limits.h>
 #include <loia/vec.h>
 
 #include "draw/types/geometry.h"
@@ -72,8 +71,8 @@ struct SkylineLine {
 
     SkylineLine &translate_y(double y);
 
-    double top(double start_x = -DBL_MAX, double end_x = DBL_MAX);
-    double bottom(double start_x = -DBL_MAX, double end_x = DBL_MAX);
+    double top(double start_x = -loia::max_value<double>(), double end_x = loia::max_value<double>());
+    double bottom(double start_x = -loia::max_value<double>(), double end_x = loia::max_value<double>());
 
     bool is_north() const { return is_north_; }
 

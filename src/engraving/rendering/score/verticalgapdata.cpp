@@ -21,6 +21,9 @@
  */
 #include "verticalgapdata.h"
 
+#include <loia/algo.h>
+#include <loia/math.h>
+
 #include "dom/spacer.h"
 #include "dom/staff.h"
 #include "dom/system.h"
@@ -44,7 +47,7 @@ VerticalGapData::VerticalGapData(const MStyle *style, bool first, System *sys, c
 
         if (spacer) {
             fixed_spacer_ = spacer->spacer_type() == SpacerType::FIXED;
-            normalised_spacing_ = std::max(normalised_spacing_, spacer->absolute_gap());
+            normalised_spacing_ = loia::max(normalised_spacing_, spacer->absolute_gap());
             if (fixed_spacer_) {
                 max_actual_spacing_ = normalised_spacing_;
             }
@@ -60,7 +63,7 @@ void VerticalGapData::update_factor(double factor) {
     if (fixed_height_) {
         return;
     }
-    double f = std::max(factor, factor_);
+    double f = loia::max(factor, factor_);
     normalised_spacing_ *= factor_ / f;
     factor_ = f;
 }
@@ -211,7 +214,7 @@ double VerticalGapDataList::smallest(double limit) const {
         if (vgd->is_fixed_height()) {
             continue;
         }
-        if ((std::ceil(limit) == std::ceil(vgd->spacing()))) {
+        if ((loia::ceil(limit) == loia::ceil(vgd->spacing()))) {
             continue;
         }
         if (!vdp || (vgd->spacing() < vdp->spacing())) {

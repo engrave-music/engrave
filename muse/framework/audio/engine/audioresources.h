@@ -2,12 +2,12 @@
 #pragma once
 
 #include <loia/box.h>
+#include <loia/flat_set.h>
 #include <loia/optional.h>
 #include <loia/string.h>
 #include <loia/vec.h>
 
 #include "audio/common/audiotypes.h"
-#include "global/flatmap.h"
 #include "internal/synthesizers/soundfontrepository.h"
 
 namespace muse::audio::synth {
@@ -29,7 +29,7 @@ struct AudioResources {
     };
 
     synth::SoundFontRepository repository;
-    FlatMap<AudioResourceId, SoundFontResource> resources;
+    loia::FlatMap<AudioResourceId, SoundFontResource> resources;
     // Committed setup order; index zero is the default, independent of map order.
     loia::Vec<loia::String> soundfont_paths_value;
     loia::Vec<AudioInputParams> font_inputs;

@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "domid.h"
@@ -101,7 +102,7 @@ struct TieJumpPointList {
     void add(TieJumpPoint *item);
     void clear();
 
-    size_t size() const { return jump_points_.size(); }
+    loia::usize size() const { return jump_points_.size(); }
 
     bool empty() const { return jump_points_.empty(); }
 

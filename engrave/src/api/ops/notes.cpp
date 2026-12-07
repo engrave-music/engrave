@@ -1,4 +1,5 @@
 #include <loia/algo.h>
+#include <loia/array.h>
 #include <loia/expected.h>
 #include <loia/fmt.h>
 #include <loia/optional.h>
@@ -272,7 +273,7 @@ Result<Step> prepare_entry(Target target, Fraction length, loia::Vec<NoteVal> va
             // authors the leading silence so normalization retains it as a rest.
             for (auto *rest : left) rest->set_gap(false);
             if (covering) {
-                for (const auto *side : {&left, &right}) {
+                for (const auto *side : loia::Array{&left, &right}) {
                     for (auto *rest : *side) {
                         rest->change_property(mu::engraving::Pid::VISIBLE, visible);
                         rest->change_property(mu::engraving::Pid::COLOR, color);

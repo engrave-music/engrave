@@ -22,7 +22,9 @@
 
 #include "chordbracketlayout.h"
 
-#include <algorithm>
+#include <loia/algo.h>
+#include <loia/math.h>
+#include <loia/utility.h>
 
 #include "chordlayout.h"
 #include "dom/chord.h"
@@ -80,16 +82,16 @@ ChordBracketLayout::BracketVisualSpan ChordBracketLayout::bracket_visual_span(co
     const double bottom_padding = bracket->user_len2() + 0.5 * spatium + 0.5 * line_width;
 
     BracketVisualSpan result;
-    result.top_staff = std::min(start_staff, end_staff);
-    result.bottom_staff = std::max(start_staff, end_staff);
+    result.top_staff = loia::min(start_staff, end_staff);
+    result.bottom_staff = loia::max(start_staff, end_staff);
 
     if (start_staff == end_staff) {
-        result.top_y = std::min(top_y(start_chord), top_y(end_chord)) - top_padding;
-        result.bottom_y = std::max(bottom_y(start_chord), bottom_y(end_chord)) + bottom_padding;
+        result.top_y = loia::min(top_y(start_chord), top_y(end_chord)) - top_padding;
+        result.bottom_y = loia::max(bottom_y(start_chord), bottom_y(end_chord)) + bottom_padding;
 
         // Enforce the minimum length using endpoint coordinates.
         const double min_len = 2 * spatium;
-        const double diff = min_len - std::abs(result.bottom_y - result.top_y);
+        const double diff = min_len - loia::abs(result.bottom_y - result.top_y);
 
         if (diff > 0.0) {
             if (bracket->hook_pos() == DirectionV::DOWN) {
@@ -139,7 +141,7 @@ Shape ChordBracketLayout::bracket_collision_shape(const ChordBracket *bracket, c
     }
 
     if (bottom < top) {
-        std::swap(top, bottom);
+        loia::swap(top, bottom);
     }
 
     return Shape(RectF(x, top, bracket->width(), bottom - top), bracket);
@@ -184,7 +186,7 @@ void ChordBracketLayout::layout_horizontal(ChordBracket *bracket) {
         const double distance = bracket->right_side() ?
                                     HorizontalSpacing::min_horizontal_distance(chord_shape, bracket_shape, bracket->spatium()) :
                                     HorizontalSpacing::min_horizontal_distance(bracket_shape, chord_shape, bracket->spatium());
-        required_distance = std::max(required_distance, distance);
+        required_distance = loia::max(required_distance, distance);
     }
 
     bracket->mutldata()->set_pos_x(bracket->right_side() ? required_distance : -required_distance);
@@ -250,7 +252,7 @@ void ChordBracketLayout::update_horizontal_spacing(const Segment *first_segment,
                 right_side ? HorizontalSpacing::min_horizontal_distance(bracket_shape, other_shape, bracket->spatium(), squeeze_factor) :
                              HorizontalSpacing::min_horizontal_distance(other_shape, bracket_shape, bracket->spatium(), squeeze_factor);
 
-            min_distance = std::max(min_distance, distance);
+            min_distance = loia::max(min_distance, distance);
         });
     };
 

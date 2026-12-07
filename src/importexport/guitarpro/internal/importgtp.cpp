@@ -22,13 +22,13 @@
 
 #include "importgtp.h"
 
-#include <algorithm>
-#include <cmath>
 #include <cstdint>
 #include <stdexcept>
 
+#include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/hash_map.h>
+#include <loia/math.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/utf8.h>
@@ -179,7 +179,7 @@ void GuitarPro::init_dynamics(size_t staves_num) {
         throw std::runtime_error("Invalid Guitar Pro staff count");
     }
     previous_dynamic_by_track.resize(staves_num * mu::engraving::voices);
-    std::fill(previous_dynamic_by_track.begin(), previous_dynamic_by_track.end(), ::mu::iex::guitarpro::GuitarPro::invalid_dynamic);
+    loia::fill(previous_dynamic_by_track.begin(), previous_dynamic_by_track.end(), ::mu::iex::guitarpro::GuitarPro::invalid_dynamic);
 }
 
 //---------------------------------------------------------
@@ -584,7 +584,7 @@ void GuitarPro::read_volta(GPVolta *gp_volta, Measure *m) {
                 case ::mu::iex::guitarpro::gp_volta_binary:
                     // find the binary number in decimal
                     if (*iter == 1) {
-                        binary_number += pow(2, count);
+                        binary_number += loia::pow(2, count);
                     }
                     ++iter;
                     if (iter == gp_volta->volta_info.end()) {
@@ -633,9 +633,10 @@ void GuitarPro::create_bend(Note *note, loia::Vec<PitchValue> &bend_data) {
     }
 
     /// not adding "hold" on 0 pitch
-    int max_pitch = (std::max_element(bend_data.begin(), bend_data.end(), [](const PitchValue &l, const PitchValue &r) {
-                        return l.pitch < r.pitch;
-                    }))->pitch;
+    int max_pitch = bend_data.front().pitch;
+    for (const PitchValue &pv : bend_data) {
+        max_pitch = loia::max(max_pitch, pv.pitch);
+    }
 
     if (max_pitch == 0) {
         return;
@@ -2748,7 +2749,7 @@ static void add_meta_info(MasterScore *score, GuitarPro *gp, bool experimental) 
     loia::Vec<loia::String> field_names = loia::Vec<loia::String>::of(gp->title, gp->subtitle, gp->artist, gp->album, gp->composer);
 
     bool create_title_field =
-        std::any_of(field_names.begin(), field_names.end(), [](const loia::String &field_name) { return !field_name.empty(); });
+        loia::any_of(field_names.begin(), field_names.end(), [](const loia::String &field_name) { return !field_name.empty(); });
 
     if (!create_title_field && !experimental) {
         return;
@@ -2833,7 +2834,7 @@ Err import_gtp(MasterScore *score, muse::io::IODevice *io, bool experimental) {
     if (!io->seek(0)) {
         return Err::FILE_BAD_FORMAT;
     }
-    if (strcmp(header, "ptab") == 0) {
+    if (loia::StrView(header) == "ptab") {
         PowerTab ptb(io, score);
         return ptb.read();
     }
@@ -2881,18 +2882,18 @@ Err import_gtp(MasterScore *score, muse::io::IODevice *io, bool experimental) {
 
     try {
         // check to see if we are dealing with a GP file via the extension
-        if (strcmp(header, "PK\x3\x4") == 0) {
+        if (loia::StrView(header) == "PK\x3\x4") {
             GuitarPro7 gp(score);
             return finish(gp, true);
         }
         // check to see if we are dealing with a GPX file via the extension
-        if (strcmp(header, "BCFZ") == 0) {
+        if (loia::StrView(header) == "BCFZ") {
             GuitarPro6 gp(score);
             drumset::init_guitar_pro_drumset();
             return finish(gp, true);
         }
         // otherwise it's an older version - check the header
-        if (strcmp(&header[1], "FIC") == 0) {
+        if (loia::StrView(&header[1]) == "FIC") {
             uint8_t l = 0;
             if (io->read((uint8_t *) &l, 1) != 1) {
                 return Err::FILE_BAD_FORMAT;

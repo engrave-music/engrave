@@ -22,10 +22,11 @@
 
 #include "chordline.h"
 
-#include <cmath>
 #include <stdexcept>
 
 #include <loia/hash_map.h>
+#include <loia/math.h>
+#include <loia/utility.h>
 
 #include "../style/style.h"
 #include "../types/constants.h"
@@ -109,7 +110,7 @@ namespace {
 constexpr double chord_line_coordinate_limit = 1000000.0;
 
 void require_chord_line_coordinate(double value) {
-    if (!std::isfinite(value) || std::abs(value) > ::mu::engraving::chord_line_coordinate_limit) {
+    if (!loia::is_finite(value) || loia::abs(value) > ::mu::engraving::chord_line_coordinate_limit) {
         throw std::runtime_error("ChordLine coordinate exceeds supported geometry range (+/-1000000 drawing units)");
     }
 }
@@ -124,7 +125,7 @@ double chord_line_product(double value, double factor) {
 }
 
 void require_chord_line_scale(double scale) {
-    if (!std::isfinite(scale) || scale <= 0.0) {
+    if (!loia::is_finite(scale) || scale <= 0.0) {
         throw std::runtime_error("ChordLine requires positive finite scale");
     }
 }
@@ -162,7 +163,7 @@ loia::Array<PointF, 4> ChordLine::xml_source_offsets() const {
     auto xml = source_offsets_;
     for (PointF &point : xml) {
         const PointF converted = point / unit;
-        if (!std::isfinite(converted.x()) || !std::isfinite(converted.y()) || (point.x() != 0.0 && converted.x() == 0.0) ||
+        if (!loia::is_finite(converted.x()) || !loia::is_finite(converted.y()) || (point.x() != 0.0 && converted.x() == 0.0) ||
             (point.y() != 0.0 && converted.y() == 0.0)) {
             throw std::runtime_error("ChordLine cannot encode its coordinates in the selected file unit");
         }

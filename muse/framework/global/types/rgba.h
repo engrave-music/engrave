@@ -22,10 +22,10 @@
 
 #pragma once
 
-#include <cstdint>
+#include <loia/types.h>
 
 namespace muse {
-using Rgba = uint32_t;
+using Rgba = loia::u32;
 
 // masks RGB values
 inline constexpr Rgba rgb_mask = 0x00ffffff;

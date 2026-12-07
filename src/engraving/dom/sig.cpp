@@ -207,7 +207,7 @@ int TimeSigFrac::strongest_subbeat_level_in_range(int rtick1, int rtick2, int *s
 //   operator==
 //---------------------------------------------------------
 
-bool SigEvent::operator==(const SigEvent &e) const { return timesig_.identical(e.timesig_); }
+bool SigEvent::operator==(const SigEvent &e) const noexcept { return timesig_.identical(e.timesig_); }
 
 //---------------------------------------------------------
 //   add

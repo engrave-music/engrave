@@ -22,7 +22,8 @@
 
 #include "trill.h"
 
-#include <cmath>
+#include <loia/algo.h>
+#include <loia/array.h>
 
 #include "../editing/addremoveelement.h"
 #include "../editing/mutationsession.h"
@@ -217,7 +218,7 @@ PointF Trill::trill_line_pos(const SLine *line, Grip grip, System **system) {
             consider(grace);
         }
     } else {
-        for (const Measure *measure : {segment->measure()->prev_measure(), segment->measure()}) {
+        for (const Measure *measure : loia::Array{segment->measure()->prev_measure(), segment->measure()}) {
             if (!measure) {
                 continue;
             }
@@ -247,7 +248,7 @@ PointF Trill::trill_line_pos(const SLine *line, Grip grip, System **system) {
         grace_offset = segment->page_x() - left_most_grace_chord->page_x();
     }
 
-    double offset = std::max(grace_offset, clef_offset);
+    double offset = loia::max(grace_offset, clef_offset);
 
     *system = segment->measure()->system();
     double x = segment->x() + segment->measure()->x() - line->spatium() - offset;

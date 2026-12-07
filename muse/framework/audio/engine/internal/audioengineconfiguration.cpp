@@ -29,9 +29,13 @@ using namespace muse::audio;
 using namespace muse::audio::engine;
 
 static const AudioResourceId default_sound_font_name = "MS Basic";
-static const AudioResourceAttributes default_audio_resource_attributes = {
-    {::muse::audio::playback_setup_data_attribute, muse::mpe::generic_setup_data_string},
-    {synth::soundfont_name_attribute, ::default_sound_font_name}};
+static const AudioResourceAttributes default_audio_resource_attributes = [] {
+    const AudioResourceAttributes::value_type entries[] = {
+        {::muse::audio::playback_setup_data_attribute, muse::mpe::generic_setup_data_string},
+        {synth::soundfont_name_attribute, ::default_sound_font_name},
+    };
+    return AudioResourceAttributes::from_span(entries);
+}();
 
 static const AudioResourceMeta default_audio_resource_meta = {::default_sound_font_name, "Fluid", ::default_audio_resource_attributes,
                                                               loia::String(::muse::audio::fluid_soundfont_type_name)};

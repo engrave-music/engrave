@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include <loia/flat_set.h>
 #include <loia/fn.h>
 #include <loia/optional.h>
 #include <loia/str_view.h>
@@ -30,7 +31,6 @@
 
 #include "draw/types/font.h"
 #include "engravingitem.h"
-#include "global/flatmap.h"
 
 namespace mu::engraving {
 struct Chord;
@@ -102,9 +102,9 @@ struct FretItem {
 };
 
 // The three main storage containers used by fret diagrams
-typedef muse::FlatMap<int, FretItem::Barre> BarreMap;
-typedef muse::FlatMap<int, FretItem::Marker> MarkerMap;
-typedef muse::FlatMap<int, loia::Vec<FretItem::Dot>> DotMap;
+typedef loia::FlatMap<int, FretItem::Barre> BarreMap;
+typedef loia::FlatMap<int, FretItem::Marker> MarkerMap;
+typedef loia::FlatMap<int, loia::Vec<FretItem::Dot>> DotMap;
 
 struct DiagramInfo {
     loia::String harmony_name;

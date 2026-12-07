@@ -22,11 +22,10 @@
 
 #include "stavesharinglayout.h"
 
-#include <algorithm>
-#include <climits>
-
+#include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/limits.h>
 #include <loia/utility.h>
 
 #include "dom/breath.h"
@@ -222,7 +221,7 @@ StaveSharingLayout::TrackGroup StaveSharingLayout::participating_tracks(const St
         if (part->staves().empty()) continue;
         const auto range = part->track_range();
         for (auto track = range.start_track; track < range.end_track; ++track) {
-            if (track == range.start_track || std::ranges::any_of(segments, [track](const Segment *segment) {
+            if (track == range.start_track || loia::any_of(segments.begin(), segments.end(), [track](const Segment *segment) {
                     const auto *cr = to_chord_rest(segment->effective_element(track));
                     return cr && !cr->is_full_measure_rest();
                 })) {
@@ -234,13 +233,15 @@ StaveSharingLayout::TrackGroup StaveSharingLayout::participating_tracks(const St
 }
 
 bool StaveSharingLayout::is_valid(const SharedTrackMap &map, const TrackGroup &origin_tracks, StaveSharingContext &ctx) {
-    if (map.empty() || !std::ranges::all_of(origin_tracks, [&](auto track) { return map.contains(track); })) return false;
+    if (map.empty() || !loia::all_of(origin_tracks.begin(), origin_tracks.end(), [&](auto track) { return map.contains(track); }))
+        return false;
     const SharedPart &part = *ctx.cur_shared_part;
     const auto shared_range = part.track_range();
     loia::Vec<loia::Pair<track_idx_t, track_idx_t>> by_shared_track;
     for (const auto &[origin, shared] : map) {
         if (shared < shared_range.start_track || shared >= shared_range.end_track) return false;
-        if (!std::ranges::any_of(part.origin_parts(), [origin](const Part *p) {
+        const auto origins = part.origin_parts();
+        if (!loia::any_of(origins.begin(), origins.end(), [origin](const Part *p) {
                 if (p->staves().empty()) return false;
                 const auto range = p->track_range();
                 return origin >= range.start_track && origin < range.end_track;
@@ -248,7 +249,7 @@ bool StaveSharingLayout::is_valid(const SharedTrackMap &map, const TrackGroup &o
             return false;
         by_shared_track.push_back({shared, origin});
     }
-    std::ranges::sort(by_shared_track);
+    loia::sort(by_shared_track.begin(), by_shared_track.end());
 
     TrackGroup group;
     loia::HashSet<Note *> unison_notes;
@@ -277,8 +278,8 @@ void StaveSharingLayout::update_track_maps(StaveSharingContext &ctx) {
     const Fraction end = ctx.e_tick;
     const auto &authored = part.authored_states();
     const auto at_or_after = [&](const Fraction &tick) {
-        return std::lower_bound(authored.begin(), authored.end(), tick,
-                                [](const auto &entry, const Fraction &value) { return entry.first < value; });
+        return loia::lower_bound(authored.begin(), authored.end(), tick,
+                                 [](const auto &entry, const Fraction &value) noexcept { return entry.first < value; });
     };
     const auto first = at_or_after(start);
     const auto last = at_or_after(end);
@@ -298,17 +299,20 @@ void StaveSharingLayout::update_track_maps(StaveSharingContext &ctx) {
         const bool valid = state && !state->is_reset && is_valid(state->user_track_map, tracks, ctx);
         if (valid) return RenderedStaveSharingState{state->user_track_map, true};
         auto map = compute_track_map(tracks, ctx);
-        return RenderedStaveSharingState{map ? std::move(*map) : SharedTrackMap{}, false, !map};
+        return RenderedStaveSharingState{map ? loia::move(*map) : SharedTrackMap{}, false, !map};
     };
 
     loia::Vec<loia::Pair<Fraction, RenderedStaveSharingState>> states;
     if (first == last || first->first > start) {
-        const auto active = first == authored.begin() ? nullptr : &*std::prev(first);
+        auto prev = first;
+        if (prev != authored.begin()) --prev;
+        const auto active = first == authored.begin() ? nullptr : &*prev;
         auto initial = resolve(start, first != last ? first->first : end, active ? &active->second : nullptr);
-        states.push_back({start, std::move(initial)});
+        states.push_back({start, loia::move(initial)});
     }
     for (auto it = first; it != last; ++it) {
-        const auto next = std::next(it);
+        auto next = it;
+        ++next;
         states.push_back({it->first, resolve(it->first, next != last ? next->first : end, &it->second)});
     }
     ctx.s_tick = start;
@@ -321,13 +325,14 @@ void StaveSharingLayout::update_track_maps(StaveSharingContext &ctx) {
     } else {
         ctx.track_map_changed |=
             old_start_map != states.front().second.shared_track_map ||
-            !std::ranges::equal(old_range, states, [](const auto &old_state, const auto &state) {
-                return old_state.first == state.first && old_state.second.shared_track_map == state.second.shared_track_map;
-            });
+            !loia::equal(old_range.begin(), old_range.end(), states.begin(), states.end(),
+                         [](const auto &old_state, const auto &state) noexcept {
+                             return old_state.first == state.first && old_state.second.shared_track_map == state.second.shared_track_map;
+                         });
     }
 
     part.remove_rendered_states(start, end);
-    for (auto &[tick, state] : states) part.set_rendered_state(tick, std::move(state));
+    for (auto &[tick, state] : states) part.set_rendered_state(tick, loia::move(state));
 }
 
 loia::Optional<SharedTrackMap> StaveSharingLayout::compute_track_map(const TrackGroup &origin_tracks, StaveSharingContext &ctx) {
@@ -395,10 +400,10 @@ loia::Optional<SharedTrackMap> StaveSharingLayout::compute_track_map(const Track
     loia::Vec<bool> used_slots(range.end_track - range.start_track);
     const bool allow_crossing = ctx.style.style_b(Sid::ALLOW_VOICE_CROSSING);
     const auto compatible = [&](track_idx_t slot, const TrackGroup &group) {
-        return std::ranges::all_of(track_map, [&](const auto &assignment) {
+        return loia::all_of(track_map.begin(), track_map.end(), [&](const auto &assignment) {
             const auto [origin, shared] = assignment;
             if (track2staff(shared) != track2staff(slot)) return true;
-            return std::ranges::all_of(group, [&](track_idx_t track) {
+            return loia::all_of(group.begin(), group.end(), [&](track_idx_t track) {
                 return shared < slot ? can_go_to_same_stave(origin, track, allow_crossing, ctx) :
                                        can_go_to_same_stave(track, origin, allow_crossing, ctx);
             });
@@ -465,9 +470,9 @@ bool StaveSharingLayout::same_instrument(track_idx_t prev_track, track_idx_t nex
 bool StaveSharingLayout::same_jianpu_numbering(track_idx_t prev_track, track_idx_t next_track, const Fraction &tick,
                                                const StaveSharingContext &ctx, const Staff *destination) {
     const auto shared_staves = ctx.cur_shared_part->staves();
-    const bool uses_jianpu = destination ?
-                                 destination->is_jianpu_staff(tick) :
-                                 std::ranges::any_of(shared_staves, [&tick](const Staff *staff) { return staff->is_jianpu_staff(tick); });
+    const bool uses_jianpu = destination ? destination->is_jianpu_staff(tick) :
+                                           loia::any_of(shared_staves.begin(), shared_staves.end(),
+                                                        [&tick](const Staff *staff) { return staff->is_jianpu_staff(tick); });
     if (!uses_jianpu) {
         return true;
     }
@@ -886,7 +891,7 @@ bool StaveSharingLayout::check_note_spanners_for_unison(const Note *note1, const
     }
 
     for (Spanner *sp1 : spanner_back1) {
-        auto i = std::find_if(spanner_back2.begin(), spanner_back2.end(), [sp1](Spanner *sp2) { return sp2->type() == sp1->type(); });
+        auto i = loia::find_if(spanner_back2.begin(), spanner_back2.end(), [sp1](Spanner *sp2) { return sp2->type() == sp1->type(); });
         if (i == spanner_back2.end()) {
             return false;
         }
@@ -904,7 +909,7 @@ bool StaveSharingLayout::check_note_spanners_for_unison(const Note *note1, const
     }
 
     for (Spanner *sp1 : spanner_for1) {
-        auto i = std::find_if(spanner_for2.begin(), spanner_for2.end(), [sp1](Spanner *sp2) { return sp2->type() == sp1->type(); });
+        auto i = loia::find_if(spanner_for2.begin(), spanner_for2.end(), [sp1](Spanner *sp2) { return sp2->type() == sp1->type(); });
         if (i == spanner_for2.end()) {
             return false;
         }
@@ -1165,7 +1170,7 @@ void StaveSharingLayout::disconnect_all(StaveSharingContext &ctx) {
         if (!spanner->is_layout_copy() && !spanner->system_flag() && spanner->track() >= range.start_track &&
             spanner->track() < range.end_track) {
             auto &suppressed = output(spanner).score_output().suppressed_shared_spanners;
-            if (std::find(suppressed.begin(), suppressed.end(), spanner) == suppressed.end()) suppressed.push_back(spanner);
+            if (loia::find(suppressed.begin(), suppressed.end(), spanner) == suppressed.end()) suppressed.push_back(spanner);
             spanner->detach_all_segments();
         }
         if (spanner->is_layout_copy() && !spanner->system_flag() && spanner->track() >= range.start_track &&
@@ -1653,9 +1658,10 @@ void StaveSharingLayout::make_shared_spanners(StaveSharingContext &ctx) {
         manage_voice_property_and_track_for_shared_items(shared_spanners, start_origin_track, end_origin_track, track_map);
         // Staff-anchored lines have one track. Preserve the line at its start staff,
         // using staff-wide voice assignment where the line supports it.
+        const auto origins = shared_spanner->origin_items();
         if (!spanner->can_be_cross_staff() && shared_spanner->has_voice_assignment_properties() &&
-            std::ranges::any_of(shared_spanner->origin_items(),
-                                [&](const auto *origin) { return map_end_track(*to_spanner(origin)) != shared_track; })) {
+            loia::any_of(origins.begin(), origins.end(),
+                         [&](const auto *origin) { return map_end_track(*to_spanner(origin)) != shared_track; })) {
             shared_spanner->set_property(Pid::VOICE_ASSIGNMENT, VoiceAssignment::ALL_VOICE_IN_STAFF);
         }
         if (shared_spanner->is_hairpin() && to_hairpin(shared_spanner)->voice_assignment() != old_assignment) {
@@ -1800,14 +1806,14 @@ loia::String StaveSharingLayout::format_unison_label(Note *unison_note, const Sh
     if (style.style_b(Sid::SHARED_ON_STAFF_NUMERALS_FOLLOW_INSTRUMENT_NUMERALS)) {
         trailing_dot_single = style.style_b(Sid::INSTRUMENT_NUMERALS_TRAILING_DOT_SINGLE);
         trailing_dot_multiple = style.style_b(Sid::INSTRUMENT_NUMERALS_TRAILING_DOT_MULTIPLE);
-        hyphen_limit =
-            style.style_b(Sid::INSTRUMENT_NUMERALS_HYPHEN_ENABLE) ? style.style_i(Sid::INSTRUMENT_NUMERALS_HYPHEN_THRESHOLD) : INT_MAX;
+        hyphen_limit = style.style_b(Sid::INSTRUMENT_NUMERALS_HYPHEN_ENABLE) ? style.style_i(Sid::INSTRUMENT_NUMERALS_HYPHEN_THRESHOLD) :
+                                                                               loia::max_value<int>();
     } else {
         trailing_dot_single = style.style_b(Sid::SHARED_ON_STAFF_NUMERALS_TRAILING_DOT_SINGLE);
         trailing_dot_multiple = style.style_b(Sid::SHARED_ON_STAFF_NUMERALS_TRAILING_DOT_MULTIPLE);
         hyphen_limit = style.style_b(Sid::SHARED_ON_STAFF_NUMERALS_HYPHEN_ENABLE) ?
                            style.style_i(Sid::SHARED_ON_STAFF_NUMERALS_HYPHEN_THRESHOLD) :
-                           INT_MAX;
+                           loia::max_value<int>();
     }
 
     loia::String prefix =
@@ -1839,14 +1845,14 @@ loia::String StaveSharingLayout::format_instrument_change_lable(const Instrument
     if (style.style_b(Sid::SHARED_ON_STAFF_NUMERALS_FOLLOW_INSTRUMENT_NUMERALS)) {
         trailing_dot_single = style.style_b(Sid::INSTRUMENT_NUMERALS_TRAILING_DOT_SINGLE);
         trailing_dot_multiple = style.style_b(Sid::INSTRUMENT_NUMERALS_TRAILING_DOT_MULTIPLE);
-        hyphen_limit =
-            style.style_b(Sid::INSTRUMENT_NUMERALS_HYPHEN_ENABLE) ? style.style_i(Sid::INSTRUMENT_NUMERALS_HYPHEN_THRESHOLD) : INT_MAX;
+        hyphen_limit = style.style_b(Sid::INSTRUMENT_NUMERALS_HYPHEN_ENABLE) ? style.style_i(Sid::INSTRUMENT_NUMERALS_HYPHEN_THRESHOLD) :
+                                                                               loia::max_value<int>();
     } else {
         trailing_dot_single = style.style_b(Sid::SHARED_ON_STAFF_NUMERALS_TRAILING_DOT_SINGLE);
         trailing_dot_multiple = style.style_b(Sid::SHARED_ON_STAFF_NUMERALS_TRAILING_DOT_MULTIPLE);
         hyphen_limit = style.style_b(Sid::SHARED_ON_STAFF_NUMERALS_HYPHEN_ENABLE) ?
                            style.style_i(Sid::SHARED_ON_STAFF_NUMERALS_HYPHEN_THRESHOLD) :
-                           INT_MAX;
+                           loia::max_value<int>();
     }
 
     loia::String prefix;
@@ -2013,7 +2019,7 @@ void StaveSharingLayout::cleanup(StaveSharingContext &ctx) {
         if (!spanner->is_layout_copy() && !spanner->system_flag() && spanner->track() >= range.start_track &&
             spanner->track() < range.end_track) {
             auto &suppressed = output(spanner).score_output().suppressed_shared_spanners;
-            if (std::find(suppressed.begin(), suppressed.end(), spanner) == suppressed.end()) suppressed.push_back(spanner);
+            if (loia::find(suppressed.begin(), suppressed.end(), spanner) == suppressed.end()) suppressed.push_back(spanner);
             spanner->detach_all_segments();
         }
         if (spanner->is_layout_copy() && !spanner->system_flag() && spanner->track() >= range.start_track &&
@@ -2105,7 +2111,7 @@ void StaveSharingLayout::fill_rests_if_need(StaveSharingContext &ctx) {
                             fill(measure, previous->tick(), tick);
                             filled_until = tick;
                         }
-                        filled_until = std::max(filled_until, tick + cr->actual_ticks());
+                        filled_until = loia::max(filled_until, tick + cr->actual_ticks());
                         previous = cr;
                     }
                 }
@@ -2118,9 +2124,9 @@ void StaveSharingLayout::fill_rests_if_need(StaveSharingContext &ctx) {
 
 loia::Span<Segment *const> StaveSharingLayout::StaveSharingContext::segments_in_range(loia::Span<Segment *const> segments) const {
     if (cur_shared_part->authored_states().empty()) return segments;
-    const auto by_tick = [](const Segment *segment, const Fraction &tick) { return segment->tick() < tick; };
-    const auto first = std::lower_bound(segments.begin(), segments.end(), s_tick, by_tick);
-    return {first, std::lower_bound(first, segments.end(), e_tick, by_tick)};
+    const auto by_tick = [](const Segment *segment, const Fraction &tick) noexcept { return segment->tick() < tick; };
+    const auto first = loia::lower_bound(segments.begin(), segments.end(), s_tick, by_tick);
+    return {first, loia::lower_bound(first, segments.end(), e_tick, by_tick)};
 }
 
 StaveSharingLayout::StaveSharingContext::StaveSharingContext(MeasureBase *first, MeasureBase *last, LayoutContext &ctx,

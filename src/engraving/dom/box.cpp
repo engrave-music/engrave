@@ -22,7 +22,8 @@
 
 #include "box.h"
 
-#include <cmath>
+#include <loia/algo.h>
+#include <loia/utility.h>
 
 #include "editing/mutationsession.h"
 #include "engraving/dom/dummyparent.h"
@@ -523,13 +524,17 @@ PropertyValue FBox::property_default_impl(Pid property_id) const {
 }
 
 void FBox::reorder_elements(const loia::Vec<loia::String> &new_order) {
-    std::sort(el_.begin(), el_.end(), [&](ItemId a_id, ItemId b_id) {
-        loia::String name_a = to_fret_diagram(resolve(a_id))->harmony_display_text();
-        loia::String name_b = to_fret_diagram(resolve(b_id))->harmony_display_text();
-        auto iter_a = std::find(new_order.begin(), new_order.end(), name_a);
-        auto iter_b = std::find(new_order.begin(), new_order.end(), name_b);
-        return iter_a < iter_b;
-    });
+    loia::Vec<loia::Pair<loia::usize, ItemId>> keyed;
+    keyed.reserve(el_.size());
+    for (ItemId id : el_) {
+        const loia::String name = to_fret_diagram(resolve(id))->harmony_display_text();
+        const auto it = loia::find(new_order.begin(), new_order.end(), name);
+        keyed.push_back({static_cast<loia::usize>(it - new_order.begin()), id});
+    }
+    loia::sort(keyed.begin(), keyed.end(), [](const auto &a, const auto &b) noexcept { return a.first < b.first; });
+    for (loia::usize i = 0; i < keyed.size(); ++i) {
+        el_[i] = keyed[i].second;
+    }
 }
 
 loia::Vec<loia::String> FBox::diagrams_order() const {

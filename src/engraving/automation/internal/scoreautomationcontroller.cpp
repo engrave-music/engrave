@@ -22,12 +22,12 @@
 
 #include "scoreautomationcontroller.h"
 
-#include <algorithm>
-
+#include <loia/algo.h>
 #include <loia/arc.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/optional.h>
+#include <loia/utility.h>
 
 #include "engraving/automation/automationdata.h"
 #include "engraving/automation/dynamicvalues.h"
@@ -65,7 +65,7 @@ static BeatsPerSecond round_tempo(const BeatsPerSecond &bps) { return muse::real
 
 static AutomationPoint make_tempo_point(real_t normalized_bps, loia::Optional<EID> item_id) {
     AutomationPoint point;
-    point.value.out_value = std::clamp(normalized_bps, ::mu::engraving::min_normalized_tempo, ::mu::engraving::max_normalized_tempo);
+    point.value.out_value = loia::clamp(normalized_bps, ::mu::engraving::min_normalized_tempo, ::mu::engraving::max_normalized_tempo);
     point.item_id = item_id;
     point.generated = true;
     return point;
@@ -76,13 +76,13 @@ static AutomationPoint::Ease change_method_to_ease(ChangeMethod) { return Automa
 
 //! NOTE: segments are ordered by utick; returns the index of the last one starting at or before utick
 static loia::Optional<size_t> find_segment_index(const loia::Vec<RepeatSegmentInfo> &segments, utick_t utick) {
-    const auto it =
-        std::upper_bound(segments.begin(), segments.end(), utick, [](utick_t u, const RepeatSegmentInfo &seg) { return u < seg.utick; });
+    const auto it = loia::upper_bound(segments.begin(), segments.end(), utick,
+                                      [](utick_t u, const RepeatSegmentInfo &seg) noexcept { return u < seg.utick; });
     if (it == segments.begin()) {
         return loia::nullopt;
     }
 
-    return size_t(std::prev(it) - segments.begin());
+    return size_t((it - 1) - segments.begin());
 }
 
 ScoreAutomationController::StaffRange::StaffRange(const Score *score, staff_idx_t staff_idx_from, staff_idx_t staff_idx_to) {
@@ -93,7 +93,7 @@ ScoreAutomationController::StaffRange::StaffRange(const Score *score, staff_idx_
         to = last_staff_idx;
     } else {
         from = staff_idx_from;
-        to = std::min(staff_idx_to, last_staff_idx);
+        to = loia::min(staff_idx_to, last_staff_idx);
     }
 
     is_full = (from == 0 && to == last_staff_idx);
@@ -270,7 +270,7 @@ void ScoreAutomationController::set_tempo_multiplier(const BeatsPerSecond &bps) 
 }
 
 void ScoreAutomationController::set_tempo_timeline_override(loia::Optional<TempoTimeline> timeline) {
-    tempo_timeline_override_ = std::move(timeline);
+    tempo_timeline_override_ = loia::move(timeline);
 }
 
 void ScoreAutomationController::ensure_unique_automation_data() {
@@ -369,7 +369,7 @@ void ScoreAutomationController::update(const ScoreChanges &changes) {
     // When tempo is relevant, the whole score must be reparsed in one full pass,
     // so tickFrom/staffIdxFrom/staffIdxTo are left at their defaults (0/nidx/nidx)
     if (!relevance.tempo) {
-        request.tick_from = std::max(changes.tick_from, 0);
+        request.tick_from = loia::max(changes.tick_from, 0);
 
         // VoiceAssignment change shifts which staves a dynamic/hairpin covers,
         // so the old points on staves outside the new assignment must also be cleared
@@ -431,8 +431,8 @@ void ScoreAutomationController::update(const UpdateRequest &request, const Autom
     }
 
     const auto repeat_from_it =
-        std::find_if(repeat_list.cbegin(), repeat_list.cend(),
-                     [tick_from = request.tick_from](const RepeatSegment *seg) { return seg->end_tick() > tick_from; });
+        loia::find_if(repeat_list.cbegin(), repeat_list.cend(),
+                      [tick_from = request.tick_from](const RepeatSegment *seg) { return seg->end_tick() > tick_from; });
 
     IF_ASSERT_FAILED(repeat_from_it != repeat_list.cend()) { return; }
 
@@ -444,7 +444,7 @@ void ScoreAutomationController::update(const UpdateRequest &request, const Autom
     ctx.tempo_multiplier = tempo_timeline_.tempo_multiplier();
 
     // The first utick the rebuild will regenerate; everything before it is kept as is
-    ctx.clear_from_u_tick = std::max(first_seg->utick, request.tick_from + (first_seg->utick - first_seg->tick));
+    ctx.clear_from_u_tick = loia::max(first_seg->utick, request.tick_from + (first_seg->utick - first_seg->tick));
 
     // Copy only the curves this update can affect, dropping the generated points that the rebuild
     // below re-creates; all other curves stay untouched
@@ -477,7 +477,7 @@ void ScoreAutomationController::update(const UpdateRequest &request, const Autom
 
         // tickFrom limits only the first affected repeat segment: later segments may replay
         // measures from before tickFrom, and all their points were cleared, so rebuild them in full
-        const int measure_from = (it == repeat_from_it) ? std::max(seg->tick, request.tick_from) : seg->tick;
+        const int measure_from = (it == repeat_from_it) ? loia::max(seg->tick, request.tick_from) : seg->tick;
 
         const loia::Vec<const Measure *> &seg_measures = seg->measure_list();
         for (size_t mi = 0; mi < seg_measures.size(); ++mi) {
@@ -760,7 +760,7 @@ void ScoreAutomationController::add_spanner_points(const Score *score, int repea
         return;
     }
 
-    const int overlap_start = std::max(repeat_start_tick + 1, ctx.clear_from_u_tick - tick_offset);
+    const int overlap_start = loia::max(repeat_start_tick + 1, ctx.clear_from_u_tick - tick_offset);
     const int overlap_stop = repeat_end_tick - 1;
     if (overlap_start > overlap_stop) {
         return;
@@ -1003,7 +1003,7 @@ void ScoreAutomationController::collect_pauses(const Measure *measure, int tick_
         double length = 0.0;
         for (EngravingItem *e : s->elist()) {
             if (e && e->is_breath()) {
-                length = std::max(length, to_breath(e)->pause());
+                length = loia::max(length, to_breath(e)->pause());
             }
         }
         if (!muse::real_is_null(length)) {
@@ -1023,7 +1023,7 @@ void ScoreAutomationController::collect_pauses(const Measure *measure, int tick_
         for (track_idx_t i = 0, n = measure->score()->ntracks(); i < n; ++i) {
             EngravingItem *e = segment.element(i);
             if (e && e->is_breath()) {
-                length = std::max(length, to_breath(e)->pause());
+                length = loia::max(length, to_breath(e)->pause());
             }
         }
         if (!muse::real_is_null(length)) {
@@ -1117,8 +1117,8 @@ void ScoreAutomationController::add_gradual_tempo_change_points(const GradualTem
         set_no_repeat_tempo_point(tick_from - tick_offset, start_point, ctx);
     }
 
-    const real_t normalized_target = std::clamp(normalized_current * tempo_change->tempo_change_factor(),
-                                                ::mu::engraving::min_normalized_tempo, ::mu::engraving::max_normalized_tempo);
+    const real_t normalized_target = loia::clamp(normalized_current * tempo_change->tempo_change_factor(),
+                                                 ::mu::engraving::min_normalized_tempo, ::mu::engraving::max_normalized_tempo);
     const AutomationPoint::ExplicitArrival arrival{normalized_target, change_method_to_ease(tempo_change->easing_method())};
 
     // Don't overwrite a tempo already set at tickTo (e.g. by a tempo marking) - just record the

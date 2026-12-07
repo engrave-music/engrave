@@ -21,18 +21,19 @@
  */
 #include "typesconv.h"
 
-#include <algorithm>
 #include <stdexcept>
 
+#include <loia/algo.h>
 #include <loia/array.h>
+#include <loia/flat_set.h>
 #include <loia/hash_map.h>
+#include <loia/math.h>
 #include <loia/str_view.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "draw/types/drawtypes.h"
 #include "engraving/dom/guitarbend.h"
-#include "global/flatmap.h"
 #include "global/types/text_ops.h"
 #include "log.h"
 #include "symnames.h"
@@ -61,7 +62,7 @@ struct XmlItem {
 
 template <typename T, typename C>
 static const typename C::value_type &find_item_by_type(const C &cont, const T &type) {
-    const auto it = std::find_if(cont.begin(), cont.end(), [&](const auto &item) { return item.type == type; });
+    const auto it = loia::find_if(cont.begin(), cont.end(), [&](const auto &item) { return item.type == type; });
 
     IF_ASSERT_FAILED(it != cont.end()) {
         static const typename C::value_type dummy{};
@@ -78,7 +79,7 @@ static loia::StrView find_xml_tag_by_type(const C &cont, const T &v) {
 
 template <typename T, typename C>
 static T find_type_by_xml_tag(const C &cont, loia::StrView tag, T def, bool silent = false) {
-    auto it = std::find_if(cont.begin(), cont.end(), [tag](const auto &i) { return i.xml == tag; });
+    auto it = loia::find_if(cont.begin(), cont.end(), [tag](const auto &i) { return i.xml == tag; });
 
     if (it == cont.end()) {
         if (!silent) {
@@ -797,7 +798,7 @@ static constexpr auto notehead_groups =
 loia::StrView TConv::to_xml(NoteHeadGroup v) { return find_xml_tag_by_type<NoteHeadGroup>(::notehead_groups, v); }
 
 NoteHeadGroup TConv::from_xml(loia::StrView tag, NoteHeadGroup def) {
-    auto it = std::find_if(::notehead_groups.begin(), ::notehead_groups.end(), [tag](const auto &i) { return i.xml == tag; });
+    auto it = loia::find_if(::notehead_groups.begin(), ::notehead_groups.end(), [tag](const auto &i) { return i.xml == tag; });
 
     if (it != ::notehead_groups.end()) {
         return it->type;
@@ -858,7 +859,7 @@ static constexpr auto clef_types = to_loia_array<XmlItem<ClefType>>({
 loia::StrView TConv::to_xml(ClefType v) { return find_xml_tag_by_type<ClefType>(::clef_types, v); }
 
 ClefType TConv::from_xml(loia::StrView tag, ClefType def) {
-    auto it = std::find_if(::clef_types.begin(), ::clef_types.end(), [tag](const auto &i) { return i.xml == tag; });
+    auto it = loia::find_if(::clef_types.begin(), ::clef_types.end(), [tag](const auto &i) { return i.xml == tag; });
 
     if (it != ::clef_types.end()) {
         return it->type;
@@ -920,14 +921,14 @@ static constexpr auto dynamic_types = to_loia_array<DynamicItem>({
 });
 
 SymId TConv::sym_id(DynamicType v) {
-    auto it = std::find_if(::dynamic_types.begin(), ::dynamic_types.end(), [v](const DynamicItem &i) { return i.type == v; });
+    auto it = loia::find_if(::dynamic_types.begin(), ::dynamic_types.end(), [v](const DynamicItem &i) { return i.type == v; });
 
     IF_ASSERT_FAILED(it != ::dynamic_types.end()) { return SymId::NO_SYM; }
     return it->sym_id;
 }
 
 DynamicType TConv::dynamic_type(SymId v) {
-    auto it = std::find_if(::dynamic_types.begin(), ::dynamic_types.end(), [v](const DynamicItem &i) { return i.sym_id == v; });
+    auto it = loia::find_if(::dynamic_types.begin(), ::dynamic_types.end(), [v](const DynamicItem &i) { return i.sym_id == v; });
 
     IF_ASSERT_FAILED(it != ::dynamic_types.end()) { return DynamicType::OTHER; }
     return it->type;
@@ -994,7 +995,7 @@ DynamicType TConv::dynamic_type(loia::StrView tag) {
 }
 
 bool TConv::dynamic_valid(loia::StrView tag) {
-    auto it = std::find_if(::dynamic_types.begin(), ::dynamic_types.end(), [tag](const DynamicItem &i) { return i.xml == tag; });
+    auto it = loia::find_if(::dynamic_types.begin(), ::dynamic_types.end(), [tag](const DynamicItem &i) { return i.xml == tag; });
 
     if (it != ::dynamic_types.end()) {
         return true;
@@ -1003,7 +1004,7 @@ bool TConv::dynamic_valid(loia::StrView tag) {
 }
 
 loia::StrView TConv::to_xml(DynamicType v) {
-    auto it = std::find_if(::dynamic_types.begin(), ::dynamic_types.end(), [v](const DynamicItem &i) { return i.type == v; });
+    auto it = loia::find_if(::dynamic_types.begin(), ::dynamic_types.end(), [v](const DynamicItem &i) { return i.type == v; });
 
     IF_ASSERT_FAILED(it != ::dynamic_types.end()) {
         static loia::StrView dummy;
@@ -1013,7 +1014,7 @@ loia::StrView TConv::to_xml(DynamicType v) {
 }
 
 DynamicType TConv::from_xml(loia::StrView tag, DynamicType def) {
-    auto it = std::find_if(::dynamic_types.begin(), ::dynamic_types.end(), [tag](const DynamicItem &i) { return i.xml == tag; });
+    auto it = loia::find_if(::dynamic_types.begin(), ::dynamic_types.end(), [tag](const DynamicItem &i) { return i.xml == tag; });
 
     IF_ASSERT_FAILED(it != ::dynamic_types.end()) { return def; }
     return it->type;
@@ -1200,7 +1201,7 @@ static constexpr auto textstyle_types = to_loia_array<XmlItem<TextStyleType>>({
 loia::StrView TConv::to_xml(TextStyleType v) { return find_xml_tag_by_type<TextStyleType>(::textstyle_types, v); }
 
 TextStyleType TConv::from_xml(loia::StrView tag, TextStyleType def) {
-    auto it = std::find_if(::textstyle_types.begin(), ::textstyle_types.end(), [tag](const auto &i) { return i.xml == tag; });
+    auto it = loia::find_if(::textstyle_types.begin(), ::textstyle_types.end(), [tag](const auto &i) { return i.xml == tag; });
 
     if (it != ::textstyle_types.end()) {
         return it->type;
@@ -1307,19 +1308,19 @@ static constexpr auto change_methods = to_loia_array<XmlItem<ChangeMethod>>({
 static double easing_factor(const double x, const ChangeMethod method) {
     switch (method) {
         case ChangeMethod::NORMAL: return x;
-        case ChangeMethod::EASE_IN: return 1 - std::sqrt(1 - std::pow(x, 2));
-        case ChangeMethod::EASE_OUT: return std::sqrt(1 - std::pow(x - 1, 2));
+        case ChangeMethod::EASE_IN: return 1 - loia::sqrt(1 - loia::pow(x, 2));
+        case ChangeMethod::EASE_OUT: return loia::sqrt(1 - loia::pow(x - 1, 2));
         case ChangeMethod::EASE_IN_OUT:
             if (x < 0.5) {
-                return (1.0 - std::sqrt(1 - std::pow(2 * x, 2))) / 2;
+                return (1.0 - loia::sqrt(1 - loia::pow(2 * x, 2))) / 2;
             } else {
-                return (std::sqrt(1.0 - std::pow(-2 * x + 2, 2)) + 1) / 2;
+                return (loia::sqrt(1.0 - loia::pow(-2 * x + 2, 2)) + 1) / 2;
             }
         case ChangeMethod::EXPONENTIAL:
             if (muse::real_is_equal(x, 1.0)) {
                 return x;
             } else {
-                return 1.0 - std::pow(2, -10 * x);
+                return 1.0 - loia::pow(2, -10 * x);
             }
     }
 
@@ -1327,13 +1328,13 @@ static double easing_factor(const double x, const ChangeMethod method) {
 }
 
 template <typename T>
-static muse::FlatMap<int /*tickPosition*/, T> build_eased_value_curve(const int ticks_duration, const int steps_count, const T amplitude,
+static loia::FlatMap<int /*tickPosition*/, T> build_eased_value_curve(const int ticks_duration, const int steps_count, const T amplitude,
                                                                       const ChangeMethod method) {
     if (steps_count <= 0) {
         return {};
     }
 
-    muse::FlatMap<int, T> result;
+    loia::FlatMap<int, T> result;
 
     double duration_step = static_cast<double>(ticks_duration) / static_cast<double>(steps_count);
 
@@ -1344,12 +1345,12 @@ static muse::FlatMap<int /*tickPosition*/, T> build_eased_value_curve(const int 
     return result;
 }
 
-muse::FlatMap<int, int> TConv::easing_value_curve(const int ticks_duration, const int steps_count, const int amplitude,
+loia::FlatMap<int, int> TConv::easing_value_curve(const int ticks_duration, const int steps_count, const int amplitude,
                                                   const ChangeMethod method) {
     return build_eased_value_curve(ticks_duration, steps_count, amplitude, method);
 }
 
-muse::FlatMap<int, double> TConv::easing_value_curve(const int ticks_duration, const int steps_count, const double amplitude,
+loia::FlatMap<int, double> TConv::easing_value_curve(const int ticks_duration, const int steps_count, const double amplitude,
                                                      const ChangeMethod method) {
     return build_eased_value_curve(ticks_duration, steps_count, amplitude, method);
 }
@@ -1523,7 +1524,7 @@ static constexpr auto textplace_types = to_loia_array<XmlItem<TextPlace>>({
 loia::StrView TConv::to_xml(TextPlace v) { return find_xml_tag_by_type<TextPlace>(::textplace_types, v); }
 
 TextPlace TConv::from_xml(loia::StrView tag, TextPlace def) {
-    auto it = std::find_if(::textplace_types.begin(), ::textplace_types.end(), [tag](const auto &i) { return i.xml == tag; });
+    auto it = loia::find_if(::textplace_types.begin(), ::textplace_types.end(), [tag](const auto &i) { return i.xml == tag; });
 
     if (it != ::textplace_types.end()) {
         return it->type;
@@ -1537,7 +1538,7 @@ TextPlace TConv::from_xml(loia::StrView tag, TextPlace def) {
         {TextPlace::LEFT, "3"},
     });
 
-    auto oldit = std::find_if(old_textplace_types.begin(), old_textplace_types.end(), [tag](const auto &i) { return i.xml == tag; });
+    auto oldit = loia::find_if(old_textplace_types.begin(), old_textplace_types.end(), [tag](const auto &i) { return i.xml == tag; });
 
     IF_ASSERT_FAILED(oldit != old_textplace_types.end()) { return def; }
     return oldit->type;
@@ -1552,7 +1553,7 @@ static constexpr auto directionv_types = to_loia_array<XmlItem<DirectionV>>({
 loia::StrView TConv::to_xml(DirectionV v) { return find_xml_tag_by_type<DirectionV>(::directionv_types, v); }
 
 DirectionV TConv::from_xml(loia::StrView tag, DirectionV def) {
-    auto it = std::find_if(::directionv_types.begin(), ::directionv_types.end(), [tag](const auto &i) { return i.xml == tag; });
+    auto it = loia::find_if(::directionv_types.begin(), ::directionv_types.end(), [tag](const auto &i) { return i.xml == tag; });
 
     if (it != ::directionv_types.end()) {
         return it->type;
@@ -1577,7 +1578,7 @@ static constexpr auto directionh_types = to_loia_array<XmlItem<DirectionH>>({
 loia::StrView TConv::to_xml(DirectionH v) { return find_xml_tag_by_type<DirectionH>(::directionh_types, v); }
 
 DirectionH TConv::from_xml(loia::StrView tag, DirectionH def) {
-    auto it = std::find_if(::directionh_types.begin(), ::directionh_types.end(), [tag](const auto &i) { return i.xml == tag; });
+    auto it = loia::find_if(::directionh_types.begin(), ::directionh_types.end(), [tag](const auto &i) { return i.xml == tag; });
 
     if (it != ::directionh_types.end()) {
         return it->type;
@@ -1627,7 +1628,7 @@ static constexpr auto beammode_types = to_loia_array<XmlItem<BeamMode>>({
 loia::StrView TConv::to_xml(BeamMode v) { return find_xml_tag_by_type<BeamMode>(::beammode_types, v); }
 
 BeamMode TConv::from_xml(loia::StrView tag, BeamMode def) {
-    auto it = std::find_if(::beammode_types.begin(), ::beammode_types.end(), [tag](const auto &i) { return i.xml == tag; });
+    auto it = loia::find_if(::beammode_types.begin(), ::beammode_types.end(), [tag](const auto &i) { return i.xml == tag; });
 
     if (it != ::beammode_types.end()) {
         return it->type;
@@ -1652,7 +1653,7 @@ static constexpr auto glissandostyle_types = to_loia_array<XmlItem<GlissandoStyl
 loia::StrView TConv::to_xml(GlissandoStyle v) { return find_xml_tag_by_type<GlissandoStyle>(::glissandostyle_types, v); }
 
 GlissandoStyle TConv::from_xml(loia::StrView tag, GlissandoStyle def) {
-    auto it = std::find_if(::glissandostyle_types.begin(), ::glissandostyle_types.end(), [tag](const auto &i) { return i.xml == tag; });
+    auto it = loia::find_if(::glissandostyle_types.begin(), ::glissandostyle_types.end(), [tag](const auto &i) { return i.xml == tag; });
 
     if (it != ::glissandostyle_types.end()) {
         return it->type;
@@ -1683,7 +1684,7 @@ static constexpr auto barline_types = to_loia_array<XmlItem<BarLineType>>({
 loia::StrView TConv::to_xml(BarLineType v) { return find_xml_tag_by_type<BarLineType>(::barline_types, v); }
 
 BarLineType TConv::from_xml(loia::StrView tag, BarLineType def) {
-    auto it = std::find_if(::barline_types.begin(), ::barline_types.end(), [tag](const auto &i) { return i.xml == tag; });
+    auto it = loia::find_if(::barline_types.begin(), ::barline_types.end(), [tag](const auto &i) { return i.xml == tag; });
 
     if (it != ::barline_types.end()) {
         return it->type;
@@ -1746,7 +1747,7 @@ static constexpr auto bracket_types = to_loia_array<XmlItem<BracketType>>({
 loia::StrView TConv::to_xml(BracketType v) { return find_xml_tag_by_type<BracketType>(::bracket_types, v); }
 
 BracketType TConv::from_xml(loia::StrView tag, BracketType def) {
-    auto it = std::find_if(::bracket_types.begin(), ::bracket_types.end(), [tag](const auto &i) { return i.xml == tag; });
+    auto it = loia::find_if(::bracket_types.begin(), ::bracket_types.end(), [tag](const auto &i) { return i.xml == tag; });
 
     if (it != ::bracket_types.end()) {
         return it->type;
@@ -2135,7 +2136,7 @@ static const auto drumpitchs = to_loia_array<DrumPitchItem>({
 });
 
 const loia::String &TConv::user_name(DrumNum v) {
-    auto it = std::find_if(::drumpitchs.begin(), ::drumpitchs.end(), [v](const DrumPitchItem &i) { return i.num == v; });
+    auto it = loia::find_if(::drumpitchs.begin(), ::drumpitchs.end(), [v](const DrumPitchItem &i) { return i.num == v; });
 
     IF_ASSERT_FAILED(it != ::drumpitchs.end()) {
         static const loia::String dummy;
@@ -2173,7 +2174,7 @@ static constexpr auto marker_types = to_loia_array<XmlItem<MarkerType>>({
 loia::StrView TConv::to_xml(MarkerType v) { return find_xml_tag_by_type<MarkerType>(::marker_types, v); }
 
 MarkerType TConv::from_xml(loia::StrView tag, MarkerType def) {
-    auto it = std::find_if(::marker_types.begin(), ::marker_types.end(), [tag](const auto &i) { return i.xml == tag; });
+    auto it = loia::find_if(::marker_types.begin(), ::marker_types.end(), [tag](const auto &i) { return i.xml == tag; });
 
     if (it != ::marker_types.end()) {
         return it->type;
@@ -2230,7 +2231,7 @@ static constexpr auto trill_types = to_loia_array<XmlItem<TrillType>>({
 loia::StrView TConv::to_xml(TrillType v) { return find_xml_tag_by_type<TrillType>(::trill_types, v); }
 
 TrillType TConv::from_xml(loia::StrView tag, TrillType def) {
-    auto it = std::find_if(::trill_types.begin(), ::trill_types.end(), [tag](const auto &i) { return i.xml == tag; });
+    auto it = loia::find_if(::trill_types.begin(), ::trill_types.end(), [tag](const auto &i) { return i.xml == tag; });
 
     if (it != ::trill_types.end()) {
         return it->type;
@@ -2279,8 +2280,8 @@ const loia::Array<ArticulationTextTypeItem, 9> articulationtext_types = {{
 }};
 
 loia::String TConv::text(ArticulationTextType v) {
-    auto it = std::find_if(::articulationtext_types.begin(), ::articulationtext_types.end(),
-                           [v](const ArticulationTextTypeItem &i) { return i.type == v; });
+    auto it = loia::find_if(::articulationtext_types.begin(), ::articulationtext_types.end(),
+                            [v](const ArticulationTextTypeItem &i) { return i.type == v; });
 
     IF_ASSERT_FAILED(it != ::articulationtext_types.end()) {
         static loia::String dummy;
@@ -2290,8 +2291,8 @@ loia::String TConv::text(ArticulationTextType v) {
 }
 
 loia::StrView TConv::to_xml(ArticulationTextType v) {
-    auto it = std::find_if(::articulationtext_types.begin(), ::articulationtext_types.end(),
-                           [v](const ArticulationTextTypeItem &i) { return i.type == v; });
+    auto it = loia::find_if(::articulationtext_types.begin(), ::articulationtext_types.end(),
+                            [v](const ArticulationTextTypeItem &i) { return i.type == v; });
 
     IF_ASSERT_FAILED(it != ::articulationtext_types.end()) {
         static loia::StrView dummy;
@@ -2301,8 +2302,8 @@ loia::StrView TConv::to_xml(ArticulationTextType v) {
 }
 
 ArticulationTextType TConv::from_xml(loia::StrView tag, ArticulationTextType def) {
-    auto it = std::find_if(::articulationtext_types.begin(), ::articulationtext_types.end(),
-                           [tag](const ArticulationTextTypeItem &i) { return i.xml == tag; });
+    auto it = loia::find_if(::articulationtext_types.begin(), ::articulationtext_types.end(),
+                            [tag](const ArticulationTextTypeItem &i) { return i.xml == tag; });
 
     if (it != ::articulationtext_types.end()) {
         return it->type;

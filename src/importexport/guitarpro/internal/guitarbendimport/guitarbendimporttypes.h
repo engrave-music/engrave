@@ -56,9 +56,9 @@ struct GraceNotesImportInfo {
     LastGraceNoteData last_note_data;
 };
 
-using segment_data_map_t = loia::BTreeMap<size_t, SegmentData>;
+using segment_data_map_t = loia::BTreeMap<loia::usize, SegmentData>;
 using grace_segment_map_t =
-    loia::BTreeMap<size_t /* idx in chord */, GraceNotesImportInfo>; // each note can have multiple grace notes connected
+    loia::BTreeMap<loia::usize /* idx in chord */, GraceNotesImportInfo>; // each note can have multiple grace notes connected
 
 using GraceAfterTrackMap = loia::BTreeMap<mu::engraving::track_idx_t, loia::BTreeMap<mu::engraving::Fraction, grace_segment_map_t>>;
 

@@ -22,9 +22,7 @@
 
 #include "repeatlist.h"
 
-#include <algorithm>
-#include <iterator>
-
+#include <loia/algo.h>
 #include <loia/optional.h>
 #include <loia/utility.h>
 
@@ -199,9 +197,10 @@ int RepeatList::utick2tick(int tick) const {
     if (tick < 0) {
         return 0;
     }
-    const auto it = std::upper_bound(begin(), end(), tick, [](int value, const RepeatSegment *segment) { return value < segment->utick; });
+    const auto it =
+        loia::upper_bound(begin(), end(), tick, [](int value, const RepeatSegment *segment) noexcept { return value < segment->utick; });
     if (it != begin()) {
-        const RepeatSegment *segment = *std::prev(it);
+        const RepeatSegment *segment = *(it - 1);
         return tick - (segment->utick - segment->tick);
     }
 
@@ -511,7 +510,7 @@ void RepeatList::collect_repeat_list_elements() {
                         }
                     }
                     // We should be inserted right after insertionIt
-                    section_rl_elements.insert(insertion_it + 1, std::move(marker_rle));
+                    section_rl_elements.insert(insertion_it + 1, loia::move(marker_rle));
                 }
             }
             // End
@@ -557,7 +556,7 @@ void RepeatList::collect_repeat_list_elements() {
                     loia::make_box<RepeatListElement>(RepeatListElementType::SECTION_BREAK, mb, to_measure(section_end_measure_base)));
                 section_end_measure_base = nullptr; // reset to indicate not having found the end for the next section
                 // store section
-                rl_elements_.push_back(std::move(section_rl_elements));
+                rl_elements_.push_back(loia::move(section_rl_elements));
             }
             // prepare for new section
             if (Measure *next_meas = mb->next_measure()) {

@@ -23,8 +23,8 @@
 #ifndef MUSE_MPE_TESTS_ARTICULATIONSPROFILEEXAMPLE_H
 #define MUSE_MPE_TESTS_ARTICULATIONSPROFILEEXAMPLE_H
 
-#include <algorithm>
-
+#include <loia/algo.h>
+#include <loia/math.h>
 #include <loia/span.h>
 
 #include "mpe/flatevents.h"
@@ -32,9 +32,9 @@
 namespace muse::mpe::tests {
 template <class Curve>
 bool curve_matches(loia::Span<const CurvePoint> actual, const Curve &expected) {
-    return std::ranges::equal(actual, expected, [](const CurvePoint &point, const auto &entry) {
-        return point.at == entry.first && point.value == entry.second;
-    });
+    return loia::equal(
+        actual.begin(), actual.end(), expected.begin(), expected.end(),
+        [](const CurvePoint &point, const auto &entry) noexcept { return point.at == entry.first && point.value == entry.second; });
 }
 
 inline ArrangementPattern create_arrangement_pattern(const duration_percentage_t duration_factor,
@@ -58,14 +58,14 @@ inline PitchPattern create_simple_pitch_pattern(const pitch_level_t increment_di
 inline ExpressionPattern create_simple_expression_pattern(const dynamic_level_t amplitude_level) {
     ExpressionPattern result;
 
-    double amplitude_sqrt = std::sqrt(amplitude_level);
+    double amplitude_sqrt = loia::sqrt(amplitude_level);
 
     for (size_t i = 0; i < ArticulationMap::expected_size; ++i) {
         duration_percentage_t current_pos = static_cast<int>(i) * ::muse::mpe::ten_percent;
         dynamic_level_t value =
             amplitude_level -
             static_cast<dynamic_level_t>(
-                std::pow((2 * (amplitude_sqrt / static_cast<float>(::muse::mpe::hundred_percent)) * current_pos) - amplitude_sqrt, 2));
+                loia::pow((2 * (amplitude_sqrt / static_cast<float>(::muse::mpe::hundred_percent)) * current_pos) - amplitude_sqrt, 2));
 
         result.dynamic_offset_map.insert_or_assign(current_pos, value);
     }

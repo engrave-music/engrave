@@ -21,19 +21,18 @@
  */
 #pragma once
 
-#include <iterator>
-
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/flat_set.h>
 #include <loia/traits.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "sortedrange.h"
 
 namespace muse {
-static constexpr size_t nidx = static_cast<size_t>(-1);
+static constexpr loia::usize nidx = static_cast<loia::usize>(-1);
 
 // loia::Vec
 template <typename T>
@@ -42,7 +41,7 @@ inline bool contains(const loia::Vec<T> &vec, const T &v) {
 }
 
 template <typename T>
-inline T value(const loia::Vec<T> &vec, size_t idx) {
+inline T value(const loia::Vec<T> &vec, loia::usize idx) {
     if (idx < vec.size()) {
         return vec[idx];
     }
@@ -65,7 +64,7 @@ inline bool remove_if(loia::Vec<T> &vec, Predicate p) {
 }
 
 template <typename T>
-inline T take_at(loia::Vec<T> &vec, size_t idx) {
+inline T take_at(loia::Vec<T> &vec, loia::usize idx) {
     T v = value(vec, idx);
     if (idx < vec.size()) {
         vec.erase(vec.begin() + idx);
@@ -84,17 +83,17 @@ inline T take_last(loia::Vec<T> &vec) {
 }
 
 template <typename T>
-inline void swap_items_at(loia::Vec<T> &vec, size_t idx1, size_t idx2) {
+inline void swap_items_at(loia::Vec<T> &vec, loia::usize idx1, loia::usize idx2) {
     loia::swap(vec[idx1], vec[idx2]);
 }
 
 template <typename T>
-inline loia::Vec<T> mid(const loia::Vec<T> &c, size_t pos, int alength = -1) {
+inline loia::Vec<T> mid(const loia::Vec<T> &c, loia::usize pos, int alength = -1) {
     if (c.empty()) {
         return {};
     }
 
-    size_t end = alength < 0 ? c.size() : pos + static_cast<size_t>(alength);
+    loia::usize end = alength < 0 ? c.size() : pos + static_cast<loia::usize>(alength);
     if (end > c.size()) {
         end = c.size();
     }
@@ -117,12 +116,22 @@ inline bool contains(const loia::Array<T, size> &s, const T &v) {
 }
 
 template <typename Container, typename T>
-inline size_t index_of(const Container &c, const T &v) {
-    auto it = loia::find(c.cbegin(), c.cend(), v);
-    if (it != c.cend()) {
-        return std::distance(c.cbegin(), it);
+inline loia::usize index_of(const Container &c, const T &v) {
+    if constexpr (requires(decltype(c.cbegin()) a, decltype(c.cbegin()) b) { b - a; }) {
+        auto it = loia::find(c.cbegin(), c.cend(), v);
+        if (it != c.cend()) {
+            return static_cast<loia::usize>(it - c.cbegin());
+        }
+        return muse::nidx;
+    } else {
+        loia::usize idx = 0;
+        for (auto it = c.cbegin(); it != c.cend(); ++it, ++idx) {
+            if (*it == v) {
+                return idx;
+            }
+        }
+        return muse::nidx;
     }
-    return muse::nidx;
 }
 
 template <typename Container, typename K>
@@ -228,7 +237,7 @@ inline bool remove(Map &c, const T &k) {
 }
 
 template <typename Map, typename Predicate>
-inline size_t remove_if(Map &c, Predicate pred) {
+inline loia::usize remove_if(Map &c, Predicate pred) {
     auto old_size = c.size();
     for (auto first = c.begin(); first != c.end();) {
         if (pred(*first)) {
@@ -273,7 +282,11 @@ auto find_predecessor(Container &c, const sorted_key_t<Container> &k) {
             return c.lower_bound(k);
         }
     }();
-    return bound == c.begin() ? c.end() : std::prev(bound);
+    if (bound == c.begin()) {
+        return c.end();
+    }
+    --bound;
+    return bound;
 }
 
 template <typename Container>

@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "authoredoverride.h"
 
+#include <loia/algo.h>
+#include <loia/array.h>
 #include <loia/utility.h>
 
 #include "beam.h"
@@ -30,13 +32,14 @@
 namespace mu::engraving {
 namespace {
 auto entry_position(auto &entries, AuthoredChildKey key, Pid pid) {
-    return std::lower_bound(entries.begin(), entries.end(), loia::Pair(key, pid), [](const auto &entry, const auto &value) {
+    return loia::lower_bound(entries.begin(), entries.end(), loia::Pair(key, pid), [](const auto &entry, const auto &value) noexcept {
         return entry.child < value.first || (entry.child == value.first && entry.pid < value.second);
     });
 }
 
 auto carrier_position(auto &carriers, AuthoredChildKey key) {
-    return std::lower_bound(carriers.begin(), carriers.end(), key, [](const auto &entry, auto value) { return entry.child < value; });
+    return loia::lower_bound(carriers.begin(), carriers.end(), key,
+                             [](const auto &entry, auto value) noexcept { return entry.child < value; });
 }
 
 bool number_style_property(Pid pid);
@@ -109,9 +112,9 @@ const AuthoredOverrideEntry *AuthoredOverrideTable::find(AuthoredChildKey child,
 void AuthoredOverrideTable::set(AuthoredOverrideEntry entry) {
     auto it = entry_position(entries, entry.child, entry.pid);
     if (it != entries.end() && it->child == entry.child && it->pid == entry.pid)
-        *it = std::move(entry);
+        *it = loia::move(entry);
     else
-        entries.insert(it, std::move(entry));
+        entries.insert(it, loia::move(entry));
 }
 
 void AuthoredOverrideTable::erase(AuthoredChildKey child, Pid pid) {
@@ -127,9 +130,9 @@ const AuthoredOverrideCarrier *AuthoredOverrideTable::carrier(AuthoredChildKey c
 void AuthoredOverrideTable::set_carrier(AuthoredOverrideCarrier carrier) {
     auto it = carrier_position(carriers, carrier.child);
     if (it != carriers.end() && it->child == carrier.child)
-        *it = std::move(carrier);
+        *it = loia::move(carrier);
     else
-        carriers.insert(it, std::move(carrier));
+        carriers.insert(it, loia::move(carrier));
 }
 
 void AuthoredOverrideTable::erase_carrier(AuthoredChildKey child) {
@@ -172,7 +175,7 @@ bool valid_child_key(const EngravingItem &owner, AuthoredChildKey key) {
         case AuthoredChildRole::PAREN_RIGHT:
             return owner.is_chord() && key.subordinal == 1 &&
                    (key.ordinal < static_cast<const Chord &>(owner).note_parentheses().size() ||
-                    (key.ordinal == UINT32_MAX && authored_override_table(&owner)->carrier(key)));
+                    (key.ordinal == ~loia::u32{0} && authored_override_table(&owner)->carrier(key)));
         case AuthoredChildRole::TUPLET_NUMBER: return owner.is_tuplet();
         case AuthoredChildRole::BEAM_FRAGMENT: return owner.is_beam() || owner.type() == ElementType::TREMOLO_TWOCHORD;
         case AuthoredChildRole::SPANNER_SEGMENT: return owner.is_spanner();
@@ -189,7 +192,7 @@ EngravingObject *routed_owner(EngravingItem &owner, AuthoredChildKey key, Pid pi
     if (key.role == AuthoredChildRole::TUPLET_NUMBER && number_style_property(pid) && owner.is_tuplet()) return &owner;
     if (key.role == AuthoredChildRole::SPANNER_SEGMENT && owner.is_spanner()) {
         const auto &properties = TextLineBase::text_line_base_property_ids();
-        if (pid == Pid::TEXT_STYLE || std::find(properties.begin(), properties.end(), pid) != properties.end()) return &owner;
+        if (pid == Pid::TEXT_STYLE || loia::find(properties.begin(), properties.end(), pid) != properties.end()) return &owner;
     }
     return nullptr;
 }
@@ -237,7 +240,7 @@ void ensure_source_carrier(EngravingItem &owner, AuthoredOverrideTable &table, A
     if (nested_spanner_role(key.role) && key.subordinal == 1) ensure_source_carrier(owner, table, {key.role});
     if (table.carrier(key)) return;
     if (key.role == AuthoredChildRole::DOT)
-        for (uint32_t i = 0; i < key.ordinal; ++i) ensure_source_carrier(owner, table, {AuthoredChildRole::DOT, i});
+        for (loia::u32 i = 0; i < key.ordinal; ++i) ensure_source_carrier(owner, table, {AuthoredChildRole::DOT, i});
     table.set_carrier({key, carrier_type(owner, key), owner.master_score()->eid_register()->new_eid(false)});
 }
 } // namespace
@@ -282,7 +285,7 @@ bool set_child_override(EngravingItem &owner, AuthoredChildKey key, Pid pid, con
             entry.value = property_type(pid) == PType::POINT ? PropertyValue(value.value<PointF>() / scale) :
                                                                PropertyValue(value.to_double() / scale);
     }
-    table->set(std::move(entry));
+    table->set(loia::move(entry));
     if (pid == Pid::SIZE_SPATIUM_DEPENDENT) {
         for (auto &point : table->entries) {
             if (point.child != key || property_type(point.pid) != PType::POINT || fixed_spatium_property(point.pid)) continue;
@@ -494,7 +497,8 @@ void apply_chord_parenthesis_overrides(const Chord &chord, uint32_t group_idx, b
     paren.autoplace = true;
     paren.z = default_z(ElementType::PARENTHESIS);
     paren.color = chord.get_property(Pid::COLOR).value<Color>();
-    paren.visible = std::ranges::any_of(info.notes(), [](const Note *note) { return note->display_visible(); });
+    const auto notes = info.notes();
+    paren.visible = loia::any_of(notes.begin(), notes.end(), [](const Note *note) noexcept { return note->display_visible(); });
     paren.direction = is_left ? DirectionH::LEFT : DirectionH::RIGHT;
 
     const AuthoredOverrideTable &table = chord.authored_overrides;
@@ -584,7 +588,8 @@ void apply_value_text_overrides(const EngravingItem &owner, AuthoredChildKey key
         text.color = owner.color();
         text.visible = owner.visible();
         text.has_symbol_scale = true;
-        for (Pid pid : {Pid::FONT_FACE, Pid::FONT_STYLE, Pid::FONT_SIZE, Pid::ALIGN, Pid::POSITION, Pid::SIZE_SPATIUM_DEPENDENT}) {
+        for (Pid pid :
+             loia::Array{Pid::FONT_FACE, Pid::FONT_STYLE, Pid::FONT_SIZE, Pid::ALIGN, Pid::POSITION, Pid::SIZE_SPATIUM_DEPENDENT}) {
             apply_styled_prop(pid, owner.get_property(pid));
         }
     }

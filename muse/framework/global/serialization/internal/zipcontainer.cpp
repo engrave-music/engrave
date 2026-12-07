@@ -22,7 +22,6 @@
 #include "zipcontainer.h"
 
 #include <cstddef>
-#include <cstring>
 #include <ctime>
 #include <new>
 
@@ -470,7 +469,7 @@ void ZipContainer::Impl::scan_files() const {
     }
 
     EndOfDirectory eod;
-    std::memset(&eod, 0, sizeof(EndOfDirectory));
+    loia::mem_set(&eod, 0, sizeof(EndOfDirectory));
     bool found_eod = false;
     uint64_t eod_offset = 0;
     const uint64_t max_comment = loia::min<uint64_t>(65535, file_size_value - sizeof(EndOfDirectory));
@@ -675,7 +674,7 @@ void ZipContainer::Impl::add_entry(EntryType type, loia::StrView input_file_name
     }
 
     FileHeader header;
-    std::memset(&header.h, 0, sizeof(CentralFileHeader));
+    loia::mem_set(&header.h, 0, sizeof(CentralFileHeader));
     write_u_int(header.h.signature, 0x02014b50);
 
     write_u_short(header.h.version_needed, ZIP_VERSION);
@@ -936,7 +935,7 @@ loia::Vec<loia::u8> ZipContainer::file_data(loia::StrView input_file_name) const
     }
 
     LocalFileHeader lh;
-    std::memset(&lh, 0, sizeof(lh));
+    loia::mem_set(&lh, 0, sizeof(lh));
     if (device->read(reinterpret_cast<uint8_t *>(&lh), sizeof(lh)) != sizeof(lh)) {
         return fail("Failed to read the complete local file header.");
     }
@@ -1077,7 +1076,7 @@ void ZipContainer::close() {
     int dir_size = (int) p->device->pos() - (int) p->start_of_directory;
     // write end of directory
     EndOfDirectory eod;
-    memset(&eod, 0, sizeof(EndOfDirectory));
+    loia::mem_set(&eod, 0, sizeof(EndOfDirectory));
     write_u_int(eod.signature, 0x06054b50);
     //uint8_t this_disk[2];
     //uint8_t start_of_directory_disk[2];

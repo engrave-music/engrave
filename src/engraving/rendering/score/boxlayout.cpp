@@ -22,6 +22,7 @@
 
 #include "boxlayout.h"
 
+#include <loia/algo.h>
 #include <loia/vec.h>
 
 #include "dom/fret.h"
@@ -187,7 +188,7 @@ void BoxLayout::layout_f_box(const FBox *item, FBox::LayoutData *ldata, const La
         harmony->mutldata()->set_is_skip_draw(false);
 
         double width = fret_diagram->ldata()->bbox().width();
-        max_fret_diagram_width = std::max(max_fret_diagram_width, width);
+        max_fret_diagram_width = loia::max(max_fret_diagram_width, width);
     }
 
     //! NOTE: table view layout
@@ -206,7 +207,7 @@ void BoxLayout::layout_f_box(const FBox *item, FBox::LayoutData *ldata, const La
     loia::Vec<double> harmony_baselines;
     harmony_baselines.reserve(num_rows);
     for (size_t i = 0; i < total_diagrams; i += chords_per_row) {
-        size_t items_in_row = std::min(chords_per_row, total_diagrams - i);
+        size_t items_in_row = loia::min(chords_per_row, total_diagrams - i);
         double max_row_height = 0.0;
         double max_harmony_height = 0.0;
         double harmony_baseline = 0.0;
@@ -220,9 +221,9 @@ void BoxLayout::layout_f_box(const FBox *item, FBox::LayoutData *ldata, const La
             RectF harmony_rect = harmony_ldata->bbox().translated(harmony_ldata->pos());
 
             double height = fret_rect.united(harmony_rect).height();
-            max_row_height = std::max(max_row_height, height);
-            max_harmony_height = std::max(max_harmony_height, -harmony_rect.top());
-            harmony_baseline = std::min(harmony_baseline, harmony_ldata->pos().y());
+            max_row_height = loia::max(max_row_height, height);
+            max_harmony_height = loia::max(max_harmony_height, -harmony_rect.top());
+            harmony_baseline = loia::min(harmony_baseline, harmony_ldata->pos().y());
         }
 
         row_heights.push_back(max_row_height);
@@ -231,7 +232,7 @@ void BoxLayout::layout_f_box(const FBox *item, FBox::LayoutData *ldata, const La
     }
 
     const double cell_width = max_fret_diagram_width;
-    const size_t columns = std::min(total_diagrams, chords_per_row);
+    const size_t columns = loia::min(total_diagrams, chords_per_row);
 
     const double total_table_width = cell_width * columns + (columns - 1) * column_gap;
 
@@ -257,7 +258,7 @@ void BoxLayout::layout_f_box(const FBox *item, FBox::LayoutData *ldata, const La
         size_t row = i / chords_per_row;
         size_t col = i % chords_per_row;
 
-        size_t items_in_row = std::min(chords_per_row, total_diagrams - row * chords_per_row);
+        size_t items_in_row = loia::min(chords_per_row, total_diagrams - row * chords_per_row);
         double row_offset_x = align_h == AlignH::HCENTER ?
                                   (total_table_width - (items_in_row * cell_width + (items_in_row - 1) * column_gap)) / 2 :
                               align_h == AlignH::RIGHT ? total_table_width - (items_in_row * cell_width + (items_in_row - 1) * column_gap) -
@@ -281,7 +282,7 @@ void BoxLayout::layout_f_box(const FBox *item, FBox::LayoutData *ldata, const La
 
         fret_diagram->mutldata()->set_pos(PointF(fret_diagram_x, fret_diagram_y));
 
-        bottom_y = std::max(bottom_y, fret_diagram->mutldata()->bbox().translated(fret_diagram->mutldata()->pos()).bottom());
+        bottom_y = loia::max(bottom_y, fret_diagram->mutldata()->bbox().translated(fret_diagram->mutldata()->pos()).bottom());
     }
 
     double height = bottom_y + bottom_margin;

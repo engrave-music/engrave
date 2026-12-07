@@ -27,6 +27,7 @@
 
 #include "measure.h"
 
+#include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/utility.h>
 
@@ -706,7 +707,7 @@ Measure::LayoutData::~LayoutData() {
 
 bool Measure::owns_output_segment(const Segment *segment) const {
     const auto &owned = ldata()->segments;
-    return std::find(owned.begin(), owned.end(), segment) != owned.end();
+    return loia::find(owned.begin(), owned.end(), segment) != owned.end();
 }
 
 void Measure::rebuild_rendered_segments() {
@@ -2408,13 +2409,13 @@ double Measure::first_note_rest_segment_x(bool leading) const {
                     }
                     EngravingItem *e = seg->effective_element(i * ::mu::engraving::voices);
                     if (e && e->add_to_skyline()) {
-                        width = std::max(width, e->pos().x() + e->ldata()->bbox().right());
+                        width = loia::max(width, e->pos().x() + e->ldata()->bbox().right());
                     }
                 }
                 if (seg->is_start_repeat_bar_line_type()) {
                     margin = style().style_absolute(Sid::LINE_END_TO_BARLINE_DISTANCE);
                 }
-                return std::min(seg->measure()->pos().x() + seg->pos().x() + width + margin, note_rest_pos);
+                return loia::min(seg->measure()->pos().x() + seg->pos().x() + width + margin, note_rest_pos);
             } else if (!is_first_in_system() && !is_first_in_section() && prev_measure()) {
                 const BarLine *end_bl = prev_measure()->rendered_end_bar_line();
                 const Segment *end_bl_seg = end_bl ? end_bl->segment() : nullptr;
@@ -2425,12 +2426,12 @@ double Measure::first_note_rest_segment_x(bool leading) const {
 
                 double width = 0.0;
                 if (end_bl && end_bl->add_to_skyline()) {
-                    width = std::max(width, end_bl->pos().x() + end_bl->ldata()->bbox().right());
+                    width = loia::max(width, end_bl->pos().x() + end_bl->ldata()->bbox().right());
                 }
 
                 const double start_bl_margin = style().style_absolute(Sid::BARLINE_TO_LINE_START_DISTANCE);
 
-                return std::min(end_bl_seg->measure()->pos().x() + end_bl_seg->pos().x() + width + start_bl_margin, note_rest_pos);
+                return loia::min(end_bl_seg->measure()->pos().x() + end_bl_seg->pos().x() + width + start_bl_margin, note_rest_pos);
             } else {
                 return note_rest_pos;
             }
@@ -2682,7 +2683,7 @@ Fraction Measure::max_ticks() const {
     }
     while (s) {
         if (s->enabled() && s->is_chord_rest_type()) {
-            maxticks = std::max(maxticks, s->ticks());
+            maxticks = loia::max(maxticks, s->ticks());
         }
         s = s->next();
     }

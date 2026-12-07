@@ -22,7 +22,7 @@
 
 #include "automationdata.h"
 
-#include <utility>
+#include <loia/utility.h>
 
 using namespace mu::engraving;
 
@@ -41,11 +41,11 @@ const AutomationCurve &AutomationData::curve(const AutomationCurveKey &key) cons
 
 bool AutomationData::is_empty() const { return curve_map_.empty(); }
 
-void AutomationData::set_curves(AutomationCurveMap curves) { curve_map_ = std::move(curves); }
+void AutomationData::set_curves(AutomationCurveMap curves) { curve_map_ = loia::move(curves); }
 
 void AutomationData::replace_curves(AutomationCurveMap curves) {
     if (curve_map_.empty() && !curves.empty()) {
-        curve_map_ = std::move(curves);
+        curve_map_ = loia::move(curves);
         return;
     }
 
@@ -58,9 +58,9 @@ void AutomationData::replace_curves(AutomationCurveMap curves) {
                 curve_map_.erase(old_it);
             }
         } else if (existed) {
-            old_it->second = std::move(new_curve);
+            old_it->second = loia::move(new_curve);
         } else {
-            curve_map_.emplace(key, std::move(new_curve));
+            curve_map_.emplace(key, loia::move(new_curve));
         }
     }
 }

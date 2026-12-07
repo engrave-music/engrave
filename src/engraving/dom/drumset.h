@@ -115,9 +115,9 @@ struct Drumset {
 
     int panel_column(int pitch) const { return drums_[pitch].panel_column; }
 
-    size_t percussion_panel_columns() const { return percussion_panel_columns_; }
+    loia::usize percussion_panel_columns() const { return percussion_panel_columns_; }
 
-    void set_percussion_panel_columns(size_t columns) { percussion_panel_columns_ = columns; }
+    void set_percussion_panel_columns(loia::usize columns) { percussion_panel_columns_ = columns; }
 
     int pitch_for_shortcut(const loia::String &shortcut) const;
 
@@ -156,7 +156,7 @@ struct Drumset {
 
 private:
     DrumInstrument drums_[::mu::engraving::drum_instruments];
-    size_t percussion_panel_columns_ = 8;
+    loia::usize percussion_panel_columns_ = 8;
 };
 
 extern Drumset *sm_drumset;

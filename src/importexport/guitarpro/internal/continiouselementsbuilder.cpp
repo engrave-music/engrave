@@ -286,10 +286,10 @@ static Chord *search_end_chord(Chord *start_chord) {
 
         if (it == parent_grace->grace_notes().end()) {
             next_cr = nullptr;
-        } else if (std::next(it) == parent_grace->grace_notes().end()) {
+        } else if (++it == parent_grace->grace_notes().end()) {
             next_cr = parent_grace;
         } else {
-            next_cr = *(++it);
+            next_cr = *it;
         }
     } else {
         next_cr = start_chord->segment()->next1()->next_chord_rest(start_chord->track());

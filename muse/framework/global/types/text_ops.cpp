@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "text_ops.h"
 
-#include <charconv>
-#include <cstring>
-
+#include <loia/charconv.h>
 #include <loia/fmt.h>
 #include <loia/utility.h>
 
@@ -96,13 +94,13 @@ XmlEncoding xml_encoding(loia::StrView data) noexcept {
         return XmlEncoding::UNKNOWN;
     }
 
-    if (std::memcmp(data.data(), kUtf8Bom, 3) == 0) {
+    if (loia::mem_cmp(data.data(), kUtf8Bom, 3) == 0) {
         return XmlEncoding::UTF_8;
     }
-    if (std::memcmp(data.data(), kUtf16LeBom, 2) == 0) {
+    if (loia::mem_cmp(data.data(), kUtf16LeBom, 2) == 0) {
         return XmlEncoding::UTF_16LE;
     }
-    if (std::memcmp(data.data(), kUtf16BeBom, 2) == 0) {
+    if (loia::mem_cmp(data.data(), kUtf16BeBom, 2) == 0) {
         return XmlEncoding::UTF_16BE;
     }
 
@@ -138,7 +136,7 @@ loia::String from_ascii(const char *str, loia::usize size) noexcept {
     if (!str) {
         return {};
     }
-    return from_ascii(loia::StrView(str, size == npos ? std::strlen(str) : size));
+    return from_ascii(loia::StrView(str, size == npos ? loia::cstr_len(str) : size));
 }
 
 loia::String from_ascii(loia::StrView bytes) noexcept {
@@ -252,7 +250,7 @@ loia::String &remove_range(loia::String &s, loia::usize position, loia::usize n)
     if (position < s.size()) {
         const loia::usize length = loia::min(n, s.size() - position);
         const loia::usize end = position + length;
-        std::memmove(s.data() + position, s.data() + end, s.size() - end);
+        loia::mem_move(s.data() + position, s.data() + end, s.size() - end);
         s.resize(s.size() - length);
     }
     return s;
@@ -357,16 +355,15 @@ double to_double(loia::StrView sv, bool *ok) noexcept {
                         (detail::is_hex_digit(sv[2]) || (sv[2] == '.' && sv.size() >= 4 && detail::is_hex_digit(sv[3])));
     if (is_hex) {
         sv.remove_prefix(2);
-        double v = 0.0;
-        const auto [ptr, ec] = std::from_chars(sv.data(), sv.data() + sv.size(), v, std::chars_format::hex);
-        const bool my_ok = (ptr != sv.data()) && (ec == std::errc{});
+        const auto parsed = loia::from_chars_hex_prefix<double>(sv);
+        const bool my_ok = parsed.is_ok();
         if (ok) {
             *ok = my_ok;
         }
         if (!my_ok) {
             return 0.0;
         }
-        return negative ? -v : v;
+        return negative ? -parsed->value : parsed->value;
     }
 
     const auto parsed = loia::from_chars_prefix<double>(sv);

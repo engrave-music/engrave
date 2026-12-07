@@ -1,8 +1,7 @@
 #include "sniff.h"
 
-#include <cctype>
-
 #include <loia/algo.h>
+#include <loia/ascii.h>
 #include <loia/json.h>
 #include <loia/optional.h>
 #include <loia/span.h>
@@ -18,9 +17,8 @@
 namespace engrave {
 namespace {
 bool ends_with(loia::StrView text, loia::StrView suffix) {
-    return text.size() >= suffix.size() &&
-           loia::equal(suffix.begin(), suffix.end(), text.end() - suffix.size(), text.end(),
-                       [](char a, char b) noexcept { return std::tolower(static_cast<unsigned char>(a)) == b; });
+    return text.size() >= suffix.size() && loia::equal(suffix.begin(), suffix.end(), text.end() - suffix.size(), text.end(),
+                                                       [](char a, char b) noexcept { return loia::to_ascii_lower(a) == b; });
 }
 
 loia::Optional<Format> sniff_zip(loia::StrView data) {
@@ -111,7 +109,7 @@ loia::Optional<Format> sniff_format(loia::StrView data) {
 
 loia::Optional<Format> format_from_extension(loia::StrView name) {
     loia::String ext(fs::extension(name));
-    for (char &c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    for (char &c : ext) c = loia::to_ascii_lower(c);
     if (ext == ".mnx") return Format::MNX;
     if (ext == ".mscz") return Format::MSCZ;
     if (ext == ".mscx") return Format::MSCX;

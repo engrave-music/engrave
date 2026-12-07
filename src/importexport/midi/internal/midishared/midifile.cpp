@@ -22,13 +22,13 @@
 
 #include "midifile.h"
 
-#include <cmath>
-#include <cstring>
 #include <stdexcept>
 
 #include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/limits.h>
+#include <loia/math.h>
+#include <loia/utility.h>
 
 #include "containers.h"
 #include "global/io/writebudget.h"
@@ -220,7 +220,7 @@ bool MidiFile::read(MidiIODevice *in) {
 
     char tag[4];
     read(tag, sizeof(tag));
-    if (memcmp(tag, "MThd", sizeof(tag)) != 0 || read_long() != 6) {
+    if (loia::mem_cmp(tag, "MThd", sizeof(tag)) != 0 || read_long() != 6) {
         return false;
     }
 
@@ -238,7 +238,7 @@ bool MidiFile::read(MidiIODevice *in) {
         if ((fps != 24 && fps != 25 && fps != 29 && fps != 30) || ticks_per_frame == 0) {
             return false;
         }
-        division_value = fps == 29 ? static_cast<int>(std::lround(29.97 * ticks_per_frame)) : fps * ticks_per_frame;
+        division_value = fps == 29 ? static_cast<int>(loia::lround(29.97 * ticks_per_frame)) : fps * ticks_per_frame;
     } else {
         if (division == 0) {
             return false;
@@ -257,7 +257,7 @@ bool MidiFile::read(MidiIODevice *in) {
 bool MidiFile::read_track() {
     char tag[4];
     read(tag, sizeof(tag));
-    if (memcmp(tag, "MTrk", sizeof(tag)) != 0) {
+    if (loia::mem_cmp(tag, "MTrk", sizeof(tag)) != 0) {
         return false;
     }
     const uint32_t length = read_long();
@@ -433,7 +433,7 @@ bool MidiFile::read_event(MidiEvent &event) {
         auto data = read_payload(length);
         event.set_type(ME_SYSEX);
         event.set_len(data[length - 1] == ME_ENDSYSEX ? length - 1 : length);
-        event.set_e_data(std::move(data));
+        event.set_e_data(loia::move(data));
         return true;
     }
 
@@ -454,7 +454,7 @@ bool MidiFile::read_event(MidiEvent &event) {
         event.set_type(ME_META);
         event.set_meta_type(type);
         event.set_len(length);
-        event.set_e_data(std::move(data));
+        event.set_e_data(loia::move(data));
         return true;
     }
 

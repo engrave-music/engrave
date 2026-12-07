@@ -5,6 +5,7 @@
 #include <loia/hash_map.h>
 #include <loia/optional.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -250,13 +251,13 @@ struct GPBeat {
     //! (i.e. the lyrics did not participate in determining the uniqueness of the beat).
     //! Therefore, in order to write lyrics into such bits, a key was added - the bar number (master bar)
 
-    using Key = loia::Pair<int32_t, int32_t>;
+    using Key = loia::Pair<loia::i32, loia::i32>;
 
     void set_lyrics(const loia::String &ly) { set_lyrics(-1, -1, ly); }
 
-    void set_lyrics(int32_t ti, int32_t mi, const loia::String &ly) { lyrics_value.insert_or_assign(Key(ti, mi), ly); }
+    void set_lyrics(loia::i32 ti, loia::i32 mi, const loia::String &ly) { lyrics_value.insert_or_assign(Key(ti, mi), ly); }
 
-    loia::String lyrics(int32_t ti = -1, int32_t mi = -1) const {
+    loia::String lyrics(loia::i32 ti = -1, loia::i32 mi = -1) const {
         Key key(ti, mi);
         auto it = lyrics_value.find(key);
         if (it == lyrics_value.end()) {
@@ -271,9 +272,9 @@ struct GPBeat {
     //! NOTE Same problem as with lyrics
     void set_diagram_idx(int idx) { set_diagram_idx(-1, -1, idx); }
 
-    void set_diagram_idx(int32_t ti, int32_t mi, int idx) { diagram_idx_value[Key(ti, mi)] = idx; }
+    void set_diagram_idx(loia::i32 ti, loia::i32 mi, int idx) { diagram_idx_value[Key(ti, mi)] = idx; }
 
-    int diagram_idx(int32_t ti = -1, int32_t mi = -1) const {
+    int diagram_idx(loia::i32 ti = -1, loia::i32 mi = -1) const {
         Key key(ti, mi);
         if (diagram_idx_value.find(key) == diagram_idx_value.end()) {
             if (ti != -1 && mi != -1) {

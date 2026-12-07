@@ -21,8 +21,11 @@
  */
 #include "slurtielayout.h"
 
+#include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/flat_set.h>
+#include <loia/limits.h>
+#include <loia/math.h>
 #include <loia/small_vec.h>
 
 #include "chordlayout.h"
@@ -146,7 +149,7 @@ uint32_t SlurTieLayout::layout_system(Slur *item, System *system, LayoutContext 
                 tie = tie_back;
                 if (!tie->segments_empty()) {
                     end_point = tie->back_slur_segment()->ups(Grip::END).pos();
-                    if (std::abs(end_point.y() - p1.y()) < tie_clearance) {
+                    if (loia::abs(end_point.y() - p1.y()) < tie_clearance) {
                         p1.rx() += horizontal_tie_clearance;
                     }
                 }
@@ -243,7 +246,7 @@ uint32_t SlurTieLayout::layout_system(Slur *item, System *system, LayoutContext 
                 !tie_segment_should_be_skipped(tie_for)) {
                 // there is a tie that starts on this chordrest
                 if (!tie_for->segments_empty() &&
-                    std::abs(tie_for->front_slur_segment()->ups(Grip::START).pos().y() - p2.y()) < tie_clearance) {
+                    loia::abs(tie_for->front_slur_segment()->ups(Grip::START).pos().y() - p2.y()) < tie_clearance) {
                     p2.rx() -= horizontal_tie_clearance;
                 }
             }
@@ -346,10 +349,10 @@ void SlurTieLayout::adjust_slur_floating_end_point_angles(const Slur *slur, cons
 
     if (start_is_hanging) {
         double y_cur = p1.y();
-        p1.set_y(up ? std::min(y_cur, p2.y() - height_diff) : std::max(y_cur, p2.y() + height_diff));
+        p1.set_y(up ? loia::min(y_cur, p2.y() - height_diff) : loia::max(y_cur, p2.y() + height_diff));
     } else if (end_is_hanging) {
         double y_cur = p2.y();
-        p2.set_y(up ? std::min(y_cur, p1.y() - height_diff) : std::max(y_cur, p1.y() + height_diff));
+        p2.set_y(up ? loia::min(y_cur, p1.y() - height_diff) : loia::max(y_cur, p1.y() + height_diff));
     }
 }
 
@@ -378,7 +381,7 @@ double SlurTieLayout::ending_x_for_open_ended_slur_tie(const Measure *measure, s
     const double margin = end_item->style().style_absolute(Sid::LINE_END_TO_BARLINE_DISTANCE);
     const double item_left_x = measure->x() + end_segment->x() + end_item->ldata()->shape().translated(end_item->pos()).left();
 
-    return std::min(ending_x, item_left_x - margin);
+    return loia::min(ending_x, item_left_x - margin);
 }
 
 //---------------------------------------------------------
@@ -514,14 +517,14 @@ static void compute_slur_pos_common(const EngravingItem *owner, ChordRest *scr, 
             }
             double yadj = -stem_side_inset * sc->intrinsic_mag();
             yadj *= spatium_value * up_value;
-            double offset = std::max(stem_offset_x * sc->intrinsic_mag(), min_offset);
+            double offset = loia::max(stem_offset_x * sc->intrinsic_mag(), min_offset);
             pt += PointF(offset * spatium_value, yadj);
             fix_artic_fn(scr, ecr, owner->spatium(), pt, sc, up_value, true);
             double fake_cutout = 0.0;
             if (!ctx.conf().style_b(Sid::USE_STRAIGHT_NOTE_FLAGS)) {
                 const Chord::HookData *hook = sc->hook();
                 if (hook && hook->bbox.translated(hook->effective_pos()).contains(pt)) {
-                    fake_cutout = std::min(0.0, std::abs(yadj) - (hook->width() / fake_cutout_slope));
+                    fake_cutout = loia::min(0.0, loia::abs(yadj) - (hook->width() / fake_cutout_slope));
                     pt.rx() = StemLayout::stem_pos_x(sc) - fake_cutout;
                 }
             } else {
@@ -556,7 +559,7 @@ static void compute_slur_pos_common(const EngravingItem *owner, ChordRest *scr, 
                 yadj = -stem_side_inset;
             }
             yadj *= spatium_value * up_value;
-            double offset = std::max(stem_offset_x * ec->intrinsic_mag(), min_offset);
+            double offset = loia::max(stem_offset_x * ec->intrinsic_mag(), min_offset);
             pt += PointF(-offset * spatium_value, yadj);
             fix_artic_fn(scr, ecr, owner->spatium(), pt, ec, up_value, true);
             sp->p2 += pt;
@@ -568,9 +571,9 @@ static void compute_slur_pos_common(const EngravingItem *owner, ChordRest *scr, 
     double jianpu_y = 0.0;
     if (use_jianpu) {
         if (up) {
-            jianpu_y = std::min(scr->ldata()->bbox().top(), ecr->ldata()->bbox().top());
+            jianpu_y = loia::min(scr->ldata()->bbox().top(), ecr->ldata()->bbox().top());
         } else {
-            jianpu_y = std::max(scr->ldata()->bbox().bottom(), ecr->ldata()->bbox().bottom());
+            jianpu_y = loia::max(scr->ldata()->bbox().bottom(), ecr->ldata()->bbox().bottom());
         }
     }
 
@@ -596,7 +599,7 @@ static void compute_slur_pos_common(const EngravingItem *owner, ChordRest *scr, 
             if (stem1 && beam1 && (beam1->rendered_elements().back() != sc) && (sc->up() == up)) {
                 TLayout::layout_beam(beam1, ctx);
                 double beam_width_sp = ctx.conf().style_s(Sid::BEAM_WIDTH).val() * beam1->mag_s();
-                double offset2 = std::max(beam_clearance * sc->intrinsic_mag(), min_offset) * spatium_value;
+                double offset2 = loia::max(beam_clearance * sc->intrinsic_mag(), min_offset) * spatium_value;
                 double sh = sc->stem_length() + (beam_width_sp / 2) + offset2;
                 if (up) {
                     po.ry() = StemLayout::stem_pos(sc).y() - sc->page_pos().y() - sh;
@@ -611,7 +614,7 @@ static void compute_slur_pos_common(const EngravingItem *owner, ChordRest *scr, 
                 TremoloLayout::layout(trem, ctx);
                 Note *note = up ? sc->up_note() : sc->down_note();
                 double stem_height = stem1 ? sc->stem_length() : def_stem_start_fn(trem);
-                double offset2 = std::max(beam_clearance * sc->intrinsic_mag(), min_offset) * spatium_value;
+                double offset2 = loia::max(beam_clearance * sc->intrinsic_mag(), min_offset) * spatium_value;
                 double sh = stem_height + offset2;
 
                 if (up) {
@@ -647,9 +650,9 @@ static void compute_slur_pos_common(const EngravingItem *owner, ChordRest *scr, 
                     yd *= .5;
                     double sh = stem1 ? stem1->height() : 0.0;
                     if (up && yd < 0.0) {
-                        po.ry() = std::max(po.y() + yd, sc->down_note()->pos().y() - sh - spatium_value);
+                        po.ry() = loia::max(po.y() + yd, sc->down_note()->pos().y() - sh - spatium_value);
                     } else if (!up && yd > 0.0) {
-                        po.ry() = std::min(po.y() + yd, sc->up_note()->pos().y() + sh + spatium_value);
+                        po.ry() = loia::min(po.y() + yd, sc->up_note()->pos().y() + sh + spatium_value);
                     }
                     fix_artic_fn(scr, ecr, owner->spatium(), po, sc, up_value, true);
                     stem_pos = true;
@@ -695,7 +698,7 @@ static void compute_slur_pos_common(const EngravingItem *owner, ChordRest *scr, 
                     double beam_width_sp = beam2 ? ctx.conf().style_s(Sid::BEAM_WIDTH).val() : 0;
                     Note *note = up ? ec->up_note() : ec->down_note();
                     double stem_height = stem2 ? ec->stem_length() + (beam_width_sp / 2) : def_stem_end_fn(trem2);
-                    double offset3 = std::max(beam_clearance * ec->intrinsic_mag(), min_offset) * spatium_value;
+                    double offset3 = loia::max(beam_clearance * ec->intrinsic_mag(), min_offset) * spatium_value;
                     double sh = stem_height + offset3;
 
                     if (up) {
@@ -733,9 +736,9 @@ static void compute_slur_pos_common(const EngravingItem *owner, ChordRest *scr, 
                         yd *= .5;
                         double mh = stem2 ? stem2->height() : 0.0;
                         if (up && yd > 0.0) {
-                            po.ry() = std::max(po.y() - yd, ec->down_note()->pos().y() - mh - spatium_value);
+                            po.ry() = loia::max(po.y() - yd, ec->down_note()->pos().y() - mh - spatium_value);
                         } else if (!up && yd < 0.0) {
-                            po.ry() = std::min(po.y() - yd, ec->up_note()->pos().y() + mh + spatium_value);
+                            po.ry() = loia::min(po.y() - yd, ec->up_note()->pos().y() + mh + spatium_value);
                         }
                         fix_artic_fn(scr, ecr, owner->spatium(), po, ec, up_value, true);
                     } else {
@@ -796,9 +799,9 @@ void SlurTieLayout::fix_articulations(const ChordRest *start_cr, const ChordRest
         }
         // Adjust y-position
         if (a->up()) {
-            pt.ry() = std::min(pt.y(), a->y() + a->height() / 2 * up + slur_tip_to_artic_vert_dist);
+            pt.ry() = loia::min(pt.y(), a->y() + a->height() / 2 * up + slur_tip_to_artic_vert_dist);
         } else {
-            pt.ry() = std::max(pt.y(), a->y() + a->height() / 2 * up + slur_tip_to_artic_vert_dist);
+            pt.ry() = loia::max(pt.y(), a->y() + a->height() / 2 * up + slur_tip_to_artic_vert_dist);
         }
     }
 }
@@ -817,7 +820,7 @@ void SlurTieLayout::adjust_end_points(const EngravingItem *owner, bool up, SlurT
     const Staff *staff = owner->staff();
     int lines = staff ? staff->lines(owner->tick()) : 0;
     auto adjust_point = [staff_line_margin](bool is_up, double ysp) {
-        double y1offset = ysp - floor(ysp);
+        double y1offset = ysp - loia::floor(ysp);
         double adjust = 0;
         if (is_up) {
             if (y1offset < staff_line_margin) {
@@ -850,7 +853,7 @@ void SlurTieLayout::adjust_end_points(const EngravingItem *owner, bool up, SlurT
 void SlurTieLayout::avoid_collisions(Slur *slur, SlurTieSegmentData &slur_seg, PointF &pp1, PointF &p2, PointF &p3, PointF &p4,
                                      Transform &to_system_coordinates, double &slur_angle, const LayoutContext *ctx) {
     double spatium = slur->spatium();
-    double slur_length = std::abs(p2.x() / spatium);
+    double slur_length = loia::abs(p2.x() / spatium);
     bool slur_up = slur->up();
     int up_sign = slur_up ? -1 : 1;
 
@@ -947,9 +950,9 @@ void SlurTieLayout::avoid_collisions(Slur *slur, SlurTieSegmentData &slur_seg, P
             if (collision.left) {
                 double shape_left_step = (1 - left_balance) * step / shape_prefer_center_factor;
                 // Move left Bezier point up(/down) and outwards
-                p3 += PointF(-abs(shape_left_step), shape_left_step);
+                p3 += PointF(-loia::abs(shape_left_step), shape_left_step);
                 // and a bit also the right point to compensate asymmetry
-                p4 += PointF(std::abs(shape_left_step), shape_left_step) / 2.0;
+                p4 += PointF(loia::abs(shape_left_step), shape_left_step) / 2.0;
             }
             if (collision.mid) { // Move both Bezier points up(/down)
                 double shape_left_step = (1 - left_balance) * step;
@@ -960,30 +963,30 @@ void SlurTieLayout::avoid_collisions(Slur *slur, SlurTieSegmentData &slur_seg, P
             if (collision.right) {
                 double shape_right_step = (1 - right_balance) * step / shape_prefer_center_factor;
                 // Move right Bezier point up(/down) and outwards
-                p4 += PointF(std::abs(shape_right_step), shape_right_step);
+                p4 += PointF(loia::abs(shape_right_step), shape_right_step);
                 // and a bit also the left point to compensate asymmetry
-                p3 += PointF(-abs(shape_right_step), shape_right_step) / 2.0;
+                p3 += PointF(-loia::abs(shape_right_step), shape_right_step) / 2.0;
             }
         } else if (!slur_seg.is_end_points_edited()) {
             // In the odd iterations, adjust the end points
             // Slurs steeper than 45° are gently compensated
-            static constexpr double steep_limit = M_PI / 4;
+            static constexpr double steep_limit = loia::kPi / 4;
             // If the collision is in mid region, move more the endpoint which reduces the slur slant
-            static constexpr double slant_reduction_angle = 5 * M_PI / 180;
+            static constexpr double slant_reduction_angle = 5 * loia::kPi / 180;
             static constexpr double slant_reduction_length = 8;
             PointF p2_sys_coords = to_system_coordinates.map(p2);
             double cur_slant = (p2_sys_coords.y() - pp1.y()) / (p2_sys_coords.x() - pp1.x());
             if (collision.left || collision.mid || slur_angle < -steep_limit) {
                 double end_point_left_step = left_balance * step;
-                if (!collision.left && collision.mid && std::abs(cur_slant) > slant_reduction_angle &&
+                if (!collision.left && collision.mid && loia::abs(cur_slant) > slant_reduction_angle &&
                     slur_length > slant_reduction_length) {
-                    double slant_reduction_ratio = std::abs(cur_slant) / slant_reduction_angle;
+                    double slant_reduction_ratio = loia::abs(cur_slant) / slant_reduction_angle;
                     bool left_is_outer = (slur_up && cur_slant > 0) || (!slur_up && cur_slant < 0);
                     end_point_left_step *= left_is_outer ? (1 / slant_reduction_ratio) : slant_reduction_ratio;
                 }
                 // Lift the left end point, i.e. tilt the slur around p2
-                double step_x = sin(slur_angle) * end_point_left_step;
-                double step_y = cos(slur_angle) * end_point_left_step;
+                double step_x = loia::sin(slur_angle) * end_point_left_step;
+                double step_y = loia::cos(slur_angle) * end_point_left_step;
                 PointF pp1delta = PointF(step_x, step_y);
                 pp1 += PointF(0.0, end_point_left_step);
                 p3 += pp1delta * (p2.x() - p3.x()) / p2.x();
@@ -996,15 +999,15 @@ void SlurTieLayout::avoid_collisions(Slur *slur, SlurTieSegmentData &slur_seg, P
             }
             if (collision.right || collision.mid || slur_angle > steep_limit) {
                 double end_point_right_step = right_balance * step;
-                if (!collision.right && collision.mid && std::abs(cur_slant) > slant_reduction_angle &&
+                if (!collision.right && collision.mid && loia::abs(cur_slant) > slant_reduction_angle &&
                     slur_length > slant_reduction_length) {
-                    double slant_reduction_ratio = std::abs(cur_slant) / slant_reduction_angle;
+                    double slant_reduction_ratio = loia::abs(cur_slant) / slant_reduction_angle;
                     bool right_is_outer = (slur_up && cur_slant < 0) || (!slur_up && cur_slant > 0);
                     end_point_right_step *= right_is_outer ? (1 / slant_reduction_ratio) : slant_reduction_ratio;
                 }
                 // Lift the right end point, i.e. tilt the slur around p1
-                double step_x = sin(slur_angle) * end_point_right_step;
-                double step_y = cos(slur_angle) * end_point_right_step;
+                double step_x = loia::sin(slur_angle) * end_point_right_step;
+                double step_y = loia::cos(slur_angle) * end_point_right_step;
                 PointF p2delta = PointF(step_x, step_y);
                 p2 += p2delta;
                 p3 += p2delta * p3.x() / p2.x();
@@ -1013,17 +1016,17 @@ void SlurTieLayout::avoid_collisions(Slur *slur, SlurTieSegmentData &slur_seg, P
         }
         // Enforce non-ugliness rules
         // 1) Slur cannot be taller than it is wide
-        const double max_relative_height = std::abs(p2.x());
-        p3 = slur->up() ? PointF(p3.x(), std::max(p3.y(), -max_relative_height)) : PointF(p3.x(), std::min(p3.y(), max_relative_height));
-        p4 = slur->up() ? PointF(p4.x(), std::max(p4.y(), -max_relative_height)) : PointF(p4.x(), std::min(p4.y(), max_relative_height));
+        const double max_relative_height = loia::abs(p2.x());
+        p3 = slur->up() ? PointF(p3.x(), loia::max(p3.y(), -max_relative_height)) : PointF(p3.x(), loia::min(p3.y(), max_relative_height));
+        p4 = slur->up() ? PointF(p4.x(), loia::max(p4.y(), -max_relative_height)) : PointF(p4.x(), loia::min(p4.y(), max_relative_height));
         // 2) Tangent rule: p3 and p4 cannot be further left than p1 nor further right than p2
         PointF p3_sys_coord = to_system_coordinates.map(p3);
         PointF p4_sys_coord = to_system_coordinates.map(p4);
         PointF p2_sys_coord = to_system_coordinates.map(p2);
-        p3_sys_coord = PointF(std::max(pp1.x(), p3_sys_coord.x()), p3_sys_coord.y());
-        p3_sys_coord = PointF(std::min(p2_sys_coord.x(), p3_sys_coord.x()), p3_sys_coord.y());
-        p4_sys_coord = PointF(std::max(pp1.x(), p4_sys_coord.x()), p4_sys_coord.y());
-        p4_sys_coord = PointF(std::min(p2_sys_coord.x(), p4_sys_coord.x()), p4_sys_coord.y());
+        p3_sys_coord = PointF(loia::max(pp1.x(), p3_sys_coord.x()), p3_sys_coord.y());
+        p3_sys_coord = PointF(loia::min(p2_sys_coord.x(), p3_sys_coord.x()), p3_sys_coord.y());
+        p4_sys_coord = PointF(loia::max(pp1.x(), p4_sys_coord.x()), p4_sys_coord.y());
+        p4_sys_coord = PointF(loia::min(p2_sys_coord.x(), p4_sys_coord.x()), p4_sys_coord.y());
         p3 = to_system_coordinates.inverted().map(p3_sys_coord);
         p4 = to_system_coordinates.inverted().map(p4_sys_coord);
 
@@ -1244,8 +1247,8 @@ double SlurTieLayout::compute_arc_clearance(double spatium, double slur_length, 
     static constexpr double max_clearance = 0.5;
     static constexpr double min_clearance = 0.1;
 
-    double clearance = clearance_to_length_ratio * slur_length * std::pow(cos(slur_angle), 2);
-    clearance = std::clamp(clearance, min_clearance, max_clearance);
+    double clearance = clearance_to_length_ratio * slur_length * loia::pow(loia::cos(slur_angle), 2);
+    clearance = loia::clamp(clearance, min_clearance, max_clearance);
 
     return clearance * spatium;
 }
@@ -1303,7 +1306,7 @@ double SlurTieLayout::compute_adjustment_step(int up_sign, double spatium, doubl
     static constexpr double long_slur_limit = 16.0; // in spaces
     if (slur_length > long_slur_limit) {
         step *= slur_length / long_slur_limit;
-        step = std::min(step, 1.5 * spatium);
+        step = loia::min(step, 1.5 * spatium);
     }
 
     return step;
@@ -1403,10 +1406,10 @@ void SlurTieLayout::avoid_pre_bends_on_tab(const Chord *sc, const Chord *ec, Slu
     }
 
     if (bend_on_start) {
-        sp->p1.rx() = std::max(sp->p1.x(), bend_on_start->front_bend_segment()->effective_pos().x() + 0.33 * sc->spatium());
+        sp->p1.rx() = loia::max(sp->p1.x(), bend_on_start->front_bend_segment()->effective_pos().x() + 0.33 * sc->spatium());
     }
     if (bend_on_end) {
-        sp->p2.rx() = std::min(sp->p2.x(), bend_on_end->front_bend_segment()->effective_pos().x() - 0.33 * ec->spatium());
+        sp->p2.rx() = loia::min(sp->p2.x(), bend_on_end->front_bend_segment()->effective_pos().x() - 0.33 * ec->spatium());
     }
 }
 
@@ -1512,7 +1515,7 @@ void SlurTieLayout::correct_for_jianpu(Tie *item, SlurTiePos &s_pos) {
         return;
     }
 
-    const double min_y = std::min(chord1->ldata()->bbox().top(), chord2->ldata()->bbox().top());
+    const double min_y = loia::min(chord1->ldata()->bbox().top(), chord2->ldata()->bbox().top());
     s_pos.p1 += PointF(0, min_y);
     s_pos.p2 += PointF(0, min_y);
 }
@@ -1735,7 +1738,7 @@ void SlurTieLayout::adjust_overlapping_slurs(const loia::Vec<System::SpannerSegm
     const double slur_collision_vert_offset = 0.65 * spatium;
     const double slur_collision_horiz_offset = 0.2 * spatium;
     const double fuzzy_horiz_compare = 0.25 * spatium;
-    auto compare = [fuzzy_horiz_compare](double x1, double x2) { return std::abs(x1 - x2) < fuzzy_horiz_compare; };
+    auto compare = [fuzzy_horiz_compare](double x1, double x2) { return loia::abs(x1 - x2) < fuzzy_horiz_compare; };
     for (const SlurSegRef &r1 : segments) {
         Slur *slur1 = r1.slur;
         SlurTieSegmentData *seg1 = r1.seg;
@@ -1955,7 +1958,7 @@ void SlurTieLayout::set_partial_tie_end_pos(PartialTie *item, SlurTiePos &s_pos)
 }
 
 void SlurTieLayout::layout_laissez_vib_chord(Chord *chord, LayoutContext &ctx) {
-    double chord_lv_end_point = -DBL_MAX;
+    double chord_lv_end_point = loia::lowest_value<double>();
 
     struct LvEntry {
         LaissezVib *lv = nullptr;
@@ -1975,7 +1978,7 @@ void SlurTieLayout::layout_laissez_vib_chord(Chord *chord, LayoutContext &ctx) {
 
         calculate_laissez_vib_x(lv, *lv_seg, s_pos, smufl_layout);
 
-        chord_lv_end_point = std::max(chord_lv_end_point, s_pos.p2.x());
+        chord_lv_end_point = loia::max(chord_lv_end_point, s_pos.p2.x());
 
         lv_entries.push_back({lv, s_pos});
     }
@@ -2065,7 +2068,7 @@ void SlurTieLayout::force_horizontal(Tie *tie, SlurTiePos &s_pos) {
     if (start_note && end_note && start_note->line() == end_note->line() && start_note->v_staff_idx() == end_note->v_staff_idx()) {
         double y1 = s_pos.p1.y();
         double y2 = s_pos.p2.y();
-        double outer_y = tie->up() ? std::min(y1, y2) : std::max(y1, y2);
+        double outer_y = tie->up() ? loia::min(y1, y2) : loia::max(y1, y2);
         s_pos.p1.set_y(outer_y);
         s_pos.p2.set_y(outer_y);
     }
@@ -2104,10 +2107,10 @@ void SlurTieLayout::adjust_x(Tie *tie, SlurTieSegmentData &tie_segment, SlurTieP
     bool clear_all_dots = start && dots_placement == TieDotsPlacement::AFTER_DOTS && !is_outer_tie_of_chord && chord->dots() > 0 &&
                           !ChordLayout::chord_has_dots_all_invisible(chord);
     if (clear_all_dots) {
-        double dots_outer_edge = -DBL_MAX;
+        double dots_outer_edge = loia::lowest_value<double>();
         for (const Note *n : chord->notes()) {
             for (const NoteDotData &dot : n->dots()) {
-                dots_outer_edge = std::max(dots_outer_edge, dot.effective_pos().x() + dot.bbox.width() + n->x());
+                dots_outer_edge = loia::max(dots_outer_edge, dot.effective_pos().x() + dot.bbox.width() + n->x());
             }
         }
         dots_outer_edge += system_pos.x();
@@ -2170,7 +2173,7 @@ void SlurTieLayout::adjust_x(Tie *tie, SlurTieSegmentData &tie_segment, SlurTieP
 
     point_to_clear += padding;
 
-    resulting_x = start ? std::max(resulting_x, point_to_clear) : std::min(resulting_x, point_to_clear);
+    resulting_x = start ? loia::max(resulting_x, point_to_clear) : loia::min(resulting_x, point_to_clear);
 
     adjust_xfor_ledger_lines(tie, start, chord, note, system_pos, padding, resulting_x);
 
@@ -2222,7 +2225,7 @@ void SlurTieLayout::adjust_xfor_ledger_lines(const Tie *tie, bool start, Chord *
     note_shape.translate(note->pos() + chord_system_pos);
     double x_note_edge = (start ? note_shape.right() : note_shape.left()) + padding;
 
-    resulting_x = start ? std::max(resulting_x, x_note_edge) : std::min(resulting_x, x_note_edge);
+    resulting_x = start ? loia::max(resulting_x, x_note_edge) : loia::min(resulting_x, x_note_edge);
 }
 
 void SlurTieLayout::adjust_yfor_ledger_lines(Tie *tie, SlurTieSegmentData &tie_segment, SlurTiePos &s_pos) {
@@ -2277,12 +2280,12 @@ void SlurTieLayout::adjust_y(Tie *tie, SlurTieSegmentData &tie_segment) {
     // 1. Check for bad end point protrusion
 
     const double end_point_y = tie_segment.ups(Grip::START).p.y();
-    const int closest_line_to_endpoints = up ? floor(end_point_y / staff_line_dist) : ceil(end_point_y / staff_line_dist);
+    const int closest_line_to_endpoints = up ? loia::floor(end_point_y / staff_line_dist) : loia::ceil(end_point_y / staff_line_dist);
     const bool is_end_inside_staff = closest_line_to_endpoints >= 0 && closest_line_to_endpoints < staff->lines(tick);
     const bool is_end_inside_ledger_lines = !is_end_inside_staff && !tie->is_outer_tie_of_chord(Grip::START);
 
     const double half_line_thickness_correction = 0.5 * staff_line_thickness * up_sign;
-    const double protrusion = std::abs(end_point_y - (closest_line_to_endpoints * spatium - half_line_thickness_correction));
+    const double protrusion = loia::abs(end_point_y - (closest_line_to_endpoints * spatium - half_line_thickness_correction));
     const double bad_intersection_limit = 0.15 * spatium; // TODO: style
 
     bool bad_intersection = protrusion < bad_intersection_limit && (is_end_inside_staff || is_end_inside_ledger_lines);
@@ -2305,7 +2308,7 @@ void SlurTieLayout::adjust_y(Tie *tie, SlurTieSegmentData &tie_segment) {
     double y_inner_apogee = y_outer_apogee - mid_thickness * up_sign;
     double y_mid_apogee = 0.5 * (y_outer_apogee + y_inner_apogee);
 
-    int closest_line_to_arc = round(y_mid_apogee / staff_line_dist);
+    int closest_line_to_arc = loia::round(y_mid_apogee / staff_line_dist);
     bool is_arc_inside_staff = closest_line_to_arc >= 0 && closest_line_to_arc < staff->lines(tick);
     if (!is_arc_inside_staff) {
         return;
@@ -2346,7 +2349,7 @@ void SlurTieLayout::adjust_y(Tie *tie, SlurTieSegmentData &tie_segment) {
     double arc_correction = correct_outwards ? (bad_arc_intersection_limit - inward_margin) : (bad_arc_intersection_limit - outward_margin);
     double max_arc_correction = 0.75 * tie_height;
     double rest = arc_correction > max_arc_correction ? arc_correction - max_arc_correction : 0.0;
-    arc_correction = std::min(arc_correction, max_arc_correction);
+    arc_correction = loia::min(arc_correction, max_arc_correction);
     if (correct_outwards) {
         if (rest > 0) {
             rest *= up_sign;
@@ -2427,7 +2430,7 @@ void SlurTieLayout::resolve_vertical_tie_collisions(const loia::Vec<TieSegRef> &
         Fraction tick = this_tie_owner->tick();
         double y_mid_point = 0.5 * (this_tie_outer_y + next_tie_inner_y);
         double half_line_dist = 0.5 * staff->line_distance(tick) * spatium;
-        int mid_line = round(y_mid_point / half_line_dist);
+        int mid_line = loia::round(y_mid_point / half_line_dist);
         bool inside_staff = mid_line >= -1 && mid_line <= 2 * (staff->lines(tick) - 1) + 1;
         if (inside_staff) {
             y_mid_point = mid_line * half_line_dist;
@@ -2545,7 +2548,7 @@ void SlurTieLayout::compute_bezier(Tie *tie, SlurTieSegmentData &tie_seg, PointF
     }
 
     const double tie_angle =
-        atan(tie_end_normalized.y() / tie_end_normalized.x()); // angle required from tie start to tie end--zero if horizontal
+        loia::atan(tie_end_normalized.y() / tie_end_normalized.x()); // angle required from tie start to tie end--zero if horizontal
     Transform t;
     t.rotate_radians(-tie_angle); // rotate so that we are working with horizontal ties regardless of endpoint height difference
     tie_end_normalized = t.map(tie_end_normalized); // apply that rotation
@@ -2556,8 +2559,8 @@ void SlurTieLayout::compute_bezier(Tie *tie, SlurTieSegmentData &tie_seg, PointF
 
     const double min_shoulder_height = tie->min_shoulder_height();
     const double max_shoulder_height = tie->max_shoulder_height();
-    double shoulder_h = min_shoulder_height + spatium_value * 0.3 * sqrt(std::abs(tie_length_in_sp - 1));
-    shoulder_h = std::clamp(shoulder_h, min_shoulder_height, max_shoulder_height);
+    double shoulder_h = min_shoulder_height + spatium_value * 0.3 * loia::sqrt(loia::abs(tie_length_in_sp - 1));
+    shoulder_h = loia::clamp(shoulder_h, min_shoulder_height, max_shoulder_height);
 
     shoulder_h -= shoulder_offset.y();
 
@@ -2644,7 +2647,7 @@ static void compute_slur_bezier_impl(
     PointF oldp1 = pp1;
     PointF oldp2 = pp2;
 
-    double slur_angle = atan((pp2.y() - pp1.y()) / (pp2.x() - pp1.x()));
+    double slur_angle = loia::atan((pp2.y() - pp1.y()) / (pp2.x() - pp1.x()));
     Transform rotate;
     rotate.rotate_radians(-slur_angle);
     Transform to_slur_coordinates;
@@ -2806,7 +2809,7 @@ void SlurTieLayout::layout_tapping_half_slur(Tapping *tapping, TappingHalfSlurDa
     Tie *tie_for = chord->up_note()->tie_for();
     if (!adjusted_vertically && tie_for && (tie_for->is_partial_tie() || !tie_for->is_inside()) && tie_for->up() == half_slur.up &&
         !tie_segment_should_be_skipped(tie_for)) {
-        if (!tie_for->segments_empty() && std::abs(tie_for->front_slur_segment()->ups(Grip::START).pos().y() - p2.y()) < tie_clearance) {
+        if (!tie_for->segments_empty() && loia::abs(tie_for->front_slur_segment()->ups(Grip::START).pos().y() - p2.y()) < tie_clearance) {
             p2.rx() -= horizontal_tie_clearance;
         }
     }
@@ -2843,7 +2846,7 @@ double SlurTieLayout::compute_shoulder_height(const EngravingItem *owner, bool i
         return up ? shoulder_h : -shoulder_h;
     }
 
-    double shoulder_h = sqrt(slur_length_in_sp / 4) * spatium;
+    double shoulder_h = loia::sqrt(slur_length_in_sp / 4) * spatium;
 
     static constexpr double shoulder_reduction = 0.75;
     if (is_over_beams(start_cr, end_cr, up)) {
@@ -3008,7 +3011,7 @@ void SlurTieLayout::calculate_direction(Tie *item) {
                         continue;
                     }
                     int note_diff = compare_notes_pos(notes[i], notes[j]);
-                    if (!multiple_pivots && std::abs(note_diff) <= 1) {
+                    if (!multiple_pivots && loia::abs(note_diff) <= 1) {
                         if (pivot_point) {
                             multiple_pivots = true;
                             pivot_point = nullptr;
@@ -3143,7 +3146,7 @@ void SlurTieLayout::compute_mid_thickness(const EngravingItem *owner, bool is_sl
         final_thickness = A * (B * slur_tie_length_in_sp + C);
     }
 
-    final_thickness = std::min(final_thickness, normal_thickness * scaling_factor);
+    final_thickness = loia::min(final_thickness, normal_thickness * scaling_factor);
 
     slur_tie_seg.mid_thickness = final_thickness;
 }
@@ -3154,18 +3157,18 @@ void SlurTieLayout::fill_shape(const EngravingItem *owner, ElementType seg_type,
     PointF start_point = slur_tie_seg.ups(Grip::START).pos();
 
     double mid_thickness = 2 * slur_tie_seg.mid_thickness;
-    int nb_shapes = round(5.0 * slur_tie_length_in_sp);
-    nb_shapes = std::max(nb_shapes, 20);
-    nb_shapes = std::min(nb_shapes, 50);
+    int nb_shapes = loia::round(5.0 * slur_tie_length_in_sp);
+    nb_shapes = loia::max(nb_shapes, 20);
+    nb_shapes = loia::min(nb_shapes, 50);
     const CubicBezier b(start_point, slur_tie_seg.ups(Grip::BEZIER1).pos(), slur_tie_seg.ups(Grip::BEZIER2).pos(),
                         slur_tie_seg.ups(Grip::END).pos());
     for (int i = 1; i <= nb_shapes; i++) {
-        double percent = pow(sin(0.5 * M_PI * (double(i) / double(nb_shapes))), 2);
+        double percent = loia::pow(loia::sin(0.5 * loia::kPi * (double(i) / double(nb_shapes))), 2);
         const PointF point = b.point_at_percent(percent);
         RectF re = RectF(start_point, point).normalized();
         double approx_thickness_at_percent = mid_thickness;
         if (style_type == SlurStyleType::SOLID) {
-            approx_thickness_at_percent *= (1 - 2 * std::abs(0.5 - percent));
+            approx_thickness_at_percent *= (1 - 2 * loia::abs(0.5 - percent));
         }
         if (re.height() < approx_thickness_at_percent) {
             double adjust = (approx_thickness_at_percent - re.height()) * .5;

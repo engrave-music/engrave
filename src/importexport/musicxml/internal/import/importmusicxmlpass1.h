@@ -90,7 +90,7 @@ struct MusicXmlPartGroup {
     engraving::BracketType type = engraving::BracketType::NO_BRACKET;
     bool barline_span = false;
     muse::draw::Color color;
-    size_t column = 0;
+    loia::usize column = 0;
 };
 
 using MusicXmlPartGroupList = loia::Vec<MusicXmlPartGroup>;
@@ -215,7 +215,7 @@ struct MusicXmlParserPass1 {
         return it != parts_.end() ? it->second : empty;
     }
 
-    size_t nparts() const { return parts_.size(); }
+    loia::usize nparts() const { return parts_.size(); }
 
     MusicXmlInstruments get_instruments(const loia::String &id) const { return muse::value(instruments_, id); }
 
@@ -223,7 +223,7 @@ struct MusicXmlParserPass1 {
                              const engraving::DirectionV sd);
     MusicXmlInstrList get_instr_list(const loia::String &id) const;
     MusicXmlIntervalList get_intervals(const loia::String &id) const;
-    engraving::Fraction get_measure_start(const size_t i) const;
+    engraving::Fraction get_measure_start(const loia::usize i) const;
     int octave_shift(const loia::String &id, const engraving::staff_idx_t staff, const engraving::Fraction &f) const;
 
     const CreditWordsList &credits() const { return credits_; }

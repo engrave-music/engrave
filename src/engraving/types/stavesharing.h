@@ -2,8 +2,8 @@
 #pragma once
 
 #include <loia/btree.h>
+#include <loia/flat_set.h>
 
-#include "global/flatmap.h"
 #include "types.h"
 
 namespace mu::engraving {
@@ -14,8 +14,8 @@ struct RenderedStaveSharingState {
     SharedTrackMap shared_track_map;
     bool is_user_map_valid = false;
     bool capacity_exhausted = false;
-    bool operator==(const RenderedStaveSharingState &) const = default;
+    bool operator==(const RenderedStaveSharingState &) const noexcept = default;
 };
 
-using RenderedStaveSharingStates = muse::FlatMap<Fraction, RenderedStaveSharingState>;
+using RenderedStaveSharingStates = loia::FlatMap<Fraction, RenderedStaveSharingState>;
 } // namespace mu::engraving

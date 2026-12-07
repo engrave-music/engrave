@@ -23,11 +23,11 @@
 
 #include <loia/algo.h>
 #include <loia/arc.h>
+#include <loia/flat_set.h>
 #include <loia/string.h>
 #include <loia/vec.h>
 
 #include "automationpoint.h"
-#include "global/flatmap.h"
 #include "mpetypes.h"
 #include "types/flags.h"
 
@@ -76,8 +76,8 @@ using SyllableEventList = loia::Vec<SyllableEvent>;
 
 using DynamicAutomationMap = AutomationCurve<timestamp_t>;
 
-struct DynamicAutomationLayers : muse::FlatMap<layer_idx_t, loia::Arc<const DynamicAutomationMap>> {
-    using Base = muse::FlatMap<layer_idx_t, loia::Arc<const DynamicAutomationMap>>;
+struct DynamicAutomationLayers : loia::FlatMap<layer_idx_t, loia::Arc<const DynamicAutomationMap>> {
+    using Base = loia::FlatMap<layer_idx_t, loia::Arc<const DynamicAutomationMap>>;
     using Base::Base;
 
     friend bool operator==(const DynamicAutomationLayers &lhs, const DynamicAutomationLayers &rhs) noexcept {

@@ -22,11 +22,11 @@
 
 #include "part.h"
 
-#include <algorithm>
-
+#include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/flat_set.h>
 #include <loia/hash_map.h>
+#include <loia/utility.h>
 
 #include "chordrest.h"
 #include "containers.h"
@@ -188,7 +188,10 @@ size_t Part::visible_staves_count() const {
     return result;
 }
 
-size_t Part::layout_visible_staves_count() const { return std::ranges::count_if(staves(), &Staff::layout_show); }
+size_t Part::layout_visible_staves_count() const {
+    const auto s = staves();
+    return static_cast<size_t>(loia::count_if(s.begin(), s.end(), [](const Staff *staff) noexcept { return staff->layout_show(); }));
+}
 
 DomHandleRange<Staff> Part::staves() const noexcept { return DomHandleRange<Staff>(score(), staves_.as_span()); }
 
@@ -286,8 +289,11 @@ bool Part::show() const {
 bool Part::layout_show() const {
     const auto *store = score()->layout_data_store();
     const auto *sharing = is_shared_part() ? to_shared_part(this) : shared_part();
-    if (store && sharing && std::ranges::contains(store->score_output().suspended_shared_parts, sharing)) {
-        return !is_shared_part() && show_;
+    if (store && sharing) {
+        const auto &suspended = store->score_output().suspended_shared_parts;
+        if (loia::find(suspended.begin(), suspended.end(), sharing) != suspended.end()) {
+            return !is_shared_part() && show_;
+        }
     }
     return show();
 }

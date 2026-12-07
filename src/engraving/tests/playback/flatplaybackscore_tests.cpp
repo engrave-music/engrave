@@ -4,7 +4,6 @@
 #include <stdexcept>
 #include <tuple>
 #include <type_traits>
-#include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -13,6 +12,7 @@
 #include <loia/limits.h>
 #include <loia/span.h>
 #include <loia/string.h>
+#include <loia/utility.h>
 
 #include "audio/engine/internal/synthesizers/fluidsynth/fluidsequencer.h"
 #include "engraving/dom/chord.h"
@@ -48,17 +48,20 @@ void emit_fixture_note(TrackEvents &track, const timestamp_t at, const pitch_lev
     ArticulationPatternSegment tenuto;
     tenuto.arrangement_pattern = ArrangementPattern(hundred_percent, 0);
 
+    auto make_single_pattern = [](ArticulationPatternSegment seg) {
+        ArticulationPattern pattern;
+        pattern.emplace(0, loia::move(seg));
+        return loia::make_arc<const ArticulationPattern>(loia::move(pattern));
+    };
+
     ArticulationMap articulations;
     // Insert out of order so the test exercises the ascending articulation order stored on the note.
-    articulations.emplace(ArticulationType::TENUTO,
-                          ArticulationAppliedData({ArticulationType::TENUTO,
-                                                   loia::make_arc<const ArticulationPattern>(ArticulationPattern{{0, tenuto}}), at, 400000},
-                                                  0, hundred_percent));
     articulations.emplace(
-        ArticulationType::STACCATO,
-        ArticulationAppliedData(
-            {ArticulationType::STACCATO, loia::make_arc<const ArticulationPattern>(ArticulationPattern{{0, staccato}}), at + 1, 300000}, 0,
-            hundred_percent));
+        ArticulationType::TENUTO,
+        ArticulationAppliedData({ArticulationType::TENUTO, make_single_pattern(loia::move(tenuto)), at, 400000}, 0, hundred_percent));
+    articulations.emplace(ArticulationType::STACCATO,
+                          ArticulationAppliedData({ArticulationType::STACCATO, make_single_pattern(loia::move(staccato)), at + 1, 300000},
+                                                  0, hundred_percent));
     articulations.pre_calculate_average_data();
     constexpr CurvePoint curve[]{{0, 0}, {5000, -1200}};
     emit_note(track, at,
@@ -100,7 +103,7 @@ DynamicAutomationLayers make_dynamics() {
     curve.emplace(1000000, second);
 
     DynamicAutomationLayers layers;
-    const auto shared_curve = loia::make_arc<const DynamicAutomationMap>(std::move(curve));
+    const auto shared_curve = loia::make_arc<const DynamicAutomationMap>(loia::move(curve));
     layers.emplace(4, shared_curve);
     layers.emplace(1, shared_curve);
     return layers;
@@ -148,8 +151,8 @@ const TrackEvents *first_part_track(const PlaybackScore &playback, const MasterS
     return playback.find({part->id(), part->instrument_id()});
 }
 
-const std::vector<std::pair<loia::String, bool>> &builder_fixtures() {
-    static const std::vector<std::pair<loia::String, bool>> fixtures{
+const std::vector<loia::Pair<loia::String, bool>> &builder_fixtures() {
+    static const std::vector<loia::Pair<loia::String, bool>> fixtures{
         {"playback/playbackmodel_data/dynamics/dynamics.mscx", false},
         {"playback/playbackmodel_data/spanners/spanners.mscx", false},
         {"playback/playbackmodel_data/repeat_and_tremolo/repeat_and_tremolo.mscx", false},
@@ -279,10 +282,12 @@ TEST(FlatPlaybackStoreTests, EmissionRejectsMismatchedArticulationKey) {
     extreme_segment.arrangement_pattern.timestamp_offset_value = 500;
     extreme_segment.pitch_pattern.pitch_offset_map.emplace(0, loia::max_value<pitch_level_t>());
     extreme_segment.pitch_pattern.pitch_offset_map.emplace(hundred_percent, loia::min_value<pitch_level_t>());
-    auto extreme_pattern = loia::make_arc<const ArticulationPattern>(ArticulationPattern{{0, extreme_segment}});
+    ArticulationPattern extreme_pat;
+    extreme_pat.emplace(0, extreme_segment);
+    auto extreme_pattern = loia::make_arc<const ArticulationPattern>(loia::move(extreme_pat));
     ArticulationMap scaled_arts;
     ArticulationMeta meta(ArticulationType::CONTINUOUS_GLISSANDO, extreme_pattern, 0, 1000, 4 * pitch_level_step, 0);
-    scaled_arts.emplace(ArticulationType::CONTINUOUS_GLISSANDO, ArticulationAppliedData(std::move(meta), 0, hundred_percent));
+    scaled_arts.emplace(ArticulationType::CONTINUOUS_GLISSANDO, ArticulationAppliedData(loia::move(meta), 0, hundred_percent));
     scaled_arts.pre_calculate_average_data();
 
     const NoteTiming inf_timing = compute_note_timing({-10, infinite_duration, 0, 0, 6000, 5000, 2.0, true, 0.f}, scaled_arts);
@@ -312,7 +317,9 @@ TEST(FlatPlaybackStoreTests, CurvePointsRetainSignedValuesAndAmplitude) {
         for (const auto &[at, value] : cases[i]) {
             segment.expression_pattern.dynamic_offset_map.emplace(at, value);
         }
-        auto pattern = loia::make_arc<const ArticulationPattern>(ArticulationPattern{{0, segment}});
+        ArticulationPattern pat;
+        pat.emplace(0, segment);
+        auto pattern = loia::make_arc<const ArticulationPattern>(loia::move(pat));
         ArticulationMap articulations;
         articulations.emplace(ArticulationType::STANDARD,
                               ArticulationAppliedData({ArticulationType::STANDARD, pattern, 0, 1000}, 0, hundred_percent));
@@ -367,7 +374,7 @@ TEST(FlatPlaybackStoreTests, FreezeLoopsPollWithinTheStride) {
         DynamicAutomationMap curve;
         for (std::uint32_t i = 0; i < stride + 1; ++i) curve.emplace(i, mpe::AutomationPoint{});
         DynamicAutomationLayers layers;
-        layers.emplace(0, loia::make_arc<const DynamicAutomationMap>(std::move(curve)));
+        layers.emplace(0, loia::make_arc<const DynamicAutomationMap>(loia::move(curve)));
         TrackEvents track;
         auto cancel = [] { throw Cancelled{}; };
         FreezeProgress progress{.checkpoint = cancel};
@@ -391,9 +398,9 @@ TEST(FlatPlaybackStoreTests, RecordSpansAreChecked) {
     TrackEvents &track = fixture.flat.track(fixture.id);
     NoteRecord note = track.notes[0];
     note.pitch_curve.count = static_cast<std::uint32_t>(track.curve_points.size()) + 1;
-    EXPECT_THROW(std::ignore = track.pitch_curve(note), StoreLimit);
+    EXPECT_THROW(loia::ignore = track.pitch_curve(note), StoreLimit);
     note.pitch_curve = {loia::max_value<std::uint32_t>(), 1};
-    EXPECT_THROW(std::ignore = track.pitch_curve(note), StoreLimit);
+    EXPECT_THROW(loia::ignore = track.pitch_curve(note), StoreLimit);
 }
 
 // The sequencer lowers records in (group, seq) order regardless of emission order.
@@ -406,8 +413,8 @@ TEST(FlatPlaybackStoreTests, SequencerLowersRecordsInGroupOrder) {
         TimelineSequencer sequencer;
         sequencer.init(events.setup, loia::nullopt, false, muse::audio::synth::k_fluid_channel_count);
         sequencer.load(events);
-        std::vector<std::pair<timestamp_t, std::uint32_t>> timeline;
-        for (const auto &entry : sequencer.main_stream_events_.events) timeline.emplace_back(entry.timestamp, entry.event.note());
+        std::vector<loia::Pair<timestamp_t, std::uint32_t>> timeline;
+        for (const auto &entry : sequencer.main_stream_events_.events) timeline.push_back({entry.timestamp, entry.event.note()});
         return timeline;
     };
     for (const std::uint32_t count : {1u, 6000u}) {
@@ -425,10 +432,10 @@ TEST(FlatPlaybackStoreTests, SequencerLowersRecordsInGroupOrder) {
         ASSERT_EQ(actual.size(), 4u * count);
         for (std::uint32_t i = 0; i < count; ++i) {
             const std::uint32_t first = 60 + (count - 1 - i) % 24;
-            EXPECT_EQ(actual[2 * i], std::make_pair(timestamp_t{100}, first));
-            EXPECT_EQ(actual[2 * i + 1], std::make_pair(timestamp_t{100}, first + 1));
-            EXPECT_EQ(actual[2 * (count + i)], std::make_pair(timestamp_t{1100}, first));
-            EXPECT_EQ(actual[2 * (count + i) + 1], std::make_pair(timestamp_t{1100}, first + 1));
+            EXPECT_EQ(actual[2 * i], (loia::Pair<timestamp_t, std::uint32_t>{timestamp_t{100}, first}));
+            EXPECT_EQ(actual[2 * i + 1], (loia::Pair<timestamp_t, std::uint32_t>{timestamp_t{100}, first + 1}));
+            EXPECT_EQ(actual[2 * (count + i)], (loia::Pair<timestamp_t, std::uint32_t>{timestamp_t{1100}, first}));
+            EXPECT_EQ(actual[2 * (count + i) + 1], (loia::Pair<timestamp_t, std::uint32_t>{timestamp_t{1100}, first + 1}));
         }
     }
 }
@@ -446,7 +453,7 @@ protected:
                                            PitchPattern(ArticulationMap::expected_size, ten_percent, 0),
                                            ExpressionPattern(ArticulationMap::expected_size, ten_percent, 0));
         ArticulationPattern pattern;
-        pattern.emplace(0, std::move(segment));
+        pattern.emplace(0, loia::move(segment));
         profile_ = loia::make_arc<ArticulationsProfile>();
         for (const ArticulationType type :
              {ArticulationType::STANDARD, ArticulationType::STACCATO, ArticulationType::TENUTO, ArticulationType::ACCENT,
@@ -473,7 +480,7 @@ protected:
 };
 
 TEST_F(PlaybackScoreBuilderTests, UnrollsRepeatsAndJumps) {
-    const std::pair<loia::String, size_t> fixtures[]{
+    const loia::Pair<loia::String, size_t> fixtures[]{
         {"repeat_range/repeat_range.mscx", 6 * 4},
         {"repeat_with_2_voltas/repeat_with_2_voltas.mscx", 7 * 4},
         {"da_capo_al_fine/da_capo_al_fine.mscx", 8 * 4},
@@ -754,10 +761,10 @@ TEST_F(PlaybackScoreBuilderTests, BuilderPollsAndClearsTheCheckpoint) {
     struct Cancelled {};
 
     std::uint64_t polls = 0;
-    EXPECT_THROW(std::ignore = builder.build(score.get(),
-                                             [&] {
-                                                 if (++polls == 50) throw Cancelled{};
-                                             }),
+    EXPECT_THROW(loia::ignore = builder.build(score.get(),
+                                              [&] {
+                                                  if (++polls == 50) throw Cancelled{};
+                                              }),
                  Cancelled);
 }
 

@@ -1,10 +1,10 @@
 #pragma once
 
 #include <cassert>
-#include <cmath>
 
 #include <loia/algo.h>
 #include <loia/limits.h>
+#include <loia/math.h>
 
 #include "global/logstream.h"
 
@@ -28,7 +28,7 @@ inline constexpr bool is_zero(T v) noexcept {
     if constexpr (loia::Limits<T>::is_integer) {
         return v == 0;
     } else {
-        return std::abs(v) <= ::muse::compare_real_epsilon;
+        return loia::abs(v) <= ::muse::compare_real_epsilon;
     }
 }
 
@@ -37,7 +37,7 @@ inline constexpr bool is_equal(T v1, T v2) noexcept {
     if constexpr (loia::Limits<T>::is_integer) {
         return v1 == v2;
     } else {
-        return std::abs(v1 - v2) <= loia::max(std::abs(v1), std::abs(v2)) * ::muse::compare_real_epsilon;
+        return loia::abs(v1 - v2) <= loia::max(loia::abs(v1), loia::abs(v2)) * ::muse::compare_real_epsilon;
     }
 }
 
@@ -46,9 +46,9 @@ inline T check_valid(T v, T def = T()) noexcept {
     if constexpr (loia::Limits<T>::is_integer) {
         return v;
     } else {
-        bool valid = !std::isnan(v) && !std::isinf(v);
+        bool valid = !loia::is_nan(v) && !loia::is_inf(v);
         if (!valid) {
-            assert(!std::isnan(v) && !std::isinf(v));
+            assert(!loia::is_nan(v) && !loia::is_inf(v));
             return def;
         }
         return v;

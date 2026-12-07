@@ -40,7 +40,6 @@
 #include "engraving/dom/segment.h"
 #include "engraving/dom/slur.h"
 #include "engraving/dom/spanner.h"
-#include "global/flatmap.h"
 #include "global/io/buffer.h"
 #include "global/serialization/zipwriter.h"
 #include "importexport/guitarpro/internal/importgtp.h"
@@ -75,7 +74,8 @@ std::vector<loia::String> score_files() {
     for (const auto &entry : *entries) {
         if (!engrave::fs::is_regular_file(entry.path)) continue;
         const loia::StrView ext = engrave::fs::extension(entry.path);
-        if (std::ranges::any_of(score_extensions, [&](loia::StrView e) { return e == ext; })) files.push_back(entry.path);
+        const loia::Span<const loia::StrView> exts(score_extensions);
+        if (std::any_of(exts.begin(), exts.end(), [&](loia::StrView e) { return e == ext; })) files.push_back(entry.path);
     }
     std::sort(files.begin(), files.end());
     return files;
@@ -102,7 +102,7 @@ TEST(GuitarProImport, EveryTestDataFileOpensOrReturnsAnError) {
     ASSERT_GE(files.size(), 240u) << "the Guitar Pro test data is missing under " << test_data().c_str();
 
     std::vector<std::string> errors;
-    muse::FlatMap<std::string, std::string> rejected;
+    loia::FlatMap<std::string, std::string> rejected;
     std::size_t opened = 0;
     for (const loia::String &path : files) {
         const loia::StrView fname = engrave::fs::filename(path);
@@ -407,14 +407,15 @@ loia::Vec<loia::String> glissandi(mu::engraving::Score *score) {
                 for (Spanner *sp : note->spanner_for()) {
                     if (!sp->is_glissando() || !sp->end_element() || !sp->end_element()->is_note()) continue;
                     const Note *end = to_note(sp->end_element());
-                    EXPECT_EQ(std::ranges::count(end->spanner_back(), sp), 1);
+                    const auto &backs = end->spanner_back();
+                    EXPECT_EQ(std::count(backs.begin(), backs.end(), sp), 1);
                     rows.push_back(loia::format("{} {} s{} f{} -> {} {} s{} f{}", note->track(), note->tick().ticks(), note->string(),
                                                 note->fret(), end->track(), end->tick().ticks(), end->string(), end->fret()));
                 }
             }
         }
     }
-    std::ranges::sort(rows);
+    std::sort(rows.begin(), rows.end());
     return rows;
 }
 

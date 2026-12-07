@@ -2,15 +2,11 @@
 #pragma once
 
 #include <cassert>
-#include <compare>
-#include <cstddef>
-#include <cstdint>
-#include <iterator>
-#include <ranges>
 
 #include <loia/hash.h>
 #include <loia/span.h>
 #include <loia/traits.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../types/types.h"
@@ -65,21 +61,21 @@ struct Tuplet;
 
 static_assert(tot_element_types <= 255, "ElementType must fit in the 8-bit DomId type tag");
 
-enum class DomPoolKind : uint8_t {
+enum class DomPoolKind : loia::u8 {
     Heap = 0,
     AuthoredPool = 1,
     LayoutPool = 2,
 };
 
 struct DomId {
-    static constexpr uint32_t layout_pool_bit = 0x80000000u;
-    static constexpr uint32_t slot_mask = 0x7FFFFFFFu;
-    static constexpr uint32_t gen_mask = 0x00FFFFFFu;
-    static constexpr uint32_t max_generation = 0x00FFFFFFu;
-    static constexpr uint32_t type_shift = 24u;
+    static constexpr loia::u32 layout_pool_bit = 0x80000000u;
+    static constexpr loia::u32 slot_mask = 0x7FFFFFFFu;
+    static constexpr loia::u32 gen_mask = 0x00FFFFFFu;
+    static constexpr loia::u32 max_generation = 0x00FFFFFFu;
+    static constexpr loia::u32 type_shift = 24u;
 
-    uint32_t slot = 0;
-    uint32_t gen_type = 0;
+    loia::u32 slot = 0;
+    loia::u32 gen_type = 0;
 
     constexpr bool is_null() const noexcept { return (slot & slot_mask) == 0; }
 
@@ -87,26 +83,36 @@ struct DomId {
 
     constexpr bool is_layout_pool() const noexcept { return (slot & layout_pool_bit) != 0; }
 
-    constexpr uint32_t index() const noexcept {
+    constexpr loia::u32 index() const noexcept {
         assert(!is_null());
         return (slot & slot_mask) - 1u;
     }
 
-    constexpr uint32_t generation() const noexcept { return gen_type & gen_mask; }
+    constexpr loia::u32 generation() const noexcept { return gen_type & gen_mask; }
 
     constexpr ElementType type() const noexcept { return static_cast<ElementType>(gen_type >> type_shift); }
 
-    static constexpr DomId make(uint32_t slot1, uint32_t gen, ElementType type, bool layout_pool = false) noexcept {
+    static constexpr DomId make(loia::u32 slot1, loia::u32 gen, ElementType type, bool layout_pool = false) noexcept {
         assert(slot1 != 0 && (slot1 & layout_pool_bit) == 0);
         assert(gen >= 1u && gen <= max_generation);
         return DomId{
             slot1 | (layout_pool ? layout_pool_bit : 0u),
-            (static_cast<uint32_t>(static_cast<unsigned char>(type)) << type_shift) | (gen & gen_mask),
+            (static_cast<loia::u32>(static_cast<unsigned char>(type)) << type_shift) | (gen & gen_mask),
         };
     }
 
     constexpr bool operator==(const DomId &) const noexcept = default;
-    constexpr auto operator<=>(const DomId &) const noexcept = default;
+    constexpr bool operator!=(const DomId &) const noexcept = default;
+
+    constexpr bool operator<(const DomId &other) const noexcept {
+        return slot != other.slot ? slot < other.slot : gen_type < other.gen_type;
+    }
+
+    constexpr bool operator<=(const DomId &other) const noexcept { return !(other < *this); }
+
+    constexpr bool operator>(const DomId &other) const noexcept { return other < *this; }
+
+    constexpr bool operator>=(const DomId &other) const noexcept { return !(*this < other); }
 };
 
 static_assert(sizeof(DomId) == 8 && alignof(DomId) == 4);
@@ -134,14 +140,22 @@ struct DomHandle {
 
     explicit constexpr operator bool() const noexcept { return static_cast<bool>(id); }
 
-    constexpr uint32_t index() const noexcept { return id.index(); }
+    constexpr loia::u32 index() const noexcept { return id.index(); }
 
-    constexpr uint32_t generation() const noexcept { return id.generation(); }
+    constexpr loia::u32 generation() const noexcept { return id.generation(); }
 
     constexpr ElementType type() const noexcept { return id.type(); }
 
     constexpr bool operator==(const DomHandle &) const noexcept = default;
-    constexpr auto operator<=>(const DomHandle &) const noexcept = default;
+    constexpr bool operator!=(const DomHandle &) const noexcept = default;
+
+    constexpr bool operator<(const DomHandle &other) const noexcept { return id < other.id; }
+
+    constexpr bool operator<=(const DomHandle &other) const noexcept { return id <= other.id; }
+
+    constexpr bool operator>(const DomHandle &other) const noexcept { return id > other.id; }
+
+    constexpr bool operator>=(const DomHandle &other) const noexcept { return id >= other.id; }
 };
 
 using ObjectId = DomHandle<EngravingObject>;
@@ -200,13 +214,11 @@ template <typename T>
 struct DomHandleRange {
     using value_type = T *;
     using size_type = loia::usize;
-    using difference_type = std::ptrdiff_t;
+    using difference_type = loia::isize;
 
     struct Iterator {
-        using iterator_concept = std::random_access_iterator_tag;
-        using iterator_category = std::random_access_iterator_tag;
         using value_type = T *;
-        using difference_type = std::ptrdiff_t;
+        using difference_type = loia::isize;
         using pointer = void;
         using reference = T *;
 
@@ -260,7 +272,15 @@ struct DomHandleRange {
 
         friend constexpr bool operator==(const Iterator &a, const Iterator &b) noexcept { return a.ptr_ == b.ptr_; }
 
-        friend constexpr auto operator<=>(const Iterator &a, const Iterator &b) noexcept { return a.ptr_ <=> b.ptr_; }
+        friend constexpr bool operator!=(const Iterator &a, const Iterator &b) noexcept { return a.ptr_ != b.ptr_; }
+
+        friend constexpr bool operator<(const Iterator &a, const Iterator &b) noexcept { return a.ptr_ < b.ptr_; }
+
+        friend constexpr bool operator<=(const Iterator &a, const Iterator &b) noexcept { return a.ptr_ <= b.ptr_; }
+
+        friend constexpr bool operator>(const Iterator &a, const Iterator &b) noexcept { return a.ptr_ > b.ptr_; }
+
+        friend constexpr bool operator>=(const Iterator &a, const Iterator &b) noexcept { return a.ptr_ >= b.ptr_; }
 
     private:
         const Score *score_ = nullptr;
@@ -305,8 +325,6 @@ private:
     loia::Span<const DomHandle<T>> handles_{};
 };
 
-static_assert(std::random_access_iterator<DomHandleRange<EngravingObject>::Iterator>);
-
 } // namespace mu::engraving
 
 namespace loia {
@@ -327,11 +345,3 @@ struct Hash<mu::engraving::DomHandle<T>> {
     [[nodiscard]] u64 operator()(const mu::engraving::DomHandle<T> &h) const noexcept { return Hash<mu::engraving::DomId>{}(h.id); }
 };
 } // namespace loia
-
-namespace std::ranges {
-template <typename T>
-inline constexpr bool enable_borrowed_range<mu::engraving::DomHandleRange<T>> = true;
-
-template <typename T>
-inline constexpr bool enable_view<mu::engraving::DomHandleRange<T>> = true;
-} // namespace std::ranges

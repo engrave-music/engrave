@@ -23,9 +23,9 @@
 #include "wavencoder.h"
 
 #include <cstdint>
-#include <cstring>
 
 #include <loia/limits.h>
+#include <loia/utility.h>
 
 #include "../dsp/audiomathutils.h"
 #include "global/io/iodevice.h"
@@ -173,7 +173,7 @@ size_t WavEncoder::encode(const samples_t samples_per_channel, const float *inpu
     std::uint8_t *out = pcm_.data();
     for (size_t i = 0; i < samples; ++i, out += bytes_per_sample) {
         const int32_t sample_int = dsp::convert_float_samples<int32_t>(input[i], bits_per_sample);
-        std::memcpy(out, &sample_int, bytes_per_sample);
+        loia::mem_copy(out, &sample_int, bytes_per_sample);
     }
     return dst_device_->write(pcm_.data(), pcm_.size()) == pcm_.size() ? samples : 0;
 }

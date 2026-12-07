@@ -332,7 +332,6 @@ def main():
     include_directive = re.compile(r'^\s*#\s*include\s*([<"])([^>"]+)[>"]', re.MULTILINE)
     allowed_system_includes = frozenset(
         {
-            "compare",
             "loia/box.h",
             "loia/expected.h",
             "loia/fn.h",

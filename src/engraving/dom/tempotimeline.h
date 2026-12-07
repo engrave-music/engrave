@@ -22,10 +22,9 @@
 
 #pragma once
 
-#include <cstddef>
-
 #include <loia/btree.h>
 #include <loia/optional.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 

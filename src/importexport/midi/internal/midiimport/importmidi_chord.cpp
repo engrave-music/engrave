@@ -21,13 +21,13 @@
  */
 #include "importmidi_chord.h"
 
-#include <algorithm>
-#include <cmath>
 #include <cstddef>
 
+#include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/flat_set.h>
+#include <loia/math.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -464,25 +464,25 @@ void collect_chords(MTrack &track, const ReducedFraction &human_tol_coeff, const
 
 void sort_notes_by_pitch(MidiTimeline<MidiChord> &chords) {
     struct {
-        bool operator()(const MidiNote &note1, const MidiNote &note2) { return note1.pitch < note2.pitch; }
+        bool operator()(const MidiNote &note1, const MidiNote &note2) const noexcept { return note1.pitch < note2.pitch; }
     } pitch_sort;
 
     for (auto entry : chords.entries()) {
         // in each chord sort notes by pitches
         auto &notes = entry.event.notes;
-        std::sort(notes.begin(), notes.end(), pitch_sort);
+        loia::sort(notes.begin(), notes.end(), pitch_sort);
     }
 }
 
 void sort_notes_by_length(MidiTimeline<MidiChord> &chords) {
     struct {
-        bool operator()(const MidiNote &note1, const MidiNote &note2) { return note1.off_time < note2.off_time; }
+        bool operator()(const MidiNote &note1, const MidiNote &note2) const noexcept { return note1.off_time < note2.off_time; }
     } len_sort;
 
     for (auto entry : chords.entries()) {
         // in each chord sort notes by lengths
         auto &notes = entry.event.notes;
-        std::sort(notes.begin(), notes.end(), len_sort);
+        loia::sort(notes.begin(), notes.end(), len_sort);
     }
 }
 
@@ -575,7 +575,7 @@ int chord_average_pitch(const loia::Vec<MidiNote> &notes, int beg, int end) {
     for (int i = beg; i != end; ++i) {
         sum += notes[i].pitch;
     }
-    return static_cast<int>(std::lround(sum * 1.0 / (end - beg)));
+    return static_cast<int>(loia::lround(sum * 1.0 / (end - beg)));
 }
 
 int chord_average_pitch(const loia::Vec<MidiNote> &notes) {

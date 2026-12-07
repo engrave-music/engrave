@@ -29,6 +29,11 @@
 
 #include <cassert>
 
+#include <loia/algo.h>
+#include <loia/array.h>
+#include <loia/math.h>
+#include <loia/utility.h>
+
 #include "../editing/addremoveelement.h"
 #include "../editing/editchord.h"
 #include "../editing/editnote.h"
@@ -1467,7 +1472,7 @@ void Note::set_visible_impl(bool v) {
     }
 
     const auto index = static_cast<uint32_t>(chord()->parenthesis_group_index(note_paren_info));
-    for (auto role : {AuthoredChildRole::PAREN_LEFT, AuthoredChildRole::PAREN_RIGHT})
+    for (auto role : loia::Array{AuthoredChildRole::PAREN_LEFT, AuthoredChildRole::PAREN_RIGHT})
         chord()->authored_overrides.set({{role, index, 0, 1}, Pid::VISIBLE, PropertyValue(visible)});
 }
 
@@ -1475,7 +1480,7 @@ bool Note::is_exact_unison(Note *other) { return other->pitch() == pitch_ && oth
 
 void Note::setup_after_read(const Fraction &ctx_tick, bool paste_mode) {
     // ensure sane values:
-    pitch_ = std::clamp(pitch_, 0, 127);
+    pitch_ = loia::clamp(pitch_, 0, 127);
 
     if (!tpc_is_valid(tpc_[0]) && !tpc_is_valid(tpc_[1])) {
         Key key = (staff() && chord()) ? staff()->key(chord()->tick()) : Key::C;
@@ -1560,7 +1565,7 @@ static bool has_altered_unison(Note *note) {
     const auto &chord_notes = note->chord()->notes();
     AccidentalVal acc_val = tpc2alter(note->tpc());
     int abs_line = abs_step(note->tpc(), note->epitch());
-    return std::find_if(chord_notes.begin(), chord_notes.end(), [note, acc_val, abs_line](Note *n) {
+    return loia::find_if(chord_notes.begin(), chord_notes.end(), [note, acc_val, abs_line](Note *n) {
                return n != note && !n->hidden() && abs_step(n->tpc(), n->epitch()) == abs_line && tpc2alter(n->tpc()) != acc_val;
            }) != chord_notes.end();
 }
@@ -2012,7 +2017,7 @@ int Note::customize_velocity(int velo) const {
     } else if (velo_type_ == VeloType::USER_VAL) {
         velo = user_velocity();
     }
-    return std::clamp(velo, 1, 127);
+    return loia::clamp(velo, 1, 127);
 }
 
 //    calculate the real note line depending on clef,
@@ -2314,7 +2319,7 @@ Note *Note::last_tied_note(bool ignore_playback) const {
     const Note *note = this;
     notes.push_back(note);
     while (note->tie_for() && (ignore_playback || note->tie_for()->play_spanner())) {
-        if (std::find(notes.begin(), notes.end(), note->tie_for()->end_note()) != notes.end()) {
+        if (loia::find(notes.begin(), notes.end(), note->tie_for()->end_note()) != notes.end()) {
             break;
         }
         if (!note->tie_for()->end_note()) {
@@ -2334,7 +2339,7 @@ Note *Note::first_tied_note(bool ignore_playback) const {
     const Note *note = this;
     notes.push_back(note);
     while (note->tie_back() && (ignore_playback || note->tie_back()->play_spanner())) {
-        if (std::find(notes.begin(), notes.end(), note->tie_back()->start_note()) != notes.end()) {
+        if (loia::find(notes.begin(), notes.end(), note->tie_back()->start_note()) != notes.end()) {
             break;
         }
         if (!note->tie_back()->start_note()) {
@@ -2359,7 +2364,7 @@ loia::Vec<Note *> Note::find_tied_notes(Note *start_note, bool follow_partial_ti
                 if (!jump_point->active() || jump_point->following_note()) {
                     continue;
                 }
-                if (!jump_point->note() || std::find(notes.begin(), notes.end(), jump_point->note()) != notes.end()) {
+                if (!jump_point->note() || loia::find(notes.begin(), notes.end(), jump_point->note()) != notes.end()) {
                     continue;
                 }
                 // ONLY backtrack when end point is a full tie eg. around a segno
@@ -2371,7 +2376,7 @@ loia::Vec<Note *> Note::find_tied_notes(Note *start_note, bool follow_partial_ti
         }
 
         Note *end_note = note->tie_for()->end_note();
-        if (!end_note || std::find(notes.begin(), notes.end(), end_note) != notes.end()) {
+        if (!end_note || loia::find(notes.begin(), notes.end(), end_note) != notes.end()) {
             break;
         }
         note = end_note;
@@ -2570,7 +2575,7 @@ bool Note::has_another_straight_above_or_below(bool above) const {
         if (note == this) {
             continue;
         }
-        if (std::fabs(note->pos().x() - pos().x()) > limit_diff) {
+        if (loia::fabs(note->pos().x() - pos().x()) > limit_diff) {
             return false;
         }
         if ((above && note->line() < line_) || (!above && note->line() > line_)) {

@@ -22,6 +22,9 @@
 
 #include "guitarbendlayout.h"
 
+#include <loia/algo.h>
+#include <loia/math.h>
+
 #include "../../dom/chord.h"
 #include "../../dom/guitarbend.h"
 #include "../../dom/measure.h"
@@ -214,15 +217,15 @@ void GuitarBendLayout::layout_angular_bend(GuitarBend *bend, GuitarBendSegmentDa
     const double vertex_height_max = 2.0 * spatium;
 
     PointF rel_end_point = end_pos - start_pos;
-    double angle = -atan(rel_end_point.y() / rel_end_point.x());
+    double angle = -loia::atan(rel_end_point.y() / rel_end_point.x());
 
     double base_length = rel_end_point.x();
     double min_length = spatium;
     double vertex_height = vertex_height_min + 0.1 * (base_length - min_length);
-    vertex_height = std::min(vertex_height, vertex_height_max);
+    vertex_height = loia::min(vertex_height, vertex_height_max);
 
     PointF vertex = 0.5 * rel_end_point;
-    PointF vertex_displ = PointF(up_sign * vertex_height * sin(angle), up_sign * vertex_height * cos(angle));
+    PointF vertex_displ = PointF(up_sign * vertex_height * loia::sin(angle), up_sign * vertex_height * loia::cos(angle));
     vertex += vertex_displ;
 
     PointF vertex_abs_coord = vertex + start_pos;
@@ -300,7 +303,7 @@ void GuitarBendLayout::compute_up(GuitarBend *item) {
         }
     }
 
-    bool up = index_of_this >= floor(double(bend_count) / 2);
+    bool up = index_of_this >= loia::floor(double(bend_count) / 2);
     layout_data->set_up(up);
 }
 
@@ -329,13 +332,13 @@ void GuitarBendLayout::avoid_bad_staff_line_intersection(const GuitarBend *bend,
     int up_sign = bend->ldata()->up() ? -1 : 1;
     double spatium = bend->spatium();
     double line_dist = spatium * bend->staff()->line_distance(bend->tick());
-    double closest_staff_line_y = line_dist * round(point.y() / line_dist);
+    double closest_staff_line_y = line_dist * loia::round(point.y() / line_dist);
 
     bool is_inside_staff = closest_staff_line_y >= 0 && closest_staff_line_y <= 4 * spatium;
     if (is_inside_staff && seg.autoplace && bend->style().style_b(Sid::AUTOPLACE_ENABLED)) {
         const double min_line_dist = 0.5 * bend->style().style_absolute(Sid::STAFF_LINE_WIDTH) + 0.15 * spatium;
         double point_line_dist = point.y() - closest_staff_line_y;
-        if (std::abs(point_line_dist) < min_line_dist) {
+        if (loia::abs(point_line_dist) < min_line_dist) {
             point.set_y(closest_staff_line_y + up_sign * min_line_dist);
         }
     }
@@ -366,7 +369,7 @@ void GuitarBendLayout::adjust_x(GuitarBend *bend, const GuitarBendSegmentData &s
             start_chord->shape().translate(start_chord->pos() + start_chord->segment()->pos() + start_chord->measure()->pos());
         double point_to_clear = start_chord_shape.right_most_edge_at_height(start_pos.y() - vert_margin, start_pos.y() + vert_margin);
         point_to_clear += padding;
-        double resulting_x = std::max(start_pos.x(), point_to_clear);
+        double resulting_x = loia::max(start_pos.x(), point_to_clear);
         start_pos.set_x(resulting_x);
     }
 
@@ -374,7 +377,7 @@ void GuitarBendLayout::adjust_x(GuitarBend *bend, const GuitarBendSegmentData &s
         Shape end_chord_shape = end_chord->shape().translate(end_chord->pos() + end_chord->segment()->pos() + end_chord->measure()->pos());
         double point_to_clear = end_chord_shape.left_most_edge_at_height(end_pos.y() - vert_margin, end_pos.y() + vert_margin);
         point_to_clear -= padding;
-        double resulting_x = std::min(end_pos.x(), point_to_clear);
+        double resulting_x = loia::min(end_pos.x(), point_to_clear);
         end_pos.set_x(resulting_x);
     }
 }
@@ -521,7 +524,7 @@ void GuitarBendLayout::layout_bend_tab_staff(GuitarBend *bend, GuitarBendSegment
 
     end_pos = compute_end_pos(bend, seg, end_note, dist_above_tab, vertical_pad, arrow_height, arrow_width, start_pos, prev_end_point);
     end_pos.set_x(
-        std::max(start_pos.x(), end_pos.x())); // Edge case for ultra-ultra-narrow situations: ensure bend doesn't end before its start
+        loia::max(start_pos.x(), end_pos.x())); // Edge case for ultra-ultra-narrow situations: ensure bend doesn't end before its start
 
     vertex = bend->bend_type() == GuitarBendType::PRE_BEND && !bend->angled_pre_bend() ? 0.5 * (start_pos + end_pos) :
                                                                                          PointF(end_pos.x(), start_pos.y());
@@ -685,7 +688,7 @@ PointF GuitarBendLayout::compute_end_pos(const GuitarBend *bend, const GuitarBen
         }
     }
     end_pos = PointF(end_pos.x(), prev_end_point.is_null() ? -dist_above_tab : start_pos.y() - partial_bend_height); // TODO: style
-    end_pos.set_x(std::max(end_pos.x(), start_pos.x() + 0.75 * spatium));
+    end_pos.set_x(loia::max(end_pos.x(), start_pos.x() + 0.75 * spatium));
 
     return end_pos;
 }
@@ -751,7 +754,7 @@ void GuitarBendLayout::layout_hold_line(GuitarBend *start_bend, GuitarBendHoldSe
     }
 
     const double min_len = spatium;
-    end_pos.set_x(std::max(start_pos.x() + min_len, end_pos.x()));
+    end_pos.set_x(loia::max(start_pos.x() + min_len, end_pos.x()));
 
     end_pos.set_y(start_pos.y());
 
@@ -767,8 +770,8 @@ void GuitarBendLayout::layout_hold_line(GuitarBend *start_bend, GuitarBendHoldSe
         }
         double line_length = seg.pos2().x();
         double sym_advance = start_bend->sym_advance(sym_id);
-        int syms_count = std::floor(line_length / sym_advance);
-        syms_count = std::max(syms_count, 1);
+        int syms_count = loia::floor(line_length / sym_advance);
+        syms_count = loia::max(syms_count, 1);
         seg.sym_ids = SymIdList::filled(syms_count, sym_id);
         seg.pos.ry() += 0.5 * start_bend->sym_height(sym_id);
         RectF bbox = start_bend->sym_bbox(sym_id);

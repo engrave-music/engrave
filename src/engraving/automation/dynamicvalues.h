@@ -35,9 +35,9 @@ constexpr loia::Optional<real_t> ordinary_dynamic_value(DynamicType type) {
     if (type == DynamicType::N) {
         return real_t::make(0.000);
     }
-    constexpr auto first = static_cast<size_t>(DynamicType::PPPPPP);
-    static_assert(static_cast<size_t>(DynamicType::FFFFFF) - first + 1 == 14);
-    const auto index = static_cast<size_t>(type) - first;
+    constexpr auto first = static_cast<loia::usize>(DynamicType::PPPPPP);
+    static_assert(static_cast<loia::usize>(DynamicType::FFFFFF) - first + 1 == 14);
+    const auto index = static_cast<loia::usize>(type) - first;
     if (index < 14) {
         return real_t::make(levels[index]);
     }

@@ -21,11 +21,10 @@
  */
 #pragma once
 
-#include <cstdint>
-
 #include <loia/algo.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "global/logstream.h"
@@ -37,7 +36,7 @@ struct ID {
     constexpr ID(ID &&) noexcept = default;
     ID(loia::StrView id);
 
-    constexpr ID(const uint64_t &id) noexcept : id_(id) {}
+    constexpr ID(const loia::u64 &id) noexcept : id_(id) {}
 
     bool is_valid() const;
 
@@ -49,17 +48,17 @@ struct ID {
     ID operator^(const ID &id) const;
 
     bool operator==(const ID &id) const noexcept;
-    bool operator==(uint64_t id) const noexcept;
+    bool operator==(loia::u64 id) const noexcept;
     bool operator!=(const ID &id) const noexcept;
     bool operator<(const ID &id) const noexcept;
     bool operator>(const ID &id) const noexcept;
 
-    uint64_t to_uint64() const;
+    loia::u64 to_uint64() const;
     loia::String to_string() const;
 
 
 private:
-    uint64_t id_ = 0;
+    loia::u64 id_ = 0;
 };
 
 using IDList = loia::Vec<ID>;

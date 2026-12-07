@@ -22,12 +22,13 @@
 
 #include "fluidsequencer.h"
 
-#include <bitset>
-#include <cmath>
 #include <cstdint>
 #include <stdexcept>
 
+#include <loia/bitset.h>
+#include <loia/fmt.h>
 #include <loia/limits.h>
+#include <loia/math.h>
 #include <loia/optional.h>
 
 #include "audio/engine/internal/offlinecancellation.h"
@@ -103,8 +104,8 @@ void FluidSequencer::update_main_stream_events(const mpe::TrackEvents &events) {
 
 #ifdef ENGRAVE_PLAYBACK_HARNESS
     if (test::PlaybackCapture::synth) {
-        auto &out = *test::PlaybackCapture::synth;
-        out << "timeline " << test::PlaybackCapture::id(this) << '\n';
+        loia::StrBuf out;
+        loia::format_to(out, "timeline {}\n", test::PlaybackCapture::id(this));
         const auto &flat = main_stream_events_.events;
         const auto total = static_cast<std::uint32_t>(flat.size());
         for (std::uint32_t i = 0; i < total;) {
@@ -113,13 +114,14 @@ void FluidSequencer::update_main_stream_events(const mpe::TrackEvents &events) {
             while (j < total && flat[j].timestamp == at) {
                 ++j;
             }
-            out << "group " << at << ' ' << (j - i) << '\n';
+            loia::format_to(out, "group {} {}\n", at, j - i);
             for (std::uint32_t k = i; k < j; ++k) {
                 const auto *words = flat[k].event.midi20_words();
-                out << "midi " << words[0] << ' ' << words[1] << ' ' << words[2] << ' ' << words[3] << '\n';
+                loia::format_to(out, "midi {} {} {} {}\n", words[0], words[1], words[2], words[3]);
             }
             i = j;
         }
+        test::PlaybackCapture::synth(out.view());
     }
 #endif
     seek_main_timeline();
@@ -202,7 +204,7 @@ bool FluidSequencer::add_dynamic_events(engine::MidiTimeline &destination) {
             continue;
         }
 
-        std::bitset<k_fluid_channel_count> channels;
+        loia::BitSet<k_fluid_channel_count> channels;
         for (const auto &[_, mapping] : voice_it->second) {
             if (mapping.first >= k_fluid_channel_count) {
                 throw std::invalid_argument("ChannelMap channel exceeds FluidSynth channel limit");
@@ -380,7 +382,7 @@ bool FluidSequencer::add_pitch_curve(engine::MidiTimeline &destination, const mp
 
         //! NOTE: Increasing this number results in fewer points being interpolated
         constexpr mpe::pitch_level_t point_weight = mpe::pitch_level_step / 25;
-        size_t point_count = std::abs(next_it->value - curr_it->value) / point_weight;
+        size_t point_count = loia::abs(next_it->value - curr_it->value) / point_weight;
         point_count = loia::max(point_count, size_t(1));
 
         const auto points = lerp(curr_point, next_point, point_count);
@@ -393,8 +395,8 @@ bool FluidSequencer::add_pitch_curve(engine::MidiTimeline &destination, const mp
                     return false;
                 }
             }
-            const timestamp_t time = static_cast<timestamp_t>(std::round(point.x));
-            const int bend_value = static_cast<int>(std::round(point.y));
+            const timestamp_t time = static_cast<timestamp_t>(loia::round(point.x));
+            const int bend_value = static_cast<int>(loia::round(point.y));
 
             if (time < pitch_bend_timestamp_to && bend_value != prev_bend_value) {
                 add_pitch_bend(destination, time, channel_idx, bend_value);

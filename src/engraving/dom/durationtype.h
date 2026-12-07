@@ -66,10 +66,10 @@ struct TDuration {
 
     bool operator!=(const TDuration &t) const noexcept { return t.val_ != val_ || t.dots_ != dots_; }
 
-    bool operator<(const TDuration &t) const;
-    bool operator>(const TDuration &t) const;
-    bool operator>=(const TDuration &t) const;
-    bool operator<=(const TDuration &t) const;
+    bool operator<(const TDuration &t) const noexcept;
+    bool operator>(const TDuration &t) const noexcept;
+    bool operator>=(const TDuration &t) const noexcept;
+    bool operator<=(const TDuration &t) const noexcept;
     TDuration &operator-=(const TDuration &t);
 
     TDuration operator-(const TDuration &t) const { return TDuration(*this) -= t; }

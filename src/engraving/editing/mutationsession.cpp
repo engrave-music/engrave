@@ -1,10 +1,9 @@
 #include "mutationsession.h"
 
-#include <algorithm>
 #include <exception>
 #include <stdexcept>
-#include <utility>
 
+#include <loia/algo.h>
 #include <loia/limits.h>
 #include <loia/utility.h>
 
@@ -67,12 +66,12 @@ void apply_property(EngravingObject &object, Pid id, const PropertyValue &value,
         uint32_t ordinal = 0;
         for (const auto &entry : authored_override_table(&owner)->entries)
             if (entry.child.role == AuthoredChildRole::BEAM_FRAGMENT && entry.child.direction == direction && entry.pid == id)
-                ordinal = std::max(ordinal, entry.child.ordinal);
+                ordinal = loia::max(ordinal, entry.child.ordinal);
         reset_child_override(owner, {AuthoredChildRole::BEAM_FRAGMENT, ordinal, uint8_t(direction)}, id);
     } else if (reset_path && id == Pid::PATH &&
-               (object.is_chord_line() &&
-                (std::ranges::find(ChordLine::appearance_properties, id) != ChordLine::appearance_properties.end() ||
-                 id == Pid::APPEARANCE_LINKED_TO_MASTER)))
+               (object.is_chord_line() && (loia::find(ChordLine::appearance_properties.begin(), ChordLine::appearance_properties.end(),
+                                                      id) != ChordLine::appearance_properties.end() ||
+                                           id == Pid::APPEARANCE_LINKED_TO_MASTER)))
         object.reset_property(id);
     else
         object.set_property(id, value);
@@ -239,8 +238,8 @@ void mutate_stave_sharing_state(SharedPart &part, const Fraction &tick, const Au
     }
 
     const auto &states = part.authored_states();
-    const auto next =
-        std::upper_bound(states.begin(), states.end(), tick, [](const Fraction &value, const auto &entry) { return value < entry.first; });
+    const auto next = loia::upper_bound(states.begin(), states.end(), tick,
+                                        [](const Fraction &value, const auto &entry) noexcept { return value < entry.first; });
     const auto end = next == states.end() ? part.score()->end_tick() : next->first;
     const auto range = part.track_range();
     if (range.start_track < range.end_track) {
@@ -345,7 +344,7 @@ void defer_root(EngravingObject &owner, decltype(DetachedRoot::object) object) {
     auto *master = owner.master_score();
     auto &roots = master->mutation_session()->detached_roots;
     auto handle = master->eid_register()->enroll(owner);
-    if (std::ranges::none_of(roots, [&](const auto &root) { return root.owner == handle && root.object == object; }))
+    if (loia::none_of(roots.begin(), roots.end(), [&](const auto &root) noexcept { return root.owner == handle && root.object == object; }))
         roots.push_back({handle, object});
 }
 
@@ -353,7 +352,7 @@ MutationSession::~MutationSession() { cleanup_detached(); }
 
 void MutationSession::cleanup_detached() {
     if (defer_cleanup_depth_ > 0) return;
-    auto roots = std::move(detached_roots);
+    auto roots = loia::move(detached_roots);
     detached_roots.clear();
     auto mstaves = loia::move(detached_mstaves);
     detached_mstaves.clear();

@@ -93,7 +93,7 @@ struct MStyle {
 
     bool is_default(Sid idx) const;
 
-    bool has_explicit_value(Sid idx) const { return idx != Sid::NOSTYLE && values_[size_t(idx)].is_valid(); }
+    bool has_explicit_value(Sid idx) const { return idx != Sid::NOSTYLE && values_[loia::usize(idx)].is_valid(); }
 
     void set_default_style_version(const int defaults_version);
     int default_style_version() const;
@@ -117,8 +117,8 @@ private:
 
     void apply_compat_style_vals(int msc_version);
 
-    loia::Array<PropertyValue, size_t(Sid::STYLES)> values_;
-    loia::Array<double, size_t(Sid::STYLES)> precomputed_values_;
+    loia::Array<PropertyValue, loia::usize(Sid::STYLES)> values_;
+    loia::Array<double, loia::usize(Sid::STYLES)> precomputed_values_;
 };
 
 loia::Optional<loia::String> validate_style_470(const Score &score, const write::Write470Features &features);

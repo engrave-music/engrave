@@ -3,11 +3,11 @@
 
 #include <initializer_list>
 #include <memory>
-#include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
 #include <loia/types.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "engrave/src/api/batch.h"
@@ -92,12 +92,12 @@ std::unique_ptr<MasterScore> load_mscz(loia::Vec<loia::u8> data) {
     return score;
 }
 
-std::vector<std::pair<int, int>> mm_rests(Score *score) {
+std::vector<loia::Pair<int, int>> mm_rests(Score *score) {
     score->ensure_layout();
-    std::vector<std::pair<int, int>> result;
+    std::vector<loia::Pair<int, int>> result;
     for (const Measure *m = score->first_measure(); m; m = m->next_measure()) {
         if (const Measure *mm = m->mm_rest()) {
-            result.emplace_back(static_cast<int>(m->measure_index()) + 1, mm->mm_rest_count());
+            result.push_back({static_cast<int>(m->measure_index()) + 1, mm->mm_rest_count()});
         }
     }
     return result;
@@ -106,7 +106,7 @@ std::vector<std::pair<int, int>> mm_rests(Score *score) {
 
 TEST(EngravingSaveHiddenPartsTests, SavingDoesNotChangeOrRelayoutTheScore) {
     auto score = make_score_with_hidden_part(5);
-    ASSERT_EQ(mm_rests(score.get()), (std::vector<std::pair<int, int>>{{2, 8}}));
+    ASSERT_EQ(mm_rests(score.get()), (std::vector<loia::Pair<int, int>>{{2, 8}}));
 
     const loia::Vec<System *> systems_before = score->systems();
     const Measure *mm_rest_before = score->cr_measure(1)->mm_rest();
@@ -123,7 +123,7 @@ TEST(EngravingSaveHiddenPartsTests, SavingDoesNotChangeOrRelayoutTheScore) {
 
 TEST(EngravingSaveHiddenPartsTests, HiddenInstrumentSurvivesSaveAndReload) {
     auto score = make_score_with_hidden_part(5);
-    ASSERT_EQ(mm_rests(score.get()), (std::vector<std::pair<int, int>>{{2, 8}}));
+    ASSERT_EQ(mm_rests(score.get()), (std::vector<loia::Pair<int, int>>{{2, 8}}));
 
     auto reloaded = load_mscz(save_mscz(score.get()));
 
@@ -142,6 +142,6 @@ TEST(EngravingSaveHiddenPartsTests, HiddenInstrumentSurvivesSaveAndReload) {
         });
     }
 
-    EXPECT_EQ(mm_rests(score.get()), (std::vector<std::pair<int, int>>{{2, 3}, {6, 4}}));
+    EXPECT_EQ(mm_rests(score.get()), (std::vector<loia::Pair<int, int>>{{2, 3}, {6, 4}}));
     EXPECT_EQ(mm_rests(reloaded.get()), mm_rests(score.get()));
 }

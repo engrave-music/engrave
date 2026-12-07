@@ -22,9 +22,11 @@
 
 #include "segment.h"
 
-#include <climits>
-
+#include <loia/algo.h>
+#include <loia/bit.h>
 #include <loia/btree.h>
+#include <loia/limits.h>
+#include <loia/utility.h>
 
 #include "../editing/editspanner.h"
 #include "accidental.h"
@@ -176,7 +178,7 @@ bool Segment::has_effective_elements(track_idx_t first, track_idx_t last) const 
 
 void Segment::add_generated(EngravingItem *item) {
     auto &generated = mutldata()->generated;
-    generated.resize(std::max(generated.size(), score()->ntracks()));
+    generated.resize(loia::max(generated.size(), score()->ntracks()));
     const auto track = item->track();
     assert(!generated[track] || generated[track] == item);
     assert(item && item->is_layout_owned());
@@ -201,7 +203,7 @@ Segment *Segment::rendered_next() const {
     if (idx < items.size() && items[idx] == this) {
         return idx + 1 < items.size() ? items[idx + 1] : nullptr;
     }
-    assert(std::find(items.begin(), items.end(), this) == items.end());
+    assert(loia::find(items.begin(), items.end(), this) == items.end());
     return nullptr;
 }
 
@@ -212,7 +214,7 @@ Segment *Segment::rendered_prev() const {
     if (idx < items.size() && items[idx] == this) {
         return idx > 0 ? items[idx - 1] : nullptr;
     }
-    assert(std::find(items.begin(), items.end(), this) == items.end());
+    assert(loia::find(items.begin(), items.end(), this) == items.end());
     return nullptr;
 }
 
@@ -1381,7 +1383,7 @@ void Segment::fix_staff_idx() {
     for (size_t w = 0; w < elist_mask_.size(); ++w) {
         uint64_t bits = elist_mask_[w];
         while (bits != 0) {
-            const unsigned bit = static_cast<unsigned>(std::countr_zero(bits));
+            const unsigned bit = static_cast<unsigned>(loia::countr_zero(bits));
             resolve(elist_[rank++])->set_track(static_cast<track_idx_t>((w << 6) + bit));
             bits &= bits - 1;
         }
@@ -1791,7 +1793,7 @@ EngravingItem *Segment::next_element_of_segment(EngravingItem *e, staff_idx_t ac
         }
         if (el->is_chord()) {
             loia::Vec<Note *> notes = to_chord(el)->notes().to_vec();
-            auto i = std::find(notes.begin(), notes.end(), e);
+            auto i = loia::find(notes.begin(), notes.end(), e);
             if (i == notes.end()) {
                 continue;
             }
@@ -1827,7 +1829,7 @@ EngravingItem *Segment::first_element(staff_idx_t staff_idx) const {
     if (nibble == 0) {
         return nullptr;
     }
-    const track_idx_t track = (word << 6) + static_cast<unsigned>(std::countr_zero(nibble));
+    const track_idx_t track = (word << 6) + static_cast<unsigned>(loia::countr_zero(nibble));
     return resolve(elist_[element_rank(track)]);
 }
 
@@ -1999,22 +2001,22 @@ double Segment::min_right() const {
     for (const Shape &shape : shapes()) {
         for (const auto &element : shape.elements()) {
             if (element.item() && element.item()->is_articulation_or_fermata()) continue;
-            distance = std::max(distance, element.right());
+            distance = loia::max(distance, element.right());
         }
     }
     return distance;
 }
 
 double Segment::min_left() const {
-    double distance = DBL_MAX;
+    double distance = loia::max_value<double>();
     for (const Shape &shape : shapes()) {
         for (const auto &element : shape.elements()) {
             if (muse::real_is_null(element.height())) continue;
             if (const auto *item = element.item(); item && (item->is_articulation_or_fermata() || item->is_fingering())) continue;
-            distance = std::min(distance, element.left());
+            distance = loia::min(distance, element.left());
         }
     }
-    return distance != DBL_MAX ? -distance : 0.0;
+    return distance != loia::max_value<double>() ? -distance : 0.0;
 }
 
 void Segment::set_spacing(double val) { spacing_ = val; }
@@ -2064,7 +2066,7 @@ double Segment::elements_top_offset_from_skyline(staff_idx_t staff_index) const 
     }
 
     SkylineLine north = staff_system->skyline().north();
-    int top_offset = INT_MAX;
+    int top_offset = loia::max_value<int>();
     for (const ShapeElement &element : north.elements()) {
         Segment *seg = rendered_prev1_enabled();
         if (!seg) {
@@ -2080,7 +2082,7 @@ double Segment::elements_top_offset_from_skyline(staff_idx_t staff_index) const 
         }
     }
 
-    if (top_offset == INT_MAX) {
+    if (top_offset == loia::max_value<int>()) {
         top_offset = 0;
     }
 
@@ -2096,7 +2098,7 @@ double Segment::elements_bottom_offset_from_skyline(staff_idx_t staff_index) con
     }
 
     SkylineLine south = staff_system->skyline().south();
-    int bottom_offset = INT_MIN;
+    int bottom_offset = loia::min_value<int>();
     for (const ShapeElement &element : south.elements()) {
         Segment *seg = rendered_prev1_enabled();
         if (!seg) {
@@ -2112,7 +2114,7 @@ double Segment::elements_bottom_offset_from_skyline(staff_idx_t staff_index) con
         }
     }
 
-    if (bottom_offset == INT_MIN) {
+    if (bottom_offset == loia::min_value<int>()) {
         bottom_offset = staff_system->bbox().height();
     }
 

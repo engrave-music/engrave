@@ -22,6 +22,9 @@
 
 #include "guitarbend.h"
 
+#include <loia/algo.h>
+#include <loia/math.h>
+
 #include "../editing/editnote.h"
 #include "../editing/navigation.h"
 #include "../editing/noteinput.h"
@@ -409,7 +412,7 @@ Note *GuitarBend::create_end_note(Note *start_note, GuitarBendType bend_type) {
 
     if (item->is_rest()) {
         Rest *rest = to_rest(item);
-        Fraction duration = std::min(start_chord->ticks(), rest->ticks());
+        Fraction duration = loia::min(start_chord->ticks(), rest->ticks());
 
         end_segment = score->set_note_rest(end_segment, track, note_val, duration);
         Chord *end_chord = end_segment ? to_chord(end_segment->element(track)) : nullptr;
@@ -572,8 +575,8 @@ void GuitarBend::compute_bend_amount(bool display) {
 
     int pitch_diff_in_quarter_tones = 2 * (end_pitch - start_pitch);
 
-    int start_off_in_quarter_tones = round(start_n->cent_offset() / 50);
-    int end_off_in_quarter_tones = round(end_n->cent_offset() / 50);
+    int start_off_in_quarter_tones = loia::round(start_n->cent_offset() / 50);
+    int end_off_in_quarter_tones = loia::round(end_n->cent_offset() / 50);
 
     pitch_diff_in_quarter_tones += end_off_in_quarter_tones - start_off_in_quarter_tones;
 

@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "segment.h"
@@ -95,8 +96,8 @@ struct SegmentList {
     void push_front(Segment *);
     void insert(Segment *e, Segment *el); // insert e before el
 
-    void sync_rtick(uint32_t idx, const Segment *s, const Fraction &rtick) noexcept;
-    void sync_type(uint32_t idx, const Segment *s, SegmentType type) noexcept;
+    void sync_rtick(loia::u32 idx, const Segment *s, const Fraction &rtick) noexcept;
+    void sync_type(loia::u32 idx, const Segment *s, SegmentType type) noexcept;
 
     struct Iterator {
     private:

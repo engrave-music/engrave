@@ -25,6 +25,8 @@
 #include <cassert>
 
 #include <loia/algo.h>
+#include <loia/math.h>
+#include <loia/types.h>
 
 #include "log.h"
 
@@ -120,9 +122,9 @@ bool PainterPath::is_empty() const {
     return elements_.empty() || (elements_.size() == 1 && elements_.front().type == ElementType::MOVE_TO_ELEMENT);
 }
 
-size_t PainterPath::element_count() const { return elements_.size(); }
+loia::usize PainterPath::element_count() const { return elements_.size(); }
 
-PainterPath::Element PainterPath::element_at(size_t i) const {
+PainterPath::Element PainterPath::element_at(loia::usize i) const {
     assert(i < element_count());
     return elements_[i];
 }
@@ -291,7 +293,7 @@ RectF PainterPath::compute_bounding_rect() const {
     double maxx, maxy;
     double minx = maxx = elements_[0].x;
     double miny = maxy = elements_[0].y;
-    for (size_t i = 1; i < elements_.size(); ++i) {
+    for (loia::usize i = 1; i < elements_.size(); ++i) {
         const Element &e = elements_[i];
         switch (e.type) {
             case ElementType::MOVE_TO_ELEMENT:
@@ -350,7 +352,7 @@ static void find_ellipse_coords(const RectF &r, double angle, double length, Poi
         if (!points[i]) {
             continue;
         }
-        double theta = angles[i] - 360 * static_cast<int>(std::floor(angles[i] / 360));
+        double theta = angles[i] - 360 * static_cast<int>(loia::floor(angles[i] / 360));
         double t = theta / 90;
         // truncate
         int quadrant = int(t);
@@ -379,8 +381,8 @@ static PointF curves_for_arc(const RectF &rect, double start_angle, double sweep
     assert(point_count);
     assert(curves);
     *point_count = 0;
-    if (std::isnan(rect.x()) || std::isnan(rect.y()) || std::isnan(rect.width()) || std::isnan(rect.height()) || std::isnan(start_angle) ||
-        std::isnan(sweep_length)) {
+    if (loia::is_nan(rect.x()) || loia::is_nan(rect.y()) || loia::is_nan(rect.width()) || loia::is_nan(rect.height()) ||
+        loia::is_nan(start_angle) || loia::is_nan(sweep_length)) {
         LOGW("PainterPath::arcTo: Adding arc where a parameter is NaN, results are undefined");
         return PointF();
     }
@@ -424,8 +426,8 @@ static PointF curves_for_arc(const RectF &rect, double start_angle, double sweep
             return points[0];
         }
     }
-    int start_segment = int(std::floor(start_angle / 90));
-    int end_segment = int(std::floor((start_angle + sweep_length) / 90));
+    int start_segment = int(loia::floor(start_angle / 90));
+    int end_segment = int(loia::floor((start_angle + sweep_length) / 90));
     double start_t = (start_angle - start_segment * 90) / 90;
     double end_t = (start_angle + sweep_length - end_segment * 90) / 90;
     int delta = sweep_length > 0 ? 1 : -1;
@@ -496,8 +498,8 @@ static double angle_for_arc(double angle) {
         return 1;
     }
     double radians = angle * (pi / 180);
-    double cos_angle = std::cos(radians);
-    double sin_angle = std::sin(radians);
+    double cos_angle = loia::cos(radians);
+    double sin_angle = loia::sin(radians);
     // initial guess
     double tc = angle / 90;
     // do some iterations of newton's method to approximate cosAngle
@@ -572,7 +574,7 @@ RectF PainterPath::painterpath_bezier_extrema(const Bezier &b) {
         } else {
             const double tx = bx * bx - 4 * ax * cx;
             if (tx >= 0) {
-                double temp = std::sqrt(tx);
+                double temp = loia::sqrt(tx);
                 double rcp = 1 / (2 * ax);
                 double t1 = (-bx + temp) * rcp;
                 BEZIER_CHECK_T(b, t1);
@@ -596,7 +598,7 @@ RectF PainterPath::painterpath_bezier_extrema(const Bezier &b) {
         } else {
             const double ty = by * by - 4 * ay * cy;
             if (ty > 0) {
-                double temp = std::sqrt(ty);
+                double temp = loia::sqrt(ty);
                 double rcp = 1 / (2 * ay);
                 double t1 = (-by + temp) * rcp;
                 BEZIER_CHECK_T(b, t1);

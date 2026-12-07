@@ -21,9 +21,7 @@
  */
 #include "importmidi_inner.h"
 
-#include <cctype>
-#include <cstring>
-
+#include <loia/ascii.h>
 #include <loia/utf8.h>
 
 #include "engraving/dom/durationtype.h"
@@ -220,7 +218,7 @@ loia::String normalized_charset_name(loia::StrView charset) {
         if (ch == ' ' || ch == '_') {
             continue;
         }
-        normalized.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(ch))));
+        normalized.push_back(loia::to_ascii_lower(ch));
     }
     return normalized;
 }

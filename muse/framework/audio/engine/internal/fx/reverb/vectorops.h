@@ -27,6 +27,7 @@
 #include <stdlib.h>
 
 #include <loia/algo.h>
+#include <loia/utility.h>
 
 //
 // This header is provided for convenience, to easily wrap vector operations around
@@ -43,7 +44,7 @@ inline void free(void *ptr) { return ::free(ptr); }
 
 template <class T>
 void copy(const T *src, T *dst, int32_t n) {
-    memcpy(dst, src, n * sizeof(T));
+    loia::mem_copy(dst, src, static_cast<loia::usize>(n) * sizeof(T));
 }
 
 template <class T>

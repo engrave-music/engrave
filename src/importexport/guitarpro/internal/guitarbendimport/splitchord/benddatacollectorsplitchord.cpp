@@ -21,9 +21,8 @@
  */
 #include "benddatacollectorsplitchord.h"
 
-#include <algorithm>
-
 #include <loia/btree.h>
+#include <loia/utility.h>
 
 #include "../bendinfoconverter.h"
 #include "bendchorddurationsplitter.h"
@@ -49,9 +48,9 @@ void BendDataCollectorSplitChord::store_bend_data(const mu::engraving::Note *not
         auto [it, added] = index_by_note.try_emplace(note, bends.size());
         auto info = BendInfoConverter::fill_bend_info(note, pitch_values);
         if (added) {
-            bends.push_back(std::move(info));
+            bends.push_back(loia::move(info));
         } else {
-            bends[it->second] = std::move(info);
+            bends[it->second] = loia::move(info);
         }
     }
 }
@@ -120,7 +119,7 @@ static void fill_bend_data_for_note(BendDataContextSplitChord &bend_data_ctx, co
         bend_chord_data.start_tick = current_tick;
         SegmentData bend_note_data;
         bend_note_data.quarter_tones = seg.end_pitch / ::mu::iex::guitarpro::gp_pitch_per_quartertone;
-        bend_chord_data.note_data_by_idx[note_index_in_chord] = std::move(bend_note_data);
+        bend_chord_data.note_data_by_idx[note_index_in_chord] = loia::move(bend_note_data);
 
         current_tick += tick_duration;
     }
@@ -140,14 +139,21 @@ void BendDataCollectorSplitChord::fill_bend_data(BendDataContextSplitChord &bend
 }
 
 static const ImportedBendInfo &top_bend(const loia::Vec<ImportedBendInfo> &bends) {
-    return *std::ranges::max_element(bends, [](const auto &lhs, const auto &rhs) {
-        const bool lhs_has_segments = !lhs.segments.empty();
-        const bool rhs_has_segments = !rhs.segments.empty();
-        if (lhs_has_segments != rhs_has_segments) {
-            return !lhs_has_segments;
+    const auto is_better = [](const ImportedBendInfo &candidate, const ImportedBendInfo &best) noexcept {
+        const bool cand_has_segments = !candidate.segments.empty();
+        const bool best_has_segments = !best.segments.empty();
+        if (cand_has_segments != best_has_segments) {
+            return cand_has_segments;
         }
-        return lhs.note->pitch() < rhs.note->pitch();
-    });
+        return candidate.note->pitch() > best.note->pitch();
+    };
+    const ImportedBendInfo *best = &bends.front();
+    for (loia::usize i = 1; i < bends.size(); ++i) {
+        if (is_better(bends[i], *best)) {
+            best = &bends[i];
+        }
+    }
+    return *best;
 }
 
 void BendDataCollectorSplitChord::fill_bends_durations(BendDataContextSplitChord &bend_data_ctx) {
@@ -254,7 +260,10 @@ static loia::Vec<Fraction> splitted_durations(const ImportedBendInfo &imported_i
         }
     }
 
-    Fraction proportions_sum = std::accumulate(proportions.begin(), proportions.end(), Fraction(0, 1));
+    Fraction proportions_sum(0, 1);
+    for (const Fraction &p : proportions) {
+        proportions_sum += p;
+    }
 
     if (proportions_sum < Fraction(1, 1)) {
         Fraction last_proportion = Fraction(1, 1) - proportions_sum;

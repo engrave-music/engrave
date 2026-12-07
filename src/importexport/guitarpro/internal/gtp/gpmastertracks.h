@@ -1,9 +1,8 @@
 #ifndef MU_IMPORTEXPORT_GPMASTERTRACKS_H
 #define MU_IMPORTEXPORT_GPMASTERTRACKS_H
 
-#include <stddef.h>
-
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 namespace mu::iex::guitarpro {
@@ -32,13 +31,13 @@ struct GPMasterTracks {
 
     const loia::Vec<Automation> &tempo_map() const { return tempo_map_value; }
 
-    void set_tracks_count(size_t tc) { tracks_count_value = tc; }
+    void set_tracks_count(loia::usize tc) { tracks_count_value = tc; }
 
-    size_t tracks_count() { return tracks_count_value; }
+    loia::usize tracks_count() { return tracks_count_value; }
 
 private:
     loia::Vec<Automation> tempo_map_value;
-    size_t tracks_count_value;
+    loia::usize tracks_count_value;
 };
 } // namespace mu::iex::guitarpro
 

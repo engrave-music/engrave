@@ -22,11 +22,12 @@
 
 #include "stringdata.h"
 
+#include <loia/algo.h>
+#include <loia/flat_set.h>
 #include <loia/utility.h>
 
 #include "chord.h"
 #include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
-#include "global/flatmap.h"
 #include "note.h"
 #include "part.h"
 #include "score.h"
@@ -47,7 +48,7 @@ StringData::StringData(int num_frets, int num_strings, int strings[], bool use_f
     InstrString strg = {0, false, 0};
     frets_ = num_frets;
 
-    const int safe_num_strings = std::max(0, num_strings);
+    const int safe_num_strings = loia::max(0, num_strings);
     string_table_.reserve(static_cast<size_t>(safe_num_strings));
     for (int i = 0; i < safe_num_strings; i++) {
         strg.pitch = strings[i];
@@ -170,7 +171,7 @@ void StringData::fret_chords(Chord *chord) const {
     const bool skip_dead_notes = chord->configuration()->keep_dead_notes_unchanged_on_transpose();
 
     // we need the notes sorted in order of string (from highest to lowest) and then pitch
-    muse::FlatMap<int, Note *> sorted_notes;
+    loia::FlatMap<int, Note *> sorted_notes;
     int count = 0;
     // if chord parent is not a segment, the chord is special (usually a grace chord):
     // fret it by itself, ignoring the segment
@@ -717,7 +718,7 @@ void StringData::sort_chord_notes_use_same_string(const Chord *chord) const {
 //    Notes without a string assigned yet, are sorted according to the lowest string which can accommodate them.
 //---------------------------------------------------------
 
-void StringData::sort_chord_notes(muse::FlatMap<int, Note *> &sorted_notes, const Chord *chord, int *count) const {
+void StringData::sort_chord_notes(loia::FlatMap<int, Note *> &sorted_notes, const Chord *chord, int *count) const {
     bool use_same_string = chord->configuration()->prefer_same_string_for_transpose();
     const bool skip_dead_notes = chord->configuration()->keep_dead_notes_unchanged_on_transpose();
     int transp = chord->staff() ? chord->origin_part()->instrument(chord->tick())->transpose().chromatic : 0;

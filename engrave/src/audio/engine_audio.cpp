@@ -43,7 +43,6 @@
 #include "engraving/playback/flatplaybackscore.h"
 #include "engraving/playback/playbackwalk.h"
 #include "flat_playback_capture.h"
-#include "global/flatmap.h"
 #include "global/io/iodevice.h"
 #include "global/io/streamfile.h"
 #include "global/types/text_ops.h"
@@ -315,7 +314,7 @@ bool validate_engine_soundfonts(loia::Span<const loia::String> soundfont_paths, 
 
     // Parse every candidate before changing the live repository. The retained
     // files are immutable, so a later repository load reads the same bytes.
-    FlatMap<loia::String, loia::String> names;
+    loia::FlatMap<loia::String, loia::String> names;
     for (const loia::String &path : soundfont_paths) {
         const auto parsed = synth::FluidSoundFontParser::parse_sound_font(path);
         if (!parsed) return fail(loia::format("failed to load SoundFont '{}'", path));
@@ -626,7 +625,7 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
     // a part export it contains only the excerpt's parts, while master tracks
     // outside it keep neutral values and are muted below.
     const loia::Vec<EngineAudioTrackInfo> mix_tracks = engine_audio_tracks(master_score, request.excerpt_id);
-    muse::FlatMap<InstrumentTrackId, loia::usize> mix_index;
+    loia::FlatMap<InstrumentTrackId, loia::usize> mix_index;
     for (loia::usize index = 0; index < mix_tracks.size(); ++index) {
         mix_index.emplace(mix_tracks[index].id, index);
     }
@@ -650,12 +649,19 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
     // deterministic ids/mix order are needed for byte-identical exports. The
     // store is sorted by id.
 #ifdef ENGRAVE_PLAYBACK_HARNESS
-    for (const auto &[id, events] : playback.tracks) {
-        if (test::PlaybackCapture::synth)
-            *test::PlaybackCapture::synth << "track " << id.part_id.to_uint64() << ' ' << id.instrument_id.c_str() << '\n';
-        if (test::PlaybackCapture::track) test::PlaybackCapture::track(id.part_id.to_uint64(), id.instrument_id, events);
+    if (test::PlaybackCapture::synth) {
+        loia::StrBuf out;
+        for (const auto &[id, events] : playback.tracks) {
+            loia::format_to(out, "track {} {}\n", id.part_id.to_uint64(), id.instrument_id.c_str());
+            if (test::PlaybackCapture::track) test::PlaybackCapture::track(id.part_id.to_uint64(), id.instrument_id, events);
+        }
+        loia::format_to(out, "total_frames {}\n", total_frames);
+        test::PlaybackCapture::synth(out.view());
+    } else {
+        for (const auto &[id, events] : playback.tracks) {
+            if (test::PlaybackCapture::track) test::PlaybackCapture::track(id.part_id.to_uint64(), id.instrument_id, events);
+        }
     }
-    if (test::PlaybackCapture::synth) *test::PlaybackCapture::synth << "total_frames " << total_frames << '\n';
     if (FlatPlaybackCapture::projection) FlatPlaybackCapture::projection(playback);
 #endif
     loia::Optional<OfflineTimer> tracks_timer(loia::in_place, OfflineTiming::current().tracks);

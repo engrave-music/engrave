@@ -8,6 +8,7 @@
 #include <vector>
 
 #include <loia/arc.h>
+#include <loia/flat_set.h>
 
 #include "engrave/src/api/handles.h"
 #include "engrave/src/api/pid_support.h"
@@ -26,7 +27,6 @@
 #include "engraving/dom/tuplet.h"
 #include "engraving/dom/utils.h"
 #include "engraving/types/fraction.h"
-#include "global/flatmap.h"
 
 namespace engrave::harness { namespace {
 
@@ -38,7 +38,7 @@ using mu::engraving::Spanner;
 using mu::engraving::Tuplet;
 
 std::vector<std::vector<ChordRest *>> tracks(Document &document) {
-    muse::FlatMap<mu::engraving::track_idx_t, std::vector<ChordRest *>> by_track;
+    loia::FlatMap<mu::engraving::track_idx_t, std::vector<ChordRest *>> by_track;
     for (EngravingObject *object : document_objects(master_of(document))) {
         if (!object->is_chord_rest() || object->score() != &master_of(document)) continue;
         if (!takes_id(*object) || !object->eid().is_valid()) continue;
@@ -47,7 +47,7 @@ std::vector<std::vector<ChordRest *>> tracks(Document &document) {
     }
     std::vector<std::vector<ChordRest *>> out;
     for (auto &[track, rests] : by_track) {
-        std::ranges::sort(rests, {}, [](const ChordRest *rest) { return rest->tick(); });
+        std::sort(rests.begin(), rests.end(), [](const ChordRest *a, const ChordRest *b) { return a->tick() < b->tick(); });
         out.push_back(std::move(rests));
     }
     return out;
@@ -75,7 +75,7 @@ Note *tiable_note(Document &document) {
 bool tuplet_fits(const ChordRest &rest, int actual, int normal) {
     if (rest.is_chord()) {
         const auto &notes = mu::engraving::to_chord(&rest)->notes();
-        if (std::ranges::any_of(notes, [](const Note *note) { return note->tie_for() || note->tie_back(); })) return false;
+        if (std::any_of(notes.begin(), notes.end(), [](const Note *note) { return note->tie_for() || note->tie_back(); })) return false;
     }
     const mu::engraving::Fraction base = rest.ticks().reduced() * mu::engraving::Fraction(1, normal);
     return mu::engraving::TDuration::is_valid(base) &&
@@ -122,12 +122,13 @@ OpCase spanner_case(std::string name, std::string fixture, std::string type, boo
             const std::vector<Score *> scores = scores_of(document);
             for (std::size_t i = 0; i < scores.size(); ++i) {
                 const auto list = scores[i]->spanner_list();
-                if (std::ranges::none_of(list, [&type](const Spanner *s) { return s->type_name() == type; }))
+                if (std::none_of(list.begin(), list.end(), [&type](const Spanner *s) { return s->type_name() == type; }))
                     return to_std(loia::format("score {} has no {}", i, type));
             }
             Spanner *found = nullptr;
             for (Spanner *spanner : scores.front()->spanner_list()) {
-                if (spanner->type_name() == type && !std::ranges::contains(span->existing, spanner)) {
+                if (spanner->type_name() == type &&
+                    std::find(span->existing.begin(), span->existing.end(), spanner) == span->existing.end()) {
                     found = spanner;
                     break;
                 }
@@ -179,7 +180,7 @@ OpCase tie_case(std::string name, std::string fixture) {
                 ChordRest *rest = scores[i]->find_cr(tied->tick, tied->track);
                 if (!rest || !rest->is_chord()) return to_std(loia::format("score {} has no chord at the tied note", i));
                 const auto &notes = mu::engraving::to_chord(rest)->notes();
-                if (std::ranges::none_of(notes, [](const Note *copy) { return copy->tie_for() != nullptr; }))
+                if (std::none_of(notes.begin(), notes.end(), [](const Note *copy) { return copy->tie_for() != nullptr; }))
                     return to_std(loia::format("score {} did not get the tie", i));
             }
             return {};

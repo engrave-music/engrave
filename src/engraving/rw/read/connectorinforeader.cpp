@@ -120,7 +120,7 @@ struct ReadAddConnectorVisitor : rtti::Visitor<ReadAddConnectorVisitor> {
 
     template <typename T>
     static bool do_visit(EngravingObject *item, ConnectorInfoReader *info, bool paste_mode) {
-        if (T::classof(item) || (std::is_same<T, ChordRest>::value && item->is_chord_rest())) {
+        if (T::classof(item) || (loia::is_same_v<T, ChordRest> && item->is_chord_rest())) {
             ConnectorInfoReader::read_add_connector(static_cast<T *>(item), info, paste_mode);
             return true;
         }

@@ -128,7 +128,7 @@ extern PartialLyricsLine *find_prev_partial_lyrics_line_dash(Lyrics *lyrics);
 extern bool is_element_in_fret_box(const EngravingItem *item);
 
 extern Lyrics *search_next_lyrics(Segment *s, staff_idx_t staff_idx, int verse, PlacementV p);
-extern bool note_is_before(const Note *n1, const Note *n2);
+extern bool note_is_before(const Note *n1, const Note *n2) noexcept;
 extern void update_percussion_notes(Chord *c, const Drumset *drumset);
 
 // Jianpu duration marks: augmentation lines after the digit, diminution beams under it.

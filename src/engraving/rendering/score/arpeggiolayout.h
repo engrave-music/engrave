@@ -22,8 +22,7 @@
 #ifndef MU_ENGRAVING_ARPEGGIOLAYOUT_DEV_H
 #define MU_ENGRAVING_ARPEGGIOLAYOUT_DEV_H
 
-#include <climits>
-
+#include <loia/limits.h>
 #include <loia/vec.h>
 
 #include "dom/arpeggio.h"
@@ -32,7 +31,7 @@
 namespace mu::engraving::rendering::score {
 struct ArpeggioLayout {
 private:
-    static constexpr int arbitrary_arpeggio_length = INT_MAX;
+    static constexpr int arbitrary_arpeggio_length = loia::max_value<int>();
 public:
 
     static void layout_arpeggio2(Arpeggio *item, LayoutContext &ctx);

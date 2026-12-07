@@ -21,15 +21,12 @@
  */
 #include "chordlayout.h"
 
-#include <algorithm>
-#include <cfloat>
-#include <cmath>
-#include <cstdlib>
-
+#include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/limits.h>
+#include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/utility.h>
 
@@ -183,7 +180,7 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
 
     loia::Vec<Note *> notes = item->notes().to_vec();
     if (is_jianpu_staff) {
-        std::reverse(notes.begin(), notes.end()); // highest pitch on top
+        loia::reverse(notes.begin(), notes.end()); // highest pitch on top
     }
 
     // The Jianpu y origin is the centre of the digit, which starts half a spatium
@@ -230,10 +227,10 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
 
         double x1 = note->pos().x() + chord_x;
         double x2 = x1 + note->head_width();
-        lll = std::max(lll, -x1);
-        rrr = std::max(rrr, x2);
+        lll = loia::max(lll, -x1);
+        rrr = loia::max(rrr, x2);
         // track amount of space due to notehead only
-        lhead = std::max(lhead, -x1);
+        lhead = loia::max(lhead, -x1);
         if (!left_note || note->x() < left_note->x()) {
             left_note = note;
         }
@@ -248,7 +245,7 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
             // distance from accidental to note already taken into account
             // but here perhaps we create more padding in *front* of accidental?
             x -= ctx.conf().style_absolute(Sid::ACCIDENTAL_DISTANCE) * mag_value;
-            lll = std::max(lll, -x);
+            lll = loia::max(lll, -x);
         }
 
         // clear layout for note-based fingerings
@@ -282,7 +279,7 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
     if (item->arpeggio()) {
         item->arpeggio()->find_and_attach_to_rendered_chords();
         item->arpeggio()->mutldata()->max_chord_pad = 0.0;
-        item->arpeggio()->mutldata()->min_chord_x = DBL_MAX;
+        item->arpeggio()->mutldata()->min_chord_x = loia::max_value<double>();
         TLayout::layout_item(item->arpeggio(), ctx);
     }
 
@@ -291,7 +288,7 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
     }
     // If item is within arpeggio span, keep track of largest space needed between glissando and chord across staves
     double lll_max = lll;
-    for (Arpeggio *span_arp : {old_span_arp, new_span_arp}) {
+    for (Arpeggio *span_arp : loia::Array{old_span_arp, new_span_arp}) {
         if (!span_arp || !span_arp->chord()) {
             continue;
         }
@@ -328,7 +325,7 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
                 gap_size = arpeggio_ledger_distance + ctx.conf().style_s(Sid::LEDGER_LINE_LENGTH).val() * item->spatium();
             }
 
-            double arp_chord_x = std::min(chord_x, 0.0);
+            double arp_chord_x = loia::min(chord_x, 0.0);
 
             if (!chord_accidentals.empty()) {
                 double arpeggio_accidental_distance = padding_table.at(el_type).at(ElementType::ACCIDENTAL) * mag_value;
@@ -340,10 +337,10 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
             double extra_x = span_arp->width() + gap_size;
 
             // Track leftmost chord position, as we we always want the arpeggio to be to the left of this
-            arpldata->min_chord_x = std::min(arpldata->min_chord_x, arp_chord_x);
+            arpldata->min_chord_x = loia::min(arpldata->min_chord_x, arp_chord_x);
 
             // Save this to arpeggio if largest
-            arpldata->max_chord_pad = std::max(arpldata->max_chord_pad, lll + extra_x);
+            arpldata->max_chord_pad = loia::max(arpldata->max_chord_pad, lll + extra_x);
 
             // If first chord in arpeggio set y
             if (item->arpeggio() && item->arpeggio() == span_arp) {
@@ -362,7 +359,7 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
                 double offset = -(x_diff + arpldata->max_chord_pad);
                 span_arp->mutldata()->set_pos_x(offset);
                 if (span_arp->visible()) {
-                    lll_max = std::max(lll_max, offset);
+                    lll_max = loia::max(lll_max, offset);
                 }
             }
         }
@@ -374,7 +371,7 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
         double x =
             item->dot_pos_x() + dot_note_distance + double(item->dots() - 1) * ctx.conf().style_absolute(Sid::DOT_DOT_DISTANCE) * mag_value;
         x += item->sym_width(SymId::AUGMENTATION_DOT);
-        rrr = std::max(rrr, x);
+        rrr = loia::max(rrr, x);
     }
 
     if (Chord::HookData *hook = item->mut_hook()) {
@@ -386,7 +383,7 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
             if (item->up() && item->stem()) {
                 // hook position is not set yet
                 double x = hook->bbox.right() + item->stem_flag_position().x() + chord_x;
-                rrr = std::max(rrr, x);
+                rrr = loia::max(rrr, x);
             }
         }
     }
@@ -420,7 +417,7 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
 
     // align note-based fingerings
     loia::Vec<Fingering *> align_note;
-    double x_note = DBL_MAX;
+    double x_note = loia::max_value<double>();
     for (Note *note : item->notes()) {
         bool left_found = false;
         for (EngravingItem *e : note->el()) {
@@ -431,7 +428,7 @@ void ChordLayout::layout_pitched(Chord *item, LayoutContext &ctx) {
                     if (!left_found) {
                         left_found = true;
                         double xf = f->ldata()->pos().x();
-                        x_note = std::min(x_note, xf);
+                        x_note = loia::min(x_note, xf);
                     }
                 }
             }
@@ -532,8 +529,8 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
                     //    use available space
                     // for negative x offset:
                     //    space is allocated elsewhere, so don't re-allocate here
-                    if (!real_is_null(note->ldata()->pos().x())) {     // this probably does not work for TAB, as
-                        overlap += std::abs(note->ldata()->pos().x()); // _pos is used to centre the fret on the stem
+                    if (!real_is_null(note->ldata()->pos().x())) {      // this probably does not work for TAB, as
+                        overlap += loia::abs(note->ldata()->pos().x()); // _pos is used to centre the fret on the stem
                     } else {
                         overlap -= fret_width * 0.125;
                     }
@@ -544,8 +541,8 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
                         overlap += fret_width * 0.35;
                     }
                 }
-                double d = std::max(min_tie_length - overlap, 0.0);
-                lll = std::max(lll, d);
+                double d = loia::max(min_tie_length - overlap, 0.0);
+                lll = loia::max(lll, d);
             }
         }
     }
@@ -691,7 +688,7 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
             if (item->up()) {
                 // hook position is not set yet
                 double x = hook->bbox.right() + item->stem_flag_position().x();
-                rrr = std::max(rrr, x);
+                rrr = loia::max(rrr, x);
             }
         }
     }
@@ -716,7 +713,7 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
                 (item->dots() - 1) * ctx.conf().style_s(Sid::DOT_DOT_DISTANCE).val() * spatium_value;
         }
         x += item->sym_width(SymId::AUGMENTATION_DOT);
-        rrr = std::max(rrr, x);
+        rrr = loia::max(rrr, x);
     }
 
     item->mutldata()->space_lw = lll;
@@ -972,7 +969,7 @@ void ChordLayout::layout_articulations(Chord *item, LayoutContext &ctx) {
                 } else {
                     y = stem_bottom;
                 }
-                int line = round((y + line_dist_value) / line_dist_value);
+                int line = loia::round((y + line_dist_value) / line_dist_value);
                 int lines = 2 * (staff_type->lines() - 1);
                 if (line < lines && !(line % 2)) {
                     line += 1;
@@ -984,7 +981,7 @@ void ChordLayout::layout_articulations(Chord *item, LayoutContext &ctx) {
                     // distance even inside the staff
 
                     // adjust downwards a space but stop at the bottom of the staff
-                    line = std::min(line + 2, lines);
+                    line = loia::min(line + 2, lines);
                 }
                 if (line < lines) { // align between staff lines
                     y = line * line_dist_value;
@@ -997,10 +994,10 @@ void ChordLayout::layout_articulations(Chord *item, LayoutContext &ctx) {
             } else {
                 x = center_x(item);
                 int lines = (staff_type->lines() - 1) * 2;
-                int line = std::max(item->down_line(), -1);
+                int line = loia::max(item->down_line(), -1);
                 bool adjust_artic = (a->up() && has_staff_artics_up) || (!a->up() && has_staff_artics_down);
                 if (keep_artics_together && adjust_artic && num_close_artics > 0) {
-                    line = std::max(line, lines - (1 + (num_close_artics * 2)));
+                    line = loia::max(line, lines - (1 + (num_close_artics * 2)));
                 }
                 if (line < lines - 1) {
                     if (leave_tie_space && line % 2) {
@@ -1034,7 +1031,7 @@ void ChordLayout::layout_articulations(Chord *item, LayoutContext &ctx) {
                 } else {
                     y = stem_top;
                 }
-                int line = round((y - line_dist_value) / line_dist_value);
+                int line = loia::round((y - line_dist_value) / line_dist_value);
                 if (line > 0 && !(line % 2)) {
                     line -= 1;
                 }
@@ -1045,7 +1042,7 @@ void ChordLayout::layout_articulations(Chord *item, LayoutContext &ctx) {
                     // distance even inside the staff
 
                     // adjust upwards a space but stop at the top of the staff
-                    line = std::max(line - 2, 0);
+                    line = loia::max(line - 2, 0);
                 }
 
                 if (line > 0) { // align between staff lines
@@ -1059,10 +1056,10 @@ void ChordLayout::layout_articulations(Chord *item, LayoutContext &ctx) {
             } else {
                 x = center_x(item);
                 int lines = (staff_type->lines() - 1) * 2;
-                int line = std::min(item->up_line(), lines + 1);
+                int line = loia::min(item->up_line(), lines + 1);
                 bool adjust_artic = (a->up() && has_staff_artics_up) || (!a->up() && has_staff_artics_down);
                 if (keep_artics_together && adjust_artic && num_close_artics > 0) {
-                    line = std::min(line, 1 + (num_close_artics * 2));
+                    line = loia::min(line, 1 + (num_close_artics * 2));
                 }
                 if (line > 1) {
                     if (leave_tie_space && line % 2) {
@@ -1198,8 +1195,8 @@ void ChordLayout::layout_articulations2(Chord *item, LayoutContext &ctx, bool la
     //
     //    now place all articulations with staff top or bottom anchor, or chord anchor for artics that don't layout close to note
     //
-    staff_top_y = std::min(staff_top_y, chord_top_y);
-    staff_bot_y = std::max(staff_bot_y, chord_bot_y);
+    staff_top_y = loia::min(staff_top_y, chord_top_y);
+    staff_bot_y = loia::max(staff_bot_y, chord_bot_y);
     Articulation *stacc = nullptr;
     for (Articulation *a : item->articulations()) {
         double kearn_height = 0.0;
@@ -1295,8 +1292,8 @@ void ChordLayout::layout_articulations3(Chord *item, Slur *slur, LayoutContext &
         bool slur_below_articulation = a->up() && !(ss->v_staff_idx() < item->v_staff_idx());
         double vert_clearance = slur_below_articulation ? a_shape.vertical_clearance(s_shape) : s_shape.vertical_clearance(a_shape);
         if (vert_clearance < min_dist) {
-            min_dist +=
-                slur->up() ? std::max(a_shape.min_vertical_distance(s_shape), 0.0) : std::max(s_shape.min_vertical_distance(a_shape), 0.0);
+            min_dist += slur->up() ? loia::max(a_shape.min_vertical_distance(s_shape), 0.0) :
+                                     loia::max(s_shape.min_vertical_distance(a_shape), 0.0);
             min_dist *= slur->up() ? -1 : 1;
             for (auto iter2 = iter; iter2 != item->articulations().end(); ++iter2) {
                 Articulation *aa = *iter2;
@@ -1320,7 +1317,7 @@ void ChordLayout::refresh_shape(Chord *item) {
     const Chord *owner = item->is_grace() ? to_chord(item->ownership_parent()) : item;
     auto refresh_segment = [&](Segment *segment) {
         if (!segment) return;
-        const auto count = std::as_const(*segment).shapes().size();
+        const auto count = static_cast<const Segment &>(*segment).shapes().size();
         const auto refresh_staff = [&](staff_idx_t staff) {
             if (staff < count && !segment->staff_shape(staff).empty()) segment->create_shape(staff);
         };
@@ -1337,8 +1334,8 @@ void ChordLayout::refresh_shape(Chord *item) {
 
         const auto authored = owner->staff_idx();
         const auto visual = owner->v_staff_idx();
-        refresh_staff(std::min(authored, visual));
-        if (visual != authored) refresh_staff(std::max(authored, visual));
+        refresh_staff(loia::min(authored, visual));
+        if (visual != authored) refresh_staff(loia::max(authored, visual));
     };
     refresh_segment(item->segment());
     if (item->is_grace_after()) refresh_segment(grace_notes_after_segment(owner));
@@ -1457,7 +1454,7 @@ void ChordLayout::update_ledger_lines(Chord *item, LayoutContext &ctx) {
     // each pass stops at the first note without ledger lines
     int n = static_cast<int>(item->notes().size());
 
-    for (const bool top_to_bottom : {false, true}) {
+    for (const bool top_to_bottom : loia::Array{false, true}) {
         const int from = top_to_bottom ? n - 1 : 0;
         const int delta = top_to_bottom ? -1 : 1;
         loia::Vec<LedgerLineSpec> vec_lines;
@@ -1485,7 +1482,7 @@ void ChordLayout::update_ledger_lines(Chord *item, LayoutContext &ctx) {
             if (note->display_visible()) { // if one note is visible,
                 visible = true;            // all lines between it and the staff are visible
             }
-            hw = std::max(hw, note->head_width());
+            hw = loia::max(hw, note->head_width());
 
             // Experimental:
             // shorten ledger line to avoid collisions with accidentals
@@ -1778,7 +1775,7 @@ void ChordLayout::layout_jianpu_duration_lines(Chord *item, LayoutContext &ctx) 
     // The first line keeps a fifth of a head width clear of the digit box, or of the
     // digit itself where a large font draws it wider than the box.
     const double digit_right =
-        std::max(note->pos().x() + note->bbox_x_shift() + head_width, note->pos().x() + note->ldata()->jianpu_ink_box.right());
+        loia::max(note->pos().x() + note->bbox_x_shift() + head_width, note->pos().x() + note->ldata()->jianpu_ink_box.right());
     const double lengthening_y = note->pos().y();
     line_data.reserve(size_t(lines));
     for (int i = 0; i < lines; ++i) {
@@ -1821,7 +1818,7 @@ void ChordLayout::layout_jianpu_octave_dots(Chord *item, LayoutContext &ctx) {
             continue;
         }
 
-        const int dots = std::abs(octave);
+        const int dots = loia::abs(octave);
         double offset_y = 0.0;
         if (octave > 0) {
             offset_y = -(height * .5 + dots * distance);
@@ -1907,8 +1904,8 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
                 continue;
             }
             SlurTieLayout::compute_up(slur, ctx);
-            const double length = std::max(cr_system_x(slur->end_cr(), false) - cr_system_x(slur->start_cr(), true), 0.0);
-            const double arc = 0.75 * std::sqrt(length / sp / 4.0) * sp;
+            const double length = loia::max(cr_system_x(slur->end_cr(), false) - cr_system_x(slur->start_cr(), true), 0.0);
+            const double arc = 0.75 * loia::sqrt(length / sp / 4.0) * sp;
             const double reach = 0.9 * sp * chord->intrinsic_mag() + arc + ctx.conf().style_absolute(Sid::SLUR_MID_WIDTH);
             if (slur->up()) {
                 top -= reach;
@@ -1920,13 +1917,13 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
     // The top of a chord's digits and upper octave dots, in the coordinates of a main chord
     // whose origin is y_offset above this chord's.
     const auto digits_top = [](const Chord *chord, double y_offset) -> double {
-        double top = DBL_MAX;
+        double top = loia::max_value<double>();
         for (Note *note : chord->notes()) {
             const double y = y_offset + note->ldata()->pos().y();
-            top = std::min(top, y + note->ldata()->bbox().top());
+            top = loia::min(top, y + note->ldata()->bbox().top());
             for (const Note::JianpuOctaveDotData &dot : note->jianpu_octave_dots()) {
                 if (dot.above) {
-                    top = std::min(top, y + dot.pos.y() + dot.bbox.top());
+                    top = loia::min(top, y + dot.pos.y() + dot.bbox.top());
                 }
             }
         }
@@ -1938,12 +1935,12 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
         }
         Chord *chord = to_chord(e);
         double top = digits_top(chord, 0.0);
-        double bottom = -DBL_MAX;
+        double bottom = loia::lowest_value<double>();
         include_slur_extents(chord, top, bottom);
         top -= jianpu_beam_offset(chord, PlacementV::ABOVE, ctx);
         // Grace digits stack above the main digit (layout_pitched), so they can reach higher.
         for (const Chord *grace : chord->grace_notes()) {
-            top = std::min(top, digits_top(grace, grace->ldata()->pos().y()) - jianpu_beam_offset(grace, PlacementV::ABOVE, ctx));
+            top = loia::min(top, digits_top(grace, grace->ldata()->pos().y()) - jianpu_beam_offset(grace, PlacementV::ABOVE, ctx));
         }
         return top;
     };
@@ -1952,15 +1949,15 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
             return e->ldata()->pos().y() + e->ldata()->bbox().bottom();
         }
         Chord *chord = to_chord(e);
-        double bottom = -DBL_MAX;
-        double top = DBL_MAX;
+        double bottom = loia::lowest_value<double>();
+        double top = loia::max_value<double>();
         bool up_note_has_below_dot = false;
         for (Note *note : chord->notes()) {
             const double y = note->ldata()->pos().y();
-            bottom = std::max(bottom, y + note->ldata()->bbox().bottom());
+            bottom = loia::max(bottom, y + note->ldata()->bbox().bottom());
             for (const Note::JianpuOctaveDotData &dot : note->jianpu_octave_dots()) {
                 if (!dot.above) {
-                    bottom = std::max(bottom, y + dot.pos.y() + dot.bbox.bottom());
+                    bottom = loia::max(bottom, y + dot.pos.y() + dot.bbox.bottom());
                     up_note_has_below_dot |= note == chord->up_note();
                 }
             }
@@ -1998,7 +1995,7 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
         Chord::LayoutData *ldata = chord->mutldata();
         const double band_top = baseline_top(chord);
         double slur_dy = dy;
-        if (std::ranges::contains(relaid, static_cast<const MeasureBase *>(chord->measure()))) {
+        if (loia::find(relaid.begin(), relaid.end(), static_cast<const MeasureBase *>(chord->measure())) != relaid.end()) {
             slur_dy = ldata->jianpu_band_top ? band_top - *ldata->jianpu_band_top : 0.0;
         }
         ldata->jianpu_band_top = band_top;
@@ -2059,20 +2056,20 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
 
             for (voice_idx_t voice = 0; voice < voice_count; ++voice) {
                 loia::Vec<EngravingItem *> &items = items_by_voice_here[voice];
-                double baseline = DBL_MAX;
-                double top = DBL_MAX;
-                double bottom = -DBL_MAX;
+                double baseline = loia::max_value<double>();
+                double top = loia::max_value<double>();
+                double bottom = loia::lowest_value<double>();
                 for (EngravingItem *e : items) {
-                    baseline = std::min(baseline, baseline_top(e));
-                    top = std::min(top, extent_top(e));
-                    bottom = std::max(bottom, extent_bottom(e));
+                    baseline = loia::min(baseline, baseline_top(e));
+                    top = loia::min(top, extent_top(e));
+                    bottom = loia::max(bottom, extent_bottom(e));
                 }
-                if (baseline == DBL_MAX) {
+                if (baseline == loia::max_value<double>()) {
                     continue;
                 }
-                max_above[voice] = std::max(max_above[voice], baseline - top);
-                max_below[voice] = std::max(max_below[voice], bottom - baseline);
-                groups_by_voice[voice].push_back(std::move(items));
+                max_above[voice] = loia::max(max_above[voice], baseline - top);
+                max_below[voice] = loia::max(max_below[voice], bottom - baseline);
+                groups_by_voice[voice].push_back(loia::move(items));
             }
         }
     }
@@ -2085,10 +2082,10 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
     // voice's reach below and its own reach above, starting at the top voice's unshifted
     // baseline.
     loia::Array<loia::Optional<double>, voice_count> band_target_top{};
-    if (std::ranges::count_if(groups_by_voice, [](const auto &groups) { return !groups.empty(); }) >= 2) {
-        double next_baseline = DBL_MAX;
+    if (loia::count_if(groups_by_voice.begin(), groups_by_voice.end(), [](const auto &groups) noexcept { return !groups.empty(); }) >= 2) {
+        double next_baseline = loia::max_value<double>();
         for (EngravingItem *e : groups_by_voice[top_voice].front()) {
-            next_baseline = std::min(next_baseline, baseline_top(e));
+            next_baseline = loia::min(next_baseline, baseline_top(e));
         }
         const double voice_distance =
             ctx.conf().style_absolute(Sid::JIANPU_VOICE_VERTICAL_DISTANCE) * staff->staff_mag(jianpu_measures.front()->tick());
@@ -2109,9 +2106,9 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
     for (voice_idx_t voice = 0; voice < voice_count; ++voice) {
         const loia::Optional<double> target_top = band_target_top[voice];
         for (const loia::Vec<EngravingItem *> &segment_items : groups_by_voice[voice]) {
-            double top = DBL_MAX;
+            double top = loia::max_value<double>();
             for (EngravingItem *e : segment_items) {
-                top = std::min(top, baseline_top(e));
+                top = loia::min(top, baseline_top(e));
             }
             const double dy = target_top ? *target_top - top : 0.0;
             for (EngravingItem *e : segment_items) {
@@ -2187,8 +2184,8 @@ ChordPosInfo ChordLayout::calculate_chord_pos_info(Segment *segment, staff_idx_t
         if (chord->up()) {
             ++pos_info.up_voices;
             for (Note *n : chord->notes()) pos_info.up_stem_notes.push_back(n);
-            pos_info.up_dots = std::max(pos_info.up_dots, chord->dots());
-            pos_info.max_up_mag = std::max(pos_info.max_up_mag, chord->mag());
+            pos_info.up_dots = loia::max(pos_info.up_dots, chord->dots());
+            pos_info.max_up_mag = loia::max(pos_info.max_up_mag, chord->mag());
             if (!pos_info.up_hooks && !chord->beam()) {
                 pos_info.up_hooks = chord->hook();
             }
@@ -2198,8 +2195,8 @@ ChordPosInfo ChordLayout::calculate_chord_pos_info(Segment *segment, staff_idx_t
         } else {
             ++pos_info.down_voices;
             for (Note *n : chord->notes()) pos_info.down_stem_notes.push_back(n);
-            pos_info.down_dots = std::max(pos_info.down_dots, chord->dots());
-            pos_info.max_down_mag = std::max(pos_info.max_down_mag, chord->mag());
+            pos_info.down_dots = loia::max(pos_info.down_dots, chord->dots());
+            pos_info.max_down_mag = loia::max(pos_info.max_down_mag, chord->mag());
             if (!pos_info.down_hooks && !chord->beam()) {
                 pos_info.down_hooks = chord->hook();
             }
@@ -2219,22 +2216,22 @@ void ChordLayout::calculate_max_note_widths(ChordPosInfo &pos_info, const Fracti
 
     // layout upstem noteheads
     if (pos_info.up_voices > 1) {
-        std::sort(pos_info.up_stem_notes.begin(), pos_info.up_stem_notes.end(),
-                  [](Note *n1, const Note *n2) -> bool { return n1->string_or_line() > n2->string_or_line(); });
+        loia::sort(pos_info.up_stem_notes.begin(), pos_info.up_stem_notes.end(),
+                   [](Note *n1, const Note *n2) noexcept -> bool { return n1->string_or_line() > n2->string_or_line(); });
     }
     if (pos_info.up_voices) {
         double hw = layout_chords2(pos_info.up_stem_notes, true, ctx);
-        pos_info.max_up_width = std::max(pos_info.max_up_width, hw);
+        pos_info.max_up_width = loia::max(pos_info.max_up_width, hw);
     }
 
     // layout downstem noteheads
     if (pos_info.down_voices > 1) {
-        std::sort(pos_info.down_stem_notes.begin(), pos_info.down_stem_notes.end(),
-                  [](Note *n1, const Note *n2) -> bool { return n1->string_or_line() > n2->string_or_line(); });
+        loia::sort(pos_info.down_stem_notes.begin(), pos_info.down_stem_notes.end(),
+                   [](Note *n1, const Note *n2) noexcept -> bool { return n1->string_or_line() > n2->string_or_line(); });
     }
     if (pos_info.down_voices) {
         double hw = layout_chords2(pos_info.down_stem_notes, false, ctx);
-        pos_info.max_down_width = std::max(pos_info.max_down_width, hw);
+        pos_info.max_down_width = loia::max(pos_info.max_down_width, hw);
     }
 }
 
@@ -2294,7 +2291,8 @@ void ChordLayout::apply_chord_offsets(Segment *segment, staff_idx_t staff_idx, t
         notes.append_range(pos_info.down_stem_notes.as_span());
     }
     if (pos_info.up_voices + pos_info.down_voices > 1) {
-        std::sort(notes.begin(), notes.end(), [](Note *n1, const Note *n2) -> bool { return n1->string_or_line() > n2->string_or_line(); });
+        loia::sort(notes.begin(), notes.end(),
+                   [](Note *n1, const Note *n2) noexcept -> bool { return n1->string_or_line() > n2->string_or_line(); });
     }
     layout_chords3(pos_info.chords, notes, staff, ctx);
 }
@@ -2421,8 +2419,8 @@ void ChordLayout::calculate_chord_offsets(Segment *segment, staff_idx_t staff_id
                 break;
             }
         }
-        std::sort(overlap_notes.begin(), overlap_notes.end(),
-                  [](Note *n1, const Note *n2) -> bool { return n1->string_or_line() > n2->string_or_line(); });
+        loia::sort(overlap_notes.begin(), overlap_notes.end(),
+                   [](Note *n1, const Note *n2) noexcept -> bool { return n1->string_or_line() > n2->string_or_line(); });
 
         // determine nature of overlap
         bool share_heads = true;                  // can all overlapping notes share heads?
@@ -2525,7 +2523,7 @@ void ChordLayout::calculate_chord_offsets(Segment *segment, staff_idx_t staff_id
         int first_ledger_below = staff->lines(bottom_up_note->tick()) * 2;
         int top_down_stem_len = 0;
         if (!conflict_unison && top_down_note->chord()->stem()) {
-            top_down_stem_len = std::round(top_down_note->chord()->stem()->bbox.height() / sp * 2);
+            top_down_stem_len = loia::round(top_down_note->chord()->stem()->bbox.height() / sp * 2);
             if (bottom_up_note->string_or_line() > first_ledger_below - 1 &&
                 top_down_note->string_or_line() < bottom_up_note->string_or_line() &&
                 top_down_note->string_or_line() + top_down_stem_len >= first_ledger_below) {
@@ -2536,7 +2534,7 @@ void ChordLayout::calculate_chord_offsets(Segment *segment, staff_idx_t staff_id
         int first_ledger_above = -2;
         int bottom_up_stem_len = 0;
         if (!conflict_unison && bottom_up_note->chord()->stem()) {
-            bottom_up_stem_len = std::round(bottom_up_note->chord()->stem()->bbox.height() / sp * 2);
+            bottom_up_stem_len = loia::round(bottom_up_note->chord()->stem()->bbox.height() / sp * 2);
             if (top_down_note->string_or_line() < -1 && top_down_note->string_or_line() < bottom_up_note->string_or_line() &&
                 bottom_up_note->string_or_line() - bottom_up_stem_len <= first_ledger_above) {
                 ledger_overlap_above = true;
@@ -2644,12 +2642,12 @@ void ChordLayout::calculate_chord_offsets(Segment *segment, staff_idx_t staff_id
                     // Create space between stem and ledger line above staff
                     clear_right += pos_info.max_down_width + ledger_len + ledger_gap - pos_info.max_up_width + stem_width;
                 } else {
-                    clear_right += stem_width + std::max(pos_info.max_down_width - pos_info.max_up_width, 0.0) + overlap_padding;
+                    clear_right += stem_width + loia::max(pos_info.max_down_width - pos_info.max_up_width, 0.0) + overlap_padding;
                 }
             } else {
                 pos_info.down_dots = 0; // no need to adjust for dots in this case
             }
-            offset_info.up_offset = std::max(clear_left, clear_right);
+            offset_info.up_offset = loia::max(clear_left, clear_right);
             // Check if there's enough space to tuck under a flag
             Note *top_up_note = pos_info.up_stem_notes.back();
             // Move notes out of the way of straight flags
@@ -2666,7 +2664,7 @@ void ChordLayout::calculate_chord_offsets(Segment *segment, staff_idx_t staff_id
                 if (is_tab) {
                     offset_info.up_offset = hook_width + pos_info.max_down_width;
                 }
-                offset_info.up_offset = std::max(offset_info.up_offset, pos_info.max_down_width + 0.1 * sp);
+                offset_info.up_offset = loia::max(offset_info.up_offset, pos_info.max_down_width + 0.1 * sp);
                 offset_info.dot_adjust_threshold = pos_info.max_up_width - 0.3 * sp;
             }
             // if downstem chord is small, don't center
@@ -2701,7 +2699,7 @@ void ChordLayout::calculate_chord_offsets(Segment *segment, staff_idx_t staff_id
         }
         offset_info.dot_adjust *= mag;
         // only by amount over threshold
-        offset_info.dot_adjust = std::max(offset_info.dot_adjust - offset_info.dot_adjust_threshold, 0.0);
+        offset_info.dot_adjust = loia::max(offset_info.dot_adjust - offset_info.dot_adjust_threshold, 0.0);
     }
     if (separation == 1) {
         offset_info.dot_adjust += 0.1 * sp;
@@ -2851,7 +2849,7 @@ double ChordLayout::layout_chords2(loia::Vec<Note *> &notes, bool up, LayoutCont
         // but no need to do anything about it if either note is invisible
         bool same_track = track_idx == prev_track_idx;
 
-        bool conflict = (std::abs(prev_line - line) < 2) && (prev_staff_idx == staff_idx) && note->display_visible() && prev_visible &&
+        bool conflict = (loia::abs(prev_line - line) < 2) && (prev_staff_idx == staff_idx) && note->display_visible() && prev_visible &&
                         (same_track || Chord::combine_voice(chord, prev_chord));
 
         // this note is on opposite side of stem as previous note
@@ -2898,7 +2896,7 @@ double ChordLayout::layout_chords2(loia::Vec<Note *> &notes, bool up, LayoutCont
         if (!mirror) {
             const double fret_background = ctx.conf().style_s(Sid::TAB_FRET_PADDING).val() * note->spatium();
             const double note_width = is_tab ? note->tab_head_width(tab) + 2 * fret_background : note->bbox_right_pos();
-            max_width = std::max(max_width, note_width);
+            max_width = loia::max(max_width, note_width);
         }
 
         // prepare for next iteration
@@ -3086,9 +3084,9 @@ void ChordLayout::set_dot_relative_line(Note *note, int dot_move, LayoutContext 
     }
 
     auto &dots = note->mutldata()->dots;
-    dots.resize(static_cast<size_t>(std::max(cdots, 0)));
+    dots.resize(static_cast<size_t>(loia::max(cdots, 0)));
 
-    const size_t authored = size_t(std::max(raw_dots, 0));
+    const size_t authored = size_t(loia::max(raw_dots, 0));
     const size_t first = authored > dots.size() && note->on_jianpu_staff() ? authored - dots.size() : 0;
     const double dot_mag = note->mag() * ctx.conf().style_d(Sid::DOT_MAG);
     const double dot_mag_s = dot_mag * (note->style().spatium() / note->default_spatium());
@@ -3128,7 +3126,7 @@ void ChordLayout::set_dot_x(const loia::Vec<Chord *> &chords, const loia::Array<
         }
     }
 
-    const double max_pos_x = std::max(up_dot_pos_x, down_dot_pos_x);
+    const double max_pos_x = loia::max(up_dot_pos_x, down_dot_pos_x);
     for (Chord *chord : chords) {
         if (chord_has_dots_all_invisible(chord)) {
             continue;
@@ -3266,7 +3264,8 @@ void ChordLayout::layout_chords3(const loia::Vec<Chord *> &chords, const loia::V
         double min_dot_pos_x = 0.0;
 
         loia::Vec<Note *> chord_notes = chord->notes().to_vec();
-        std::sort(chord_notes.begin(), chord_notes.end(), [](Note *n1, const Note *n2) -> bool { return n1->line() < n2->line(); });
+        loia::sort(chord_notes.begin(), chord_notes.end(),
+                   [](Note *n1, const Note *n2) noexcept -> bool { return n1->line() < n2->line(); });
         for (Note *note : chord_notes) {
             double note_x = 0.0;
             // Jianpu digits are neither mirrored nor offset to a stem side.
@@ -3297,11 +3296,11 @@ void ChordLayout::layout_chords3(const loia::Vec<Chord *> &chords, const loia::V
             const double dot_x = note_x + note->head_body_width() + chord->pos().x();
             if (chord->dots()) {
                 const size_t idx = (::mu::engraving::voices * (chord->staff_idx() - staff->idx() + 1)) + chord->voice();
-                dot_pos[idx] = std::max(dot_pos[idx], dot_x);
+                dot_pos[idx] = loia::max(dot_pos[idx], dot_x);
             }
 
             note->mutldata()->set_pos_x(note_x);
-            min_dot_pos_x = std::max(min_dot_pos_x, dot_x);
+            min_dot_pos_x = loia::max(min_dot_pos_x, dot_x);
         }
 
         //---------------------------------------------------
@@ -3313,9 +3312,9 @@ void ChordLayout::layout_chords3(const loia::Vec<Chord *> &chords, const loia::V
             if (chord_has_dots_all_invisible(chord)) {
                 chord->mutldata()->dot_pos_x = min_dot_pos_x;
             } else if (chord->up()) {
-                up_dot_pos_x = std::max(up_dot_pos_x, min_dot_pos_x);
+                up_dot_pos_x = loia::max(up_dot_pos_x, min_dot_pos_x);
             } else {
-                down_dot_pos_x = std::max(down_dot_pos_x, min_dot_pos_x);
+                down_dot_pos_x = loia::max(down_dot_pos_x, min_dot_pos_x);
             }
         }
     }
@@ -3359,7 +3358,7 @@ void ChordLayout::get_note_list_for_dots(Chord *c, loia::Vec<Note *> &top_down_n
     track_idx_t start_voice = c->track() - c->voice();
     // Get the last track we need to check for cross staff notes.
     // Either 1 stave away from the stave we are laying out or the bottom staff of the part
-    track_idx_t last_voice = std::min(c->v_staff_idx() + 2, part_bottom_staff) * ::mu::engraving::voices;
+    track_idx_t last_voice = loia::min(c->v_staff_idx() + 2, part_bottom_staff) * ::mu::engraving::voices;
 
     // Check for cross staff notes on staff above without dots
     if (part_top_staff != c->v_staff_idx()) {
@@ -3438,8 +3437,8 @@ void ChordLayout::get_note_list_for_dots(Chord *c, loia::Vec<Note *> &top_down_n
         }
     }
     // our two lists now contain only notes that are on lines
-    std::sort(top_down_notes.begin(), top_down_notes.end(), [](Note *n1, Note *n2) { return n1->line() < n2->line(); });
-    std::sort(bottom_up_notes.begin(), bottom_up_notes.end(), [](Note *n1, Note *n2) { return n1->line() > n2->line(); });
+    loia::sort(top_down_notes.begin(), top_down_notes.end(), [](Note *n1, Note *n2) noexcept { return n1->line() < n2->line(); });
+    loia::sort(bottom_up_notes.begin(), bottom_up_notes.end(), [](Note *n1, Note *n2) noexcept { return n1->line() > n2->line(); });
 }
 
 void ChordLayout::append_grace_notes(Chord *chord, LayoutContext &ctx) {
@@ -3742,7 +3741,7 @@ void ChordLayout::create_paren_groups(Chord *chord) {
     loia::Vec<Note *> generated;
     for (Note *note : chord->notes())
         if (note->ldata()->has_generated_parens() && !note->parenthesis_info()) generated.push_back(note);
-    if (!generated.empty()) groups.emplace_back(std::move(generated), true);
+    if (!generated.empty()) groups.emplace_back(loia::move(generated), true);
 
     auto &output = chord->mutldata()->parentheses;
     auto shape = chord->shape();
@@ -3751,9 +3750,11 @@ void ChordLayout::create_paren_groups(Chord *chord) {
     output.clear();
     output.reserve(groups.size());
     for (size_t i = 0; i < groups.size(); ++i) {
-        auto &group = output.emplace_back(Chord::ParenthesisGroup{std::move(groups[i]), {}, {}});
-        const bool any_visible = std::ranges::any_of(group.info.notes(), [](const Note *note) { return note->display_visible(); });
-        for (bool left : {true, false}) {
+        auto &group = output.emplace_back(Chord::ParenthesisGroup{loia::move(groups[i]), {}, {}});
+        const auto notes = group.info.notes();
+        const bool any_visible =
+            loia::any_of(notes.begin(), notes.end(), [](const Note *note) noexcept { return note->display_visible(); });
+        for (bool left : loia::Array{true, false}) {
             ParenthesisData &paren = left ? group.left : group.right;
             paren.track = chord->track();
             paren.direction = left ? DirectionH::LEFT : DirectionH::RIGHT;

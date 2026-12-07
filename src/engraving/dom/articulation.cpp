@@ -22,14 +22,15 @@
 
 #include "articulation.h"
 
+#include <loia/algo.h>
 #include <loia/flat_set.h>
 #include <loia/hash_map.h>
+#include <loia/utility.h>
 
 #include "beam.h"
 #include "chord.h"
 #include "chordrest.h"
 #include "engraving/style/styletypes.h"
-#include "global/flatmap.h"
 #include "log.h"
 #include "measure.h"
 #include "note.h"
@@ -600,7 +601,8 @@ struct ArticulationGroup {
     SymId second;
 
     bool operator<(const ArticulationGroup &other) const noexcept {
-        return std::minmax(first, second) < std::minmax(other.first, other.second);
+        return loia::Pair{loia::min(first, second), loia::max(first, second)} <
+               loia::Pair{loia::min(other.first, other.second), loia::max(other.first, other.second)};
     }
 };
 
@@ -627,27 +629,34 @@ static const loia::HashMap<SymId, ArticulationGroup> articulation_below_split_gr
     return loia::HashMap<SymId, ArticulationGroup>::from_span(vals);
 }();
 
-static const muse::FlatMap<ArticulationGroup, SymId> articulation_above_join_groups = {
-    {{SymId::ARTIC_STACCATO_ABOVE, SymId::ARTIC_ACCENT_ABOVE}, SymId::ARTIC_ACCENT_STACCATO_ABOVE},
-    {{SymId::ARTIC_TENUTO_ABOVE, SymId::ARTIC_ACCENT_ABOVE}, SymId::ARTIC_TENUTO_ACCENT_ABOVE},
-    {{SymId::ARTIC_TENUTO_ABOVE, SymId::ARTIC_STACCATO_ABOVE}, SymId::ARTIC_TENUTO_STACCATO_ABOVE},
-    {{SymId::ARTIC_STACCATO_ABOVE, SymId::ARTIC_MARCATO_ABOVE}, SymId::ARTIC_MARCATO_STACCATO_ABOVE},
-    {{SymId::ARTIC_TENUTO_ABOVE, SymId::ARTIC_MARCATO_ABOVE}, SymId::ARTIC_MARCATO_TENUTO_ABOVE},
-};
+static const loia::FlatMap<ArticulationGroup, SymId> articulation_above_join_groups = [] {
+    static constexpr loia::Pair<ArticulationGroup, SymId> vals[] = {
+        {{SymId::ARTIC_STACCATO_ABOVE, SymId::ARTIC_ACCENT_ABOVE}, SymId::ARTIC_ACCENT_STACCATO_ABOVE},
+        {{SymId::ARTIC_TENUTO_ABOVE, SymId::ARTIC_ACCENT_ABOVE}, SymId::ARTIC_TENUTO_ACCENT_ABOVE},
+        {{SymId::ARTIC_TENUTO_ABOVE, SymId::ARTIC_STACCATO_ABOVE}, SymId::ARTIC_TENUTO_STACCATO_ABOVE},
+        {{SymId::ARTIC_STACCATO_ABOVE, SymId::ARTIC_MARCATO_ABOVE}, SymId::ARTIC_MARCATO_STACCATO_ABOVE},
+        {{SymId::ARTIC_TENUTO_ABOVE, SymId::ARTIC_MARCATO_ABOVE}, SymId::ARTIC_MARCATO_TENUTO_ABOVE},
+    };
+    return loia::FlatMap<ArticulationGroup, SymId>::from_span(vals);
+}();
 
-static const muse::FlatMap<SymId, SymId> articulation_placements = {
-    {SymId::ARTIC_STACCATISSIMO_ABOVE, SymId::ARTIC_STACCATISSIMO_BELOW},
-    {SymId::ARTIC_STACCATISSIMO_STROKE_ABOVE, SymId::ARTIC_STACCATISSIMO_STROKE_BELOW},
-    {SymId::ARTIC_STACCATISSIMO_WEDGE_ABOVE, SymId::ARTIC_STACCATISSIMO_WEDGE_BELOW},
-    {SymId::ARTIC_STACCATO_ABOVE, SymId::ARTIC_STACCATO_BELOW},
-    {SymId::ARTIC_ACCENT_STACCATO_ABOVE, SymId::ARTIC_ACCENT_STACCATO_BELOW},
-    {SymId::ARTIC_MARCATO_STACCATO_ABOVE, SymId::ARTIC_MARCATO_STACCATO_BELOW},
-    {SymId::ARTIC_TENUTO_STACCATO_ABOVE, SymId::ARTIC_TENUTO_STACCATO_BELOW},
-    {SymId::ARTIC_TENUTO_ACCENT_ABOVE, SymId::ARTIC_TENUTO_ACCENT_BELOW},
-    {SymId::ARTIC_MARCATO_TENUTO_ABOVE, SymId::ARTIC_MARCATO_TENUTO_BELOW},
-    {SymId::ARTIC_TENUTO_ABOVE, SymId::ARTIC_TENUTO_BELOW},
-    {SymId::ARTIC_MARCATO_ABOVE, SymId::ARTIC_MARCATO_BELOW},
-    {SymId::ARTIC_ACCENT_ABOVE, SymId::ARTIC_ACCENT_BELOW}};
+static const loia::FlatMap<SymId, SymId> articulation_placements = [] {
+    static constexpr loia::Pair<SymId, SymId> vals[] = {
+        {SymId::ARTIC_STACCATISSIMO_ABOVE, SymId::ARTIC_STACCATISSIMO_BELOW},
+        {SymId::ARTIC_STACCATISSIMO_STROKE_ABOVE, SymId::ARTIC_STACCATISSIMO_STROKE_BELOW},
+        {SymId::ARTIC_STACCATISSIMO_WEDGE_ABOVE, SymId::ARTIC_STACCATISSIMO_WEDGE_BELOW},
+        {SymId::ARTIC_STACCATO_ABOVE, SymId::ARTIC_STACCATO_BELOW},
+        {SymId::ARTIC_ACCENT_STACCATO_ABOVE, SymId::ARTIC_ACCENT_STACCATO_BELOW},
+        {SymId::ARTIC_MARCATO_STACCATO_ABOVE, SymId::ARTIC_MARCATO_STACCATO_BELOW},
+        {SymId::ARTIC_TENUTO_STACCATO_ABOVE, SymId::ARTIC_TENUTO_STACCATO_BELOW},
+        {SymId::ARTIC_TENUTO_ACCENT_ABOVE, SymId::ARTIC_TENUTO_ACCENT_BELOW},
+        {SymId::ARTIC_MARCATO_TENUTO_ABOVE, SymId::ARTIC_MARCATO_TENUTO_BELOW},
+        {SymId::ARTIC_TENUTO_ABOVE, SymId::ARTIC_TENUTO_BELOW},
+        {SymId::ARTIC_MARCATO_ABOVE, SymId::ARTIC_MARCATO_BELOW},
+        {SymId::ARTIC_ACCENT_ABOVE, SymId::ARTIC_ACCENT_BELOW},
+    };
+    return loia::FlatMap<SymId, SymId>::from_span(vals);
+}();
 
 loia::FlatSet<SymId> split_articulations(const loia::FlatSet<SymId> &articulation_symbol_ids) {
     loia::FlatSet<SymId> result;
@@ -683,7 +692,7 @@ loia::FlatSet<SymId> join_articulations(const loia::FlatSet<SymId> &articulation
         vsymbol_ids.push_back(id);
     }
 
-    std::sort(vsymbol_ids.begin(), vsymbol_ids.end(), [](SymId l, SymId r) { return l > r; });
+    loia::sort(vsymbol_ids.begin(), vsymbol_ids.end(), [](SymId l, SymId r) noexcept { return l > r; });
 
     loia::FlatSet<SymId> splitted_symbols;
 
@@ -718,7 +727,7 @@ loia::FlatSet<SymId> join_articulations(const loia::FlatSet<SymId> &articulation
         }
     }
 
-    std::sort(result.begin(), result.end(), [](SymId l, SymId r) { return l < r; });
+    loia::sort(result.begin(), result.end(), [](SymId l, SymId r) noexcept { return l < r; });
 
     return loia::FlatSet<SymId>(result.begin(), result.end());
 }

@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "write470plan.h"
 
-#include <algorithm>
 #include <stdexcept>
 
 #include <loia/algo.h>
+#include <loia/array.h>
 #include <loia/fmt.h>
+#include <loia/limits.h>
+#include <loia/utility.h>
 
 #include "engraving/automation/automationdata.h"
 #include "engraving/dom/barline.h"
@@ -59,6 +61,34 @@ void charge(loia::usize bytes) {
     if (auto *budget = muse::io::active_write_budget; budget && !budget->charge(bytes)) throw muse::io::WriteBudgetStop{};
 }
 
+// Local bottom-up stable merge sort allowing throwing comparisons (cooperative write-budget polling).
+template <class T, class Comp>
+void stable_sort_with_poll(loia::Vec<T> &items, Comp comp) {
+    const loia::usize n = items.size();
+    if (n <= 1) return;
+    loia::Vec<T> scratch;
+    scratch.reserve(n);
+    for (loia::usize width = 1; width < n; width *= 2) {
+        scratch.clear();
+        for (loia::usize left = 0; left < n; left += 2 * width) {
+            const loia::usize mid = loia::min(left + width, n);
+            const loia::usize right = loia::min(left + 2 * width, n);
+            loia::usize i = left;
+            loia::usize j = mid;
+            while (i < mid && j < right) {
+                if (comp(items[j], items[i])) {
+                    scratch.push_back(loia::move(items[j++]));
+                } else {
+                    scratch.push_back(loia::move(items[i++]));
+                }
+            }
+            while (i < mid) scratch.push_back(loia::move(items[i++]));
+            while (j < right) scratch.push_back(loia::move(items[j++]));
+        }
+        loia::swap(items, scratch);
+    }
+}
+
 loia::String eid_to_string(const EID &eid) {
     if (!eid.is_valid()) throw std::invalid_argument("4.70 source warning has an invalid EID");
     char buf[EID::max_str_size];
@@ -92,7 +122,7 @@ bool lyrics_center_between_staves(const Lyrics &lyrics) {
 }
 
 bool valid_tie_locator(loia::StrView id) {
-    for (const auto prefix : {"locator:score:", "measure:", "tick:", "track:", "note:"}) {
+    for (const char *prefix : loia::Array<const char *, 5>{"locator:score:", "measure:", "tick:", "track:", "note:"}) {
         if (!id.starts_with(prefix)) return false;
         id.remove_prefix(loia::StrView(prefix).size());
         const auto slash = id.find('/');
@@ -472,7 +502,7 @@ bool sort_legacy_percussion_notes(loia::Vec<LegacyNote> &notes, const Chord &cho
         }
     }
     // Unison order is observable through NoteIdx. Use the reader's exact sort.
-    std::sort(notes.begin(), notes.end(), [](const LegacyNote &a, const LegacyNote &b) {
+    stable_sort_with_poll(notes, [](const LegacyNote &a, const LegacyNote &b) {
         poll();
         if (a.line != b.line) return a.line > b.line;
         if (a.pitch != b.pitch) return a.pitch < b.pitch;
@@ -496,7 +526,7 @@ struct ScorePlanner {
 
     void merge_parentheses(const Chord &chord, Write470NoteParenMerge &group, unsigned ordinal) {
         const auto &table = chord.authored_overrides;
-        for (auto role : {AuthoredChildRole::PAREN_LEFT, AuthoredChildRole::PAREN_RIGHT}) {
+        for (auto role : loia::Array{AuthoredChildRole::PAREN_LEFT, AuthoredChildRole::PAREN_RIGHT}) {
             AuthoredChildKey incoming{role, ordinal, 0, 1};
             const auto *carrier = table.carrier(incoming);
             auto conflict = [&] {
@@ -641,7 +671,7 @@ struct ScorePlanner {
             }
             out.push_back({long_name, pos, loia::move(value)});
         };
-        for (bool long_name : {true, false}) {
+        for (bool long_name : loia::Array{true, false}) {
             const auto visible = [&](InstrumentLabelVisibility v) {
                 return v != InstrumentLabelVisibility::HIDE && !(v == InstrumentLabelVisibility::AUTO && hide_auto);
             };
@@ -1251,7 +1281,7 @@ struct ScorePlanner {
         }
         for (auto &[key, events] : plan.voice_events) {
             // Pairs with the same tick retain the source map's order, start before end.
-            std::stable_sort(events.begin(), events.end(), [](const auto &a, const auto &b) {
+            stable_sort_with_poll(events, [](const auto &a, const auto &b) {
                 poll();
                 return a.location.frac() < b.location.frac();
             });
@@ -1375,7 +1405,8 @@ Write470Plan build_write470_plan(const Score &selected, loia::Optional<Write470V
         ScorePlanner planner{*score, plan, result.warnings, blocked};
         if (excerpt) {
             auto id = excerpt->initial_part_id();
-            if (id.is_valid() && id.to_uint64() > INT_MAX) planner.reject(*score, "initialPartId outside the legacy integer range");
+            if (id.is_valid() && id.to_uint64() > loia::max_value<int>())
+                planner.reject(*score, "initialPartId outside the legacy integer range");
             if (!legacy_excerpt_tracks(*excerpt, plan))
                 planner.reject(*score, "embedded excerpt Tracklist that changes when read by 4.7.6");
         }

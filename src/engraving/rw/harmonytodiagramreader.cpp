@@ -22,6 +22,7 @@
 #include "harmonytodiagramreader.h"
 
 #include <loia/hash_map.h>
+#include <loia/utility.h>
 
 using namespace mu::engraving::rw;
 
@@ -58,7 +59,7 @@ loia::HashMap<loia::String, HarmonyToDiagramReader::FretDiagramInfo> HarmonyToDi
                 }
 
                 if (!harmony.empty() && !diagram.empty()) {
-                    result.insert({std::move(harmony), {std::move(diagram), std::move(pattern)}});
+                    result.insert({loia::move(harmony), {loia::move(diagram), loia::move(pattern)}});
                 }
             } else {
                 reader.unknown();

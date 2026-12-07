@@ -21,8 +21,7 @@
  */
 #include "mmrestlayout.h"
 
-#include <algorithm>
-
+#include <loia/array.h>
 #include <loia/flat_set.h>
 #include <loia/hash_map.h>
 
@@ -130,7 +129,7 @@ void MMRestLayout::clear_display_copies(Measure *measure) {
 void MMRestLayout::reuse_existing_mm_rest(LayoutContext &ctx, Measure *measure, Fraction len) {
     const Fraction old_len = measure->ticks();
     if (old_len != len) {
-        for (const auto type : {SegmentType::END_BAR_LINE, SegmentType::CLEF, SegmentType::BREATH}) {
+        for (const auto type : loia::Array{SegmentType::END_BAR_LINE, SegmentType::CLEF, SegmentType::BREATH}) {
             if (Segment *segment = measure->find_rendered_segment_r(type, old_len)) segment->set_rtick(len);
         }
         measure->set_ticks(len);
@@ -230,7 +229,7 @@ void MMRestLayout::populate_display_copies(Measure *first_measure, Measure *last
             mmr_measure->add(display_copy(*range, *mmr_measure));
         }
     }
-    for (const auto type : {SegmentType::HEADER_CLEF, SegmentType::CLEF})
+    for (const auto type : loia::Array{SegmentType::HEADER_CLEF, SegmentType::CLEF})
         copy_elements(first_measure->find_segment_r(type, Fraction(0, 1)), mmr_measure, Fraction(0, 1), ctx, false);
     if (auto *source = last_measure->find_segment_r(SegmentType::KEY_SIG, last_measure->ticks())) {
         auto *target = copy_elements(source, mmr_measure, mmr_measure->ticks(), ctx, false);

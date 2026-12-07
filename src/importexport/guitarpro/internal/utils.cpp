@@ -21,6 +21,8 @@
  */
 #include "utils.h"
 
+#include <loia/flat_set.h>
+
 #include "engraving/dom/chord.h"
 #include "engraving/dom/dummyparent.h"
 #include "engraving/dom/factory.h"
@@ -31,7 +33,6 @@
 #include "engraving/dom/score.h"
 #include "engraving/dom/segment.h"
 #include "engraving/style/styledef.h"
-#include "global/flatmap.h"
 #include "log.h"
 #include "realfn.h"
 
@@ -69,40 +70,44 @@ int harmonic_overtone(Note *note, float harmonic_value, int harmonic_type) {
 }
 
 loia::Vec<int> standard_tuning_for(int midi_program, int strings_count) {
-    static const muse::FlatMap<loia::Pair<int, /* program */ int /* strings count */>, loia::Vec<int>> tunings{
-        // Guitars 6 strings
-        {{25, 6}, loia::Vec<int>::of(40, 45, 50, 55, 59, 64)},
-        {{26, 6}, loia::Vec<int>::of(40, 45, 50, 55, 59, 64)},
-        {{27, 6}, loia::Vec<int>::of(40, 45, 50, 55, 59, 64)},
-        {{28, 6}, loia::Vec<int>::of(40, 45, 50, 55, 59, 64)},
-        {{29, 6}, loia::Vec<int>::of(40, 45, 50, 55, 59, 64)},
-        {{30, 6}, loia::Vec<int>::of(40, 45, 50, 55, 59, 64)},
-        {{31, 6}, loia::Vec<int>::of(40, 45, 50, 55, 59, 64)},
-        {{32, 6}, loia::Vec<int>::of(40, 45, 50, 55, 59, 64)},
-        // Guitars 7 strings
-        {{25, 7}, loia::Vec<int>::of(35, 40, 45, 50, 55, 59, 64)},
-        {{26, 7}, loia::Vec<int>::of(35, 40, 45, 50, 55, 59, 64)},
-        {{27, 7}, loia::Vec<int>::of(35, 40, 45, 50, 55, 59, 64)},
-        {{28, 7}, loia::Vec<int>::of(35, 40, 45, 50, 55, 59, 64)},
-        {{29, 7}, loia::Vec<int>::of(35, 40, 45, 50, 55, 59, 64)},
-        {{30, 7}, loia::Vec<int>::of(35, 40, 45, 50, 55, 59, 64)},
-        {{31, 7}, loia::Vec<int>::of(35, 40, 45, 50, 55, 59, 64)},
-        {{32, 7}, loia::Vec<int>::of(35, 40, 45, 50, 55, 59, 64)},
-        // Basses 4 strings
-        {{33, 4}, loia::Vec<int>::of(28, 33, 38, 43)},
-        {{34, 4}, loia::Vec<int>::of(28, 33, 38, 43)},
-        {{35, 4}, loia::Vec<int>::of(28, 33, 38, 43)},
-        {{36, 4}, loia::Vec<int>::of(28, 33, 38, 43)},
-        {{37, 4}, loia::Vec<int>::of(28, 33, 38, 43)},
-        {{38, 4}, loia::Vec<int>::of(28, 33, 38, 43)},
-        // Basses 5 strings
-        {{33, 5}, loia::Vec<int>::of(23, 28, 33, 38, 43)},
-        {{34, 5}, loia::Vec<int>::of(23, 28, 33, 38, 43)},
-        {{35, 5}, loia::Vec<int>::of(23, 28, 33, 38, 43)},
-        {{36, 5}, loia::Vec<int>::of(23, 28, 33, 38, 43)},
-        {{37, 5}, loia::Vec<int>::of(23, 28, 33, 38, 43)},
-        {{38, 5}, loia::Vec<int>::of(23, 28, 33, 38, 43)},
-    };
+    static const loia::FlatMap<loia::Pair<int, /* program */ int /* strings count */>, loia::Vec<int>> tunings = [] {
+        using Map = loia::FlatMap<loia::Pair<int, int>, loia::Vec<int>>;
+        const Map::value_type entries[] = {
+            // Guitars 6 strings
+            {{25, 6}, loia::Vec<int>::of(40, 45, 50, 55, 59, 64)},
+            {{26, 6}, loia::Vec<int>::of(40, 45, 50, 55, 59, 64)},
+            {{27, 6}, loia::Vec<int>::of(40, 45, 50, 55, 59, 64)},
+            {{28, 6}, loia::Vec<int>::of(40, 45, 50, 55, 59, 64)},
+            {{29, 6}, loia::Vec<int>::of(40, 45, 50, 55, 59, 64)},
+            {{30, 6}, loia::Vec<int>::of(40, 45, 50, 55, 59, 64)},
+            {{31, 6}, loia::Vec<int>::of(40, 45, 50, 55, 59, 64)},
+            {{32, 6}, loia::Vec<int>::of(40, 45, 50, 55, 59, 64)},
+            // Guitars 7 strings
+            {{25, 7}, loia::Vec<int>::of(35, 40, 45, 50, 55, 59, 64)},
+            {{26, 7}, loia::Vec<int>::of(35, 40, 45, 50, 55, 59, 64)},
+            {{27, 7}, loia::Vec<int>::of(35, 40, 45, 50, 55, 59, 64)},
+            {{28, 7}, loia::Vec<int>::of(35, 40, 45, 50, 55, 59, 64)},
+            {{29, 7}, loia::Vec<int>::of(35, 40, 45, 50, 55, 59, 64)},
+            {{30, 7}, loia::Vec<int>::of(35, 40, 45, 50, 55, 59, 64)},
+            {{31, 7}, loia::Vec<int>::of(35, 40, 45, 50, 55, 59, 64)},
+            {{32, 7}, loia::Vec<int>::of(35, 40, 45, 50, 55, 59, 64)},
+            // Basses 4 strings
+            {{33, 4}, loia::Vec<int>::of(28, 33, 38, 43)},
+            {{34, 4}, loia::Vec<int>::of(28, 33, 38, 43)},
+            {{35, 4}, loia::Vec<int>::of(28, 33, 38, 43)},
+            {{36, 4}, loia::Vec<int>::of(28, 33, 38, 43)},
+            {{37, 4}, loia::Vec<int>::of(28, 33, 38, 43)},
+            {{38, 4}, loia::Vec<int>::of(28, 33, 38, 43)},
+            // Basses 5 strings
+            {{33, 5}, loia::Vec<int>::of(23, 28, 33, 38, 43)},
+            {{34, 5}, loia::Vec<int>::of(23, 28, 33, 38, 43)},
+            {{35, 5}, loia::Vec<int>::of(23, 28, 33, 38, 43)},
+            {{36, 5}, loia::Vec<int>::of(23, 28, 33, 38, 43)},
+            {{37, 5}, loia::Vec<int>::of(23, 28, 33, 38, 43)},
+            {{38, 5}, loia::Vec<int>::of(23, 28, 33, 38, 43)},
+        };
+        return Map::from_span(entries);
+    }();
     loia::Pair<int, int> key{midi_program, strings_count};
 
     if (tunings.find(key) == tunings.end()) {

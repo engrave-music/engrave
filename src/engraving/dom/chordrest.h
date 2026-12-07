@@ -24,6 +24,7 @@
 
 #include <loia/fn.h>
 #include <loia/optional.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../types/types.h"
@@ -39,7 +40,7 @@ struct BeamSegment;
 
 struct BeamletRef {
     BeamBase *beam = nullptr;
-    uint32_t index = 0;
+    loia::u32 index = 0;
 };
 struct Lyrics;
 struct Measure;

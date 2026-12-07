@@ -22,6 +22,8 @@
 
 #include "playbackeventsrenderer.h"
 
+#include <loia/utility.h>
+
 #include "dom/chord.h"
 #include "dom/harmony.h"
 #include "dom/measure.h"
@@ -49,7 +51,7 @@ muse::mpe::ArticulationMap make_standard_articulation_map(const muse::mpe::Artic
     ArticulationMeta meta(ArticulationType::STANDARD, (*profile)->pattern_ptr(ArticulationType::STANDARD), timestamp, duration, 0, 0);
 
     ArticulationMap articulations;
-    articulations.emplace(ArticulationType::STANDARD, mpe::ArticulationAppliedData(std::move(meta), 0, mpe::hundred_percent));
+    articulations.emplace(ArticulationType::STANDARD, mpe::ArticulationAppliedData(loia::move(meta), 0, mpe::hundred_percent));
     articulations.pre_calculate_average_data();
 
     return articulations;

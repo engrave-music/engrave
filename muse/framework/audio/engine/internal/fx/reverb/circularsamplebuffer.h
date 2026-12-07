@@ -24,9 +24,9 @@
 
 #include <cassert>
 #include <cstdlib>
-#include <cstring>
 
 #include <loia/algo.h>
+#include <loia/utility.h>
 
 #include "vectorops.h"
 
@@ -73,7 +73,7 @@ struct CircularSampleBuffer {
 
     void reset() {
         if (buffer_ && allocated_size_ > 0) {
-            std::memset(buffer_, 0, sizeof(SampleT) * allocated_size_);
+            loia::mem_set(buffer_, 0, sizeof(SampleT) * allocated_size_);
         }
         position_index_ = 0;
     }

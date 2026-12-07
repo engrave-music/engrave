@@ -21,10 +21,10 @@
  */
 #include "paint.h"
 
-#include <algorithm>
-
+#include <loia/algo.h>
 #include <loia/fmt.h>
 #include <loia/hash_map.h>
+#include <loia/math.h>
 
 #include "dom/accidental.h"
 #include "dom/chord.h"
@@ -74,8 +74,8 @@ void Paint::paint_score(Painter *painter, Score *score, const ScoreRenderer::Sco
     SizeF page_size = page_size_inch(score);
 
     painter->set_antialiasing(true);
-    painter->set_viewport(RectF(0.0, 0.0, std::lrint(page_size.width() * device_dpi), std::lrint(page_size.height() * device_dpi)));
-    painter->set_window(RectF(0.0, 0.0, std::lrint(page_size.width() * engraving::dpi), std::lrint(page_size.height() * engraving::dpi)));
+    painter->set_viewport(RectF(0.0, 0.0, loia::lrint(page_size.width() * device_dpi), loia::lrint(page_size.height() * device_dpi)));
+    painter->set_window(RectF(0.0, 0.0, loia::lrint(page_size.width() * engraving::dpi), loia::lrint(page_size.height() * engraving::dpi)));
 
     int from_page = opt.from_page >= 0 ? opt.from_page : 0;
     int to_page = (opt.to_page >= 0 && opt.to_page < int(pages.size())) ? opt.to_page : (int(pages.size()) - 1);
@@ -346,7 +346,7 @@ void append_staff_lines(const Measure *m, const RectF &rect, loia::Vec<PaintSort
         return;
     }
     const auto &lines = m->ldata()->staff_lines;
-    const size_t nstaves = std::min(m->score()->nstaves(), lines.size());
+    const size_t nstaves = loia::min(m->score()->nstaves(), lines.size());
     const int z = default_z(ElementType::STAFF_LINES);
     for (staff_idx_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
         const Staff *staff = m->score()->staff(staff_idx);
@@ -768,7 +768,7 @@ loia::Vec<PaintSortEntry> Paint::collect_paint_entries(Page *page, const RectF &
 
 void Paint::paint_items(Painter &painter, loia::Vec<PaintSortEntry> &entries) {
     // Preserve deterministic DOM scan order when (z, track) tie.
-    std::stable_sort(entries.begin(), entries.end(), paint_entry_less);
+    loia::stable_sort(entries.begin(), entries.end(), paint_entry_less);
 
     for (const PaintSortEntry &entry : entries) {
         painter.translate(entry.page_pos);

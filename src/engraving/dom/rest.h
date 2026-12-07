@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include <loia/algo.h>
 #include <loia/fn.h>
 #include <loia/vec.h>
 
@@ -45,9 +46,9 @@ public:
 
     int below() const { return below_; }
 
-    void set_above(int v) { above_ = std::max(std::min(above_, v), 0); }
+    void set_above(int v) { above_ = loia::max(loia::min(above_, v), 0); }
 
-    void set_below(int v) { below_ = std::max(std::min(below_, v), 0); }
+    void set_below(int v) { below_ = loia::max(loia::min(below_, v), 0); }
 
     bool locked() const { return locked_; }
 

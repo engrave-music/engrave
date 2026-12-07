@@ -56,7 +56,7 @@ private:
         loia::Vec<Accidental *> stacked_accidentals;
         Shape stacked_accidentals_shape;
         Shape chords_shape;
-        size_t sub_chords_count_before_octave_merge = 1;
+        loia::usize sub_chords_count_before_octave_merge = 1;
 
         double spatium() const { return spatium_; }
 
@@ -90,11 +90,11 @@ private:
 
         bool align_offset_octaves() const { return align_offset_octaves_; }
 
-        size_t large_group_limit() const {
+        loia::usize large_group_limit() const {
             return ::mu::engraving::rendering::score::AccidentalsLayout::AccidentalsLayoutContext::large_group_limit_;
         }
 
-        size_t small_group_limit() const {
+        loia::usize small_group_limit() const {
             return ::mu::engraving::rendering::score::AccidentalsLayout::AccidentalsLayoutContext::small_group_limit_;
         }
 
@@ -118,8 +118,8 @@ private:
         bool keep_seconds_together_ = false;
         bool align_offset_octaves_ = false;
 
-        static constexpr size_t small_group_limit_ = 3;
-        static constexpr size_t large_group_limit_ = 6;
+        static constexpr loia::usize small_group_limit_ = 3;
+        static constexpr loia::usize large_group_limit_ = 6;
     };
 
     struct AccidentalsVectorView {

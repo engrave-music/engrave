@@ -21,9 +21,8 @@
  */
 #include "xmlstreamreader.h"
 
-#include <cstring>
-
 #include "pugixml.hpp"
+#include <loia/str_view.h>
 #include <loia/utf8.h>
 #include <loia/utility.h>
 
@@ -46,7 +45,7 @@ XmlStreamReader::XmlStreamReader(IODevice *device) : xml_(loia::make_box<Xml>())
     // Memory-backed devices already expose a stable synchronous input view.
     // pugi copies it before returning; do not copy a Buffer's entire payload.
     if (device->is_readable()) {
-        if (const uint8_t *bytes = device->read_data()) {
+        if (const loia::u8 *bytes = device->read_data()) {
             const size_t end = device->size();
             set_data(loia::StrView(reinterpret_cast<const char *>(bytes + device->pos()), end - device->pos()));
             device->seek(end);
@@ -223,10 +222,11 @@ void XmlStreamReader::try_parse_entity(Xml *xml) {
 
     const char *scan_pos = node_value;
     while (true) {
-        const char *entity_pos = std::strstr(scan_pos, "ENTITY");
-        if (!entity_pos) {
+        const auto pos = loia::StrView(scan_pos).find("ENTITY");
+        if (!pos) {
             break;
         }
+        const char *entity_pos = scan_pos + *pos;
 
         const char *cur = entity_pos + 6; // after "ENTITY"
 
@@ -536,13 +536,13 @@ double XmlStreamReader::read_double(bool *ok) {
     return text_ops::to_double(s, ok);
 }
 
-int64_t XmlStreamReader::byte_offset() const {
+loia::i64 XmlStreamReader::byte_offset() const {
     if (!xml_->node) {
         return 0;
     }
 
     // Use byte offset from start of document as a temporary proxy for line number
-    return static_cast<int64_t>(xml_->node.offset_debug());
+    return static_cast<loia::i64>(xml_->node.offset_debug());
 }
 
 XmlStreamReader::Error XmlStreamReader::error() const {

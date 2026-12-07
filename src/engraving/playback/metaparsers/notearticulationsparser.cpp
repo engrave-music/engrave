@@ -22,6 +22,9 @@
 
 #include "notearticulationsparser.h"
 
+#include <loia/math.h>
+#include <loia/utility.h>
+
 #include "dom/laissezvib.h"
 #include "dom/measure.h"
 #include "dom/note.h"
@@ -198,7 +201,7 @@ void NoteArticulationsParser::parse_laissez_vibrer(const Note *note, const Rende
 void NoteArticulationsParser::parse_spanners(const Note *note, const RenderingContext &ctx, mpe::ArticulationMap &result) {
     for (const Spanner *spanner : note->spanner_for()) {
         int spanner_from = spanner->tick().ticks();
-        int spanner_to = spanner_from + std::abs(spanner->ticks().ticks());
+        int spanner_to = spanner_from + loia::abs(spanner->ticks().ticks());
         int spanner_duration_ticks = spanner_to - spanner_from;
 
         if (spanner_duration_ticks == 0) {

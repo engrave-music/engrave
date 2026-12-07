@@ -21,11 +21,10 @@
  */
 #include "fontfaceft.h"
 
-#include <cmath>
-
 #include <ft2build.h>
 #include <loia/array.h>
 #include <loia/hash_map.h>
+#include <loia/math.h>
 #include <loia/span.h>
 #include <loia/utility.h>
 
@@ -355,7 +354,7 @@ f26dot6_t FontFaceFT::descent() const { return data_->height_metrics.descent; }
 f26dot6_t FontFaceFT::x_height() const {
     TT_OS2 *os2 = (TT_OS2 *) FT_Get_Sfnt_Table(data_->face, ft_sfnt_os2);
     if (os2 && os2->sxHeight) {
-        f26dot6_t result = std::round(os2->sxHeight * data_->face->size->metrics.y_ppem * 64.0 / (double) data_->face->units_per_EM);
+        f26dot6_t result = loia::round(os2->sxHeight * data_->face->size->metrics.y_ppem * 64.0 / (double) data_->face->units_per_EM);
         return result;
     }
 
@@ -372,7 +371,7 @@ f26dot6_t FontFaceFT::x_height() const {
 f26dot6_t FontFaceFT::cap_height() const {
     TT_OS2 *os2 = (TT_OS2 *) FT_Get_Sfnt_Table(data_->face, ft_sfnt_os2);
     if (os2 && os2->sCapHeight) {
-        f26dot6_t result = std::round(os2->sCapHeight * data_->face->size->metrics.y_ppem * 64.0 / (double) data_->face->units_per_EM);
+        f26dot6_t result = loia::round(os2->sCapHeight * data_->face->size->metrics.y_ppem * 64.0 / (double) data_->face->units_per_EM);
         return result;
     }
 

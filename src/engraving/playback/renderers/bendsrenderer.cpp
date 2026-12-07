@@ -22,11 +22,12 @@
 
 #include "bendsrenderer.h"
 
-#include <algorithm>
-
+#include <loia/algo.h>
+#include <loia/array.h>
 #include <loia/hash_map.h>
 #include <loia/limits.h>
 #include <loia/span.h>
+#include <loia/utility.h>
 
 #include "dom/guitarbend.h"
 #include "dom/note.h"
@@ -207,7 +208,7 @@ void BendsRenderer::render_note(const Note *note, const RenderingContext &ctx, c
 }
 
 void BendsRenderer::render_grace_note(const Note *note, const GraceChordCtx &ctx, const NoteEmitter &emitter) {
-    for (const auto *list : {&ctx.grace_chord_ctx_list, &ctx.after_grace_chord_ctx_list}) {
+    for (const auto *list : loia::Array{&ctx.grace_chord_ctx_list, &ctx.after_grace_chord_ctx_list}) {
         for (const auto &pair : *list) {
             for (const Note *grace_note : pair.first->notes()) {
                 if (note == grace_note) {
@@ -269,12 +270,12 @@ void BendsRenderer::render_scoop(const Note *note, const GuitarBend *bend, const
 }
 
 BendsRenderer::BendTimeFactors BendsRenderer::time_factors(const GuitarBend *bend) {
-    const float start_factor = std::clamp(bend->start_time_factor(), 0.f, 1.f);
-    const float end_factor = std::clamp(bend->end_time_factor(), 0.f, 1.f);
+    const float start_factor = loia::clamp(bend->start_time_factor(), 0.f, 1.f);
+    const float end_factor = loia::clamp(bend->end_time_factor(), 0.f, 1.f);
 
     float target_factor = end_factor;
     if (bend->target_time_factor().has_value()) {
-        target_factor = std::clamp(bend->target_time_factor().value(), 0.f, 1.f);
+        target_factor = loia::clamp(bend->target_time_factor().value(), 0.f, 1.f);
     }
 
     IF_ASSERT_FAILED(real_is_equal_or_less(start_factor, end_factor) && real_is_equal_or_less(start_factor, target_factor) &&
@@ -296,7 +297,7 @@ RenderingContext BendsRenderer::build_rendering_context(const Note *note, const 
     }
 
     RenderingContext ctx = engraving::build_rendering_ctx(chord, initial_ctx.position_tick_offset, initial_ctx.profile,
-                                                          initial_ctx.playback_ctx, std::move(inherited));
+                                                          initial_ctx.playback_ctx, loia::move(inherited));
 
     ChordArticulationsParser::build_chord_articulation_map(chord, ctx, ctx.common_articulations);
 
@@ -355,8 +356,8 @@ loia::Vec<CurvePoint> BendsRenderer::build_pitch_curve(timestamp_t note_timestam
 
     loia::Vec<CurvePoint> result = loia::Vec<CurvePoint>::of(CurvePoint{0, 0});
     const auto insert_or_assign = [&result](duration_percentage_t at, pitch_level_t value) {
-        const auto pos = std::lower_bound(result.begin(), result.end(), at,
-                                          [](const CurvePoint &point, duration_percentage_t key) { return point.at < key; });
+        const auto pos = loia::lower_bound(result.begin(), result.end(), at,
+                                           [](const CurvePoint &point, duration_percentage_t key) noexcept { return point.at < key; });
         if (pos != result.end() && pos->at == at) {
             pos->value = value;
         } else {
@@ -378,7 +379,7 @@ loia::Vec<CurvePoint> BendsRenderer::build_pitch_curve(timestamp_t note_timestam
     for (const auto &pair : pitch_offsets) {
         const BendTimeFactors &factors = find_factors_at_time(pair.first);
         const float ratio = static_cast<float>(pair.first - note_timestamp) / static_cast<float>(note_duration);
-        const float clamped_percent = std::clamp(ratio * 100.f, min_raw_percent, max_raw_percent);
+        const float clamped_percent = loia::clamp(ratio * 100.f, min_raw_percent, max_raw_percent);
 
         const mpe::percentage_t nominal_offset_percent = static_cast<mpe::percentage_t>(clamped_percent) * mpe::one_percent;
         const mpe::percentage_t nominal_percent_diff = nominal_offset_percent - prev_nominal_offset_precent;
@@ -388,8 +389,8 @@ loia::Vec<CurvePoint> BendsRenderer::build_pitch_curve(timestamp_t note_timestam
 
         prev_nominal_offset_precent = nominal_offset_percent;
 
-        insert_or_assign(std::min(actual_offset_start_percent, mpe::hundred_percent), result.back().value);
-        insert_or_assign(std::min(actual_offset_end_percent, mpe::hundred_percent), pair.second);
+        insert_or_assign(loia::min(actual_offset_start_percent, mpe::hundred_percent), result.back().value);
+        insert_or_assign(loia::min(actual_offset_end_percent, mpe::hundred_percent), pair.second);
     }
 
     return result;

@@ -22,6 +22,10 @@
 
 #include "harmonylayout.h"
 
+#include <loia/algo.h>
+#include <loia/flat_set.h>
+#include <loia/limits.h>
+#include <loia/math.h>
 #include <loia/utility.h>
 
 #include "dom/factory.h"
@@ -32,7 +36,6 @@
 #include "dom/staff.h"
 #include "draw/fontmetrics.h"
 #include "engraving/dom/dummyparent.h"
-#include "global/flatmap.h"
 #include "log.h"
 #include "parenthesislayout.h"
 #include "textlayout.h"
@@ -213,10 +216,10 @@ void HarmonyLayout::layout_modifier_parentheses(const Harmony *item, Harmony::La
                 // Layout parenthesis pair
                 double start_y = opening_paren->top - paren_extension;
                 double height = (opening_paren->bottom - opening_paren->top) + 2 * paren_extension;
-                if (std::isinf(height)) {
+                if (loia::is_inf(height)) {
                     height = last_text_seg_height;
                 }
-                if (muse::real_is_equal(DBL_MAX, start_y)) {
+                if (muse::real_is_equal(loia::max_value<double>(), start_y)) {
                     start_y = last_text_seg_top;
                 }
 
@@ -236,9 +239,9 @@ void HarmonyLayout::layout_modifier_parentheses(const Harmony *item, Harmony::La
                     const double scale = (height - 2 * paren_extension) / root_cap_height;
                     const double mag = opening_paren->paren.mag;
                     static constexpr double height_to_width_ratio = 20;
-                    const double mid_point_thickness = height / height_to_width_ratio * mag * 1 / std::sqrt(scale);
+                    const double mid_point_thickness = height / height_to_width_ratio * mag * 1 / loia::sqrt(scale);
                     const double end_point_thickness = 0.03;
-                    const double shoulder = 0.2 * height * std::pow(mag, 0.1) * 1 / std::sqrt(scale);
+                    const double shoulder = 0.2 * height * loia::pow(mag, 0.1) * 1 / loia::sqrt(scale);
 
                     opening_paren->paren.start_y = start_y;
                     opening_paren->sety(start_y);
@@ -259,16 +262,16 @@ void HarmonyLayout::layout_modifier_parentheses(const Harmony *item, Harmony::La
                 }
 
                 double closing_pos = opening_paren->closing_paren_pos;
-                if (muse::real_is_equal(-DBL_MAX, closing_pos)) {
+                if (muse::real_is_equal(loia::lowest_value<double>(), closing_pos)) {
                     closing_pos = opening_paren->x() + opening_paren->bounding_rect().width();
                 }
                 cur_paren->setx(closing_pos);
 
                 // Outer parens must always be the same length or longer than inner parens
                 for (ChordSymbolParen *outer_paren : opening_paren_stack) {
-                    outer_paren->top = std::min(opening_paren->top, outer_paren->top);
-                    outer_paren->bottom = std::max(opening_paren->bottom, outer_paren->bottom);
-                    outer_paren->closing_paren_pos = std::max(opening_paren->closing_paren_pos, outer_paren->closing_paren_pos);
+                    outer_paren->top = loia::min(opening_paren->top, outer_paren->top);
+                    outer_paren->bottom = loia::max(opening_paren->bottom, outer_paren->bottom);
+                    outer_paren->closing_paren_pos = loia::max(opening_paren->closing_paren_pos, outer_paren->closing_paren_pos);
                 }
             }
         } else if (TextSegment *text_seg = render_item.as_text()) {
@@ -287,10 +290,10 @@ void HarmonyLayout::layout_modifier_parentheses(const Harmony *item, Harmony::La
             if (!opening_paren_stack.empty()) {
                 ChordSymbolParen *top_paren = opening_paren_stack.back();
                 if (text_seg->font().type() != Font::Type::MUSIC_SYMBOL_TEXT) {
-                    top_paren->top = std::min(top_paren->top, text_seg->tight_bounding_rect().translated(text_seg->pos()).y());
-                    top_paren->bottom = std::max(top_paren->bottom, text_seg->pos().y());
+                    top_paren->top = loia::min(top_paren->top, text_seg->tight_bounding_rect().translated(text_seg->pos()).y());
+                    top_paren->bottom = loia::max(top_paren->bottom, text_seg->pos().y());
                 }
-                top_paren->closing_paren_pos = std::max(top_paren->closing_paren_pos, text_seg->x() + text_seg->width());
+                top_paren->closing_paren_pos = loia::max(top_paren->closing_paren_pos, text_seg->x() + text_seg->width());
                 continue;
             }
         }
@@ -302,9 +305,9 @@ void HarmonyLayout::layout_modifier_parentheses(const Harmony *item, Harmony::La
 
         double padding = 0.0;
         if (item1_paren && item2_paren) {
-            padding = std::min(item1.right_padding(), item2.left_padding());
+            padding = loia::min(item1.right_padding(), item2.left_padding());
         } else {
-            padding = std::max(item1.right_padding(), item2.left_padding());
+            padding = loia::max(item1.right_padding(), item2.left_padding());
         }
 
         double scaling = (item1.height() + item2.height()) / 2;
@@ -325,7 +328,7 @@ void HarmonyLayout::layout_modifier_parentheses(const Harmony *item, Harmony::La
 
         if (ChordSymbolParen *paren = render_item.as_paren()) {
             if (paren->paren.direction == DirectionH::LEFT) {
-                double height_to_ref_ratio = std::max(paren->height(), root_ref_height) / root_ref_height;
+                double height_to_ref_ratio = loia::max(paren->height(), root_ref_height) / root_ref_height;
                 bool scale_paren_width = !smufl_parens && !prev_paren && !muse::real_is_equal(height_to_ref_ratio, 1.0);
                 const double paren_padding_scaler = 0.6;
                 double scaled_paren_width = paren->paren.width() * paren_padding_scaler / height_to_ref_ratio;
@@ -361,7 +364,7 @@ void HarmonyLayout::render(Harmony *item, Harmony::LayoutData *ldata, const Layo
     if (item->harmony_type() == HarmonyType::ROMAN) {
         HarmonyRenderCtx harmony_ctx;
         if (!display_chords.empty()) render_display_action(item, ldata, display_chords.front().front(), harmony_ctx, ctx);
-        ldata->render_item_list.append(std::move(harmony_ctx.render_item_list));
+        ldata->render_item_list.append(loia::move(harmony_ctx.render_item_list));
         ldata->baseline = 0.0;
         return;
     }
@@ -406,11 +409,12 @@ void HarmonyLayout::render(Harmony *item, Harmony::LayoutData *ldata, const Layo
         for (const auto &action : display_chords[i]) render_display_action(item, ldata, action, harmony_ctx, ctx);
 
         // Measure divider spacing from lowest baseline and highest cap-height in segments
-        double root_baseline = harmony_ctx.render_item_list.empty() ? -DBL_MAX : harmony_ctx.render_item_list.front().y();
-        double bottom_baseline = -DBL_MAX;
+        double root_baseline =
+            harmony_ctx.render_item_list.empty() ? loia::lowest_value<double>() : harmony_ctx.render_item_list.front().y();
+        double bottom_baseline = loia::lowest_value<double>();
         for (const HarmonyRenderItem &render_item : harmony_ctx.render_item_list) {
             if (const TextSegment *ts = render_item.as_text()) {
-                bottom_baseline = std::max(bottom_baseline, ts->y());
+                bottom_baseline = loia::max(bottom_baseline, ts->y());
             }
         }
 
@@ -427,10 +431,10 @@ void HarmonyLayout::render(Harmony *item, Harmony::LayoutData *ldata, const Layo
             ldata->baseline = -diff;
         }
 
-        double top_cap_height = DBL_MAX;
+        double top_cap_height = loia::max_value<double>();
         for (const HarmonyRenderItem &render_item : harmony_ctx.render_item_list) {
             if (const TextSegment *ts = render_item.as_text()) {
-                top_cap_height = std::min(top_cap_height, ts->y() - ts->cap_height());
+                top_cap_height = loia::min(top_cap_height, ts->y() - ts->cap_height());
             }
         }
 
@@ -441,7 +445,7 @@ void HarmonyLayout::render(Harmony *item, Harmony::LayoutData *ldata, const Layo
             break;
         }
 
-        assert(!muse::real_is_equal(top_cap_height, DBL_MAX));
+        assert(!muse::real_is_equal(top_cap_height, loia::max_value<double>()));
 
         harmony_ctx.setx(0);
         harmony_ctx.sety(top_cap_height);
@@ -456,8 +460,8 @@ void HarmonyLayout::render(Harmony *item, Harmony::LayoutData *ldata, const Layo
     }
 
     // Preserve the old multimap's width order, including equal-width stability.
-    std::stable_sort(chord_text_segments.begin(), chord_text_segments.end(),
-                     [](const ChordSegmentRange &first, const ChordSegmentRange &second) { return first.width < second.width; });
+    loia::stable_sort(chord_text_segments.begin(), chord_text_segments.end(),
+                      [](const ChordSegmentRange &first, const ChordSegmentRange &second) noexcept { return first.width < second.width; });
 
     // Align polychords
 
@@ -553,24 +557,28 @@ void HarmonyLayout::kern_characters(const Harmony *item, const loia::String &tex
     // Character pair and distance to move the second
     // Blank strings will apply the kerning no matter the following character
     // TODO - move this information to the XML file
-    static const muse::FlatMap<loia::Pair<loia::String, loia::String>, double> kerned_characters{
-        {{"A", "\uE870"}, -0.4},      // dim
-        {{"A", "\uE871"}, -0.3},      // half-dim
-        {{"\uE873", "\uE870"}, -0.4}, // triangle - dim
-        {{"\uE873", "\uE871"}, -0.3}, // triangle - half-dim
-        {{"A", "/"}, 0.1},
+    static const loia::FlatMap<loia::Pair<loia::String, loia::String>, double> kerned_characters = [] {
+        using Map = loia::FlatMap<loia::Pair<loia::String, loia::String>, double>;
+        const Map::value_type entries[] = {
+            {{"A", "\uE870"}, -0.4},      // dim
+            {{"A", "\uE871"}, -0.3},      // half-dim
+            {{"\uE873", "\uE870"}, -0.4}, // triangle - dim
+            {{"\uE873", "\uE871"}, -0.3}, // triangle - half-dim
+            {{"A", "/"}, 0.1},
 
-        {{"A", "\uE18E"}, -0.15},      // dim JAZZ
-        {{"A", "\uE18F"}, -0.15},      // half-dim JAZZ
-        {{"\uE18A", "\uE18E"}, -0.15}, // triangle - dim JAZZ
-        {{"\uE18A", "\uE18F"}, -0.15}, // triangle - half-dim JAZZ
+            {{"A", "\uE18E"}, -0.15},      // dim JAZZ
+            {{"A", "\uE18F"}, -0.15},      // half-dim JAZZ
+            {{"\uE18A", "\uE18E"}, -0.15}, // triangle - dim JAZZ
+            {{"\uE18A", "\uE18F"}, -0.15}, // triangle - half-dim JAZZ
 
-        {{"\u266D", ""}, -0.15},  // b JAZZ
-        {{"\u266E", ""}, -0.15},  // natural JAZZ
-        {{"\u266F", ""}, -0.15},  // # JAZZ
-        {{"\u1D12A", ""}, -0.15}, // ## JAZZ
-        {{"\u1D12B", ""}, -0.15}, // bb JAZZ
-    };
+            {{"\u266D", ""}, -0.15},  // b JAZZ
+            {{"\u266E", ""}, -0.15},  // natural JAZZ
+            {{"\u266F", ""}, -0.15},  // # JAZZ
+            {{"\u1D12A", ""}, -0.15}, // ## JAZZ
+            {{"\u1D12B", ""}, -0.15}, // bb JAZZ
+        };
+        return Map::from_span(entries);
+    }();
 
     const TextSegment *ts = harmony_ctx.render_item_list.back().as_text();
     if (!ts) {

@@ -21,15 +21,14 @@
  */
 #include "importmidi_quant.h"
 
-#include <algorithm>
-#include <cmath>
-#include <cstdlib>
-
+#include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/limits.h>
+#include <loia/math.h>
 #include <loia/ring.h>
 #include <loia/tuple.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "engraving/dom/mscore.h"
@@ -331,7 +330,7 @@ bool is_human_performance(const MidiTimeline<MidiChord> &chords, const TimeSigMa
     for (const auto entry : chords.entries()) {
         const auto &chord_tick = entry.tick;
         const auto &chord = entry.event;
-        const auto quant = std::min(basic_quant, quant_for_len(MChord::max_note_len(chord_tick, chord), basic_quant));
+        const auto quant = loia::min(basic_quant, quant_for_len(MChord::max_note_len(chord_tick, chord), basic_quant));
         const auto on_time = quantize_value(chord_tick, quant);
         int bar_index, beat, tick;
         sigmap->tick_values(on_time.ticks(), &bar_index, &beat, &tick);
@@ -550,7 +549,7 @@ bool are_chords_different(const loia::Ring<MidiEventId> &chord_ids) {
 
 bool not_less_than_prev(const loia::Vec<QuantData>::iterator &it, const loia::Vec<QuantData> &data) {
     if (it != data.begin()) {
-        const auto prev = std::prev(it);
+        const auto prev = it - 1;
         if (prev->chord_range_start > it->chord_range_start) {
             return false;
         }
@@ -782,7 +781,7 @@ void find_chord_range_starts(loia::Vec<QuantData> &data, const MidiTimeline<Midi
             }
 
             if (it != data.begin()) {
-                const auto prev = std::prev(it);
+                const auto prev = it - 1;
                 if (prev->chord_range_start > d.chord_range_start) {
                     d.chord_range_start = bar_start + quantize_to_large(prev->chord_range_start - bar_start, d.quant);
                 }
@@ -842,7 +841,7 @@ void find_quants(loia::Vec<QuantData> &data, const loia::Ring<MidiEventId> &chor
             while (max_quant < bar_fraction) {
                 max_quant *= 2;
             }
-            d.quant_for_len = quant_for_len(std::min(MChord::min_note_len(chord_tick, chord), range_end - range_start), max_quant);
+            d.quant_for_len = quant_for_len(loia::min(MChord::min_note_len(chord_tick, chord), range_end - range_start), max_quant);
         }
 
         assert(d.quant <= range_end - range_start);
@@ -916,7 +915,7 @@ void apply_dynamic_programming(loia::Vec<QuantData> &quant_data, const MidiTimel
             QuantPos &p = d.positions[pos];
 
             const auto time_penalty = (chord_tick - p.time).abs_value().to_double();
-            const double level_diff = std::abs(d.metrical_level_for_len - p.metrical_level);
+            const double level_diff = loia::abs(d.metrical_level_for_len - p.metrical_level);
 
             if (is_human) {
                 if (p.metrical_level <= d.metrical_level_for_len) {
@@ -1226,7 +1225,7 @@ MidiTimeline<MidiChord> find_quantized_chords(const MidiTimeline<MidiChord> &sou
         } else {
             MidiChord midi_chord(chord); // copy chord
             move_off_times(old_on_time, i.on_time, midi_chord.notes);
-            quantized_chords.insert(i.on_time, std::move(midi_chord));
+            quantized_chords.insert(i.on_time, loia::move(midi_chord));
         }
     }
 
@@ -1271,7 +1270,7 @@ void quantize_chords(MidiTimeline<MidiChord> &chords, const MidiTimeline<MidiTup
     assert(MidiTuplet::are_tuplet_references_valid(quantized_chords, tuplets));
 #endif
     quantize_off_times(quantized_chords, tuplets, basic_quant);
-    std::swap(chords, quantized_chords);
+    loia::swap(chords, quantized_chords);
 
     remove_useless_tuplet_references(chords, tuplets);
 }

@@ -21,6 +21,8 @@
  */
 #include "paddingtable.h"
 
+#include <loia/algo.h>
+
 #include "dom/engravingitem.h"
 #include "log.h"
 #include "style/style.h"
@@ -53,7 +55,7 @@ void PaddingTable::update(const MStyle &style) {
     table[ElementType::NOTE][ElementType::NOTE] = min_pad_unit;
     table[ElementType::NOTE][ElementType::LEDGER_LINE] = 0.35 * spatium;
     table[ElementType::NOTE][ElementType::ACCIDENTAL] =
-        std::max(static_cast<double>(style.style_absolute(Sid::ACCIDENTAL_NOTE_DISTANCE)), 0.35 * spatium);
+        loia::max(static_cast<double>(style.style_absolute(Sid::ACCIDENTAL_NOTE_DISTANCE)), 0.35 * spatium);
     table[ElementType::NOTE][ElementType::REST] = 0.5 * spatium;
     table[ElementType::NOTE][ElementType::CLEF] = 0.8 * spatium;
     table[ElementType::NOTE][ElementType::ARPEGGIO] = 0.6 * spatium;
@@ -64,21 +66,21 @@ void PaddingTable::update(const MStyle &style) {
     table[ElementType::LEDGER_LINE][ElementType::NOTE] = table[ElementType::NOTE][ElementType::LEDGER_LINE];
     table[ElementType::LEDGER_LINE][ElementType::LEDGER_LINE] = ledger_pad;
     table[ElementType::LEDGER_LINE][ElementType::ACCIDENTAL] =
-        std::max(static_cast<double>(style.style_absolute(Sid::ACCIDENTAL_NOTE_DISTANCE)),
-                 table[ElementType::NOTE][ElementType::ACCIDENTAL] - ledger_length / 2);
+        loia::max(static_cast<double>(style.style_absolute(Sid::ACCIDENTAL_NOTE_DISTANCE)),
+                  table[ElementType::NOTE][ElementType::ACCIDENTAL] - ledger_length / 2);
     table[ElementType::LEDGER_LINE][ElementType::REST] = table[ElementType::LEDGER_LINE][ElementType::NOTE];
     table[ElementType::LEDGER_LINE][ElementType::CLEF] =
-        std::max(table[ElementType::NOTE][ElementType::CLEF] - ledger_length / 2, ledger_pad);
+        loia::max(table[ElementType::NOTE][ElementType::CLEF] - ledger_length / 2, ledger_pad);
     table[ElementType::LEDGER_LINE][ElementType::ARPEGGIO] = 0.5 * spatium;
     table[ElementType::LEDGER_LINE][ElementType::BAR_LINE] =
-        std::max(table[ElementType::NOTE][ElementType::BAR_LINE] - ledger_length, ledger_pad);
+        loia::max(table[ElementType::NOTE][ElementType::BAR_LINE] - ledger_length, ledger_pad);
     table[ElementType::LEDGER_LINE][ElementType::KEYSIG] =
-        std::max(table[ElementType::NOTE][ElementType::KEYSIG] - ledger_length / 2, ledger_pad);
+        loia::max(table[ElementType::NOTE][ElementType::KEYSIG] - ledger_length / 2, ledger_pad);
     table[ElementType::LEDGER_LINE][ElementType::TIMESIG] =
-        std::max(table[ElementType::NOTE][ElementType::TIMESIG] - ledger_length / 2, ledger_pad);
+        loia::max(table[ElementType::NOTE][ElementType::TIMESIG] - ledger_length / 2, ledger_pad);
 
     table[ElementType::HOOK][ElementType::NOTE] = 0.35 * spatium;
-    table[ElementType::HOOK][ElementType::LEDGER_LINE] = std::max(table[ElementType::HOOK][ElementType::NOTE] - ledger_length, ledger_pad);
+    table[ElementType::HOOK][ElementType::LEDGER_LINE] = loia::max(table[ElementType::HOOK][ElementType::NOTE] - ledger_length, ledger_pad);
     table[ElementType::HOOK][ElementType::ACCIDENTAL] = 0.35 * spatium;
     table[ElementType::HOOK][ElementType::REST] = table[ElementType::HOOK][ElementType::NOTE];
     table[ElementType::HOOK][ElementType::CLEF] = 0.5 * spatium;
@@ -88,9 +90,9 @@ void PaddingTable::update(const MStyle &style) {
     table[ElementType::HOOK][ElementType::TIMESIG] = 1.15 * spatium;
 
     table[ElementType::NOTEDOT][ElementType::NOTE] =
-        std::max(style.style_absolute(Sid::DOT_NOTE_DISTANCE), style.style_absolute(Sid::DOT_DOT_DISTANCE));
+        loia::max(style.style_absolute(Sid::DOT_NOTE_DISTANCE), style.style_absolute(Sid::DOT_DOT_DISTANCE));
     table[ElementType::NOTEDOT][ElementType::LEDGER_LINE] =
-        std::max(table[ElementType::NOTEDOT][ElementType::NOTE] - ledger_length, ledger_pad);
+        loia::max(table[ElementType::NOTEDOT][ElementType::NOTE] - ledger_length, ledger_pad);
     table[ElementType::NOTEDOT][ElementType::ACCIDENTAL] = 0.35 * spatium;
     table[ElementType::NOTEDOT][ElementType::REST] = table[ElementType::NOTEDOT][ElementType::NOTE];
     table[ElementType::NOTEDOT][ElementType::CLEF] = 1.0 * spatium;
@@ -101,7 +103,7 @@ void PaddingTable::update(const MStyle &style) {
 
     table[ElementType::REST][ElementType::NOTE] = table[ElementType::NOTE][ElementType::REST];
     table[ElementType::REST][ElementType::LEDGER_LINE] =
-        std::max(table[ElementType::REST][ElementType::NOTE] - ledger_length / 2, ledger_pad);
+        loia::max(table[ElementType::REST][ElementType::NOTE] - ledger_length / 2, ledger_pad);
     table[ElementType::REST][ElementType::ACCIDENTAL] = 0.45 * spatium;
     table[ElementType::REST][ElementType::REST] = table[ElementType::REST][ElementType::NOTE];
     table[ElementType::REST][ElementType::CLEF] = table[ElementType::NOTE][ElementType::CLEF];
@@ -111,7 +113,7 @@ void PaddingTable::update(const MStyle &style) {
 
     table[ElementType::CLEF][ElementType::NOTE] = style.style_absolute(Sid::CLEF_KEY_RIGHT_MARGIN);
     table[ElementType::CLEF][ElementType::LEDGER_LINE] =
-        std::max(table[ElementType::CLEF][ElementType::NOTE] - ledger_length / 2, ledger_pad);
+        loia::max(table[ElementType::CLEF][ElementType::NOTE] - ledger_length / 2, ledger_pad);
     table[ElementType::CLEF][ElementType::ACCIDENTAL] = 0.6 * spatium;
     table[ElementType::CLEF][ElementType::REST] = table[ElementType::CLEF][ElementType::NOTE];
     table[ElementType::CLEF][ElementType::CLEF] = 0.75 * spatium;
@@ -122,7 +124,7 @@ void PaddingTable::update(const MStyle &style) {
 
     table[ElementType::BAR_LINE][ElementType::NOTE] = style.style_absolute(Sid::BAR_NOTE_DISTANCE);
     table[ElementType::BAR_LINE][ElementType::LEDGER_LINE] =
-        std::max(table[ElementType::BAR_LINE][ElementType::NOTE] - ledger_length, ledger_pad);
+        loia::max(table[ElementType::BAR_LINE][ElementType::NOTE] - ledger_length, ledger_pad);
     table[ElementType::BAR_LINE][ElementType::ACCIDENTAL] = style.style_absolute(Sid::BAR_ACCIDENTAL_DISTANCE);
     table[ElementType::BAR_LINE][ElementType::REST] = style.style_absolute(Sid::BAR_NOTE_DISTANCE);
     table[ElementType::BAR_LINE][ElementType::CLEF] = style.style_absolute(Sid::CLEF_LEFT_MARGIN);
@@ -133,7 +135,7 @@ void PaddingTable::update(const MStyle &style) {
 
     table[ElementType::KEYSIG][ElementType::NOTE] = 1.75 * spatium;
     table[ElementType::KEYSIG][ElementType::LEDGER_LINE] =
-        std::max(table[ElementType::KEYSIG][ElementType::NOTE] - ledger_length, ledger_pad);
+        loia::max(table[ElementType::KEYSIG][ElementType::NOTE] - ledger_length, ledger_pad);
     table[ElementType::KEYSIG][ElementType::ACCIDENTAL] = 1.6 * spatium;
     table[ElementType::KEYSIG][ElementType::REST] = table[ElementType::KEYSIG][ElementType::NOTE];
     table[ElementType::KEYSIG][ElementType::CLEF] = 1.0 * spatium;
@@ -144,7 +146,7 @@ void PaddingTable::update(const MStyle &style) {
 
     table[ElementType::TIMESIG][ElementType::NOTE] = 1.35 * spatium;
     table[ElementType::TIMESIG][ElementType::LEDGER_LINE] =
-        std::max(table[ElementType::TIMESIG][ElementType::NOTE] - ledger_length, ledger_pad);
+        loia::max(table[ElementType::TIMESIG][ElementType::NOTE] - ledger_length, ledger_pad);
     table[ElementType::TIMESIG][ElementType::ACCIDENTAL] = 0.8 * spatium;
     table[ElementType::TIMESIG][ElementType::REST] = table[ElementType::TIMESIG][ElementType::NOTE];
     table[ElementType::TIMESIG][ElementType::CLEF] = 1.0 * spatium;
@@ -307,13 +309,13 @@ void NoteParenPaddingTable::update(const MStyle &style) {
     paren_before_[ElementType::TIMESIG] = 0.8 * spatium;
     paren_before_[ElementType::PARENTHESIS] = style.style_absolute(Sid::MIN_NOTE_DISTANCE) * 0.5;
 
-    paren_after_[ElementType::ACCIDENTAL] = std::max(style.style_absolute(Sid::ACCIDENTAL_NOTE_DISTANCE), 0.35 * spatium);
+    paren_after_[ElementType::ACCIDENTAL] = loia::max(style.style_absolute(Sid::ACCIDENTAL_NOTE_DISTANCE), 0.35 * spatium);
     paren_after_[ElementType::ARPEGGIO] = 0.6 * spatium;
     paren_after_[ElementType::BAR_LINE] = style.style_absolute(Sid::NOTE_BAR_DISTANCE);
     paren_after_[ElementType::CLEF] = 0.8 * spatium;
     paren_after_[ElementType::KEYSIG] = 0.75 * spatium;
     paren_after_[ElementType::LEDGER_LINE] = 0.35 * spatium;
-    paren_after_[ElementType::NOTE] = std::max(style.style_absolute(Sid::ACCIDENTAL_NOTE_DISTANCE), 0.35 * spatium);
+    paren_after_[ElementType::NOTE] = loia::max(style.style_absolute(Sid::ACCIDENTAL_NOTE_DISTANCE), 0.35 * spatium);
     paren_after_[ElementType::REST] = style.style_absolute(Sid::MIN_NOTE_DISTANCE);
     paren_after_[ElementType::STEM] = style.style_absolute(Sid::MIN_NOTE_DISTANCE);
     paren_after_[ElementType::TIMESIG] = 0.75 * spatium;

@@ -22,6 +22,7 @@
 
 #include "alignmentlayout.h"
 
+#include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 
@@ -47,7 +48,7 @@ void AlignmentLayout::align_items_group(const loia::Vec<EngravingItem *> &elemen
     double outermost_y = y_optical_center(elements.front());
     for (const EngravingItem *element : elements) {
         double cur_y = y_optical_center(element);
-        outermost_y = is_above(element) ? std::min(outermost_y, cur_y) : std::max(outermost_y, cur_y);
+        outermost_y = is_above(element) ? loia::min(outermost_y, cur_y) : loia::max(outermost_y, cur_y);
     }
 
     for (EngravingItem *element : elements) {
@@ -63,7 +64,7 @@ void AlignmentLayout::align_items_group(const loia::Vec<SnapNode> &elements, con
     double outermost_y = y_optical_center(elements.front());
     for (SnapNode element : elements) {
         double cur_y = y_optical_center(element);
-        outermost_y = is_above(element) ? std::min(outermost_y, cur_y) : std::max(outermost_y, cur_y);
+        outermost_y = is_above(element) ? loia::min(outermost_y, cur_y) : loia::max(outermost_y, cur_y);
     }
 
     for (SnapNode element : elements) {
@@ -106,11 +107,11 @@ void AlignmentLayout::align_hopo_letters(HammerOnPullOff *hopo, const System *sy
     double outermost_y = hopo_segment->hopo_texts.front().text.pos.y();
     for (const HopoTextData &ht : hopo_segment->hopo_texts) {
         const double cur_y = ht.text.pos.y();
-        outermost_y = above ? std::min(outermost_y, cur_y) : std::max(outermost_y, cur_y);
+        outermost_y = above ? loia::min(outermost_y, cur_y) : loia::max(outermost_y, cur_y);
     }
     for (const EngravingItem *art : tappings_to_align) {
         const double cur_y = y_optical_center(art);
-        outermost_y = above ? std::min(outermost_y, cur_y) : std::max(outermost_y, cur_y);
+        outermost_y = above ? loia::min(outermost_y, cur_y) : loia::max(outermost_y, cur_y);
     }
 
     Skyline &skyline = system->staff(hopo->staff_idx())->skyline();
@@ -151,7 +152,7 @@ void AlignmentLayout::align_items_with_their_snapping_chain(const loia::Vec<Snap
             outermost_y = cur_y;
             first_item = false;
         } else {
-            outermost_y = node.item->place_above() ? std::min(outermost_y, cur_y) : std::max(outermost_y, cur_y);
+            outermost_y = node.item->place_above() ? loia::min(outermost_y, cur_y) : loia::max(outermost_y, cur_y);
         }
     };
 

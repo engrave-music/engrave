@@ -21,7 +21,10 @@
  */
 #include "textlayout.h"
 
+#include <loia/algo.h>
+#include <loia/limits.h>
 #include <loia/utf8.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "dom/box.h"
@@ -71,14 +74,14 @@ void TextLayout::layout_base_text_base1(const TextBase *item, TextBase::LayoutDa
 
     double y = 0.0;
 
-    double max_block_width = -DBL_MAX;
+    double max_block_width = loia::lowest_value<double>();
     // adjust the bounding box for the text item
     for (size_t i = 0; i < ldata->blocks.size(); ++i) {
         TextBlock &t = ldata->blocks[i];
         layout_text_block(&t, item);
         y += t.line_spacing();
         t.set_y(y);
-        max_block_width = std::max(max_block_width, t.bounding_rect().width());
+        max_block_width = loia::max(max_block_width, t.bounding_rect().width());
     }
 
     Shape shape;
@@ -202,7 +205,7 @@ void layout_value_text_block(TextBlock &block, const ValueTextFontParams &params
             f.pos.set_y(0.0);
         }
         shape.add(RectF(0.0, -fm.ascent(), 1.0, fm.ascent()), ctx_owner, element_type, false, visible);
-        line_spacing = std::max(line_spacing, fm.line_spacing());
+        line_spacing = loia::max(line_spacing, fm.line_spacing());
     } else {
         for (size_t idx = 0; idx < fragments.size(); ++idx) {
             TextFragment &f = fragments[idx];
@@ -228,9 +231,9 @@ void layout_value_text_block(TextBlock &block, const ValueTextFontParams &params
             RectF text_b_rect = fm.tight_bounding_rect(f.text).translated(f.pos);
             shape.add(text_b_rect, ctx_owner, element_type, false, visible);
             if (fragment_font.type() == Font::Type::MUSIC_SYMBOL || fragment_font.type() == Font::Type::MUSIC_SYMBOL_TEXT) {
-                line_spacing = std::max(line_spacing, 1.25 * (shape.bbox().height() - shape.bbox().bottom()));
+                line_spacing = loia::max(line_spacing, 1.25 * (shape.bbox().height() - shape.bbox().bottom()));
             } else {
-                line_spacing = std::max(line_spacing, fm.line_spacing());
+                line_spacing = loia::max(line_spacing, fm.line_spacing());
             }
         }
     }
@@ -255,12 +258,12 @@ void TextLayout::layout_value_text(const EngravingItem *ctx_owner, ValueTextData
     parse_xml_text_to_blocks(ctx_owner->score(), text.xml_text, text.base_format(), text.blocks);
 
     double y = 0.0;
-    double max_block_width = -DBL_MAX;
+    double max_block_width = loia::lowest_value<double>();
     for (TextBlock &block : text.blocks) {
         layout_value_text_block(block, params, base_font, text.line_spacing_factor, ctx_owner, text.element_type, text.visible);
         y += block.line_spacing();
         block.set_y(y);
-        max_block_width = std::max(max_block_width, block.bounding_rect().width());
+        max_block_width = loia::max(max_block_width, block.bounding_rect().width());
     }
 
     Shape shape;
@@ -317,7 +320,7 @@ void TextLayout::layout_value_text(const EngravingItem *ctx_owner, ValueTextData
                           text.frame, text.bbox);
         Shape framed_shape;
         framed_shape.add(text.bbox, ctx_owner, text.element_type, false, text.visible);
-        text.shape = std::move(framed_shape);
+        text.shape = loia::move(framed_shape);
     } else {
         text.frame = RectF();
     }
@@ -554,7 +557,7 @@ void TextLayout::layout_text_block(TextBlock *item, const TextBase *t) {
 
         RectF temp(0.0, -fm.ascent(), 1.0, fm.ascent());
         shape.add(temp, t);
-        line_spacing = std::max(line_spacing, fm.line_spacing());
+        line_spacing = loia::max(line_spacing, fm.line_spacing());
     } else {
         for (size_t idx = 0; idx < fragments.size(); ++idx) {
             TextFragment &f = fragments[idx];
@@ -600,9 +603,9 @@ void TextLayout::layout_text_block(TextBlock *item, const TextBase *t) {
                 // SEMI-HACK: Music fonts can have huge linespacing because of tall symbols, so instead of using the
                 // font linespacing value we just use the height of the individual fragment with some added margin
 
-                line_spacing = std::max(line_spacing, 1.25 * (shape.bbox().height() - shape.bbox().bottom()) + y_offset);
+                line_spacing = loia::max(line_spacing, 1.25 * (shape.bbox().height() - shape.bbox().bottom()) + y_offset);
             } else {
-                line_spacing = std::max(line_spacing, fm.line_spacing());
+                line_spacing = loia::max(line_spacing, fm.line_spacing());
             }
         }
     }

@@ -22,7 +22,7 @@
 
 #include "engravingobject.h"
 
-#include <algorithm>
+#include <loia/algo.h>
 
 #include "../editing/addremoveelement.h"
 #include "beam.h"
@@ -511,7 +511,8 @@ static bool missing_beam_position_override(const EngravingObject &object, Pid pi
     const auto &item = static_cast<const EngravingItem &>(object);
     const auto direction =
         object.is_beam() ? static_cast<const Beam &>(item).direction_idx() : static_cast<const TremoloTwoChord &>(item).direction_idx();
-    return std::ranges::none_of(authored_override_table(&item)->entries, [direction](const auto &entry) {
+    const auto &entries = authored_override_table(&item)->entries;
+    return loia::none_of(entries.begin(), entries.end(), [direction](const auto &entry) noexcept {
         return entry.child.role == AuthoredChildRole::BEAM_FRAGMENT && entry.child.direction == direction && entry.pid == Pid::BEAM_POS;
     });
 }
@@ -736,7 +737,9 @@ SmallLinkList EngravingObject::link_list() const {
             return pool->members(link_group_id_);
         }
     }
-    return {const_cast<EngravingObject *>(this)};
+    SmallLinkList result;
+    result.push_back(const_cast<EngravingObject *>(this));
+    return result;
 }
 
 SmallLinkList EngravingObject::link_list_for_property_propagation() const { return link_list_for_property_propagation_impl(); }

@@ -24,9 +24,9 @@
 #define MU_ENGRAVING_STAFFTYPELIST_H
 
 #include <loia/box.h>
+#include <loia/flat_set.h>
 #include <loia/utility.h>
 
-#include "global/flatmap.h"
 #include "stafftype.h"
 
 namespace mu::engraving {
@@ -48,7 +48,7 @@ struct StaffTypeList {
 
     loia::Pair<int, int> staff_type_range(const Fraction &) const;
 
-    const muse::FlatMap<int, loia::Box<StaffType>> &staff_type_changes() const { return staff_type_changes_; }
+    const loia::FlatMap<int, loia::Box<StaffType>> &staff_type_changes() const { return staff_type_changes_; }
 
     void copy_from_for_checkpoint(const StaffTypeList &other) {
         first_staff_type_ = other.first_staff_type_;
@@ -60,7 +60,7 @@ struct StaffTypeList {
 
 private:
     StaffType first_staff_type_; // staff type at tick 0
-    muse::FlatMap<int, loia::Box<StaffType>> staff_type_changes_;
+    loia::FlatMap<int, loia::Box<StaffType>> staff_type_changes_;
 };
 } // namespace mu::engraving
 

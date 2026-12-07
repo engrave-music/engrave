@@ -23,11 +23,11 @@
 #include "reverbprocessor.h"
 
 #include <cassert>
-#include <cmath>
 #include <complex>
 #include <new>
 
 #include <loia/algo.h>
+#include <loia/math.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -42,7 +42,7 @@
 #include "smoothgain.h"
 
 namespace muse::audio::fx {
-float from_decibel(float d_b) { return std::pow(10.f, d_b / 20.f); }
+float from_decibel(float d_b) { return loia::pow(10.f, d_b / 20.f); }
 
 struct SamplesFloat {
     ~SamplesFloat() {
@@ -132,7 +132,7 @@ struct MultiPhaseSinLfo {
         amplitude_value = amplitude;
         float phase_delta = float(6.28318530717958647692 / num_taps);
         for (int i = 0; i < num_taps; ++i) {
-            rotations[i] = {std::cos(i * phase_delta), std::sin(i * phase_delta)};
+            rotations[i] = {loia::cos(i * phase_delta), loia::sin(i * phase_delta)};
         }
     }
 
@@ -141,8 +141,8 @@ struct MultiPhaseSinLfo {
         if (phase > 6.28318530717958647692f) {
             phase -= 6.28318530717958647692f;
         }
-        main_val_sin = std::sin(phase) * amplitude_value;
-        main_val_cos = std::cos(phase) * amplitude_value;
+        main_val_sin = loia::sin(phase) * amplitude_value;
+        main_val_cos = loia::cos(phase) * amplitude_value;
         return main_val_sin;
     }
 
@@ -172,7 +172,7 @@ static inline const int *delay_times_for_n(int n) {
     }
 }
 
-static inline float sqrt_sign(float x) { return std::copysign(std::sqrt(std::abs(x)), x); }
+static inline float sqrt_sign(float x) { return loia::copysign(loia::sqrt(loia::abs(x)), x); }
 
 struct ReverbProcessor::Impl {
     // members requiring alignment first
@@ -335,7 +335,7 @@ void ReverbProcessor::calculate_tail_params() {
     const int *delay_times = delay_times_for_n(delays_);
     float scale = float(get_parameter(LATE_ROOM_SCALE) * processor_.sample_rate_value / 44100.);
 
-    const float log_db60 = std::log(from_decibel(-60.f));
+    const float log_db60 = loia::log(from_decibel(-60.f));
 
     float time_smp = float(get_parameter(REVERB_TIME_MS) * 0.001 * processor_.sample_rate_value);
 
@@ -345,20 +345,20 @@ void ReverbProcessor::calculate_tail_params() {
     auto decay_per_sample_h = decay_per_sample / (get_parameter(TIME_HIGH) * 0.01f);
 
     // correct gain to keep the level of the first late output sample constant
-    late_gain_correction_ = 1.f / std::exp(delay_times[0] * scale * decay_per_sample);
+    late_gain_correction_ = 1.f / loia::exp(delay_times[0] * scale * decay_per_sample);
     d->late_gain_smooth.set_target_value(late_gain_ * late_gain_correction_);
 
     for (int i = 0; i < delays_; ++i) {
         float delay_time = delay_times[i] * scale;
 
-        float gain_l = std::exp(delay_time * decay_per_sample_l);
-        float gain_m = std::exp(delay_time * decay_per_sample_m);
-        float gain_h = std::exp(delay_time * decay_per_sample_h);
+        float gain_l = loia::exp(delay_time * decay_per_sample_l);
+        float gain_m = loia::exp(delay_time * decay_per_sample_m);
+        float gain_h = loia::exp(delay_time * decay_per_sample_h);
         IirBiquadFilter::Coeffs<float> cf1, cf2;
         IirBiquadFilter::create3_band_tone_control4_p<float>(get_parameter(XOVER_LOW_MID), get_parameter(XOVER_MID_HIGH), gain_l, gain_m,
                                                              gain_h, (float) processor_.sample_rate_value, cf1, cf2);
 
-        float ag_gain = std::exp(delay_time * decay_per_sample_h * 0.5f); // at feedbacktop use half the 'high' delay time
+        float ag_gain = loia::exp(delay_time * decay_per_sample_h * 0.5f); // at feedbacktop use half the 'high' delay time
         auto ag_cf =
             reverbfilters::one_pole_coeffs_lowpass1_point<float>(get_parameter(FEEDBACK_TOP), ag_gain, processor_.sample_rate_value);
 
@@ -742,7 +742,7 @@ void ReverbProcessor::process_lines(float **signal_ptr, int32_t num_samples) {
 
     // stereo spread
     float stereo_spread_fact = get_parameter(STEREO_SPREAD) * 0.01f;
-    auto stereo_1 = std::sqrt(0.5f * (1 + stereo_spread_fact));
+    auto stereo_1 = loia::sqrt(0.5f * (1 + stereo_spread_fact));
     auto stereo_2 = sqrt_sign(0.5f * (1 - stereo_spread_fact));
 
     d->work_buffer.assign_samples(d->late_buffer);

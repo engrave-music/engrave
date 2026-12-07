@@ -22,6 +22,10 @@
 
 #include "masklayout.h"
 
+#include <loia/algo.h>
+#include <loia/math.h>
+#include <loia/utility.h>
+
 #include "dom/barline.h"
 #include "dom/chord.h"
 #include "dom/jump.h"
@@ -154,7 +158,7 @@ void MaskLayout::mask_barline_for_text(BarLine *barline, const loia::Vec<SystemT
 
         const double font_size_scale_factor = font_size / 10.0;
         const double collision_padding = 0.2 * spatium * font_size_scale_factor;
-        const double mask_padding = has_frame ? 0.0 : std::clamp(0.5 * spatium * font_size_scale_factor, 0.1 * spatium, spatium);
+        const double mask_padding = has_frame ? 0.0 : loia::clamp(0.5 * spatium * font_size_scale_factor, 0.1 * spatium, spatium);
 
         if (!barline_shape.intersects(text_bbox.translated(text_pos).padded(collision_padding))) {
             continue;
@@ -198,16 +202,16 @@ void MaskLayout::cleanup_mask(const Shape &item_shape, loia::Vec<RectF> &mask, d
     for (size_t i = 0; i < mask.size(); ++i) {
         RectF &el = mask[i];
 
-        if (std::abs(el.top() - item_shape.top()) < min_fragment_length) {
+        if (loia::abs(el.top() - item_shape.top()) < min_fragment_length) {
             el.adjust(0.0, -min_fragment_length, 0.0, 0.0);
         }
-        if (std::abs(item_shape.bottom() - el.bottom()) < min_fragment_length) {
+        if (loia::abs(item_shape.bottom() - el.bottom()) < min_fragment_length) {
             el.adjust(0.0, 0.0, 0.0, min_fragment_length);
         }
-        if (std::abs(el.left() - item_shape.left()) < min_fragment_length) {
+        if (loia::abs(el.left() - item_shape.left()) < min_fragment_length) {
             el.adjust(-min_fragment_length, 0.0, 0.0, 0.0);
         }
-        if (std::abs(item_shape.right() - el.right()) < min_fragment_length) {
+        if (loia::abs(item_shape.right() - el.right()) < min_fragment_length) {
             el.adjust(0.0, 0.0, min_fragment_length, 0.0);
         }
 
@@ -393,7 +397,7 @@ void MaskLayout::mask_tab_string_lines_for_frets(Measure *measure, staff_idx_t s
 
     auto &staff_lines = measure->mutldata()->staff_lines;
     if (staff_idx < staff_lines.size()) {
-        staff_lines[staff_idx].mask = std::move(mask);
+        staff_lines[staff_idx].mask = loia::move(mask);
     }
 }
 
@@ -405,7 +409,7 @@ void MaskLayout::compute_slur_tie_masks(SlurTie *slur_tie, SlurTieSegmentData &s
     staff_idx_t start_staff_idx = start_element ? start_element->v_staff_idx() : 0;
     staff_idx_t end_staff_idx = end_element ? end_element->v_staff_idx() : slur_tie->score()->nstaves() - 1;
     if (start_staff_idx > end_staff_idx) {
-        std::swap(start_staff_idx, end_staff_idx);
+        loia::swap(start_staff_idx, end_staff_idx);
     }
 
     loia::Vec<const EngravingItem *> items_to_mask_over;

@@ -21,13 +21,12 @@
  */
 #include "importmidi_beat.h"
 
-#include <cmath>
-#include <functional>
-
 #include "thirdparty/beatroot/BeatTracker.h"
 #include <loia/btree.h>
 #include <loia/limits.h>
+#include <loia/math.h>
 #include <loia/span.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "engraving/dom/mscore.h"
@@ -78,7 +77,7 @@ double find_chord_salience1(const ReducedFraction &on_time, const MidiChord &cho
         velocity = 1;
     }
 
-    return duration_in_seconds * (c4 - pitch) * log(velocity);
+    return duration_in_seconds * (c4 - pitch) * loia::log(velocity);
 }
 
 double find_chord_salience2(const ReducedFraction &, const MidiChord &chord, double) {
@@ -143,7 +142,9 @@ void add_first_beats(loia::BTreeSet<ReducedFraction> &beat_set, const ReducedFra
     auto first_beat = *beat_set.begin();
     if (first_tick < first_beat) {
         if (beat_set.size() > 1) {
-            const auto beat_len = *std::next(beat_set.begin()) - first_beat;
+            auto next_it = beat_set.begin();
+            ++next_it;
+            const auto beat_len = *next_it - first_beat;
             do {
                 first_beat -= beat_len;
                 beat_set.insert(first_beat);
@@ -164,10 +165,13 @@ void add_last_beats(loia::BTreeSet<ReducedFraction> &beat_set, const ReducedFrac
     added_beat_count = 0;
     // theoretically it's possible that every chord have off time
     // at the end of the piece - so check all chords for max off time
-    auto last_beat = *(std::prev(beat_set.end()));
+    auto last_it = beat_set.end();
+    --last_it;
+    auto last_beat = *last_it;
     if (last_tick > last_beat) {
         if (beat_set.size() > 1) {
-            const auto beat_len = last_beat - *std::prev(beat_set.end(), 2);
+            --last_it;
+            const auto beat_len = last_beat - *last_it;
             do {
                 last_beat += beat_len;
                 beat_set.insert(last_beat);
@@ -259,7 +263,12 @@ void remove_every2nd_beat(loia::BTreeSet<ReducedFraction> &beat_set) {
     }
     if (beat_set.size() % 2 == 0) {
         const auto last = *retained.rbegin();
-        const auto spacing = retained.size() > 1 ? last - *std::next(retained.rbegin()) : (*beat_set.rbegin() - last) * 2;
+        auto spacing = (*beat_set.rbegin() - last) * 2;
+        if (retained.size() > 1) {
+            auto rit = retained.rbegin();
+            ++rit;
+            spacing = last - *rit;
+        }
         retained.insert(last + spacing);
     }
     beat_set.swap(retained);
@@ -353,7 +362,9 @@ void scale_off_times(loia::Vec<MidiNote> &notes, const loia::BTreeSet<ReducedFra
 
         assert(on_time_beat_end_it != beats.begin());
 
-        auto b_start = *std::prev(on_time_beat_end_it);
+        auto prev_it = on_time_beat_end_it;
+        --prev_it;
+        auto b_start = *prev_it;
         for (auto bit = on_time_beat_end_it; bit != beats.end(); ++bit) {
             const auto &b_end = *bit;
 
@@ -432,7 +443,7 @@ void adjust_chords_to_beats(loia::BTreeMultiMap<int, MTrack> &tracks) {
                 new_beat_start += new_beat_len;
             }
 
-            std::swap(chords, new_chords);
+            loia::swap(chords, new_chords);
 #ifndef NDEBUG
             assert(MChord::are_notes_long_enough(chords));
 #endif
@@ -449,7 +460,9 @@ void update_first_last_beats(MidiOperations::HumanBeatData &beat_data, const Red
     for (int i = 0; i != beat_data.added_last_beats; ++i) {
         assert(!beat_data.beat_set.empty());
 
-        beat_data.beat_set.erase(std::prev(beat_data.beat_set.end()));
+        auto last_it = beat_data.beat_set.end();
+        --last_it;
+        beat_data.beat_set.erase(last_it);
     }
 
     const int beats_in_bar = MidiBeat::beats_in_bar(time_sig);

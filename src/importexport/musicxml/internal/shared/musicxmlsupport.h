@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "serialization/xmlstreamreader.h"
@@ -63,7 +64,7 @@ extern engraving::AccidentalType microtonal_guess(double val);
 extern bool is_laissez_vibrer(const engraving::SymId id);
 loia::String strip_formatting_tags(const loia::String &text);
 
-extern loia::String error_string_with_location(int64_t byte_offset, const loia::String &error);
+extern loia::String error_string_with_location(loia::i64 byte_offset, const loia::String &error);
 extern loia::String check_at_end_element(const muse::XmlStreamReader &e, const loia::String &exp_name);
 
 extern loia::String harmony_xml_function(const engraving::HarmonyInfo *info, const engraving::Harmony *h);

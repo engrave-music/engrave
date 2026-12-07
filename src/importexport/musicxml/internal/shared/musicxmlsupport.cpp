@@ -26,6 +26,7 @@
 
 #include "musicxmlsupport.h"
 
+#include <loia/flat_set.h>
 #include <loia/hash_map.h>
 
 #include "engraving/dom/accidental.h"
@@ -35,7 +36,6 @@
 #include "engraving/dom/staff.h"
 #include "engraving/types/symnames.h"
 #include "engraving/types/types.h"
-#include "global/flatmap.h"
 #include "global/serialization/xmlstreamreader.h"
 #include "global/types/text_ops.h"
 #include "log.h"
@@ -380,52 +380,57 @@ loia::String accidental_type2_music_xml_string(const AccidentalType type) {
     return s;
 }
 
-static const muse::FlatMap<loia::String, AccidentalType> smufl_accidental_types{
-    {"accidentalDoubleFlatOneArrowDown", AccidentalType::DOUBLE_FLAT_ONE_ARROW_DOWN},
-    {"accidentalFlatOneArrowDown", AccidentalType::FLAT_ONE_ARROW_DOWN},
-    {"accidentalNaturalOneArrowDown", AccidentalType::NATURAL_ONE_ARROW_DOWN},
-    {"accidentalSharpOneArrowDown", AccidentalType::SHARP_ONE_ARROW_DOWN},
-    {"accidentalDoubleSharpOneArrowDown", AccidentalType::DOUBLE_SHARP_ONE_ARROW_DOWN},
-    {"accidentalDoubleFlatOneArrowUp", AccidentalType::DOUBLE_FLAT_ONE_ARROW_UP},
-    {"accidentalFlatOneArrowUp", AccidentalType::FLAT_ONE_ARROW_UP},
-    {"accidentalNaturalOneArrowUp", AccidentalType::NATURAL_ONE_ARROW_UP},
-    {"accidentalSharpOneArrowUp", AccidentalType::SHARP_ONE_ARROW_UP},
-    {"accidentalDoubleSharpOneArrowUp", AccidentalType::DOUBLE_SHARP_ONE_ARROW_UP},
-    {"accidentalDoubleFlatTwoArrowsDown", AccidentalType::DOUBLE_FLAT_TWO_ARROWS_DOWN},
-    {"accidentalFlatTwoArrowsDown", AccidentalType::FLAT_TWO_ARROWS_DOWN},
-    {"accidentalNaturalTwoArrowsDown", AccidentalType::NATURAL_TWO_ARROWS_DOWN},
-    {"accidentalSharpTwoArrowsDown", AccidentalType::SHARP_TWO_ARROWS_DOWN},
-    {"accidentalDoubleSharpTwoArrowsDown", AccidentalType::DOUBLE_SHARP_TWO_ARROWS_DOWN},
-    {"accidentalDoubleFlatTwoArrowsUp", AccidentalType::DOUBLE_FLAT_TWO_ARROWS_UP},
-    {"accidentalFlatTwoArrowsUp", AccidentalType::FLAT_TWO_ARROWS_UP},
-    {"accidentalNaturalTwoArrowsUp", AccidentalType::NATURAL_TWO_ARROWS_UP},
-    {"accidentalSharpTwoArrowsUp", AccidentalType::SHARP_TWO_ARROWS_UP},
-    {"accidentalDoubleSharpTwoArrowsUp", AccidentalType::DOUBLE_SHARP_TWO_ARROWS_UP},
-    {"accidentalDoubleFlatThreeArrowsDown", AccidentalType::DOUBLE_FLAT_THREE_ARROWS_DOWN},
-    {"accidentalFlatThreeArrowsDown", AccidentalType::FLAT_THREE_ARROWS_DOWN},
-    {"accidentalNaturalThreeArrowsDown", AccidentalType::NATURAL_THREE_ARROWS_DOWN},
-    {"accidentalSharpThreeArrowsDown", AccidentalType::SHARP_THREE_ARROWS_DOWN},
-    {"accidentalDoubleSharpThreeArrowsDown", AccidentalType::DOUBLE_SHARP_THREE_ARROWS_DOWN},
-    {"accidentalDoubleFlatThreeArrowsUp", AccidentalType::DOUBLE_FLAT_THREE_ARROWS_UP},
-    {"accidentalFlatThreeArrowsUp", AccidentalType::FLAT_THREE_ARROWS_UP},
-    {"accidentalNaturalThreeArrowsUp", AccidentalType::NATURAL_THREE_ARROWS_UP},
-    {"accidentalSharpThreeArrowsUp", AccidentalType::SHARP_THREE_ARROWS_UP},
-    {"accidentalDoubleSharpThreeArrowsUp", AccidentalType::DOUBLE_SHARP_THREE_ARROWS_UP},
-    {"accidentalLowerOneSeptimalComma", AccidentalType::LOWER_ONE_SEPTIMAL_COMMA},
-    {"accidentalRaiseOneSeptimalComma", AccidentalType::RAISE_ONE_SEPTIMAL_COMMA},
-    {"accidentalLowerTwoSeptimalCommas", AccidentalType::LOWER_TWO_SEPTIMAL_COMMAS},
-    {"accidentalRaiseTwoSeptimalCommas", AccidentalType::RAISE_TWO_SEPTIMAL_COMMAS},
-    {"accidentalLowerOneUndecimalQuartertone", AccidentalType::LOWER_ONE_UNDECIMAL_QUARTERTONE},
-    {"accidentalRaiseOneUndecimalQuartertone", AccidentalType::RAISE_ONE_UNDECIMAL_QUARTERTONE},
-    {"accidentalLowerOneTridecimalQuartertone", AccidentalType::LOWER_ONE_TRIDECIMAL_QUARTERTONE},
-    {"accidentalRaiseOneTridecimalQuartertone", AccidentalType::RAISE_ONE_TRIDECIMAL_QUARTERTONE},
-    {"accidentalDoubleFlatEqualTempered", AccidentalType::DOUBLE_FLAT_EQUAL_TEMPERED},
-    {"accidentalFlatEqualTempered", AccidentalType::FLAT_EQUAL_TEMPERED},
-    {"accidentalNaturalEqualTempered", AccidentalType::NATURAL_EQUAL_TEMPERED},
-    {"accidentalSharpEqualTempered", AccidentalType::SHARP_EQUAL_TEMPERED},
-    {"accidentalDoubleSharpEqualTempered", AccidentalType::DOUBLE_SHARP_EQUAL_TEMPERED},
-    {"accidentalQuarterFlatEqualTempered", AccidentalType::QUARTER_FLAT_EQUAL_TEMPERED},
-    {"accidentalQuarterSharpEqualTempered", AccidentalType::QUARTER_SHARP_EQUAL_TEMPERED}};
+static const loia::FlatMap<loia::String, AccidentalType> smufl_accidental_types = [] {
+    using Map = loia::FlatMap<loia::String, AccidentalType>;
+    const Map::value_type entries[] = {
+        {"accidentalDoubleFlatOneArrowDown", AccidentalType::DOUBLE_FLAT_ONE_ARROW_DOWN},
+        {"accidentalFlatOneArrowDown", AccidentalType::FLAT_ONE_ARROW_DOWN},
+        {"accidentalNaturalOneArrowDown", AccidentalType::NATURAL_ONE_ARROW_DOWN},
+        {"accidentalSharpOneArrowDown", AccidentalType::SHARP_ONE_ARROW_DOWN},
+        {"accidentalDoubleSharpOneArrowDown", AccidentalType::DOUBLE_SHARP_ONE_ARROW_DOWN},
+        {"accidentalDoubleFlatOneArrowUp", AccidentalType::DOUBLE_FLAT_ONE_ARROW_UP},
+        {"accidentalFlatOneArrowUp", AccidentalType::FLAT_ONE_ARROW_UP},
+        {"accidentalNaturalOneArrowUp", AccidentalType::NATURAL_ONE_ARROW_UP},
+        {"accidentalSharpOneArrowUp", AccidentalType::SHARP_ONE_ARROW_UP},
+        {"accidentalDoubleSharpOneArrowUp", AccidentalType::DOUBLE_SHARP_ONE_ARROW_UP},
+        {"accidentalDoubleFlatTwoArrowsDown", AccidentalType::DOUBLE_FLAT_TWO_ARROWS_DOWN},
+        {"accidentalFlatTwoArrowsDown", AccidentalType::FLAT_TWO_ARROWS_DOWN},
+        {"accidentalNaturalTwoArrowsDown", AccidentalType::NATURAL_TWO_ARROWS_DOWN},
+        {"accidentalSharpTwoArrowsDown", AccidentalType::SHARP_TWO_ARROWS_DOWN},
+        {"accidentalDoubleSharpTwoArrowsDown", AccidentalType::DOUBLE_SHARP_TWO_ARROWS_DOWN},
+        {"accidentalDoubleFlatTwoArrowsUp", AccidentalType::DOUBLE_FLAT_TWO_ARROWS_UP},
+        {"accidentalFlatTwoArrowsUp", AccidentalType::FLAT_TWO_ARROWS_UP},
+        {"accidentalNaturalTwoArrowsUp", AccidentalType::NATURAL_TWO_ARROWS_UP},
+        {"accidentalSharpTwoArrowsUp", AccidentalType::SHARP_TWO_ARROWS_UP},
+        {"accidentalDoubleSharpTwoArrowsUp", AccidentalType::DOUBLE_SHARP_TWO_ARROWS_UP},
+        {"accidentalDoubleFlatThreeArrowsDown", AccidentalType::DOUBLE_FLAT_THREE_ARROWS_DOWN},
+        {"accidentalFlatThreeArrowsDown", AccidentalType::FLAT_THREE_ARROWS_DOWN},
+        {"accidentalNaturalThreeArrowsDown", AccidentalType::NATURAL_THREE_ARROWS_DOWN},
+        {"accidentalSharpThreeArrowsDown", AccidentalType::SHARP_THREE_ARROWS_DOWN},
+        {"accidentalDoubleSharpThreeArrowsDown", AccidentalType::DOUBLE_SHARP_THREE_ARROWS_DOWN},
+        {"accidentalDoubleFlatThreeArrowsUp", AccidentalType::DOUBLE_FLAT_THREE_ARROWS_UP},
+        {"accidentalFlatThreeArrowsUp", AccidentalType::FLAT_THREE_ARROWS_UP},
+        {"accidentalNaturalThreeArrowsUp", AccidentalType::NATURAL_THREE_ARROWS_UP},
+        {"accidentalSharpThreeArrowsUp", AccidentalType::SHARP_THREE_ARROWS_UP},
+        {"accidentalDoubleSharpThreeArrowsUp", AccidentalType::DOUBLE_SHARP_THREE_ARROWS_UP},
+        {"accidentalLowerOneSeptimalComma", AccidentalType::LOWER_ONE_SEPTIMAL_COMMA},
+        {"accidentalRaiseOneSeptimalComma", AccidentalType::RAISE_ONE_SEPTIMAL_COMMA},
+        {"accidentalLowerTwoSeptimalCommas", AccidentalType::LOWER_TWO_SEPTIMAL_COMMAS},
+        {"accidentalRaiseTwoSeptimalCommas", AccidentalType::RAISE_TWO_SEPTIMAL_COMMAS},
+        {"accidentalLowerOneUndecimalQuartertone", AccidentalType::LOWER_ONE_UNDECIMAL_QUARTERTONE},
+        {"accidentalRaiseOneUndecimalQuartertone", AccidentalType::RAISE_ONE_UNDECIMAL_QUARTERTONE},
+        {"accidentalLowerOneTridecimalQuartertone", AccidentalType::LOWER_ONE_TRIDECIMAL_QUARTERTONE},
+        {"accidentalRaiseOneTridecimalQuartertone", AccidentalType::RAISE_ONE_TRIDECIMAL_QUARTERTONE},
+        {"accidentalDoubleFlatEqualTempered", AccidentalType::DOUBLE_FLAT_EQUAL_TEMPERED},
+        {"accidentalFlatEqualTempered", AccidentalType::FLAT_EQUAL_TEMPERED},
+        {"accidentalNaturalEqualTempered", AccidentalType::NATURAL_EQUAL_TEMPERED},
+        {"accidentalSharpEqualTempered", AccidentalType::SHARP_EQUAL_TEMPERED},
+        {"accidentalDoubleSharpEqualTempered", AccidentalType::DOUBLE_SHARP_EQUAL_TEMPERED},
+        {"accidentalQuarterFlatEqualTempered", AccidentalType::QUARTER_FLAT_EQUAL_TEMPERED},
+        {"accidentalQuarterSharpEqualTempered", AccidentalType::QUARTER_SHARP_EQUAL_TEMPERED},
+    };
+    return Map::from_span(entries);
+}();
 
 //---------------------------------------------------------
 //   accidentalType2SmuflMusicXmlString

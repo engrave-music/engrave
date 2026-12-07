@@ -21,6 +21,8 @@
  */
 #include "limiter.h"
 
+#include <loia/math.h>
+
 #include "audiomathutils.h"
 
 using namespace muse::audio;
@@ -53,7 +55,7 @@ volume_db_t Limiter::compute_gain(const volume_db_t &logarithm_sample) const {
 
     if (logarithm_sample >= filter_config_.soft_threshold_lower() && logarithm_sample <= filter_config_.soft_threshold_upper()) {
         return logarithm_sample -
-               (std::pow((logarithm_sample - filter_config_.soft_threshold_upper()), 2) / (2 * filter_config_.knee_width()));
+               (loia::pow((logarithm_sample - filter_config_.soft_threshold_upper()), 2) / (2 * filter_config_.knee_width()));
     }
 
     return filter_config_.logarithmic_threshold();

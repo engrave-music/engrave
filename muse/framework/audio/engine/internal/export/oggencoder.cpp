@@ -28,10 +28,9 @@
 #include "opusenc.h"
 #endif
 
-#include <climits>
-
 #include <loia/algo.h>
 #include <loia/fmt.h>
+#include <loia/limits.h>
 
 #include "global/io/iodevice.h"
 #include "log.h"
@@ -98,7 +97,7 @@ size_t OggEncoder::encode(const samples_t samples_per_channel, const float *inpu
         return 0;
     }
 
-    const int n = static_cast<int>(loia::min(samples_per_channel, static_cast<samples_t>(INT_MAX)));
+    const int n = static_cast<int>(loia::min(samples_per_channel, static_cast<samples_t>(loia::max_value<int>())));
     const int code = ope_encoder_write_float(opus_encoder_, input, n);
 
     return code == OPE_OK ? static_cast<size_t>(n) : 0;

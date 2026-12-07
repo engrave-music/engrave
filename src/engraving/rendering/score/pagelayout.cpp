@@ -21,6 +21,7 @@
  */
 #include "pagelayout.h"
 
+#include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/optional.h>
 #include <loia/vec.h>
@@ -206,7 +207,7 @@ void PageLayout::collect_page(LayoutContext &ctx, loia::Span<System *const> *fit
                                 fixed_distance = true;
                                 break;
                             } else {
-                                distance = std::max(distance, sp->absolute_gap());
+                                distance = loia::max(distance, sp->absolute_gap());
                             }
                         }
                     }
@@ -217,7 +218,7 @@ void PageLayout::collect_page(LayoutContext &ctx, loia::Span<System *const> *fit
                     if (header_extension > 0.0) {
                         top += header_extension + header_footer_padding;
                     }
-                    distance = std::max(distance, top);
+                    distance = loia::max(distance, top);
                 }
             }
         }
@@ -287,14 +288,14 @@ void PageLayout::collect_page(LayoutContext &ctx, loia::Span<System *const> *fit
                 if (footer_extension > 0) {
                     margin += footer_extension + header_footer_padding;
                 }
-                dist += std::max(margin, slb);
+                dist += loia::max(margin, slb);
             }
             is_page_break = (y + dist) >= end_y && break_pages;
         }
         if (is_page_break) {
             double dist = ctx.state().prev_system()->min_bottom();
             if (!ctx.conf().is_vertical_spread_enabled()) {
-                dist = std::max(dist, ctx.state().prev_system()->spacer_distance(false));
+                dist = loia::max(dist, ctx.state().prev_system()->spacer_distance(false));
             }
             double footer_padding = 0.0;
             // ensure it doesn't collide with footer
@@ -302,7 +303,7 @@ void PageLayout::collect_page(LayoutContext &ctx, loia::Span<System *const> *fit
                 footer_padding = footer_extension + header_footer_padding;
                 dist += footer_padding;
             }
-            dist = std::max(dist, slb);
+            dist = loia::max(dist, slb);
             layout_page(ctx, page, end_y - (y + dist), footer_padding, page_lock);
             // if we collected a system we cannot fit onto this page,
             // we need to collect next page in order to correctly set system positions
@@ -517,14 +518,15 @@ void PageLayout::repair_shared_spanners(Score &score) {
                     continue;
                 }
                 const auto &segments = slur->slur_segments();
-                const auto existing = std::ranges::find(segments, system, &SlurTieSegmentData::system);
+                const auto existing = loia::find_if(segments.begin(), segments.end(),
+                                                    [&](const SlurTieSegmentData &seg) noexcept { return seg.system == system; });
                 const SlurTieSegmentData *segment = existing == segments.end() ? nullptr : &*existing;
                 stale |= !segment || segment->authored_ordinal != covered.size();
                 covered.push_back(system);
             }
             auto &segments = slur->mutldata()->slur_segments;
             for (uint32_t i = 0; i < static_cast<uint32_t>(segments.size()); ++i) {
-                if (!segments[i].system || std::ranges::contains(covered, segments[i].system)) continue;
+                if (!segments[i].system || loia::find(covered.begin(), covered.end(), segments[i].system) != covered.end()) continue;
                 slur->move_segment_to_system(i, nullptr);
                 stale = true;
             }
@@ -539,9 +541,10 @@ void PageLayout::repair_shared_spanners(Score &score) {
                     seg.system->remove_spanner_refs(slur);
                 }
             }
-            std::ranges::stable_sort(segments, {}, [](const SlurTieSegmentData &segment) {
-                const auto *system = segment.system;
-                return system ? system->first_measure()->tick() : Fraction::max();
+            loia::stable_sort(segments.begin(), segments.end(), [](const SlurTieSegmentData &lhs, const SlurTieSegmentData &rhs) noexcept {
+                const Fraction l = lhs.system ? lhs.system->first_measure()->tick() : Fraction::max();
+                const Fraction r = rhs.system ? rhs.system->first_measure()->tick() : Fraction::max();
+                return l < r;
             });
             for (uint32_t i = 0; i < static_cast<uint32_t>(segments.size()); ++i) {
                 segments[i].authored_ordinal = i;
@@ -587,7 +590,7 @@ void PageLayout::repair_shared_spanners(Score &score) {
         const size_t n = line->value_line_segment_count();
         for (uint32_t i = 0; i < static_cast<uint32_t>(n); ++i) {
             const LineSegmentDataBase *seg = line->value_line_segment_at(i);
-            if (!seg || !seg->system || std::ranges::contains(covered, seg->system)) continue;
+            if (!seg || !seg->system || loia::find(covered.begin(), covered.end(), seg->system) != covered.end()) continue;
             line->move_value_line_segment_to_system(i, nullptr);
             stale = true;
         }
@@ -726,7 +729,8 @@ void PageLayout::layout_page(LayoutContext &ctx, Page *page, double rest_height,
     double max_dist = ctx.conf().max_system_distance();
 
     // allocate space as needed to normalize system distance (bottom of one system to top of next)
-    std::sort(s_list.begin(), s_list.end(), [](System *a, System *b) { return a->distance() - a->height() < b->distance() - b->height(); });
+    loia::sort(s_list.begin(), s_list.end(),
+               [](System *a, System *b) noexcept { return a->distance() - a->height() < b->distance() - b->height(); });
     System *s0 = s_list[0];
     double dist = s0->distance() - s0->height(); // distance for shortest system
     for (size_t i = 1; i < s_list.size(); ++i) {
@@ -743,7 +747,7 @@ void PageLayout::layout_page(LayoutContext &ctx, Page *page, double rest_height,
                 System *s = s_list[k];
                 double d = s->distance() + fill;
                 if ((d - s->height()) > max_dist) { // but don't exceed max system distance
-                    d = std::max(max_dist + s->height(), s->distance());
+                    d = loia::max(max_dist + s->height(), s->distance());
                 }
                 s->set_distance(d);
             }
@@ -760,7 +764,7 @@ void PageLayout::layout_page(LayoutContext &ctx, Page *page, double rest_height,
         for (System *s : s_list) { // allocate it to systems equally
             double d = s->distance() + fill;
             if ((d - s->height()) > max_dist) { // but don't exceed max system distance
-                d = std::max(max_dist + s->height(), s->distance());
+                d = loia::max(max_dist + s->height(), s->distance());
             }
             s->set_distance(d);
         }
@@ -819,10 +823,10 @@ void PageLayout::distribute_staves(LayoutContext &ctx, Page *page, double footer
                 for (const BracketItem *bi : ctx.dom().brackets(staff_nr)) {
                     if (bi->bracket_type() == BracketType::NORMAL) {
                         add_space_around_normal_bracket |= int(staff->idx()) > (end_normal_bracket - 1);
-                        end_normal_bracket = std::max(end_normal_bracket, int(staff->idx() + bi->bracket_span()));
+                        end_normal_bracket = loia::max(end_normal_bracket, int(staff->idx() + bi->bracket_span()));
                     } else if (bi->bracket_type() == BracketType::BRACE) {
                         add_space_around_curly_bracket |= int(staff->idx()) > (end_curly_bracket - 1);
-                        end_curly_bracket = std::max(end_curly_bracket, int(staff->idx() + bi->bracket_span()));
+                        end_curly_bracket = loia::max(end_curly_bracket, int(staff->idx() + bi->bracket_span()));
                     }
                 }
 
@@ -869,10 +873,10 @@ void PageLayout::distribute_staves(LayoutContext &ctx, Page *page, double footer
     const double staff_lower_border = ctx.conf().style_absolute(Sid::STAFF_LOWER_BORDER);
     const double combined_bottom_margin = page->bm() + footer_padding;
     const double margin_to_staff = page->bm() + staff_lower_border;
-    double space_remaining{std::min(page->height() - combined_bottom_margin - y_bottom, page->height() - margin_to_staff - prev_y_bottom)};
+    double space_remaining{loia::min(page->height() - combined_bottom_margin - y_bottom, page->height() - margin_to_staff - prev_y_bottom)};
 
     if (next_spacer) {
-        space_remaining -= std::max(0.0, next_spacer->absolute_gap() - spacer_offset - staff_lower_border);
+        space_remaining -= loia::max(0.0, next_spacer->absolute_gap() - spacer_offset - staff_lower_border);
     }
     if (space_remaining <= 0.0 && !squeeze_to_fit) {
         return;
@@ -929,7 +933,7 @@ void PageLayout::distribute_staves(LayoutContext &ctx, Page *page, double footer
     // If there is still space left, distribute the space of the staves.
     // However, there is a limit on how much space is added per gap.
     const double max_page_fill = ctx.conf().style_absolute(Sid::MAX_PAGE_FILL_SPREAD);
-    space_remaining = std::min(max_page_fill * static_cast<double>(vgdl.size()), space_remaining);
+    space_remaining = loia::min(max_page_fill * static_cast<double>(vgdl.size()), space_remaining);
     pass = 0;
     ngaps = 1;
     while (!muse::real_is_null(space_remaining) && !muse::real_is_null(max_page_fill) && (ngaps > 0) && (++pass < max_passes)) {
@@ -1062,7 +1066,7 @@ void PageLayout::update_system_divider(LayoutContext &ctx, System *system, Syste
                 }
                 Measure *fm = sys->first_measure();
                 if (fm) {
-                    left_most_system = std::min(left_most_system, fm->x());
+                    left_most_system = loia::min(left_most_system, fm->x());
                 }
             }
             x_default = left_most_system - 0.5 * div.bbox.width();
@@ -1079,7 +1083,7 @@ void PageLayout::update_system_divider(LayoutContext &ctx, System *system, Syste
                 }
                 Measure *lm = sys->last_measure();
                 if (lm) {
-                    right_most_system = std::max(right_most_system, lm->x() + lm->width());
+                    right_most_system = loia::max(right_most_system, lm->x() + lm->width());
                 }
             }
             x_default = right_most_system - 0.5 * div.bbox.width();

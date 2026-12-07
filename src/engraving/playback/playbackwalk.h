@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <iterator>
-
 #include <loia/array.h>
 #include <loia/fn.h>
 #include <loia/optional.h>
@@ -18,6 +16,7 @@
 //!   void emit(const InstrumentTrackId &, Render);             // creates the track, render(track, progress)
 
 #include <loia/flat_set.h>
+#include <loia/utility.h>
 
 #include "../dom/fret.h"
 #include "../dom/harmony.h"
@@ -29,7 +28,7 @@
 #include "../dom/segment.h"
 #include "../dom/staff.h"
 #include "../types/types.h"
-#include "global/flatmap.h"
+#include "global/checkedbuf.h"
 #include "log.h"
 #include "mpe/articulationprofilebundle.h"
 #include "mpe/events.h"
@@ -56,8 +55,8 @@ struct PlaybackPartData {
     explicit PlaybackPartData(loia::Optional<loia::FnRef<void()>> checkpoint = loia::nullopt) : checkpoint_(checkpoint) {}
 
     template <class F>
-        requires(!std::is_lvalue_reference_v<F> && !std::same_as<std::remove_cvref_t<F>, loia::Optional<loia::FnRef<void()>>> &&
-                 !std::same_as<std::remove_cvref_t<F>, loia::FnRef<void()>> && !std::same_as<std::remove_cvref_t<F>, loia::NullOptT>)
+        requires(!loia::is_lvalue_reference_v<F> && !loia::SameAs<loia::remove_cvref_t<F>, loia::Optional<loia::FnRef<void()>>> &&
+                 !loia::SameAs<loia::remove_cvref_t<F>, loia::FnRef<void()>> && !loia::SameAs<loia::remove_cvref_t<F>, loia::NullOptT>)
     explicit PlaybackPartData(F &&) = delete;
 
     PlaybackPartData(const PlaybackPartData &) = delete;
@@ -81,9 +80,9 @@ struct PlaybackPartData {
 
     loia::Optional<loia::FnRef<void()>> checkpoint_ = loia::nullopt;
     muse::mpe::DynamicAutomationLayers dynamics;
-    muse::FlatMap<muse::mpe::timestamp_t, muse::mpe::SoundPresetChangeEventList> sound_presets;
-    muse::FlatMap<muse::mpe::timestamp_t, muse::mpe::TextArticulationEventList> text_articulations;
-    muse::FlatMap<muse::mpe::timestamp_t, muse::mpe::SyllableEventList> syllables;
+    loia::FlatMap<muse::mpe::timestamp_t, muse::mpe::SoundPresetChangeEventList> sound_presets;
+    loia::FlatMap<muse::mpe::timestamp_t, muse::mpe::TextArticulationEventList> text_articulations;
+    loia::FlatMap<muse::mpe::timestamp_t, muse::mpe::SyllableEventList> syllables;
 };
 
 template <class Store, class Profiles = muse::mpe::ArticulationProfileBundle>
@@ -199,7 +198,9 @@ struct PlaybackWalk {
 
             for (auto it = track_ids.cbegin(); it != track_ids.cend(); ++it) {
                 checkpoint();
-                store.apply_context(*it, data, *this, std::next(it) == track_ids.cend());
+                auto next_it = it;
+                ++next_it;
+                store.apply_context(*it, data, *this, next_it == track_ids.cend());
             }
             data.release();
         }
@@ -341,7 +342,7 @@ struct PlaybackWalk {
         const auto dom_staves = score->staff_idx_set_from_range(track_from, track_to, [](const Staff &staff) {
             return staff.is_primary_staff(); // skip linked staves
         });
-        std::ignore = muse::checked_grow<staff_idx_t>(0, dom_staves.size());
+        loia::ignore = muse::checked_grow<staff_idx_t>(0, dom_staves.size());
         loia::FlatSet<staff_idx_t> staff_to_process_idx_set(dom_staves.begin(), dom_staves.end());
 
         const muse::mpe::ArticulationsProfilePtr metronome_profile = default_articulation_profile(playback_metronome_track_id());

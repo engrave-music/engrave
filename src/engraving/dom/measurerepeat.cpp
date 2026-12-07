@@ -22,6 +22,8 @@
 
 #include "measurerepeat.h"
 
+#include <loia/algo.h>
+
 #include "log.h"
 #include "measure.h"
 #include "score.h"
@@ -94,7 +96,7 @@ PointF MeasureRepeat::number_position(const RectF &number_bbox) const {
         staff_top -= 2.0 * spatium();
     }
     double y_number_pos = absolute_from_spatium(style().style_s(Sid::MEASURE_REPEAT_NUMBER_POS) + number_offset_);
-    double y = std::min(staff_top, -sym_bbox(ldata()->sym_id).height() / 2) + y_number_pos - 0.5 * number_bbox.height();
+    double y = loia::min(staff_top, -sym_bbox(ldata()->sym_id).height() / 2) + y_number_pos - 0.5 * number_bbox.height();
 
     return PointF(x, y);
 }
