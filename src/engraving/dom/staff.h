@@ -76,7 +76,7 @@ public:
     staff_idx_t rstaff() const;
     staff_idx_t idx() const;
 
-    Part *part() const noexcept { return resolve_dom_handle(score_, part_); }
+    Part *part() const;
 
     PartId part_id() const noexcept { return part_; }
 

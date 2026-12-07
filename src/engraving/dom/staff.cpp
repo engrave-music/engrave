@@ -114,6 +114,8 @@ Staff::~Staff() {
     }
 }
 
+Part *Staff::part() const { return resolve(part_); }
+
 void Staff::set_part(Part *p) {
     assert(!p || !p->dom_id().is_null());
     part_ = EngravingObject::dom_handle(p);

@@ -90,7 +90,7 @@ public:
     void set_need_remove_invalid_segments();
     void remove_invalid_segments();
 
-    LyricsLine *separator() const noexcept { return resolve_dom_handle(score_, separator_); }
+    LyricsLine *separator() const;
 
     LyricsLineId separator_id() const noexcept { return separator_; }
 

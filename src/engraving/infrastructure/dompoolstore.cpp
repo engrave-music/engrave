@@ -118,6 +118,20 @@ DomPoolStore::DomPoolStore(DomPoolKind kind) : pools_(loia::make_box<Pools>(kind
 
 DomPoolStore::~DomPoolStore() noexcept = default;
 
+EngravingObject *DomPoolStore::get_object(DomId id) const noexcept {
+    if (id.is_null() || id.is_layout_pool() != is_layout_pool()) [[unlikely]] {
+        return nullptr;
+    }
+    return get_object_unchecked(id);
+}
+
+EngravingObject *DomPoolStore::get_object_unchecked(DomId id) const noexcept {
+    void *raw = views_[static_cast<unsigned char>(id.type())].lookup_raw(id);
+    // Every concrete pooled DOM type is non-polymorphic single-inheritance with EngravingObject at offset 0.
+    // std::launder / __builtin_launder recovers the live EngravingObject base subobject located at `raw`.
+    return raw ? __builtin_launder(reinterpret_cast<EngravingObject *>(raw)) : nullptr;
+}
+
 uint64_t DomPoolStore::total_live() const noexcept {
     uint64_t sum = 0;
 #define ENGRAVE_DOM_POOL_TYPE(Type, Tag, ChunkSize, IsLeaf) sum += pools_->pool_##Tag.live_count();
@@ -150,5 +164,20 @@ void DomPoolStore::restore_snapshot(DomPoolSnapshot &&snap) {
 #undef ENGRAVE_DOM_POOL_TYPE
     snap.data_.reset();
 }
+
+template <typename T>
+T *DomPoolStore::get_concrete(DomId id) const noexcept {
+    static_assert(DomPoolTypeTraits<T>::is_pooled, "Type is not registered in DomPoolStore");
+    if (id.is_null() || id.is_layout_pool() != is_layout_pool() || id.type() != DomPoolTypeTraits<T>::type) [[unlikely]] {
+        return nullptr;
+    }
+    constexpr auto tag = static_cast<unsigned char>(DomPoolTypeTraits<T>::type);
+    void *raw = views_[tag].lookup_raw_fixed<DomPoolTypeTraits<T>::chunk_size>(id);
+    return raw ? __builtin_launder(reinterpret_cast<T *>(raw)) : nullptr;
+}
+
+#define ENGRAVE_DOM_POOL_TYPE(Type, Tag, ChunkSize, IsLeaf) template Type *DomPoolStore::get_concrete<Type>(DomId) const noexcept;
+#include "dompooltypes.inc"
+#undef ENGRAVE_DOM_POOL_TYPE
 
 } // namespace mu::engraving

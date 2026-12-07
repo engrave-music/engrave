@@ -1883,6 +1883,10 @@ PartialTie *Note::outgoing_partial_tie() const {
     return to_partial_tie(resolve(tie_for_));
 }
 
+Tie *Note::tie_for() const { return resolve(tie_for_); }
+
+Tie *Note::tie_back() const { return resolve(tie_back_); }
+
 void Note::set_tie_for(Tie *t) {
     assert(!t || !t->dom_id().is_null());
     Tie *old_tf = tie_for();

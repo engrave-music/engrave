@@ -28,6 +28,7 @@
 #include "dom/chord.h"
 #include "dom/measure.h"
 #include "dom/note.h"
+#include "dom/score.h"
 #include "dom/staff.h"
 #include "dom/tremolosinglechord.h"
 #include "dom/tremolotwochord.h"

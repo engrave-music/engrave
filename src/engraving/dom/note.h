@@ -326,9 +326,8 @@ public:
     GuitarBend *dive_for() const;
     GuitarBend *dive_back() const;
 
-    Tie *tie_for() const noexcept { return resolve_dom_handle(score_, tie_for_); }
-
-    Tie *tie_back() const noexcept { return resolve_dom_handle(score_, tie_back_); }
+    Tie *tie_for() const;
+    Tie *tie_back() const;
 
     TieId tie_for_id() const noexcept { return tie_for_; }
 

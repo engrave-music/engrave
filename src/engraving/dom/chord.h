@@ -413,13 +413,13 @@ public:
 
     void set_stem_user_length(Spatium value) { stem_override_.user_length = value; }
 
-    Arpeggio *arpeggio() const noexcept { return resolve_dom_handle(score_, arpeggio_); }
+    Arpeggio *arpeggio() const;
 
     ArpeggioId arpeggio_id() const noexcept { return arpeggio_; }
 
     void set_arpeggio(Arpeggio *a);
 
-    Arpeggio *span_arpeggio() const noexcept { return resolve_dom_handle(score_, span_arpeggio_); }
+    Arpeggio *span_arpeggio() const;
 
     ArpeggioId span_arpeggio_id() const noexcept { return span_arpeggio_; }
 
