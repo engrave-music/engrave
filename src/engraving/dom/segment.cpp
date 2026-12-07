@@ -363,18 +363,6 @@ Segment *Segment::rendered_next1_with_elems_on_staff(staff_idx_t staff_idx, Segm
     return next;
 }
 
-EngravingItem *Segment::element(track_idx_t track) const {
-    if (track >= ntracks_) {
-        return nullptr;
-    }
-    const size_t word = track >> 6;
-    const uint64_t bit = uint64_t{1} << (track & 63);
-    if ((elist_mask_[word] & bit) == 0) {
-        return nullptr;
-    }
-    return resolve(elist_[element_rank(track)]);
-}
-
 void Segment::store_element(track_idx_t track, EngravingItem *el) {
     IF_ASSERT_FAILED(track < ntracks_) { return; }
     const size_t word = track >> 6;

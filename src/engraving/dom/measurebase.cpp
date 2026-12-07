@@ -471,18 +471,6 @@ void MeasureBase::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     }
 }
 
-//---------------------------------------------------------
-//   first
-//---------------------------------------------------------
-
-MeasureBase *Score::first() const { return measures_.first(); }
-
-//---------------------------------------------------------
-//   last
-//---------------------------------------------------------
-
-MeasureBase *Score::last() const { return measures_.last(); }
-
 void MeasureBase::sync_break_flags(bool section_changed) {
     const bool was_section = section_break();
     bool line = false;
@@ -741,14 +729,6 @@ static void clear_measure_layout_copies(MeasureBase *base) {
 }
 
 MeasureBaseList::MeasureBaseList(Score *owner) : owner_(owner) {}
-
-MeasureBase *MeasureBaseList::first() const { return items_.empty() ? nullptr : resolve_dom_handle(owner_, items_.front()); }
-
-MeasureBase *MeasureBaseList::last() const { return items_.empty() ? nullptr : resolve_dom_handle(owner_, items_.back()); }
-
-MeasureBase *MeasureBaseList::at(size_t idx) const noexcept {
-    return idx < items_.size() ? resolve_dom_handle(owner_, items_[idx]) : nullptr;
-}
 
 void MeasureBaseList::reindex_from(size_t start_idx) {
     for (size_t i = start_idx; i < items_.size(); ++i) {

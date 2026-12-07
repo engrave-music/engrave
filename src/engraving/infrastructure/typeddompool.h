@@ -15,6 +15,7 @@
 #include <loia/vec.h>
 
 #include "../dom/domid.h"
+#include "poollookupview.h"
 
 #if defined(__has_feature)
 #if __has_feature(address_sanitizer)
@@ -51,11 +52,29 @@ struct TypedDomPool {
 
     ~TypedDomPool() noexcept {
         assert(live_count_ == 0 && in_flight_count_ == 0);
-        for (const auto &chunk : chunks_) {
+        if (lookup_view_) {
+            lookup_view_->chunks = nullptr;
+            lookup_view_->next_fresh = 0;
+        }
+        for (Chunk *chunk : chunks_) {
             assert((chunk->live_mask & ~chunk->destroying_mask) == 0);
             assert(chunk->live_mask == 0 && chunk->destroying_mask == 0);
-            unpoison(chunk->storage, sizeof(chunk->storage));
+            free_chunk(chunk);
         }
+    }
+
+    void bind_lookup_view(PoolLookupView *view) noexcept {
+        lookup_view_ = view;
+        if (!lookup_view_) return;
+        static_assert(offsetof(Chunk, live_mask) == 0, "PoolLookupView assumes Chunk::live_mask at offset 0");
+        static_assert(offsetof(Chunk, gen) == 16, "PoolLookupView assumes Chunk::gen at offset 16");
+        static_assert(offsetof(Chunk, storage) % 8 == 0, "PoolLookupView assumes Chunk::storage is 8-byte aligned");
+        static_assert((offsetof(Chunk, storage) >> 3) <= 255, "Chunk::storage offset exceeds PoolLookupView range");
+        static_assert(sizeof(SlotStorage) <= 65535, "SlotStorage size exceeds PoolLookupView slot_stride range");
+        lookup_view_->slot_stride = static_cast<uint16_t>(sizeof(SlotStorage));
+        lookup_view_->storage_offset_qwords = static_cast<uint8_t>(offsetof(Chunk, storage) >> 3);
+        lookup_view_->chunk_shift = static_cast<uint8_t>(ctz64(ChunkSize));
+        sync_lookup_view();
     }
 
     template <typename ConstructFn>
@@ -211,14 +230,15 @@ struct TypedDomPool {
     bool release_all_chunks() noexcept {
         if (!empty() || in_flight_count_ != 0) return false;
         if (!chunks_.empty()) {
-            for (const auto &chunk : chunks_) {
-                unpoison(chunk->storage, sizeof(chunk->storage));
+            for (Chunk *chunk : chunks_) {
+                free_chunk(chunk);
             }
             chunks_.clear();
             next_fresh_ = 0;
             free_head_ = invalid_slot;
             min_gen_ = (max_gen_ < DomId::max_generation) ? (max_gen_ + 1u) : DomId::max_generation;
             max_gen_ = min_gen_;
+            sync_lookup_view();
         }
         return true;
     }
@@ -373,18 +393,26 @@ struct TypedDomPool {
                 bump_gen(chunk, local);
             }
             assert(chunk.live_mask == 0);
-            unpoison(chunk.storage, sizeof(chunk.storage));
         }
         while (chunks_.size() > snap.chunks.size()) {
+            free_chunk(chunks_.back());
             chunks_.pop_back();
         }
+        if (next_fresh_ > chunks_.size() * ChunkSize) {
+            next_fresh_ = static_cast<uint32_t>(chunks_.size() * ChunkSize);
+        }
+        sync_lookup_view();
         if (popped_extra_chunks && max_gen_ > min_gen_) {
             min_gen_ = max_gen_;
         }
         const uint32_t init_chunk_gen = (min_gen_ > snap.min_gen) ? min_gen_ : snap.min_gen;
-        while (chunks_.size() < snap.chunks.size()) {
-            chunks_.push_back(loia::make_box<Chunk>(init_chunk_gen));
-            poison(chunks_.back()->storage, sizeof(chunks_.back()->storage));
+        if (chunks_.size() < snap.chunks.size()) {
+            chunks_.reserve(snap.chunks.size());
+            sync_lookup_view();
+            while (chunks_.size() < snap.chunks.size()) {
+                chunks_.push_back(alloc_chunk(init_chunk_gen));
+            }
+            sync_lookup_view();
         }
 
         loia::usize snap_cursor = 0;
@@ -459,6 +487,7 @@ struct TypedDomPool {
 
         next_fresh_ = snap.next_fresh;
         free_head_ = snap.free_head;
+        sync_lookup_view();
         if (snap.min_gen > min_gen_) {
             min_gen_ = snap.min_gen;
         }
@@ -547,11 +576,18 @@ private:
             throw std::length_error("typed dom pool slot limit");
         }
         if (next_fresh_ / ChunkSize == chunks_.size()) {
-            chunks_.push_back(loia::make_box<Chunk>(min_gen_));
-            auto &chunk = *chunks_.back();
-            poison(chunk.storage, sizeof(chunk.storage));
+            Chunk *raw_chunk = alloc_chunk(min_gen_);
+            try {
+                chunks_.reserve(chunks_.size() + 1u);
+            } catch (...) {
+                free_chunk(raw_chunk);
+                throw;
+            }
+            chunks_.push_back(raw_chunk);
         }
-        return next_fresh_++;
+        const uint32_t slot = next_fresh_++;
+        sync_lookup_view();
+        return slot;
     }
 
     bool bump_gen(Chunk &chunk, loia::usize local) noexcept {
@@ -570,7 +606,31 @@ private:
         free_head_ = slot;
     }
 
-    loia::Vec<loia::Box<Chunk>> chunks_;
+    static Chunk *alloc_chunk(uint32_t initial_gen) {
+        auto *mem = static_cast<Chunk *>(loia::alloc_bytes(sizeof(Chunk), alignof(Chunk)));
+        if (!mem) {
+            throw std::bad_alloc();
+        }
+        Chunk *chunk = loia::construct_at(mem, initial_gen);
+        poison(chunk->storage, sizeof(chunk->storage));
+        return chunk;
+    }
+
+    static void free_chunk(Chunk *chunk) noexcept {
+        unpoison(chunk->storage, sizeof(chunk->storage));
+        loia::destroy_at(chunk);
+        loia::free_bytes(chunk, sizeof(Chunk), alignof(Chunk));
+    }
+
+    void sync_lookup_view() noexcept {
+        if (lookup_view_) {
+            lookup_view_->chunks = chunks_.data();
+            lookup_view_->next_fresh = next_fresh_;
+        }
+    }
+
+    loia::Vec<Chunk *> chunks_;
+    PoolLookupView *lookup_view_ = nullptr;
     uint32_t live_count_ = 0;
     uint32_t in_flight_count_ = 0;
     uint32_t next_fresh_ = 0;

@@ -87,16 +87,20 @@ struct MStaff {
     void set_score(Score *);
     void set_track(track_idx_t);
 
-    MeasureNumber *measure_number() const noexcept;
+    MeasureNumber *measure_number() const noexcept { return resolve_dom_handle(score_, measure_number_); }
+
     void set_measure_number(MeasureNumber *t) noexcept;
 
-    MMRestRange *mm_range_text() const noexcept;
+    MMRestRange *mm_range_text() const noexcept { return resolve_dom_handle(score_, mm_range_text_); }
+
     void set_mm_range_text(MMRestRange *r) noexcept;
 
-    Spacer *vspacer_up() const noexcept;
+    Spacer *vspacer_up() const noexcept { return resolve_dom_handle(score_, vspacer_up_); }
+
     void set_vspacer_up(Spacer *s) noexcept;
 
-    Spacer *vspacer_down() const noexcept;
+    Spacer *vspacer_down() const noexcept { return resolve_dom_handle(score_, vspacer_down_); }
+
     void set_vspacer_down(Spacer *s) noexcept;
 
     bool has_voices() const { return has_voices_; }

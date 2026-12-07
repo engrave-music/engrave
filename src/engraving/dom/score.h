@@ -369,7 +369,7 @@ public:
     void add_layout_flags(LayoutFlags);
     void set_instruments_changed(bool);
 
-    DomHandleRange<Part> parts() const noexcept;
+    DomHandleRange<Part> parts() const noexcept { return DomHandleRange<Part>(this, parts_.as_span()); }
 
     const loia::Vec<PartId> &part_ids() const noexcept { return parts_; }
 
@@ -538,9 +538,13 @@ public:
     const MeasureBaseList *measures() const { return &measures_; }
 
     bool check_has_measures() const;
-    MeasureBase *first() const;
+
+    MeasureBase *first() const noexcept { return measures_.first(); }
+
     MeasureBase *first_mm() const;
-    MeasureBase *last() const;
+
+    MeasureBase *last() const noexcept { return measures_.last(); }
+
     Measure *first_measure() const;
     Measure *first_measure_mm() const;
     Measure *last_measure() const;
@@ -596,38 +600,39 @@ public:
 
     DomPoolStore *layout_dom_pool() const noexcept { return layout_dom_pool_; }
 
+    [[gnu::noinline]] Score *resolve_score_slot(DomId id) const noexcept;
+
     template <typename T>
     T *resolve(DomHandle<T> h) const noexcept {
-        if (h.is_null()) return nullptr;
+        if (h.is_null()) [[unlikely]]
+            return nullptr;
         if constexpr (loia::is_same_v<T, MasterScore>) {
             if (h.id.type() == ElementType::SCORE) {
-                Score *sc = score_slots_ ? score_slots_->get(h.id) : nullptr;
+                Score *sc = resolve_score_slot(h.id);
                 return sc && sc->is_master() ? static_cast<T *>(sc) : nullptr;
             }
             return nullptr;
         } else if constexpr (loia::is_same_v<T, Score>) {
-            if (h.id.type() == ElementType::SCORE) {
-                return score_slots_ ? score_slots_->get(h.id) : nullptr;
-            }
-            return nullptr;
+            return h.id.type() == ElementType::SCORE ? resolve_score_slot(h.id) : nullptr;
         } else {
             if constexpr (loia::is_same_v<T, EngravingObject>) {
-                if (h.id.type() == ElementType::SCORE) {
-                    return score_slots_ ? score_slots_->get(h.id) : nullptr;
+                if (h.id.type() == ElementType::SCORE) [[unlikely]] {
+                    return resolve_score_slot(h.id);
                 }
             }
             const DomPoolStore *pool = h.id.is_layout_pool() ? layout_dom_pool_ : dom_pool_;
-            return pool ? pool->get(h) : nullptr;
+            return pool ? pool->get_unchecked(h) : nullptr;
         }
     }
 
     EngravingObject *resolve_object(DomId id) const noexcept {
-        if (id.is_null()) return nullptr;
-        if (id.type() == ElementType::SCORE) {
-            return score_slots_ ? score_slots_->get(id) : nullptr;
+        if (id.is_null()) [[unlikely]]
+            return nullptr;
+        if (id.type() == ElementType::SCORE) [[unlikely]] {
+            return resolve_score_slot(id);
         }
         const DomPoolStore *pool = id.is_layout_pool() ? layout_dom_pool_ : dom_pool_;
-        return pool ? pool->get_object(id) : nullptr;
+        return pool ? pool->get_object_unchecked(id) : nullptr;
     }
 
     LinkGroupPool *link_pool() const noexcept { return link_pool_; }
@@ -979,6 +984,17 @@ inline T *resolve_dom_handle(const Score *score, DomHandle<T> h) noexcept {
 template <typename T>
 inline T *EngravingObject::resolve(DomHandle<T> h) const noexcept {
     return score_ ? score_->resolve(h) : nullptr;
+}
+
+inline MasterScore *EngravingObject::master_score() const { return score_->master_score(); }
+
+inline const MStyle &EngravingObject::style() const { return score_->style(); }
+
+inline Staff *EngravingItem::staff() const noexcept {
+    if (!has_staff() || score_->no_staves()) {
+        return nullptr;
+    }
+    return score_->staff(staff_idx());
 }
 
 struct ScoreLoad {

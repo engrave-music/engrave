@@ -1141,8 +1141,6 @@ Fraction Note::play_ticks_fraction() const {
     return last_tied_note()->chord()->end_tick() - first_tied_note()->chord()->tick();
 }
 
-Accidental *Note::accidental() const { return resolve(accidental_); }
-
 void Note::set_accidental(Accidental *a) {
     Accidental *cur = resolve(accidental_);
     if (cur != a) source_child_removed(*this, cur);
@@ -1844,10 +1842,6 @@ GuitarBend *Note::dive_back() const {
 
     return nullptr;
 }
-
-Tie *Note::tie_for() const { return resolve(tie_for_); }
-
-Tie *Note::tie_back() const { return resolve(tie_back_); }
 
 Tie *Note::tie_for_non_partial() const {
     if (tie_for_.is_null() || tie_for_.type() != ElementType::TIE) {

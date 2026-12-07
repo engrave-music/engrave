@@ -72,15 +72,20 @@ struct SegmentList {
 
     const loia::Vec<SegmentKey> &keys() const noexcept { return keys_; }
 
-    Segment *at(int index) const;
+    Segment *at(int index) const noexcept {
+        if (index < 0 || static_cast<size_t>(index) >= items_.size()) {
+            return nullptr;
+        }
+        return resolve_dom_handle(score_, items_[static_cast<size_t>(index)]);
+    }
 
-    Segment *first() const;
+    Segment *first() const noexcept { return items_.empty() ? nullptr : resolve_dom_handle(score_, items_.front()); }
 
     Segment *first_active() const;
     Segment *first(SegmentType) const;
     Segment *first(ElementFlag) const;
 
-    Segment *last() const;
+    Segment *last() const noexcept { return items_.empty() ? nullptr : resolve_dom_handle(score_, items_.back()); }
 
     Segment *last(ElementFlag) const;
     Segment *last(SegmentType) const;

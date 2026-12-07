@@ -218,14 +218,15 @@ private:
 struct MeasureBaseList {
     explicit MeasureBaseList(Score *owner = nullptr);
 
-    MeasureBase *first() const;
-    MeasureBase *last() const;
+    MeasureBase *first() const noexcept { return items_.empty() ? nullptr : resolve_dom_handle(owner_, items_.front()); }
+
+    MeasureBase *last() const noexcept { return items_.empty() ? nullptr : resolve_dom_handle(owner_, items_.back()); }
 
     DomHandleRange<MeasureBase> items() const noexcept { return DomHandleRange<MeasureBase>(owner_, items_.as_span()); }
 
     const loia::Vec<MeasureBaseId> &item_ids() const noexcept { return items_; }
 
-    MeasureBase *at(size_t idx) const noexcept;
+    MeasureBase *at(size_t idx) const noexcept { return idx < items_.size() ? resolve_dom_handle(owner_, items_[idx]) : nullptr; }
 
     void clear();
     loia::Vec<MeasureBase *> take_all();

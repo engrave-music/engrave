@@ -1,6 +1,7 @@
 #include "chordbracket.h"
 
 #include "engraving/style/styletypes.h"
+#include "score.h"
 #include "style/style.h"
 
 namespace mu::engraving {

@@ -27,6 +27,7 @@
 #include "draw/types/transform.h"
 #include "log.h"
 #include "rendering/score/beamtremololayout.h"
+#include "score.h"
 #include "stafftype.h"
 #include "style/style.h"
 #include "system.h"

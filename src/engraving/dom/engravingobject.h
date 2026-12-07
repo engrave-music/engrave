@@ -457,14 +457,18 @@ struct EngravingObject {
     //! The raw tree link: the ownership parent if there is one, otherwise the
     //! dummy the object is parked on. Prefer ownership_parent(), which reports
     //! "not attached to anything" as null.
-    EngravingObject *parent() const;
+    EngravingObject *parent() const noexcept { return resolve_dom_handle(score_, parent_); }
 
     ObjectId parent_id() const noexcept { return parent_; }
 
     void set_ownership_parent(EngravingObject *p);
+
     //! The parent this object is attached to. Null while it is parked on the dummy,
     //! i.e. not attached to anything.
-    EngravingObject *ownership_parent() const;
+    EngravingObject *ownership_parent() const noexcept {
+        return (parent_.is_null() || parent_.type() == ElementType::DUMMY) ? nullptr : resolve_dom_handle(score_, parent_);
+    }
+
     void move_to_dummy();
 
     loia::Vec<EngravingItem *> get_children(bool include_invisible = true) const;
@@ -476,10 +480,14 @@ struct EngravingObject {
     // context
     void set_score(Score *s);
     void set_score_impl(Score *s);
-    Score *score() const;
-    MasterScore *master_score() const;
-    bool on_same_score(const EngravingObject *other) const;
-    const MStyle &style() const;
+
+    Score *score() const noexcept { return score_; }
+
+    inline MasterScore *master_score() const;
+
+    bool on_same_score(const EngravingObject *other) const noexcept { return score_ == other->score_; }
+
+    inline const MStyle &style() const;
 
     EngravingObject *property_delegate(Pid id) const;
     PropertyValue get_property(Pid id) const;
@@ -821,7 +829,7 @@ public:
 
     bool is_measure_base() const { return is_measure() || is_box(); }
 
-    bool is_text_base() const;
+    bool is_text_base() const noexcept { return element_type_traits(type_).is_text_base; }
 
     bool is_slur() const { return type() == ElementType::SLUR || type() == ElementType::HAMMER_ON_PULL_OFF; }
 

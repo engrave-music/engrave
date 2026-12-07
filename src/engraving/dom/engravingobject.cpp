@@ -373,15 +373,6 @@ void EngravingObject::set_score_impl(Score *s) {
     }
 }
 
-EngravingObject *EngravingObject::parent() const { return resolve(parent_); }
-
-EngravingObject *EngravingObject::ownership_parent() const {
-    if (parent_.is_null() || parent_.type() == ElementType::DUMMY) {
-        return nullptr;
-    }
-    return resolve(parent_);
-}
-
 void EngravingObject::set_ownership_parent(EngravingObject *p) {
     IF_ASSERT_FAILED(this != p) { return; }
 
@@ -393,14 +384,6 @@ void EngravingObject::set_ownership_parent(EngravingObject *p) {
     do_set_parent(p);
     do_set_score(p->score());
 }
-
-Score *EngravingObject::score() const { return score_; }
-
-MasterScore *EngravingObject::master_score() const { return score()->master_score(); }
-
-bool EngravingObject::on_same_score(const EngravingObject *other) const { return this->score() == other->score(); }
-
-const MStyle &EngravingObject::style() const { return score()->style(); }
 
 EngravingObject *EngravingObject::property_delegate(Pid id) const { return PropertyDispatch::property_delegate(*this, id); }
 
@@ -865,8 +848,6 @@ SourceHandle EngravingObject::source_handle() const {
 //---------------------------------------------------------
 //   isText
 //---------------------------------------------------------
-
-bool EngravingObject::is_text_base() const { return element_type_traits(type()).is_text_base; }
 
 //---------------------------------------------------------
 //   styleValue

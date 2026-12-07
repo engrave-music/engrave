@@ -103,25 +103,15 @@ Ornament::~Ornament() {
     }
 }
 
-Chord *Ornament::cue_note_chord() const { return resolve(cue_note_chord_); }
-
 void Ornament::set_cue_note_chord(Chord *c) { cue_note_chord_ = EngravingObject::dom_handle(c); }
 
 void Ornament::set_note_above(Note *n) { notes_above_and_below_[0] = EngravingObject::dom_handle(n); }
-
-Accidental *Ornament::accidental_above() const { return resolve(accidentals_above_and_below_[0]); }
-
-Accidental *Ornament::accidental_below() const { return resolve(accidentals_above_and_below_[1]); }
 
 void Ornament::set_accidental_above(Accidental *a) { accidentals_above_and_below_[0] = EngravingObject::dom_handle(a); }
 
 void Ornament::set_accidental_below(Accidental *a) { accidentals_above_and_below_[1] = EngravingObject::dom_handle(a); }
 
 void Ornament::set_trill_old_compat_accidental(Accidental *a) { trill_old_compat_accidental_ = EngravingObject::dom_handle(a); }
-
-Note *Ornament::note_above() const { return resolve(notes_above_and_below_[0]); }
-
-Note *Ornament::note_below() const { return resolve(notes_above_and_below_[1]); }
 
 void Ornament::remove_impl(EngravingItem *e) {
     if (e && e->is_accidental()) {

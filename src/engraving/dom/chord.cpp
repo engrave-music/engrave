@@ -531,15 +531,7 @@ TremoloType Chord::tremolo_type() const {
     }
 }
 
-Arpeggio *Chord::arpeggio() const { return resolve(arpeggio_); }
-
-Arpeggio *Chord::span_arpeggio() const { return resolve(span_arpeggio_); }
-
 void Chord::set_span_arpeggio(Arpeggio *a) { span_arpeggio_ = EngravingObject::dom_handle(a); }
-
-TremoloTwoChord *Chord::tremolo_two_chord() const { return resolve(tremolo_two_chord_); }
-
-TremoloSingleChord *Chord::tremolo_single_chord() const { return resolve(tremolo_single_chord_); }
 
 void Chord::detach_tremolo_two_chord(TremoloTwoChord *cur) {
     if (!cur || tremolo_two_chord_ != EngravingObject::dom_handle(cur)) {

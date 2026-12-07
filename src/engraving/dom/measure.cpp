@@ -153,15 +153,11 @@ MStaff &MStaff::operator=(MStaff &&other) noexcept {
     return *this;
 }
 
-MeasureNumber *MStaff::measure_number() const noexcept { return resolve_dom_handle(score_, measure_number_); }
-
 void MStaff::set_measure_number(MeasureNumber *t) noexcept {
     assert(!t || !t->dom_id().is_null());
     if (t && !score_) score_ = t->score();
     measure_number_ = EngravingObject::dom_handle(t);
 }
-
-MMRestRange *MStaff::mm_range_text() const noexcept { return resolve_dom_handle(score_, mm_range_text_); }
 
 void MStaff::set_mm_range_text(MMRestRange *r) noexcept {
     assert(!r || !r->dom_id().is_null());
@@ -169,15 +165,11 @@ void MStaff::set_mm_range_text(MMRestRange *r) noexcept {
     mm_range_text_ = EngravingObject::dom_handle(r);
 }
 
-Spacer *MStaff::vspacer_up() const noexcept { return resolve_dom_handle(score_, vspacer_up_); }
-
 void MStaff::set_vspacer_up(Spacer *s) noexcept {
     assert(!s || !s->dom_id().is_null());
     if (s && !score_) score_ = s->score();
     vspacer_up_ = EngravingObject::dom_handle(s);
 }
-
-Spacer *MStaff::vspacer_down() const noexcept { return resolve_dom_handle(score_, vspacer_down_); }
 
 void MStaff::set_vspacer_down(Spacer *s) noexcept {
     assert(!s || !s->dom_id().is_null());

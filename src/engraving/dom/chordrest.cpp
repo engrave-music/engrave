@@ -162,8 +162,6 @@ ChordRest::~ChordRest() {
     beam_ = {};
 }
 
-Beam *ChordRest::authored_beam() const { return resolve(beam_); }
-
 Beam *ChordRest::beam() const {
     if (measure() && measure()->stemless(staff_idx())) return nullptr;
     Beam *authored = resolve(beam_);

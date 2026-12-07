@@ -270,7 +270,17 @@ public:
         for (auto *item : ld->display_annotations) fn(item);
     }
 
-    EngravingItem *element(track_idx_t track) const;
+    EngravingItem *element(track_idx_t track) const noexcept {
+        if (track >= ntracks_) {
+            return nullptr;
+        }
+        const size_t word = track >> 6;
+        const uint64_t bit = uint64_t{1} << (track & 63);
+        if ((elist_mask_[word] & bit) == 0) {
+            return nullptr;
+        }
+        return resolve_dom_handle(score_, elist_[element_rank(track)]);
+    }
 
     track_idx_t ntracks() const noexcept { return ntracks_; }
 
@@ -282,7 +292,10 @@ public:
     void set_element(track_idx_t track, EngravingItem *el);
     void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
-    Measure *measure() const { return to_measure(ownership_parent()); }
+    Measure *measure() const noexcept {
+        const ObjectId p = parent_id();
+        return p.type() == ElementType::MEASURE ? resolve_dom_handle(score_, DomHandle<Measure>{p.id}) : nullptr;
+    }
 
     System *system() const;
 

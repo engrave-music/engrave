@@ -144,8 +144,9 @@ public:
     static Note *start_element_from_spanner(Spanner *sp, EngravingItem *new_end);
     void set_note_span(Note *start_note, Note *end_note);
 
-    EngravingItem *start_element() const;
-    EngravingItem *end_element() const;
+    EngravingItem *start_element() const noexcept { return resolve_dom_handle(score_, start_element_); }
+
+    EngravingItem *end_element() const noexcept { return resolve_dom_handle(score_, end_element_); }
 
     ItemId start_element_id() const noexcept { return start_element_; }
 

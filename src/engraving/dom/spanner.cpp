@@ -706,10 +706,6 @@ bool Spanner::element_applies_to_track_impl(const track_idx_t ref_track) const {
            EngravingItem::element_applies_to_track(track2(), ref_track, voice_assignment, part());
 }
 
-EngravingItem *Spanner::start_element() const { return resolve(start_element_); }
-
-EngravingItem *Spanner::end_element() const { return resolve(end_element_); }
-
 Measure *Spanner::start_measure() const { return to_measure(start_element()); }
 
 Measure *Spanner::end_measure() const {

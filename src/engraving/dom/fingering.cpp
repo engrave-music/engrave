@@ -28,6 +28,7 @@
 #include "measure.h"
 #include "note.h"
 #include "part.h"
+#include "score.h"
 #include "skyline.h"
 #include "staff.h"
 #include "style/style.h"

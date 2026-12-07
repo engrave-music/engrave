@@ -75,8 +75,6 @@ Lyrics::~Lyrics() {
     }
 }
 
-LyricsLine *Lyrics::separator() const { return resolve(separator_); }
-
 void Lyrics::set_separator(LyricsLine *s) { separator_ = EngravingObject::dom_handle(s); }
 
 //---------------------------------------------------------

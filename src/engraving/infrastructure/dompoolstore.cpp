@@ -9,17 +9,8 @@
 namespace mu::engraving {
 namespace {
 
-using GetObjectFn = EngravingObject *(*)(const DomPoolStore::Pools &, DomId) noexcept;
-
-EngravingObject *null_get(const DomPoolStore::Pools &, DomId) noexcept { return nullptr; }
-
 template <typename T>
-EngravingObject *get_as(const DomPoolStore::Pools &pools, DomId id) noexcept {
-    return pools.typed<T>().get(id);
-}
-
-template <typename T>
-constexpr void bind_pool(loia::Array<GetObjectFn, 256> &table, loia::Array<bool, 256> &seen, ElementType type) {
+constexpr void check_pool_type(loia::Array<bool, 256> &seen, ElementType type) {
     static_assert(loia::is_base_of_v<EngravingObject, T>);
     static_assert(!__is_polymorphic(T));
     static_assert(alignof(T) >= 8 && sizeof(T) % 8 == 0);
@@ -27,7 +18,6 @@ constexpr void bind_pool(loia::Array<GetObjectFn, 256> &table, loia::Array<bool,
     if (idx >= tot_element_types) throw "ElementType out of range in DomPoolStore";
     if (seen[idx]) throw "duplicate ElementType in DomPoolStore";
     seen[idx] = true;
-    table[idx] = &get_as<T>;
 }
 
 constexpr void bind_sentinel(loia::Array<bool, 256> &seen, ElementType type) {
@@ -37,9 +27,7 @@ constexpr void bind_sentinel(loia::Array<bool, 256> &seen, ElementType type) {
     seen[idx] = true;
 }
 
-constexpr loia::Array<GetObjectFn, 256> make_get_table() {
-    loia::Array<GetObjectFn, 256> result{};
-    result.fill(&null_get);
+consteval bool validate_pool_registry() {
     loia::Array<bool, 256> seen{};
 
     bind_sentinel(seen, ElementType::INVALID);
@@ -89,7 +77,7 @@ constexpr loia::Array<GetObjectFn, 256> make_get_table() {
 
     loia::usize pooled_count = 0;
 #define ENGRAVE_DOM_POOL_TYPE(Type, Tag, ChunkSize, IsLeaf) \
-    bind_pool<Type>(result, seen, ElementType::Tag);        \
+    check_pool_type<Type>(seen, ElementType::Tag);          \
     ++pooled_count;
 #include "dompooltypes.inc"
 #undef ENGRAVE_DOM_POOL_TYPE
@@ -99,10 +87,10 @@ constexpr loia::Array<GetObjectFn, 256> make_get_table() {
     for (loia::usize i = 0; i < tot_element_types; ++i) {
         if (!seen[i]) throw "missing ElementType in DomPoolStore";
     }
-    return result;
+    return true;
 }
 
-constinit const loia::Array<GetObjectFn, 256> g_get_object_table = make_get_table();
+static_assert(validate_pool_registry());
 
 } // namespace
 
@@ -122,14 +110,13 @@ DomPoolSnapshot::~DomPoolSnapshot() noexcept = default;
 
 DomPoolStore::DomPoolStore(DomPoolKind kind) : pools_(loia::make_box<Pools>(kind == DomPoolKind::LayoutPool)), pool_kind_(kind) {
     assert(kind == DomPoolKind::AuthoredPool || kind == DomPoolKind::LayoutPool);
+#define ENGRAVE_DOM_POOL_TYPE(Type, Tag, ChunkSize, IsLeaf) \
+    pools_->pool_##Tag.bind_lookup_view(&views_[static_cast<unsigned char>(ElementType::Tag)]);
+#include "dompooltypes.inc"
+#undef ENGRAVE_DOM_POOL_TYPE
 }
 
 DomPoolStore::~DomPoolStore() noexcept = default;
-
-EngravingObject *DomPoolStore::get_object(DomId id) const noexcept {
-    if (id.is_null() || id.is_layout_pool() != is_layout_pool()) return nullptr;
-    return g_get_object_table[static_cast<unsigned char>(id.type())](*pools_, id);
-}
 
 uint64_t DomPoolStore::total_live() const noexcept {
     uint64_t sum = 0;
@@ -163,15 +150,5 @@ void DomPoolStore::restore_snapshot(DomPoolSnapshot &&snap) {
 #undef ENGRAVE_DOM_POOL_TYPE
     snap.data_.reset();
 }
-
-template <typename T>
-T *DomPoolStore::get_concrete(DomId id) const noexcept {
-    if (id.is_null() || id.is_layout_pool() != is_layout_pool()) return nullptr;
-    return pools_->typed<T>().get(id);
-}
-
-#define ENGRAVE_DOM_POOL_TYPE(Type, Tag, ChunkSize, IsLeaf) template Type *DomPoolStore::get_concrete<Type>(DomId) const noexcept;
-#include "dompooltypes.inc"
-#undef ENGRAVE_DOM_POOL_TYPE
 
 } // namespace mu::engraving

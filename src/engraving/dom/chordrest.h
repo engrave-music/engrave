@@ -75,13 +75,17 @@ public:
 
     void unlink_tracked_impl();
 
-    Segment *segment() const {
+    Segment *segment() const noexcept {
+        const ObjectId p = parent_id();
+        if (p.type() == ElementType::SEGMENT) {
+            return resolve_dom_handle(score_, DomHandle<Segment>{p.id});
+        }
         if (is_chord()) {
             EngravingObject *e = ownership_parent();
             for (; e && !e->is_segment(); e = e->ownership_parent()) {}
             return to_segment(e);
         }
-        return (Segment *) ownership_parent();
+        return nullptr;
     }
 
     void set_beam_mode(BeamMode m) { beam_mode_ = m; }
@@ -97,7 +101,7 @@ public:
 
     Beam *beam() const;
 
-    Beam *authored_beam() const;
+    Beam *authored_beam() const noexcept { return resolve_dom_handle(score_, beam_); }
 
     BeamId authored_beam_id() const noexcept { return beam_; }
 

@@ -162,8 +162,6 @@ const Part *Part::master_part() const {
 
 Part *Part::master_part() { return const_cast<Part *>(const_cast<const Part *>(this)->master_part()); }
 
-SharedPart *Part::shared_part() const { return resolve(shared_part_); }
-
 void Part::set_shared_part(SharedPart *p) { shared_part_ = EngravingObject::dom_handle(p); }
 
 const Part *Part::origin_part(track_idx_t track, const Fraction &tick) const {

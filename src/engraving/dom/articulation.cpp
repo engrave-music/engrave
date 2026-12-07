@@ -34,6 +34,7 @@
 #include "measure.h"
 #include "note.h"
 #include "page.h"
+#include "score.h"
 #include "staff.h"
 #include "stafftype.h"
 #include "style/style.h"

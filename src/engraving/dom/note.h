@@ -150,7 +150,10 @@ public:
 
     Note &operator=(const Note &) = delete;
 
-    Chord *chord() const { return (Chord *) ownership_parent(); }
+    Chord *chord() const noexcept {
+        const ObjectId p = parent_id();
+        return p.type() == ElementType::CHORD ? resolve_dom_handle(score_, DomHandle<Chord>{p.id}) : nullptr;
+    }
 
     void set_ownership_parent(DummyParentOr<Chord> ch);
 
@@ -244,7 +247,7 @@ public:
 
     int playing_tpc() const;
 
-    Accidental *accidental() const;
+    Accidental *accidental() const noexcept { return resolve_dom_handle(score_, accidental_); }
 
     AccidentalId accidental_id() const noexcept { return accidental_; }
 
@@ -323,8 +326,9 @@ public:
     GuitarBend *dive_for() const;
     GuitarBend *dive_back() const;
 
-    Tie *tie_for() const;
-    Tie *tie_back() const;
+    Tie *tie_for() const noexcept { return resolve_dom_handle(score_, tie_for_); }
+
+    Tie *tie_back() const noexcept { return resolve_dom_handle(score_, tie_back_); }
 
     TieId tie_for_id() const noexcept { return tie_for_; }
 

@@ -28,6 +28,7 @@
 #include "durationtype.h"
 #include "log.h"
 #include "measure.h"
+#include "score.h"
 #include "staff.h"
 #include "timesig.h"
 #include "tuplet.h"

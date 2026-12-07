@@ -374,15 +374,6 @@ EngravingItem::~EngravingItem() {
     }
 }
 
-EngravingItem *EngravingItem::ownership_parent_item() const {
-    EngravingObject *p = ownership_parent();
-    if (p && p->is_engraving_item()) {
-        return to_engraving_item(p);
-    }
-
-    return nullptr;
-}
-
 ScopedLayoutParentObserver::ScopedLayoutParentObserver(LayoutParentObserver observer, const EngravingItem *target) noexcept
     : previous_observer_(g_layout_parent_observer), previous_target_(g_layout_parent_observer_target) {
     g_layout_parent_observer = observer;
@@ -633,16 +624,6 @@ void EngravingItem::change_impl(EngravingItem *o, EngravingItem *n) {
     remove(o);
     add(n);
 }
-
-Staff *EngravingItem::staff() const {
-    if (!has_staff() || score()->staves().empty()) {
-        return nullptr;
-    }
-
-    return score()->staff(staff_idx());
-}
-
-bool EngravingItem::has_staff() const { return track_ != muse::nidx; }
 
 const StaffType *EngravingItem::staff_type() const {
     Staff *s = staff();
@@ -1916,10 +1897,6 @@ void EngravingItem::set_parentheses_mode_impl(const ParenthesesMode &v, bool add
 }
 
 Parenthesis *EngravingItem::paren(const DirectionH &dir) const { return dir == DirectionH::LEFT ? left_paren() : right_paren(); }
-
-Parenthesis *EngravingItem::left_paren() const { return resolve(left_parenthesis_); }
-
-Parenthesis *EngravingItem::right_paren() const { return resolve(right_parenthesis_); }
 
 void EngravingItem::set_left_paren(Parenthesis *paren) { left_parenthesis_ = EngravingObject::dom_handle(paren); }
 

@@ -116,17 +116,6 @@ SegmentList SegmentList::clone() const {
     return dl;
 }
 
-Segment *SegmentList::at(int index) const {
-    if (index < 0 || static_cast<size_t>(index) >= items_.size()) {
-        return nullptr;
-    }
-    return resolve_dom_handle(score_, items_[static_cast<size_t>(index)]);
-}
-
-Segment *SegmentList::first() const { return items_.empty() ? nullptr : resolve_dom_handle(score_, items_.front()); }
-
-Segment *SegmentList::last() const { return items_.empty() ? nullptr : resolve_dom_handle(score_, items_.back()); }
-
 Segment *SegmentList::first_active() const {
     const size_t n = keys_.size();
     for (size_t i = 0; i < n; ++i) {

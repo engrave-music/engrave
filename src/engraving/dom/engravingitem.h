@@ -406,7 +406,10 @@ public:
 
     //! Item-typed variant of ownershipParent(); additionally null when the
     //! owner is not an item.
-    EngravingItem *ownership_parent_item() const;
+    EngravingItem *ownership_parent_item() const noexcept {
+        EngravingObject *p = ownership_parent();
+        return (p && p->is_engraving_item()) ? static_cast<EngravingItem *>(p) : nullptr;
+    }
 
     //! The parent in the visual hierarchy, which positions are relative to.
     //! Defaults to the owner; overridden where placement differs from ownership
@@ -552,8 +555,10 @@ public:
     staff_idx_t v_staff_idx_impl() const;
     voice_idx_t voice() const;
     void set_voice(voice_idx_t v);
-    Staff *staff() const;
-    bool has_staff() const;
+    inline Staff *staff() const noexcept;
+
+    bool has_staff() const noexcept { return track_ != muse::nidx; }
+
     const StaffType *staff_type() const;
     bool on_tab_staff() const;
     bool on_jianpu_staff() const;
@@ -688,9 +693,9 @@ public:
 
     Parenthesis *paren(const DirectionH &dir) const;
 
-    Parenthesis *left_paren() const;
+    Parenthesis *left_paren() const noexcept { return resolve_dom_handle(score_, left_parenthesis_); }
 
-    Parenthesis *right_paren() const;
+    Parenthesis *right_paren() const noexcept { return resolve_dom_handle(score_, right_parenthesis_); }
 
     ParenthesisId left_paren_id() const noexcept { return left_parenthesis_; }
 

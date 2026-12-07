@@ -1404,3 +1404,99 @@ TEST(DomPool, DoSetScoreSyncsMeasureAndChordCachedScorePointers) {
 
     m.reset();
 }
+
+TEST(DomPool, PoolLookupViewStaysSyncedAcrossGrowthReuseRollbackAndRelease) {
+    PoolLookupView view{};
+    TypedDomPool<PoolItem, 8> pool(ElementType::NOTE, false);
+    pool.bind_lookup_view(&view);
+
+    // Grow across 10 chunks (80 slots) to force multiple chunk_ptrs_ reallocations.
+    loia::Vec<loia::Pair<DomId, PoolItem *>> live;
+    for (uint64_t i = 0; i < 80; ++i) {
+        auto [id, ptr] = pool.emplace(i * 10u + 1u, i);
+        live.push_back({id, ptr});
+        EXPECT_EQ(view.lookup_raw(id), static_cast<void *>(ptr));
+        EXPECT_EQ(view.lookup_raw_fixed<8>(id), static_cast<void *>(ptr));
+    }
+    EXPECT_EQ(view.next_fresh, 80u);
+
+    // Destroy every second item and verify stale-generation rejection via PoolLookupView.
+    loia::Vec<DomId> destroyed_ids;
+    for (loia::usize i = 0; i < live.size(); i += 2) {
+        pool.destroy(live[i].second, live[i].first.index());
+        destroyed_ids.push_back(live[i].first);
+        EXPECT_EQ(view.lookup_raw(live[i].first), nullptr);
+        EXPECT_EQ(view.lookup_raw_fixed<8>(live[i].first), nullptr);
+    }
+
+    // Capture snapshot at 10 chunks / 40 live items, then grow to 16 chunks and restore (shrink).
+    auto snap = pool.capture_snapshot();
+    loia::Vec<loia::Pair<DomId, PoolItem *>> post_snap;
+    for (uint64_t i = 0; i < 90; ++i) {
+        auto [id, ptr] = pool.emplace(9000u + i, i);
+        post_snap.push_back({id, ptr});
+        EXPECT_EQ(view.lookup_raw(id), static_cast<void *>(ptr));
+        EXPECT_EQ(view.lookup_raw_fixed<8>(id), static_cast<void *>(ptr));
+    }
+    EXPECT_GT(view.next_fresh, 80u);
+
+    pool.restore_snapshot(loia::move(snap));
+    EXPECT_EQ(view.next_fresh, 80u);
+    for (DomId stale : destroyed_ids) {
+        EXPECT_EQ(view.lookup_raw(stale), nullptr);
+        EXPECT_EQ(view.lookup_raw_fixed<8>(stale), nullptr);
+    }
+    for (loia::usize i = 1; i < live.size(); i += 2) {
+        void *raw = view.lookup_raw(live[i].first);
+        ASSERT_NE(raw, nullptr);
+        EXPECT_EQ(raw, view.lookup_raw_fixed<8>(live[i].first));
+        EXPECT_EQ(static_cast<PoolItem *>(raw)->value, i * 10u + 1u);
+    }
+    for (const auto &[id, _] : post_snap) {
+        if (id.index() >= 80u) {
+            EXPECT_EQ(view.lookup_raw(id), nullptr);
+            EXPECT_EQ(view.lookup_raw_fixed<8>(id), nullptr);
+        }
+    }
+
+    // Destroy remaining live items, release all chunks, verify empty view, then re-allocate.
+    for (loia::usize i = 1; i < live.size(); i += 2) {
+        pool.destroy(live[i].second, live[i].first.index());
+    }
+    EXPECT_TRUE(pool.release_all_chunks());
+    EXPECT_EQ(view.next_fresh, 0u);
+    EXPECT_EQ(view.lookup_raw(live[1].first), nullptr);
+
+    auto [fresh_id, fresh_ptr] = pool.emplace(4242u, 7u);
+    EXPECT_EQ(view.lookup_raw(fresh_id), static_cast<void *>(fresh_ptr));
+    EXPECT_EQ(view.lookup_raw_fixed<8>(fresh_id), static_cast<void *>(fresh_ptr));
+    pool.destroy(fresh_ptr, fresh_id.index());
+    EXPECT_TRUE(pool.release_all_chunks());
+}
+
+TEST(DomPool, DomPoolStoreInlineViewsRejectSentinelsAndMatchLiveObjects) {
+    const std::string xml = single_staff_xml(kTwoQuarterChordsMeasure);
+    auto opened = g_engine->open(as_bytes(xml));
+    ASSERT_TRUE(opened) << opened.error().message.c_str();
+    auto &master = master_of(**opened);
+    const DomPoolStore *pool = master.dom_pool();
+    ASSERT_NE(pool, nullptr);
+
+    // Sentinel types have unbound (next_fresh == 0) views and resolve to nullptr.
+    EXPECT_EQ(pool->get_object(DomId::make(1u, 1u, ElementType::INVALID)), nullptr);
+    EXPECT_EQ(pool->get_object(DomId::make(1u, 1u, ElementType::SCORE)), nullptr);
+    EXPECT_EQ(pool->get_object(DomId::make(1u, 1u, ElementType::STEM)), nullptr);
+
+    Measure *m = master.first_measure();
+    ASSERT_NE(m, nullptr);
+    EXPECT_EQ(pool->get_concrete<Measure>(m->dom_id()), m);
+    EXPECT_EQ(pool->get_object(m->dom_id()), static_cast<EngravingObject *>(m));
+    EXPECT_EQ(pool->view_for<Measure>().lookup_raw_fixed<DomPoolTypeTraits<Measure>::chunk_size>(m->dom_id()), static_cast<void *>(m));
+
+    // Wrong concrete type tag must fail get_concrete<T>.
+    EXPECT_EQ(pool->get_concrete<Note>(m->dom_id()), nullptr);
+    // Layout pool bit mismatch must fail authored pool lookup.
+    const DomId layout_fake = DomId::make(m->dom_id().index() + 1u, m->dom_id().generation(), ElementType::MEASURE, true);
+    EXPECT_EQ(pool->get_concrete<Measure>(layout_fake), nullptr);
+    EXPECT_EQ(pool->get_object(layout_fake), nullptr);
+}

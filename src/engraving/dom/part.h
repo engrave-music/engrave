@@ -225,7 +225,7 @@ public:
     const Part *origin_part(track_idx_t track, const Fraction &tick) const;
     Part *origin_part(track_idx_t track, const Fraction &tick);
 
-    SharedPart *shared_part() const;
+    SharedPart *shared_part() const noexcept { return resolve_dom_handle(score_, shared_part_); }
 
     SharedPartId shared_part_id() const noexcept { return shared_part_; }
 

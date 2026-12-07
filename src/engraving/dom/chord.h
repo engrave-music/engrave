@@ -413,13 +413,13 @@ public:
 
     void set_stem_user_length(Spatium value) { stem_override_.user_length = value; }
 
-    Arpeggio *arpeggio() const;
+    Arpeggio *arpeggio() const noexcept { return resolve_dom_handle(score_, arpeggio_); }
 
     ArpeggioId arpeggio_id() const noexcept { return arpeggio_; }
 
     void set_arpeggio(Arpeggio *a);
 
-    Arpeggio *span_arpeggio() const;
+    Arpeggio *span_arpeggio() const noexcept { return resolve_dom_handle(score_, span_arpeggio_); }
 
     ArpeggioId span_arpeggio_id() const noexcept { return span_arpeggio_; }
 
@@ -428,11 +428,12 @@ public:
     void change_span_arpeggio(Arpeggio *a);
 
     TremoloType tremolo_type() const;
-    TremoloTwoChord *tremolo_two_chord() const;
+
+    TremoloTwoChord *tremolo_two_chord() const noexcept { return resolve_dom_handle(score_, tremolo_two_chord_); }
 
     TremoloTwoChordId tremolo_two_chord_id() const noexcept { return tremolo_two_chord_; }
 
-    TremoloSingleChord *tremolo_single_chord() const;
+    TremoloSingleChord *tremolo_single_chord() const noexcept { return resolve_dom_handle(score_, tremolo_single_chord_); }
 
     TremoloSingleChordId tremolo_single_chord_id() const noexcept { return tremolo_single_chord_; }
 

@@ -177,6 +177,7 @@ T *DomPoolStore::alloc_with(ConstructFn &&construct_fn) {
     assert(ptr->dom_id() == id && ptr->pool_kind() == pool_kind_);
     assert(id.is_layout_pool() == is_layout_pool());
     assert(is_layout_pool() == ptr->is_layout_owned());
+    assert(static_cast<const void *>(static_cast<const EngravingObject *>(ptr)) == static_cast<const void *>(ptr));
     return ptr;
 }
 
