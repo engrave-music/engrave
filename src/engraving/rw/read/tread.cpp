@@ -2802,10 +2802,8 @@ void TRead::read(ChordLine *l, XmlReader &e, ReadContext &ctx) {
     if (has_offsets) {
         // Decode using score units only. Local staff context is deliberately
         // deferred to layout/validation after the entire document has been read.
-        try {
-            l->read_source_offsets(offsets, point_unit);
-        } catch (const std::runtime_error &error) {
-            e.raise_error(muse::text_ops::from_utf8(error.what()));
+        if (auto res = l->read_source_offsets(offsets, point_unit); !res) {
+            e.raise_error(muse::text_ops::from_utf8(res.error()));
         }
     }
 }

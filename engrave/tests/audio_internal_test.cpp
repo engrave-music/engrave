@@ -1529,7 +1529,7 @@ TEST(AudioInternal, SkipsSynthInstantiationForMutedExcludedAndNoteFreeTracks) {
     }
 
     auto *master = engrave::DocumentAccess::master_score(document);
-    music::generate_score_excerpts(master);
+    ASSERT_TRUE(music::generate_score_excerpts(master).has_value());
     const auto tracks = music::engine_audio_tracks(master);
 
     loia::usize chord_tracks = 0;

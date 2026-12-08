@@ -8,6 +8,7 @@
 #include <loia/array.h>
 #include <loia/traits.h>
 #include <loia/types.h>
+#include <loia/utility.h>
 
 #include "../infrastructure/dompoolstore_impl.h"
 #include "accidental.h"
@@ -172,8 +173,8 @@ struct DestroyDispatch::Impl {
         static_assert(!__is_polymorphic(T));
         static_assert(alignof(T) <= __STDCPP_DEFAULT_NEW_ALIGNMENT__);
         const auto idx = static_cast<unsigned char>(type);
-        if (idx >= tot_element_types) throw "ElementType out of range in DestroyDispatch";
-        if (seen[idx]) throw "duplicate ElementType in DestroyDispatch";
+        if (idx >= tot_element_types) loia::consteval_fail("ElementType out of range in DestroyDispatch");
+        if (seen[idx]) loia::consteval_fail("duplicate ElementType in DestroyDispatch");
         seen[idx] = true;
         table[idx] = &destroy_as<T>;
     }
@@ -184,16 +185,16 @@ struct DestroyDispatch::Impl {
         static_assert(alignof(Score) <= __STDCPP_DEFAULT_NEW_ALIGNMENT__);
         static_assert(alignof(MasterScore) <= __STDCPP_DEFAULT_NEW_ALIGNMENT__);
         const auto idx = static_cast<unsigned char>(ElementType::SCORE);
-        if (idx >= tot_element_types) throw "ElementType::SCORE out of range in DestroyDispatch";
-        if (seen[idx]) throw "duplicate ElementType in DestroyDispatch";
+        if (idx >= tot_element_types) loia::consteval_fail("ElementType::SCORE out of range in DestroyDispatch");
+        if (seen[idx]) loia::consteval_fail("duplicate ElementType in DestroyDispatch");
         seen[idx] = true;
         table[idx] = &destroy_score;
     }
 
     static constexpr void bind_sentinel(loia::Array<bool, 256> &seen, ElementType type) {
         const auto idx = static_cast<unsigned char>(type);
-        if (idx >= tot_element_types) throw "sentinel ElementType out of range in DestroyDispatch";
-        if (seen[idx]) throw "duplicate ElementType in DestroyDispatch";
+        if (idx >= tot_element_types) loia::consteval_fail("sentinel ElementType out of range in DestroyDispatch");
+        if (seen[idx]) loia::consteval_fail("duplicate ElementType in DestroyDispatch");
         seen[idx] = true;
     }
 
@@ -353,7 +354,7 @@ struct DestroyDispatch::Impl {
         bind<DummyParent>(result, seen, ElementType::DUMMY);
 
         for (loia::usize i = 0; i < tot_element_types; ++i) {
-            if (!seen[i]) throw "missing ElementType in DestroyDispatch";
+            if (!seen[i]) loia::consteval_fail("missing ElementType in DestroyDispatch");
         }
         return result;
     }

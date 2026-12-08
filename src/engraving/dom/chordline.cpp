@@ -22,9 +22,8 @@
 
 #include "chordline.h"
 
-#include <stdexcept>
-
 #include <loia/hash_map.h>
+#include <loia/io.h>
 #include <loia/math.h>
 #include <loia/utility.h>
 
@@ -109,25 +108,42 @@ Note *ChordLine::note() const { return resolve(note_); }
 namespace {
 constexpr double chord_line_coordinate_limit = 1000000.0;
 
-void require_chord_line_coordinate(double value) {
+loia::Expected<void, loia::StrView> check_chord_line_coordinate(double value) noexcept {
     if (!loia::is_finite(value) || loia::abs(value) > ::mu::engraving::chord_line_coordinate_limit) {
-        throw std::runtime_error("ChordLine coordinate exceeds supported geometry range (+/-1000000 drawing units)");
+        return loia::Unexpected(loia::StrView("ChordLine coordinate exceeds supported geometry range (+/-1000000 drawing units)"));
     }
+    return {};
 }
 
-double chord_line_product(double value, double factor) {
+loia::Expected<double, loia::StrView> chord_line_product(double value, double factor) noexcept {
     const double result = value * factor;
-    require_chord_line_coordinate(result);
+    if (auto ok = check_chord_line_coordinate(result); !ok) {
+        return loia::Unexpected(ok.error());
+    }
     if (value != 0.0 && result == 0.0) {
-        throw std::runtime_error("ChordLine coordinate underflows");
+        return loia::Unexpected(loia::StrView("ChordLine coordinate underflows"));
     }
     return result;
 }
 
-void require_chord_line_scale(double scale) {
+loia::Expected<void, loia::StrView> check_chord_line_scale(double scale) noexcept {
     if (!loia::is_finite(scale) || scale <= 0.0) {
-        throw std::runtime_error("ChordLine requires positive finite scale");
+        return loia::Unexpected(loia::StrView("ChordLine requires positive finite scale"));
     }
+    return {};
+}
+
+double clamp_chord_line_coordinate(double value) noexcept {
+    if (!loia::is_finite(value)) {
+        return 0.0;
+    }
+    if (value > ::mu::engraving::chord_line_coordinate_limit) {
+        return ::mu::engraving::chord_line_coordinate_limit;
+    }
+    if (value < -::mu::engraving::chord_line_coordinate_limit) {
+        return -::mu::engraving::chord_line_coordinate_limit;
+    }
+    return value;
 }
 
 } // namespace
@@ -145,27 +161,36 @@ void ChordLine::read_legacy_absolute_path(const PainterPath &path) {
     mutldata()->path = path;
 }
 
-void ChordLine::read_source_offsets(const loia::Array<PointF, 4> &xml, double unit) {
+loia::Expected<void, loia::StrView> ChordLine::read_source_offsets(const loia::Array<PointF, 4> &xml, double unit) {
     // No chord tick or local staff lookup here: it may still have a dummy parent.
-    require_chord_line_scale(unit);
+    if (auto ok = check_chord_line_scale(unit); !ok) {
+        return loia::Unexpected(ok.error());
+    }
     auto physical = xml;
     for (PointF &point : physical) {
-        point = PointF(chord_line_product(point.x(), unit), chord_line_product(point.y(), unit));
+        auto x = chord_line_product(point.x(), unit);
+        if (!x) return loia::Unexpected(x.error());
+        auto y = chord_line_product(point.y(), unit);
+        if (!y) return loia::Unexpected(y.error());
+        point = PointF(*x, *y);
     }
     legacy_path_.reset();
     source_offsets_ = physical;
     has_source_offsets_ = true;
+    return {};
 }
 
-loia::Array<PointF, 4> ChordLine::xml_source_offsets() const {
+loia::Expected<loia::Array<PointF, 4>, loia::StrView> ChordLine::xml_source_offsets() const {
     const double unit = offset_is_spatium_dependent() ? style().spatium() : ::mu::engraving::dpmm;
-    require_chord_line_scale(unit);
+    if (auto ok = check_chord_line_scale(unit); !ok) {
+        return loia::Unexpected(ok.error());
+    }
     auto xml = source_offsets_;
     for (PointF &point : xml) {
         const PointF converted = point / unit;
         if (!loia::is_finite(converted.x()) || !loia::is_finite(converted.y()) || (point.x() != 0.0 && converted.x() == 0.0) ||
             (point.y() != 0.0 && converted.y() == 0.0)) {
-            throw std::runtime_error("ChordLine cannot encode its coordinates in the selected file unit");
+            return loia::Unexpected(loia::StrView("ChordLine cannot encode its coordinates in the selected file unit"));
         }
         point = converted;
     }
@@ -173,19 +198,18 @@ loia::Array<PointF, 4> ChordLine::xml_source_offsets() const {
 }
 
 loia::Array<PointF, 4> ChordLine::offset_points(const loia::Array<PointF, 4> &offsets, double sp, double mag) const {
-    require_chord_line_scale(sp);
-    require_chord_line_scale(mag);
+    if (!check_chord_line_scale(sp) || !check_chord_line_scale(mag)) {
+        loia::panic("ChordLine requires positive finite scale");
+    }
     const double x = is_to_the_left() ? -1.2 : 1.2;
     const double y = is_below() ? 1.0 : -1.0;
     loia::Array<PointF, 4> points = is_to_the_left() ?
                                         loia::Array<PointF, 4>{PointF(), PointF(0.0, y / 2), PointF(x / 2, y), PointF(x, y)} :
                                         loia::Array<PointF, 4>{PointF(), PointF(x / 2, 0.0), PointF(x, y / 2), PointF(x, y)};
     for (size_t i = 0; i < points.size(); ++i) {
-        require_chord_line_coordinate(offsets[i].x());
-        require_chord_line_coordinate(offsets[i].y());
-        points[i] = (points[i] * sp + offsets[i]) * mag;
-        require_chord_line_coordinate(points[i].x());
-        require_chord_line_coordinate(points[i].y());
+        const PointF clamped_offset(clamp_chord_line_coordinate(offsets[i].x()), clamp_chord_line_coordinate(offsets[i].y()));
+        const PointF computed = (points[i] * sp + clamped_offset) * mag;
+        points[i] = PointF(clamp_chord_line_coordinate(computed.x()), clamp_chord_line_coordinate(computed.y()));
     }
     return points;
 }

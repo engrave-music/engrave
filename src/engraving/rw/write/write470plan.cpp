@@ -903,7 +903,12 @@ struct ScorePlanner {
             case ElementType::CHORDLINE: {
                 auto *line = to_chord_line(item);
                 if (line->chord_line_type() != ChordLineType::NOTYPE && !line->is_wavy() && line->has_source_offsets()) {
-                    const auto offsets = line->xml_source_offsets();
+                    const auto offsets_res = line->xml_source_offsets();
+                    if (!offsets_res) {
+                        reject(*item, loia::String(offsets_res.error()));
+                        break;
+                    }
+                    const auto &offsets = *offsets_res;
                     for (unsigned i = 0; i < 4; ++i)
                         if ((!line->is_straight() || i == 0 || i == 3) && !offsets[i].is_null())
                             reject(*item, loia::format("ChordLine/o{}", i + 1));

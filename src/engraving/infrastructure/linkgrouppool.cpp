@@ -3,8 +3,8 @@
 #include "linkgrouppool.h"
 
 #include <cassert>
-#include <stdexcept>
 
+#include <loia/io.h>
 #include <loia/limits.h>
 
 #include "../dom/engravingitem.h"
@@ -36,7 +36,7 @@ uint32_t LinkGroupPool::allocate_group() {
         groups_[gid].members.clear();
     } else {
         if (groups_.size() >= loia::max_value<uint32_t>()) {
-            throw std::overflow_error("link group pool exhausted");
+            loia::panic("link group pool exhausted");
         }
         gid = static_cast<uint32_t>(groups_.size());
         groups_.emplace_back();

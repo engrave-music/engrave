@@ -2,9 +2,9 @@
 #pragma once
 
 #include <initializer_list>
-#include <stdexcept>
 
 #include <loia/bitset.h>
+#include <loia/io.h>
 #include <loia/types.h>
 
 namespace muse {
@@ -49,6 +49,15 @@ struct EnumSet {
 
     void insert(E value) { bits_.set(checked_index(value)); }
 
+    bool try_insert(E value) noexcept {
+        const auto i = static_cast<loia::usize>(value) + 1;
+        if (i >= N + 1) {
+            return false;
+        }
+        bits_.set(i);
+        return true;
+    }
+
     template <class It>
     void insert(It first, It last) {
         for (; first != last; ++first) {
@@ -59,6 +68,15 @@ struct EnumSet {
     void emplace(E value) { insert(value); }
 
     void erase(E value) { bits_.reset(checked_index(value)); }
+
+    bool try_erase(E value) noexcept {
+        const auto i = static_cast<loia::usize>(value) + 1;
+        if (i >= N + 1) {
+            return false;
+        }
+        bits_.reset(i);
+        return true;
+    }
 
     void clear() { bits_.reset(); }
 
@@ -82,10 +100,10 @@ struct EnumSet {
 
     bool operator==(const EnumSet &) const = default;
 private:
-    static loia::usize checked_index(E value) {
+    static loia::usize checked_index(E value) noexcept {
         const auto i = static_cast<loia::usize>(value) + 1;
         if (i >= N + 1) {
-            throw std::out_of_range("EnumSet index out of range");
+            loia::panic("EnumSet index out of range");
         }
         return i;
     }

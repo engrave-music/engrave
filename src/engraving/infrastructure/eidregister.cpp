@@ -22,10 +22,9 @@
 
 #include "eidregister.h"
 
-#include <stdexcept>
-
 #include <loia/algo.h>
 #include <loia/atomic.h>
+#include <loia/io.h>
 #include <loia/limits.h>
 
 #include "dom/engravingitem.h"
@@ -47,7 +46,7 @@ EIDRegister::EIDRegister(const DomPoolStore *dom_pool) : dom_pool_(dom_pool) {
     // Exhaustion is permanent: never wrap an incarnation and revive an old handle.
     auto current = next_document.load(loia::MemoryOrder::Relaxed);
     do {
-        if (current == loia::max_value<uint64_t>()) throw std::overflow_error("document handle space exhausted");
+        if (current == loia::max_value<uint64_t>()) loia::panic("document handle space exhausted");
     } while (!next_document.compare_exchange_weak(current, current + 1, loia::MemoryOrder::Relaxed));
     document_ = current;
     side_slots_.emplace_back(); // slot zero is invalid
@@ -89,7 +88,7 @@ DomId EIDRegister::allocate_side_slot(EngravingObject *item) {
     if (slot1) {
         free_side_slot_ = side_slots_[slot1].next_free;
     } else {
-        if (side_slots_.size() >= DomId::slot_mask) throw std::overflow_error("source handle space exhausted");
+        if (side_slots_.size() >= DomId::slot_mask) loia::panic("source handle space exhausted");
         slot1 = static_cast<uint32_t>(side_slots_.size());
         side_slots_.emplace_back();
     }

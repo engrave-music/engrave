@@ -23,11 +23,11 @@
 #include "chord.h"
 
 #include <new>
-#include <stdexcept>
 
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/flat_set.h>
+#include <loia/io.h>
 #include <loia/utility.h>
 
 #include "../editing/addremoveelement.h"
@@ -1772,7 +1772,7 @@ Chord *GraceNotesView::at(size_t index) const {
             return chord;
         }
     }
-    throw std::out_of_range("grace note index");
+    loia::panic("grace note index");
 }
 
 GraceNotesView Chord::grace_notes_before(bool filter_unplayable) const { return {score(), &grace_notes_, false, filter_unplayable}; }

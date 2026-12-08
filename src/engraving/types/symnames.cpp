@@ -22,10 +22,10 @@
 #include "symnames.h"
 
 #include <cstdint>
-#include <stdexcept>
 
 #include <loia/algo.h>
 #include <loia/array.h>
+#include <loia/io.h>
 #include <loia/limits.h>
 #include <loia/str_view.h>
 #include <loia/utility.h>
@@ -1012,7 +1012,7 @@ constexpr auto legacy_aliases = [] {
 loia::StrView SymNames::name_for_sym_id(SymId id) {
     const auto idx = static_cast<loia::usize>(id);
     if (idx >= symbol_names.size()) {
-        throw std::out_of_range("SymId out of range");
+        loia::panic("SymId out of range");
     }
     return symbol_names[idx];
 }

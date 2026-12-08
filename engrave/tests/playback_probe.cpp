@@ -98,7 +98,11 @@ int export_probe(int argc, char **argv, loia::Optional<loia::Box<engrave::Engine
         if (!music::initialize_engine_audio(context.audio(),
                                             music::EngineAudioSetup{loia::Vec<loia::String>::of(loia::String(argv[2])), rate}, &error))
             throw std::runtime_error(error.c_str());
-        if (request.excerpt_id >= 0) music::generate_score_excerpts(master);
+        if (request.excerpt_id >= 0) {
+            if (auto res = music::generate_score_excerpts(master); !res.has_value()) {
+                throw std::runtime_error(res.error().message.c_str());
+            }
+        }
         auto tracks = music::engine_audio_tracks(master, request.excerpt_id);
         request.tracks.resize(tracks.size());
         for (std::size_t i = 0; i < tracks.size(); ++i)

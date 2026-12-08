@@ -2,9 +2,9 @@
 #pragma once
 
 #include <cassert>
-#include <stdexcept>
 
 #include <loia/box.h>
+#include <loia/io.h>
 #include <loia/traits.h>
 #include <loia/types.h>
 #include <loia/utility.h>
@@ -200,7 +200,7 @@ private:
             free_head_ = chunks_[slot / ChunkSize]->meta[slot % ChunkSize].next_free;
             return slot;
         }
-        if (next_fresh_ == invalid_slot) throw std::length_error("slab pool slot limit");
+        if (next_fresh_ == invalid_slot) loia::panic("slab pool slot limit");
         if (next_fresh_ / ChunkSize == chunks_.size()) {
             chunks_.push_back(loia::make_box<Chunk>());
             auto &chunk = *chunks_.back();

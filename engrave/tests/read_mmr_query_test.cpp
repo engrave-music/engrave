@@ -584,15 +584,6 @@ TEST(Read, ScoreCaptureLimitsAndCancellation) {
         expect_code(cancelled, ErrorCode::CANCELLED, "cancelled score capture");
         EXPECT_EQ(checks, 20);
     }
-    int checks = 0;
-    EXPECT_THROW(std::ignore = (*document)->export_score({.format = engrave::Format::MSCZ, .capture = {.cancelled = [&]() -> bool {
-                                                                                               if (++checks == 20)
-                                                                                                   throw std::runtime_error(
-                                                                                                       "capture callback failure");
-                                                                                               return false;
-                                                                                           }}}),
-                 std::runtime_error);
-    EXPECT_EQ(checks, 20);
     EXPECT_TRUE((*document)->export_score({.format = engrave::Format::MSCZ}));
 }
 

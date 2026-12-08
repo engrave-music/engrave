@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <exception>
-
 #include <loia/fn.h>
 #include <loia/optional.h>
 #include <loia/types.h>
@@ -20,18 +18,20 @@ struct WriteBudget {
     loia::Optional<loia::FnRef<bool() const>> cancelled = loia::nullopt;
     loia::u64 charged = 0;
     Failure failure = Failure::NONE;
-    std::exception_ptr callback_error;
+
+    bool ok() const noexcept { return failure == Failure::NONE; }
+
+    bool failed() const noexcept { return failure != Failure::NONE; }
+
+    void fail(Failure reason) noexcept {
+        if (failure == Failure::NONE && reason != Failure::NONE) {
+            failure = reason;
+        }
+    }
 
     bool poll() {
         if (failure != Failure::NONE) return false;
-        if (cancelled) {
-            try {
-                if ((*cancelled)()) failure = Failure::CANCELLED;
-            } catch (...) {
-                callback_error = std::current_exception();
-                failure = Failure::CANCELLED;
-            }
-        }
+        if (cancelled && (*cancelled)()) failure = Failure::CANCELLED;
         return failure == Failure::NONE;
     }
 

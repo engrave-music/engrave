@@ -1519,7 +1519,11 @@ void TWrite::write(const ChordLine *item, XmlWriter &xml, WriteContext &ctx) {
     }
     write_item_properties(item, xml, ctx);
     if (item->has_source_offsets()) {
-        const auto offsets = item->xml_source_offsets();
+        const auto offsets_res = item->xml_source_offsets();
+        if (!offsets_res) {
+            throw std::runtime_error(loia::String(offsets_res.error()).c_str());
+        }
+        const auto &offsets = *offsets_res;
         // Emit all four in 5.00, including zeros and dormant straight/wavy controls.
         // In 4.70, omit inactive or zero controls.
         static constexpr const char *names[4]{"o1", "o2", "o3", "o4"};

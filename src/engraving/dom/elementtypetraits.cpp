@@ -4,6 +4,7 @@
 
 #include <loia/traits.h>
 #include <loia/types.h>
+#include <loia/utility.h>
 
 #include "spanner.h"
 
@@ -24,8 +25,8 @@ constexpr unsigned char anchor_note = 3;
 constexpr void bind(loia::Array<ElementTypeTraits, 256> &table, loia::Array<bool, 256> &seen, ElementType type,
                     ElementTypeTraits traits = {}) {
     const auto idx = static_cast<unsigned char>(type);
-    if (idx >= tot_element_types) throw "ElementType out of range in ElementTypeTraits";
-    if (seen[idx]) throw "duplicate ElementType in ElementTypeTraits";
+    if (idx >= tot_element_types) loia::consteval_fail("ElementType out of range in ElementTypeTraits");
+    if (seen[idx]) loia::consteval_fail("duplicate ElementType in ElementTypeTraits");
     seen[idx] = true;
     table[idx] = traits;
 }
@@ -264,7 +265,7 @@ constexpr loia::Array<ElementTypeTraits, 256> make_element_type_traits_table() {
     bind(result, seen, ElementType::DUMMY, {.is_engraving_item = false});
 
     for (loia::usize i = 0; i < tot_element_types; ++i) {
-        if (!seen[i]) throw "missing ElementType in ElementTypeTraits";
+        if (!seen[i]) loia::consteval_fail("missing ElementType in ElementTypeTraits");
     }
     return result;
 }

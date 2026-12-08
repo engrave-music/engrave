@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <stdexcept>
-
 #include <loia/arc.h>
 #include <loia/box.h>
+#include <loia/io.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/thread.h>
@@ -19,12 +18,12 @@ struct RuntimeFontsOwner {
     loia::ThreadId owner = loia::this_thread::id();
     bool installed = true;
 
-    void check() const {
+    void check() const noexcept {
         if (!installed) {
-            throw std::runtime_error("Runtime font services are not installed");
+            loia::panic("Runtime font services are not installed");
         }
         if (loia::this_thread::id() != owner) {
-            throw std::runtime_error("Runtime font services called from a non-owner thread");
+            loia::panic("Runtime font services called from a non-owner thread");
         }
     }
 };
@@ -88,7 +87,7 @@ private:
     const muse::draw::FontsEngine *engine() const {
         owner_.check();
         if (!engine_) {
-            throw std::runtime_error("Runtime font engine is not initialized");
+            loia::panic("Runtime font engine is not initialized");
         }
         return engine_->get();
     }

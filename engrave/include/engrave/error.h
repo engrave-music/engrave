@@ -28,6 +28,7 @@ enum struct ErrorCode {
     EDIT_REJECTED,      // the engine refused an operation
     POISONED,           // restore_checkpoint or reopen before editing or saving
     CANCELLED,          // the caller interrupted an in-progress capture
+    ENGINE_FAILURE,     // an internal engine or codec failure
 };
 
 loia::StrView to_string(ErrorCode code) noexcept;

@@ -21,9 +21,8 @@
  */
 #pragma once
 
-#include <stdexcept>
-
 #include <loia/array.h>
+#include <loia/io.h>
 
 #include "../types/types.h"
 
@@ -40,7 +39,7 @@ struct PaddingVector : loia::Array<T, ::mu::engraving::tot_element_types> {
     const T &at(ElementType et) const {
         const auto idx = static_cast<loia::usize>(et);
         if (idx >= this->size()) {
-            throw std::out_of_range("PaddingVector::at");
+            loia::panic("PaddingVector::at");
         }
         return loia::Array<T, ::mu::engraving::tot_element_types>::operator[](idx);
     }

@@ -7,6 +7,7 @@
 #include <loia/array.h>
 #include <loia/traits.h>
 #include <loia/types.h>
+#include <loia/utility.h>
 
 #include "../infrastructure/dompoolstore_impl.h"
 #include "accidental.h"
@@ -116,8 +117,8 @@ struct CloneDispatch::Impl {
     static constexpr void bind(loia::Array<Fn, 256> &table, loia::Array<bool, 256> &seen, ElementType type) {
         static_assert(loia::is_base_of_v<EngravingItem, T>);
         const auto idx = static_cast<unsigned char>(type);
-        if (idx >= tot_element_types) throw "ElementType out of range in CloneDispatch";
-        if (seen[idx]) throw "duplicate ElementType in CloneDispatch";
+        if (idx >= tot_element_types) loia::consteval_fail("ElementType out of range in CloneDispatch");
+        if (seen[idx]) loia::consteval_fail("duplicate ElementType in CloneDispatch");
         seen[idx] = true;
         table[idx] = +[](const EngravingItem &i) -> EngravingItem * {
             const auto &src = static_cast<const T &>(i);
@@ -132,8 +133,8 @@ struct CloneDispatch::Impl {
     static constexpr void bind_unlinked(loia::Array<Fn, 256> &table, loia::Array<bool, 256> &seen, ElementType type) {
         static_assert(loia::is_base_of_v<EngravingItem, T>);
         const auto idx = static_cast<unsigned char>(type);
-        if (idx >= tot_element_types) throw "ElementType out of range in CloneDispatch";
-        if (seen[idx]) throw "duplicate ElementType in CloneDispatch";
+        if (idx >= tot_element_types) loia::consteval_fail("ElementType out of range in CloneDispatch");
+        if (seen[idx]) loia::consteval_fail("duplicate ElementType in CloneDispatch");
         seen[idx] = true;
         table[idx] = +[](const EngravingItem &i) -> EngravingItem * {
             const auto &src = static_cast<const T &>(i);
@@ -146,8 +147,8 @@ struct CloneDispatch::Impl {
 
     static constexpr void bind_non_cloneable(loia::Array<Fn, 256> &table, loia::Array<bool, 256> &seen, ElementType type) {
         const auto idx = static_cast<unsigned char>(type);
-        if (idx >= tot_element_types) throw "ElementType out of range in CloneDispatch";
-        if (seen[idx]) throw "duplicate ElementType in CloneDispatch";
+        if (idx >= tot_element_types) loia::consteval_fail("ElementType out of range in CloneDispatch");
+        if (seen[idx]) loia::consteval_fail("duplicate ElementType in CloneDispatch");
         seen[idx] = true;
         table[idx] = null_clone;
     }
@@ -308,7 +309,7 @@ struct CloneDispatch::Impl {
         bind_non_cloneable(result, seen, ElementType::DUMMY);
 
         for (loia::usize i = 0; i < tot_element_types; ++i) {
-            if (!seen[i]) throw "missing ElementType in CloneDispatch";
+            if (!seen[i]) loia::consteval_fail("missing ElementType in CloneDispatch");
         }
         return result;
     }

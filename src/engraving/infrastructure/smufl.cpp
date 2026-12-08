@@ -21,8 +21,7 @@
  */
 #include "smufl.h"
 
-#include <stdexcept>
-
+#include <loia/io.h>
 #include <loia/json.h>
 
 #include "dom/mscore.h"
@@ -41,7 +40,7 @@ loia::Array<Smufl::Code, size_t(SymId::LAST_SYM) + 1> Smufl::s_sym_id_codes{{}};
 const Smufl::Code Smufl::code(SymId id) {
     const auto idx = static_cast<size_t>(id);
     if (idx >= s_sym_id_codes.size()) {
-        throw std::out_of_range("Smufl::code");
+        loia::panic("Smufl::code");
     }
     return s_sym_id_codes[idx];
 }
@@ -49,7 +48,7 @@ const Smufl::Code Smufl::code(SymId id) {
 char32_t Smufl::smufl_code(SymId id) {
     const auto idx = static_cast<size_t>(id);
     if (idx >= s_sym_id_codes.size()) {
-        throw std::out_of_range("Smufl::smufl_code");
+        loia::panic("Smufl::smufl_code");
     }
     return s_sym_id_codes[idx].smufl_code;
 }

@@ -412,7 +412,6 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
     }
     muse::io::WriteBudgetScope scope(budget);
     const auto stopped = [&]() -> loia::Unexpected<Error> {
-        if (budget.callback_error) std::rethrow_exception(budget.callback_error);
         if (budget.failure == muse::io::WriteBudget::Failure::CANCELLED)
             return loia::Unexpected(Error{ErrorCode::CANCELLED, "score capture cancelled"});
         return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "score capture byte limit exceeded"});

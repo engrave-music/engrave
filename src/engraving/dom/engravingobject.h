@@ -380,7 +380,7 @@ private:
         const loia::usize total_words = 1u + word_count_for(count);
         auto *data = static_cast<loia::u64 *>(loia::alloc_bytes(total_words * sizeof(loia::u64), alignof(loia::u64)));
         if (!data) {
-            throw std::bad_alloc();
+            loia::oom_abort();
         }
         data[0] = static_cast<loia::u64>(count);
         return data;

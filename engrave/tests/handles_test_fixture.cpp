@@ -575,7 +575,7 @@ CraftedInput crafted_input() {
         auto document = open_path(path);
         if (!document) continue;
         MasterScore &master = master_of(**document);
-        if (master.excerpts().empty()) music::generate_score_excerpts(&master);
+        if (master.excerpts().empty()) loia::ignore = music::generate_score_excerpts(&master);
         engrave::assign_missing_ids(master);
         std::string written = export_mscx(**document);
         if (written.find("version=\"5.00\"") == std::string::npos) continue;

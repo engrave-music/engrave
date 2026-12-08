@@ -21,12 +21,11 @@
  */
 #include "typesconv.h"
 
-#include <stdexcept>
-
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/flat_set.h>
 #include <loia/hash_map.h>
+#include <loia/io.h>
 #include <loia/math.h>
 #include <loia/str_view.h>
 #include <loia/utility.h>
@@ -2067,7 +2066,7 @@ EmbellishmentType TConv::from_xml(loia::StrView tag, EmbellishmentType def) {
 loia::Vec<loia::String> TConv::embellishment_notes(EmbellishmentType v) {
     const auto idx = static_cast<loia::usize>(v);
     if (idx >= ::embellishment_types.size()) {
-        throw std::out_of_range("EmbellishmentType out of range");
+        loia::panic("EmbellishmentType out of range");
     }
     return muse::text_ops::split_strings(::embellishment_types[idx], ' ');
 }

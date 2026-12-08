@@ -23,7 +23,9 @@
 #pragma once
 
 #include <loia/array.h>
+#include <loia/expected.h>
 #include <loia/optional.h>
+#include <loia/str_view.h>
 
 #include "../types/types.h"
 #include "draw/types/painterpath.h"
@@ -108,8 +110,8 @@ public:
 
     const loia::Array<PointF, 4> &source_offsets() const { return source_offsets_; }
 
-    void read_source_offsets(const loia::Array<PointF, 4> &xml, double unit);
-    loia::Array<PointF, 4> xml_source_offsets() const;
+    loia::Expected<void, loia::StrView> read_source_offsets(const loia::Array<PointF, 4> &xml, double unit);
+    loia::Expected<loia::Array<PointF, 4>, loia::StrView> xml_source_offsets() const;
     PainterPath source_offset_path(double spatium, double mag) const;
     void spatium_changed_impl(double old_value, double new_value);
     void local_spatium_changed_impl(double old_value, double new_value);

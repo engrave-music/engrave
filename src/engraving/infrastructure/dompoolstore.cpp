@@ -3,6 +3,7 @@
 #include <loia/array.h>
 #include <loia/traits.h>
 #include <loia/types.h>
+#include <loia/utility.h>
 
 #include "dompoolstore_impl.h"
 
@@ -15,15 +16,15 @@ constexpr void check_pool_type(loia::Array<bool, 256> &seen, ElementType type) {
     static_assert(!__is_polymorphic(T));
     static_assert(alignof(T) >= 8 && sizeof(T) % 8 == 0);
     const auto idx = static_cast<unsigned char>(type);
-    if (idx >= tot_element_types) throw "ElementType out of range in DomPoolStore";
-    if (seen[idx]) throw "duplicate ElementType in DomPoolStore";
+    if (idx >= tot_element_types) loia::consteval_fail("ElementType out of range in DomPoolStore");
+    if (seen[idx]) loia::consteval_fail("duplicate ElementType in DomPoolStore");
     seen[idx] = true;
 }
 
 constexpr void bind_sentinel(loia::Array<bool, 256> &seen, ElementType type) {
     const auto idx = static_cast<unsigned char>(type);
-    if (idx >= tot_element_types) throw "sentinel ElementType out of range in DomPoolStore";
-    if (seen[idx]) throw "duplicate ElementType in DomPoolStore";
+    if (idx >= tot_element_types) loia::consteval_fail("sentinel ElementType out of range in DomPoolStore");
+    if (seen[idx]) loia::consteval_fail("duplicate ElementType in DomPoolStore");
     seen[idx] = true;
 }
 
@@ -82,10 +83,10 @@ consteval bool validate_pool_registry() {
 #include "dompooltypes.inc"
 #undef ENGRAVE_DOM_POOL_TYPE
 
-    if (pooled_count != 105) throw "DomPoolStore concrete type count drifted from 105";
+    if (pooled_count != 105) loia::consteval_fail("DomPoolStore concrete type count drifted from 105");
 
     for (loia::usize i = 0; i < tot_element_types; ++i) {
-        if (!seen[i]) throw "missing ElementType in DomPoolStore";
+        if (!seen[i]) loia::consteval_fail("missing ElementType in DomPoolStore");
     }
     return true;
 }

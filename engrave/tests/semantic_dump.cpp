@@ -42,7 +42,12 @@ int main(int argc, char **argv) {
             return 1;
         }
         auto *master = (*project)->master_score();
-        if (generate) music::generate_score_excerpts(master);
+        if (generate) {
+            if (auto res = music::generate_score_excerpts(master); !res.has_value()) {
+                std::cerr << "semantic_dump: " << res.error().message.c_str() << '\n';
+                return 1;
+            }
+        }
         std::cout << music::dump_json(music::semantic_dump(master), 1).c_str() << '\n';
         return 0;
     } catch (const std::exception &error) {

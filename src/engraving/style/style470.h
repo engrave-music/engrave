@@ -5,6 +5,7 @@
 #include <loia/optional.h>
 #include <loia/string.h>
 #include <loia/types.h>
+#include <loia/utility.h>
 
 #include "sid.h"
 
@@ -48,7 +49,7 @@ consteval loia::Array<Style470Disposition, static_cast<loia::usize>(Sid::STYLES)
     const auto set = [&](Sid sid, Style470Disposition disposition) {
         const auto idx = static_cast<loia::usize>(sid);
         if (idx >= table.size() || disposition == Style470Disposition::LEGACY || table[idx] != Style470Disposition::LEGACY) {
-            throw "invalid or duplicate 4.70 style disposition entry";
+            loia::consteval_fail("invalid or duplicate 4.70 style disposition entry");
         }
         table[idx] = disposition;
         ++five_only;
@@ -170,7 +171,7 @@ consteval loia::Array<Style470Disposition, static_cast<loia::usize>(Sid::STYLES)
     set(Sid::JIANPU_DURATION_LINE_THICKNESS, Style470Disposition::CHECK_IF_JIANPU);
 
     if (five_only != style470_five_only_count) {
-        throw "4.70 five-only style count mismatch";
+        loia::consteval_fail("4.70 five-only style count mismatch");
     }
     return table;
 }

@@ -22,6 +22,8 @@
 #include <loia/traits.h>
 #include <loia/vec.h>
 
+#include <engrave/error.h>
+
 namespace mu::engraving {
 struct MasterScore;
 struct Score;
@@ -38,18 +40,18 @@ struct ExcerptInfo {
 // Adds one excerpt per visible part when the score has no excerpts yet.
 // Returns true only when excerpts were added. Existing excerpts, including
 // excerpts loaded from a file, are left untouched, so repeated calls are
-// idempotent. Throws std::invalid_argument when score is null.
-bool generate_score_excerpts(mu::engraving::MasterScore *score);
+// idempotent. Returns INVALID_ARGUMENT when score is null.
+engrave::Result<bool> generate_score_excerpts(mu::engraving::MasterScore *score);
 
 // Lists excerpts in MasterScore::excerpts() order. "pages" is the excerpt
 // score's current layout page count (0 when that score has no layout). This
-// never generates excerpts. Throws std::invalid_argument when score is null.
-loia::Vec<ExcerptInfo> list_score_excerpts(mu::engraving::MasterScore *score);
+// never generates excerpts. Returns INVALID_ARGUMENT when score is null.
+engrave::Result<loia::Vec<ExcerptInfo>> list_score_excerpts(mu::engraving::MasterScore *score);
 
 // Returns the full score for excerpt_id == -1, otherwise the excerpt score at
 // that index. Selection only validates ownership; geometry consumers prepare layout.
-// Throws std::invalid_argument when score is null, std::out_of_range for an
-// invalid id, and std::runtime_error when the excerpt has no usable,
+// Returns INVALID_ARGUMENT when score is null or excerpt_id < -1, NOT_FOUND for
+// an out-of-range id, and ENGINE_FAILURE when the excerpt has no usable,
 // document-owned score.
-mu::engraving::Score *select_score(mu::engraving::MasterScore *score, int excerpt_id = -1);
+engrave::Result<mu::engraving::Score *> select_score(mu::engraving::MasterScore *score, int excerpt_id = -1);
 } // namespace music

@@ -5,6 +5,7 @@
 #include <loia/array.h>
 #include <loia/traits.h>
 #include <loia/types.h>
+#include <loia/utility.h>
 
 #include "accidental.h"
 #include "ambitus.h"
@@ -170,8 +171,8 @@ struct MutationDispatch::Impl {
     template <typename T>
     static constexpr void bind_object(loia::Array<Entry, 256> &table, loia::Array<bool, 256> &seen, ElementType type) {
         const auto idx = static_cast<unsigned char>(type);
-        if (idx >= tot_element_types) throw "ElementType out of range in MutationDispatch";
-        if (seen[idx]) throw "duplicate ElementType in MutationDispatch";
+        if (idx >= tot_element_types) loia::consteval_fail("ElementType out of range in MutationDispatch");
+        if (seen[idx]) loia::consteval_fail("duplicate ElementType in MutationDispatch");
         seen[idx] = true;
         table[idx] = make_object_entry<T>();
     }
@@ -179,16 +180,16 @@ struct MutationDispatch::Impl {
     template <typename T>
     static constexpr void bind_item(loia::Array<Entry, 256> &table, loia::Array<bool, 256> &seen, ElementType type) {
         const auto idx = static_cast<unsigned char>(type);
-        if (idx >= tot_element_types) throw "ElementType out of range in MutationDispatch";
-        if (seen[idx]) throw "duplicate ElementType in MutationDispatch";
+        if (idx >= tot_element_types) loia::consteval_fail("ElementType out of range in MutationDispatch");
+        if (seen[idx]) loia::consteval_fail("duplicate ElementType in MutationDispatch");
         seen[idx] = true;
         table[idx] = make_item_entry<T>();
     }
 
     static constexpr void bind_sentinel(loia::Array<bool, 256> &seen, ElementType type) {
         const auto idx = static_cast<unsigned char>(type);
-        if (idx >= tot_element_types) throw "sentinel ElementType out of range in MutationDispatch";
-        if (seen[idx]) throw "duplicate ElementType in MutationDispatch";
+        if (idx >= tot_element_types) loia::consteval_fail("sentinel ElementType out of range in MutationDispatch");
+        if (seen[idx]) loia::consteval_fail("duplicate ElementType in MutationDispatch");
         seen[idx] = true;
     }
 
@@ -348,7 +349,7 @@ struct MutationDispatch::Impl {
         bind_object<DummyParent>(result, seen, ElementType::DUMMY);
 
         for (loia::usize i = 0; i < tot_element_types; ++i) {
-            if (!seen[i]) throw "missing ElementType in MutationDispatch";
+            if (!seen[i]) loia::consteval_fail("missing ElementType in MutationDispatch");
         }
         return result;
     }

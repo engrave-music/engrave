@@ -987,14 +987,15 @@ loia::Vec<EngineAudioTrackInfo> engine_audio_tracks(MasterScore *master, int exc
         throw std::invalid_argument("engine_audio_tracks: master score is null");
     }
 
-    mu::engraving::Score *selected = nullptr;
-    loia::Optional<loia::String> range_error;
-    try {
-        selected = select_score(master, excerpt_id);
-    } catch (const std::out_of_range &error) {
-        range_error = error.what();
+    auto selected_res = select_score(master, excerpt_id);
+    if (!selected_res) {
+        if (selected_res.error().code == engrave::ErrorCode::INVALID_ARGUMENT ||
+            selected_res.error().code == engrave::ErrorCode::NOT_FOUND) {
+            throw std::invalid_argument(selected_res.error().message.c_str());
+        }
+        throw std::runtime_error(selected_res.error().message.c_str());
     }
-    if (range_error) throw std::invalid_argument(range_error->c_str());
+    mu::engraving::Score *selected = *selected_res;
 
     loia::Vec<EngineAudioTrackInfo> result;
     for (const ScoreAudioTrackInfo &description : score_audio_track_info(selected)) {

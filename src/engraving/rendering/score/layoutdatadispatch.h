@@ -5,6 +5,7 @@
 
 #include <loia/array.h>
 #include <loia/traits.h>
+#include <loia/utility.h>
 
 #include "dom/accidental.h"
 #include "dom/ambitus.h"
@@ -70,7 +71,7 @@ struct LayoutDataBinding {
         } else {
             (([&] {
                  const auto idx = static_cast<unsigned char>(Types);
-                 if (seen[idx]) throw "duplicate ElementType in LayoutDataDispatch";
+                 if (seen[idx]) loia::consteval_fail("duplicate ElementType in LayoutDataDispatch");
                  seen[idx] = true;
                  table[idx] = invoke;
              }()),

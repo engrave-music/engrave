@@ -16,9 +16,6 @@
 
 #include "score_excerpts.h"
 
-#include <exception>
-#include <stdexcept>
-
 #include <loia/traits.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -37,9 +34,9 @@ using mu::engraving::Score;
 
 } // namespace
 
-bool generate_score_excerpts(MasterScore *score) {
+engrave::Result<bool> generate_score_excerpts(MasterScore *score) {
     if (!score) {
-        throw std::invalid_argument("generate_score_excerpts: score is null");
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "generate_score_excerpts: score is null"});
     }
     if (!score->excerpts().empty()) {
         return false;
@@ -68,25 +65,7 @@ bool generate_score_excerpts(MasterScore *score) {
     mu::engraving::ScoreLoad score_load;
     loia::Vec<Excerpt *> pending = Excerpt::create_excerpts_from_parts(visible_parts, score);
     loia::usize added_count = 0;
-    std::exception_ptr error;
-    try {
-        for (; added_count < pending.size(); ++added_count) {
-            Excerpt *excerpt = pending[added_count];
-            if (!excerpt) {
-                throw std::runtime_error("createExcerptsFromParts returned a null excerpt");
-            }
-
-            // initExcerpt() creates the excerpt score, enables
-            // Sid::createMultiMeasureRests before Excerpt::createExcerpt()
-            // lays it out, and marks the excerpt inited. addExcerpt() then
-            // performs the single ownership transfer into the document.
-            score->init_excerpt(excerpt);
-            score->add_excerpt(excerpt);
-        }
-    } catch (...) {
-        error = std::current_exception();
-    }
-    if (error) {
+    auto rollback = loia::make_defer([&]() noexcept {
         // Entries before added_count were transferred to MasterScore, so
         // remove them before deleting. removeExcerpt() does not delete.
         // The entry in progress and all later entries are still owned here.
@@ -96,15 +75,28 @@ bool generate_score_excerpts(MasterScore *score) {
             }
             delete pending[i];
         }
-        std::rethrow_exception(error);
+    });
+    for (; added_count < pending.size(); ++added_count) {
+        Excerpt *excerpt = pending[added_count];
+        if (!excerpt) {
+            return loia::Unexpected(engrave::Error{engrave::ErrorCode::ENGINE_FAILURE, "createExcerptsFromParts returned a null excerpt"});
+        }
+
+        // initExcerpt() creates the excerpt score, enables
+        // Sid::createMultiMeasureRests before Excerpt::createExcerpt()
+        // lays it out, and marks the excerpt inited. addExcerpt() then
+        // performs the single ownership transfer into the document.
+        score->init_excerpt(excerpt);
+        score->add_excerpt(excerpt);
     }
+    rollback.dismiss();
 
     return !pending.empty();
 }
 
-loia::Vec<ExcerptInfo> list_score_excerpts(MasterScore *score) {
+engrave::Result<loia::Vec<ExcerptInfo>> list_score_excerpts(MasterScore *score) {
     if (!score) {
-        throw std::invalid_argument("list_score_excerpts: score is null");
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "list_score_excerpts: score is null"});
     }
 
     const auto &excerpts = score->excerpts();
@@ -113,7 +105,7 @@ loia::Vec<ExcerptInfo> list_score_excerpts(MasterScore *score) {
     for (loia::usize i = 0; i < excerpts.size(); ++i) {
         const Excerpt *excerpt = excerpts[i];
         if (!excerpt) {
-            throw std::runtime_error("list_score_excerpts: null excerpt entry");
+            return loia::Unexpected(engrave::Error{engrave::ErrorCode::ENGINE_FAILURE, "list_score_excerpts: null excerpt entry"});
         }
 
         ExcerptInfo info;
@@ -132,26 +124,26 @@ loia::Vec<ExcerptInfo> list_score_excerpts(MasterScore *score) {
     return result;
 }
 
-Score *select_score(MasterScore *score, int excerpt_id) {
+engrave::Result<Score *> select_score(MasterScore *score, int excerpt_id) {
     if (!score) {
-        throw std::invalid_argument("select_score: score is null");
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "select_score: score is null"});
     }
     if (excerpt_id < -1) {
-        throw std::out_of_range("select_score: invalid excerpt id");
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "select_score: invalid excerpt id"});
     }
     if (excerpt_id == -1) return score;
 
     const auto &excerpts = score->excerpts();
     if (static_cast<loia::usize>(excerpt_id) >= excerpts.size()) {
-        throw std::out_of_range("select_score: excerpt id is out of range");
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::NOT_FOUND, "select_score: excerpt id is out of range"});
     }
 
     const Excerpt *excerpt = excerpts[static_cast<loia::usize>(excerpt_id)];
     if (!excerpt) {
-        throw std::runtime_error("select_score: null excerpt entry");
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::ENGINE_FAILURE, "select_score: null excerpt entry"});
     }
     if (excerpt->master_score() != score) {
-        throw std::runtime_error("select_score: excerpt is not owned by the score");
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::ENGINE_FAILURE, "select_score: excerpt is not owned by the score"});
     }
 
     // The 4.7.5 loaders leave Excerpt::inited() false for excerpts read from a
@@ -159,7 +151,7 @@ Score *select_score(MasterScore *score, int excerpt_id) {
     // inited() would reject every existing loaded excerpt.
     Score *selected = excerpt->excerpt_score();
     if (!selected || selected->master_score() != score) {
-        throw std::runtime_error("select_score: excerpt has no initialized score");
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::ENGINE_FAILURE, "select_score: excerpt has no initialized score"});
     }
 
     return selected;

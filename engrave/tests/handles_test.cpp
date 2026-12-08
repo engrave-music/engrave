@@ -172,7 +172,7 @@ TEST(Handles, H5aLinksAcrossExcerpts) {
         if (!document) continue;
         SCOPED_TRACE(path.c_str());
         MasterScore &master = master_of(**document);
-        if (master.excerpts().empty()) music::generate_score_excerpts(&master);
+        if (master.excerpts().empty()) ASSERT_TRUE(music::generate_score_excerpts(&master).has_value());
         if (master.excerpts().empty()) continue;
         engrave::assign_missing_ids(master);
 
@@ -248,7 +248,7 @@ TEST(Handles, H5bRemovingAPartLeavesNoId) {
     }
 
     // An excerpt is a score, not an element, and leaves no entry either.
-    if (master.excerpts().empty()) music::generate_score_excerpts(&master);
+    if (master.excerpts().empty()) ASSERT_TRUE(music::generate_score_excerpts(&master).has_value());
     ASSERT_FALSE(master.excerpts().empty());
     engrave::assign_missing_ids(master);
     mu::engraving::Excerpt *excerpt = master.excerpts().front();

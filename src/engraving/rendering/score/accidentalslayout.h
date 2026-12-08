@@ -21,10 +21,9 @@
  */
 #pragma once
 
-#include <stdexcept>
-
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/io.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -134,14 +133,14 @@ private:
         bool empty() const { return begin_ == end_; }
 
         Accidental *&pop_front() {
-            if (empty()) throw std::out_of_range("AccidentalsVectorView::pop_front(): empty view");
+            if (empty()) loia::panic("AccidentalsVectorView::pop_front(): empty view");
             Accidental *&v = *begin_;
             ++begin_;
             return v;
         }
 
         Accidental *&pop_back() {
-            if (empty()) throw std::out_of_range("AccidentalsVectorView::pop_back(): empty view");
+            if (empty()) loia::panic("AccidentalsVectorView::pop_back(): empty view");
             --end_;
             return *end_;
         }

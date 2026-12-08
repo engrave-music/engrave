@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include <stdexcept>
-
 #include <gtest/gtest.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/utility.h>
 
 #include "engraving/automation/dynamicvalues.h"
 #include "engraving/dom/pitchspelling.h"
@@ -55,7 +54,7 @@ TEST(StaticTables, EmbellishmentOrdinalsAndNoteSequences) {
     EXPECT_EQ(notes[0], String("D"));
     EXPECT_EQ(notes[1], String("LG"));
     EXPECT_EQ(TConv::embellishments_count(), 214u);
-    EXPECT_THROW(TConv::embellishment_notes(static_cast<EmbellishmentType>(255)), std::out_of_range);
+    EXPECT_DEATH(loia::ignore = TConv::embellishment_notes(static_cast<EmbellishmentType>(255)), "EmbellishmentType out of range");
 }
 
 TEST(StaticTables, SymbolLookupsAndFallbacks) {
@@ -68,7 +67,7 @@ TEST(StaticTables, SymbolLookupsAndFallbacks) {
     EXPECT_EQ(SymNames::sym_id_by_old_name("clefs.tab2"), SymId::SIX_STRING_TAB_CLEF_SERIF);
 
     constexpr auto bad_id = static_cast<SymId>(-1);
-    EXPECT_THROW(SymNames::name_for_sym_id(bad_id), std::out_of_range);
+    EXPECT_DEATH(loia::ignore = SymNames::name_for_sym_id(bad_id), "SymId out of range");
     EXPECT_TRUE(SymNames::name_for_sym_id(SymId::LAST_SYM).empty());
 }
 

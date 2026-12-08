@@ -293,7 +293,9 @@ int main(int argc, char **argv) {
         if (excerpt_id_value >= 0) {
             // One excerpt per visible part when the file has none; existing
             // excerpts are left untouched.
-            music::generate_score_excerpts(master);
+            if (auto res = music::generate_score_excerpts(master); !res.has_value()) {
+                throw std::runtime_error(res.error().message.c_str());
+            }
         }
         out.set("excerptCount", master->excerpts().size());
         const loia::Vec<music::EngineAudioTrackInfo> tracks = music::engine_audio_tracks(master, excerpt_id_value);

@@ -290,7 +290,12 @@ engrave::Result<loia::String> export_native_score(const EngineContext &context, 
                                                   const ExportOptions &options) {
     // Audio formats are rendered by the worker's MuseScore engine; the
     // SoundFont parameter is retained for source compatibility.
-    auto *score = options.transaction_snapshot ? project->master_score() : select_score(project->master_score(), options.excerpt_id);
+    mu::engraving::Score *score = project->master_score();
+    if (!options.transaction_snapshot) {
+        auto selected = select_score(project->master_score(), options.excerpt_id);
+        if (!selected) return loia::Unexpected(loia::move(selected.error()));
+        score = *selected;
+    }
     if (!options.transaction_snapshot && format != "mscx" && format != "mscz" && format != "midi" && format != "metadata") {
         score->ensure_layout();
     }

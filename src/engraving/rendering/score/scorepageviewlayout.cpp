@@ -154,16 +154,14 @@ void ScorePageViewLayout::layout_page_view(Score *score, LayoutContext &ctx, con
         Score *score;
         loia::Vec<System *> &reusable;
 
-        ~ReturnsReusableSystems() {
+        ~ReturnsReusableSystems() noexcept {
             if (reusable.empty()) {
                 return;
             }
-            // This runs while unwinding, where a throw would terminate the process:
-            // if growing the score's list cannot allocate, leave them leaked instead.
-            try {
+            if (score->systems().try_reserve(score->systems().size() + reusable.size())) {
                 score->systems().append_range(reusable.as_span());
                 reusable.clear();
-            } catch (...) {}
+            }
         }
     } returns_reusable_systems{score, ctx.mut_state().system_list()};
 

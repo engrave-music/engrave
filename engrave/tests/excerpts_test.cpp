@@ -115,22 +115,22 @@ mu::engraving::ChordLine *check_chordline_playback(mu::engraving::Score *score, 
 void test_chordline_playback(const music::EngineContext &context, bool enabled) {
     auto project = music::load_native_score(context, chordline_mscx(enabled), "mscx").value();
     auto *master = project->master_score();
-    expect(music::list_score_excerpts(master).empty(), "Chordline fixture already has excerpts");
+    expect(music::list_score_excerpts(master).value().empty(), "Chordline fixture already has excerpts");
     auto *original = check_chordline_playback(master, enabled, "master before generation");
-    expect(music::generate_score_excerpts(master), "Chordline excerpt was not generated");
-    expect(music::list_score_excerpts(master).size() == 1, "Expected one chordline excerpt");
+    expect(music::generate_score_excerpts(master).value(), "Chordline excerpt was not generated");
+    expect(music::list_score_excerpts(master).value().size() == 1, "Expected one chordline excerpt");
     expect(check_chordline_playback(master, enabled, "master after generation") == original, "Generation replaced the master chordline");
-    auto *excerpt = music::select_score(master, 0);
+    auto *excerpt = music::select_score(master, 0).value();
     expect(excerpt != master, "Expected a separate excerpt score");
     expect(check_chordline_playback(excerpt, enabled, "generated excerpt") != original, "Expected a cloned chordline in excerpt");
 
     const auto archive = finalized_native_export(context, project);
     auto reopened = music::load_native_score(context, archive, "mscz").value();
     auto *reopened_master = reopened->master_score();
-    expect(music::list_score_excerpts(reopened_master).size() == 1, "Saved chordline excerpt lost");
-    expect(!music::generate_score_excerpts(reopened_master), "Saved chordline excerpt regenerated");
+    expect(music::list_score_excerpts(reopened_master).value().size() == 1, "Saved chordline excerpt lost");
+    expect(!music::generate_score_excerpts(reopened_master).value(), "Saved chordline excerpt regenerated");
     check_chordline_playback(reopened_master, enabled, "reopened master");
-    check_chordline_playback(music::select_score(reopened_master, 0), enabled, "reopened excerpt");
+    check_chordline_playback(music::select_score(reopened_master, 0).value(), enabled, "reopened excerpt");
 }
 
 // Clarinet transposition makes written D5 sound as C5 (MIDI 72).
@@ -150,9 +150,9 @@ void test_unopened_excerpt_follows_master_edit(const music::EngineContext &conte
     using namespace mu::engraving;
     auto project = music::load_native_score(context, transposing_fixture, "musicxml").value();
     auto *master = project->master_score();
-    expect(music::generate_score_excerpts(master), "Transposing excerpts were not generated");
-    expect(music::list_score_excerpts(master).size() == 2, "Expected one excerpt per transposing fixture part");
-    expect(!music::select_score(master, 1)->is_open(), "Generated excerpt unexpectedly has an open view");
+    expect(music::generate_score_excerpts(master).value(), "Transposing excerpts were not generated");
+    expect(music::list_score_excerpts(master).value().size() == 2, "Expected one excerpt per transposing fixture part");
+    expect(!music::select_score(master, 1).value()->is_open(), "Generated excerpt unexpectedly has an open view");
 
     Note *clarinet_note = first_measure_note(master, staff2track(master->parts()[1]->staff(0)->idx()));
     expect(clarinet_note->pitch() == 72, "Clarinet fixture note does not sound C5");
@@ -197,8 +197,8 @@ void test_instrument_lifetimes(const music::EngineContext &context) {
     expect(part->instrument(segment->tick())->channel(0)->program() == 71, "Reinserting change lost its clarinet channel");
     master->rebuild_midi_mapping();
 
-    expect(music::generate_score_excerpts(master), "Missing instrument-change excerpt");
-    auto *excerpt_part = music::select_score(master, 0)->parts().front();
+    expect(music::generate_score_excerpts(master).value(), "Missing instrument-change excerpt");
+    auto *excerpt_part = music::select_score(master, 0).value()->parts().front();
     expect(excerpt_part->instrument()->channel(0)->program() == 73, "Excerpt lost the initial flute");
     expect(excerpt_part->instrument(segment->tick())->channel(0)->program() == 71, "Excerpt lost the clarinet change");
     part->instrument()->channel(0)->set_program(74);
@@ -233,9 +233,9 @@ int main(int argc, char **argv) {
         // Emit CLI-contract artifacts inspected by tests/integration/test_excerpts.py.
         auto project = music::load_native_score(context, fixture, "musicxml").value();
         auto *master = project->master_score();
-        expect(music::generate_score_excerpts(master), "No excerpts generated");
+        expect(music::generate_score_excerpts(master).value(), "No excerpts generated");
         for (int i = 0; i < 2; ++i) {
-            auto *selected = music::select_score(master, i);
+            auto *selected = music::select_score(master, i).value();
             selected->ensure_layout();
             save(engrave::fs::join(out, loia::format("part{}.musicxml", i)), export_selection(context, selected, false));
             save(engrave::fs::join(out, loia::format("part{}.mid", i)), export_selection(context, selected, true));
@@ -245,7 +245,7 @@ int main(int argc, char **argv) {
         save(engrave::fs::join(out, "with-excerpts.mscz"), archive);
         auto reopened = music::load_native_score(context, archive, "mscz").value();
         for (int i = 0; i < 2; ++i) {
-            auto *selected = music::select_score(reopened->master_score(), i);
+            auto *selected = music::select_score(reopened->master_score(), i).value();
             selected->ensure_layout();
             save(engrave::fs::join(out, loia::format("reopened-part{}.musicxml", i)), export_selection(context, selected, false));
         }

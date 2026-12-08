@@ -23,10 +23,10 @@
 #pragma once
 
 #include <cassert>
-#include <stdexcept>
 
 #include <loia/array.h>
 #include <loia/fn.h>
+#include <loia/io.h>
 #include <loia/vec.h>
 
 #include "engravingitem.h"
@@ -76,7 +76,7 @@ public:
 
     const System *system(size_t idx) const {
         if (idx >= systems_.size()) {
-            throw std::out_of_range("Page::system");
+            loia::panic("Page::system");
         }
         return systems_[idx];
     }
@@ -110,28 +110,28 @@ public:
 
     Text *header_text(int index) const {
         if (index < 0 || static_cast<loia::usize>(index) >= header_texts_.size()) {
-            throw std::out_of_range("Page::header_text");
+            loia::panic("Page::header_text");
         }
         return header_texts_[static_cast<loia::usize>(index)];
     }
 
     Text *footer_text(int index) const {
         if (index < 0 || static_cast<loia::usize>(index) >= footer_texts_.size()) {
-            throw std::out_of_range("Page::footer_text");
+            loia::panic("Page::footer_text");
         }
         return footer_texts_[static_cast<loia::usize>(index)];
     }
 
     void set_header_text(int index, Text *t) {
         if (index < 0 || static_cast<loia::usize>(index) >= header_texts_.size()) {
-            throw std::out_of_range("Page::set_header_text");
+            loia::panic("Page::set_header_text");
         }
         header_texts_[static_cast<loia::usize>(index)] = t;
     }
 
     void set_footer_text(int index, Text *t) {
         if (index < 0 || static_cast<loia::usize>(index) >= footer_texts_.size()) {
-            throw std::out_of_range("Page::set_footer_text");
+            loia::panic("Page::set_footer_text");
         }
         footer_texts_[static_cast<loia::usize>(index)] = t;
     }

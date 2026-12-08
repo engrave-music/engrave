@@ -21,9 +21,8 @@
  */
 #pragma once
 
-#include <stdexcept>
-
 #include <loia/array.h>
+#include <loia/io.h>
 #include <loia/vec.h>
 
 #include "../types/types.h"
@@ -86,14 +85,14 @@ struct TextStyle {
 
     auto &at(loia::usize i) {
         if (i >= properties.size()) {
-            throw std::out_of_range("TextStyle::at");
+            loia::panic("TextStyle::at");
         }
         return properties[i];
     }
 
     const auto &at(loia::usize i) const {
         if (i >= properties.size()) {
-            throw std::out_of_range("TextStyle::at");
+            loia::panic("TextStyle::at");
         }
         return properties[i];
     }

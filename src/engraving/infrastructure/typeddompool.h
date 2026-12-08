@@ -4,11 +4,10 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
-#include <new>
-#include <stdexcept>
 
 #include <loia/alloc.h>
 #include <loia/box.h>
+#include <loia/io.h>
 #include <loia/traits.h>
 #include <loia/types.h>
 #include <loia/utility.h>
@@ -356,7 +355,7 @@ struct TypedDomPool {
 
         snap.entries = static_cast<SlotCopy *>(loia::alloc_bytes(live_count_ * sizeof(SlotCopy), alignof(SlotCopy)));
         if (!snap.entries) {
-            throw std::bad_alloc();
+            loia::oom_abort();
         }
         snap.capacity = live_count_;
 
@@ -573,15 +572,13 @@ private:
             return slot;
         }
         if (next_fresh_ >= DomId::slot_mask) {
-            throw std::length_error("typed dom pool slot limit");
+            loia::panic("typed dom pool slot limit");
         }
         if (next_fresh_ / ChunkSize == chunks_.size()) {
             Chunk *raw_chunk = alloc_chunk(min_gen_);
-            try {
-                chunks_.reserve(chunks_.size() + 1u);
-            } catch (...) {
+            if (!chunks_.try_reserve(chunks_.size() + 1u)) {
                 free_chunk(raw_chunk);
-                throw;
+                loia::oom_abort();
             }
             chunks_.push_back(raw_chunk);
         }
@@ -609,7 +606,7 @@ private:
     static Chunk *alloc_chunk(uint32_t initial_gen) {
         auto *mem = static_cast<Chunk *>(loia::alloc_bytes(sizeof(Chunk), alignof(Chunk)));
         if (!mem) {
-            throw std::bad_alloc();
+            loia::oom_abort();
         }
         Chunk *chunk = loia::construct_at(mem, initial_gen);
         poison(chunk->storage, sizeof(chunk->storage));

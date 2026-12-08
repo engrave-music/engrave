@@ -148,10 +148,10 @@ TEST(MpeFlatMapTest, EnumSetBoundsChecked) {
     const auto above = static_cast<E>(3);
     EXPECT_FALSE(set.contains(below));
     EXPECT_FALSE(set.contains(above));
-    EXPECT_THROW(set.insert(below), std::out_of_range);
-    EXPECT_THROW(set.erase(below), std::out_of_range);
-    EXPECT_THROW(set.insert(above), std::out_of_range);
-    EXPECT_THROW(set.erase(above), std::out_of_range);
+    EXPECT_FALSE(set.try_insert(below));
+    EXPECT_FALSE(set.try_erase(below));
+    EXPECT_FALSE(set.try_insert(above));
+    EXPECT_FALSE(set.try_erase(above));
 }
 
 TEST(MpeFlatMapTest, ProfileReplacementKeepsExistingAppliedPattern) {

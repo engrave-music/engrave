@@ -31,6 +31,7 @@ loia::StrView to_string(ErrorCode code) noexcept {
         case ErrorCode::EDIT_REJECTED: return "EditRejected";
         case ErrorCode::POISONED: return "Poisoned";
         case ErrorCode::CANCELLED: return "Cancelled";
+        case ErrorCode::ENGINE_FAILURE: return "EngineFailure";
     }
     return "Unknown";
 }

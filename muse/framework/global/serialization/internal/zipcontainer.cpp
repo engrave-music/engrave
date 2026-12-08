@@ -22,8 +22,8 @@
 #include "zipcontainer.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <ctime>
-#include <new>
 
 #include <loia/algo.h>
 #include <loia/path.h>
@@ -539,7 +539,8 @@ void ZipContainer::Impl::scan_files() const {
 
     file_headers.clear();
     if (!file_headers.try_reserve(num_dir_entries_value)) {
-        throw std::bad_alloc();
+        fail("Out of memory reserving ZIP central directory.");
+        return;
     }
     uint64_t total_uncompressed_size = 0;
 

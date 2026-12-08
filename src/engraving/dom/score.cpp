@@ -27,11 +27,10 @@
 
 #include "score.h"
 
-#include <stdexcept>
-
 #include <loia/algo.h>
 #include <loia/flat_set.h>
 #include <loia/hash_map.h>
+#include <loia/io.h>
 #include <loia/math.h>
 #include <loia/utility.h>
 
@@ -3071,7 +3070,7 @@ size_t Score::bracket_span(staff_idx_t staff_idx, size_t idx) const {
 
 DomHandleRange<BracketItem> Score::brackets(staff_idx_t staff_idx) const {
     if (staff_idx >= brackets_.size()) {
-        throw std::out_of_range("Score::brackets");
+        loia::panic("Score::brackets");
     }
     return DomHandleRange<BracketItem>(this, brackets_[staff_idx].as_span());
 }

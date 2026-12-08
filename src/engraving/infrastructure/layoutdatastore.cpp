@@ -2,11 +2,11 @@
 #include "rendering/score/layoutdatastore.h"
 
 #include <cassert>
-#include <stdexcept>
 
 #include <loia/algo.h>
 #include <loia/box.h>
 #include <loia/hash_map.h>
+#include <loia/io.h>
 #include <loia/optional.h>
 #include <loia/traits.h>
 #include <loia/types.h>
@@ -227,7 +227,7 @@ const ItemLayoutData *LayoutDataStore::find(const EngravingItem &item) const {
 
 ItemLayoutData *LayoutDataStore::mut_data(EngravingItem &item) {
     if (item.layout_data_) {
-        if (item.layout_store_ != this) throw std::logic_error("layout payload belongs to a different store");
+        if (item.layout_store_ != this) loia::panic("layout payload belongs to a different store");
         return item.layout_data_;
     }
     return LayoutDataTypes::dispatch(item.type(), [&]<typename Data>() -> ItemLayoutData * {
@@ -298,7 +298,7 @@ void LayoutDataStore::detach_score() {
 
 void LayoutDataStore::clear() {
     if (score_) {
-        if (score_->master_score()->cmd_state().locked()) throw std::logic_error("cannot discard output during layout");
+        if (score_->master_score()->cmd_state().locked()) loia::panic("cannot discard output during layout");
         score_->invalidate_layout(Fraction(0, 1), Fraction(-1, 1));
     }
     discard_score_output();
