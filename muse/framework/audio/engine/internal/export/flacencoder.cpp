@@ -27,6 +27,7 @@
 #include "FLAC++/encoder.h"
 #include <loia/algo.h>
 #include <loia/array.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../dsp/audiomathutils.h"
@@ -59,7 +60,7 @@ struct FlacHandler final {
         explicit Stream(io::IODevice &out_dev) : out_dev_{&out_dev} { DO_ASSERT(out_dev_); }
 
     protected:
-        FLAC__StreamEncoderWriteStatus write_callback(const FLAC__byte buffer[], const size_t bytes, uint32_t, uint32_t) override {
+        FLAC__StreamEncoderWriteStatus write_callback(const FLAC__byte buffer[], const loia::usize bytes, loia::u32, loia::u32) override {
             if (out_dev_->write(buffer, bytes) != bytes) {
                 return FLAC__STREAM_ENCODER_WRITE_STATUS_FATAL_ERROR;
             }
@@ -137,7 +138,7 @@ bool FlacEncoder::begin(const samples_t total_samples_number) {
     }
 
     metadata[1]->length = 1234; /* set the padding length */
-    if (!stream.set_metadata(metadata.data(), static_cast<uint32_t>(metadata.size()))) {
+    if (!stream.set_metadata(metadata.data(), static_cast<loia::u32>(metadata.size()))) {
         flac_->metadata.clear();
         return false;
     }
@@ -150,7 +151,7 @@ bool FlacEncoder::begin(const samples_t total_samples_number) {
     return true;
 }
 
-size_t FlacEncoder::encode(const samples_t samples_per_channel, const float *input) {
+loia::usize FlacEncoder::encode(const samples_t samples_per_channel, const float *input) {
     int bits_per_sample = 0;
     switch (format_.sample_format) {
         case AudioSampleFormat::INT16: bits_per_sample = 16; break;
@@ -163,17 +164,17 @@ size_t FlacEncoder::encode(const samples_t samples_per_channel, const float *inp
         return 0;
     }
 
-    constexpr uint32_t block_frames = 1024;
-    loia::Vec<FLAC__int32> block_buffer(static_cast<size_t>(block_frames) * channels);
+    constexpr loia::u32 block_frames = 1024;
+    loia::Vec<FLAC__int32> block_buffer(static_cast<loia::usize>(block_frames) * channels);
 
     for (samples_t frame_start = 0; frame_start < samples_per_channel;) {
         if (OfflineCancellation::requested()) return 0;
-        const uint32_t frames_count = static_cast<uint32_t>(loia::min<samples_t>(block_frames, samples_per_channel - frame_start));
+        const loia::u32 frames_count = static_cast<loia::u32>(loia::min<samples_t>(block_frames, samples_per_channel - frame_start));
 
-        for (size_t frame = 0; frame < frames_count; ++frame) {
+        for (loia::usize frame = 0; frame < frames_count; ++frame) {
             for (audioch_t c = 0; c < channels; ++c) {
-                const size_t i = (static_cast<size_t>(frame_start) + frame) * channels + c;
-                block_buffer[static_cast<size_t>(frame) * channels + c] =
+                const loia::usize i = (static_cast<loia::usize>(frame_start) + frame) * channels + c;
+                block_buffer[static_cast<loia::usize>(frame) * channels + c] =
                     dsp::convert_float_samples<FLAC__int32>(input[i], bits_per_sample);
             }
         }
@@ -185,7 +186,7 @@ size_t FlacEncoder::encode(const samples_t samples_per_channel, const float *inp
         frame_start += frames_count;
     }
 
-    return static_cast<size_t>(samples_per_channel) * channels;
+    return static_cast<loia::usize>(samples_per_channel) * channels;
 }
 
 loia::Expected<void, loia::String> FlacEncoder::end() {

@@ -22,6 +22,8 @@
 
 #include "compatutils.h"
 
+#include <loia/types.h>
+
 #include "dom/chord.h"
 #include "dom/image.h"
 #include "dom/instrchange.h"
@@ -170,7 +172,7 @@ void CompatUtils::set_music_symbol_size470(MStyle &style) {
         Sid music_symbol_size_sid = Sid::NOSTYLE;
         Sid font_size_sid = Sid::NOSTYLE;
 
-        for (size_t i = 0; i < ::mu::engraving::text_style_size; ++i) {
+        for (loia::usize i = 0; i < ::mu::engraving::text_style_size; ++i) {
             if (ts->at(i).pid == Pid::MUSIC_SYMBOL_SIZE) {
                 music_symbol_size_sid = ts->at(i).sid;
             }

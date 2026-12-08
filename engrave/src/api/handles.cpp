@@ -10,6 +10,7 @@
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/traits.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/variant.h>
 #include <loia/vec.h>
@@ -479,7 +480,7 @@ Result<ResolvedSpannerSegment> resolve_spanner_segment(MasterScore &master, cons
     if (address.index < 0 || static_cast<loia::usize>(address.index) >= sp->nsegments()) {
         return fail(ErrorCode::STALE_HANDLE, loia::format("no spanner segment at index {}", address.index));
     }
-    return ResolvedSpannerSegment{sp, static_cast<uint32_t>(address.index), mu::engraving::spanner_segment_type(sp->type())};
+    return ResolvedSpannerSegment{sp, static_cast<loia::u32>(address.index), mu::engraving::spanner_segment_type(sp->type())};
 }
 
 Result<Resolved> resolve(MasterScore &master, const Address &address) {

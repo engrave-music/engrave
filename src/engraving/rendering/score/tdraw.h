@@ -21,7 +21,7 @@
  */
 #pragma once
 
-#include <stdint.h>
+#include <loia/types.h>
 
 #include "dom/engravingitem.h"
 
@@ -116,7 +116,7 @@ namespace mu::engraving::rendering::score {
 struct TDraw {
 
     static void draw_item(const EngravingItem *item, muse::draw::Painter *painter); // factory
-    static void draw_layout_artifact(ElementType kind, const EngravingItem *owner, uint32_t sub_index, muse::draw::Painter *painter);
+    static void draw_layout_artifact(ElementType kind, const EngravingItem *owner, loia::u32 sub_index, muse::draw::Painter *painter);
 
 private:
     static void draw(const Accidental *item, muse::draw::Painter *painter);

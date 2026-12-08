@@ -23,10 +23,9 @@
 #ifndef MU_IMPORTEXPORT_GUITARPRODRUMSET_H
 #define MU_IMPORTEXPORT_GUITARPRODRUMSET_H
 
-#include <stdint.h>
-
 #include <loia/hash_map.h>
 #include <loia/str_view.h>
+#include <loia/types.h>
 
 namespace mu::engraving {
 struct Drumset;
@@ -34,7 +33,7 @@ struct Instrument;
 } // namespace mu::engraving
 
 namespace mu::iex::guitarpro::drumset {
-enum class DrumSetType : uint16_t {
+enum class DrumSetType : loia::u16 {
     DRUMS = 0,
     AGOGO,
     HAND_CLAP,
@@ -62,7 +61,7 @@ enum class DrumSetType : uint16_t {
 struct GpDrumSet {
     loia::StrView name;
     DrumSetType idx;
-    uint8_t num_lines;
+    loia::u8 num_lines;
 };
 
 static const auto perc_staff_lines_from_instrument = [] {

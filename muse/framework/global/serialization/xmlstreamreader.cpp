@@ -23,6 +23,7 @@
 
 #include "pugixml.hpp"
 #include <loia/str_view.h>
+#include <loia/types.h>
 #include <loia/utf8.h>
 #include <loia/utility.h>
 
@@ -46,7 +47,7 @@ XmlStreamReader::XmlStreamReader(IODevice *device) : xml_(loia::make_box<Xml>())
     // pugi copies it before returning; do not copy a Buffer's entire payload.
     if (device->is_readable()) {
         if (const loia::u8 *bytes = device->read_data()) {
-            const size_t end = device->size();
+            const loia::usize end = device->size();
             set_data(loia::StrView(reinterpret_cast<const char *>(bytes + device->pos()), end - device->pos()));
             device->seek(end);
             return;
@@ -462,7 +463,7 @@ loia::String XmlStreamReader::read_body() const {
     struct StringXmlWriter final : pugi::xml_writer {
         loia::String out;
 
-        void write(const void *data, size_t size) override { out.append(static_cast<const char *>(data), size); }
+        void write(const void *data, loia::usize size) override { out.append(static_cast<const char *>(data), size); }
     } writer;
 
     for (pugi::xml_node child = xml_->node.first_child(); child; child = child.next_sibling()) {

@@ -22,6 +22,8 @@
 
 #include "ornament.h"
 
+#include <loia/types.h>
+
 #include "accidental.h"
 #include "chord.h"
 #include "containers.h"
@@ -66,7 +68,7 @@ Ornament::Ornament(const Ornament &o) : Articulation(ElementType::ORNAMENT, o) {
         cue_note_chord_ = EngravingObject::dom_handle(src_cue->clone());
     }
 
-    for (size_t i = 0; i < accidentals_above_and_below_.size(); ++i) {
+    for (loia::usize i = 0; i < accidentals_above_and_below_.size(); ++i) {
         Accidental *old_accidental = o.resolve(o.accidentals_above_and_below_[i]);
         if (!old_accidental) {
             continue;
@@ -235,7 +237,7 @@ void Ornament::compute_notes_above_and_below(AccidentalState *acc_state) {
         cue->set_ownership_parent(parent_chord->segment());
     }
 
-    for (size_t i = 0; i < notes_above_and_below_.size(); ++i) {
+    for (loia::usize i = 0; i < notes_above_and_below_.size(); ++i) {
         bool above = (i == 0);
         bool has_int_above = has_interval_above();
         bool has_int_below = has_interval_below();
@@ -343,7 +345,7 @@ void Ornament::manage_accidental_visibility_rules(Note *note) {
 }
 
 void Ornament::update_accidentals_above_and_below() {
-    for (size_t i = 0; i < notes_above_and_below_.size(); ++i) {
+    for (loia::usize i = 0; i < notes_above_and_below_.size(); ++i) {
         Note *note = resolve(notes_above_and_below_[i]);
         Accidental *accidental = note ? note->accidental() : nullptr;
         Accidental *cur_accidental = resolve(accidentals_above_and_below_[i]);

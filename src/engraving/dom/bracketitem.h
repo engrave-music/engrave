@@ -24,6 +24,7 @@
 #define MU_ENGRAVING_BRACKET_ITEM_H
 
 #include <loia/string.h>
+#include <loia/types.h>
 
 #include "../types/types.h"
 #include "engravingitem.h"
@@ -43,11 +44,11 @@ public:
     bool set_property_impl(Pid, const PropertyValue &);
     PropertyValue property_default_impl(Pid id) const;
 
-    size_t bracket_span() const { return bracket_span_; }
+    loia::usize bracket_span() const { return bracket_span_; }
 
     BracketType bracket_type() const { return bracket_type_; }
 
-    void set_bracket_span(size_t v) { bracket_span_ = v; }
+    void set_bracket_span(loia::usize v) { bracket_span_ = v; }
 
     void set_bracket_type(BracketType v) { bracket_type_ = v; }
 
@@ -57,9 +58,9 @@ public:
 
     Staff *start_staff() const;
 
-    size_t column() const { return column_; }
+    loia::usize column() const { return column_; }
 
-    void set_column(size_t v) { column_ = v; }
+    void set_column(loia::usize v) { column_ = v; }
 
     StaffLabel &label() { return name_; }
 
@@ -81,11 +82,11 @@ private:
     friend struct Factory;
 
     BracketItem(DummyParentOr<EngravingItem> parent);
-    BracketItem(DummyParentOr<EngravingItem> parent, BracketType bracket_type, size_t span);
+    BracketItem(DummyParentOr<EngravingItem> parent, BracketType bracket_type, loia::usize span);
 
     BracketType bracket_type_ = BracketType::NO_BRACKET;
-    size_t column_ = 0;
-    size_t bracket_span_ = 0;
+    loia::usize column_ = 0;
+    loia::usize bracket_span_ = 0;
     staff_idx_t start_staff_idx_ = muse::nidx;
 
     StaffLabel name_ = StaffLabel(loia::String("GROUP"), loia::String("GR."));

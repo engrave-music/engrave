@@ -23,6 +23,7 @@
 
 #include <loia/algo.h>
 #include <loia/math.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -303,7 +304,7 @@ static loia::Vec<double> distributed_dash_pattern(double dash, double gap, doubl
 }
 } // namespace
 
-void TDraw::draw_layout_artifact(ElementType kind, const EngravingItem *owner, uint32_t sub_index, Painter *painter) {
+void TDraw::draw_layout_artifact(ElementType kind, const EngravingItem *owner, loia::u32 sub_index, Painter *painter) {
     switch (kind) {
         case ElementType::HOOK: {
             const Chord *chord = to_chord(owner);
@@ -501,7 +502,7 @@ void TDraw::draw_layout_artifact(ElementType kind, const EngravingItem *owner, u
         case ElementType::PARENTHESIS: {
             const Chord *chord = to_chord(owner);
             const auto &groups = chord->layout_parentheses();
-            const size_t group_idx = sub_index / 2;
+            const loia::usize group_idx = sub_index / 2;
             const bool is_right = (sub_index & 1u) != 0;
             IF_ASSERT_FAILED(group_idx < groups.size()) { return; }
             const ParenthesisData &paren = is_right ? groups[group_idx].right : groups[group_idx].left;
@@ -658,8 +659,8 @@ void TDraw::draw_layout_artifact(ElementType kind, const EngravingItem *owner, u
         }
         case ElementType::HAMMER_ON_PULL_OFF_TEXT: {
             const HammerOnPullOff *hopo = to_hammer_on_pull_off(owner);
-            const uint32_t seg_idx = sub_index >> 16;
-            const uint32_t text_idx = sub_index & 0xFFFFu;
+            const loia::u32 seg_idx = sub_index >> 16;
+            const loia::u32 text_idx = sub_index & 0xFFFFu;
             const SlurTieSegmentData *seg = hopo->slur_segment_at(seg_idx);
             if (seg && text_idx < seg->hopo_texts.size()) {
                 draw_value_text(hopo, seg->hopo_texts[text_idx].text, painter);
@@ -1322,11 +1323,11 @@ void TDraw::draw(const Bend *item, Painter *painter) {
     PolygonF arrow_down;
     arrow_down << PointF(0, 0) << PointF(aw * .5, -aw) << PointF(-aw * .5, -aw);
 
-    size_t n = item->points().size();
+    loia::usize n = item->points().size();
     if (n < 2) {
         return;
     }
-    for (size_t pt = 0; pt < n - 1; ++pt) {
+    for (loia::usize pt = 0; pt < n - 1; ++pt) {
         int pitch = item->points()[pt].pitch;
         if (pt == 0 && pitch) {
             y2 = -data->note_pos.y() - spatium * 2;

@@ -26,6 +26,7 @@
 #include <loia/array.h>
 #include <loia/flat_set.h>
 #include <loia/io.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "../editing/addremoveelement.h"
@@ -705,9 +706,9 @@ void Chord::add_impl(EngravingItem *e) {
             assert(gc->note_type() != NoteType::NORMAL);
             assert(!gc->dom_id().is_null());
             // A linked chord may have fewer grace notes than the chord being edited.
-            size_t idx = loia::min(gc->grace_index(), grace_notes_.size());
+            loia::usize idx = loia::min(gc->grace_index(), grace_notes_.size());
             grace_notes_.insert(grace_notes_.begin() + idx, EngravingObject::dom_handle(gc));
-            for (size_t i = idx; i < grace_notes_.size(); ++i) resolve(grace_notes_[i])->set_grace_index(i);
+            for (loia::usize i = idx; i < grace_notes_.size(); ++i) resolve(grace_notes_[i])->set_grace_index(i);
         } break;
         case ElementType::ARTICULATION:
         case ElementType::ORNAMENT:
@@ -783,7 +784,7 @@ void Chord::remove_impl(EngravingItem *e) {
             IF_ASSERT_FAILED(i != grace_notes_.end()) { break; }
             grace->set_grace_index(i - grace_notes_.begin());
             grace_notes_.erase(i);
-            for (size_t idx = 0; idx < grace_notes_.size(); ++idx) resolve(grace_notes_[idx])->set_grace_index(idx);
+            for (loia::usize idx = 0; idx < grace_notes_.size(); ++idx) resolve(grace_notes_[idx])->set_grace_index(idx);
         } break;
         case ElementType::ARTICULATION:
         case ElementType::ORNAMENT:
@@ -998,7 +999,7 @@ SymId ChordHookData::sym_id_for_index(int index, bool straight) {
     return SymId::NO_SYM;
 }
 
-void Chord::resize_ledger_lines_to(size_t new_size) { mutldata()->ledger_lines.resize(new_size); }
+void Chord::resize_ledger_lines_to(loia::usize new_size) { mutldata()->ledger_lines.resize(new_size); }
 
 void Chord::set_beam_extension(double extension) {
     if (StemData *s = mut_stem()) {
@@ -1032,7 +1033,7 @@ bool Chord::under_beam() const {
     if (!beam || !cr->beam()->up()) {
         return false;
     }
-    size_t s = beam->rendered_elements().size();
+    loia::usize s = beam->rendered_elements().size();
     if (is_grace_before()) {
         if (beam->rendered_elements()[0] != cr) {
             return true;
@@ -1206,9 +1207,9 @@ const NoteParenthesisInfo *Chord::matching_parenthesis_group(const NoteParenthes
     return nullptr;
 }
 
-size_t Chord::parenthesis_group_index(const NoteParenthesisInfo *info) const {
+loia::usize Chord::parenthesis_group_index(const NoteParenthesisInfo *info) const {
     if (info && info >= note_parens_.data() && info < note_parens_.data() + note_parens_.size()) {
-        return static_cast<size_t>(info - note_parens_.data());
+        return static_cast<loia::usize>(info - note_parens_.data());
     }
     return note_parens_.size();
 }
@@ -1229,7 +1230,7 @@ void Chord::add_note_parenthesis_info(NoteParenthesisInfo note_paren_info) {
         note_paren_info.set_score(score());
     }
     for (auto role : loia::Array{AuthoredChildRole::PAREN_LEFT, AuthoredChildRole::PAREN_RIGHT}) {
-        const AuthoredChildKey key{role, static_cast<uint32_t>(note_parens_.size()), 0, 1};
+        const AuthoredChildKey key{role, static_cast<loia::u32>(note_parens_.size()), 0, 1};
         if (!authored_overrides.carrier(key))
             authored_overrides.set_carrier({key, ElementType::PARENTHESIS, master_score()->eid_register()->new_eid(false)});
     }
@@ -1241,7 +1242,7 @@ void Chord::remove_note_parenthesis_info(const NoteParenthesisInfo *note_paren_i
         return;
     }
 
-    const size_t index = parenthesis_group_index(note_paren_info);
+    const loia::usize index = parenthesis_group_index(note_paren_info);
     if (index < note_parens_.size()) {
         const auto grouped = [](const auto &entry) {
             return entry.child.subordinal == 1 &&
@@ -1644,8 +1645,8 @@ void Chord::set_slash(bool flag, bool stemless) {
         }
     }
 
-    size_t ns = notes_.size();
-    for (size_t i = 0; i < ns; ++i) {
+    loia::usize ns = notes_.size();
+    for (loia::usize i = 0; i < ns; ++i) {
         Note *n = resolve(notes_[i]);
         n->change_property(Pid::HEAD_GROUP, head);
         n->change_property(Pid::FIXED, true);
@@ -1764,7 +1765,7 @@ Chord *GraceNotesView::back() const {
     return last;
 }
 
-Chord *GraceNotesView::at(size_t index) const {
+Chord *GraceNotesView::at(loia::usize index) const {
     for (Chord *chord : *this) {
         if (index-- == 0) {
             return chord;
@@ -1782,7 +1783,7 @@ void Chord::remove_all_grace_notes() {
     grace_notes_.clear();
 }
 
-Chord *Chord::grace_note_at(size_t idx) const {
+Chord *Chord::grace_note_at(loia::usize idx) const {
     if (idx >= grace_notes_.size()) {
         return nullptr;
     }
@@ -1975,7 +1976,7 @@ loia::Vec<NoteEventList> Chord::get_note_event_lists() {
         return ell;
     }
     ell.reserve(notes().size());
-    for (size_t i = 0; i < notes().size(); ++i) {
+    for (loia::usize i = 0; i < notes().size(); ++i) {
         ell.push_back(NoteEventList(notes()[i]->play_events()));
     }
     return ell;
@@ -1989,7 +1990,7 @@ void Chord::set_note_event_lists(loia::Vec<NoteEventList> &ell) {
         return;
     }
     IF_ASSERT_FAILED(ell.size() == notes().size()) { return; }
-    for (size_t i = 0; i < ell.size(); i++) {
+    for (loia::usize i = 0; i < ell.size(); i++) {
         notes()[i]->set_play_events(ell[i]);
     }
 }

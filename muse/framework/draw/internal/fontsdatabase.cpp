@@ -22,6 +22,7 @@
 #include "fontsdatabase.h"
 
 #include <loia/io_error.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "engrave/src/runtime/resource_filesystem.h"
@@ -50,7 +51,7 @@ void FontsDatabase::remove_substitutions(loia::StrView family_name, const loia::
     }
 
     loia::Vec<FontDataKey> &substitutes = it->second;
-    size_t removed = 0;
+    loia::usize removed = 0;
     for (const loia::String &substitute_name : substitute_names) {
         const FontDataKey target(substitute_name);
         removed += substitutes.erase_if([&target](const FontDataKey &k) noexcept { return k == target; });
@@ -174,7 +175,7 @@ loia::Optional<loia::Arc<const loia::Vec<loia::u8>>> FontsDatabase::font_bytes(c
     return info.valid() ? info.owner : loia::nullopt;
 }
 
-uint64_t FontsDatabase::revision() const { return revision_; }
+loia::u64 FontsDatabase::revision() const { return revision_; }
 
 const FontsDatabase::FontInfo &FontsDatabase::font_info(const FontDataKey &key) const {
     auto it = fonts_.find(key);

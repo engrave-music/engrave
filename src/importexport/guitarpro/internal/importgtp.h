@@ -79,7 +79,7 @@ enum class Repeat : char;
 
 struct GpTrack {
     int patch;
-    uint8_t volume, pan, chorus, reverb, phase, tremolo;
+    loia::u8 volume, pan, chorus, reverb, phase, tremolo;
 };
 
 struct GPVolta {
@@ -107,10 +107,10 @@ struct GPFermata {
 struct GPLyrics {
     loia::Vec<loia::String> lyrics;
     loia::Vec<mu::engraving::Segment *> segments;
-    loia::Vec<size_t> lyric_pos;
-    size_t from_beat = 0;
-    size_t beat_counter_value = 0;
-    size_t lyric_track = 0;
+    loia::Vec<loia::usize> lyric_pos;
+    loia::usize from_beat = 0;
+    loia::usize beat_counter_value = 0;
+    loia::usize lyric_track = 0;
 };
 
 struct GpBar {
@@ -171,60 +171,60 @@ protected:
     loia::Vec<Note *> slide_list; //list of start slide notes
 
     // note effect bit masks
-    static const uint8_t effect_bend = 0x1;
-    static const uint8_t effect_staccato = 0x1;
-    static const uint8_t effect_hammer = 0x2;
-    static const uint8_t effect_palm_mute = 0x2;
-    static const uint8_t effect_tremolo = 0x4;
-    static const uint8_t effect_let_ring = 0x8;
-    static const uint8_t effect_slide_old = 0x4;
-    static const uint8_t effect_slide = 0x8;
-    static const uint8_t effect_grace = 0x10;
-    static const uint8_t effect_artificial_harmonic = 0x10;
-    static const uint8_t effect_trill = 0x20;
-    static const uint8_t effect_ghost = 0x01;
-    static const uint8_t effect_vibrato = 0x40;
+    static const loia::u8 effect_bend = 0x1;
+    static const loia::u8 effect_staccato = 0x1;
+    static const loia::u8 effect_hammer = 0x2;
+    static const loia::u8 effect_palm_mute = 0x2;
+    static const loia::u8 effect_tremolo = 0x4;
+    static const loia::u8 effect_let_ring = 0x8;
+    static const loia::u8 effect_slide_old = 0x4;
+    static const loia::u8 effect_slide = 0x8;
+    static const loia::u8 effect_grace = 0x10;
+    static const loia::u8 effect_artificial_harmonic = 0x10;
+    static const loia::u8 effect_trill = 0x20;
+    static const loia::u8 effect_ghost = 0x01;
+    static const loia::u8 effect_vibrato = 0x40;
 
     // arpeggio direction masks
-    static const uint8_t arpeggio_up = 0xa;
-    static const uint8_t arpeggio_down = 0x2;
+    static const loia::u8 arpeggio_up = 0xa;
+    static const loia::u8 arpeggio_down = 0x2;
 
     // note bit masks
-    static const uint8_t note_ghost = 0x04;       // 2
-    static const uint8_t note_dead = 0x20;        //5
-    static const uint8_t note_dynamic = 0x10;     // 4
-    static const uint8_t note_fret = 0x20;        //5
-    static const uint8_t note_fingering = 0x80;   //7
-    static const uint8_t note_marcato = 0x02;     //1
-    static const uint8_t note_sforzato = 0x40;    //6
-    static const uint8_t note_slur = 0x8;         //3
-    static const uint8_t note_appogiatura = 0x02; //1
+    static const loia::u8 note_ghost = 0x04;       // 2
+    static const loia::u8 note_dead = 0x20;        //5
+    static const loia::u8 note_dynamic = 0x10;     // 4
+    static const loia::u8 note_fret = 0x20;        //5
+    static const loia::u8 note_fingering = 0x80;   //7
+    static const loia::u8 note_marcato = 0x02;     //1
+    static const loia::u8 note_sforzato = 0x40;    //6
+    static const loia::u8 note_slur = 0x8;         //3
+    static const loia::u8 note_appogiatura = 0x02; //1
 
     // beat bit masks
-    static const uint8_t beat_rasgueado = 0x01;
-    static const uint8_t beat_vibrato_tremolo = 0x02;
-    static const uint8_t beat_fade = 0x10;
-    static const uint8_t beat_effect = 0x20;
-    static const uint8_t beat_tremolo = 0x04;
-    static const uint8_t beat_arpeggio = 0x40;
-    static const uint8_t beat_stroke_dir = 0x02;
-    static const uint8_t beat_dotted = 0x01;
-    static const uint8_t beat_pause = 0x40;
-    static const uint8_t beat_tuplet = 0x20;
-    static const uint8_t beat_lyrics = 0x4;
-    static const uint8_t beat_effects_value = 0x8;
-    static const uint8_t beat_mix_change = 0x10;
-    static const uint8_t beat_chord = 0x2;
+    static const loia::u8 beat_rasgueado = 0x01;
+    static const loia::u8 beat_vibrato_tremolo = 0x02;
+    static const loia::u8 beat_fade = 0x10;
+    static const loia::u8 beat_effect = 0x20;
+    static const loia::u8 beat_tremolo = 0x04;
+    static const loia::u8 beat_arpeggio = 0x40;
+    static const loia::u8 beat_stroke_dir = 0x02;
+    static const loia::u8 beat_dotted = 0x01;
+    static const loia::u8 beat_pause = 0x40;
+    static const loia::u8 beat_tuplet = 0x20;
+    static const loia::u8 beat_lyrics = 0x4;
+    static const loia::u8 beat_effects_value = 0x8;
+    static const loia::u8 beat_mix_change = 0x10;
+    static const loia::u8 beat_chord = 0x2;
 
     // score bit masks
-    static const uint8_t score_timesig_numerator = 0x1;
-    static const uint8_t score_timesig_denominator = 0x2;
-    static const uint8_t score_repeat_start = 0x4;
-    static const uint8_t score_repeat_end = 0x8;
-    static const uint8_t score_marker = 0x20;
-    static const uint8_t score_volta = 0x10;
-    static const uint8_t score_keysig = 0x40;
-    static const uint8_t score_double_bar = 0x80;
+    static const loia::u8 score_timesig_numerator = 0x1;
+    static const loia::u8 score_timesig_denominator = 0x2;
+    static const loia::u8 score_repeat_start = 0x4;
+    static const loia::u8 score_repeat_end = 0x8;
+    static const loia::u8 score_marker = 0x20;
+    static const loia::u8 score_volta = 0x10;
+    static const loia::u8 score_keysig = 0x40;
+    static const loia::u8 score_double_bar = 0x80;
 
     // slide kinds
     static const int shift_slide = 1;
@@ -269,9 +269,9 @@ protected:
     loia::Optional<loia::String> read_error_;
 
     void set_read_error(loia::StrView msg);
-    void skip(int64_t len);
-    void read(void *p, int64_t len);
-    uint8_t read_u_int8();
+    void skip(loia::i64 len);
+    void read(void *p, loia::i64 len);
+    loia::u8 read_u_int8();
     int read_char();
     loia::String read_pascal_string(int);
 
@@ -301,7 +301,7 @@ protected:
     /// GP4 and GP5 store a shift or legato slide on its start note only. It ends on the note on
     /// the same string in one of the next max_chords chords of the start's track; rests and
     /// barlines in between do not stop it.
-    static Note *slide_end_note(const Note &start, size_t max_chords);
+    static Note *slide_end_note(const Note &start, loia::usize max_chords);
     void add_text_to_note(loia::String text, Note *note);
     void add_text_articulation(Note *note, mu::engraving::ArticulationTextType type);
     void add_palm_mute(ChordRest *cr, bool has_palm_mute);
@@ -320,7 +320,7 @@ protected:
 
     virtual loia::Optional<loia::Box<GP67DomBuilder>> create_gp_dom_builder() const { return loia::nullopt; }
 
-    [[nodiscard]] bool init_dynamics(size_t staves_num);
+    [[nodiscard]] bool init_dynamics(loia::usize staves_num);
     void add_tunings();
 
 public:
@@ -330,8 +330,8 @@ public:
     loia::String title, subtitle, artist, album, composer, poet;
     loia::Vec<loia::String> comments;
     loia::Array<GpTrack, ::mu::iex::guitarpro::gp_max_track_number * 2> channel_defaults;
-    size_t staves = 0;
-    size_t measures = 0;
+    loia::usize staves = 0;
+    loia::usize measures = 0;
     loia::Vec<GpBar> bars;
     loia::Optional<loia::Box<ContiniousElementsBuilder>> continious_elements_builder_;
     loia::Optional<loia::Box<GuitarBendImporter>> guitar_bend_importer_;

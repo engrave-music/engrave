@@ -23,6 +23,7 @@
 #include "tempotext.h"
 
 #include <loia/algo.h>
+#include <loia/types.h>
 
 #include "containers.h"
 #include "engraving/style/styletypes.h"
@@ -65,7 +66,7 @@ TempoText::TempoText(DummyParentOr<Segment> parent)
 void TempoText::set_tempo_text_type(TempoTextType ttt) { tempo_text_type_ = ttt; }
 
 static loia::StrView tempo_number(loia::StrView text) {
-    size_t size = muse::text_ops::digit_count(text);
+    loia::usize size = muse::text_ops::digit_count(text);
     if (size != 0 && size < text.size() && text[size] == '.') {
         size += 1 + muse::text_ops::digit_count(text.substr(size + 1));
     }
@@ -99,7 +100,7 @@ struct TempoPattern {
         duration.set_dots(dots);
     }
 
-    size_t match(loia::StrView text) const {
+    loia::usize match(loia::StrView text) const {
         if (!text.starts_with(glyph)) {
             return 0;
         }
@@ -154,7 +155,7 @@ int TempoText::find_tempo_duration(loia::StrView text, int &len, TDuration &dur)
     dur = TDuration();
     for (const auto &pattern : tempo_patterns) {
         for (auto pos = text.find(pattern.glyph); pos; pos = text.find(pattern.glyph, *pos + pattern.glyph.size())) {
-            if (const size_t size = pattern.match(text.substr(*pos))) {
+            if (const loia::usize size = pattern.match(text.substr(*pos))) {
                 len = static_cast<int>(size);
                 dur = pattern.duration;
                 return static_cast<int>(*pos);
@@ -267,7 +268,7 @@ void TempoText::update_tempo() {
     for (const TempoPattern &left : tempo_patterns) {
         const TempoPattern *relative_right = patterns_end;
         for (auto pos = text.find(left.glyph); pos; pos = text.find(left.glyph, *pos + left.glyph.size())) {
-            const size_t length = left.match(text.substr(*pos));
+            const loia::usize length = left.match(text.substr(*pos));
             if (length == 0) {
                 continue;
             }

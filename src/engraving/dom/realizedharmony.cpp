@@ -22,6 +22,7 @@
 
 #include "realizedharmony.h"
 
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "chordlist.h"
@@ -305,7 +306,7 @@ RealizedHarmony::PitchMap RealizedHarmony::get_intervals(int root_tpc, bool lite
         for (const auto step : loia::utf8::codepoints(s.view())) {
             if (muse::text_ops::is_unicode_digit(step.cp)) {
                 int alter = 0;
-                size_t cutoff = step.pos;
+                loia::usize cutoff = step.pos;
                 loia::String degree_string;
                 for (const auto digit_step : loia::utf8::codepoints(s.view())) {
                     if (muse::text_ops::is_unicode_digit(digit_step.cp)) {
@@ -530,12 +531,12 @@ RealizedHarmony::PitchMap RealizedHarmony::get_intervals(int root_tpc, bool lite
 ///
 ///   enforceMaxEquals - enforce the max as a goal so that the max is how many notes is inserted
 //---------------------------------------------------
-RealizedHarmony::PitchMap RealizedHarmony::normalize_note_map(const PitchMap &intervals, int root_tpc, int root_pitch, size_t max,
+RealizedHarmony::PitchMap RealizedHarmony::normalize_note_map(const PitchMap &intervals, int root_tpc, int root_pitch, loia::usize max,
                                                               bool enforce_max_as_goal) const {
     PitchMap ret;
     auto it = intervals.begin();
 
-    for (size_t i = 0; i < max; ++i) {
+    for (loia::usize i = 0; i < max; ++i) {
         if (it == intervals.end()) {
             break;
         }
@@ -548,9 +549,9 @@ RealizedHarmony::PitchMap RealizedHarmony::normalize_note_map(const PitchMap &in
         while (ret.size() < max) {
             ret.insert({root_pitch, root_tpc}); //duplicate root
 
-            size_t size = max - ret.size();
+            loia::usize size = max - ret.size();
             it = intervals.begin(); //reset iterator
-            for (size_t i = 0; i < size; ++i) {
+            for (loia::usize i = 0; i < size; ++i) {
                 if (it == intervals.end()) {
                     break;
                 }

@@ -25,6 +25,7 @@
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "engraving/dom/line.h"
@@ -68,7 +69,7 @@ struct ContiniousElementsBuilder {
         VIBRATO_W_TREM_BAR_WIDE
     };
 
-    using sub_type_t = uint8_t;
+    using sub_type_t = loia::u8;
 
     enum VibratoSubType : sub_type_t {
         LEFT_HAND_SLIGHT = 0,

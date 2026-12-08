@@ -23,6 +23,7 @@
 
 #include <loia/algo.h>
 #include <loia/math.h>
+#include <loia/types.h>
 
 #include "dom/chordrest.h"
 #include "dom/factory.h"
@@ -69,8 +70,8 @@ void LyricsLayout::layout(Lyrics *item, LayoutContext &ctx) {
     loia::String trailing;
 
     if (ctx.conf().style_b(Sid::LYRICS_ALIGN_VERSE_NUMBER)) {
-        size_t leading_idx = 0;
-        for (size_t pos = 0; pos < text.size();) {
+        loia::usize leading_idx = 0;
+        for (loia::usize pos = 0; pos < text.size();) {
             const auto step = muse::text_ops::decode_at(text, pos);
             if (muse::text_ops::is_unicode_letter(step.cp)) {
                 leading_idx = step.pos;
@@ -83,8 +84,8 @@ void LyricsLayout::layout(Lyrics *item, LayoutContext &ctx) {
             leading = muse::text_ops::mid(text, 0, leading_idx);
         }
 
-        size_t trailing_end = text.size();
-        for (size_t end = text.size(); end > 0;) {
+        loia::usize trailing_end = text.size();
+        for (loia::usize end = text.size(); end > 0;) {
             const auto step = muse::text_ops::decode_before(text, end);
             if (muse::text_ops::is_unicode_letter(step.cp)) {
                 trailing_end = step.pos + step.len;
@@ -145,7 +146,7 @@ void LyricsLayout::layout(Lyrics *item, LayoutContext &ctx) {
             const TextBlock &tb = ldata->blocks[0];
 
             const double leading_width = tb.xpos(muse::text_ops::codepoint_count(leading), item) - tb.bounding_rect().x();
-            const size_t trailing_pos = muse::text_ops::codepoint_count(text) - muse::text_ops::codepoint_count(trailing);
+            const loia::usize trailing_pos = muse::text_ops::codepoint_count(text) - muse::text_ops::codepoint_count(trailing);
             const double trailing_width = tb.bounding_rect().right() - tb.xpos(trailing_pos, item);
 
             left_adjust = leading_width;

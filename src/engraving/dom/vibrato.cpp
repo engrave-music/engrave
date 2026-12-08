@@ -21,6 +21,8 @@
  */
 #include "vibrato.h"
 
+#include <loia/types.h>
+
 #include "engraving/internal/engravingfont.h"
 #include "engraving/style/styletypes.h"
 #include "log.h"
@@ -51,13 +53,13 @@ const loia::Vec<SymbolLineSegmentData> &Vibrato::vibrato_segments() const {
     return is_layout_data_current() ? ldata()->segments : empty;
 }
 
-SymbolLineSegmentData *Vibrato::vibrato_segment_at(size_t idx) {
+SymbolLineSegmentData *Vibrato::vibrato_segment_at(loia::usize idx) {
     if (!is_layout_data_current()) return nullptr;
     auto &segs = mutldata()->segments;
     return idx < segs.size() ? &segs[idx] : nullptr;
 }
 
-const SymbolLineSegmentData *Vibrato::vibrato_segment_at(size_t idx) const {
+const SymbolLineSegmentData *Vibrato::vibrato_segment_at(loia::usize idx) const {
     const auto &segs = vibrato_segments();
     return idx < segs.size() ? &segs[idx] : nullptr;
 }

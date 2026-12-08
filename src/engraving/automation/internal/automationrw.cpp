@@ -22,8 +22,6 @@
 
 #include "automationrw.h"
 
-#include <stdint.h>
-
 #include <loia/charconv.h>
 #include <loia/json.h>
 #include <loia/math.h>
@@ -32,6 +30,7 @@
 #include <loia/string.h>
 #include <loia/traits.h>
 #include <loia/try.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/variant.h>
 
@@ -83,13 +82,13 @@ AutomationCurveKey read_key(loia::JsonRef curve) {
         return AutomationCurveKey::instrument(type, {read_id(part), muse::text_ops::from_utf8(inst)});
     }
     if (const loia::JsonRef staff = curve["staffId"]) {
-        loia::Optional<size_t> voice_idx;
+        loia::Optional<loia::usize> voice_idx;
         if (const loia::JsonRef voice_field = curve["voiceId"]) {
             const auto voice = voice_field.try_f64();
             if (!voice || *voice < 0 || *voice >= ::mu::engraving::voices || loia::trunc(*voice) != *voice) {
                 return {};
             }
-            voice_idx = static_cast<size_t>(*voice);
+            voice_idx = static_cast<loia::usize>(*voice);
         }
         return AutomationCurveKey::staff(type, read_id(staff), voice_idx);
     }
@@ -240,8 +239,8 @@ loia::Expected<loia::Vec<loia::u8>, loia::String> AutomationRW::write(const Auto
     };
     // Each point can materialize four fixed decimals of up to 320 bytes,
     // plus the formatted JSON representation.
-    constexpr uint64_t curve_workspace = 512;
-    constexpr uint64_t point_workspace = 8 * 320 + 256;
+    constexpr loia::u64 curve_workspace = 512;
+    constexpr loia::u64 point_workspace = 8 * 320 + 256;
 
     loia::JsonWriter writer(muse::json::k_pretty_archive_opts);
     writer.begin_array();

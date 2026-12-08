@@ -21,13 +21,12 @@
  */
 #include "importmidi_chord.h"
 
-#include <stddef.h>
-
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/flat_set.h>
 #include <loia/math.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -176,14 +175,14 @@ ReducedFraction max_note_len(const ReducedFraction &on_time, const MidiChord &ch
 }
 
 void remove_overlapping_notes(loia::Vec<MidiNote> &notes) {
-    for (size_t i = 0; i < notes.size(); ++i) {
-        for (size_t j = i + 1; j < notes.size();) {
+    for (loia::usize i = 0; i < notes.size(); ++i) {
+        for (loia::usize j = i + 1; j < notes.size();) {
             if (notes[j].pitch == notes[i].pitch) {
                 // overlapping notes found
                 if (notes[j].off_time > notes[i].off_time) { // set max len before erase
                     notes[i].off_time = notes[j].off_time;
                 }
-                notes.erase(notes.begin() + static_cast<ptrdiff_t>(j));
+                notes.erase(notes.begin() + static_cast<loia::isize>(j));
                 LOGD() << "MIDI import: removeOverlappingNotes: note was removed";
                 continue;
             }

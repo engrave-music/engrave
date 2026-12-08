@@ -26,6 +26,7 @@
 #include <loia/atomic.h>
 #include <loia/io.h>
 #include <loia/limits.h>
+#include <loia/types.h>
 
 #include "dom/engravingitem.h"
 #include "dom/excerpt.h"
@@ -39,14 +40,14 @@
 using namespace mu::engraving;
 
 namespace {
-loia::Atomic<uint64_t> next_document{1};
+loia::Atomic<loia::u64> next_document{1};
 } // namespace
 
 EIDRegister::EIDRegister(const DomPoolStore *dom_pool) : dom_pool_(dom_pool) {
     // Exhaustion is permanent: never wrap an incarnation and revive an old handle.
     auto current = next_document.load(loia::MemoryOrder::Relaxed);
     do {
-        if (current == loia::max_value<uint64_t>()) loia::panic("document handle space exhausted");
+        if (current == loia::max_value<loia::u64>()) loia::panic("document handle space exhausted");
     } while (!next_document.compare_exchange_weak(current, current + 1, loia::MemoryOrder::Relaxed));
     document_ = current;
     side_slots_.emplace_back(); // slot zero is invalid
@@ -65,7 +66,7 @@ const EIDRegister::PoolSlotMeta *EIDRegister::find_pool_meta(DomId id) const noe
     const auto type_idx = static_cast<unsigned char>(id.type());
     if (type_idx >= tot_element_types) return nullptr;
     const auto &vec = pool_slots_[type_idx];
-    const uint32_t idx = id.index();
+    const loia::u32 idx = id.index();
     if (idx >= vec.size()) return nullptr;
     const PoolSlotMeta &meta = vec[idx];
     return meta.generation == id.generation() ? &meta : nullptr;
@@ -84,12 +85,12 @@ const EIDRegister::SideSlot *EIDRegister::find_side_slot(DomId id) const noexcep
 EIDRegister::SideSlot *EIDRegister::find_side_slot_mut(DomId id) noexcept { return const_cast<SideSlot *>(find_side_slot(id)); }
 
 DomId EIDRegister::allocate_side_slot(EngravingObject *item) {
-    uint32_t slot1 = free_side_slot_;
+    loia::u32 slot1 = free_side_slot_;
     if (slot1) {
         free_side_slot_ = side_slots_[slot1].next_free;
     } else {
         if (side_slots_.size() >= DomId::slot_mask) loia::panic("source handle space exhausted");
-        slot1 = static_cast<uint32_t>(side_slots_.size());
+        slot1 = static_cast<loia::u32>(side_slots_.size());
         side_slots_.emplace_back();
     }
     SideSlot &slot = side_slots_[slot1];
@@ -208,12 +209,12 @@ void EIDRegister::remove_item(const EngravingObject *item) {
         SideSlot &slot = side_slots_[handle.id.slot];
         if (slot.eid.is_valid()) eid_to_id_.erase(slot.eid);
         slot.eid = EID::invalid();
-        slot.flags &= static_cast<uint8_t>(~flag_published);
+        slot.flags &= static_cast<loia::u8>(~flag_published);
     } else {
         PoolSlotMeta &meta = pool_slots_[static_cast<unsigned char>(handle.id.type())][handle.id.index()];
         if (meta.eid.is_valid()) eid_to_id_.erase(meta.eid);
         meta.eid = EID::invalid();
-        meta.flags &= static_cast<uint8_t>(~flag_published);
+        meta.flags &= static_cast<loia::u8>(~flag_published);
     }
 }
 
@@ -243,7 +244,7 @@ SourceHandle EIDRegister::enroll(EngravingObject &item) {
         const DomId id = item.dom_id();
         assert(!id.is_layout_pool());
         auto &vec = pool_slots_[static_cast<unsigned char>(id.type())];
-        const uint32_t idx = id.index();
+        const loia::u32 idx = id.index();
         if (idx >= vec.size()) vec.resize(idx + 1u, PoolSlotMeta{});
         PoolSlotMeta &meta = vec[idx];
         if (meta.eid.is_valid()) {
@@ -264,7 +265,7 @@ TouchedSlot EIDRegister::id_state_with_object(DomId id, const EngravingObject *o
     if (id.is_null()) return TouchedSlot{id, EID::invalid(), {}, false};
 
     EID eid = EID::invalid();
-    uint8_t flags = 0;
+    loia::u8 flags = 0;
     const EngravingObject *obj = obj_override;
     if (is_side_id(id)) {
         const SideSlot *slot = find_side_slot(id);
@@ -349,15 +350,15 @@ void EIDRegister::touch_destroying(const EngravingItem &item) {
 void EIDRegister::set_live(EngravingObject &item, bool live) {
     const auto handle = enroll(item);
     if (!handle.is_valid()) return;
-    uint8_t &flags = is_side_id(handle.id) ? side_slots_[handle.id.slot].flags :
-                                             pool_slots_[static_cast<unsigned char>(handle.id.type())][handle.id.index()].flags;
+    loia::u8 &flags = is_side_id(handle.id) ? side_slots_[handle.id.slot].flags :
+                                              pool_slots_[static_cast<unsigned char>(handle.id.type())][handle.id.index()].flags;
     const bool was_live = (flags & flag_live) != 0;
     if (was_live == live) return;
     touch(handle.id, &item);
     if (live)
         flags |= flag_live;
     else
-        flags &= static_cast<uint8_t>(~flag_live);
+        flags &= static_cast<loia::u8>(~flag_live);
 }
 
 EngravingObject *EIDRegister::live_item(SourceHandle handle) const {
@@ -384,15 +385,15 @@ bool EIDRegister::published(SourceHandle handle) const {
 void EIDRegister::publish(EngravingObject &item, bool published) {
     const auto handle = handle_of(&item);
     if (!handle.is_valid()) return;
-    uint8_t &flags = is_side_id(handle.id) ? side_slots_[handle.id.slot].flags :
-                                             pool_slots_[static_cast<unsigned char>(handle.id.type())][handle.id.index()].flags;
+    loia::u8 &flags = is_side_id(handle.id) ? side_slots_[handle.id.slot].flags :
+                                              pool_slots_[static_cast<unsigned char>(handle.id.type())][handle.id.index()].flags;
     const bool was_published = (flags & flag_published) != 0;
     if (was_published == published) return;
     touch(handle.id, &item);
     if (published)
         flags |= flag_published;
     else
-        flags &= static_cast<uint8_t>(~flag_published);
+        flags &= static_cast<loia::u8>(~flag_published);
 }
 
 EngravingObject *EIDRegister::item_from_handle(SourceHandle handle) const {
@@ -427,4 +428,4 @@ loia::Vec<loia::Pair<EID, const EngravingObject *>> EIDRegister::entries() const
     return result;
 }
 
-size_t EIDRegister::size() const { return eid_to_id_.size(); }
+loia::usize EIDRegister::size() const { return eid_to_id_.size(); }

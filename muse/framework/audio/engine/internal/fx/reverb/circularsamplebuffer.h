@@ -26,6 +26,7 @@
 #include <stdlib.h>
 
 #include <loia/algo.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "vectorops.h"
@@ -51,8 +52,8 @@ struct CircularSampleBuffer {
         if (n > allocated_size_) {
             auto old_size = allocated_size_;
 
-            auto find_larger_power_of_two = [](int32_t number) {
-                int32_t power_of2 = 1;
+            auto find_larger_power_of_two = [](loia::i32 number) {
+                loia::i32 power_of2 = 1;
                 while (power_of2 < number) {
                     power_of2 *= 2;
                 }

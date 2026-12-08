@@ -25,6 +25,8 @@
 #include <assert.h>
 #include <new>
 
+#include <loia/types.h>
+
 #include "../infrastructure/dompoolstore_impl.h"
 #include "accidental.h"
 #include "ambitus.h"
@@ -366,7 +368,7 @@ CREATE_ITEM_IMPL(Bend, DummyParentOr<Note>, create_bend)
 
 BracketItem *Factory::create_bracket_item(DummyParentOr<EngravingItem> parent) { return alloc_for_parent<BracketItem>(parent); }
 
-BracketItem *Factory::create_bracket_item(DummyParentOr<EngravingItem> parent, BracketType bracket_type, size_t span) {
+BracketItem *Factory::create_bracket_item(DummyParentOr<EngravingItem> parent, BracketType bracket_type, loia::usize span) {
     return alloc_for_parent<BracketItem>(parent, bracket_type, span);
 }
 

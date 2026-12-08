@@ -1,11 +1,13 @@
-#include <stdint.h>
+
 
 #include <loia/expected.h>
 #include <loia/fmt.h>
+#include <loia/limits.h>
 #include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/traits.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "engrave/src/api/batch.h"
@@ -194,7 +196,8 @@ Result<Step> prepare(EditContext &context, const SetTimeSig &op) {
     if (!measure) return loia::Unexpected(measure.error());
     if (measure->object && !measure->object->is_measure()) return invalid("measure: a time signature belongs to a measure");
     if (op.sig.num <= 0 || op.sig.den <= 0) return invalid("a time signature is a positive fraction");
-    if (op.sig.num > INT32_MAX || op.sig.den > INT32_MAX) return invalid("the time signature does not fit in an int");
+    if (op.sig.num > loia::max_value<loia::i32>() || op.sig.den > loia::max_value<loia::i32>())
+        return invalid("the time signature does not fit in an int");
     const mu::engraving::Fraction sig(int(op.sig.num), int(op.sig.den));
     return [measure = *measure, sig](EditContext &context) -> Result<void> {
         auto target = measure_of(context, measure);

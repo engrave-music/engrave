@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
-#include <stddef.h>
-#include <stdint.h>
 
 #include <loia/atomic.h>
 #include <loia/expected.h>
@@ -36,12 +34,12 @@ struct WorkerPoolResult {
 namespace detail {
 struct WorkerPoolState {
     loia::Vec<loia::Thread> threads;
-    loia::Optional<loia::FnRef<loia::Expected<void, loia::String>(size_t) const>> task;
-    uint64_t generation = 0;
-    size_t participants = 0;
-    size_t count = 0;
-    size_t next = 0;
-    size_t running = 0;
+    loia::Optional<loia::FnRef<loia::Expected<void, loia::String>(loia::usize) const>> task;
+    loia::u64 generation = 0;
+    loia::usize participants = 0;
+    loia::usize count = 0;
+    loia::usize next = 0;
+    loia::usize running = 0;
     loia::Optional<loia::String> error;
     bool shutdown = false;
 };
@@ -53,8 +51,8 @@ struct WorkerPoolState {
 // finish()ed or abandon()ed by the same coordinator; at most one block is in
 // flight.
 struct WorkerPool {
-    static constexpr size_t k_max_workers = 64;
-    using TaskFn = loia::FnRef<loia::Expected<void, loia::String>(size_t) const>;
+    static constexpr loia::usize k_max_workers = 64;
+    using TaskFn = loia::FnRef<loia::Expected<void, loia::String>(loia::usize) const>;
 
     WorkerPool();
     ~WorkerPool();
@@ -67,12 +65,12 @@ struct WorkerPool {
     // that the block outlasts. Once poll() returns true or a task returns an
     // error, stopping() turns true and unstarted tasks are skipped. Cancellation
     // takes precedence over concurrent worker errors.
-    WorkerPoolResult run(size_t workers, size_t count, TaskFn task, loia::FnRef<bool() const> poll);
+    WorkerPoolResult run(loia::usize workers, loia::usize count, TaskFn task, loia::FnRef<bool() const> poll);
 
     // Starts the same block without waiting and returns true, or returns false
     // with nothing started when no pool thread is available. Panics if a block
     // is already in flight. The target of `task` must outlive the block.
-    bool start(size_t workers, size_t count, TaskFn task);
+    bool start(loia::usize workers, loia::usize count, TaskFn task);
     // Completes a started block exactly as run() does.
     WorkerPoolResult finish(loia::FnRef<bool() const> poll);
     // Stops a started block, waits for its running tasks and drops any error.
@@ -82,17 +80,17 @@ struct WorkerPool {
 
     // Starts up to `requested` workers (clamped to k_max_workers) and returns
     // the total started count (0 if thread creation failed).
-    size_t ensure_workers(size_t requested);
+    loia::usize ensure_workers(loia::usize requested);
 
     // Readable from tasks: the only cross-thread cancellation signal.
     bool stopping() const noexcept { return stop_.load(loia::MemoryOrder::Relaxed); }
 
-    size_t started_threads() const;
+    loia::usize started_threads() const;
 private:
     using State = detail::WorkerPoolState;
 
-    void grow_locked(State &state, size_t target);
-    void loop(size_t index);
+    void grow_locked(State &state, loia::usize target);
+    void loop(loia::usize index);
     loia::Optional<loia::String> end_block_locked(State &state);
 
     mutable loia::Mutex<State> state_;

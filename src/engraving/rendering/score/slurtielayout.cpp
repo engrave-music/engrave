@@ -27,6 +27,7 @@
 #include <loia/limits.h>
 #include <loia/math.h>
 #include <loia/small_vec.h>
+#include <loia/types.h>
 
 #include "chordlayout.h"
 #include "dom/chord.h"
@@ -60,7 +61,7 @@ using namespace muse::draw;
 using namespace mu::engraving;
 using namespace mu::engraving::rendering::score;
 
-uint32_t SlurTieLayout::layout_system(Slur *item, System *system, LayoutContext &ctx) {
+loia::u32 SlurTieLayout::layout_system(Slur *item, System *system, LayoutContext &ctx) {
     const double horizontal_tie_clearance = 0.35 * item->spatium();
     const double tie_clearance = 0.65 * item->spatium();
     const double continued_slur_offset_y = item->spatium() * .4;
@@ -68,7 +69,7 @@ uint32_t SlurTieLayout::layout_system(Slur *item, System *system, LayoutContext 
     Fraction stick = system->first_measure()->tick();
     Fraction etick = system->last_measure()->end_tick();
 
-    const uint32_t seg_idx = item->get_next_layout_system_segment(system);
+    const loia::u32 seg_idx = item->get_next_layout_system_segment(system);
     SlurTieSegmentData &slur_segment = *item->slur_segment_at(seg_idx);
 
     SpannerSegmentType sst;
@@ -1347,7 +1348,7 @@ bool SlurTieLayout::is_over_beams(const ChordRest *start_cr, const ChordRest *en
     if (start_cr->track() != end_cr->track() || start_cr->tick() >= end_cr->tick()) {
         return false;
     }
-    size_t track = start_cr->track();
+    loia::usize track = start_cr->track();
     Segment *seg = start_cr->segment();
     while (seg && seg->tick() <= end_cr->tick()) {
         EngravingItem *el = seg->is_chord_rest_type() ? seg->effective_element(track) : nullptr;
@@ -1694,7 +1695,7 @@ void SlurTieLayout::create_slur_segments(Slur *item, LayoutContext &ctx) {
         item->fixup_segments(segments_needed);
     }
 
-    uint32_t seg_idx = 0;
+    loia::u32 seg_idx = 0;
     for (system_idx_t i = start_sys_idx; i <= end_sys_idx; ++i) {
         System *system = systems[i];
         if (system->vbox()) {
@@ -2452,14 +2453,14 @@ void SlurTieLayout::resolve_vertical_tie_collisions(const loia::Vec<TieSegRef> &
     };
 
     if (upward_ties.size() >= 2) {
-        for (size_t i = 0; i + 1 < upward_ties.size(); ++i) {
+        for (loia::usize i = 0; i + 1 < upward_ties.size(); ++i) {
             fix_tie_collision(upward_ties[i], upward_ties[i + 1]);
         }
     }
 
     if (downward_ties.size() >= 2) {
         // Walk from bottom to top, reversing stacked_ties order for downward ties.
-        for (size_t i = downward_ties.size() - 1; i > 0; --i) {
+        for (loia::usize i = downward_ties.size() - 1; i > 0; --i) {
             fix_tie_collision(downward_ties[i], downward_ties[i - 1]);
         }
     }
@@ -2982,7 +2983,7 @@ void SlurTieLayout::calculate_direction(Tie *item) {
 
     if (item->slur_direction() == DirectionV::AUTO) {
         loia::Vec<Note *> notes = primary_chord->notes().to_vec();
-        size_t n = notes.size();
+        loia::usize n = notes.size();
         StaffType *st = item->staff()->staff_type(primary_note ? primary_note->tick() : Fraction(0, 1));
         bool simple_exception = st && st->is_simple_tab_staff();
         // if there are multiple voices, the tie direction goes on stem side
@@ -3002,11 +3003,11 @@ void SlurTieLayout::calculate_direction(Tie *item) {
         } else {
             Note *pivot_point = nullptr;
             bool multiple_pivots = false;
-            for (size_t i = 0; i < n - 1; ++i) {
+            for (loia::usize i = 0; i < n - 1; ++i) {
                 if (!notes[i]->tie_for()) {
                     continue;
                 }
-                for (size_t j = i + 1; j < n; ++j) {
+                for (loia::usize j = i + 1; j < n; ++j) {
                     if (!notes[j]->tie_for()) {
                         continue;
                     }
@@ -3025,7 +3026,7 @@ void SlurTieLayout::calculate_direction(Tie *item) {
                 int notes_above = 0, ties_above = 0;
                 int notes_below = 0, ties_below = 0;
                 int unison_ties = 0;
-                for (size_t i = 0; i < n; ++i) {
+                for (loia::usize i = 0; i < n; ++i) {
                     if (notes[i] == primary_note) {
                         continue;
                     }

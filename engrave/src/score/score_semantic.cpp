@@ -6,6 +6,7 @@
 #include <loia/fmt.h>
 #include <loia/math.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/utf8.h>
 #include <loia/vec.h>
 
@@ -494,7 +495,7 @@ loia::JsonObject score_body(Score *score) {
     loia::JsonArray signatures; // clefs, key and time signatures per staff
     loia::JsonArray annotations;
     loia::JsonArray segment_elements;
-    const size_t nstaves = score->nstaves();
+    const loia::usize nstaves = score->nstaves();
     loia::Vec<loia::Array<loia::JsonArray, ::mu::engraving::voices>> staff_events;
     staff_events.resize(nstaves);
 
@@ -527,12 +528,12 @@ loia::JsonObject score_body(Score *score) {
                     annotations.push_back(text_item(a));
                 }
             }
-            for (size_t track = 0; track < nstaves * ::mu::engraving::voices; ++track) {
+            for (loia::usize track = 0; track < nstaves * ::mu::engraving::voices; ++track) {
                 const EngravingItem *e = seg->element(static_cast<track_idx_t>(track));
                 if (!e || e->generated()) {
                     continue;
                 }
-                const size_t staff = track / ::mu::engraving::voices;
+                const loia::usize staff = track / ::mu::engraving::voices;
                 if (e->is_chord_rest()) {
                     const ChordRest *cr = to_chord_rest(e);
                     loia::JsonArray &voice = staff_events[staff][track % ::mu::engraving::voices];
@@ -573,10 +574,10 @@ loia::JsonObject score_body(Score *score) {
     }
     loia::JsonArray events; // [staff][voice] -> chord/rest list
     events.reserve(nstaves);
-    for (size_t s = 0; s < nstaves; ++s) {
+    for (loia::usize s = 0; s < nstaves; ++s) {
         loia::JsonArray staff_arr;
         staff_arr.reserve(::mu::engraving::voices);
-        for (size_t v = 0; v < ::mu::engraving::voices; ++v) {
+        for (loia::usize v = 0; v < ::mu::engraving::voices; ++v) {
             staff_arr.push_back(loia::move(staff_events[s][v]));
         }
         events.push_back(loia::move(staff_arr));

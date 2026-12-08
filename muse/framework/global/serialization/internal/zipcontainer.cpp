@@ -21,14 +21,13 @@
  */
 #include "zipcontainer.h"
 
-#include <stddef.h>
-#include <stdint.h>
 #include <time.h>
 
 #include <loia/algo.h>
 #include <loia/path.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <zlib.h>
 
@@ -58,48 +57,48 @@ static loia::String from_native_separators(loia::StrView path) {
     return loia::path::to_generic(path);
 }
 
-static inline uint32_t read_u_int(const uint8_t *data) {
-    return uint32_t(data[0]) | (uint32_t(data[1]) << 8) | (uint32_t(data[2]) << 16) | (uint32_t(data[3]) << 24);
+static inline loia::u32 read_u_int(const loia::u8 *data) {
+    return loia::u32(data[0]) | (loia::u32(data[1]) << 8) | (loia::u32(data[2]) << 16) | (loia::u32(data[3]) << 24);
 }
 
-static inline ushort read_u_short(const uint8_t *data) { return ushort(data[0]) | ushort(ushort(data[1]) << 8); }
+static inline ushort read_u_short(const loia::u8 *data) { return ushort(data[0]) | ushort(ushort(data[1]) << 8); }
 
-static inline void write_u_int(uint8_t *data, uint i) {
+static inline void write_u_int(loia::u8 *data, uint i) {
     data[0] = i & 0xff;
     data[1] = (i >> 8) & 0xff;
     data[2] = (i >> 16) & 0xff;
     data[3] = (i >> 24) & 0xff;
 }
 
-static inline void write_u_short(uint8_t *data, ushort i) {
+static inline void write_u_short(loia::u8 *data, ushort i) {
     data[0] = i & 0xff;
     data[1] = (i >> 8) & 0xff;
 }
 
-static inline void copy_u_int(uint8_t *dest, const uint8_t *src) {
+static inline void copy_u_int(loia::u8 *dest, const loia::u8 *src) {
     dest[0] = src[0];
     dest[1] = src[1];
     dest[2] = src[2];
     dest[3] = src[3];
 }
 
-static inline void copy_u_short(uint8_t *dest, const uint8_t *src) {
+static inline void copy_u_short(loia::u8 *dest, const loia::u8 *src) {
     dest[0] = src[0];
     dest[1] = src[1];
 }
 
-static void write_ms_dos_date(uint8_t *dest, const tm &dt) {
+static void write_ms_dos_date(loia::u8 *dest, const tm &dt) {
     if (dt.tm_year > 0) {
-        uint16_t time = (dt.tm_hour << 11)  // 5 bit hour
-                        | (dt.tm_min << 5)  // 6 bit minute
-                        | (dt.tm_sec >> 1); // 5 bit double seconds
+        loia::u16 time = (dt.tm_hour << 11)  // 5 bit hour
+                         | (dt.tm_min << 5)  // 6 bit minute
+                         | (dt.tm_sec >> 1); // 5 bit double seconds
 
         dest[0] = time & 0xff;
         dest[1] = time >> 8;
 
-        uint16_t date = ((dt.tm_year + 1900 - 1980) << 9) // 7 bit year 1980-based
-                        | ((dt.tm_mon + 1) << 5)          // 4 bit month
-                        | (dt.tm_mday);                   // 5 bit day
+        loia::u16 date = ((dt.tm_year + 1900 - 1980) << 9) // 7 bit year 1980-based
+                         | ((dt.tm_mon + 1) << 5)          // 4 bit month
+                         | (dt.tm_mday);                   // 5 bit day
 
         dest[2] = char(date);
         dest[3] = char(date >> 8);
@@ -219,11 +218,11 @@ enum {
 };
 } // namespace UnixFileAttributes
 
-static tm read_ms_dos_date(const uint8_t *src) {
+static tm read_ms_dos_date(const loia::u8 *src) {
     tm tm;
     uint dos_date = read_u_int(src);
-    uint64_t u_date;
-    u_date = (uint64_t) (dos_date >> 16);
+    loia::u64 u_date;
+    u_date = (loia::u64) (dos_date >> 16);
     tm.tm_mday = (u_date & 0x1f);
     tm.tm_mon = ((u_date & 0x1E0) >> 5) - 1;
     tm.tm_year = (((u_date & 0x0FE00) >> 9) + 1980 - 1900);
@@ -299,72 +298,72 @@ enum CompressionMethod {
 // Hard limits for reading a single entry. The central directory is authoritative.
 // 64 MiB for the uncompressed data; the compressed data gets the same baseline plus
 // the bounded worst-case raw-deflate overhead (the same bound used by addEntry).
-static constexpr uint32_t max_entry_uncompressed_size = 64u * 1024u * 1024u;
-static constexpr uint32_t max_entry_compressed_size =
+static constexpr loia::u32 max_entry_uncompressed_size = 64u * 1024u * 1024u;
+static constexpr loia::u32 max_entry_compressed_size =
     ::muse::max_entry_uncompressed_size + (::muse::max_entry_uncompressed_size >> 12) + (::muse::max_entry_uncompressed_size >> 14) + 11u;
 
-static constexpr uint32_t encryption_flags = uint32_t(ENCRYPTED) | uint32_t(STRONG_ENCRYPTED) | uint32_t(CENTRAL_DIRECTORY_ENCRYPTED);
+static constexpr loia::u32 encryption_flags = loia::u32(ENCRYPTED) | loia::u32(STRONG_ENCRYPTED) | loia::u32(CENTRAL_DIRECTORY_ENCRYPTED);
 
-static constexpr uint64_t max_total_uncompressed_size = 256ULL * 1024ULL * 1024ULL;
+static constexpr loia::u64 max_total_uncompressed_size = 256ULL * 1024ULL * 1024ULL;
 
 struct LocalFileHeader {
-    uint8_t signature[4]; //  0x04034b50
-    uint8_t version_needed[2];
-    uint8_t general_purpose_bits[2];
-    uint8_t compression_method[2];
-    uint8_t last_mod_file[4];
-    uint8_t crc_32[4];
-    uint8_t compressed_size[4];
-    uint8_t uncompressed_size[4];
-    uint8_t file_name_length[2];
-    uint8_t extra_field_length[2];
+    loia::u8 signature[4]; //  0x04034b50
+    loia::u8 version_needed[2];
+    loia::u8 general_purpose_bits[2];
+    loia::u8 compression_method[2];
+    loia::u8 last_mod_file[4];
+    loia::u8 crc_32[4];
+    loia::u8 compressed_size[4];
+    loia::u8 uncompressed_size[4];
+    loia::u8 file_name_length[2];
+    loia::u8 extra_field_length[2];
 };
 
-bool ZipContainer::starts_with_entry(const loia::u8 *data, size_t size, loia::Span<const loia::u8> name) {
+bool ZipContainer::starts_with_entry(const loia::u8 *data, loia::usize size, loia::Span<const loia::u8> name) {
     if (size < sizeof(LocalFileHeader) + name.size()) {
         return false;
     }
 
-    return read_u_int(data + offsetof(LocalFileHeader, signature)) == 0x04034b50 &&
-           read_u_short(data + offsetof(LocalFileHeader, file_name_length)) == name.size() &&
+    return read_u_int(data + __builtin_offsetof(LocalFileHeader, signature)) == 0x04034b50 &&
+           read_u_short(data + __builtin_offsetof(LocalFileHeader, file_name_length)) == name.size() &&
            loia::equal(name, loia::Span<const loia::u8>(data + sizeof(LocalFileHeader), name.size()));
 }
 
 struct DataDescriptor {
-    uint8_t crc_32[4];
-    uint8_t compressed_size[4];
-    uint8_t uncompressed_size[4];
+    loia::u8 crc_32[4];
+    loia::u8 compressed_size[4];
+    loia::u8 uncompressed_size[4];
 };
 
 struct CentralFileHeader {
-    uint8_t signature[4]; // 0x02014b50
-    uint8_t version_made[2];
-    uint8_t version_needed[2];
-    uint8_t general_purpose_bits[2];
-    uint8_t compression_method[2];
-    uint8_t last_mod_file[4];
-    uint8_t crc_32[4];
-    uint8_t compressed_size[4];
-    uint8_t uncompressed_size[4];
-    uint8_t file_name_length[2];
-    uint8_t extra_field_length[2];
-    uint8_t file_comment_length[2];
-    uint8_t disk_start[2];
-    uint8_t internal_file_attributes[2];
-    uint8_t external_file_attributes[4];
-    uint8_t offset_local_header[4];
+    loia::u8 signature[4]; // 0x02014b50
+    loia::u8 version_made[2];
+    loia::u8 version_needed[2];
+    loia::u8 general_purpose_bits[2];
+    loia::u8 compression_method[2];
+    loia::u8 last_mod_file[4];
+    loia::u8 crc_32[4];
+    loia::u8 compressed_size[4];
+    loia::u8 uncompressed_size[4];
+    loia::u8 file_name_length[2];
+    loia::u8 extra_field_length[2];
+    loia::u8 file_comment_length[2];
+    loia::u8 disk_start[2];
+    loia::u8 internal_file_attributes[2];
+    loia::u8 external_file_attributes[4];
+    loia::u8 offset_local_header[4];
     LocalFileHeader to_local_header() const;
 };
 
 struct EndOfDirectory {
-    uint8_t signature[4]; // 0x06054b50
-    uint8_t this_disk[2];
-    uint8_t start_of_directory_disk[2];
-    uint8_t num_dir_entries_this_disk[2];
-    uint8_t num_dir_entries[2];
-    uint8_t directory_size[4];
-    uint8_t dir_start_offset[4];
-    uint8_t comment_length[2];
+    loia::u8 signature[4]; // 0x06054b50
+    loia::u8 this_disk[2];
+    loia::u8 start_of_directory_disk[2];
+    loia::u8 num_dir_entries_this_disk[2];
+    loia::u8 num_dir_entries[2];
+    loia::u8 directory_size[4];
+    loia::u8 dir_start_offset[4];
+    loia::u8 comment_length[2];
 };
 
 struct FileHeader {
@@ -397,20 +396,20 @@ struct ZipContainer::Impl {
     mutable loia::Vec<loia::u8> comment;
     mutable uint start_of_directory = 0;
     mutable ZipContainer::Status status = ZipContainer::NO_ERROR;
-    mutable uint64_t total_decompressed_bytes = 0;
+    mutable loia::u64 total_decompressed_bytes = 0;
 
     ZipContainer::CompressionPolicy compression_policy = ZipContainer::ALWAYS_COMPRESS;
 
     enum EntryType { DIRECTORY, FILE, SYMLINK };
 
     void add_entry(EntryType type, loia::StrView input_file_name, loia::Span<const loia::u8> contents);
-    bool write_to_device(const uint8_t *data, size_t len);
+    bool write_to_device(const loia::u8 *data, loia::usize len);
     bool write_to_device(loia::Span<const loia::u8> data);
 
     Impl(IODevice *d) : device(d) {}
 
     void scan_files() const;
-    ZipContainer::FileInfo fill_file_info(size_t index) const;
+    ZipContainer::FileInfo fill_file_info(loia::usize index) const;
 
     loia::String fix_file_path(loia::Span<const loia::u8> path) const;
 };
@@ -445,7 +444,7 @@ void ZipContainer::Impl::scan_files() const {
         status = ZipContainer::FILE_READ_ERROR;
     };
 
-    const uint64_t file_size_value = device->size();
+    const loia::u64 file_size_value = device->size();
     if (file_size_value < sizeof(EndOfDirectory)) {
         fail("File is smaller than minimum ZIP size.");
         return;
@@ -456,13 +455,13 @@ void ZipContainer::Impl::scan_files() const {
         return;
     }
 
-    uint8_t tmp[4];
+    loia::u8 tmp[4];
     if (device->read(tmp, sizeof(tmp)) != sizeof(tmp)) {
         fail("Failed to read ZIP signature.");
         return;
     }
 
-    const uint32_t first_sig = read_u_int(tmp);
+    const loia::u32 first_sig = read_u_int(tmp);
     if (first_sig != 0x04034b50 && first_sig != 0x06054b50) {
         fail("Invalid ZIP signature.");
         return;
@@ -471,15 +470,15 @@ void ZipContainer::Impl::scan_files() const {
     EndOfDirectory eod;
     loia::mem_set(&eod, 0, sizeof(EndOfDirectory));
     bool found_eod = false;
-    uint64_t eod_offset = 0;
-    const uint64_t max_comment = loia::min<uint64_t>(65535, file_size_value - sizeof(EndOfDirectory));
-    for (uint64_t i = 0; i <= max_comment; ++i) {
-        const uint64_t candidate_pos = file_size_value - sizeof(EndOfDirectory) - i;
-        if (!device->seek(static_cast<size_t>(candidate_pos))) {
+    loia::u64 eod_offset = 0;
+    const loia::u64 max_comment = loia::min<loia::u64>(65535, file_size_value - sizeof(EndOfDirectory));
+    for (loia::u64 i = 0; i <= max_comment; ++i) {
+        const loia::u64 candidate_pos = file_size_value - sizeof(EndOfDirectory) - i;
+        if (!device->seek(static_cast<loia::usize>(candidate_pos))) {
             fail("Failed to seek while searching for EndOfDirectory.");
             return;
         }
-        if (device->read(reinterpret_cast<uint8_t *>(&eod), sizeof(EndOfDirectory)) != sizeof(EndOfDirectory)) {
+        if (device->read(reinterpret_cast<loia::u8 *>(&eod), sizeof(EndOfDirectory)) != sizeof(EndOfDirectory)) {
             fail("Failed to read while searching for EndOfDirectory.");
             return;
         }
@@ -495,7 +494,7 @@ void ZipContainer::Impl::scan_files() const {
         found_eod = true;
         eod_offset = candidate_pos;
         if (i > 0) {
-            comment = device->read(static_cast<size_t>(i));
+            comment = device->read(static_cast<loia::usize>(i));
             if (comment.size() != i) {
                 fail("Failed to read archive comment.");
                 return;
@@ -509,30 +508,30 @@ void ZipContainer::Impl::scan_files() const {
         return;
     }
 
-    const uint16_t this_disk_value = read_u_short(eod.this_disk);
-    const uint16_t directory_disk = read_u_short(eod.start_of_directory_disk);
-    const uint16_t entries_this_disk = read_u_short(eod.num_dir_entries_this_disk);
-    const uint16_t num_dir_entries_value = read_u_short(eod.num_dir_entries);
+    const loia::u16 this_disk_value = read_u_short(eod.this_disk);
+    const loia::u16 directory_disk = read_u_short(eod.start_of_directory_disk);
+    const loia::u16 entries_this_disk = read_u_short(eod.num_dir_entries_this_disk);
+    const loia::u16 num_dir_entries_value = read_u_short(eod.num_dir_entries);
     if (this_disk_value != 0 || directory_disk != 0 || entries_this_disk != num_dir_entries_value) {
         fail("Multi-disk ZIP archives are unsupported.");
         return;
     }
 
-    const uint64_t dir_start_offset_value = read_u_int(eod.dir_start_offset);
-    const uint64_t directory_size_value = read_u_int(eod.directory_size);
+    const loia::u64 dir_start_offset_value = read_u_int(eod.dir_start_offset);
+    const loia::u64 directory_size_value = read_u_int(eod.directory_size);
 
     if (dir_start_offset_value + directory_size_value > eod_offset) {
         fail("Central directory extends beyond EndOfDirectory offset.");
         return;
     }
 
-    if (directory_size_value < uint64_t(num_dir_entries_value) * sizeof(CentralFileHeader)) {
+    if (directory_size_value < loia::u64(num_dir_entries_value) * sizeof(CentralFileHeader)) {
         fail("Central directory size too small for declared number of entries.");
         return;
     }
 
     start_of_directory = static_cast<uint>(dir_start_offset_value);
-    if (!device->seek(static_cast<size_t>(dir_start_offset_value))) {
+    if (!device->seek(static_cast<loia::usize>(dir_start_offset_value))) {
         fail("Failed to seek to central directory.");
         return;
     }
@@ -542,11 +541,11 @@ void ZipContainer::Impl::scan_files() const {
         fail("Out of memory reserving ZIP central directory.");
         return;
     }
-    uint64_t total_uncompressed_size = 0;
+    loia::u64 total_uncompressed_size = 0;
 
-    for (uint16_t i = 0; i < num_dir_entries_value; ++i) {
+    for (loia::u16 i = 0; i < num_dir_entries_value; ++i) {
         FileHeader header;
-        if (device->read(reinterpret_cast<uint8_t *>(&header.h), sizeof(CentralFileHeader)) != sizeof(CentralFileHeader)) {
+        if (device->read(reinterpret_cast<loia::u8 *>(&header.h), sizeof(CentralFileHeader)) != sizeof(CentralFileHeader)) {
             fail("Failed to read complete central directory header.");
             return;
         }
@@ -561,21 +560,21 @@ void ZipContainer::Impl::scan_files() const {
             return;
         }
 
-        const size_t name_len = read_u_short(header.h.file_name_length);
+        const loia::usize name_len = read_u_short(header.h.file_name_length);
         header.file_name = device->read(name_len);
         if (header.file_name.size() != name_len) {
             fail("Failed to read filename from central directory.");
             return;
         }
 
-        const size_t extra_len = read_u_short(header.h.extra_field_length);
+        const loia::usize extra_len = read_u_short(header.h.extra_field_length);
         header.extra_field = device->read(extra_len);
         if (header.extra_field.size() != extra_len) {
             fail("Failed to read extra field from central directory.");
             return;
         }
 
-        const size_t comment_len = read_u_short(header.h.file_comment_length);
+        const loia::usize comment_len = read_u_short(header.h.file_comment_length);
         header.file_comment = device->read(comment_len);
         if (header.file_comment.size() != comment_len) {
             fail("Failed to read file comment from central directory.");
@@ -587,7 +586,7 @@ void ZipContainer::Impl::scan_files() const {
             return;
         }
 
-        const uint32_t entry_uncompressed_size = read_u_int(header.h.uncompressed_size);
+        const loia::u32 entry_uncompressed_size = read_u_int(header.h.uncompressed_size);
         if (entry_uncompressed_size > ::muse::max_entry_uncompressed_size) {
             fail("Central directory entry uncompressed size exceeds limit.");
             return;
@@ -603,10 +602,10 @@ void ZipContainer::Impl::scan_files() const {
     }
 }
 
-ZipContainer::FileInfo ZipContainer::Impl::fill_file_info(size_t index) const {
+ZipContainer::FileInfo ZipContainer::Impl::fill_file_info(loia::usize index) const {
     ZipContainer::FileInfo file_info;
     const FileHeader &header = file_headers[index];
-    uint32_t mode = read_u_int(header.h.external_file_attributes);
+    loia::u32 mode = read_u_int(header.h.external_file_attributes);
     const HostOS host_os = HostOS(read_u_short(header.h.version_made) >> 8);
     switch (host_os) {
         case HOST_UNIX:
@@ -699,7 +698,7 @@ void ZipContainer::Impl::add_entry(EntryType type, loia::StrView input_file_name
         int res;
         do {
             // Charge the compression workspace before allocating it.
-            if (io::active_write_budget && !io::active_write_budget->charge(static_cast<uint64_t>(contents.size()) + len)) {
+            if (io::active_write_budget && !io::active_write_budget->charge(static_cast<loia::u64>(contents.size()) + len)) {
                 status = ZipContainer::FILE_WRITE_ERROR;
                 return;
             }
@@ -728,8 +727,8 @@ void ZipContainer::Impl::add_entry(EntryType type, loia::StrView input_file_name
     uint crc_32 = ::crc32(0, 0, 0);
     if (!contents.empty()) {
         if (auto *budget = io::active_write_budget; budget && budget->archive_entry && budget->cancelled) {
-            for (size_t offset = 0; offset < contents.size();) {
-                const auto count = loia::min<size_t>(4096, contents.size() - offset);
+            for (loia::usize offset = 0; offset < contents.size();) {
+                const auto count = loia::min<loia::usize>(4096, contents.size() - offset);
                 if (!budget->poll()) {
                     status = ZipContainer::FILE_WRITE_ERROR;
                     return;
@@ -755,7 +754,7 @@ void ZipContainer::Impl::add_entry(EntryType type, loia::StrView input_file_name
     }
     if (header.file_comment.size() + header.file_name.size() > 0xffff) {
         LOGW("Zip: File comment is too long, chopping it to 65535 bytes");
-        const size_t max_comment_len = 0xffff - header.file_name.size();
+        const loia::usize max_comment_len = 0xffff - header.file_name.size();
         if (max_comment_len < header.file_comment.size()) {
             header.file_comment.resize(max_comment_len); // ### don't break the utf-8 sequence, if any
         }
@@ -766,8 +765,8 @@ void ZipContainer::Impl::add_entry(EntryType type, loia::StrView input_file_name
     write_u_short(header.h.version_made, HOST_UNIX << 8);
     //uint8_t internal_file_attributes[2];
     //uint8_t external_file_attributes[4];
-    uint32_t mode = UnixFileAttributes::READ_USER | UnixFileAttributes::WRITE_USER | UnixFileAttributes::EXE_USER |
-                    UnixFileAttributes::READ_GROUP | UnixFileAttributes::READ_OTHER;
+    loia::u32 mode = UnixFileAttributes::READ_USER | UnixFileAttributes::WRITE_USER | UnixFileAttributes::EXE_USER |
+                     UnixFileAttributes::READ_GROUP | UnixFileAttributes::READ_OTHER;
     switch (type) {
         case SYMLINK: mode |= UnixFileAttributes::SYM_LINK; break;
         case DIRECTORY: mode |= UnixFileAttributes::DIR; break;
@@ -782,7 +781,7 @@ void ZipContainer::Impl::add_entry(EntryType type, loia::StrView input_file_name
     bool ok = true;
 
     LocalFileHeader h = header.h.to_local_header();
-    ok &= write_to_device((const uint8_t *) &h, sizeof(LocalFileHeader));
+    ok &= write_to_device((const loia::u8 *) &h, sizeof(LocalFileHeader));
     ok &= write_to_device(header.file_name);
     ok &= write_to_device(payload);
 
@@ -795,7 +794,7 @@ void ZipContainer::Impl::add_entry(EntryType type, loia::StrView input_file_name
     }
 }
 
-bool ZipContainer::Impl::write_to_device(const uint8_t *data, size_t len) { return device->write(data, len) == len; }
+bool ZipContainer::Impl::write_to_device(const loia::u8 *data, loia::usize len) { return device->write(data, len) == len; }
 
 bool ZipContainer::Impl::write_to_device(loia::Span<const loia::u8> data) { return device->write(data) == data.size(); }
 
@@ -828,9 +827,9 @@ ZipContainer::~ZipContainer() { close(); }
 loia::Vec<ZipContainer::FileInfo> ZipContainer::file_info_list() const {
     p->scan_files();
     loia::Vec<FileInfo> files;
-    const size_t num_file_headers = p->file_headers.size();
+    const loia::usize num_file_headers = p->file_headers.size();
     files.reserve(num_file_headers);
-    for (size_t i = 0; i < num_file_headers; ++i) {
+    for (loia::usize i = 0; i < num_file_headers; ++i) {
         files.push_back(p->fill_file_info(i));
     }
     return files;
@@ -844,7 +843,7 @@ int ZipContainer::count() const {
 bool ZipContainer::file_exists(loia::StrView input_file_name) const {
     p->scan_files();
 
-    for (size_t i = 0; i < p->file_headers.size(); ++i) {
+    for (loia::usize i = 0; i < p->file_headers.size(); ++i) {
         const loia::String current_file_name = p->fix_file_path(p->file_headers[i].file_name);
         if (current_file_name == input_file_name) {
             return true;
@@ -865,7 +864,7 @@ loia::Vec<loia::u8> ZipContainer::file_data(loia::StrView input_file_name) const
         return {};
     }
 
-    size_t i = 0;
+    loia::usize i = 0;
     for (i = 0; i < p->file_headers.size(); ++i) {
         const loia::String current_file_name = p->fix_file_path(p->file_headers[i].file_name);
         if (current_file_name == input_file_name) {
@@ -885,29 +884,29 @@ loia::Vec<loia::u8> ZipContainer::file_data(loia::StrView input_file_name) const
 
     const FileHeader &header = p->file_headers[i];
 
-    const uint32_t central_version = read_u_short(header.h.version_needed);
+    const loia::u32 central_version = read_u_short(header.h.version_needed);
     if (central_version > ZIP_VERSION) {
         LOGW() << "Zip: .ZIP specification version " << central_version << " implementation is needed to extract the data.";
         p->status = ZipContainer::FILE_READ_ERROR;
         return {};
     }
 
-    const uint32_t central_flags = read_u_short(header.h.general_purpose_bits);
+    const loia::u32 central_flags = read_u_short(header.h.general_purpose_bits);
     if ((central_flags & ::muse::encryption_flags) != 0) {
         return fail("Unsupported encryption method is needed to extract the data.");
     }
 
-    const uint32_t central_method = read_u_short(header.h.compression_method);
+    const loia::u32 central_method = read_u_short(header.h.compression_method);
     if (central_method != COMPRESSION_METHOD_STORED && central_method != COMPRESSION_METHOD_DEFLATED) {
         LOGW() << "Zip: Unsupported compression method " << central_method << " is needed to extract the data.";
         p->status = ZipContainer::FILE_READ_ERROR;
         return {};
     }
 
-    const uint32_t central_crc = read_u_int(header.h.crc_32);
-    const uint32_t compressed_size = read_u_int(header.h.compressed_size);
-    const uint32_t uncompressed_size = read_u_int(header.h.uncompressed_size);
-    const uint32_t local_offset = read_u_int(header.h.offset_local_header);
+    const loia::u32 central_crc = read_u_int(header.h.crc_32);
+    const loia::u32 compressed_size = read_u_int(header.h.compressed_size);
+    const loia::u32 uncompressed_size = read_u_int(header.h.uncompressed_size);
+    const loia::u32 local_offset = read_u_int(header.h.offset_local_header);
 
     if (uncompressed_size > ::muse::max_entry_uncompressed_size) {
         return fail("Uncompressed entry exceeds the supported size limit.");
@@ -926,18 +925,18 @@ loia::Vec<loia::u8> ZipContainer::file_data(loia::StrView input_file_name) const
     }
 
     IODevice *device = p->device;
-    const uint64_t file_size = device->size();
-    if (uint64_t(local_offset) > file_size || file_size - uint64_t(local_offset) < sizeof(LocalFileHeader)) {
+    const loia::u64 file_size = device->size();
+    if (loia::u64(local_offset) > file_size || file_size - loia::u64(local_offset) < sizeof(LocalFileHeader)) {
         return fail("Local file header offset is outside the file.");
     }
 
-    if (!device->seek(static_cast<size_t>(local_offset))) {
+    if (!device->seek(static_cast<loia::usize>(local_offset))) {
         return fail("Failed to seek to the local file header.");
     }
 
     LocalFileHeader lh;
     loia::mem_set(&lh, 0, sizeof(lh));
-    if (device->read(reinterpret_cast<uint8_t *>(&lh), sizeof(lh)) != sizeof(lh)) {
+    if (device->read(reinterpret_cast<loia::u8 *>(&lh), sizeof(lh)) != sizeof(lh)) {
         return fail("Failed to read the complete local file header.");
     }
 
@@ -945,24 +944,24 @@ loia::Vec<loia::u8> ZipContainer::file_data(loia::StrView input_file_name) const
         return fail("Invalid local file header signature.");
     }
 
-    const uint32_t local_version = read_u_short(lh.version_needed);
+    const loia::u32 local_version = read_u_short(lh.version_needed);
     if (local_version > ZIP_VERSION) {
         LOGW() << "Zip: .ZIP specification version " << local_version << " implementation is needed to extract the data.";
         p->status = ZipContainer::FILE_READ_ERROR;
         return {};
     }
 
-    const uint32_t local_flags = read_u_short(lh.general_purpose_bits);
+    const loia::u32 local_flags = read_u_short(lh.general_purpose_bits);
     if ((local_flags & ::muse::encryption_flags) != 0) {
         return fail("Unsupported encryption method is needed to extract the data.");
     }
 
-    const uint32_t flag_mask = ::muse::encryption_flags | uint32_t(HAS_DATA_DESCRIPTOR);
+    const loia::u32 flag_mask = ::muse::encryption_flags | loia::u32(HAS_DATA_DESCRIPTOR);
     if ((central_flags & flag_mask) != (local_flags & flag_mask)) {
         return fail("Local and central general purpose flags are inconsistent.");
     }
 
-    const uint32_t local_method = read_u_short(lh.compression_method);
+    const loia::u32 local_method = read_u_short(lh.compression_method);
     if (local_method != central_method) {
         return fail("Local and central compression methods are inconsistent.");
     }
@@ -982,18 +981,18 @@ loia::Vec<loia::u8> ZipContainer::file_data(loia::StrView input_file_name) const
         }
     }
 
-    const uint32_t local_name_length = read_u_short(lh.file_name_length);
-    const uint32_t local_extra_length = read_u_short(lh.extra_field_length);
-    const uint64_t data_offset = uint64_t(local_offset) + sizeof(LocalFileHeader) + local_name_length + local_extra_length;
+    const loia::u32 local_name_length = read_u_short(lh.file_name_length);
+    const loia::u32 local_extra_length = read_u_short(lh.extra_field_length);
+    const loia::u64 data_offset = loia::u64(local_offset) + sizeof(LocalFileHeader) + local_name_length + local_extra_length;
     if (data_offset > file_size || compressed_size > file_size - data_offset) {
         return fail("Compressed data extends past the end of the file.");
     }
 
-    if (!device->seek(static_cast<size_t>(data_offset))) {
+    if (!device->seek(static_cast<loia::usize>(data_offset))) {
         return fail("Failed to seek to the compressed data.");
     }
 
-    loia::Vec<loia::u8> compressed = device->read(static_cast<size_t>(compressed_size));
+    loia::Vec<loia::u8> compressed = device->read(static_cast<loia::usize>(compressed_size));
     if (compressed.size() != compressed_size) {
         return fail("Failed to read the complete compressed data.");
     }
@@ -1004,7 +1003,7 @@ loia::Vec<loia::u8> ZipContainer::file_data(loia::StrView input_file_name) const
     } else {
         // Allocate exactly the declared output size; an empty entry still needs a
         // valid one-byte destination for zlib. Inflate once with no retry growth.
-        const size_t output_capacity = uncompressed_size > 0 ? uncompressed_size : 1;
+        const loia::usize output_capacity = uncompressed_size > 0 ? uncompressed_size : 1;
         result.resize(output_capacity);
         ulong output_len = static_cast<ulong>(output_capacity);
         static constexpr loia::u8 empty_byte = 0;
@@ -1020,12 +1019,12 @@ loia::Vec<loia::u8> ZipContainer::file_data(loia::StrView input_file_name) const
             return fail("Inflated data size does not match the central directory.");
         }
 
-        result.resize(static_cast<size_t>(output_len));
+        result.resize(static_cast<loia::usize>(output_len));
     }
 
-    uint32_t actual_crc = static_cast<uint32_t>(::crc32(0, Z_NULL, 0));
+    loia::u32 actual_crc = static_cast<loia::u32>(::crc32(0, Z_NULL, 0));
     if (!result.empty()) {
-        actual_crc = static_cast<uint32_t>(::crc32(actual_crc, result.data(), static_cast<uInt>(result.size())));
+        actual_crc = static_cast<loia::u32>(::crc32(actual_crc, result.data(), static_cast<uInt>(result.size())));
     }
 
     if (actual_crc != central_crc) {
@@ -1067,9 +1066,9 @@ void ZipContainer::close() {
 
     p->device->seek(p->start_of_directory);
     // write new directory
-    for (size_t i = 0; i < p->file_headers.size(); ++i) {
+    for (loia::usize i = 0; i < p->file_headers.size(); ++i) {
         const FileHeader &header = p->file_headers[i];
-        ok &= p->write_to_device((const uint8_t *) &header.h, sizeof(CentralFileHeader));
+        ok &= p->write_to_device((const loia::u8 *) &header.h, sizeof(CentralFileHeader));
         ok &= p->write_to_device(header.file_name);
         ok &= p->write_to_device(header.extra_field);
         ok &= p->write_to_device(header.file_comment);
@@ -1087,7 +1086,7 @@ void ZipContainer::close() {
     write_u_int(eod.dir_start_offset, p->start_of_directory);
     write_u_short(eod.comment_length, (ushort) p->comment.size());
 
-    ok &= p->write_to_device((const uint8_t *) &eod, sizeof(EndOfDirectory));
+    ok &= p->write_to_device((const loia::u8 *) &eod, sizeof(EndOfDirectory));
     ok &= p->write_to_device(p->comment);
     p->device->close();
 

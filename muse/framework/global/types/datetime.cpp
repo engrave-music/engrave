@@ -29,6 +29,7 @@
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/time.h>
+#include <loia/types.h>
 
 #include "text_ops.h"
 
@@ -76,7 +77,7 @@ Date Date::current_date() {
 loia::String Date::to_string(DateFormat) const {
     char buf[48];
     const int n = snprintf(buf, sizeof(buf), "%04d-%02d-%02d", loia::max(year_, 1900), loia::max(month_, 1), loia::max(day_, 1));
-    return n > 0 && static_cast<size_t>(n) < sizeof(buf) ? text_ops::from_ascii(buf, static_cast<size_t>(n)) : loia::String();
+    return n > 0 && static_cast<loia::usize>(n) < sizeof(buf) ? text_ops::from_ascii(buf, static_cast<loia::usize>(n)) : loia::String();
 }
 
 Date Date::from_string_iso_format(loia::StrView sv) {

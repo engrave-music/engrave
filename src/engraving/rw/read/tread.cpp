@@ -26,10 +26,12 @@
 #include <loia/array.h>
 #include <loia/box.h>
 #include <loia/charconv.h>
+#include <loia/limits.h>
 #include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "../../dom/accidental.h"
@@ -722,7 +724,7 @@ void TRead::read_authored_slur_tie_segment(EngravingItem &owner, AuthoredChildKe
             record_authored_child_property(state, Pid::SLUR_UOFF4, e.read_point() * spatium_value, PropertyFlags::NOSTYLE);
         } else if (tag == "HammerOnPullOffText") {
             DO_ASSERT(seg_type == ElementType::HAMMER_ON_PULL_OFF_SEGMENT);
-            const uint32_t text_idx = static_cast<uint32_t>(e.int_attribute("idx"));
+            const loia::u32 text_idx = static_cast<loia::u32>(e.int_attribute("idx"));
             read_authored_segment_text(owner, {AuthoredChildRole::SEGMENT_TEXT, key.ordinal, 0, text_idx},
                                        ElementType::HAMMER_ON_PULL_OFF_TEXT, TextStyleType::HAMMER_ON_PULL_OFF, true, e, ctx);
         } else if (!read_authored_item_property(state, e, ctx)) {
@@ -929,8 +931,8 @@ bool TRead::read_properties(StaffTextBase *t, XmlReader &e, ReadContext &ctx) {
         int channel = e.int_attribute("channel", 0);
         loia::String name = e.attribute("name");
         bool found = false;
-        size_t n = t->channel_actions().size();
-        for (size_t i = 0; i < n; ++i) {
+        loia::usize n = t->channel_actions().size();
+        for (loia::usize i = 0; i < n; ++i) {
             ChannelActions *a = &t->channel_actions()[i];
             if (a->channel == channel) {
                 a->midi_action_names.push_back(name);
@@ -1313,7 +1315,7 @@ void TRead::read(InstrChannel *item, XmlReader &e, Part *part) {
                 case CTRL_CHORUS_SEND: item->set_chorus(value); break;
                 case CTRL_REVERB_SEND: item->set_reverb(value); break;
                 default: {
-                    MidiCoreEvent ev(ME_CONTROLLER, 0, static_cast<uint8_t>(ctrl), static_cast<uint8_t>(value));
+                    MidiCoreEvent ev(ME_CONTROLLER, 0, static_cast<loia::u8>(ctrl), static_cast<loia::u8>(value));
                     item->add_to_init(ev);
                 } break;
             }
@@ -1610,7 +1612,7 @@ void TRead::read(Excerpt *item, XmlReader &e, ReadContext &) {
         if (tag == "name" || tag == "title") {
             item->set_name(loia::String(muse::text_ops::trim_unicode(e.read_text())), /*saveAndNotify=*/false);
         } else if (tag == "part") {
-            size_t part_idx = static_cast<size_t>(e.read_int());
+            loia::usize part_idx = static_cast<loia::usize>(e.read_int());
             if (part_idx >= pl.size()) {
                 LOGD("Excerpt::read: bad part index");
             } else {
@@ -1746,7 +1748,7 @@ void TRead::read(Tuplet *t, XmlReader &e, ReadContext &ctx) {
 }
 
 void TRead::read(Beam *b, XmlReader &e, ReadContext &ctx) {
-    loia::Array<uint32_t, 2> next_ordinal{};
+    loia::Array<loia::u32, 2> next_ordinal{};
     while (e.read_next_start_element()) {
         const loia::StrView tag(e.name());
         if (tag == "StemDirection") {
@@ -1758,7 +1760,7 @@ void TRead::read(Beam *b, XmlReader &e, ReadContext &ctx) {
             b->set_grow_right(e.read_double());
         } else if (tag == "Fragment") {
             const int direction = loia::clamp(e.int_attribute("direction", b->direction_idx()), 0, 1);
-            const uint32_t ordinal = static_cast<uint32_t>(loia::max(0, e.int_attribute("no", next_ordinal[direction])));
+            const loia::u32 ordinal = static_cast<loia::u32>(loia::max(0, e.int_attribute("no", next_ordinal[direction])));
             next_ordinal[direction] = ordinal + 1;
             PairF endpoints(0.0, 0.0);
             while (e.read_next_start_element()) {
@@ -1769,7 +1771,7 @@ void TRead::read(Beam *b, XmlReader &e, ReadContext &ctx) {
                 else
                     e.unknown();
             }
-            b->authored_overrides.set({{AuthoredChildRole::BEAM_FRAGMENT, ordinal, static_cast<uint8_t>(direction)},
+            b->authored_overrides.set({{AuthoredChildRole::BEAM_FRAGMENT, ordinal, static_cast<loia::u8>(direction)},
                                        Pid::BEAM_POS,
                                        PropertyValue::from_value(endpoints),
                                        PropertyFlags::NOSTYLE});
@@ -2076,7 +2078,7 @@ void TRead::read_authored_tapping_half_slur(Tapping &owner, XmlReader &xml, Read
             record_authored_child_property(state, Pid::SLUR_STYLE_TYPE, PropertyValue::from_value(style_type), PropertyFlags::NOSTYLE);
         } else if (tag == "SlurSegment" || tag == "TieSegment" || tag == "LaissezVibSegment" || tag == "PartialTieSegment" ||
                    tag == "HammerOnPullOffSegment" || tag == "TappingHalfSlurSegment") {
-            const uint32_t idx = static_cast<uint32_t>(xml.int_attribute("no", 0));
+            const loia::u32 idx = static_cast<loia::u32>(xml.int_attribute("no", 0));
             read_authored_slur_tie_segment(owner, {AuthoredChildRole::TAPPING_SLUR_ABOVE, idx, 0, 1},
                                            ElementType::TAPPING_HALF_SLUR_SEGMENT, xml, ctx);
         } else if (!read_authored_nested_spanner_property(state, xml, ctx)) {
@@ -2737,7 +2739,7 @@ void TRead::read(ChordLine *l, XmlReader &e, ReadContext &ctx) {
             }
             e.skip_current_element();
         } else if (!legacy_format && (tag == "o1" || tag == "o2" || tag == "o3" || tag == "o4")) {
-            const size_t index = tag == "o1" ? 0 : tag == "o2" ? 1 : tag == "o3" ? 2 : 3;
+            const loia::usize index = tag == "o1" ? 0 : tag == "o2" ? 1 : tag == "o3" ? 2 : 3;
             if (seen[index]) {
                 invalid_offsets = true;
             }
@@ -2992,13 +2994,13 @@ void TRead::read_authored_guitar_bend_hold(GuitarBend &owner, XmlReader &xml, Re
         if (ctx.is_legacy_format() && tag == "ticks") {
             (void) xml.read_int();
         } else if (tag == "Segment") {
-            uint32_t next = 0;
+            loia::u32 next = 0;
             for (const auto &entry : owner.authored_overrides.carriers) {
                 if (entry.child.role == AuthoredChildRole::HOLD_LINE && entry.child.subordinal == 1) {
                     next = loia::max(next, entry.child.ordinal + 1);
                 }
             }
-            const auto ordinal = static_cast<uint32_t>(xml.int_attribute("no", static_cast<int>(next)));
+            const auto ordinal = static_cast<loia::u32>(xml.int_attribute("no", static_cast<int>(next)));
             read_authored_line_segment(owner, {AuthoredChildRole::HOLD_LINE, ordinal, 0, 1}, ElementType::GUITAR_BEND_HOLD_SEGMENT, true,
                                        false, xml, ctx);
         } else if (read_authored_property(state, tag, xml, ctx, Pid::DIAGONAL)) {
@@ -3504,7 +3506,7 @@ void TRead::read(NoteEvent *item, XmlReader &e, ReadContext &) {
 
 void TRead::read_authored_dot(EngravingItem *owner, XmlReader &e, ReadContext &ctx) {
     const auto *table = authored_override_table(owner);
-    uint32_t ordinal = 0;
+    loia::u32 ordinal = 0;
     while (table->carrier({AuthoredChildRole::DOT, ordinal})) ++ordinal;
     auto state = begin_authored_child_read(*owner, {AuthoredChildRole::DOT, ordinal}, ElementType::NOTEDOT);
     while (e.read_next_start_element()) {
@@ -3586,7 +3588,7 @@ void TRead::read(Parenthesis *p, XmlReader &xml, ReadContext &ctx) {
     const auto context = read_child_key(*p, ctx);
     auto *table =
         context.subordinal == 1 && p->ownership_parent()->is_chord() ? authored_override_table(read_child_owner(*p, ctx)) : nullptr;
-    const AuthoredChildKey pending{AuthoredChildRole::PAREN_LEFT, UINT32_MAX, 0, context.subordinal};
+    const AuthoredChildKey pending{AuthoredChildRole::PAREN_LEFT, loia::max_value<loia::u32>(), 0, context.subordinal};
     if (table) begin_child_read(*p, pending, ctx);
     while (xml.read_next_start_element()) {
         const loia::StrView tag(xml.name());
@@ -3820,11 +3822,11 @@ bool TRead::read_properties(SLine *l, XmlReader &e, ReadContext &ctx) {
     if (ctx.is_legacy_format() && tag == "ticks") {
         l->set_ticks(Fraction::from_ticks(e.read_int()));
     } else if (tag == "Segment") {
-        uint32_t next = 0;
+        loia::u32 next = 0;
         for (const auto &entry : l->authored_overrides.carriers) {
             if (entry.child.role == AuthoredChildRole::SPANNER_SEGMENT) next = loia::max(next, entry.child.ordinal + 1);
         }
-        const auto ordinal = static_cast<uint32_t>(e.int_attribute("no", static_cast<int>(next)));
+        const auto ordinal = static_cast<loia::u32>(e.int_attribute("no", static_cast<int>(next)));
         const ElementType seg_type = spanner_segment_type(l->type());
         const bool on_staff = seg_type != ElementType::GLISSANDO_SEGMENT && seg_type != ElementType::NOTELINE_SEGMENT &&
                               !(seg_type == ElementType::TEXTLINE_SEGMENT && l->anchor() == Spanner::Anchor::NOTE);
@@ -3882,7 +3884,7 @@ bool TRead::read_properties(SlurTie *s, XmlReader &e, ReadContext &ctx) {
         read_child_property(*s, Pid::SLUR_STYLE_TYPE, PropertyValue::from_value(s->style_type()), PropertyFlags::NOSTYLE, ctx);
     } else if (tag == "SlurSegment" || tag == "TieSegment" || tag == "LaissezVibSegment" || tag == "PartialTieSegment" ||
                tag == "HammerOnPullOffSegment" || tag == "TappingHalfSlurSegment") {
-        const uint32_t idx = static_cast<uint32_t>(e.int_attribute("no", 0));
+        const loia::u32 idx = static_cast<loia::u32>(e.int_attribute("no", 0));
         read_authored_slur_tie_segment(*s, {AuthoredChildRole::SPANNER_SEGMENT, idx}, spanner_segment_type(s->type()), e, ctx);
     } else if (!read_properties(to_spanner(s), e, ctx)) {
         return false;
@@ -3917,13 +3919,13 @@ void TRead::read_note_paren_group(Chord *ch, XmlReader &e, ReadContext &ctx) {
 
         if (t == "Parenthesis") {
             OwnedPtr<Parenthesis> paren(Factory::create_parenthesis(ch));
-            read_child_key(*paren, ctx) = {AuthoredChildRole::NONE, static_cast<uint32_t>(ch->note_parentheses().size()), 0, 1};
+            read_child_key(*paren, ctx) = {AuthoredChildRole::NONE, static_cast<loia::u32>(ch->note_parentheses().size()), 0, 1};
             TRead::read(paren.get(), e, ctx);
         } else if (t == "Notes") {
             while (e.read_next_start_element()) {
                 const loia::StrView note_tag(e.name());
                 if (legacy_format && note_tag == "NoteIdx") {
-                    size_t idx = e.read_int();
+                    loia::usize idx = e.read_int();
                     if (idx >= ch->notes().size()) {
                         LOGE() << "Note index " << idx << " out of bounds " << ch->notes().size();
                         continue;
@@ -4213,7 +4215,7 @@ bool TRead::read_properties(Staff *s, XmlReader &e, ReadContext &ctx) {
         EditStaffBrackets::set_bracket_span(ctx.score(), s->idx(), col, e.int_attribute("span", 0));
         EditStaffBrackets::set_bracket_visible(ctx.score(), s->idx(), col, static_cast<bool>(e.int_attribute("visible", 1)));
         const auto &brackets = ctx.score()->brackets(s->idx());
-        if (static_cast<size_t>(col) >= brackets.size()) {
+        if (static_cast<loia::usize>(col) >= brackets.size()) {
             e.raise_error(loia::String("bracket column out of range"));
             e.skip_current_element();
             return true;
@@ -4255,9 +4257,9 @@ bool TRead::read_properties(Staff *s, XmlReader &e, ReadContext &ctx) {
     } else if (tag == "color") {
         s->staff_type(Fraction(0, 1))->set_color(e.read_color());
     } else if (tag == "transposeDiatonic") {
-        ctx.set_transpose_diatonic(static_cast<int8_t>(e.read_int()));
+        ctx.set_transpose_diatonic(static_cast<loia::i8>(e.read_int()));
     } else if (tag == "transposeChromatic") {
-        ctx.set_transpose_chromatic(static_cast<int8_t>(e.read_int()));
+        ctx.set_transpose_chromatic(static_cast<loia::i8>(e.read_int()));
     } else if (tag == "playbackVoice1") {
         s->set_playback_voice(0, e.read_int());
     } else if (tag == "playbackVoice2") {
@@ -4566,7 +4568,7 @@ void TRead::read(System *s, XmlReader &e, ReadContext &ctx) {
         if (tag == "SystemDivider") {
             OwnedPtr<SystemDivider> sd(Factory::create_system_divider(s->score()->dummy()));
             TRead::read(sd.get(), e, ctx);
-            if (size_t system_idx = muse::index_of(s->score()->systems(), s); system_idx != muse::nidx) {
+            if (loia::usize system_idx = muse::index_of(s->score()->systems(), s); system_idx != muse::nidx) {
                 s->score()->add_system_divider(system_idx, loia::move(sd));
             }
         } else {
@@ -4753,7 +4755,7 @@ void TRead::read(compat::TremoloCompat *tc, XmlReader &e, ReadContext &ctx) {
                     else
                         e.unknown();
                 }
-                tc->two->authored_overrides.set({{AuthoredChildRole::BEAM_FRAGMENT, 0, static_cast<uint8_t>(direction)},
+                tc->two->authored_overrides.set({{AuthoredChildRole::BEAM_FRAGMENT, 0, static_cast<loia::u8>(direction)},
                                                  Pid::BEAM_POS,
                                                  PropertyValue::from_value(endpoints),
                                                  PropertyFlags::NOSTYLE});
@@ -5029,7 +5031,7 @@ void TRead::read_system_lock(Score *score, XmlReader &e) {
 void TRead::read_system_dividers(Score *score, XmlReader &e, ReadContext &ctx) {
     while (e.read_next_start_element()) {
         if (e.name() == "system") {
-            size_t system_idx = e.int_attribute("idx");
+            loia::usize system_idx = e.int_attribute("idx");
             while (e.read_next_start_element()) {
                 if (e.name() == "SystemDivider") {
                     OwnedPtr<SystemDivider> divider(Factory::create_system_divider(score->dummy()));

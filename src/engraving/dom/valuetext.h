@@ -2,6 +2,7 @@
 #pragma once
 
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../infrastructure/shape.h"
@@ -87,6 +88,6 @@ void parse_xml_text_to_blocks(const Score *score, const loia::String &source, co
                               bool source_only = false);
 
 void layout_text_frame(const muse::draw::Font &base_font, FrameType frame_type, Spatium frame_width, Spatium padding_width,
-                       double spatium_value, size_t rows, const RectF &content_bbox, RectF &frame_out, RectF &bbox_out);
+                       double spatium_value, loia::usize rows, const RectF &content_bbox, RectF &frame_out, RectF &bbox_out);
 
 } // namespace mu::engraving

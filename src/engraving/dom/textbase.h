@@ -25,6 +25,7 @@
 #include <loia/optional.h>
 #include <loia/small_vec.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/variant.h>
 #include <loia/vec.h>
 
@@ -156,13 +157,13 @@ struct TextBlock {
 
     RectF bounding_rect() const { return shape_.bbox(); }
 
-    size_t columns() const;
-    void insert(size_t column, const CharFormat &format, const loia::String &s);
+    loia::usize columns() const;
+    void insert(loia::usize column, const CharFormat &format, const loia::String &s);
     void append(const CharFormat &format, const loia::String &s);
     void insert_empty_fragment_if_needed(const CharFormat &format);
     void remove_empty_fragment();
 
-    double xpos(size_t col, const TextBase *) const;
+    double xpos(loia::usize col, const TextBase *) const;
     const TextFragment *fragment(int col) const;
     TextFragments::iterator fragment(int column, int *rcol, int *ridx);
 
@@ -341,11 +342,11 @@ public:
 
         RectF frame;
 
-        size_t rows() const { return blocks.size(); }
+        loia::usize rows() const { return blocks.size(); }
 
-        const TextBlock &text_block(size_t i) const { return blocks[i]; }
+        const TextBlock &text_block(loia::usize i) const { return blocks[i]; }
 
-        TextBlock &text_block(size_t i) { return blocks[i]; }
+        TextBlock &text_block(loia::usize i) { return blocks[i]; }
 
         ld_field<Shape> high_res_shape = {"[TextBase] highResShape", Shape()};
     };

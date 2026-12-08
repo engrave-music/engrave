@@ -25,6 +25,7 @@
 #include <loia/array.h>
 #include <loia/charconv.h>
 #include <loia/span.h>
+#include <loia/types.h>
 
 #include "global/io/iodevice.h"
 #include "global/io/writebudget.h"
@@ -32,7 +33,7 @@
 
 using namespace muse;
 
-static constexpr size_t textstream_buffersize = 16384;
+static constexpr loia::usize textstream_buffersize = 16384;
 
 TextStream::TextStream() : budget_(io::active_write_budget) {}
 
@@ -76,8 +77,8 @@ void TextStream::flush() {
         }
     }
     if (!buf_.empty()) {
-        const size_t expected = buf_.size();
-        const size_t written = device_->write(buf_.data(), expected);
+        const loia::usize expected = buf_.size();
+        const loia::usize written = device_->write(buf_.data(), expected);
         buf_.clear();
         if (written != expected || device_->has_error() || (budget_ && budget_->failed())) {
             failed_ = true;
@@ -85,7 +86,7 @@ void TextStream::flush() {
     }
 }
 
-bool TextStream::require_entry_space(size_t bytes) {
+bool TextStream::require_entry_space(loia::usize bytes) {
     if (failed_) [[unlikely]]
         return false;
     if (budget_) {
@@ -106,7 +107,7 @@ TextStream &TextStream::operator<<(char ch) {
     return *this;
 }
 
-TextStream &TextStream::operator<<(const int32_t val) {
+TextStream &TextStream::operator<<(const loia::i32 val) {
     // ceil(log_10(2^31)) = 10 (+ sign)
     loia::Array<char, 11> buf{};
     const auto written = loia::to_chars(buf.span(), val);
@@ -117,7 +118,7 @@ TextStream &TextStream::operator<<(const int32_t val) {
     return *this;
 }
 
-TextStream &TextStream::operator<<(const uint32_t val) {
+TextStream &TextStream::operator<<(const loia::u32 val) {
     // ceil(log_10(2^32)) = 10
     loia::Array<char, 10> buf{};
     const auto written = loia::to_chars(buf.span(), val);
@@ -140,7 +141,7 @@ TextStream &TextStream::operator<<(double val) {
     return *this;
 }
 
-TextStream &TextStream::operator<<(const int64_t val) {
+TextStream &TextStream::operator<<(const loia::i64 val) {
     // ceil(log_10(2^63)) = 20 (+ sign)
     loia::Array<char, 21> buf{};
     const auto written = loia::to_chars(buf.span(), val);
@@ -151,7 +152,7 @@ TextStream &TextStream::operator<<(const int64_t val) {
     return *this;
 }
 
-TextStream &TextStream::operator<<(const uint64_t val) {
+TextStream &TextStream::operator<<(const loia::u64 val) {
     // ceil(log_10(2^64)) = 20
     loia::Array<char, 20> buf{};
     const auto written = loia::to_chars(buf.span(), val);
@@ -174,7 +175,7 @@ TextStream &TextStream::operator<<(loia::Span<const loia::u8> b) {
     return *this;
 }
 
-void TextStream::write(const char *ch, size_t len) {
+void TextStream::write(const char *ch, loia::usize len) {
     if (failed_) [[unlikely]]
         return;
     if (len == 0) return;
@@ -185,14 +186,14 @@ void TextStream::write(const char *ch, size_t len) {
     }
 
     if (len < ::textstream_buffersize && buf_.size() < ::textstream_buffersize - len) {
-        buf_.append_range(loia::Span<const uint8_t>(reinterpret_cast<const uint8_t *>(ch), len));
+        buf_.append_range(loia::Span<const loia::u8>(reinterpret_cast<const loia::u8 *>(ch), len));
         return;
     }
 
     while (len > 0) {
-        const size_t avail = buf_.size() < ::textstream_buffersize ? ::textstream_buffersize - buf_.size() : 0;
-        const size_t take = avail > 0 ? loia::min(len, avail) : loia::min(len, ::textstream_buffersize);
-        buf_.append_range(loia::Span<const uint8_t>(reinterpret_cast<const uint8_t *>(ch), take));
+        const loia::usize avail = buf_.size() < ::textstream_buffersize ? ::textstream_buffersize - buf_.size() : 0;
+        const loia::usize take = avail > 0 ? loia::min(len, avail) : loia::min(len, ::textstream_buffersize);
+        buf_.append_range(loia::Span<const loia::u8>(reinterpret_cast<const loia::u8 *>(ch), take));
         ch += take;
         len -= take;
         if (device_ && buf_.size() >= ::textstream_buffersize) {

@@ -22,6 +22,8 @@
 
 #include "styledef.h"
 
+#include <loia/types.h>
+
 #include "dom/articulation.h"
 #include "dom/mmrestrange.h"
 #include "dom/mscore.h"
@@ -36,7 +38,7 @@ using namespace mu::engraving;
 // XML tags are explicit so identifier renames cannot change the file format.
 
 //! Keep in sync with Sid in styledef.h
-const loia::Array<StyleDef::StyleValue, size_t(Sid::STYLES)> StyleDef::style_values{{
+const loia::Array<StyleDef::StyleValue, loia::usize(Sid::STYLES)> StyleDef::style_values{{
     {Sid::PAGE_WIDTH, "pageWidth", 210.0 / ::mu::engraving::inch},
     {Sid::PAGE_HEIGHT, "pageHeight", 297.0 / ::mu::engraving::inch}, // A4
     {Sid::PAGE_PRINTABLE_WIDTH, "pagePrintableWidth", 180.0 / ::mu::engraving::inch},
@@ -2291,7 +2293,8 @@ const loia::Array<StyleDef::StyleValue, size_t(Sid::STYLES)> StyleDef::style_val
 
 namespace mu::engraving {
 double StyleDef::default_smufl_point_size() {
-    const double default_spatium = ::mu::engraving::StyleDef::style_values[static_cast<size_t>(Sid::SPATIUM)].default_value.to_double();
+    const double default_spatium =
+        ::mu::engraving::StyleDef::style_values[static_cast<loia::usize>(Sid::SPATIUM)].default_value.to_double();
     const double default_spatium_in_point_units = default_spatium / mu::engraving::dpi * mu::engraving::ppi;
     const double default_smufl_point_size = 4 * default_spatium_in_point_units; // By Smufl spec the spatium is 1/4 of the em
 

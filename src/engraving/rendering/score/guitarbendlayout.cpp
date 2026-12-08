@@ -24,6 +24,7 @@
 
 #include <loia/algo.h>
 #include <loia/math.h>
+#include <loia/types.h>
 
 #include "../../dom/chord.h"
 #include "../../dom/guitarbend.h"
@@ -55,7 +56,7 @@ void GuitarBendLayout::update_segments_and_layout(GuitarBend *item, LayoutContex
         return;
     }
 
-    uint32_t segments_needed = system1 == system2 ? 1 : 2;
+    loia::u32 segments_needed = system1 == system2 ? 1 : 2;
     if (item->bend_segments().size() != segments_needed) {
         item->fixup_value_line_segments(segments_needed);
     }
@@ -96,7 +97,7 @@ void GuitarBendLayout::update_hold_segments_and_layout(GuitarBend *item, LayoutC
         return;
     }
 
-    uint32_t segments_needed = system1 == system2 ? 1 : 2;
+    loia::u32 segments_needed = system1 == system2 ? 1 : 2;
     if (ldata->hold_segments.size() != segments_needed) {
         item->fixup_hold_segments(segments_needed);
     }
@@ -453,7 +454,7 @@ bool GuitarBendLayout::start_on_end_note(GuitarBend *bend) {
 
     if (bend_t == GuitarBendType::PRE_BEND || bend_t == GuitarBendType::GRACE_NOTE_BEND) {
         Chord *start_chord = bend->start_note()->chord();
-        size_t bends_count = 0;
+        loia::usize bends_count = 0;
         for (Note *note : start_chord->notes()) {
             if (note->bend_for()) {
                 ++bends_count;
@@ -712,7 +713,7 @@ void GuitarBendLayout::layout_hold_line(GuitarBend *start_bend, GuitarBendHoldSe
     if (start_bend->is_full_release() || start_bend->bend_segments().empty()) {
         return;
     }
-    const uint32_t start_seg_idx = static_cast<uint32_t>(start_bend->bend_segments().size() - 1);
+    const loia::u32 start_seg_idx = static_cast<loia::u32>(start_bend->bend_segments().size() - 1);
     const GuitarBendSegmentData *start_bend_segment = start_bend->bend_segment_at(start_seg_idx);
     seg.start_bend_seg_idx = start_seg_idx;
 
@@ -775,7 +776,7 @@ void GuitarBendLayout::layout_hold_line(GuitarBend *start_bend, GuitarBendHoldSe
         seg.sym_ids = SymIdList::filled(syms_count, sym_id);
         seg.pos.ry() += 0.5 * start_bend->sym_height(sym_id);
         RectF bbox = start_bend->sym_bbox(sym_id);
-        for (size_t i = 1; i < seg.sym_ids.size(); ++i) {
+        for (loia::usize i = 1; i < seg.sym_ids.size(); ++i) {
             bbox.unite(bbox.translated(PointF(sym_advance, 0.0)));
         }
         seg.bbox = bbox;

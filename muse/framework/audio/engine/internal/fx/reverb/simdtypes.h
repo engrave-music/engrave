@@ -26,6 +26,7 @@
 #include <assert.h>
 #include <stdlib.h>
 
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #define __finl inline __attribute__((always_inline))
@@ -46,14 +47,14 @@
 
 namespace muse::audio::fx::simd {
 /// reserve aligned memory. Needs to be freed with aligned_free()
-inline void *aligned_malloc(size_t required_bytes, size_t alignment) {
+inline void *aligned_malloc(loia::usize required_bytes, loia::usize alignment) {
     auto offset = alignment - 1 + sizeof(void *);
     auto p1 = malloc(required_bytes + offset);
     if (p1 == nullptr) {
         return nullptr;
     }
     // figure out aligned position
-    void *p2 = (void *) (((size_t) (p1) + offset) & ~(alignment - 1));
+    void *p2 = (void *) (((loia::usize) (p1) + offset) & ~(alignment - 1));
     // write malloced pointer in front of aligned data
     ((void **) p2)[-1] = p1;
     return p2;

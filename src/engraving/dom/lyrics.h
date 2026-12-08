@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../types/types.h"
@@ -176,8 +177,8 @@ public:
     double base_line_shift() const;
 
     const loia::Vec<LyricsLineSegmentData> &lyrics_segments() const;
-    LyricsLineSegmentData *lyrics_segment_at(size_t idx);
-    const LyricsLineSegmentData *lyrics_segment_at(size_t idx) const;
+    LyricsLineSegmentData *lyrics_segment_at(loia::usize idx);
+    const LyricsLineSegmentData *lyrics_segment_at(loia::usize idx) const;
 
     bool set_property_impl(Pid property_id, const PropertyValue &v);
     PropertyValue property_default_impl(Pid id) const;

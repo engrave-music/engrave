@@ -26,6 +26,7 @@
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/limits.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "connectorinforeader.h"
@@ -195,8 +196,8 @@ void ReadContext::reconnect_broken_connectors() {
     }
     LOGD("Reconnecting broken connectors (%d nodes)", int(connectors.size()));
     loia::Vec<loia::Pair<int, loia::Pair<ConnectorInfoReader *, ConnectorInfoReader *>>> broken_pairs;
-    for (size_t i = 1; i < connectors.size(); ++i) {
-        for (size_t j = 0; j < i; ++j) {
+    for (loia::usize i = 1; i < connectors.size(); ++i) {
+        for (loia::usize j = 0; j < i; ++j) {
             ConnectorInfoReader *c1 = connectors[i].get();
             ConnectorInfoReader *c2 = connectors[j].get();
             int d = c1->connection_distance(*c2);

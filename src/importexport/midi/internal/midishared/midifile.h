@@ -21,12 +21,10 @@
  */
 #pragma once
 
-#include <stddef.h>
-#include <stdint.h>
-
 #include <loia/btree.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "io/iodevice.h"
@@ -89,7 +87,7 @@ private:
 
     int status;
     int click;
-    size_t read_end; ///< Exclusive end of the device or current track body.
+    loia::usize read_end; ///< Exclusive end of the device or current track body.
 
     //! Set when a low-level write() fails. The per-event helpers cannot return
     //! a status, so the top-level write() surfaces the error instead.
@@ -102,7 +100,7 @@ private:
 
 protected:
     // write
-    bool write(const void *, int64_t);
+    bool write(const void *, loia::i64);
     void write_short(int);
     void write_long(int);
     bool write_track(const MidiTrack &);
@@ -113,11 +111,11 @@ protected:
     void write_status(int type, int channel);
 
     // read
-    void read(void *, size_t);
-    loia::Vec<unsigned char> read_payload(size_t length);
+    void read(void *, loia::usize);
+    loia::Vec<unsigned char> read_payload(loia::usize length);
     int getvl();
     int read_short();
-    uint32_t read_long();
+    loia::u32 read_long();
     bool read_event(MidiEvent &);
     bool read_track();
 

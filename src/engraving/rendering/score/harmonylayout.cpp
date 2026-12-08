@@ -26,6 +26,7 @@
 #include <loia/flat_set.h>
 #include <loia/limits.h>
 #include <loia/math.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "dom/factory.h"
@@ -322,7 +323,7 @@ void HarmonyLayout::layout_modifier_parentheses(const Harmony *item, Harmony::La
     double additional_space = 0.0;
     bool prev_paren = false;
 
-    for (size_t i = 0; i < item_list.size(); i++) {
+    for (loia::usize i = 0; i < item_list.size(); i++) {
         HarmonyRenderItem &render_item = item_list[i];
         double padding = i != 0 ? compute_padding(item_list[i - 1], render_item) : 0.0;
 
@@ -398,13 +399,13 @@ void HarmonyLayout::render(Harmony *item, Harmony::LayoutData *ldata, const Layo
     // Index ranges into ldata->render_item_list paired with each chord's final width
     struct ChordSegmentRange {
         double width = 0.0;
-        size_t begin = 0;
-        size_t end = 0;
+        loia::usize begin = 0;
+        loia::usize end = 0;
     };
 
     loia::Vec<ChordSegmentRange> chord_text_segments;
 
-    for (size_t i = 0; i < display_chords.size(); ++i) {
+    for (loia::usize i = 0; i < display_chords.size(); ++i) {
         harmony_ctx.h_align = true;
         for (const auto &action : display_chords[i]) render_display_action(item, ldata, action, harmony_ctx, ctx);
 
@@ -438,7 +439,7 @@ void HarmonyLayout::render(Harmony *item, Harmony::LayoutData *ldata, const Layo
             }
         }
 
-        const size_t seg_begin = ldata->render_item_list.size();
+        const loia::usize seg_begin = ldata->render_item_list.size();
         ldata->render_item_list.append(loia::move(harmony_ctx.render_item_list));
         chord_text_segments.push_back({harmony_ctx.x(), seg_begin, ldata->render_item_list.size()});
         if (i + 1 == display_chords.size()) {
@@ -489,7 +490,7 @@ void HarmonyLayout::render(Harmony *item, Harmony::LayoutData *ldata, const Layo
             diff *= 0.5;
         }
 
-        for (size_t idx = range.begin; idx < range.end; ++idx) {
+        for (loia::usize idx = range.begin; idx < range.end; ++idx) {
             ldata->render_item_list[idx].movex(diff);
         }
     }

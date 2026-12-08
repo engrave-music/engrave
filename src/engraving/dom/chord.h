@@ -367,7 +367,7 @@ public:
     }
 
     const NoteParenthesisInfo *find_note_parenthesis_info(const Note *note) const;
-    size_t parenthesis_group_index(const NoteParenthesisInfo *info) const;
+    loia::usize parenthesis_group_index(const NoteParenthesisInfo *info) const;
     const NoteParenthesisInfo *matching_parenthesis_group(const NoteParenthesisInfo &group) const;
     void add_note_parenthesis_info(NoteParenthesisInfo note_paren_info);
     void remove_note_parenthesis_info(const NoteParenthesisInfo *note_paren_info);
@@ -477,11 +477,11 @@ public:
     GraceNotesView grace_notes_before(bool filter_unplayable = false) const;
     GraceNotesView grace_notes_after(bool filter_unplayable = false) const;
 
-    size_t grace_index() const { return grace_index_; }
+    loia::usize grace_index() const { return grace_index_; }
 
-    void set_grace_index(size_t val) { grace_index_ = val; }
+    void set_grace_index(loia::usize val) { grace_index_ = val; }
 
-    Chord *grace_note_at(size_t idx) const;
+    Chord *grace_note_at(loia::usize idx) const;
 
     int line(bool up) const { return up ? up_line() : down_line(); }
 
@@ -692,7 +692,7 @@ private:
     TremoloSingleChordId tremolo_single_chord_{};
 
     loia::Vec<ChordId> grace_notes_; // storage for all grace notes
-    size_t grace_index_ = 0;         // if this is a grace note, index in parent list
+    loia::usize grace_index_ = 0;    // if this is a grace note, index in parent list
 
     bool is_trill_cue_note_ = false;
 

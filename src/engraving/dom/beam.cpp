@@ -26,6 +26,7 @@
 #include <loia/array.h>
 #include <loia/math.h>
 #include <loia/optional.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "beamgrouping.h"
@@ -251,7 +252,7 @@ void Beam::add_chord_rest(ChordRest *a) {
         // in the score
         //
         if (a->segment() && !elements_.empty()) {
-            for (size_t i = 0; i < elements_.size(); ++i) {
+            for (loia::usize i = 0; i < elements_.size(); ++i) {
                 ChordRest *el = resolve(elements_[i]);
                 Segment *s = el ? el->segment() : nullptr;
                 if (s && ((s->tick() > a->segment()->tick()) ||
@@ -296,7 +297,7 @@ const Chord *Beam::find_chord_with_custom_stem_direction() const {
 
 const BeamSegment *Beam::top_level_segment_for_element(const ChordRest *element) const {
     const loia::Vec<BeamSegment> &segments = beam_segments();
-    size_t segments_size = segments.size();
+    loia::usize segments_size = segments.size();
 
     IF_ASSERT_FAILED(segments_size > 0) { return nullptr; }
 
@@ -562,7 +563,7 @@ PairF Beam::beam_pos() const {
 
 void Beam::set_beam_pos(const PairF &bp) {
     const auto &fragments = ldata()->fragments;
-    uint32_t ordinal = fragments.empty() ? 0 : static_cast<uint32_t>(fragments.size() - 1);
+    loia::u32 ordinal = fragments.empty() ? 0 : static_cast<loia::u32>(fragments.size() - 1);
     bool found = false;
     for (const auto &entry : authored_overrides.entries) {
         if (entry.child.role == AuthoredChildRole::BEAM_FRAGMENT && entry.child.direction == direction_idx() &&
@@ -572,7 +573,7 @@ void Beam::set_beam_pos(const PairF &bp) {
         }
     }
     const PairF value = no_slope() ? PairF((bp.first + bp.second) * 0.5, (bp.first + bp.second) * 0.5) : bp;
-    authored_overrides.set({{AuthoredChildRole::BEAM_FRAGMENT, ordinal, static_cast<uint8_t>(direction_idx())},
+    authored_overrides.set({{AuthoredChildRole::BEAM_FRAGMENT, ordinal, static_cast<loia::u8>(direction_idx())},
                             Pid::BEAM_POS,
                             PropertyValue::from_value(value),
                             PropertyFlags::NOSTYLE});

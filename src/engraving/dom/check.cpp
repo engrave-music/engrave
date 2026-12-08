@@ -21,6 +21,7 @@
  */
 
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "chordrest.h"
@@ -73,8 +74,8 @@ void Score::check_score() {
     }
 
     ChordRest *lcr = 0;
-    for (size_t staff_idx = 0; staff_idx < staves_.size(); ++staff_idx) {
-        size_t track = staff_idx * ::mu::engraving::voices;
+    for (loia::usize staff_idx = 0; staff_idx < staves_.size(); ++staff_idx) {
+        loia::usize track = staff_idx * ::mu::engraving::voices;
         Fraction tick = Fraction(0, 1);
         Staff *st = staff(staff_idx);
         for (Segment *s = first_measure()->first(SegmentType::CHORD_REST); s; s = s->next1(SegmentType::CHORD_REST)) {
@@ -151,9 +152,9 @@ EngravingResult<void> Score::sanity_check_local() {
 
     for (Measure *m = first_measure(); m; m = m->next_measure()) {
         Fraction m_len = m->ticks();
-        size_t end_staff = staves().size();
+        loia::usize end_staff = staves().size();
 
-        for (size_t staff_idx = 0; staff_idx < end_staff; ++staff_idx) {
+        for (loia::usize staff_idx = 0; staff_idx < end_staff; ++staff_idx) {
             Rest *fmrest0 = nullptr; // full measure rest in voice 0
             Fraction voices[::mu::engraving::voices];
 
@@ -243,7 +244,7 @@ EngravingResult<void> Score::sanity_check_local() {
 
 bool Score::check_keys() {
     bool rc = true;
-    for (size_t i = 0; i < nstaves(); ++i) {
+    for (loia::usize i = 0; i < nstaves(); ++i) {
         Key k = staff(i)->key(Fraction(0, 1));
         for (Measure *m = first_measure(); m; m = m->next_measure()) {
             Segment *s = m->find_segment(SegmentType::KEY_SIG, m->tick());

@@ -23,6 +23,7 @@
 
 #include <loia/optional.h>
 #include <loia/str_view.h>
+#include <loia/types.h>
 
 #include "../types/typesconv.h"
 #include "engraving/style/styletypes.h"
@@ -190,20 +191,20 @@ loia::Pair<DynamicType, loia::String> Dynamic::parse_dynamic_text(const loia::St
     constexpr loia::StrView open = "<sym>";
     constexpr loia::StrView close = "</sym>";
 
-    size_t line_end = 0;
-    loia::Optional<size_t> last_close;
-    for (size_t start = 0; start < text.size();) {
+    loia::usize line_end = 0;
+    loia::Optional<loia::usize> last_close;
+    for (loia::usize start = 0; start < text.size();) {
         if (start >= line_end) {
             line_end = text.find_first_of("\r\n", start).value_or(text.size());
             const loia::StrView line = text.substr(start, line_end - start);
             const auto last = line.rfind(close);
-            last_close = last ? loia::Optional<size_t>(start + *last) : loia::nullopt;
+            last_close = last ? loia::Optional<loia::usize>(start + *last) : loia::nullopt;
             if (start == line_end) {
                 ++start;
                 continue;
             }
         }
-        size_t end = start;
+        loia::usize end = start;
         while (last_close && end + open.size() <= *last_close && text.substr(end).starts_with(open)) {
             const auto close_pos = text.find(close, end + open.size());
             if (!close_pos) break;
@@ -223,7 +224,7 @@ loia::Pair<DynamicType, loia::String> Dynamic::parse_dynamic_text(const loia::St
         }
 
         const loia::StrView candidate = text.substr(start, end - start);
-        for (size_t i = 0; i < dyn_list.size(); ++i) {
+        for (loia::usize i = 0; i < dyn_list.size(); ++i) {
             if (TConv::to_xml(DynamicType(i)) == candidate || dyn_list[i].text == candidate) {
                 const loia::StrView replacement(dyn_list[i].text);
                 loia::String replaced;

@@ -25,6 +25,7 @@
 #include <loia/algo.h>
 #include <loia/limits.h>
 #include <loia/math.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -82,7 +83,7 @@ void ParenthesisLayout::layout_chord_parentheses(const Chord *chord, const Layou
     const double spatium = chord->spatium();
     const PointF staff_offset = chord->staff_offset();
 
-    for (uint32_t i = 0; i < static_cast<uint32_t>(groups.size()); ++i) {
+    for (loia::u32 i = 0; i < static_cast<loia::u32>(groups.size()); ++i) {
         auto &group = groups[i];
         ParenthesisData &left = group.left;
         ParenthesisData &right = group.right;

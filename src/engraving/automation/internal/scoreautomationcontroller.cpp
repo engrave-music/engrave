@@ -27,6 +27,7 @@
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/optional.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "engraving/automation/automationdata.h"
@@ -75,14 +76,14 @@ static AutomationPoint make_tempo_point(real_t normalized_bps, loia::Optional<EI
 static AutomationPoint::Ease change_method_to_ease(ChangeMethod) { return AutomationPoint::Ease::none(); }
 
 //! NOTE: segments are ordered by utick; returns the index of the last one starting at or before utick
-static loia::Optional<size_t> find_segment_index(const loia::Vec<RepeatSegmentInfo> &segments, utick_t utick) {
+static loia::Optional<loia::usize> find_segment_index(const loia::Vec<RepeatSegmentInfo> &segments, utick_t utick) {
     const auto it = loia::upper_bound(segments.begin(), segments.end(), utick,
                                       [](utick_t u, const RepeatSegmentInfo &seg) noexcept { return u < seg.utick; });
     if (it == segments.begin()) {
         return loia::nullopt;
     }
 
-    return size_t((it - 1) - segments.begin());
+    return loia::usize((it - 1) - segments.begin());
 }
 
 ScoreAutomationController::StaffRange::StaffRange(const Score *score, staff_idx_t staff_idx_from, staff_idx_t staff_idx_to) {
@@ -325,7 +326,7 @@ void ScoreAutomationController::insert_time(const Fraction &tick, const Fraction
 
             // Re-express the point in raw-tick coordinates local to its repeat pass,
             // so the shift below is correct even for a pass other than the first
-            const loia::Optional<size_t> old_idx = find_segment_index(old_segments, utick);
+            const loia::Optional<loia::usize> old_idx = find_segment_index(old_segments, utick);
             if (!old_idx || *old_idx >= new_segments.size()) {
                 continue; // no corresponding pass anymore (edit changed the repeat structure itself)
             }
@@ -480,7 +481,7 @@ void ScoreAutomationController::update(const UpdateRequest &request, const Autom
         const int measure_from = (it == repeat_from_it) ? loia::max(seg->tick, request.tick_from) : seg->tick;
 
         const loia::Vec<const Measure *> &seg_measures = seg->measure_list();
-        for (size_t mi = 0; mi < seg_measures.size(); ++mi) {
+        for (loia::usize mi = 0; mi < seg_measures.size(); ++mi) {
             const Measure *measure = seg_measures[mi];
             if (measure->end_tick().ticks() <= measure_from) {
                 continue;
@@ -923,7 +924,7 @@ void ScoreAutomationController::add_measure_repeat_points(UpdateContext &ctx) {
         return;
     }
 
-    loia::HashMap<uint64_t, loia::Vec<AutomationCurve *>> curves_by_staff;
+    loia::HashMap<loia::u64, loia::Vec<AutomationCurve *>> curves_by_staff;
     for (auto &[key, curve] : ctx.curves) {
         const loia::Optional<muse::ID> staff_id = key.staff_id();
         if (staff_id) {
@@ -1299,7 +1300,7 @@ loia::Vec<AutomationCurveKey> ScoreAutomationController::resolve_keys(const Engr
 
     loia::Vec<AutomationCurveKey> result;
 
-    auto try_add_staff_key = [type, score, &range, &result](staff_idx_t staff_idx, loia::Optional<size_t> voice_idx = loia::nullopt) {
+    auto try_add_staff_key = [type, score, &range, &result](staff_idx_t staff_idx, loia::Optional<loia::usize> voice_idx = loia::nullopt) {
         if (!range.contains(staff_idx)) {
             return;
         }
@@ -1354,8 +1355,8 @@ void ScoreAutomationController::mirror_edits_to_repeats(const AutomationCurveKey
     }
 
     // Bounded by the original size, since mirrored edits are appended to the same vector below
-    const size_t original_edit_count = edits.size();
-    for (size_t i = 0; i < original_edit_count; ++i) {
+    const loia::usize original_edit_count = edits.size();
+    for (loia::usize i = 0; i < original_edit_count; ++i) {
         // Copied by value: push_back below may reallocate edits
         AutomationPointEdit local_edit = edits[i];
         const auto source_it = repeat_list.find_repeat_segment_from_u_tick(local_edit.tick);

@@ -2,8 +2,6 @@
 #pragma once
 
 #include <assert.h>
-#include <stddef.h>
-#include <stdint.h>
 
 #include <loia/alloc.h>
 #include <loia/box.h>
@@ -65,20 +63,20 @@ struct TypedDomPool {
     void bind_lookup_view(PoolLookupView *view) noexcept {
         lookup_view_ = view;
         if (!lookup_view_) return;
-        static_assert(offsetof(Chunk, live_mask) == 0, "PoolLookupView assumes Chunk::live_mask at offset 0");
-        static_assert(offsetof(Chunk, gen) == 16, "PoolLookupView assumes Chunk::gen at offset 16");
-        static_assert(offsetof(Chunk, storage) % 8 == 0, "PoolLookupView assumes Chunk::storage is 8-byte aligned");
-        static_assert((offsetof(Chunk, storage) >> 3) <= 255, "Chunk::storage offset exceeds PoolLookupView range");
+        static_assert(__builtin_offsetof(Chunk, live_mask) == 0, "PoolLookupView assumes Chunk::live_mask at offset 0");
+        static_assert(__builtin_offsetof(Chunk, gen) == 16, "PoolLookupView assumes Chunk::gen at offset 16");
+        static_assert(__builtin_offsetof(Chunk, storage) % 8 == 0, "PoolLookupView assumes Chunk::storage is 8-byte aligned");
+        static_assert((__builtin_offsetof(Chunk, storage) >> 3) <= 255, "Chunk::storage offset exceeds PoolLookupView range");
         static_assert(sizeof(SlotStorage) <= 65535, "SlotStorage size exceeds PoolLookupView slot_stride range");
-        lookup_view_->slot_stride = static_cast<uint16_t>(sizeof(SlotStorage));
-        lookup_view_->storage_offset_qwords = static_cast<uint8_t>(offsetof(Chunk, storage) >> 3);
-        lookup_view_->chunk_shift = static_cast<uint8_t>(ctz64(ChunkSize));
+        lookup_view_->slot_stride = static_cast<loia::u16>(sizeof(SlotStorage));
+        lookup_view_->storage_offset_qwords = static_cast<loia::u8>(__builtin_offsetof(Chunk, storage) >> 3);
+        lookup_view_->chunk_shift = static_cast<loia::u8>(ctz64(ChunkSize));
         sync_lookup_view();
     }
 
     template <typename ConstructFn>
     loia::Pair<DomId, T *> emplace_with(ConstructFn &&construct_fn) {
-        const uint32_t slot = acquire_slot();
+        const loia::u32 slot = acquire_slot();
         auto &chunk = *chunks_[slot / ChunkSize];
         const loia::usize local = slot % ChunkSize;
         auto &storage = chunk.storage[local];
@@ -89,7 +87,7 @@ struct TypedDomPool {
             TypedDomPool &pool;
             Chunk &chunk;
             loia::usize local;
-            uint32_t slot;
+            loia::u32 slot;
             SlotStorage &storage;
             bool constructed = false;
 
@@ -141,7 +139,7 @@ struct TypedDomPool {
     T *get(DomId id) const noexcept {
         if (id.is_null() || id.is_layout_pool() != layout_pool_) return nullptr;
         if (type_tag_ != ElementType::INVALID && id.type() != type_tag_) return nullptr;
-        const uint32_t idx = id.index();
+        const loia::u32 idx = id.index();
         if (idx >= next_fresh_) return nullptr;
         const auto &chunk = *chunks_[idx / ChunkSize];
         const loia::usize local = idx % ChunkSize;
@@ -150,7 +148,7 @@ struct TypedDomPool {
         return payload(chunk, local);
     }
 
-    void destroy(T *ptr, uint32_t slot_index) noexcept {
+    void destroy(T *ptr, loia::u32 slot_index) noexcept {
         assert(slot_index < next_fresh_);
         auto &chunk = *chunks_[slot_index / ChunkSize];
         const loia::usize local = slot_index % ChunkSize;
@@ -183,7 +181,7 @@ struct TypedDomPool {
         if (empty()) return;
         for (loia::usize c = 0; c < chunks_.size(); ++c) {
             auto &chunk = *chunks_[c];
-            for (uint64_t live = chunk.live_mask & ~chunk.destroying_mask; live != 0; live &= live - 1) {
+            for (loia::u64 live = chunk.live_mask & ~chunk.destroying_mask; live != 0; live &= live - 1) {
                 const loia::usize local = ctz64(live);
                 T *ptr = payload(chunk, local);
                 if constexpr (requires { fn(DomId{}, *ptr); }) {
@@ -193,7 +191,7 @@ struct TypedDomPool {
                             tag = ptr->type();
                         }
                     }
-                    const auto slot1 = static_cast<uint32_t>(c * ChunkSize + local + 1u);
+                    const auto slot1 = static_cast<loia::u32>(c * ChunkSize + local + 1u);
                     fn(DomId::make(slot1, chunk.gen[local], tag, layout_pool_), *ptr);
                 } else {
                     fn(*ptr);
@@ -207,7 +205,7 @@ struct TypedDomPool {
         if (empty()) return;
         for (loia::usize c = 0; c < chunks_.size(); ++c) {
             const auto &chunk = *chunks_[c];
-            for (uint64_t live = chunk.live_mask & ~chunk.destroying_mask; live != 0; live &= live - 1) {
+            for (loia::u64 live = chunk.live_mask & ~chunk.destroying_mask; live != 0; live &= live - 1) {
                 const loia::usize local = ctz64(live);
                 const T *ptr = payload(chunk, local);
                 if constexpr (requires { fn(DomId{}, *ptr); }) {
@@ -217,7 +215,7 @@ struct TypedDomPool {
                             tag = ptr->type();
                         }
                     }
-                    const auto slot1 = static_cast<uint32_t>(c * ChunkSize + local + 1u);
+                    const auto slot1 = static_cast<loia::u32>(c * ChunkSize + local + 1u);
                     fn(DomId::make(slot1, chunk.gen[local], tag, layout_pool_), *ptr);
                 } else {
                     fn(*ptr);
@@ -242,16 +240,16 @@ struct TypedDomPool {
         return true;
     }
 
-    uint32_t live_count() const noexcept { return live_count_; }
+    loia::u32 live_count() const noexcept { return live_count_; }
 
     bool empty() const noexcept { return live_count_ == 0; }
 
     loia::usize chunk_count() const noexcept { return chunks_.size(); }
 
     struct ChunkMeta {
-        uint64_t live_mask = 0;
-        uint32_t gen[ChunkSize];
-        uint32_t next_free[ChunkSize];
+        loia::u64 live_mask = 0;
+        loia::u32 gen[ChunkSize];
+        loia::u32 next_free[ChunkSize];
     };
 
     // Match ASan's 8-byte shadow granularity so adjacent slots poison independently.
@@ -259,7 +257,7 @@ struct TypedDomPool {
     static constexpr loia::usize slot_size = (sizeof(T) + 7u) & ~loia::usize{7u};
 
     struct alignas(slot_align) SlotCopy {
-        uint32_t slot_idx = 0;
+        loia::u32 slot_idx = 0;
         alignas(slot_align) loia::u8 storage[slot_size];
     };
 
@@ -320,11 +318,11 @@ struct TypedDomPool {
         SlotCopy *entries = nullptr;
         loia::usize capacity = 0;
         loia::usize constructed = 0;
-        uint32_t live_count = 0;
-        uint32_t next_fresh = 0;
-        uint32_t free_head = invalid_slot;
-        uint32_t min_gen = 1u;
-        uint32_t max_gen = 1u;
+        loia::u32 live_count = 0;
+        loia::u32 next_fresh = 0;
+        loia::u32 free_head = invalid_slot;
+        loia::u32 min_gen = 1u;
+        loia::u32 max_gen = 1u;
     };
 
     PoolSnapshot capture_snapshot() const {
@@ -361,10 +359,10 @@ struct TypedDomPool {
 
         for (loia::usize c = 0; c < chunks_.size(); ++c) {
             const Chunk &chunk = *chunks_[c];
-            for (uint64_t live = chunk.live_mask; live != 0; live &= live - 1) {
+            for (loia::u64 live = chunk.live_mask; live != 0; live &= live - 1) {
                 const loia::usize local = ctz64(live);
                 SlotCopy &dst = snap.entries[snap.constructed];
-                dst.slot_idx = static_cast<uint32_t>(c * ChunkSize + local);
+                dst.slot_idx = static_cast<loia::u32>(c * ChunkSize + local);
                 DomPoolSnapshotTraits<T>::copy_construct(dst.storage, *payload(chunk, local));
                 ++snap.constructed;
             }
@@ -382,7 +380,7 @@ struct TypedDomPool {
         for (loia::usize c = snap.chunks.size(); c < chunks_.size(); ++c) {
             Chunk &chunk = *chunks_[c];
             assert(chunk.destroying_mask == 0);
-            for (uint64_t live = chunk.live_mask; live != 0; live &= live - 1) {
+            for (loia::u64 live = chunk.live_mask; live != 0; live &= live - 1) {
                 const loia::usize local = ctz64(live);
                 T *ptr = payload(chunk, local);
                 chunk.live_mask &= ~bit(local);
@@ -398,13 +396,13 @@ struct TypedDomPool {
             chunks_.pop_back();
         }
         if (next_fresh_ > chunks_.size() * ChunkSize) {
-            next_fresh_ = static_cast<uint32_t>(chunks_.size() * ChunkSize);
+            next_fresh_ = static_cast<loia::u32>(chunks_.size() * ChunkSize);
         }
         sync_lookup_view();
         if (popped_extra_chunks && max_gen_ > min_gen_) {
             min_gen_ = max_gen_;
         }
-        const uint32_t init_chunk_gen = (min_gen_ > snap.min_gen) ? min_gen_ : snap.min_gen;
+        const loia::u32 init_chunk_gen = (min_gen_ > snap.min_gen) ? min_gen_ : snap.min_gen;
         if (chunks_.size() < snap.chunks.size()) {
             chunks_.reserve(snap.chunks.size());
             sync_lookup_view();
@@ -419,11 +417,11 @@ struct TypedDomPool {
             Chunk &chunk = *chunks_[c];
             assert(chunk.destroying_mask == 0);
             const ChunkMeta &meta = snap.chunks[c];
-            const uint64_t cur_mask = chunk.live_mask;
-            const uint64_t snap_mask = meta.live_mask;
+            const loia::u64 cur_mask = chunk.live_mask;
+            const loia::u64 snap_mask = meta.live_mask;
 
             // Case B: live now, dead in snapshot.
-            for (uint64_t dead = cur_mask & ~snap_mask; dead != 0; dead &= dead - 1) {
+            for (loia::u64 dead = cur_mask & ~snap_mask; dead != 0; dead &= dead - 1) {
                 const loia::usize local = ctz64(dead);
                 T *ptr = payload(chunk, local);
                 chunk.live_mask &= ~bit(local);
@@ -435,10 +433,10 @@ struct TypedDomPool {
             }
 
             // Cases C (live -> live) and D (dead -> live). Case A (dead -> dead) remains poisoned.
-            for (uint64_t live = snap_mask; live != 0; live &= live - 1) {
+            for (loia::u64 live = snap_mask; live != 0; live &= live - 1) {
                 const loia::usize local = ctz64(live);
                 assert(snap_cursor < snap.constructed);
-                assert(snap.entries[snap_cursor].slot_idx == static_cast<uint32_t>(c * ChunkSize + local));
+                assert(snap.entries[snap_cursor].slot_idx == static_cast<loia::u32>(c * ChunkSize + local));
                 if ((cur_mask & bit(local)) != 0) {
                     T *ptr = payload(chunk, local);
                     chunk.live_mask &= ~bit(local);
@@ -500,7 +498,7 @@ struct TypedDomPool {
         snap.reset();
     }
 
-    void set_generation_for_test(uint32_t slot_index, uint32_t gen) noexcept {
+    void set_generation_for_test(loia::u32 slot_index, loia::u32 gen) noexcept {
         assert(slot_index < next_fresh_);
         assert(gen >= 1u && gen <= DomId::max_generation);
         chunks_[slot_index / ChunkSize]->gen[slot_index % ChunkSize] = gen;
@@ -511,9 +509,9 @@ struct TypedDomPool {
 
 private:
     struct InFlightGuard {
-        uint32_t &count;
+        loia::u32 &count;
 
-        explicit InFlightGuard(uint32_t &c) noexcept : count(c) { ++count; }
+        explicit InFlightGuard(loia::u32 &c) noexcept : count(c) { ++count; }
 
         ~InFlightGuard() noexcept { --count; }
     };
@@ -523,27 +521,27 @@ private:
     };
 
     struct Chunk {
-        explicit Chunk(uint32_t initial_gen) noexcept {
+        explicit Chunk(loia::u32 initial_gen) noexcept {
             for (loia::usize i = 0; i < ChunkSize; ++i) {
                 gen[i] = initial_gen;
                 next_free[i] = invalid_slot;
             }
         }
 
-        uint64_t live_mask = 0;
-        uint64_t destroying_mask = 0;
-        uint32_t gen[ChunkSize];
-        uint32_t next_free[ChunkSize];
+        loia::u64 live_mask = 0;
+        loia::u64 destroying_mask = 0;
+        loia::u32 gen[ChunkSize];
+        loia::u32 next_free[ChunkSize];
         SlotStorage storage[ChunkSize];
     };
 
-    static constexpr uint32_t invalid_slot = ~uint32_t{0};
+    static constexpr loia::u32 invalid_slot = ~loia::u32{0};
 
-    static constexpr loia::usize ctz64(uint64_t mask) noexcept {
+    static constexpr loia::usize ctz64(loia::u64 mask) noexcept {
         return static_cast<loia::usize>(__builtin_ctzll(static_cast<unsigned long long>(mask)));
     }
 
-    static constexpr uint64_t bit(loia::usize local) noexcept { return uint64_t{1} << local; }
+    static constexpr loia::u64 bit(loia::usize local) noexcept { return loia::u64{1} << local; }
 
     static T *payload(Chunk &chunk, loia::usize local) noexcept {
         return __builtin_launder(reinterpret_cast<T *>(chunk.storage[local].bytes));
@@ -565,9 +563,9 @@ private:
 #endif
     }
 
-    uint32_t acquire_slot() {
+    loia::u32 acquire_slot() {
         if (free_head_ != invalid_slot) {
-            const uint32_t slot = free_head_;
+            const loia::u32 slot = free_head_;
             free_head_ = chunks_[slot / ChunkSize]->next_free[slot % ChunkSize];
             return slot;
         }
@@ -582,7 +580,7 @@ private:
             }
             chunks_.push_back(raw_chunk);
         }
-        const uint32_t slot = next_fresh_++;
+        const loia::u32 slot = next_fresh_++;
         sync_lookup_view();
         return slot;
     }
@@ -598,12 +596,12 @@ private:
         return true;
     }
 
-    void free_slot(Chunk &chunk, loia::usize local, uint32_t slot) noexcept {
+    void free_slot(Chunk &chunk, loia::usize local, loia::u32 slot) noexcept {
         chunk.next_free[local] = free_head_;
         free_head_ = slot;
     }
 
-    static Chunk *alloc_chunk(uint32_t initial_gen) {
+    static Chunk *alloc_chunk(loia::u32 initial_gen) {
         auto *mem = static_cast<Chunk *>(loia::alloc_bytes(sizeof(Chunk), alignof(Chunk)));
         if (!mem) {
             loia::oom_abort();
@@ -628,12 +626,12 @@ private:
 
     loia::Vec<Chunk *> chunks_;
     PoolLookupView *lookup_view_ = nullptr;
-    uint32_t live_count_ = 0;
-    uint32_t in_flight_count_ = 0;
-    uint32_t next_fresh_ = 0;
-    uint32_t free_head_ = invalid_slot;
-    uint32_t min_gen_ = 1u;
-    uint32_t max_gen_ = 1u;
+    loia::u32 live_count_ = 0;
+    loia::u32 in_flight_count_ = 0;
+    loia::u32 next_fresh_ = 0;
+    loia::u32 free_head_ = invalid_slot;
+    loia::u32 min_gen_ = 1u;
+    loia::u32 max_gen_ = 1u;
     ElementType type_tag_ = ElementType::INVALID;
     bool layout_pool_ = false;
 };

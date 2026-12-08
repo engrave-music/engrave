@@ -28,6 +28,7 @@
 #include <loia/io.h>
 #include <loia/math.h>
 #include <loia/str_view.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -2054,7 +2055,7 @@ static constexpr auto embellishment_types = to_loia_array<loia::StrView>({
     "HA HG F HG F HG F",
 });
 
-loia::String TConv::to_xml(EmbellishmentType v) { return muse::text_ops::number(static_cast<size_t>(v)); }
+loia::String TConv::to_xml(EmbellishmentType v) { return muse::text_ops::number(static_cast<loia::usize>(v)); }
 
 EmbellishmentType TConv::from_xml(loia::StrView tag, EmbellishmentType def) {
     if (const auto v = muse::text_ops::parse_int<int>(tag)) {
@@ -2071,7 +2072,7 @@ loia::Vec<loia::String> TConv::embellishment_notes(EmbellishmentType v) {
     return muse::text_ops::split_strings(::embellishment_types[idx], ' ');
 }
 
-size_t TConv::embellishments_count() { return ::embellishment_types.size(); }
+loia::usize TConv::embellishments_count() { return ::embellishment_types.size(); }
 
 //! TODO Add xml names
 static constexpr auto chordline_types = to_loia_array<XmlItem<ChordLineType>>({

@@ -24,6 +24,7 @@
 
 #include <loia/algo.h>
 #include <loia/math.h>
+#include <loia/types.h>
 
 #include "log.h"
 #include "painterpath.h"
@@ -412,7 +413,7 @@ PainterPath Transform::map(const PainterPath &path) const {
         copy.translate(affine_.dx_, affine_.dy_);
     } else {
         // Full xform
-        for (size_t i = 0; i < path.element_count(); ++i) {
+        for (loia::usize i = 0; i < path.element_count(); ++i) {
             PainterPath::Element &e = copy.elements_[i];
             map_element(e.x, e.y, t);
         }

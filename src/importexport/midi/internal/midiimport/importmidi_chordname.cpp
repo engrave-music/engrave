@@ -25,6 +25,7 @@
 #include <loia/btree.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../midishared/midifile.h"
@@ -54,12 +55,12 @@ loia::String read_chord_root(uchar byte) {
 
     loia::String chord_root;
 
-    const size_t note_index = read_second_half(byte);
+    const loia::usize note_index = read_second_half(byte);
     if (note_index < notes.size()) {
         chord_root += notes[note_index];
     }
 
-    const size_t inversion_index = read_first_half(byte);
+    const loia::usize inversion_index = read_first_half(byte);
     if (inversion_index < inversions.size()) {
         chord_root += inversions[inversion_index];
     }

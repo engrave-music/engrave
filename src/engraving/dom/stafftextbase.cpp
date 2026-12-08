@@ -22,6 +22,8 @@
 
 #include "stafftextbase.h"
 
+#include <loia/types.h>
+
 #include "log.h"
 #include "score.h"
 #include "segment.h"
@@ -39,7 +41,7 @@ StaffTextBase::StaffTextBase(const StaffTextBase &st) : StaffTextBase(st.type(),
 StaffTextBase::StaffTextBase(ElementType type, const StaffTextBase &st)
     : TextBase(type, st), channel_actions_(st.channel_actions_), swing_parameters_(st.swing_parameters_),
       set_aeolus_stops_(st.set_aeolus_stops_), swing_(st.swing_), capo_(st.capo_) {
-    for (size_t i = 0; i < 4; ++i) {
+    for (loia::usize i = 0; i < 4; ++i) {
         channel_names_[i] = st.channel_names_[i];
         aeolus_stops_[i] = st.aeolus_stops_[i];
     }

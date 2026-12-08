@@ -24,6 +24,7 @@
 
 #include <loia/fn.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "measurebase.h"
@@ -176,7 +177,7 @@ public:
     void init();
 
     void add_impl(EngravingItem *);
-    void add_at_idx(FretDiagram *fret_diagram, size_t idx);
+    void add_at_idx(FretDiagram *fret_diagram, loia::usize idx);
 
     double text_scale() const { return text_scale_; }
 
@@ -204,7 +205,7 @@ public:
 private:
 
     void update_invisible_diagrams(const loia::Vec<loia::String> &current_diagrams);
-    size_t compute_insertion_idx(const loia::String &name_of_diagram_before_this);
+    loia::usize compute_insertion_idx(const loia::String &name_of_diagram_before_this);
 
     double text_scale_ = 0.0;
     double diagram_scale_ = 0.0;

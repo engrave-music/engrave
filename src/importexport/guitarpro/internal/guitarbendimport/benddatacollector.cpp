@@ -22,6 +22,7 @@
 #include "benddatacollector.h"
 
 #include <loia/algo.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "../utils.h"
@@ -135,7 +136,7 @@ static void fill_normal_bend_data(BendDataContext &bend_data_ctx, const Imported
     track_idx_t track = chord->track();
     Fraction tick = chord->tick();
 
-    for (size_t i = 0; i < imported_info.segments.size(); i++) {
+    for (loia::usize i = 0; i < imported_info.segments.size(); i++) {
         const auto &seg = imported_info.segments[i];
         const int offset_from_start = (i == 0) ? imported_info.time_offset_from_start : 0;
 
@@ -148,7 +149,7 @@ static void fill_normal_bend_data(BendDataContext &bend_data_ctx, const Imported
 
         data.start_factor = (double) distance_to_bend_start / current_segment_length;
         data.end_factor = (double) (distance_to_bend_start + bend_length) / current_segment_length;
-        size_t note_idx = muse::index_of(note->chord()->notes(), note);
+        loia::usize note_idx = muse::index_of(note->chord()->notes(), note);
 
         if (imported_info.connection_type == ConnectionToNextNoteType::MAIN_NOTE_CONNECTS) {
             bend_data_ctx.tied_notes_bends_data[track][tick][note_idx] = loia::move(data);
@@ -197,8 +198,8 @@ void BendDataCollector::regroup_bend_data_by_tied_chords() {
                             note_info.type = BendType::HOLD;
                             // rewriting first note's info about should it connect to next or not
                             auto &first_chord_data = regrouped_data_by_tied_chords_[track][main_tick].begin()->second;
-                            size_t note_index = loia::min(muse::index_of(current_note->chord()->notes(), current_note),
-                                                          first_chord_data.chord->notes().size() - 1);
+                            loia::usize note_index = loia::min(muse::index_of(current_note->chord()->notes(), current_note),
+                                                               first_chord_data.chord->notes().size() - 1);
                             first_chord_data.data_by_note[first_chord_data.chord->notes()[note_index]].connection_type =
                                 ConnectionToNextNoteType::MAIN_NOTE_CONNECTS;
                         } else {
@@ -226,12 +227,12 @@ void BendDataCollector::regroup_bend_data_by_tied_chords() {
 void BendDataCollector::fill_bend_data_context(BendDataContext &bend_data_ctx) {
     for (auto &[track, track_info] : regrouped_data_by_tied_chords_) {
         for (auto &[tick, chunk] : track_info) {
-            size_t tied_bend_notes_amount = chunk.size();
+            loia::usize tied_bend_notes_amount = chunk.size();
 
             auto &first_chord_data = chunk.begin()->second;
             const Chord *first_chord = first_chord_data.chord;
 
-            for (size_t note_idx = 0; note_idx < first_chord->notes().size(); note_idx++) {
+            for (loia::usize note_idx = 0; note_idx < first_chord->notes().size(); note_idx++) {
                 const Note *main_note = first_chord->notes()[note_idx];
                 if (muse::contains(first_chord_data.data_by_note, main_note)) {
                     auto &data_for_first_note = first_chord_data.data_by_note.at(main_note);
@@ -240,7 +241,7 @@ void BendDataCollector::fill_bend_data_context(BendDataContext &bend_data_ctx) {
                     } else if (main_note->tie_for()) {
                         // last grace note should connect to next tied note instead of original note of chord
                         auto &last_chord_data = chunk.rbegin()->second;
-                        size_t note_index =
+                        loia::usize note_index =
                             loia::min(muse::index_of(main_note->chord()->notes(), main_note), last_chord_data.chord->notes().size() - 1);
                         last_chord_data.data_by_note[last_chord_data.chord->notes()[note_index]].connection_type =
                             (data_for_first_note.segments.size() > 1 ? ConnectionToNextNoteType::LAST_GRACE_CONNECTS :
@@ -249,11 +250,11 @@ void BendDataCollector::fill_bend_data_context(BendDataContext &bend_data_ctx) {
                 }
             }
 
-            size_t chunk_size = chunk.size();
+            loia::usize chunk_size = chunk.size();
             for (auto &[chunk_tick, chord_info] : chunk) {
                 const auto &notes_vec = chord_info.chord->notes();
                 const auto &notes_data = chord_info.data_by_note;
-                for (size_t i = 0; i < notes_vec.size(); ++i) {
+                for (loia::usize i = 0; i < notes_vec.size(); ++i) {
                     Note *n = notes_vec[i];
                     if (auto it = notes_data.find(n); it != notes_data.end()) {
                         fill_bend_data_for_note(bend_data_ctx, it->second, static_cast<int>(i), chunk_size == 1);
@@ -265,18 +266,18 @@ void BendDataCollector::fill_bend_data_context(BendDataContext &bend_data_ctx) {
 }
 
 void BendDataCollector::move_segments_to_tied_notes(tied_chords_bend_data_chunk_t &data_chunk, ImportedBendInfo &data_for_first_note,
-                                                    size_t note_idx) {
+                                                    loia::usize note_idx) {
     data_for_first_note.connection_type = ConnectionToNextNoteType::MAIN_NOTE_CONNECTS;
-    const size_t segments_size = data_for_first_note.segments.size();
-    size_t new_segments_size = segments_size;
+    const loia::usize segments_size = data_for_first_note.segments.size();
+    loia::usize new_segments_size = segments_size;
     const Note *note = data_for_first_note.note;
-    size_t diff = data_chunk.size() - segments_size;
+    loia::usize diff = data_chunk.size() - segments_size;
 
     IF_ASSERT_FAILED(data_chunk.size() >= segments_size) { return; }
 
     auto data_chunk_it = data_chunk.begin();
 
-    for (size_t i = 1; new_segments_size > 1; i++, new_segments_size--) {
+    for (loia::usize i = 1; new_segments_size > 1; i++, new_segments_size--) {
         const bool chord_exists = i < data_chunk.size();
         ++data_chunk_it;
         auto &next_chord_data = data_chunk_it->second;

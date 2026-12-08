@@ -21,6 +21,7 @@
  */
 
 #include <loia/flat_set.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../dom/articulation.h"
@@ -257,7 +258,7 @@ static Chord *find_linked_chord(Chord *c, Staff *nstaff) {
     Chord *nc = to_chord(ne);
     if (c->is_grace()) {
         Chord *pc = to_chord(c->ownership_parent());
-        size_t index = 0;
+        loia::usize index = 0;
         for (Chord *gc : pc->grace_notes()) {
             if (c == gc) {
                 break;
@@ -271,9 +272,9 @@ static Chord *find_linked_chord(Chord *c, Staff *nstaff) {
     return nc;
 }
 
-void Score::remove_part_tracked(Part *part, size_t part_idx) { mutate_part_membership(part, part_idx, false); }
+void Score::remove_part_tracked(Part *part, loia::usize part_idx) { mutate_part_membership(part, part_idx, false); }
 
-void Score::insert_part_tracked(Part *part, size_t target_part_index) { mutate_part_membership(part, target_part_index, true); }
+void Score::insert_part_tracked(Part *part, loia::usize target_part_index) { mutate_part_membership(part, target_part_index, true); }
 
 //    idx - index of staff in part
 
@@ -401,7 +402,7 @@ void Score::add_element_linked(EngravingItem *element, bool add_to_linked_staves
 
             Score *score = staff->score();
             staff_idx_t staff_idx = staff->idx();
-            size_t ntrack = staff_idx * ::mu::engraving::voices;
+            loia::usize ntrack = staff_idx * ::mu::engraving::voices;
             EngravingItem *ne;
 
             // The original must attach to the originating score, even when another score was visited first.
@@ -1063,7 +1064,7 @@ void Score::remove_element_linked(EngravingItem *element, bool remove_linked) {
         return;
     }
     Measure *repeat_measure = element->is_measure_repeat() ? to_measure_repeat(element)->first_measure_of_group() : nullptr;
-    size_t repeat_staff_idx = element->is_measure_repeat() ? element->staff_idx() : 0;
+    loia::usize repeat_staff_idx = element->is_measure_repeat() ? element->staff_idx() : 0;
     int repeat_num_measures = element->is_measure_repeat() ? to_measure_repeat(element)->num_measures() : 0;
 
     loia::Vec<Segment *> segments;

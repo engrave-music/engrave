@@ -30,6 +30,7 @@
 #include <loia/optional.h>
 #include <loia/sync.h>
 #include <loia/try.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "audio/common/audiotypes.h"
@@ -418,7 +419,7 @@ loia::Expected<samples_t, engine::StoreLimit> FluidTrack::process(float *buffer,
 #endif
     samples_t sample_offset = 0;
 
-    for (uint32_t i = 0; i < plan.size(); ++i) {
+    for (loia::u32 i = 0; i < plan.size(); ++i) {
         if (OfflineCancellation::requested()) return samples_t(0);
         const engine::ChunkSlice &slice = plan[i];
         LOIA_TRY_LET(const loia::Span<const engine::TimedMidiEvent> events, sequencer_.slice_events(slice));

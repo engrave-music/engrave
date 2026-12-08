@@ -24,6 +24,7 @@
 
 #include <loia/algo.h>
 #include <loia/btree.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "../editing/editcapo.h"
@@ -92,7 +93,7 @@ Staff::Staff(const Staff &staff) : EngravingItem(staff) {
         color_ = staff.color_;
         user_dist_ = staff.user_dist_;
         staff_type_list_.copy_from_for_checkpoint(staff.staff_type_list_);
-        for (size_t v = 0; v < ::mu::engraving::voices; ++v) {
+        for (loia::usize v = 0; v < ::mu::engraving::voices; ++v) {
             channel_list_[v] = staff.channel_list_[v];
             playback_voice_[v] = staff.playback_voice_[v];
         }
@@ -300,7 +301,7 @@ void Staff::set_voice_visible(voice_idx_t voice, bool visible) {
 bool Staff::can_disable_voice() const {
     auto voices = visibility_voices();
     int count_of_visible_voices = 0;
-    for (size_t i = 0; i < voices.size(); ++i) {
+    for (loia::usize i = 0; i < voices.size(); ++i) {
         if (voices[i]) {
             count_of_visible_voices++;
         }
@@ -1255,8 +1256,8 @@ void Staff::set_local_spatium(double old_val, double new_val, Fraction tick) {
         if (spanner->staff_idx() == staff_idx && spanner->is_s_line()) {
             auto *line = static_cast<SLine *>(spanner);
             const double scale = new_val / old_val;
-            const size_t n = line->value_line_segment_count();
-            for (size_t i = 0; i < n; ++i) {
+            const loia::usize n = line->value_line_segment_count();
+            for (loia::usize i = 0; i < n; ++i) {
                 LineSegmentDataBase *seg = line->value_line_segment_at(i);
                 seg->offset *= scale;
                 seg->offset2 *= scale;

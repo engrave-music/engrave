@@ -21,8 +21,6 @@
  */
 #pragma once
 
-#include <stdint.h>
-
 #include <loia/arc.h>
 #include <loia/hash_map.h>
 #include <loia/optional.h>
@@ -51,7 +49,7 @@ struct FontsDatabase {
     FontData font_data(const FontDataKey &require_key, Font::Type type) const;
     loia::Optional<loia::Arc<const loia::Vec<loia::u8>>> font_bytes(const FontDataKey &key) const;
 
-    uint64_t revision() const;
+    loia::u64 revision() const;
 
 private:
 
@@ -75,7 +73,7 @@ private:
     // Stable resource storage, including retired versions borrowed by old faces.
     // Every FontsEngine/FontFaceFT using this database must be destroyed first.
     loia::Vec<loia::Arc<const loia::Vec<loia::u8>>> font_bytes_;
-    uint64_t revision_ = 0;
+    loia::u64 revision_ = 0;
     int font_id_ = -1;
 };
 } // namespace muse::draw

@@ -22,12 +22,11 @@
 
 #include "importmidi.h"
 
-#include <stdint.h>
-
 #include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/span.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -182,7 +181,7 @@ void set_chord_voice(MidiChord &chord, int voice, MidiTimeline<MidiTuplet::Tuple
 }
 
 void find_all_tuplets_for_drums(MTrack &mtrack, TimeSigMap *sigmap, const ReducedFraction &basic_quant) {
-    const size_t drum_voice_count = 2;
+    const loia::usize drum_voice_count = 2;
     // drum track has 2 voices (stem up and stem down),
     // and tuplet detection is applicable for single voice drum tracks,
     // so split track chords into 2 voice groups,
@@ -200,13 +199,13 @@ void find_all_tuplets_for_drums(MTrack &mtrack, TimeSigMap *sigmap, const Reduce
     }
 
     loia::Vec<MidiTimeline<MidiTuplet::TupletData>> tuplets(drum_voice_count);
-    for (size_t voice = 0; voice < drum_voice_count; ++voice) {
+    for (loia::usize voice = 0; voice < drum_voice_count; ++voice) {
         if (!chords[voice].empty()) {
             MidiTuplet::find_all_tuplets(tuplets[voice], chords[voice], sigmap, basic_quant);
         }
     }
     mtrack.chords.clear();
-    for (size_t voice = 0; voice < drum_voice_count; ++voice) {
+    for (loia::usize voice = 0; voice < drum_voice_count; ++voice) {
         for (const auto entry : chords[voice].entries()) {
             MidiChord chord = entry.event;
             // correct voice because it can be changed during tuplet detection
@@ -216,7 +215,7 @@ void find_all_tuplets_for_drums(MTrack &mtrack, TimeSigMap *sigmap, const Reduce
     }
     for (auto entry : mtrack.chords.entries()) {
         MidiChord &chord = entry.event;
-        const auto voice = static_cast<size_t>(chord.voice);
+        const auto voice = static_cast<loia::usize>(chord.voice);
         assert(voice < drum_voice_count);
         if (chord.is_in_tuplet) {
             mtrack.update_tuplet(chord.tuplet, tuplets[voice]);
@@ -880,7 +879,7 @@ void create_time_signatures(Score *score) {
                 }
             }
         }
-        for (size_t staff_idx = 0; staff_idx < score->nstaves(); ++staff_idx) {
+        for (loia::usize staff_idx = 0; staff_idx < score->nstaves(); ++staff_idx) {
             Segment *seg = m->get_segment(SegmentType::TIME_SIG, Fraction::from_ticks(tick));
             TimeSig *ts = Factory::create_time_sig(seg);
             ts->set_sig(new_time_sig);

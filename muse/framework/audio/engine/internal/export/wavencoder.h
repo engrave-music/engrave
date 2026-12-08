@@ -22,8 +22,7 @@
 
 #pragma once
 
-#include <stdint.h>
-
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "audioencoder.h"
@@ -39,7 +38,7 @@ struct WavEncoder {
     WavEncoder &operator=(const WavEncoder &) = delete;
 
     bool begin(samples_t total_samples_number);
-    size_t encode(samples_t samples_per_channel, const float *input);
+    loia::usize encode(samples_t samples_per_channel, const float *input);
     loia::Expected<void, loia::String> end();
 
 private:
@@ -49,7 +48,7 @@ private:
 
     muse::io::IODevice *dst_device_ = nullptr;
     bool header_written_ = false;
-    size_t pcm_start_pos_ = 0;
-    loia::Vec<uint8_t> pcm_;
+    loia::usize pcm_start_pos_ = 0;
+    loia::Vec<loia::u8> pcm_;
 };
 } // namespace muse::audio::encode

@@ -22,6 +22,7 @@
 #include "benddatacollectorsplitchord.h"
 
 #include <loia/btree.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "../bendinfoconverter.h"
@@ -106,7 +107,7 @@ static void fill_bend_data_for_note(BendDataContextSplitChord &bend_data_ctx, co
     }
 
     Fraction current_tick = chord_start_tick;
-    for (size_t i = 0; i < tick_durations.size() - 1; i++) {
+    for (loia::usize i = 0; i < tick_durations.size() - 1; i++) {
         if (i >= imported_info.segments.size()) {
             break;
         }
@@ -184,7 +185,7 @@ void BendDataCollectorSplitChord::fill_bends_durations(BendDataContextSplitChord
                 tie_for = current_note->tie_for();
             }
 
-            for (size_t i = 1; i < current_tick_tied_chords.size(); i++) {
+            for (loia::usize i = 1; i < current_tick_tied_chords.size(); i++) {
                 if (i != current_tick_tied_chords.size() - 1 || delete_last_tied_chord) {
                     bend_data_ctx.reduntant_chord_ticks[track].insert(current_tick_tied_chords[i]->tick());
                 }
@@ -251,7 +252,7 @@ static loia::Vec<Fraction> splitted_durations(const ImportedBendInfo &imported_i
 
     const int max_denominator = get_max_denominator_for_split(total_duration / 4);
 
-    for (size_t i = 0; i < bend_segments.size(); i++) {
+    for (loia::usize i = 0; i < bend_segments.size(); i++) {
         const auto &seg = bend_segments[i];
         if (seg.end_time != seg.start_time) {
             Fraction target_proportion(seg.end_time - seg.start_time, PitchValue::max_time);

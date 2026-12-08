@@ -22,7 +22,9 @@
 #include "tlayout.h"
 
 #include <loia/algo.h>
+#include <loia/limits.h>
 #include <loia/math.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -1079,7 +1081,7 @@ void TLayout::layout_bend(const Bend *item, Bend::LayoutData *ldata) {
 
     FontMetrics fm(item->font(spatium));
 
-    size_t n = item->points().size();
+    loia::usize n = item->points().size();
     double x = ldata->note_width;
     double y = -spatium * .8;
     double x2 = 0.0, y2 = 0.0;
@@ -1090,7 +1092,7 @@ void TLayout::layout_bend(const Bend *item, Bend::LayoutData *ldata) {
     PolygonF arrow_down;
     arrow_down << PointF(0, 0) << PointF(aw * .5, -aw) << PointF(-aw * .5, -aw);
 
-    for (size_t pt = 0; pt < n; ++pt) {
+    for (loia::usize pt = 0; pt < n; ++pt) {
         if (pt == (n - 1)) {
             break;
         }
@@ -2004,7 +2006,7 @@ static void layout_lines(const FiguredBass *item, FiguredBass::LayoutData *ldata
 
     system_idx_t i;
     int len;
-    size_t seg_idx = 0;
+    loia::usize seg_idx = 0;
     for (i = sys_idx1, seg_idx = 0; i <= sys_idx2; ++i, ++seg_idx) {
         len = 0;
         if (sys_idx1 == sys_idx2 || i == sys_idx1) {
@@ -2266,7 +2268,7 @@ void TLayout::layout_fret_diagram(const FretDiagram *item, FretDiagram::LayoutDa
         Font fingering_font = item->fingering_font();
         FontMetrics font_metrics(fingering_font);
         double font_height = font_metrics.cap_height();
-        for (size_t i = 0; i < item->fingering().size(); ++i) {
+        for (loia::usize i = 0; i < item->fingering().size(); ++i) {
             int finger = item->fingering()[i];
             if (finger == 0) {
                 continue;
@@ -2418,7 +2420,7 @@ void TLayout::layout_grace_notes_group(GraceNotesGroup *item, LayoutContext &ctx
 
     LAYOUT_CALL();
     Shape shape_value;
-    for (size_t i = item->size() - 1; i != muse::nidx; --i) {
+    for (loia::usize i = item->size() - 1; i != muse::nidx; --i) {
         Chord *grace = (*item)[i];
         Shape grace_shape = grace->shape();
         Shape group_shape = shape_value;
@@ -2516,7 +2518,7 @@ void TLayout::align_tab_grace_notes_to_main_stave(GraceNotesGroup *grace_notes, 
     }
 }
 
-void TLayout::manage_tempo_change_snapping(GradualTempoChange *gtc, uint32_t seg_idx, TextLineBaseSegmentData &seg, LayoutContext &ctx) {
+void TLayout::manage_tempo_change_snapping(GradualTempoChange *gtc, loia::u32 seg_idx, TextLineBaseSegmentData &seg, LayoutContext &ctx) {
     const SnapNode self{gtc, seg_idx};
     disconnect_snap_node(self);
     SnapNode tempo_change_segment_snapped_before = gtc->find_element_to_snap_before(seg.system);
@@ -2536,7 +2538,7 @@ void TLayout::manage_tempo_change_snapping(GradualTempoChange *gtc, uint32_t seg
     }
 }
 
-void TLayout::do_layout_gradual_tempo_change_segment(GradualTempoChange *gtc, uint32_t seg_idx, TextLineBaseSegmentData &seg,
+void TLayout::do_layout_gradual_tempo_change_segment(GradualTempoChange *gtc, loia::u32 seg_idx, TextLineBaseSegmentData &seg,
                                                      LayoutContext &ctx) {
     seg.pos.set_y(0.0);
 
@@ -2586,7 +2588,7 @@ void TLayout::do_layout_gradual_tempo_change_segment(GradualTempoChange *gtc, ui
                                          seg.autoplace, seg.pos, muse::nidx, seg_idx);
 }
 
-void TLayout::layout_gradual_tempo_change_segment(GradualTempoChange *gtc, uint32_t seg_idx, TextLineBaseSegmentData &seg,
+void TLayout::layout_gradual_tempo_change_segment(GradualTempoChange *gtc, loia::u32 seg_idx, TextLineBaseSegmentData &seg,
                                                   LayoutContext &ctx) {
     manage_tempo_change_snapping(gtc, seg_idx, seg, ctx);
     do_layout_gradual_tempo_change_segment(gtc, seg_idx, seg, ctx);
@@ -2639,7 +2641,7 @@ void TLayout::fill_guitar_bend_segment_shape(const GuitarBend *bend, GuitarBendS
     seg.shape = loia::move(shape);
 }
 
-void TLayout::layout_hairpin_segment(Hairpin *hp, uint32_t seg_idx, TextLineBaseSegmentData &seg, LayoutContext &ctx) {
+void TLayout::layout_hairpin_segment(Hairpin *hp, loia::u32 seg_idx, TextLineBaseSegmentData &seg, LayoutContext &ctx) {
     const StaffType *st_type = hp->staff_type();
 
     if (st_type && st_type->is_hidden_element_on_tab(Sid::HAIRPIN_SHOW_TAB_COMMON, Sid::HAIRPIN_SHOW_TAB_SIMPLE)) {
@@ -2773,7 +2775,7 @@ void TLayout::layout_hairpin_segment(Hairpin *hp, uint32_t seg_idx, TextLineBase
     }
 }
 
-void TLayout::manage_hairpin_snapping(Hairpin *hp, uint32_t seg_idx, TextLineBaseSegmentData &seg, LayoutContext &ctx) {
+void TLayout::manage_hairpin_snapping(Hairpin *hp, loia::u32 seg_idx, TextLineBaseSegmentData &seg, LayoutContext &ctx) {
     const SnapNode self{hp, seg_idx};
     SnapNode possible_snap_before;
     SnapNode possible_snap_after;
@@ -2858,7 +2860,7 @@ void TLayout::layout_hammer_on_pull_off_segment(HammerOnPullOff *hopo, SlurTieSe
     Fraction system_end_tick = system->end_tick();
     Skyline &sk = system->staff(seg.staff_idx())->skyline();
 
-    for (uint32_t text_idx = 0; text_idx < static_cast<uint32_t>(seg.hopo_texts.size()); ++text_idx) {
+    for (loia::u32 text_idx = 0; text_idx < static_cast<loia::u32>(seg.hopo_texts.size()); ++text_idx) {
         HopoTextData &ht = seg.hopo_texts[text_idx];
         apply_value_text_overrides(*hopo, {AuthoredChildRole::SEGMENT_TEXT, seg.authored_ordinal, 0, text_idx}, ht.text);
 
@@ -3387,7 +3389,7 @@ void TLayout::layout_lyrics(Lyrics *item, LayoutContext &ctx) {
     LyricsLayout::layout(item, ctx);
 }
 
-void TLayout::layout_value_line_segment(SLine *line, uint32_t seg_idx, LineSegmentDataBase &seg, LayoutContext &ctx) {
+void TLayout::layout_value_line_segment(SLine *line, loia::u32 seg_idx, LineSegmentDataBase &seg, LayoutContext &ctx) {
     switch (line->type()) {
         case ElementType::LYRICSLINE:
         case ElementType::PARTIAL_LYRICSLINE:
@@ -3897,7 +3899,7 @@ void TLayout::layout_ornament(const Ornament *item, Ornament::LayoutData *ldata,
     double vert_margin = 0.35 * spatium_value;
     static constexpr double ornament_accidental_mag = 0.6; // TODO: style?
 
-    for (size_t i = 0; i < item->accidentals_above_and_below().size(); ++i) {
+    for (loia::usize i = 0; i < item->accidentals_above_and_below().size(); ++i) {
         bool above = (i == 0);
         Accidental *accidental = item->accidentals_above_and_below()[i];
         if (!accidental) {
@@ -4223,7 +4225,7 @@ void TLayout::layout_value_line(SLine *item, LayoutContext &ctx) {
     const loia::Vec<System *> &systems = ctx.dom().systems();
     system_idx_t sys_idx1 = muse::index_of(systems, s1);
     system_idx_t sys_idx2 = muse::index_of(systems, s2);
-    uint32_t segments_needed = 0;
+    loia::u32 segments_needed = 0;
 
     if (sys_idx1 == muse::nidx || sys_idx2 == muse::nidx) {
         return;
@@ -4236,12 +4238,12 @@ void TLayout::layout_value_line(SLine *item, LayoutContext &ctx) {
         ++segments_needed;
     }
 
-    const uint32_t seg_count = static_cast<uint32_t>(item->value_line_segment_count());
+    const loia::u32 seg_count = static_cast<loia::u32>(item->value_line_segment_count());
     if (segments_needed != seg_count) {
         item->fixup_value_line_segments(segments_needed);
     }
 
-    uint32_t seg_idx = 0;
+    loia::u32 seg_idx = 0;
     for (system_idx_t i = sys_idx1; i <= sys_idx2; ++i) {
         System *system = systems[i];
         if (system->vbox()) {
@@ -4295,7 +4297,7 @@ void TLayout::layout_note_anchored_value_line(SLine *item, LayoutContext &ctx) {
     Note *end_anchor = to_note(item->end_element());
     Chord *start_chord = start_anchor->chord();
     Chord *end_chord = end_anchor->chord();
-    const size_t seg_count = item->value_line_segment_count();
+    const loia::usize seg_count = item->value_line_segment_count();
     LineSegmentDataBase *start_seg = item->front_value_line_segment();
     LineSegmentDataBase *end_seg = item->back_value_line_segment();
 
@@ -4335,7 +4337,7 @@ void TLayout::layout_note_anchored_value_line(SLine *item, LayoutContext &ctx) {
     end_seg->p2 = end_seg->p2 + end_offset;
 
     double x_tot = 0.0;
-    for (size_t i = 0; i < seg_count; ++i) {
+    for (loia::usize i = 0; i < seg_count; ++i) {
         x_tot += item->value_line_segment_at(i)->p2.x();
     }
     double start_y = start_seg->pos.y();
@@ -4344,7 +4346,7 @@ void TLayout::layout_note_anchored_value_line(SLine *item, LayoutContext &ctx) {
     double ratio = muse::divide(y_tot, x_tot, 1.0);
     double x_curr = 0.0;
     double y_curr;
-    for (size_t i = 0; i + 1 < seg_count; ++i) {
+    for (loia::usize i = 0; i + 1 < seg_count; ++i) {
         LineSegmentDataBase *segm = item->value_line_segment_at(i);
         x_curr += segm->p2.x();
         y_curr = start_y + ratio * x_curr;
@@ -4388,7 +4390,7 @@ void TLayout::layout_note_anchored_value_line(SLine *item, LayoutContext &ctx) {
     end_offset.ry() = end_seg->p2.y() * muse::divide(end_offset.x(), end_seg->p2.x(), 1.0);
     end_seg->p2 = end_seg->p2 + end_offset;
 
-    for (uint32_t i = 0; i < static_cast<uint32_t>(seg_count); ++i) {
+    for (loia::u32 i = 0; i < static_cast<loia::u32>(seg_count); ++i) {
         layout_value_line_segment(item, i, *item->value_line_segment_at(i), ctx);
     }
 
@@ -5958,12 +5960,12 @@ double TLayout::volta_mid_end_segment_start_x(Volta *volta, System *system, Layo
     return key_sig->x() + key_sym.x_pos.val() + x_cutout + ref_seg->x() + first_measure->x();
 }
 
-uint32_t TLayout::layout_system_value_s_line(SLine *line, System *system, LayoutContext &ctx) {
+loia::u32 TLayout::layout_system_value_s_line(SLine *line, System *system, LayoutContext &ctx) {
     LAYOUT_CALL_ITEM(line);
     Fraction stick = system->first_measure()->tick();
     Fraction etick = system->last_measure()->end_tick();
 
-    const uint32_t seg_idx = line->get_next_value_line_segment(system);
+    const loia::u32 seg_idx = line->get_next_value_line_segment(system);
     LineSegmentDataBase *line_segm = line->value_line_segment_at(seg_idx);
 
     SpannerSegmentType sst;
@@ -6037,23 +6039,23 @@ uint32_t TLayout::layout_system_value_s_line(SLine *line, System *system, Layout
     return seg_idx;
 }
 
-uint32_t TLayout::layout_system_lyrics_line(LyricsLine *line, System *system, LayoutContext &ctx) {
+loia::u32 TLayout::layout_system_lyrics_line(LyricsLine *line, System *system, LayoutContext &ctx) {
     LAYOUT_CALL_ITEM(line);
     if (!line->is_partial_lyrics_line() && !line->lyrics()) {
-        return UINT32_MAX;
+        return loia::max_value<loia::u32>();
     }
 
     Fraction stick = system->first_measure()->tick();
     Fraction etick = system->last_measure()->end_tick();
 
-    const uint32_t seg_idx = line->get_next_value_line_segment(system);
+    const loia::u32 seg_idx = line->get_next_value_line_segment(system);
     LyricsLineSegmentData *line_segm = line->lyrics_segment_at(seg_idx);
 
     SpannerSegmentType sst;
     if (line->tick() >= stick) {
         TLayout::layout_lyrics_line(line);
         if (line->ticks().is_zero() && line->is_end_melisma()) {
-            return UINT32_MAX;
+            return loia::max_value<loia::u32>();
         }
         line->compute_start_element();
         line->compute_end_element();
@@ -6068,7 +6070,7 @@ uint32_t TLayout::layout_system_lyrics_line(LyricsLine *line, System *system, La
     TLayout::layout_lyrics_line_segment(line, *line_segm, ctx);
     if (!line->is_partial_lyrics_line() && !line->lyrics()) {
         // this line could have been removed in the process of laying out surrounding lyrics
-        return UINT32_MAX;
+        return loia::max_value<loia::u32>();
     }
 
     return seg_idx;

@@ -21,22 +21,21 @@
  */
 #pragma once
 
-#include <stdint.h>
-
 #include <loia/btree.h>
 #include <loia/initializer_list.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "midievent.h"
 
 namespace muse::midi {
-using track_t = int32_t;
-using program_t = int32_t;
-using bank_t = int32_t;
-using tick_t = uint32_t;
-using tempo_t = uint32_t;
-using velocity_t = uint16_t;
-using note_idx_t = uint8_t;
+using track_t = loia::i32;
+using program_t = loia::i32;
+using bank_t = loia::i32;
+using tick_t = loia::u32;
+using tempo_t = loia::u32;
+using velocity_t = loia::u16;
+using note_idx_t = loia::u8;
 using TempoMap = loia::BTreeMap<tick_t, tempo_t>;
 using Events = loia::BTreeMap<tick_t, loia::Vec<Event>>;
 

@@ -23,6 +23,7 @@
 
 #include <loia/limits.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/variant.h>
 #include <loia/vec.h>
@@ -249,7 +250,7 @@ struct HarmonyRenderItems {
 
     bool empty() const noexcept { return items_.empty(); }
 
-    size_t size() const noexcept { return items_.size(); }
+    loia::usize size() const noexcept { return items_.size(); }
 
     HarmonyRenderItem &front() noexcept { return items_.front(); }
 
@@ -259,9 +260,9 @@ struct HarmonyRenderItems {
 
     const HarmonyRenderItem &back() const noexcept { return items_.back(); }
 
-    HarmonyRenderItem &operator[](size_t i) noexcept { return items_[i]; }
+    HarmonyRenderItem &operator[](loia::usize i) noexcept { return items_[i]; }
 
-    const HarmonyRenderItem &operator[](size_t i) const noexcept { return items_[i]; }
+    const HarmonyRenderItem &operator[](loia::usize i) const noexcept { return items_[i]; }
 
     auto begin() noexcept { return items_.begin(); }
 

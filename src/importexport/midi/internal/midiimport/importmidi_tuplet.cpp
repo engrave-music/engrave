@@ -27,6 +27,7 @@
 #include <loia/hash_map.h>
 #include <loia/math.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -727,7 +728,7 @@ bool are_all_tuplets_different(const MidiTimeline<TupletData> &tuplets) {
 
 void add_tuplet_events(MidiTimeline<TupletData> &tuplet_events, MidiTimeline<MidiChord> &chords, const loia::Vec<TupletInfo> &tuplets,
                        const loia::Vec<TiedTuplet> &back_tied_tuplets) {
-    for (size_t i = 0; i != tuplets.size(); ++i) {
+    for (loia::usize i = 0; i != tuplets.size(); ++i) {
         const auto &tuplet_info = tuplets[i];
         TupletData tuplet_data = {
             chords.event(tuplet_info.chords.begin()->second).voice, tuplet_info.on_time, tuplet_info.len, tuplet_info.tuplet_number, {}};
@@ -1005,7 +1006,7 @@ void find_all_tuplets(MidiTimeline<TupletData> &tuplets, MidiTimeline<MidiChord>
 
             const int current_bar_index = chords.event(start_bar_id).bar_index;
             if (chords.event(end_bar_id).bar_index > current_bar_index) {
-                const size_t old_tuplet_count = tuplets.size();
+                const loia::usize old_tuplet_count = tuplets.size();
                 find_tuplets(start_bar_id, end_bar_id, chords, basic_quant, tuplets, sigmap, current_bar_index);
 
                 assert(tuplets.size() >= old_tuplet_count);

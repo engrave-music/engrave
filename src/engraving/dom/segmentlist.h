@@ -74,10 +74,10 @@ struct SegmentList {
     const loia::Vec<SegmentKey> &keys() const noexcept { return keys_; }
 
     Segment *at(int index) const noexcept {
-        if (index < 0 || static_cast<size_t>(index) >= items_.size()) {
+        if (index < 0 || static_cast<loia::usize>(index) >= items_.size()) {
             return nullptr;
         }
-        return resolve_dom_handle(score_, items_[static_cast<size_t>(index)]);
+        return resolve_dom_handle(score_, items_[static_cast<loia::usize>(index)]);
     }
 
     Segment *first() const noexcept { return items_.empty() ? nullptr : resolve_dom_handle(score_, items_.front()); }
@@ -165,7 +165,7 @@ struct SegmentList {
 
 private:
     void invalidate_owner();
-    void reindex_from(size_t start_idx) noexcept;
+    void reindex_from(loia::usize start_idx) noexcept;
 
     Measure *owner_ = nullptr;
     Score *score_ = nullptr;

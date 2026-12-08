@@ -23,6 +23,7 @@
 #include "engravingobject.h"
 
 #include <loia/algo.h>
+#include <loia/types.h>
 
 #include "../editing/addremoveelement.h"
 #include "beam.h"
@@ -193,7 +194,7 @@ EngravingObject::~EngravingObject() {
     parent_ = {};
 
     if (link_group_id_ != 0) {
-        const uint32_t gid = link_group_id_;
+        const loia::u32 gid = link_group_id_;
         link_group_id_ = 0;
         if (LinkGroupPool *pool = score_ ? score_->link_pool() : nullptr) {
             pool->remove_member(gid, dom_id_);
@@ -677,7 +678,7 @@ void EngravingObject::link_to(EngravingObject *element) {
         assert(!pool->contains(link_group_id_, dom_id_));
         pool->add_member(link_group_id_, dom_id_);
     } else {
-        const uint32_t gid = pool->create_group(element->dom_id_, dom_id_);
+        const loia::u32 gid = pool->create_group(element->dom_id_, dom_id_);
         element->link_group_id_ = gid;
         link_group_id_ = gid;
     }
@@ -687,7 +688,7 @@ void EngravingObject::unlink() {
     if (link_group_id_ == 0) {
         return;
     }
-    const uint32_t gid = link_group_id_;
+    const loia::u32 gid = link_group_id_;
     link_group_id_ = 0;
     if (LinkGroupPool *pool = score_ ? score_->link_pool() : nullptr) {
         pool->remove_member(gid, dom_id_);
@@ -707,7 +708,7 @@ bool EngravingObject::is_linked(EngravingObject *se) const {
     return link_group_id_ == se->link_group_id_ && score_ && se->score_ && score_->link_pool() == se->score_->link_pool();
 }
 
-size_t EngravingObject::link_count() const {
+loia::usize EngravingObject::link_count() const {
     if (link_group_id_ == 0) {
         return 0;
     }

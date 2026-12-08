@@ -21,8 +21,7 @@
  */
 #pragma once
 
-#include <stdint.h>
-
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "draw/painter.h"
@@ -38,7 +37,7 @@ namespace mu::engraving::rendering::score {
 struct PaintSortEntry {
     const EngravingItem *item = nullptr;     // authored owner (or self)
     ElementType kind = ElementType::INVALID; // item->type() for normal DOM items, or artifact ElementType
-    uint32_t sub_index = 0;                  // index inside owner's LayoutData vector
+    loia::u32 sub_index = 0;                 // index inside owner's LayoutData vector
     int z = 0;
     track_idx_t track = 0;
     PointF page_pos;

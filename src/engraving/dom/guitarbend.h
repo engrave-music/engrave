@@ -25,6 +25,7 @@
 #include <loia/fn.h>
 #include <loia/optional.h>
 #include <loia/string.h>
+#include <loia/types.h>
 
 #include "draw/types/painterpath.h"
 #include "engravingitem.h"
@@ -62,11 +63,11 @@ struct GuitarBendSegmentData : LineSegmentDataBase {
 };
 
 struct GuitarBendHoldSegmentData : LineSegmentDataBase {
-    static constexpr uint32_t no_bend_segment = ~uint32_t{0};
+    static constexpr loia::u32 no_bend_segment = ~loia::u32{0};
     SymIdList sym_ids;
     double dash_length = 3.0;
-    uint32_t start_bend_seg_idx = no_bend_segment;
-    uint32_t end_bend_seg_idx = no_bend_segment;
+    loia::u32 start_bend_seg_idx = no_bend_segment;
+    loia::u32 end_bend_seg_idx = no_bend_segment;
 };
 
 struct GuitarBend final : SLine {
@@ -130,23 +131,23 @@ public:
     double hold_line_width() const;
 
     const loia::Vec<GuitarBendSegmentData> &bend_segments() const;
-    GuitarBendSegmentData *bend_segment_at(size_t idx);
-    const GuitarBendSegmentData *bend_segment_at(size_t idx) const;
+    GuitarBendSegmentData *bend_segment_at(loia::usize idx);
+    const GuitarBendSegmentData *bend_segment_at(loia::usize idx) const;
     GuitarBendSegmentData *front_bend_segment();
     const GuitarBendSegmentData *front_bend_segment() const;
     GuitarBendSegmentData *back_bend_segment();
     const GuitarBendSegmentData *back_bend_segment() const;
 
     const loia::Vec<GuitarBendHoldSegmentData> &hold_segments() const;
-    GuitarBendHoldSegmentData *hold_segment_at(size_t idx);
-    const GuitarBendHoldSegmentData *hold_segment_at(size_t idx) const;
+    GuitarBendHoldSegmentData *hold_segment_at(loia::usize idx);
+    const GuitarBendHoldSegmentData *hold_segment_at(loia::usize idx) const;
     GuitarBendHoldSegmentData *front_hold_segment();
     const GuitarBendHoldSegmentData *front_hold_segment() const;
     GuitarBendHoldSegmentData *back_hold_segment();
     const GuitarBendHoldSegmentData *back_hold_segment() const;
 
-    void move_hold_segment_to_system(uint32_t seg_idx, System *s);
-    void fixup_hold_segments(uint32_t target_number);
+    void move_hold_segment_to_system(loia::u32 seg_idx, System *s);
+    void fixup_hold_segments(loia::u32 target_number);
     void erase_hold_segments();
     void detach_hold_segments();
     bool hold_either_end_visible() const;

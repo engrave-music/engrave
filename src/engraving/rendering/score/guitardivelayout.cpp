@@ -25,6 +25,7 @@
 #include <loia/flat_set.h>
 #include <loia/hash_map.h>
 #include <loia/ring.h>
+#include <loia/types.h>
 
 #include "dom/guitarbend.h"
 #include "dom/note.h"
@@ -310,8 +311,8 @@ PointF GuitarDiveLayout::compute_end_pos_on_staff(const GuitarBend *bend, const 
         }
     }
 
-    size_t level_number = muse::nidx;
-    for (size_t i = 0; i < dive_levels_in_this_direction.size(); ++i) {
+    loia::usize level_number = muse::nidx;
+    for (loia::usize i = 0; i < dive_levels_in_this_direction.size(); ++i) {
         if (dive_levels_in_this_direction[i] == dive_level) {
             level_number = i;
             break;
@@ -351,7 +352,7 @@ PointF GuitarDiveLayout::compute_start_pos_above_staff(const GuitarBend *bend, c
             const double increment = spatium;
             loia::FlatSet<int> dive_levels = bend->ldata()->dive_levels();
             dive_levels.insert(0); // Because for dives above the staff we need the zero level too
-            size_t zero_level = muse::index_of(dive_levels, 0);
+            loia::usize zero_level = muse::index_of(dive_levels, 0);
             double tot_increment = increment * zero_level;
             start_pos.set_y(base_line - tot_increment);
         }
@@ -390,8 +391,8 @@ PointF GuitarDiveLayout::compute_end_pos_above_staff(const GuitarBend *bend, con
     loia::FlatSet<int> dive_levels = bend->ldata()->dive_levels();
     dive_levels.insert(0); // Because for dives above the staff we need the zero level too
 
-    size_t ending_idx = muse::index_of(dive_levels, ending_level);
-    size_t starting_idx = muse::index_of(dive_levels, starting_level);
+    loia::usize ending_idx = muse::index_of(dive_levels, ending_level);
+    loia::usize starting_idx = muse::index_of(dive_levels, starting_level);
     IF_ASSERT_FAILED(ending_idx != muse::nidx && starting_idx != muse::nidx && ending_idx != starting_idx) { return PointF(x, 0.0); }
 
     int steps = static_cast<int>(ending_idx) - static_cast<int>(starting_idx);

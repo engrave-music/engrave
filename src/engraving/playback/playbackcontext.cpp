@@ -22,13 +22,12 @@
 
 #include "playbackcontext.h"
 
-#include <stdint.h>
-
 #include <loia/algo.h>
 #include <loia/arc.h>
 #include <loia/flat_set.h>
 #include <loia/math.h>
 #include <loia/try.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "dom/lyrics.h"
@@ -85,9 +84,9 @@ static bool collect_by_track_range(const ByTrackMap &by_track_map, const track_i
         if (used_tracks.contains(it->first) && !it->second.empty()) cursors.push_back({it->second.begin(), it->second.end()});
     }
     for (;;) {
-        size_t selected = cursors.size();
+        loia::usize selected = cursors.size();
         timestamp_t earliest = 0;
-        for (size_t i = 0; i < cursors.size(); ++i) {
+        for (loia::usize i = 0; i < cursors.size(); ++i) {
             if (checkpoint && (*checkpoint)()) return false;
             if (cursors[i].at == cursors[i].end) continue;
             const auto timestamp = timestamp_from_ticks(score, cursors[i].at->first);
@@ -123,8 +122,8 @@ dynamic_level_t PlaybackContext::appliable_dynamic_level(const track_idx_t track
         return to_dynamic_level(it->second.value.out_value);
     }
 
-    const auto span = static_cast<int64_t>(next->first) - static_cast<int64_t>(it->first);
-    const auto offset = static_cast<int64_t>(nominal_position_tick) - static_cast<int64_t>(it->first);
+    const auto span = static_cast<loia::i64>(next->first) - static_cast<loia::i64>(it->first);
+    const auto offset = static_cast<loia::i64>(nominal_position_tick) - static_cast<loia::i64>(it->first);
     const real_t t = static_cast<real_t>(offset) / static_cast<real_t>(span);
     return to_dynamic_level(muse::mpe::evaluate_at(next->second.value, it->second.value.out_value, t));
 }
@@ -557,7 +556,7 @@ loia::Expected<void, muse::StoreLimit> PlaybackContext::handle_segment_annotatio
         }
     }
 
-    for (size_t i = 0; i < parts.size(); ++i) {
+    for (loia::usize i = 0; i < parts.size(); ++i) {
         const Part *part = parts[i];
         const SoundFlagMap &flags_on_segment = sound_flags_by_part[i];
 

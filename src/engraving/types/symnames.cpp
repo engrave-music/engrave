@@ -21,21 +21,20 @@
  */
 #include "symnames.h"
 
-#include <stdint.h>
-
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/io.h>
 #include <loia/limits.h>
 #include <loia/str_view.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 using namespace muse;
 using namespace mu::engraving;
 
 namespace {
-constexpr auto symbol_count = static_cast<size_t>(SymId::LAST_SYM) + 1;
-static_assert(symbol_count - 1 <= loia::max_value<uint16_t>());
+constexpr auto symbol_count = static_cast<loia::usize>(SymId::LAST_SYM) + 1;
+static_assert(symbol_count - 1 <= loia::max_value<loia::u16>());
 
 constexpr int compare_names(loia::StrView left, loia::StrView right) noexcept {
     // Length-first ordering so binary search avoids memcmp on mismatched lengths.
@@ -686,8 +685,8 @@ constexpr loia::Array<loia::StrView, symbol_count> symbol_names{
      "noteLongaUp", "noteLongaDown", "noteLongaSquareUp", "noteLongaSquareDown", "space"}};
 
 constexpr auto canonical_index = [] {
-    constexpr size_t longest = [] {
-        size_t best = 0;
+    constexpr loia::usize longest = [] {
+        loia::usize best = 0;
         for (const auto name : symbol_names) {
             if (name.size() > best) best = name.size();
         }
@@ -695,26 +694,26 @@ constexpr auto canonical_index = [] {
     }();
 
     // Group by length before sorting so constexpr evaluation stays within Clang's step limit.
-    loia::Array<size_t, longest + 1> ends{};
+    loia::Array<loia::usize, longest + 1> ends{};
     for (const auto name : symbol_names) {
         ++ends[name.size()];
     }
-    size_t offset = 0;
+    loia::usize offset = 0;
     for (auto &end : ends) {
         const auto count = end;
         end = offset;
         offset += count;
     }
 
-    loia::Array<uint16_t, symbol_count> index{};
-    for (size_t i = 0; i < symbol_names.size(); ++i) {
-        index[ends[symbol_names[i].size()]++] = static_cast<uint16_t>(i);
+    loia::Array<loia::u16, symbol_count> index{};
+    for (loia::usize i = 0; i < symbol_names.size(); ++i) {
+        index[ends[symbol_names[i].size()]++] = static_cast<loia::u16>(i);
     }
 
     auto start = index.begin();
     for (const auto end : ends) {
         auto stop = index.begin() + end;
-        loia::sort(start, stop, [](uint16_t left, uint16_t right) noexcept {
+        loia::sort(start, stop, [](loia::u16 left, loia::u16 right) noexcept {
             const auto a = symbol_names[left];
             const auto b = symbol_names[right];
             const int order = a.empty() ? 0 : __builtin_memcmp(a.data(), b.data(), a.size());
@@ -1019,7 +1018,7 @@ loia::StrView SymNames::name_for_sym_id(SymId id) {
 
 SymId SymNames::sym_id_by_name(loia::StrView name, SymId def) {
     const auto it = loia::lower_bound(canonical_index.begin(), canonical_index.end(), name,
-                                      [](uint16_t id, loia::StrView key) noexcept { return compare_names(symbol_names[id], key) < 0; });
+                                      [](loia::u16 id, loia::StrView key) noexcept { return compare_names(symbol_names[id], key) < 0; });
     return it != canonical_index.end() && symbol_names[*it] == name ? static_cast<SymId>(*it) : def;
 }
 

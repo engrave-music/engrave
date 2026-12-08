@@ -25,6 +25,7 @@
 #include <loia/btree.h>
 #include <loia/flat_set.h>
 #include <loia/hash_map.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../editing/addremoveelement.h"
@@ -139,7 +140,7 @@ const loia::String &Excerpt::file_name() const {
 
 void Excerpt::set_file_name(const loia::String &file_name) { file_name_ = file_name; }
 
-void Excerpt::update_file_name(size_t index) {
+void Excerpt::update_file_name(loia::usize index) {
     if (index == muse::nidx && master_score_) {
         index = muse::index_of(master_score_->excerpts(), this);
     }
@@ -197,7 +198,7 @@ bool Excerpt::contains_part(const Part *part) const {
 }
 
 void Excerpt::remove_part(const ID &id) {
-    size_t index = 0;
+    loia::usize index = 0;
     const loia::Vec<Part *> resolved_parts = parts();
     for (const Part *part : resolved_parts) {
         if (part->id() == id) {
@@ -212,8 +213,8 @@ void Excerpt::remove_part(const ID &id) {
     excerpt_score()->remove_part_tracked(excerpt_score()->parts()[index], index);
 }
 
-size_t Excerpt::nstaves() const {
-    size_t n = 0;
+loia::usize Excerpt::nstaves() const {
+    loia::usize n = 0;
     for (Part *p : parts()) {
         n += p->nstaves();
     }
@@ -563,7 +564,7 @@ void MasterScore::init_excerpt(Excerpt *excerpt) {
 
 void MasterScore::init_parts(Excerpt *excerpt) {
     int nstaves{1}; // Initialise to 1 to force writing of the first part.
-    loia::HashSet<uint64_t> assigned_staves_ids;
+    loia::HashSet<loia::u64> assigned_staves_ids;
     for (Staff *excerpt_staff : excerpt->excerpt_score()->staves()) {
         if (!excerpt_staff->has_links()) {
             continue;
@@ -813,8 +814,8 @@ static void add_grace_note_ties_and_back_spanners(GraceNotesView original_grace_
             continue;
         }
 
-        size_t notes = old_grace->notes().size();
-        for (size_t i = 0; i < notes; ++i) {
+        loia::usize notes = old_grace->notes().size();
+        for (loia::usize i = 0; i < notes; ++i) {
             Note *original_note = old_grace->notes()[i];
             Note *new_note = new_grace->notes()[i];
 
@@ -919,7 +920,7 @@ static MeasureBase *clone_measure(MeasureBase *mb, Score *score, const Score *os
         for (staff_idx_t dst_staff_idx = 0; dst_staff_idx < source_staves_indexes.size(); ++dst_staff_idx) {
             nm->set_staff_stemless(dst_staff_idx, m->stemless(source_staves_indexes[dst_staff_idx]));
         }
-        size_t tracks = oscore->nstaves() * ::mu::engraving::voices;
+        loia::usize tracks = oscore->nstaves() * ::mu::engraving::voices;
 
         if (source_staves_indexes.empty() && track_list.empty()) {
             tracks = 0;
@@ -1023,8 +1024,8 @@ static MeasureBase *clone_measure(MeasureBase *mb, Score *score, const Score *os
                                 Chord *och = to_chord(ocr);
                                 Chord *nch = to_chord(ncr);
                                 add_grace_note_ties_and_back_spanners(och->grace_notes_before(), nch, tie_map, score);
-                                size_t n = och->notes().size();
-                                for (size_t i = 0; i < n; ++i) {
+                                loia::usize n = och->notes().size();
+                                for (loia::usize i = 0; i < n; ++i) {
                                     Note *on = och->notes()[i];
                                     Note *nn = to_note(on->find_linked_in_staff(nch->staff()));
                                     if (!nn) {
@@ -1167,7 +1168,7 @@ void Excerpt::clone_staves(Score *source_score, Score *dst_score, const loia::Ve
     // Display MMRs are rebuilt for the excerpt. All authored items were cloned
     // from real measures, so stale display ranges have no source role.
 
-    size_t n = source_staves_indexes.size();
+    loia::usize n = source_staves_indexes.size();
     for (staff_idx_t dst_staff_idx = 0; dst_staff_idx < n; ++dst_staff_idx) {
         Staff *src_staff = source_score->staff(source_staves_indexes[dst_staff_idx]);
 
@@ -1376,8 +1377,8 @@ void Excerpt::clone_staff(Staff *src_staff, Staff *dst_staff, bool clone_spanner
                         Chord *och = to_chord(ocr);
                         Chord *nch = to_chord(ncr);
                         add_grace_note_ties_and_back_spanners(och->grace_notes_before(), nch, tie_map, score);
-                        size_t n = och->notes().size();
-                        for (size_t i = 0; i < n; ++i) {
+                        loia::usize n = och->notes().size();
+                        for (loia::usize i = 0; i < n; ++i) {
                             Note *on = och->notes()[i];
                             Note *nn = to_note(on->find_linked_in_staff(dst_staff));
                             if (!nn) {
@@ -1620,8 +1621,8 @@ void Excerpt::clone_staff2(Staff *src_staff, Staff *dst_staff, const Fraction &s
                 Chord *och = to_chord(ocr);
                 Chord *nch = to_chord(ncr);
                 add_grace_note_ties_and_back_spanners(och->grace_notes_before(), nch, tie_map, score);
-                size_t n = och->notes().size();
-                for (size_t i = 0; i < n; ++i) {
+                loia::usize n = och->notes().size();
+                for (loia::usize i = 0; i < n; ++i) {
                     Note *on = och->notes()[i];
                     Note *nn = to_note(on->find_linked_in_staff(dst_staff));
                     if (!nn) {
@@ -1775,25 +1776,25 @@ void Excerpt::create_linked_tabs(MasterScore *score) {
     // for moving initial spanner to new index
     loia::HashMap<staff_idx_t, staff_idx_t> index_mapping;
     loia::FlatSet<staff_idx_t> staff_indexes_to_copy;
-    constexpr size_t staves_in_part = 2;
+    constexpr loia::usize staves_in_part = 2;
 
     for (auto it = score->spanner().cbegin(); it != score->spanner().cend(); ++it) {
         Spanner *s = it->second;
         spanners[s->staff_idx()].push_back(s);
     }
 
-    size_t cur_staff_idx = 0;
-    size_t staves_operated = 0;
+    loia::usize cur_staff_idx = 0;
+    loia::usize staves_operated = 0;
 
     // creating linked staves and recalculating spanners indexes
-    for (size_t part_num = 0; part_num < score->parts().size(); part_num++) {
+    for (loia::usize part_num = 0; part_num < score->parts().size(); part_num++) {
         Part *part = score->parts()[part_num];
         Fraction fr = Fraction(0, 1);
-        size_t lines = part->instrument()->string_data()->strings();
-        size_t staves_num = part->nstaves();
+        loia::usize lines = part->instrument()->string_data()->strings();
+        loia::usize staves_num = part->nstaves();
 
         if (staves_num != 1) {
-            for (size_t i = 0; i < staves_num; i++) {
+            for (loia::usize i = 0; i < staves_num; i++) {
                 index_mapping[cur_staff_idx] = staves_operated + i;
                 cur_staff_idx++;
             }
@@ -1815,7 +1816,7 @@ void Excerpt::create_linked_tabs(MasterScore *score) {
                 StaffTypes::TAB_4SIMPLE, StaffTypes::TAB_5SIMPLE, StaffTypes::TAB_6SIMPLE, StaffTypes::TAB_7SIMPLE, StaffTypes::TAB_8SIMPLE,
                 StaffTypes::TAB_9SIMPLE, StaffTypes::TAB_10SIMPLE);
 
-            size_t index = (lines >= 4 && lines <= 10) ? lines - 4 : 2;
+            loia::usize index = (lines >= 4 && lines <= 10) ? lines - 4 : 2;
 
             dst_staff->set_staff_type(fr, *StaffType::preset(types[index]));
             dst_staff->set_lines(fr, static_cast<int>(lines));
@@ -1850,8 +1851,8 @@ void Excerpt::create_linked_tabs(MasterScore *score) {
                 }
             } else if (s->is_s_line()) {
                 auto *line = static_cast<SLine *>(s);
-                const size_t n = line->value_line_segment_count();
-                for (size_t seg_i = 0; seg_i < n; ++seg_i) {
+                const loia::usize n = line->value_line_segment_count();
+                for (loia::usize seg_i = 0; seg_i < n; ++seg_i) {
                     line->value_line_segment_at(seg_i)->track = new_track_idx;
                 }
             }

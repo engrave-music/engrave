@@ -1,12 +1,12 @@
 #pragma once
 
 #include <assert.h>
-#include <stdint.h>
 
 #include <loia/expected.h>
 #include <loia/fn.h>
 #include <loia/span.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/variant.h>
 #include <loia/vec.h>
 
@@ -42,10 +42,10 @@ void defer_root(EngravingObject &owner, decltype(DetachedRoot::object) object);
 void apply_property(EngravingObject &object, Pid id, const PropertyValue &value, PropertyFlags flags, bool reset_path);
 void apply_text_line_property(EngravingObject &object, const PropertyValue &value);
 void apply_text_format(TextBase &text, Pid id, const PropertyValue &value, PropertyFlags flags);
-void apply_part_membership(Part &part, size_t index, bool adding);
+void apply_part_membership(Part &part, loia::usize index, bool adding);
 void apply_part_label(Part &part, Fraction tick, const loia::String &value, bool long_name);
 void apply_staff_membership(Staff &staff, staff_idx_t index, bool adding);
-void apply_staff_brackets(Staff &staff, size_t level, BracketType type, size_t span, bool adding);
+void apply_staff_brackets(Staff &staff, loia::usize level, BracketType type, loia::usize span, bool adding);
 void apply_staff_tracks(Measure &measure, staff_idx_t first, staff_idx_t last, bool adding);
 bool style_value_refreshes_chords(Sid id);
 void apply_style_values(Score &score, loia::Span<const StyleValue> values);
@@ -68,9 +68,9 @@ void mutate_unlink_object(EngravingObject *item);
 void mutate_add_mstaff(Measure *measure, staff_idx_t index);
 void mutate_remove_mstaff(Measure *measure, staff_idx_t index);
 void mutate_staff_tracks(Measure *measure, staff_idx_t first, staff_idx_t last, bool adding);
-void mutate_staff_brackets(Staff *staff, size_t level, BracketType type, size_t span, bool adding);
+void mutate_staff_brackets(Staff *staff, loia::usize level, BracketType type, loia::usize span, bool adding);
 void mutate_staff_membership(Staff *staff, staff_idx_t index, bool adding);
-void mutate_part_membership(Part *part, size_t index, bool adding);
+void mutate_part_membership(Part *part, loia::usize index, bool adding);
 void mutate_part_label(Fraction tick, Part *part, const loia::String &value, bool long_name);
 void mutate_shared_origin(SharedPart *shared, Part *origin, bool connecting);
 void mutate_stave_sharing_state(SharedPart &part, const Fraction &tick, const AuthoredStaveSharingState *state);
@@ -103,7 +103,7 @@ private:
 
     MasterScore *master_score_;
     bool active_ = false;
-    uint32_t defer_cleanup_depth_ = 0;
+    loia::u32 defer_cleanup_depth_ = 0;
 };
 
 struct ScopedDeferCleanupDetached {

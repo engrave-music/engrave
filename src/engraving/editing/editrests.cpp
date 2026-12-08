@@ -22,6 +22,7 @@
 
 #include <loia/algo.h>
 #include <loia/btree.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../dom/beam.h"
@@ -106,8 +107,8 @@ Chord *Score::add_chord(const Fraction &tick, TDuration d, Chord *oc, bool gen_t
     // (have segments as parent) we can add ties:
     //
     if (gen_tie) {
-        size_t n = oc->notes().size();
-        for (size_t i = 0; i < n; ++i) {
+        loia::usize n = oc->notes().size();
+        for (loia::usize i = 0; i < n; ++i) {
             Note *n1 = oc->notes()[i];
             Note *n2 = chord->notes()[i];
             Tie *tie = Factory::create_tie(n1);

@@ -25,6 +25,7 @@
 
 #include <loia/flat_set.h>
 #include <loia/str_view.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "engravingitem.h"
@@ -96,7 +97,7 @@ public:
         SymId headsym = SymId::NO_SYM; // grace note head symbol
         SymId flagsym = SymId::NO_SYM; // grace note flag symbol
         double stem_line_w = 0.0;      // line width for stem
-        loia::FlatMap<size_t /*note index*/, NoteData> notes_data;
+        loia::FlatMap<loia::usize /*note index*/, NoteData> notes_data;
         BeamData beam_data;
     };
     DECLARE_LAYOUTDATA_METHODS(BagpipeEmbellishment)

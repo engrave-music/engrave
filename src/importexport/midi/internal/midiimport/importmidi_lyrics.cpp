@@ -25,6 +25,7 @@
 #include <loia/hash_map.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -118,7 +119,7 @@ BestTrack find_best_track(const loia::Vec<MTrack> &tracks, const loia::BTreeMult
 #ifndef NDEBUG
     assert(are_equal_indexes_successive(tracks));
 #endif
-    for (size_t i = 0; i != tracks.size(); ++i) {
+    for (loia::usize i = 0; i != tracks.size(); ++i) {
         if (tracks[i].mtrack->drum_track() || used_tracks.find(static_cast<int>(i)) != used_tracks.end()) {
             continue;
         }
@@ -233,7 +234,7 @@ void set_initial_lyrics_from_midi_data(const loia::Vec<MTrack> &tracks) {
         return;
     }
 
-    for (size_t i = 0; i != lyric_tracks.size(); ++i) {
+    for (loia::usize i = 0; i != lyric_tracks.size(); ++i) {
         const BestTrack best_track = find_best_track(tracks, lyric_tracks[i], used_tracks);
         if (best_track.index >= 0) {
             used_tracks.insert(best_track.index);
@@ -267,7 +268,7 @@ void set_lyrics_from_operations(const loia::Vec<MTrack> &tracks) {
     for (const auto &track : tracks) {
         const auto &opers = midi_import_operations.data()->track_opers;
         const int lyric_track_index = opers.lyric_track_index.value(track.index_of_operation);
-        if (lyric_track_index >= 0 && static_cast<size_t>(lyric_track_index) < lyric_tracks.size()) {
+        if (lyric_track_index >= 0 && static_cast<loia::usize>(lyric_track_index) < lyric_tracks.size()) {
             const auto &lyric_track = lyric_tracks[lyric_track_index];
             const auto matched_lyric_times = find_matched_lyric_times(track.chords, lyric_track);
 

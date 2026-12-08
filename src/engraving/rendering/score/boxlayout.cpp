@@ -23,6 +23,7 @@
 #include "boxlayout.h"
 
 #include <loia/algo.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "dom/fret.h"
@@ -172,10 +173,10 @@ void BoxLayout::layout_f_box(const FBox *item, FBox::LayoutData *ldata, const La
 
     //! NOTE: layout fret diagrams and calculate sizes
 
-    const size_t total_diagrams = fret_diagrams.size();
+    const loia::usize total_diagrams = fret_diagrams.size();
     double max_fret_diagram_width = 0.0;
 
-    for (size_t i = 0; i < total_diagrams; ++i) {
+    for (loia::usize i = 0; i < total_diagrams; ++i) {
         FretDiagram *fret_diagram = fret_diagrams[i];
         fret_diagram->mutldata()->diagram_scale = item->diagram_scale();
 
@@ -194,25 +195,25 @@ void BoxLayout::layout_f_box(const FBox *item, FBox::LayoutData *ldata, const La
     //! NOTE: table view layout
 
     const double spatium = item->spatium();
-    const size_t chords_per_row = item->chords_per_row();
+    const loia::usize chords_per_row = item->chords_per_row();
     const double row_gap = item->row_gap().val() * spatium;
     const double column_gap = item->column_gap().val() * spatium;
 
     //! The height of each row is determined by the height of the tallest cell in that row
-    const size_t num_rows = chords_per_row > 0 ? (total_diagrams + chords_per_row - 1) / chords_per_row : 0;
+    const loia::usize num_rows = chords_per_row > 0 ? (total_diagrams + chords_per_row - 1) / chords_per_row : 0;
     loia::Vec<double> row_heights;
     row_heights.reserve(num_rows);
     loia::Vec<double> harmony_heights;
     harmony_heights.reserve(num_rows);
     loia::Vec<double> harmony_baselines;
     harmony_baselines.reserve(num_rows);
-    for (size_t i = 0; i < total_diagrams; i += chords_per_row) {
-        size_t items_in_row = loia::min(chords_per_row, total_diagrams - i);
+    for (loia::usize i = 0; i < total_diagrams; i += chords_per_row) {
+        loia::usize items_in_row = loia::min(chords_per_row, total_diagrams - i);
         double max_row_height = 0.0;
         double max_harmony_height = 0.0;
         double harmony_baseline = 0.0;
 
-        for (size_t j = 0; j < items_in_row; ++j) {
+        for (loia::usize j = 0; j < items_in_row; ++j) {
             FretDiagram *fret_diagram = fret_diagrams[i + j];
 
             RectF fret_rect = fret_diagram->ldata()->bbox();
@@ -232,7 +233,7 @@ void BoxLayout::layout_f_box(const FBox *item, FBox::LayoutData *ldata, const La
     }
 
     const double cell_width = max_fret_diagram_width;
-    const size_t columns = loia::min(total_diagrams, chords_per_row);
+    const loia::usize columns = loia::min(total_diagrams, chords_per_row);
 
     const double total_table_width = cell_width * columns + (columns - 1) * column_gap;
 
@@ -251,14 +252,14 @@ void BoxLayout::layout_f_box(const FBox *item, FBox::LayoutData *ldata, const La
 
     double bottom_y = 0.0;
 
-    for (size_t i = 0; i < total_diagrams; ++i) {
+    for (loia::usize i = 0; i < total_diagrams; ++i) {
         FretDiagram *fret_diagram = fret_diagrams[i];
         Harmony *harmony = fret_diagram->harmony();
 
-        size_t row = i / chords_per_row;
-        size_t col = i % chords_per_row;
+        loia::usize row = i / chords_per_row;
+        loia::usize col = i % chords_per_row;
 
-        size_t items_in_row = loia::min(chords_per_row, total_diagrams - row * chords_per_row);
+        loia::usize items_in_row = loia::min(chords_per_row, total_diagrams - row * chords_per_row);
         double row_offset_x = align_h == AlignH::HCENTER ?
                                   (total_table_width - (items_in_row * cell_width + (items_in_row - 1) * column_gap)) / 2 :
                               align_h == AlignH::RIGHT ? total_table_width - (items_in_row * cell_width + (items_in_row - 1) * column_gap) -
@@ -268,7 +269,7 @@ void BoxLayout::layout_f_box(const FBox *item, FBox::LayoutData *ldata, const La
         double x = start_x + row_offset_x + col * (cell_width + column_gap);
 
         double y = start_y;
-        for (size_t r = 0; r < row; ++r) {
+        for (loia::usize r = 0; r < row; ++r) {
             y += row_heights[r] + row_gap;
         }
 

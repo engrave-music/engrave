@@ -26,6 +26,7 @@
 #include <loia/bit.h>
 #include <loia/btree.h>
 #include <loia/limits.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "../editing/editspanner.h"
@@ -199,7 +200,7 @@ void Segment::remove_generated(EngravingItem *item) {
 Segment *Segment::rendered_next() const {
     const auto &items = measure()->ldata()->rendered;
     if (items.empty()) return next();
-    const uint32_t idx = ldata()->rendered_index;
+    const loia::u32 idx = ldata()->rendered_index;
     if (idx < items.size() && items[idx] == this) {
         return idx + 1 < items.size() ? items[idx + 1] : nullptr;
     }
@@ -210,7 +211,7 @@ Segment *Segment::rendered_next() const {
 Segment *Segment::rendered_prev() const {
     const auto &items = measure()->ldata()->rendered;
     if (items.empty()) return prev();
-    const uint32_t idx = ldata()->rendered_index;
+    const loia::u32 idx = ldata()->rendered_index;
     if (idx < items.size() && items[idx] == this) {
         return idx > 0 ? items[idx - 1] : nullptr;
     }
@@ -367,9 +368,9 @@ Segment *Segment::rendered_next1_with_elems_on_staff(staff_idx_t staff_idx, Segm
 
 void Segment::store_element(track_idx_t track, EngravingItem *el) {
     IF_ASSERT_FAILED(track < ntracks_) { return; }
-    const size_t word = track >> 6;
-    const uint64_t bit = uint64_t{1} << (track & 63);
-    const size_t rank = element_rank(track);
+    const loia::usize word = track >> 6;
+    const loia::u64 bit = loia::u64{1} << (track & 63);
+    const loia::usize rank = element_rank(track);
     const bool present = (elist_mask_[word] & bit) != 0;
     if (el) {
         assert(!el->dom_id().is_null());
@@ -518,7 +519,7 @@ Segment::~Segment() {
     }
     // Tear down layout-owned copies and generated items while Segment is still alive.
     release_layout_data();
-    for (size_t w = 0; w < elist_mask_.size(); ++w) {
+    for (loia::usize w = 0; w < elist_mask_.size(); ++w) {
         while (elist_mask_[w] != 0) {
             const ItemId item_id = elist_[0];
             elist_mask_[w] &= elist_mask_[w] - 1;
@@ -545,11 +546,11 @@ Segment::~Segment() {
 }
 
 void Segment::init() {
-    size_t staves = score()->nstaves();
-    size_t tracks = staves * ::mu::engraving::voices;
-    assert(tracks <= INT32_MAX);
-    ntracks_ = static_cast<uint32_t>(tracks);
-    elist_mask_ = loia::SmallVec<uint64_t, 1>::filled(mask_words_for(tracks), 0);
+    loia::usize staves = score()->nstaves();
+    loia::usize tracks = staves * ::mu::engraving::voices;
+    assert(tracks <= loia::max_value<loia::i32>());
+    ntracks_ = static_cast<loia::u32>(tracks);
+    elist_mask_ = loia::SmallVec<loia::u64, 1>::filled(mask_words_for(tracks), 0);
     elist_.clear();
     pre_appended_items_.clear();
     pre_appended_count_ = 0;
@@ -564,7 +565,7 @@ Segment *Segment::next() const {
     const Measure *m = measure();
     if (!m) return nullptr;
     const auto &ids = m->segments().item_ids();
-    const uint32_t next_idx = seg_index_ + 1;
+    const loia::u32 next_idx = seg_index_ + 1;
     if (next_idx < ids.size() && ids[seg_index_] == dom_handle<Segment>()) {
         return resolve(ids[next_idx]);
     }
@@ -668,7 +669,7 @@ Segment *Segment::next(SegmentType types) const {
     const auto &ids = segs.item_ids();
     if (seg_index_ >= ids.size() || ids[seg_index_] != dom_handle<Segment>()) return nullptr;
     const auto &keys = segs.keys();
-    for (size_t i = static_cast<size_t>(seg_index_) + 1; i < keys.size(); ++i) {
+    for (loia::usize i = static_cast<loia::usize>(seg_index_) + 1; i < keys.size(); ++i) {
         if (keys[i].type & types) {
             return resolve(ids[i]);
         }
@@ -698,7 +699,7 @@ Segment *Segment::prev(SegmentType types) const {
     const auto &ids = segs.item_ids();
     if (seg_index_ >= ids.size() || ids[seg_index_] != dom_handle<Segment>()) return nullptr;
     const auto &keys = segs.keys();
-    for (size_t i = seg_index_; i-- > 0;) {
+    for (loia::usize i = seg_index_; i-- > 0;) {
         if (keys[i].type & types) {
             return resolve(ids[i]);
         }
@@ -872,23 +873,23 @@ System *Segment::system() const {
 void Segment::insert_staff(staff_idx_t staff) {
     static_assert(::mu::engraving::voices == 4);
     const track_idx_t track = staff * ::mu::engraving::voices;
-    const size_t old_ntracks = ntracks_;
+    const loia::usize old_ntracks = ntracks_;
     assert(track <= old_ntracks);
-    const size_t new_ntracks = old_ntracks + ::mu::engraving::voices;
-    assert(new_ntracks <= INT32_MAX);
-    const size_t new_words = mask_words_for(new_ntracks);
+    const loia::usize new_ntracks = old_ntracks + ::mu::engraving::voices;
+    assert(new_ntracks <= loia::max_value<loia::i32>());
+    const loia::usize new_words = mask_words_for(new_ntracks);
     elist_mask_.resize(new_words, 0);
 
     if (track < old_ntracks) {
-        const size_t word = track >> 6;
+        const loia::usize word = track >> 6;
         const unsigned bit = static_cast<unsigned>(track & 63);
-        for (size_t w = new_words - 1; w > word; --w) {
+        for (loia::usize w = new_words - 1; w > word; --w) {
             elist_mask_[w] = (elist_mask_[w] << 4) | (elist_mask_[w - 1] >> 60);
         }
-        const uint64_t low_keep_mask = (uint64_t{1} << bit) - 1;
+        const loia::u64 low_keep_mask = (loia::u64{1} << bit) - 1;
         elist_mask_[word] = (elist_mask_[word] & low_keep_mask) | ((elist_mask_[word] & ~low_keep_mask) << 4);
     }
-    ntracks_ = static_cast<uint32_t>(new_ntracks);
+    ntracks_ = static_cast<loia::u32>(new_ntracks);
 
     if (!pre_appended_items_.empty()) {
         for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
@@ -919,23 +920,23 @@ void Segment::remove_staff(staff_idx_t staff) {
         }
     }
 
-    const size_t old_words = elist_mask_.size();
-    const size_t new_ntracks = ntracks_ - ::mu::engraving::voices;
-    const size_t new_words = mask_words_for(new_ntracks);
-    const size_t word = track >> 6;
+    const loia::usize old_words = elist_mask_.size();
+    const loia::usize new_ntracks = ntracks_ - ::mu::engraving::voices;
+    const loia::usize new_words = mask_words_for(new_ntracks);
+    const loia::usize word = track >> 6;
     const unsigned bit = static_cast<unsigned>(track & 63);
-    const uint64_t low_keep_mask = (uint64_t{1} << bit) - 1;
-    const uint64_t kept_low = elist_mask_[word] & low_keep_mask;
+    const loia::u64 low_keep_mask = (loia::u64{1} << bit) - 1;
+    const loia::u64 kept_low = elist_mask_[word] & low_keep_mask;
     // Bits [bit .. bit + 3] were cleared above, so shifting ~low_keep_mask right by 4 moves [bit + 4 .. 63] into [bit .. 59].
-    const uint64_t shifted_high = (elist_mask_[word] & ~low_keep_mask) >> 4;
-    const uint64_t carry_in = (word + 1 < old_words) ? (elist_mask_[word + 1] << 60) : uint64_t{0};
+    const loia::u64 shifted_high = (elist_mask_[word] & ~low_keep_mask) >> 4;
+    const loia::u64 carry_in = (word + 1 < old_words) ? (elist_mask_[word + 1] << 60) : loia::u64{0};
     elist_mask_[word] = kept_low | shifted_high | carry_in;
-    for (size_t w = word + 1; w < old_words; ++w) {
-        const uint64_t next_carry = (w + 1 < old_words) ? (elist_mask_[w + 1] << 60) : uint64_t{0};
+    for (loia::usize w = word + 1; w < old_words; ++w) {
+        const loia::u64 next_carry = (w + 1 < old_words) ? (elist_mask_[w + 1] << 60) : loia::u64{0};
         elist_mask_[w] = (elist_mask_[w] >> 4) | next_carry;
     }
     elist_mask_.resize(new_words);
-    ntracks_ = static_cast<uint32_t>(new_ntracks);
+    ntracks_ = static_cast<loia::u32>(new_ntracks);
 
     if (!pre_appended_items_.empty()) {
         for (track_idx_t t = track; t < track + ::mu::engraving::voices; ++t) {
@@ -1321,9 +1322,9 @@ SegmentType Segment::segment_type(ElementType type) {
 }
 
 void Segment::sort_staves(loia::Vec<staff_idx_t> &dst) {
-    const size_t new_ntracks = dst.size() * ::mu::engraving::voices;
-    assert(new_ntracks <= INT32_MAX);
-    auto new_mask = loia::SmallVec<uint64_t, 1>::filled(mask_words_for(new_ntracks), 0);
+    const loia::usize new_ntracks = dst.size() * ::mu::engraving::voices;
+    assert(new_ntracks <= loia::max_value<loia::i32>());
+    auto new_mask = loia::SmallVec<loia::u64, 1>::filled(mask_words_for(new_ntracks), 0);
     loia::SmallVec<ItemId, 4> new_elist;
     new_elist.reserve(elist_.size());
 
@@ -1333,18 +1334,18 @@ void Segment::sort_staves(loia::Vec<staff_idx_t> &dst) {
         for (voice_idx_t v = 0; v < ::mu::engraving::voices; ++v) {
             if (EngravingItem *e = element(src_start + v)) {
                 const track_idx_t dst_track = dst_start + v;
-                new_mask[dst_track >> 6] |= uint64_t{1} << (dst_track & 63);
+                new_mask[dst_track >> 6] |= loia::u64{1} << (dst_track & 63);
                 new_elist.push_back(EngravingObject::dom_handle(e));
             }
         }
     }
-    ntracks_ = static_cast<uint32_t>(new_ntracks);
+    ntracks_ = static_cast<loia::u32>(new_ntracks);
     elist_mask_ = loia::move(new_mask);
     elist_ = loia::move(new_elist);
 
     if (!pre_appended_items_.empty()) {
         loia::Vec<GraceNotesGroup *> new_pre = loia::Vec<GraceNotesGroup *>::filled(new_ntracks, nullptr);
-        uint32_t new_count = 0;
+        loia::u32 new_count = 0;
         for (staff_idx_t i = 0; i < dst.size(); ++i) {
             const track_idx_t src_start = dst[i] * ::mu::engraving::voices;
             const track_idx_t dst_start = i * ::mu::engraving::voices;
@@ -1379,9 +1380,9 @@ void Segment::sort_staves(loia::Vec<staff_idx_t> &dst) {
 }
 
 void Segment::fix_staff_idx() {
-    size_t rank = 0;
-    for (size_t w = 0; w < elist_mask_.size(); ++w) {
-        uint64_t bits = elist_mask_[w];
+    loia::usize rank = 0;
+    for (loia::usize w = 0; w < elist_mask_.size(); ++w) {
+        loia::u64 bits = elist_mask_[w];
         while (bits != 0) {
             const unsigned bit = static_cast<unsigned>(loia::countr_zero(bits));
             resolve(elist_[rank++])->set_track(static_cast<track_idx_t>((w << 6) + bit));
@@ -1597,19 +1598,19 @@ bool Segment::has_elements(track_idx_t min_track, track_idx_t max_track) const {
     if (max_track >= ntracks_) {
         max_track = ntracks_ - 1;
     }
-    const size_t first_word = min_track >> 6;
-    const size_t last_word = max_track >> 6;
+    const loia::usize first_word = min_track >> 6;
+    const loia::usize last_word = max_track >> 6;
     const unsigned first_bit = static_cast<unsigned>(min_track & 63);
     const unsigned last_bit = static_cast<unsigned>(max_track & 63);
-    const uint64_t low_mask = ~uint64_t{0} << first_bit;
-    const uint64_t high_mask = ~uint64_t{0} >> (63 - last_bit);
+    const loia::u64 low_mask = ~loia::u64{0} << first_bit;
+    const loia::u64 high_mask = ~loia::u64{0} >> (63 - last_bit);
     if (first_word == last_word) {
         return (elist_mask_[first_word] & low_mask & high_mask) != 0;
     }
     if ((elist_mask_[first_word] & low_mask) != 0) {
         return true;
     }
-    for (size_t w = first_word + 1; w < last_word; ++w) {
+    for (loia::usize w = first_word + 1; w < last_word; ++w) {
         if (elist_mask_[w] != 0) {
             return true;
         }
@@ -1714,8 +1715,8 @@ void Segment::clear_annotations() {
 void Segment::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
     bool scan_all_time_sigs = (is_type(SegmentType::TIME_SIG_TYPES) &&
                                style().style_v(Sid::TIME_SIG_PLACEMENT).value<TimeSigPlacement>() != TimeSigPlacement::NORMAL);
-    for (size_t track = 0; track < score()->nstaves() * ::mu::engraving::voices; ++track) {
-        size_t staff_idx = track / ::mu::engraving::voices;
+    for (loia::usize track = 0; track < score()->nstaves() * ::mu::engraving::voices; ++track) {
+        loia::usize staff_idx = track / ::mu::engraving::voices;
         bool this_measure_visible = measure()->visible(staff_idx) && score()->staff(staff_idx)->layout_show();
         if (!scan_all_time_sigs && !this_measure_visible) {
             Measure *next_measure = measure()->next_measure();
@@ -1772,7 +1773,7 @@ EngravingItem *Segment::first_element_of_segment(staff_idx_t active_staff) const
 //   returns the next element after the given element
 
 EngravingItem *Segment::next_element_of_segment(EngravingItem *e, staff_idx_t active_staff) const {
-    for (size_t track = 0; track < score()->nstaves() * ::mu::engraving::voices - 1; ++track) {
+    for (loia::usize track = 0; track < score()->nstaves() * ::mu::engraving::voices - 1; ++track) {
         if (element(track) == 0) {
             continue;
         }
@@ -1819,13 +1820,13 @@ EngravingItem *Segment::next_element_of_segment(EngravingItem *e, staff_idx_t ac
 
 EngravingItem *Segment::first_element(staff_idx_t staff_idx) const {
     static_assert(::mu::engraving::voices == 4);
-    if (staff_idx >= (static_cast<size_t>(ntracks_) + ::mu::engraving::voices - 1) / ::mu::engraving::voices) {
+    if (staff_idx >= (static_cast<loia::usize>(ntracks_) + ::mu::engraving::voices - 1) / ::mu::engraving::voices) {
         return nullptr;
     }
     const track_idx_t start_track = staff_idx * ::mu::engraving::voices;
-    const size_t word = start_track >> 6;
+    const loia::usize word = start_track >> 6;
     const unsigned shift = static_cast<unsigned>(start_track & 63);
-    const uint64_t nibble = elist_mask_[word] & (uint64_t{0xF} << shift);
+    const loia::u64 nibble = elist_mask_[word] & (loia::u64{0xF} << shift);
     if (nibble == 0) {
         return nullptr;
     }
@@ -1836,7 +1837,7 @@ EngravingItem *Segment::first_element(staff_idx_t staff_idx) const {
 void Segment::create_shapes() {
     set_visible(false);
     has_pre_appended_shapes_ = false;
-    for (size_t staff_idx = 0; staff_idx < score()->nstaves(); ++staff_idx) {
+    for (loia::usize staff_idx = 0; staff_idx < score()->nstaves(); ++staff_idx) {
         create_shape(staff_idx);
     }
 }

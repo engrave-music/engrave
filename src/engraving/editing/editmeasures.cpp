@@ -22,6 +22,7 @@
 
 #include "editmeasures.h"
 
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../dom/chord.h"
@@ -59,7 +60,7 @@ static loia::Vec<Clef *> get_courtesy_clefs(Score *score, MeasureBase *prev_mb) 
         Measure *prev_measure = to_measure(prev_mb);
         const Segment *clef_seg = prev_measure->find_segment_r(SegmentType::CLEF | SegmentType::HEADER_CLEF, prev_measure->ticks());
         if (clef_seg) {
-            for (size_t st = 0; st < score->nstaves(); ++st) {
+            for (loia::usize st = 0; st < score->nstaves(); ++st) {
                 EngravingItem *clef = clef_seg->element(staff2track(static_cast<int>(st)));
                 if (clef && clef->is_clef()) {
                     start_clefs.push_back(to_clef(clef));

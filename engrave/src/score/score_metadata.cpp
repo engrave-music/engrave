@@ -41,6 +41,7 @@
 #include <loia/string.h>
 #include <loia/traits.h>
 #include <loia/try.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -225,8 +226,8 @@ loia::String poet(const Score *score) {
 }
 
 loia::String timesig(const Score *score) {
-    size_t staves = score->nstaves();
-    size_t tracks = staves * ::mu::engraving::voices;
+    loia::usize staves = score->nstaves();
+    loia::usize tracks = staves * ::mu::engraving::voices;
     const Segment *time_sig_segment = score->first_segment(SegmentType::TIME_SIG);
     if (!time_sig_segment) {
         return {};
@@ -234,7 +235,7 @@ loia::String timesig(const Score *score) {
 
     loia::String time_sig;
     const EngravingItem *element = nullptr;
-    for (size_t track = 0; track < tracks; ++track) {
+    for (loia::usize track = 0; track < tracks; ++track) {
         element = time_sig_segment->element(track);
         if (element) {
             break;
@@ -443,7 +444,7 @@ Json excerpts_json_array(const Score *score) {
     }
 
     const auto &excerpts = master->excerpts();
-    for (size_t i = 0; i < excerpts.size(); ++i) {
+    for (loia::usize i = 0; i < excerpts.size(); ++i) {
         const Excerpt *e = excerpts[i];
         if (!e) {
             continue;

@@ -24,6 +24,7 @@
 #include <loia/algo.h>
 #include <loia/limits.h>
 #include <loia/math.h>
+#include <loia/types.h>
 
 #include "log.h"
 
@@ -87,7 +88,7 @@ static loia::Vec<Fraction> fill_durations_by_proportions(const Fraction &total_d
                                                          int input_max_denominator, bool skip_first_best) {
     loia::Vec<Fraction> durations;
 
-    for (size_t i = 0; i < proportions.size() - 1; i++) {
+    for (loia::usize i = 0; i < proportions.size() - 1; i++) {
         Fraction target_duration = total_duration * proportions[i];
         Fraction closest_duration =
             find_closest_displayable_duration(total_duration, target_duration, input_max_denominator, i == 0 ? skip_first_best : false);

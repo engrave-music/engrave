@@ -60,8 +60,8 @@ struct EngravingFont::Metadata {
 
 EngravingFont::EngravingFont(FontProvider &font_provider, const EngravingFontsProvider &engraving_fonts, loia::StrView name,
                              loia::StrView family, loia::StrView file_path, loia::StrView metadata_path)
-    : font_provider_(&font_provider), engraving_fonts_(&engraving_fonts), symbols_(static_cast<size_t>(SymId::LAST_SYM) + 1), name_(name),
-      family_(family), font_path_(file_path), metadata_path_(metadata_path) {}
+    : font_provider_(&font_provider), engraving_fonts_(&engraving_fonts), symbols_(static_cast<loia::usize>(SymId::LAST_SYM) + 1),
+      name_(name), family_(family), font_path_(file_path), metadata_path_(metadata_path) {}
 
 EngravingFont::EngravingFont(const EngravingFont &other) : font_provider_(other.font_provider_), engraving_fonts_(other.engraving_fonts_) {
     loaded_ = false;
@@ -106,7 +106,7 @@ void EngravingFont::ensure_load() {
 
     font_.set_point_size_f(StyleDef::default_smufl_point_size());
 
-    for (size_t id = 0; id < symbols_.size(); ++id) {
+    for (loia::usize id = 0; id < symbols_.size(); ++id) {
         Smufl::Code code = Smufl::code(static_cast<SymId>(id));
         if (!code.is_valid()) {
             continue;
@@ -382,7 +382,7 @@ void EngravingFont::load_glyphs_with_anchors(const Metadata &metadata) {
             if (arr.size() < 2) continue;
             const double x = arr[0].f64_or();
             const double y = arr[1].f64_or();
-            const double default_spatium = StyleDef::style_values[static_cast<size_t>(Sid::SPATIUM)].default_value.to_double();
+            const double default_spatium = StyleDef::style_values[static_cast<loia::usize>(Sid::SPATIUM)].default_value.to_double();
             sym.smufl_anchors[search->second] = PointF(x, -y) * default_spatium;
         }
     }
@@ -497,7 +497,7 @@ void EngravingFont::compute_metrics(EngravingFont::Sym &sym, const Smufl::Code &
 // =============================================
 
 EngravingFont::Sym &EngravingFont::sym(SymId id) {
-    const size_t idx = static_cast<size_t>(id);
+    const loia::usize idx = static_cast<loia::usize>(id);
     if (idx >= symbols_.size()) {
         loia::panic("EngravingFont::sym");
     }
@@ -505,7 +505,7 @@ EngravingFont::Sym &EngravingFont::sym(SymId id) {
 }
 
 const EngravingFont::Sym &EngravingFont::sym(SymId id) const {
-    const size_t idx = static_cast<size_t>(id);
+    const loia::usize idx = static_cast<loia::usize>(id);
     if (idx >= symbols_.size()) {
         loia::panic("EngravingFont::sym");
     }
@@ -706,7 +706,7 @@ void EngravingFont::draw(SymId id, Painter *painter, const SizeF &mag, const Poi
         if (MScore::use_fallback_font && !engraving_fonts()->is_fallback_font(this)) {
             engraving_fonts()->fallback_font()->draw(id, painter, mag, pos, angle);
         } else {
-            LOGE() << "invalid sym: " << static_cast<size_t>(id);
+            LOGE() << "invalid sym: " << static_cast<loia::usize>(id);
         }
 
         return;

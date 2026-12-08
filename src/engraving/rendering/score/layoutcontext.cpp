@@ -23,6 +23,7 @@
 
 #include <loia/algo.h>
 #include <loia/btree.h>
+#include <loia/types.h>
 
 #include "dom/chord.h"
 #include "dom/score.h"
@@ -99,7 +100,7 @@ DomHandleRange<Part> DomAccessor::parts() const {
     return score()->parts();
 }
 
-size_t DomAccessor::visible_part_count() const {
+loia::usize DomAccessor::visible_part_count() const {
     IF_ASSERT_FAILED(score()) { return 0; }
     return score()->visible_part_count();
 }
@@ -109,7 +110,7 @@ loia::Vec<Part *> DomAccessor::visible_parts() const {
     return score()->visible_parts();
 }
 
-size_t DomAccessor::npages() const {
+loia::usize DomAccessor::npages() const {
     IF_ASSERT_FAILED(score()) { return 0; }
     return score()->npages();
 }
@@ -146,16 +147,16 @@ loia::Vec<System *> &DomAccessor::systems() {
     return score()->systems();
 }
 
-size_t DomAccessor::nstaves() const {
+loia::usize DomAccessor::nstaves() const {
     IF_ASSERT_FAILED(score()) { return 0; }
     return score()->nstaves();
 }
 
-size_t DomAccessor::visible_staff_count() const {
+loia::usize DomAccessor::visible_staff_count() const {
     IF_ASSERT_FAILED(score()) { return 0; }
 
     const auto s = staves();
-    return static_cast<size_t>(loia::count_if(s.begin(), s.end(), [](const Staff *staff) noexcept { return staff->layout_show(); }));
+    return static_cast<loia::usize>(loia::count_if(s.begin(), s.end(), [](const Staff *staff) noexcept { return staff->layout_show(); }));
 }
 
 DomHandleRange<Staff> DomAccessor::staves() const {
@@ -174,12 +175,12 @@ bool DomAccessor::all_staves_invisible() const {
     return loia::none_of(s.begin(), s.end(), [](const Staff *staff) noexcept { return staff->layout_show(); });
 }
 
-size_t DomAccessor::ntracks() const {
+loia::usize DomAccessor::ntracks() const {
     IF_ASSERT_FAILED(score()) { return 0; }
     return score()->ntracks();
 }
 
-size_t DomAccessor::nmeasures() const {
+loia::usize DomAccessor::nmeasures() const {
     IF_ASSERT_FAILED(score()) { return 0; }
     return score()->nmeasures();
 }

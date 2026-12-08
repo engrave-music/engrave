@@ -24,6 +24,7 @@
 
 #include <loia/algo.h>
 #include <loia/array.h>
+#include <loia/types.h>
 
 #include "chordrest.h"
 #include "engraving/style/styletypes.h"
@@ -106,7 +107,7 @@ Sid Ottava::get_property_style_impl(Pid pid) const {
         Sid::OTTAVA22_MB_PLACEMENT, Sid::OTTAVA22_MB_TEXT,    Sid::OTTAVA22_MB_CONTINUE_TEXT,
     };
 
-    size_t idx = size_t(ottava_type_) * 3 + (numbers_only_ ? 0 : ss.size() / 2);
+    loia::usize idx = loia::usize(ottava_type_) * 3 + (numbers_only_ ? 0 : ss.size() / 2);
     switch (pid) {
         case Pid::PLACEMENT: return ss[idx];
         case Pid::BEGIN_TEXT: return ss[idx + 1];    // BEGIN_TEXT

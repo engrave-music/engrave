@@ -25,6 +25,7 @@
 #include <loia/fmt.h>
 #include <loia/hash_map.h>
 #include <loia/math.h>
+#include <loia/types.h>
 
 #include "dom/accidental.h"
 #include "dom/chord.h"
@@ -171,7 +172,7 @@ void append_jianpu_duration_lines(const ChordRest *cr, const RectF &rect, loia::
         return;
     }
     const int z = default_z(ElementType::JIANPU_DURATION_LINE);
-    for (uint32_t i = 0; i < static_cast<uint32_t>(lines.size()); ++i) {
+    for (loia::u32 i = 0; i < static_cast<loia::u32>(lines.size()); ++i) {
         const ChordRest::JianpuDurationLineData &line = lines[i];
         if (!line.visible) {
             continue;
@@ -202,7 +203,7 @@ void append_ledger_lines(const Chord *chord, const RectF &rect, loia::Vec<PaintS
     }
     const PointF chord_page_pos = chord->page_pos();
     const int z = default_z(ElementType::LEDGER_LINE);
-    for (uint32_t i = 0; i < static_cast<uint32_t>(lines.size()); ++i) {
+    for (loia::u32 i = 0; i < static_cast<loia::u32>(lines.size()); ++i) {
         const Chord::LedgerLineData &ll = lines[i];
         if (!ll.visible) {
             continue;
@@ -228,7 +229,7 @@ void append_note_dots(const EngravingItem *owner, const loia::Vec<NoteDotData> &
         return;
     }
     const PointF owner_page_pos = owner->page_pos();
-    for (uint32_t i = 0; i < static_cast<uint32_t>(dots.size()); ++i) {
+    for (loia::u32 i = 0; i < static_cast<loia::u32>(dots.size()); ++i) {
         const NoteDotData &dot = dots[i];
         if (!dot.visible) {
             continue;
@@ -330,8 +331,8 @@ void append_chord_parentheses(const Chord *chord, const RectF &rect, loia::Vec<P
         return;
     }
     const PointF chord_page_pos = chord->page_pos();
-    for (uint32_t g = 0; g < static_cast<uint32_t>(groups.size()); ++g) {
-        for (uint32_t side = 0; side < 2; ++side) {
+    for (loia::u32 g = 0; g < static_cast<loia::u32>(groups.size()); ++g) {
+        for (loia::u32 side = 0; side < 2; ++side) {
             const ParenthesisData &paren = side == 0 ? groups[g].left : groups[g].right;
             if (!paren.visible) {
                 continue;
@@ -357,7 +358,7 @@ void append_staff_lines(const Measure *m, const RectF &rect, loia::Vec<PaintSort
         return;
     }
     const auto &lines = m->ldata()->staff_lines;
-    const size_t nstaves = loia::min(m->score()->nstaves(), lines.size());
+    const loia::usize nstaves = loia::min(m->score()->nstaves(), lines.size());
     const int z = default_z(ElementType::STAFF_LINES);
     for (staff_idx_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
         const Staff *staff = m->score()->staff(staff_idx);
@@ -378,7 +379,7 @@ void append_staff_lines(const Measure *m, const RectF &rect, loia::Vec<PaintSort
         entries.push_back(PaintSortEntry{
             .item = m,
             .kind = ElementType::STAFF_LINES,
-            .sub_index = static_cast<uint32_t>(staff_idx),
+            .sub_index = static_cast<loia::u32>(staff_idx),
             .z = z,
             .track = sl.track,
             .page_pos = page_pos,
@@ -392,7 +393,7 @@ void append_brackets(const System *system, const RectF &rect, loia::Vec<PaintSor
         return;
     }
     const PointF system_page_pos = system->page_pos();
-    for (uint32_t i = 0; i < static_cast<uint32_t>(brackets.size()); ++i) {
+    for (loia::u32 i = 0; i < static_cast<loia::u32>(brackets.size()); ++i) {
         const System::BracketData &b = brackets[i];
         if (!b.visible) {
             continue;
@@ -414,7 +415,7 @@ void append_brackets(const System *system, const RectF &rect, loia::Vec<PaintSor
 
 void append_system_dividers(const System *system, const RectF &rect, loia::Vec<PaintSortEntry> &entries) {
     const PointF system_page_pos = system->page_pos();
-    for (uint32_t side = 0; side < 2; ++side) {
+    for (loia::u32 side = 0; side < 2; ++side) {
         const System::SystemDividerLayout *div = side == 0 ? system->system_divider_left() : system->system_divider_right();
         if (!div || !div->visible) {
             continue;
@@ -482,7 +483,7 @@ void append_spanner_segment_refs(const System *system, const RectF &rect, loia::
 
             const PointF seg_page_pos = seg->page_pos();
             if (slur_tie->is_hammer_on_pull_off()) {
-                for (uint32_t text_idx = 0; text_idx < static_cast<uint32_t>(seg->hopo_texts.size()); ++text_idx) {
+                for (loia::u32 text_idx = 0; text_idx < static_cast<loia::u32>(seg->hopo_texts.size()); ++text_idx) {
                     const HopoTextData &ht = seg->hopo_texts[text_idx];
                     if (!ht.text.visible) {
                         continue;
@@ -627,7 +628,7 @@ void append_tapping_half_slurs(const Tapping *tapping, const RectF &rect, loia::
     if (!system) {
         return;
     }
-    for (uint32_t side = 0; side < 2; ++side) {
+    for (loia::u32 side = 0; side < 2; ++side) {
         const TappingHalfSlurData *hs = side == 0 ? tapping->half_slur_above() : tapping->half_slur_below();
         if (!hs || !hs->seg.visible || hs->seg.skip_draw) {
             continue;
@@ -694,7 +695,7 @@ void append_item_and_layout_artifacts(const EngravingItem *item, const RectF &re
             if (!dots.empty()) {
                 const PointF note_page_pos = note->page_pos();
                 const int z = default_z(ElementType::JIANPU_OCTAVE_DOT);
-                for (uint32_t i = 0; i < static_cast<uint32_t>(dots.size()); ++i) {
+                for (loia::u32 i = 0; i < static_cast<loia::u32>(dots.size()); ++i) {
                     const Note::JianpuOctaveDotData &dot = dots[i];
                     if (!dot.visible) {
                         continue;

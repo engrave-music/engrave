@@ -27,6 +27,7 @@
 #include <loia/flat_set.h>
 #include <loia/hash_map.h>
 #include <loia/math.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "accidental.h"
@@ -139,9 +140,9 @@ Segment *Score::tick2segment(const Fraction &t, bool first, SegmentType st, bool
     const Fraction mtick = m->tick();
     const auto &keys = m->segments().keys();
     const auto &items = m->segments().items();
-    const size_t n = keys.size();
-    size_t prev_match = n;
-    for (size_t i = 0; i < n; ++i) {
+    const loia::usize n = keys.size();
+    loia::usize prev_match = n;
+    for (loia::usize i = 0; i < n; ++i) {
         if (!(keys[i].type & st)) {
             continue;
         }
@@ -379,7 +380,7 @@ int string2pitch(const loia::String &s) {
         return -1;
     }
 
-    const size_t suffix_len = negative ? (last.len + 1) : last.len;
+    const loia::usize suffix_len = negative ? (last.len + 1) : last.len;
     if (s.size() < suffix_len) {
         return -1;
     }
@@ -457,7 +458,7 @@ Note *search_tie_note(const Note *note, const Segment *next_segment, const bool 
 
         // try to tie to next grace note
 
-        size_t index = note->chord()->grace_index();
+        loia::usize index = note->chord()->grace_index();
         for (Chord *c : chord->grace_notes()) {
             if (c->grace_index() == index + 1) {
                 note2 = c->find_note(note->pitch());

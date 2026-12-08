@@ -21,6 +21,7 @@
  */
 
 #include <loia/hash_map.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../dom/barline.h"
@@ -248,7 +249,7 @@ MeasureBase *Score::insert_box(MeasureBase *box, MeasureBase *before_measure, co
             if (m->is_mm_rest()) {
                 before_measure = m->mm_rest_first();
             }
-            for (size_t staff_idx = 0; staff_idx < nstaves(); ++staff_idx) {
+            for (loia::usize staff_idx = 0; staff_idx < nstaves(); ++staff_idx) {
                 if (m->is_measure_repeat_group_with_prev_m(staff_idx)) {
                     if (auto *master = master_score()) master->cmd_state().set_error(MsError::CANNOT_SPLIT_MEASURE_REPEAT);
                     return nullptr;
@@ -535,7 +536,7 @@ void Score::change_bar_line_type(BarLine *bl, BarLineType bar_type, bool all_sta
             }
         } break;
         case BarLineType::START_REPEAT: {
-            for (size_t staff_idx = 0; staff_idx < m2->score()->nstaves(); ++staff_idx) {
+            for (loia::usize staff_idx = 0; staff_idx < m2->score()->nstaves(); ++staff_idx) {
                 if (m2->is_measure_repeat_group_with_prev_m(staff_idx)) {
                     if (auto *master = m2->score()->master_score()) master->cmd_state().set_error(MsError::CANNOT_SPLIT_MEASURE_REPEAT);
                     return;
@@ -553,7 +554,7 @@ void Score::change_bar_line_type(BarLine *bl, BarLineType bar_type, bool all_sta
             }
         } break;
         case BarLineType::END_REPEAT: {
-            for (size_t staff_idx = 0; staff_idx < m2->score()->nstaves(); ++staff_idx) {
+            for (loia::usize staff_idx = 0; staff_idx < m2->score()->nstaves(); ++staff_idx) {
                 if (m2->is_measure_repeat_group_with_next_m(staff_idx)) {
                     if (auto *master = m2->score()->master_score()) master->cmd_state().set_error(MsError::CANNOT_SPLIT_MEASURE_REPEAT);
                     return;
@@ -571,7 +572,7 @@ void Score::change_bar_line_type(BarLine *bl, BarLineType bar_type, bool all_sta
             }
         } break;
         case BarLineType::END_START_REPEAT: {
-            for (size_t staff_idx = 0; staff_idx < m2->score()->nstaves(); ++staff_idx) {
+            for (loia::usize staff_idx = 0; staff_idx < m2->score()->nstaves(); ++staff_idx) {
                 if (m2->is_measure_repeat_group_with_next_m(staff_idx)) {
                     if (auto *master = m2->score()->master_score()) master->cmd_state().set_error(MsError::CANNOT_SPLIT_MEASURE_REPEAT);
                     return;
@@ -829,7 +830,7 @@ void Score::remove_measures(Measure *m1, Measure *m2, bool preserve_ties, bool m
     // delete staffTypeChanges in removed measures
     if (move_staff_type_changes) {
         for (Measure *m = m1; m && m != m2->next_measure(); m = m->next_measure()) {
-            for (size_t i = m->el().size(); i > 0; --i) {
+            for (loia::usize i = m->el().size(); i > 0; --i) {
                 EngravingItem *el = m->el()[i - 1];
                 if (el && el->is_staff_type_change()) {
                     delete_item(el);

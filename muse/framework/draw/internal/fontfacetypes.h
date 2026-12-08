@@ -21,7 +21,7 @@
  */
 #pragma once
 
-#include <stdint.h>
+#include <loia/types.h>
 
 #include "draw/types/fontstypes.h"
 
@@ -37,7 +37,7 @@ using FBBox = RectX<f26dot6_t>;
 struct ShapedGlyph {
     glyph_idx_t idx = 0;
     f26dot6_t x_advance = 0.;
-    uint32_t cluster = 0;
+    loia::u32 cluster = 0;
 };
 
 } // namespace muse::draw

@@ -24,6 +24,7 @@
 
 #include <loia/optional.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../types/types.h"
@@ -70,8 +71,8 @@ public:
     void set_is_harp_gliss(loia::Optional<bool> v) { is_harp_gliss_ = v; }
 
     const loia::Vec<LineSegmentDataBase> &glissando_segments() const;
-    LineSegmentDataBase *glissando_segment_at(size_t idx);
-    const LineSegmentDataBase *glissando_segment_at(size_t idx) const;
+    LineSegmentDataBase *glissando_segment_at(loia::usize idx);
+    const LineSegmentDataBase *glissando_segment_at(loia::usize idx) const;
 
     // property/style methods
     Sid get_property_style_impl(Pid id) const;

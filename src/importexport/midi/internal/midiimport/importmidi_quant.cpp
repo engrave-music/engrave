@@ -28,6 +28,7 @@
 #include <loia/math.h>
 #include <loia/ring.h>
 #include <loia/tuple.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -664,7 +665,7 @@ bool are_tuplet_chords_consistent(const loia::Ring<MidiEventId> &chord_ids, cons
 }
 
 bool are_chords_sorted_by_on_time(const loia::Ring<MidiEventId> &chord_ids, const MidiTimeline<MidiChord> &chords) {
-    for (size_t i = 0; i != chord_ids.size() - 1; ++i) {
+    for (loia::usize i = 0; i != chord_ids.size() - 1; ++i) {
         if (chords.tick(chord_ids[i]) >= chords.tick(chord_ids[i + 1])) {
             return false;
         }
@@ -891,7 +892,7 @@ int find_last_chord_position(const loia::Vec<QuantData> &quant_data) {
     int pos_index = -1;
     double min_penalty = loia::max_value<double>();
     const auto &last_positions = quant_data[quant_data.size() - 1].positions;
-    for (size_t i = 0; i != last_positions.size(); ++i) {
+    for (loia::usize i = 0; i != last_positions.size(); ++i) {
         if (last_positions[i].penalty < min_penalty) {
             min_penalty = last_positions[i].penalty;
             pos_index = static_cast<int>(i);
@@ -908,10 +909,10 @@ void apply_dynamic_programming(loia::Vec<QuantData> &quant_data, const MidiTimel
     const bool is_human = opers.is_human_performance.value();
     const double merge_penalty_coeff = 5.0;
 
-    for (size_t chord_index = 0; chord_index != quant_data.size(); ++chord_index) {
+    for (loia::usize chord_index = 0; chord_index != quant_data.size(); ++chord_index) {
         QuantData &d = quant_data[chord_index];
         const auto &chord_tick = chords.tick(d.chord);
-        for (size_t pos = 0; pos != d.positions.size(); ++pos) {
+        for (loia::usize pos = 0; pos != d.positions.size(); ++pos) {
             QuantPos &p = d.positions[pos];
 
             const auto time_penalty = (chord_tick - p.time).abs_value().to_double();
@@ -939,7 +940,7 @@ void apply_dynamic_programming(loia::Vec<QuantData> &quant_data, const MidiTimel
             double min_penalty = loia::max_value<double>();
             int min_pos = -1;
 
-            for (size_t pos_prev = 0; pos_prev != d_prev.positions.size(); ++pos_prev) {
+            for (loia::usize pos_prev = 0; pos_prev != d_prev.positions.size(); ++pos_prev) {
                 const QuantPos &p_prev = d_prev.positions[pos_prev];
                 if (p_prev.time > p.time) {
                     continue;
@@ -993,7 +994,7 @@ void quantize_on_times_in_range(const loia::Ring<MidiEventId> &chord_ids, const 
 
     assert(quant_data.size() == chord_ids.size());
 
-    for (size_t chord_index = quant_data.size() - 1;; --chord_index) {
+    for (loia::usize chord_index = quant_data.size() - 1;; --chord_index) {
         const QuantPos &p = quant_data[chord_index].positions[pos_index];
         const auto on_time = p.time;
         const MidiEventId chord_id = chord_ids[chord_index];

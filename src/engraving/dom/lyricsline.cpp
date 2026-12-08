@@ -20,6 +20,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#include <loia/types.h>
+
 #include "../editing/navigation.h"
 #include "chord.h"
 #include "chordrest.h"
@@ -80,13 +82,13 @@ const loia::Vec<LyricsLineSegmentData> &LyricsLine::lyrics_segments() const {
     return is_layout_data_current() ? ldata()->segments : empty;
 }
 
-LyricsLineSegmentData *LyricsLine::lyrics_segment_at(size_t idx) {
+LyricsLineSegmentData *LyricsLine::lyrics_segment_at(loia::usize idx) {
     if (!is_layout_data_current()) return nullptr;
     auto &segs = mutldata()->segments;
     return idx < segs.size() ? &segs[idx] : nullptr;
 }
 
-const LyricsLineSegmentData *LyricsLine::lyrics_segment_at(size_t idx) const {
+const LyricsLineSegmentData *LyricsLine::lyrics_segment_at(loia::usize idx) const {
     const auto &segs = lyrics_segments();
     return idx < segs.size() ? &segs[idx] : nullptr;
 }

@@ -22,6 +22,7 @@
 #include "tupletlayout.h"
 
 #include <loia/algo.h>
+#include <loia/types.h>
 #include <loia/utf8.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -383,10 +384,10 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
 
         // check for collisions
         const auto elements = item->elements();
-        size_t n = elements.size();
+        loia::usize n = elements.size();
         if (n >= 3) {
             d = (item->p2().y() - item->p1().y()) / (item->p2().x() - item->p1().x());
-            for (size_t i = 1; i < (n - 1); ++i) {
+            for (loia::usize i = 1; i < (n - 1); ++i) {
                 const EngravingItem *e = elements[i];
                 if (e->is_chord()) {
                     const Chord *chord = to_chord(e);
@@ -478,10 +479,10 @@ void TupletLayout::layout_bracket(Tuplet *item, const ChordRest *cr1, const Chor
 
         // check for collisions
         const auto elements = item->elements();
-        size_t n = elements.size();
+        loia::usize n = elements.size();
         if (n >= 3) {
             d = (item->p2().y() - item->p1().y()) / (item->p2().x() - item->p1().x());
-            for (size_t i = 1; i < (n - 1); ++i) {
+            for (loia::usize i = 1; i < (n - 1); ++i) {
                 EngravingItem *e = elements[i];
                 if (e->is_chord()) {
                     const Chord *chord = to_chord(e);
@@ -650,9 +651,9 @@ bool TupletLayout::is_symmetric(Tuplet *item, const ChordRest *cr1, const ChordR
         tuplet_segments.push_back(segment);
     }
 
-    size_t segments_count = tuplet_segments.size();
-    for (size_t i = 0; i < segments_count; ++i) {
-        size_t j = segments_count - 1 - i;
+    loia::usize segments_count = tuplet_segments.size();
+    for (loia::usize i = 0; i < segments_count; ++i) {
+        loia::usize j = segments_count - 1 - i;
         if (j <= i) {
             break;
         }

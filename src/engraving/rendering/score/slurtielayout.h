@@ -21,6 +21,7 @@
  */
 #pragma once
 
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "dom/system.h"
@@ -53,7 +54,7 @@ struct SlurTieLayout {
         SlurTieSegmentData *seg = nullptr;
     };
 
-    static uint32_t layout_system(Slur *item, System *system, LayoutContext &ctx);
+    static loia::u32 layout_system(Slur *item, System *system, LayoutContext &ctx);
     static void layout_tapping_half_slur(Tapping *tapping, TappingHalfSlurData &half_slur, System *system, LayoutContext &ctx);
 
     static SlurTieSegmentData *layout_tie_for(Tie *item, System *system);

@@ -22,9 +22,8 @@
 
 #pragma once
 
-#include <stdint.h>
-
 #include <loia/box.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "audioencoder.h"
@@ -44,12 +43,12 @@ struct Mp3Encoder {
     ~Mp3Encoder() noexcept;
 
     bool begin(samples_t total_samples_number);
-    size_t encode(samples_t samples_per_channel, const float *input);
+    loia::usize encode(samples_t samples_per_channel, const float *input);
     loia::Expected<void, loia::String> end();
 
 private:
     SoundTrackFormat format_;
-    loia::Vec<uint8_t> output_buffer_;
+    loia::Vec<loia::u8> output_buffer_;
     loia::Box<LameHandler> handler_;
     io::IODevice *dst_device_ = nullptr;
 };

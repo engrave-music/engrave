@@ -24,6 +24,7 @@
 
 #include <loia/algo.h>
 #include <loia/hash_map.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "engraving/style/styletypes.h"
@@ -285,7 +286,7 @@ SnapNode GradualTempoChange::find_element_to_snap_before(const System *sys) cons
                           preceding_tempo_change->place_above() == place_above();
 
         if (ends_match && preceding_tempo_change->snap_to_item_after()) {
-            const uint32_t back_idx = static_cast<uint32_t>(preceding_tempo_change->text_line_segments().size() - 1);
+            const loia::u32 back_idx = static_cast<loia::u32>(preceding_tempo_change->text_line_segments().size() - 1);
             return SnapNode{preceding_tempo_change, back_idx};
         }
     }

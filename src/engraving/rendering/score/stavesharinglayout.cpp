@@ -26,6 +26,7 @@
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/limits.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "dom/breath.h"
@@ -339,13 +340,13 @@ loia::Optional<SharedTrackMap> StaveSharingLayout::compute_track_map(const Track
     loia::HashSet<track_idx_t> processed_tracks;
 
     loia::HashMap<track_idx_t, TrackGroup> unisons_map;
-    for (size_t i = 0; i < origin_tracks.size(); ++i) {
+    for (loia::usize i = 0; i < origin_tracks.size(); ++i) {
         track_idx_t track1 = origin_tracks[i];
         if (muse::contains(processed_tracks, track1)) {
             continue;
         }
 
-        for (size_t j = i + 1; j < origin_tracks.size(); ++j) {
+        for (loia::usize j = i + 1; j < origin_tracks.size(); ++j) {
             track_idx_t track2 = origin_tracks[j];
             if (muse::contains(processed_tracks, track2)) {
                 continue;
@@ -364,7 +365,7 @@ loia::Optional<SharedTrackMap> StaveSharingLayout::compute_track_map(const Track
     }
 
     loia::HashMap<track_idx_t, TrackGroup> same_voice_map;
-    for (size_t i = 0; i < origin_tracks.size(); ++i) {
+    for (loia::usize i = 0; i < origin_tracks.size(); ++i) {
         track_idx_t track1 = origin_tracks[i];
         if (muse::contains(processed_tracks, track1)) {
             continue;
@@ -375,7 +376,7 @@ loia::Optional<SharedTrackMap> StaveSharingLayout::compute_track_map(const Track
         loia::HashSet<Note *> local_unison_notes;
 
         track_idx_t last_in_this_voice = track1;
-        for (size_t j = i + 1; j < origin_tracks.size(); ++j) {
+        for (loia::usize j = i + 1; j < origin_tracks.size(); ++j) {
             track_idx_t track2 = origin_tracks[j];
             if (muse::contains(processed_tracks, track2)) {
                 continue;
@@ -530,7 +531,7 @@ bool StaveSharingLayout::is_unison(track_idx_t prev_track, track_idx_t next_trac
                 return false;
             }
 
-            for (size_t i = 0; i < notes1.size(); ++i) {
+            for (loia::usize i = 0; i < notes1.size(); ++i) {
                 Note *n1 = notes1[i];
                 Note *n2 = notes2[i];
 
@@ -559,7 +560,7 @@ bool StaveSharingLayout::is_unison(track_idx_t prev_track, track_idx_t next_trac
         if (grace1.size() != grace2.size()) {
             return false;
         }
-        for (size_t i = 0; i < grace1.size(); ++i) {
+        for (loia::usize i = 0; i < grace1.size(); ++i) {
             if (!check_chords_for_unison(grace1[i], grace2[i])) {
                 return false;
             }
@@ -628,7 +629,7 @@ bool StaveSharingLayout::can_go_to_same_voice(track_idx_t prev_track, track_idx_
                 return false;
             }
 
-            for (size_t i = 0; i < notes1.size(); ++i) {
+            for (loia::usize i = 0; i < notes1.size(); ++i) {
                 Note *n1 = notes1[i];
                 Note *n2 = notes2[i];
 
@@ -676,7 +677,7 @@ bool StaveSharingLayout::can_go_to_same_voice(track_idx_t prev_track, track_idx_
         if (grace1.size() != grace2.size()) {
             return false;
         }
-        for (size_t i = 0; i < grace1.size(); ++i) {
+        for (loia::usize i = 0; i < grace1.size(); ++i) {
             if (!check_chords_for_same_voice(grace1[i], grace2[i])) {
                 return false;
             }
@@ -972,7 +973,7 @@ bool StaveSharingLayout::check_articulations_for_same_voice(Chord *chord1, Chord
         return false;
     }
 
-    for (size_t i = 0; i < articulations1.size(); ++i) {
+    for (loia::usize i = 0; i < articulations1.size(); ++i) {
         Articulation *art1 = articulations1[i];
         Articulation *art2 = articulations2[i];
         if (art1->type() != art2->type() || art1->canonical_subtype() != art2->canonical_subtype()) {
@@ -1381,7 +1382,7 @@ void StaveSharingLayout::make_shared_chord_rests(StaveSharingContext &ctx) {
 
             const auto origin_graces = origin_chord->grace_notes();
             const auto shared_graces = shared_chord->grace_notes();
-            for (size_t i = 0; i < origin_graces.size(); ++i) {
+            for (loia::usize i = 0; i < origin_graces.size(); ++i) {
                 Chord *origin_grace = origin_graces[i];
                 Chord *shared_grace = i < shared_graces.size() ? shared_graces[i] : nullptr;
                 if (!shared_grace) {
@@ -1666,9 +1667,9 @@ void StaveSharingLayout::make_shared_spanners(StaveSharingContext &ctx) {
         }
         if (shared_spanner->is_hairpin() && to_hairpin(shared_spanner)->voice_assignment() != old_assignment) {
             Hairpin *hp = to_hairpin(shared_spanner);
-            const size_t seg_count = hp->value_line_segment_count();
+            const loia::usize seg_count = hp->value_line_segment_count();
             output(shared_spanner).retire_spanner_refs(*shared_spanner);
-            for (uint32_t i = 0; i < static_cast<uint32_t>(seg_count); ++i) {
+            for (loia::u32 i = 0; i < static_cast<loia::u32>(seg_count); ++i) {
                 if (auto *segment = hp->text_line_segment_at(i); segment && segment->system) {
                     hp->move_value_line_segment_to_system(i, nullptr);
                 }
@@ -1762,7 +1763,7 @@ loia::String StaveSharingLayout::format_unison_label(Note *unison_note, const Sh
 
     loia::String result;
 
-    size_t origin_unisons_count = unison_note->origin_items().size();
+    loia::usize origin_unisons_count = unison_note->origin_items().size();
     result += style.style_st(Sid::TEXT_FOR_UNISON_LABEL) + muse::text_ops::number(origin_unisons_count);
     bool trailing_dot = false; // TODO: style
     if (trailing_dot) {

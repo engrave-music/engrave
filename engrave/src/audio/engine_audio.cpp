@@ -14,6 +14,7 @@
 #include <loia/string.h>
 #include <loia/thread.h>
 #include <loia/try.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -561,7 +562,7 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
     // length in whole milliseconds, and therefore the exact frame count.
     const int last_utick = master_score->repeat_list(request.use_repeats).ticks();
     const double play_time = master_score->utick2utime(last_utick);
-    const msecs_t total_duration_ms = msecs_t(static_cast<int64_t>((play_time + ::music::k_playback_tail_secs) * 1000.0));
+    const msecs_t total_duration_ms = msecs_t(static_cast<loia::i64>((play_time + ::music::k_playback_tail_secs) * 1000.0));
     // Compare the raw value: msecs_t is a number_t<int64_t> since 5.0 and its
     // operator<=(T) / operator<=(number_t<T>) overloads are equally viable for an
     // int literal (C2666). The meaning is unchanged - a non-positive millisecond

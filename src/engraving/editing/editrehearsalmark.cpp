@@ -22,6 +22,8 @@
 
 #include "editrehearsalmark.h"
 
+#include <loia/types.h>
+
 #include "../dom/measure.h"
 #include "../dom/rehearsalmark.h"
 #include "../dom/score.h"
@@ -91,7 +93,7 @@ loia::String EditRehearsalMark::next_rehearsal_mark_text(const RehearsalMark *pr
     loia::String previous_text = previous->xml_text();
     loia::String fallback = current ? current->xml_text() : previous_text + "'";
 
-    const size_t cp_count = muse::text_ops::codepoint_count(previous_text);
+    const loia::usize cp_count = muse::text_ops::codepoint_count(previous_text);
     const auto step0 = muse::text_ops::decode_at(previous_text, 0);
     const char32_t ch0 = step0.cp;
     const char32_t ch1 = cp_count == 2 ? muse::text_ops::decode_at(previous_text, step0.len).cp : U'\0';

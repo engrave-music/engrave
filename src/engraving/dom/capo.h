@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/string.h>
+#include <loia/types.h>
 
 #include "stafftextbase.h"
 
@@ -42,7 +43,7 @@ public:
     void set_params(const CapoParams &params);
 
     bool should_automatically_generate_text() const;
-    loia::String generate_text(size_t string_count) const;
+    loia::String generate_text(loia::usize string_count) const;
 
     void added_impl();
     void removed_impl();

@@ -22,6 +22,7 @@
 
 #include "glissandosrenderer.h"
 
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "dom/glissando.h"
@@ -67,9 +68,9 @@ void GlissandosRenderer::render_discrete_glissando(const Note *note, NominalNote
         return;
     }
 
-    const size_t steps_count = steps.size();
+    const loia::usize steps_count = steps.size();
     const float duration_step = ctx.duration / static_cast<float>(steps_count);
-    size_t first_step = 0;
+    loia::usize first_step = 0;
 
     if (note->tie_back()) {
         mpe::ArticulationMeta &meta = ctx.articulations.at(ArticulationType::DISCRETE_GLISSANDO).meta;
@@ -78,7 +79,7 @@ void GlissandosRenderer::render_discrete_glissando(const Note *note, NominalNote
         first_step = 1;
     }
 
-    for (size_t i = first_step; i < steps_count; ++i) {
+    for (loia::usize i = first_step; i < steps_count; ++i) {
         NominalNoteCtx note_ctx(ctx);
         note_ctx.duration = duration_step;
         note_ctx.timestamp += i * duration_step;

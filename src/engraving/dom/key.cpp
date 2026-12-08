@@ -24,6 +24,7 @@
 
 #include <loia/algo.h>
 #include <loia/math.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "accidental.h"
@@ -180,7 +181,7 @@ bool KeySigEvent::operator==(const KeySigEvent &e) const {
         if (e.custom_key_defs_.size() != custom_key_defs_.size()) {
             return false;
         }
-        for (size_t i = 0; i < custom_key_defs_.size(); ++i) {
+        for (loia::usize i = 0; i < custom_key_defs_.size(); ++i) {
             // check note and sym, don't care xAlt and octAlt
             if (e.custom_key_defs_[i].degree != custom_key_defs_[i].degree || e.custom_key_defs_[i].sym != custom_key_defs_[i].sym) {
                 return false;
@@ -306,7 +307,7 @@ void AccidentalState::init(const KeySigEvent &key_sig) {
                 if (i >= ::mu::engraving::max_acc_state) {
                     break;
                 }
-                state_[i] = static_cast<uint8_t>(int(a) - int(AccidentalVal::MIN));
+                state_[i] = static_cast<loia::u8>(int(a) - int(AccidentalVal::MIN));
             }
         }
     }

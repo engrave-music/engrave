@@ -3,7 +3,6 @@
 #include "scorecheckpoint.h"
 
 #include <assert.h>
-#include <stdint.h>
 
 #include <loia/arc.h>
 #include <loia/array.h>
@@ -12,6 +11,7 @@
 #include <loia/hash_map.h>
 #include <loia/optional.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/variant.h>
 #include <loia/vec.h>
@@ -49,7 +49,7 @@
 namespace mu::engraving {
 
 struct CheckpointAccess::Impl {
-    enum class InstrumentOwnerKind : uint8_t {
+    enum class InstrumentOwnerKind : loia::u8 {
         Primary,
         InstrumentChange,
         StaffState,
@@ -97,20 +97,20 @@ struct CheckpointAccess::Impl {
 
     struct LinkGroupPoolSnapshot {
         loia::Vec<LinkGroup> groups;
-        uint32_t free_head = 0;
-        uint32_t live_group_count = 0;
+        loia::u32 free_head = 0;
+        loia::u32 live_group_count = 0;
     };
 
     struct EIDRegisterSnapshot {
         loia::Array<loia::Vec<EIDRegister::PoolSlotMeta>, tot_element_types> pool_slots;
         loia::Vec<EIDRegister::SideSlot> side_slots;
-        uint32_t free_side_slot = 0;
+        loia::u32 free_side_slot = 0;
         loia::HashMap<const EngravingObject *, DomId> side_by_ptr;
-        uint32_t non_score_side_count = 0;
+        loia::u32 non_score_side_count = 0;
         loia::HashMap<EID, DomId> eid_to_id;
         bool membership_ready = false;
         EIDRepairCount repairs;
-        uint64_t max_val_test_mode = 0;
+        loia::u64 max_val_test_mode = 0;
     };
 
     struct AutomationSnapshot {
@@ -125,7 +125,7 @@ struct CheckpointAccess::Impl {
         const ElementStyle *element_style = nullptr;
         PropertyFlagsStorage property_flags;
         ObjectId parent{};
-        uint32_t link_group_id = 0;
+        loia::u32 link_group_id = 0;
         EngravingObject::ParentListKind parent_list_kind = EngravingObject::ParentListKind::NONE;
 
         int file_division = 0;
@@ -146,7 +146,7 @@ struct CheckpointAccess::Impl {
         SpannerMap::StorageMap spanner_map;
         loia::Vec<SpannerId> unmanaged_spanner;
         loia::Vec<loia::Vec<BracketItemId>> brackets;
-        loia::BTreeMap<size_t, loia::Array<SystemDividerId, 2>> system_dividers;
+        loia::BTreeMap<loia::usize, loia::Array<SystemDividerId, 2>> system_dividers;
 
         MStyle style;
         ChordList chord_list;
@@ -191,8 +191,8 @@ struct CheckpointAccess::Impl {
         LinkGroupPoolSnapshot link_pool;
         EIDRegisterSnapshot eid_register;
 
-        uint64_t source_revision = 0;
-        uint64_t saved_revision = 0;
+        loia::u64 source_revision = 0;
+        loia::u64 saved_revision = 0;
         TimeSigMap sigmap;
         bool repeat_ties_dirty = false;
         bool expand_repeats = true;
@@ -434,7 +434,7 @@ struct CheckpointAccess::Impl {
                 if (slot.generation < DomId::max_generation) {
                     ++slot.generation;
                     slot.next_free = data.eid_register.free_side_slot;
-                    data.eid_register.free_side_slot = static_cast<uint32_t>(i);
+                    data.eid_register.free_side_slot = static_cast<loia::u32>(i);
                 } else {
                     slot.next_free = 0;
                 }
@@ -709,7 +709,7 @@ struct CheckpointAccess::Impl {
 
         {
             EIDRegister &reg = master.eid_register_;
-            loia::Vec<uint32_t> prev_side_gens;
+            loia::Vec<loia::u32> prev_side_gens;
             prev_side_gens.reserve(reg.side_slots_.size());
             for (const EIDRegister::SideSlot &s : reg.side_slots_) {
                 prev_side_gens.push_back(s.generation);

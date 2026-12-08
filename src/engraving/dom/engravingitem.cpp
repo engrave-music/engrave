@@ -27,11 +27,10 @@
 
 #include "engravingitem.h"
 
-#include <stddef.h>
-
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/math.h>
+#include <loia/types.h>
 
 #include "../editing/addremoveelement.h"
 #include "../editing/mutationsession.h"
@@ -267,20 +266,20 @@ constexpr LegacyZ legacy_z[] = {
     {ElementType::DUMMY, 156},
 };
 
-constexpr size_t kLegacyZCount = sizeof(legacy_z) / sizeof(legacy_z[0]);
+constexpr loia::usize kLegacyZCount = sizeof(legacy_z) / sizeof(legacy_z[0]);
 
 constexpr bool legacy_z_matches_enum() {
-    for (size_t i = 0; i < kLegacyZCount; ++i) {
+    for (loia::usize i = 0; i < kLegacyZCount; ++i) {
         if (legacy_z[i].type != static_cast<ElementType>(i)) return false;
     }
     return true;
 }
 
-static_assert(kLegacyZCount == static_cast<size_t>(ElementType::MAXTYPE), "every ElementType needs a pinned z order");
+static_assert(kLegacyZCount == static_cast<loia::usize>(ElementType::MAXTYPE), "every ElementType needs a pinned z order");
 static_assert(legacy_z_matches_enum(), "legacy_z rows must follow ElementType order");
 } // namespace
 
-int default_z(ElementType type) { return legacy_z[static_cast<size_t>(type)].ordinal * 100; }
+int default_z(ElementType type) { return legacy_z[static_cast<loia::usize>(type)].ordinal * 100; }
 
 EngravingItem::EngravingItem(const ElementType &type, EngravingObject *parent, ElementFlags f) : EngravingObject(type, parent) {
     flags_ = f;

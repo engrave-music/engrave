@@ -3,6 +3,7 @@
 
 #include <loia/algo.h>
 #include <loia/array.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "beam.h"
@@ -315,7 +316,7 @@ bool reset_child_override(EngravingItem &owner, AuthoredChildKey key, Pid pid) {
     return true;
 }
 
-void apply_dot_overrides(const EngravingItem &owner, uint32_t ordinal, NoteDotData &dot) {
+void apply_dot_overrides(const EngravingItem &owner, loia::u32 ordinal, NoteDotData &dot) {
     dot.authored_ordinal = ordinal;
     dot.offset = PointF();
     dot.autoplace = true;
@@ -491,7 +492,7 @@ void apply_stem_slash_overrides(const Chord &chord, ChordStemSlashData &slash) {
     }
 }
 
-void apply_chord_parenthesis_overrides(const Chord &chord, uint32_t group_idx, bool is_left, const NoteParenthesisInfo &info,
+void apply_chord_parenthesis_overrides(const Chord &chord, loia::u32 group_idx, bool is_left, const NoteParenthesisInfo &info,
                                        ParenthesisData &paren) {
     paren.offset = PointF();
     paren.autoplace = true;
@@ -911,7 +912,7 @@ void apply_guitar_bend_hold_overrides(const GuitarBend &bend) {
     }
 }
 
-void apply_guitar_bend_hold_segment_overrides(const GuitarBend &bend, uint32_t seg_idx, GuitarBendHoldSegmentData &seg) {
+void apply_guitar_bend_hold_segment_overrides(const GuitarBend &bend, loia::u32 seg_idx, GuitarBendHoldSegmentData &seg) {
     const GuitarBend::LayoutData *ldata = bend.ldata();
     const AuthoredChildKey key{AuthoredChildRole::HOLD_LINE, seg_idx, 0, 1};
     apply_line_segment_entries(bend, authored_override_table(&bend), key, ElementType::GUITAR_BEND_HOLD_SEGMENT, ldata->hold_color,

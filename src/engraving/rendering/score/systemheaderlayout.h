@@ -22,6 +22,7 @@
 #pragma once
 
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "dom/instrumentname.h"
@@ -59,8 +60,8 @@ struct SystemHeaderLayout {
                                                   bool trailing_dot_multiple, int hyphen_limit);
 
 private:
-    static System::BracketData *create_bracket(System *system, LayoutContext &ctx, BracketItem *bi, size_t column, staff_idx_t staff_idx,
-                                               loia::Vec<System::BracketData> &bl, Measure *measure);
+    static System::BracketData *create_bracket(System *system, LayoutContext &ctx, BracketItem *bi, loia::usize column,
+                                               staff_idx_t staff_idx, loia::Vec<System::BracketData> &bl, Measure *measure);
     static void compute_group_brackets_widths(System *system, LayoutContext &ctx);
     static void compute_stacked_brackets_width(const System *system, const System::BracketData *first,
                                                const loia::Vec<const System::BracketData *> &all_group_brackets_ordered_by_column,

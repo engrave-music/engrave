@@ -22,6 +22,8 @@
 
 #include "barline.h"
 
+#include <loia/types.h>
+
 #include "articulation.h"
 #include "log.h"
 #include "marker.h"
@@ -126,12 +128,12 @@ static staff_idx_t prev_visible_spanned_staff(const BarLine *bl) {
     return staff_idx;
 }
 
-static size_t next_visible_spanned_staff(const BarLine *bl) {
+static loia::usize next_visible_spanned_staff(const BarLine *bl) {
     Score *score = bl->score();
-    size_t nstaves = score->nstaves();
-    size_t staff_idx = bl->staff_idx();
+    loia::usize nstaves = score->nstaves();
+    loia::usize staff_idx = bl->staff_idx();
     Segment *segment = bl->segment();
-    for (size_t i = staff_idx + 1; i < nstaves; ++i) {
+    for (loia::usize i = staff_idx + 1; i < nstaves; ++i) {
         Staff *s = score->staff(i);
         if (s->part()->layout_show()) {
             // span/show bar line if this measure is visible
@@ -278,7 +280,7 @@ bool BarLine::is_bottom() const {
     if (!span_staff_) {
         return true;
     }
-    size_t idx = staff_idx();
+    loia::usize idx = staff_idx();
     if (idx == score()->nstaves() - 1) {
         return true;
     } else {

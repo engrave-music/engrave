@@ -22,6 +22,7 @@
 #include "bendbuilder.h"
 
 #include <loia/algo.h>
+#include <loia/types.h>
 
 #include "../utils.h"
 #include "engraving/dom/dummyparent.h"
@@ -69,7 +70,7 @@ static void create_slight_bends(const BendDataContext &bend_data_ctx, mu::engrav
     for (const auto &[track, track_info] : bend_data_ctx.slight_bend_data) {
         for (const auto &[tick, tick_info] : track_info) {
             Chord *chord = utils::get_located_chord(score, tick, track);
-            for (size_t note_index = 0; note_index < chord->notes().size(); note_index++) {
+            for (loia::usize note_index = 0; note_index < chord->notes().size(); note_index++) {
                 if (!muse::contains(tick_info, note_index)) {
                     continue;
                 }
@@ -93,7 +94,7 @@ static void create_pre_bends(const BendDataContext &bend_data_ctx, mu::engraving
     for (const auto &[track, track_info] : bend_data_ctx.prebend_data) {
         for (const auto &[tick, tick_info] : track_info) {
             Chord *chord = utils::get_located_chord(score, tick, track);
-            for (size_t note_index = 0; note_index < chord->notes().size(); note_index++) {
+            for (loia::usize note_index = 0; note_index < chord->notes().size(); note_index++) {
                 if (!muse::contains(tick_info, note_index)) {
                     continue;
                 }
@@ -180,15 +181,15 @@ static Chord *create_grace_after_chord(Chord *parent) {
 static loia::Vec<Chord *> create_grace_chords(Chord *chord, const grace_segment_map_t &bend_info) {
     loia::Vec<Chord *> grace_chords;
 
-    size_t max_grace_amount = 0;
-    for (size_t note_index = 0; note_index < chord->notes().size(); note_index++) {
+    loia::usize max_grace_amount = 0;
+    for (loia::usize note_index = 0; note_index < chord->notes().size(); note_index++) {
         if (!muse::contains(bend_info, note_index)) {
             continue;
         }
         max_grace_amount = loia::max(max_grace_amount, bend_info.at(note_index).data.size());
     }
 
-    for (size_t i = 0; i < max_grace_amount; i++) {
+    for (loia::usize i = 0; i < max_grace_amount; i++) {
         grace_chords.push_back(create_grace_after_chord(chord));
     }
 
@@ -201,7 +202,7 @@ static void create_grace_after_notes(const GraceAfterTrackMap &data, GuitarBendT
             Chord *chord = utils::get_located_chord(score, tick, track);
             loia::Vec<Chord *> grace_chords = create_grace_chords(chord, tick_entry);
 
-            for (size_t note_index = 0; note_index < chord->notes().size(); note_index++) {
+            for (loia::usize note_index = 0; note_index < chord->notes().size(); note_index++) {
                 if (!muse::contains(tick_entry, note_index)) {
                     continue;
                 }
@@ -213,7 +214,7 @@ static void create_grace_after_notes(const GraceAfterTrackMap &data, GuitarBendT
                 const bool is_dive = (type == GuitarBendType::DIVE);
 
                 Note *current_note = main_note;
-                for (size_t grace_index = 0; grace_index < grace_data.data.size(); grace_index++) {
+                for (loia::usize grace_index = 0; grace_index < grace_data.data.size(); grace_index++) {
                     const auto &note_data = grace_data.data[grace_index];
                     Chord *grace_chord = grace_chords[grace_index];
 
@@ -278,7 +279,7 @@ static void create_pre_dives(const DiveDataContext &dive_data_ctx, Score *score)
                 continue;
             }
 
-            for (size_t note_index = 0; note_index < chord->notes().size(); note_index++) {
+            for (loia::usize note_index = 0; note_index < chord->notes().size(); note_index++) {
                 if (!muse::contains(tick_info, note_index)) {
                     continue;
                 }
@@ -327,7 +328,7 @@ static void create_tied_spans(const TiedNotesTrackMap &data, GuitarBendType type
                 continue;
             }
 
-            for (size_t note_index = 0; note_index < chord->notes().size(); note_index++) {
+            for (loia::usize note_index = 0; note_index < chord->notes().size(); note_index++) {
                 if (!muse::contains(tick_entry, note_index)) {
                     continue;
                 }

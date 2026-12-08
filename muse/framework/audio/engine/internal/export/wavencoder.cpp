@@ -22,9 +22,8 @@
 
 #include "wavencoder.h"
 
-#include <stdint.h>
-
 #include <loia/limits.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "../dsp/audiomathutils.h"
@@ -34,53 +33,53 @@
 namespace muse::audio::encode {
 namespace {
 template <typename T>
-bool write_tag_data(io::IODevice &out_dev, const T value, size_t offset = 0) {
+bool write_tag_data(io::IODevice &out_dev, const T value, loia::usize offset = 0) {
     if (offset != 0 && !out_dev.seek(offset)) {
         return false;
     }
 
     // little endian
-    return out_dev.write(reinterpret_cast<const uint8_t *>(&value), sizeof(T)) == sizeof(T);
+    return out_dev.write(reinterpret_cast<const loia::u8 *>(&value), sizeof(T)) == sizeof(T);
 }
 
 struct WavHeader {
-    uint32_t chunk_size = 0;
-    uint16_t audio_channels_number = 0;
-    uint16_t bits_per_sample = 0;
-    uint32_t samples_per_channel = 0;
-    uint16_t code = 0;
-    uint32_t sample_rate = 0;
+    loia::u32 chunk_size = 0;
+    loia::u16 audio_channels_number = 0;
+    loia::u16 bits_per_sample = 0;
+    loia::u32 samples_per_channel = 0;
+    loia::u16 code = 0;
+    loia::u32 sample_rate = 0;
 
     void write(io::IODevice &out_dev) {
-        const uint32_t bytes_per_sample = bits_per_sample / 8;
-        const uint32_t sample_data_length = audio_channels_number * samples_per_channel * bytes_per_sample;
-        const uint32_t header_length = 20 + chunk_size + 8;
-        const uint32_t file_length = header_length + sample_data_length;
-        const uint32_t overall_size = file_length - 8;
-        const uint32_t bytes_per_frame = audio_channels_number * bytes_per_sample;
-        const uint32_t bytes_per_sec = audio_channels_number * sample_rate * bytes_per_sample;
+        const loia::u32 bytes_per_sample = bits_per_sample / 8;
+        const loia::u32 sample_data_length = audio_channels_number * samples_per_channel * bytes_per_sample;
+        const loia::u32 header_length = 20 + chunk_size + 8;
+        const loia::u32 file_length = header_length + sample_data_length;
+        const loia::u32 overall_size = file_length - 8;
+        const loia::u32 bytes_per_frame = audio_channels_number * bytes_per_sample;
+        const loia::u32 bytes_per_sec = audio_channels_number * sample_rate * bytes_per_sample;
 
-        out_dev.write(reinterpret_cast<const uint8_t *>("RIFF"), 4); // chunk ID
+        out_dev.write(reinterpret_cast<const loia::u8 *>("RIFF"), 4); // chunk ID
 
-        write_tag_data<uint32_t>(out_dev, overall_size);
-        out_dev.write(reinterpret_cast<const uint8_t *>("WAVE"), 4); // WAVEID
-        out_dev.write(reinterpret_cast<const uint8_t *>("fmt "), 4); // chunk ID
+        write_tag_data<loia::u32>(out_dev, overall_size);
+        out_dev.write(reinterpret_cast<const loia::u8 *>("WAVE"), 4); // WAVEID
+        out_dev.write(reinterpret_cast<const loia::u8 *>("fmt "), 4); // chunk ID
 
-        write_tag_data<uint32_t>(out_dev, chunk_size);
-        write_tag_data<uint16_t>(out_dev, code);
-        write_tag_data<uint16_t>(out_dev, audio_channels_number);
-        write_tag_data<uint32_t>(out_dev, sample_rate);
-        write_tag_data<uint32_t>(out_dev, bytes_per_sec);
-        write_tag_data<uint16_t>(out_dev, bytes_per_frame);
-        write_tag_data<uint16_t>(out_dev, bits_per_sample);
+        write_tag_data<loia::u32>(out_dev, chunk_size);
+        write_tag_data<loia::u16>(out_dev, code);
+        write_tag_data<loia::u16>(out_dev, audio_channels_number);
+        write_tag_data<loia::u32>(out_dev, sample_rate);
+        write_tag_data<loia::u32>(out_dev, bytes_per_sec);
+        write_tag_data<loia::u16>(out_dev, bytes_per_frame);
+        write_tag_data<loia::u16>(out_dev, bits_per_sample);
 
-        uint16_t ext = 0;
+        loia::u16 ext = 0;
         if (chunk_size > 16) {
-            write_tag_data<uint16_t>(out_dev, ext); // cbSize (extension size)
+            write_tag_data<loia::u16>(out_dev, ext); // cbSize (extension size)
         }
-        out_dev.write(reinterpret_cast<const uint8_t *>("data"), 4); // chunk ID
+        out_dev.write(reinterpret_cast<const loia::u8 *>("data"), 4); // chunk ID
 
-        write_tag_data<uint32_t>(out_dev, sample_data_length);
+        write_tag_data<loia::u32>(out_dev, sample_data_length);
     }
 };
 } // namespace
@@ -125,26 +124,26 @@ bool WavEncoder::write_placeholder_header() {
 }
 
 bool WavEncoder::patch_header_sizes() {
-    const size_t end_pos = dst_device_->pos();
+    const loia::usize end_pos = dst_device_->pos();
     if (end_pos < pcm_start_pos_ || end_pos < 8) {
         return false;
     }
 
-    const uint64_t data_bytes = end_pos - pcm_start_pos_;
-    if (data_bytes > loia::max_value<uint32_t>() || end_pos - 8 > loia::max_value<uint32_t>()) {
+    const loia::u64 data_bytes = end_pos - pcm_start_pos_;
+    if (data_bytes > loia::max_value<loia::u32>() || end_pos - 8 > loia::max_value<loia::u32>()) {
         LOGE() << "WAV export: file size exceeds 32-bit chunk limits";
         return false;
     }
 
-    const uint32_t data_size = static_cast<uint32_t>(data_bytes);
-    const uint32_t riff_chunk_size = static_cast<uint32_t>(end_pos - 8);
+    const loia::u32 data_size = static_cast<loia::u32>(data_bytes);
+    const loia::u32 riff_chunk_size = static_cast<loia::u32>(end_pos - 8);
 
-    bool ok = write_tag_data<uint32_t>(*dst_device_, riff_chunk_size, 4); // RIFF chunk size at offset 4
-    ok = write_tag_data<uint32_t>(*dst_device_, data_size, 42) && ok;     // data chunk size at offset 42
+    bool ok = write_tag_data<loia::u32>(*dst_device_, riff_chunk_size, 4); // RIFF chunk size at offset 4
+    ok = write_tag_data<loia::u32>(*dst_device_, data_size, 42) && ok;     // data chunk size at offset 42
     return dst_device_->seek(end_pos) && ok;
 }
 
-size_t WavEncoder::encode(const samples_t samples_per_channel, const float *input) {
+loia::usize WavEncoder::encode(const samples_t samples_per_channel, const float *input) {
     if (!header_written_) {
         if (!write_placeholder_header()) {
             return 0;
@@ -153,11 +152,12 @@ size_t WavEncoder::encode(const samples_t samples_per_channel, const float *inpu
         header_written_ = true;
     }
 
-    const size_t samples = static_cast<size_t>(samples_per_channel) * static_cast<size_t>(format_.output_spec.audio_channel_count);
+    const loia::usize samples =
+        static_cast<loia::usize>(samples_per_channel) * static_cast<loia::usize>(format_.output_spec.audio_channel_count);
 
     if (format_.sample_format == AudioSampleFormat::FLOAT32) {
-        const size_t bytes = samples * sizeof(float);
-        return dst_device_->write(reinterpret_cast<const uint8_t *>(input), bytes) == bytes ? samples : 0;
+        const loia::usize bytes = samples * sizeof(float);
+        return dst_device_->write(reinterpret_cast<const loia::u8 *>(input), bytes) == bytes ? samples : 0;
     }
 
     int bits_per_sample = 0;
@@ -168,11 +168,11 @@ size_t WavEncoder::encode(const samples_t samples_per_channel, const float *inpu
     }
 
     // The low bytes of the host (little-endian) int32 are the PCM sample.
-    const size_t bytes_per_sample = static_cast<size_t>(bits_per_sample / 8);
+    const loia::usize bytes_per_sample = static_cast<loia::usize>(bits_per_sample / 8);
     pcm_.resize(samples * bytes_per_sample);
-    uint8_t *out = pcm_.data();
-    for (size_t i = 0; i < samples; ++i, out += bytes_per_sample) {
-        const int32_t sample_int = dsp::convert_float_samples<int32_t>(input[i], bits_per_sample);
+    loia::u8 *out = pcm_.data();
+    for (loia::usize i = 0; i < samples; ++i, out += bytes_per_sample) {
+        const loia::i32 sample_int = dsp::convert_float_samples<loia::i32>(input[i], bits_per_sample);
         loia::mem_copy(out, &sample_int, bytes_per_sample);
     }
     return dst_device_->write(pcm_.data(), pcm_.size()) == pcm_.size() ? samples : 0;

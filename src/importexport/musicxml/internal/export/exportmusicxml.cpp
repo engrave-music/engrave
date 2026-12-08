@@ -308,7 +308,7 @@ struct MeasurePrintContext final {
     bool score_start = true;
     bool page_start = true;
     bool system_start = true;
-    size_t page_number = 0;
+    loia::usize page_number = 0;
     bool write_page_no = false;
     const Measure *prev_measure = nullptr;
     const System *prev_system = nullptr;
@@ -405,7 +405,7 @@ private:
     void keysig_timesig(const Measure *m, const Part *p);
     void chord_attributes(Chord *chord, Notations &notations, TrillHash &trill_start, TrillHash &trill_stop);
     void wavy_line_start_stop(const ChordRest *cr, Notations &notations, TrillHash &trill_start, TrillHash &trill_stop);
-    void print(const Measure *const m, const int part_nr, const int first_staff_of_part, const size_t nr_staves_in_part,
+    void print(const Measure *const m, const int part_nr, const int first_staff_of_part, const loia::usize nr_staves_in_part,
                const MeasurePrintContext &mpc);
     void measure_layout(const double distance);
     void find_and_export_clef(const Measure *const m, const int staves, const track_idx_t strack, const track_idx_t etrack);
@@ -414,7 +414,7 @@ private:
     void write_measure_tracks(const Measure *const m, const int part_index, const staff_idx_t strack, const staff_idx_t part_rel_staff_no,
                               const bool use_drumset, const bool is_last_staff_of_part, FigBassMap &fb_map,
                               loia::HashSet<const Spanner *> &spanners_stopped);
-    void write_measure_staves(const Measure *m, const int part_index, const staff_idx_t start_staff, const size_t nstaves,
+    void write_measure_staves(const Measure *m, const int part_index, const staff_idx_t start_staff, const loia::usize nstaves,
                               const bool use_drumset, FigBassMap &fb_map, loia::HashSet<const Spanner *> &spanners_stopped);
     void write_measure(const Measure *const m, const int idx, const int staff_count, MeasureNumberStateHandler &mnsh, FigBassMap &fb_map,
                        const MeasurePrintContext &mpc, loia::HashSet<const Spanner *> &spanners_stopped);
@@ -447,7 +447,7 @@ private:
     int tenths_ = 0;
     bool tboxes_above_written_ = false;
     bool tboxes_below_written_ = false;
-    loia::Vec<size_t> hidden_staves_;
+    loia::Vec<loia::usize> hidden_staves_;
     TrillHash trill_start_;
     TrillHash trill_stop_;
     MusicXmlInstrumentMap instr_map_;
@@ -1203,11 +1203,11 @@ void ExportMusicXml::calc_divisions() {
 
     const auto il = score_->parts();
 
-    for (size_t idx = 0; idx < il.size(); ++idx) {
+    for (loia::usize idx = 0; idx < il.size(); ++idx) {
         Part *part = il[idx];
         tick_ = {0, 1};
 
-        size_t staves = part->nstaves();
+        loia::usize staves = part->nstaves();
         track_idx_t strack = score_->staff_idx(part) * ::mu::engraving::voices;
         track_idx_t etrack = strack + staves * ::mu::engraving::voices;
 
@@ -3431,7 +3431,7 @@ static loia::String beam_fan_attribute(const Beam *const b) {
 
 static void write_beam(XmlWriter &xml, ChordRest *const cr, Beam *const b) {
     const auto &elements = b->rendered_elements();
-    const size_t idx = muse::index_of(elements, cr);
+    const loia::usize idx = muse::index_of(elements, cr);
     if (idx == muse::nidx) {
         LOGD("writeBeam: cannot find ChordRest");
         return;
@@ -3442,7 +3442,7 @@ static void write_beam(XmlWriter &xml, ChordRest *const cr, Beam *const b) {
     BeamMode bmc = BeamMode::AUTO; // beam mode current chord or rest
     BeamMode bmn = BeamMode::AUTO; // beam mode next chord or rest
     // find beam level previous chord or rest
-    for (size_t i = idx - 1; blp == -1 && i != muse::nidx; --i) {
+    for (loia::usize i = idx - 1; blp == -1 && i != muse::nidx; --i) {
         const ChordRest *crst = elements[i];
         blp = crst->beams();
     }
@@ -3450,7 +3450,7 @@ static void write_beam(XmlWriter &xml, ChordRest *const cr, Beam *const b) {
     blc = cr->beams();
     bmc = cr->beam_mode();
     // find beam level next chord or rest
-    for (size_t i = idx + 1; bln == -1 && i < elements.size(); ++i) {
+    for (loia::usize i = idx + 1; bln == -1 && i < elements.size(); ++i) {
         const ChordRest *crst = elements[i];
         bln = crst->beams();
         bmn = crst->beam_mode();
@@ -3489,7 +3489,7 @@ static void write_beam(XmlWriter &xml, ChordRest *const cr, Beam *const b) {
 //   instrId
 //---------------------------------------------------------
 
-static loia::String instr_id(size_t part_nr, int instr_nr) { return muse::text_ops::arg("id=\"P%1-I%2\"", part_nr, instr_nr); }
+static loia::String instr_id(loia::usize part_nr, int instr_nr) { return muse::text_ops::arg("id=\"P%1-I%2\"", part_nr, instr_nr); }
 
 //---------------------------------------------------------
 //   isNoteheadParenthesis
@@ -3602,10 +3602,10 @@ static void write_notehead(XmlWriter &xml, const Note *const note) {
         const loia::StrView name = SymNames::name_for_sym_id(note->note_head());
         if (name.starts_with("note") && name.size() > 4 && muse::text_ops::is_ascii_upper(static_cast<unsigned char>(name[4]))) {
             const auto pitch = name.substr(4);
-            const size_t length =
-                static_cast<size_t>(loia::find_if(pitch.begin() + 1, pitch.end(),
-                                                  [](char c) { return !muse::text_ops::is_ascii_lower(static_cast<unsigned char>(c)); }) -
-                                    pitch.begin());
+            const loia::usize length = static_cast<loia::usize>(
+                loia::find_if(pitch.begin() + 1, pitch.end(),
+                              [](char c) { return !muse::text_ops::is_ascii_lower(static_cast<unsigned char>(c)); }) -
+                pitch.begin());
             xml.start_element("notehead-text");
             xml.tag("display-text", muse::text_ops::from_utf8(pitch.substr(0, length)));
             const auto suffix = pitch.substr(length);
@@ -3925,7 +3925,7 @@ loia::String ExportMusicXml::element_position(const ExportMusicXml *const exp_mx
 
 void ExportMusicXml::chord(Chord *chord, staff_idx_t staff, DomHandleRange<Lyrics> ll, bool use_drumset) {
     Part *part = chord->score()->staff(chord->track() / ::mu::engraving::voices)->part();
-    size_t part_nr = muse::index_of(score_->parts(), part);
+    loia::usize part_nr = muse::index_of(score_->parts(), part);
     int inst_nr = muse::value(instr_map_, part->instrument(tick_), -1);
     /*
     LOGD("chord() %p parent %p isgrace %d #gracenotes %d graceidx %d",
@@ -4010,7 +4010,7 @@ void ExportMusicXml::chord(Chord *chord, staff_idx_t staff, DomHandleRange<Lyric
         xml_.tag("voice", static_cast<int>(voice));
 
         const int dots = write_type(xml_, note);
-        for (uint32_t ordinal = 0; ordinal < uint32_t(dots); ++ordinal) {
+        for (loia::u32 ordinal = 0; ordinal < loia::u32(dots); ++ordinal) {
             const AuthoredChildKey key{AuthoredChildRole::DOT, ordinal};
             loia::String dot_tag = "dot";
             if (const auto *visibility = note->authored_overrides.find(key, Pid::VISIBLE); visibility && !visibility->value.to_bool())
@@ -4234,7 +4234,7 @@ void ExportMusicXml::rest(Rest *rest, staff_idx_t staff, DomHandleRange<Lyrics> 
         } else {
             xml_.tag("type", s);
         }
-        for (uint32_t ordinal = 0; ordinal < uint32_t(rest->dots()); ++ordinal) {
+        for (loia::u32 ordinal = 0; ordinal < loia::u32(rest->dots()); ++ordinal) {
             const AuthoredChildKey key{AuthoredChildRole::DOT, ordinal};
             loia::String dot_tag = "dot";
             if (const auto *visibility = rest->authored_overrides.find(key, Pid::VISIBLE); visibility && !visibility->value.to_bool())
@@ -4353,8 +4353,8 @@ static loia::Optional<loia::StrView> after_metronome_equals(loia::StrView text) 
     return muse::text_ops::trim_ascii_start(text.substr(1));
 }
 
-static size_t metronome_number_length(loia::StrView text) {
-    size_t length = muse::text_ops::digit_count(text);
+static loia::usize metronome_number_length(loia::StrView text) {
+    loia::usize length = muse::text_ops::digit_count(text);
     if (length > 0 && length + 1 < text.size() && (text[length] == ',' || text[length] == '.') &&
         muse::text_ops::is_unicode_digit(static_cast<unsigned char>(text[length + 1]))) {
         length += 1 + muse::text_ops::digit_count(text.substr(length + 1));
@@ -4407,7 +4407,7 @@ static bool find_metronome(const loia::Vec<TextFragment> &list,
     }
 
     if (metro_pos > 0 && words.get(metro_pos - 1).value_or('\0') == '(') {
-        if (words.size() > size_t(metro_pos + metro_len) && words[metro_pos + metro_len] == ')') {
+        if (words.size() > loia::usize(metro_pos + metro_len) && words[metro_pos + metro_len] == ')') {
             has_paren = true;
             metro_pos -= 1;
             metro_len += 2;
@@ -4873,7 +4873,7 @@ void ExportMusicXml::harp_pedals(HarpPedalDiagram const *const hpd, staff_idx_t 
     if (hpd->is_diagram()) {
         xml_.start_element("harp-pedals", harp_pedal_attrs);
         static constexpr loia::Array<loia::StrView, 7> pedal_steps = {"D", "C", "B", "E", "F", "G", "A"};
-        for (size_t idx = 0; idx < pedal_steps.size(); idx++) {
+        for (loia::usize idx = 0; idx < pedal_steps.size(); idx++) {
             xml_.start_element("pedal-tuning");
             xml_.tag("pedal-step", pedal_steps[idx]);
             xml_.tag("pedal-alter", static_cast<int>(hpd->get_pedal_state()[idx]) - 1);
@@ -4928,7 +4928,7 @@ int ExportMusicXml::find_hairpin(const Hairpin *hp) const {
 // in spanner begin- or endtexts
 // return match's position and length and the dynamic type
 
-static loia::Optional<loia::usize> find_dynamic_in_string(const loia::String &s, size_t &length, loia::String &type) {
+static loia::Optional<loia::usize> find_dynamic_in_string(const loia::String &s, loia::usize &length, loia::String &type) {
     length = 0;
     type.clear();
     loia::Optional<loia::usize> match_index;
@@ -4938,7 +4938,7 @@ static loia::Optional<loia::usize> find_dynamic_in_string(const loia::String &s,
     for (int i = 0; i < n; ++i) {
         DynamicType t = static_cast<DynamicType>(i);
         const loia::String dynamic_text = Dynamic::dynamic_text(t);
-        const size_t dynamic_length = dynamic_text.size();
+        const loia::usize dynamic_length = dynamic_text.size();
         // note: skip entries with empty text
         if (dynamic_length > 0) {
             if (const auto index = s.find(dynamic_text)) {
@@ -4964,7 +4964,7 @@ static loia::Optional<loia::usize> find_dynamic_in_string(const loia::String &s,
 static void write_hairpin_text(XmlWriter &xml, const TextLineBase *const tlb, bool is_start = true) {
     loia::String text = is_start ? tlb->begin_text() : tlb->end_text();
     while (!text.empty()) {
-        size_t dynamic_length = 0;
+        loia::usize dynamic_length = 0;
         loia::String dynamics_type;
         loia::Optional<loia::usize> dynamic_position = find_dynamic_in_string(text, dynamic_length, dynamics_type);
         if (!dynamic_position || *dynamic_position > 0) {
@@ -5411,10 +5411,10 @@ static void write_words_and_symbols_xml(mu::engraving::XmlWriter &xml, const loi
     const auto text = words.view();
     constexpr loia::StrView open = "<sym>";
     constexpr loia::StrView close = "</sym>";
-    size_t last_pos = 0;
+    loia::usize last_pos = 0;
     auto pos = text.find(open);
     while (pos) {
-        const size_t name_pos = *pos + open.size();
+        const loia::usize name_pos = *pos + open.size();
         const auto end = text.find_first_of("<>", name_pos);
         if (!end) {
             break;
@@ -5502,7 +5502,7 @@ static bool write_grouped_dynamic_smufl(XmlWriter &xml, const Dynamic *source) {
     }();
     loia::Vec<loia::Pair<loia::String, bool>> parts;
     bool has_named_symbol = false;
-    size_t cursor = 0;
+    loia::usize cursor = 0;
     while (cursor < text.size()) {
         if (muse::text_ops::mid(text, cursor, 5) == "<sym>") {
             const auto end = text.find("</sym>", cursor + 5);
@@ -5545,8 +5545,8 @@ static bool write_grouped_dynamic_smufl(XmlWriter &xml, const Dynamic *source) {
     // Distinct source representations can have the same rendered text but
     // different dynamic types. Combine a prose run only when the existing
     // classifier verifies both the type and the exact resulting text.
-    size_t merge_begin = muse::nidx;
-    size_t merge_end = muse::nidx;
+    loia::usize merge_begin = muse::nidx;
+    loia::usize merge_end = muse::nidx;
     loia::String merged_text;
     Dynamic probe(source->score()->dummy());
     probe.set_dynamic_type(text);
@@ -5574,19 +5574,19 @@ static bool write_grouped_dynamic_smufl(XmlWriter &xml, const Dynamic *source) {
         }
     }
     if (safe_to_probe && source->dynamic_type() != DynamicType::OTHER && probe.dynamic_type() != source->dynamic_type()) {
-        size_t begin = 0;
+        loia::usize begin = 0;
         while (begin < parts.size()) {
             if (parts[begin].second && !muse::contains(letter_symbols, parts[begin].first)) {
                 ++begin;
                 continue;
             }
-            size_t end = begin;
+            loia::usize end = begin;
             bool has_text = false;
             bool previous_symbol = false;
-            size_t symbol_runs = 0;
+            loia::usize symbol_runs = 0;
             loia::String glyphs;
             loia::String combined;
-            size_t candidate_end = muse::nidx;
+            loia::usize candidate_end = muse::nidx;
             while (end < parts.size()) {
                 const auto &[part, is_symbol] = parts[end];
                 if (is_symbol && !muse::contains(letter_symbols, part)) {
@@ -5609,7 +5609,7 @@ static bool write_grouped_dynamic_smufl(XmlWriter &xml, const Dynamic *source) {
             }
             if (candidate_end != muse::nidx) {
                 loia::String candidate;
-                for (size_t j = 0; j < parts.size();) {
+                for (loia::usize j = 0; j < parts.size();) {
                     if (j == begin) {
                         candidate += TextBase::plain_to_xml_text(combined);
                         j = candidate_end;
@@ -5632,7 +5632,7 @@ static bool write_grouped_dynamic_smufl(XmlWriter &xml, const Dynamic *source) {
     if (!has_named_symbol && merge_begin == muse::nidx && !has_whitespace_part) {
         return false;
     }
-    size_t i = 0;
+    loia::usize i = 0;
     while (i < parts.size()) {
         if (i == merge_begin) {
             write_dynamic_other_text(xml, merged_text);
@@ -6174,7 +6174,7 @@ void ExportMusicXml::work(const MeasureBase * /*measure*/) {
 static void measure_repeat(XmlWriter &xml, Attributes &attr, const Measure *const m, const int part_index) {
     Part *part = m->score()->parts()[part_index];
     const staff_idx_t score_rel_staff = m->score()->staff_idx(part);
-    for (size_t i = 0; i < part->nstaves(); ++i) {
+    for (loia::usize i = 0; i < part->nstaves(); ++i) {
         staff_idx_t staff_idx = score_rel_staff + i;
         XmlWriter::Attributes style_attrs;
         if (part->nstaves() > 1) {
@@ -6706,7 +6706,7 @@ void ExportMusicXml::keysig_timesig(const Measure *m, const Part *p) {
     if (!keysigs.empty()) {
         // determine if all staves have a keysig and all keysigs are identical
         // in that case a single <key> is written, without number=... attribute
-        size_t nstaves = p->nstaves();
+        loia::usize nstaves = p->nstaves();
         bool single_key = true;
         // check if all staves have a keysig
         for (staff_idx_t i = 0; i < nstaves; i++) {
@@ -6764,7 +6764,7 @@ void ExportMusicXml::keysig_timesig(const Measure *m, const Part *p) {
     if (!timesigs.empty()) {
         // determine if all staves have a timesig and all timesigs are identical
         // in that case a single <time> is written, without number=... attribute
-        size_t nstaves = p->nstaves();
+        loia::usize nstaves = p->nstaves();
         bool single_time = true;
         // check if all staves have a keysig
         for (staff_idx_t i = 0; i < nstaves; i++) {
@@ -6910,7 +6910,7 @@ static int find_part_group_number(loia::Array<int, ::mu::iex::musicxml::max_part
 //  scoreInstrument
 //---------------------------------------------------------
 
-static void score_instrument(XmlWriter &xml, const size_t part_nr, const int instr_nr, const loia::String &instr_name,
+static void score_instrument(XmlWriter &xml, const loia::usize part_nr, const int instr_nr, const loia::String &instr_name,
                              const Instrument *instr = nullptr) {
     xml.start_element_raw(muse::text_ops::arg("score-instrument %1", instr_id(part_nr, instr_nr)));
     xml.tag("instrument-name", instr_name);
@@ -6924,7 +6924,7 @@ static void score_instrument(XmlWriter &xml, const size_t part_nr, const int ins
 //  midiInstrument
 //---------------------------------------------------------
 
-static void midi_instrument(XmlWriter &xml, const size_t part_nr, const int instr_nr, const Instrument *instr, const Score *score,
+static void midi_instrument(XmlWriter &xml, const loia::usize part_nr, const int instr_nr, const Instrument *instr, const Score *score,
                             const int unpitched = 0) {
     xml.start_element_raw(muse::text_ops::arg("midi-instrument %1", instr_id(part_nr, instr_nr)));
     int midi_channel = score->master_score()->midi_channel(instr->channel(0)->channel());
@@ -7031,7 +7031,7 @@ static bool has_page_break(const System *const system) {
    (i.e. only has (a) frame(s))
  */
 
-void ExportMusicXml::print(const Measure *const m, const int part_nr, const int first_staff_of_part, const size_t nr_staves_in_part,
+void ExportMusicXml::print(const Measure *const m, const int part_nr, const int first_staff_of_part, const loia::usize nr_staves_in_part,
                            const MeasurePrintContext &mpc) {
     const MeasureBase *prev_sys_mb = last_measure_base(mpc.prev_system);
 
@@ -7125,7 +7125,7 @@ void ExportMusicXml::print(const Measure *const m, const int part_nr, const int 
         }
 
         // Staff layout elements.
-        for (size_t staff_idx = (first_staff_of_part == 0) ? 1 : 0; staff_idx < nr_staves_in_part; ++staff_idx) {
+        for (loia::usize staff_idx = (first_staff_of_part == 0) ? 1 : 0; staff_idx < nr_staves_in_part; ++staff_idx) {
             // calculate distance between this and previous staff using the bounding boxes
             const staff_idx_t staff_nr = first_staff_of_part + staff_idx;
             const staff_idx_t prev_staff_nr = system->prev_visible_staff(staff_nr);
@@ -7183,20 +7183,20 @@ void ExportMusicXml::measure_layout(const double distance) {
  */
 
 void ExportMusicXml::export_default_clef(const Part *const part, const Measure *const m) {
-    const size_t staves = part->nstaves();
+    const loia::usize staves = part->nstaves();
 
     if (m->tick() == Fraction(0, 1)) {
         const Segment *clef_seg = m->find_rendered_segment(SegmentType::HEADER_CLEF, Fraction(0, 1));
 
         if (clef_seg) {
             const track_idx_t part_start_track = part->track_range().start_track;
-            for (size_t i = 0; i < staves; ++i) {
+            for (loia::usize i = 0; i < staves; ++i) {
                 // sstaff - xml staff number, counting from 1 for this
                 // instrument
                 // special number 0 -> don’t show staff number in
                 // xml output (because there is only one staff)
 
-                size_t sstaff = (staves > 1) ? i + 1 : 0;
+                loia::usize sstaff = (staves > 1) ? i + 1 : 0;
                 track_idx_t track = part_start_track + ::mu::engraving::voices * i;
 
                 if (clef_seg->effective_element(track) == nullptr) {
@@ -7372,22 +7372,22 @@ static void part_list(XmlWriter &xml, Score *score, MusicXmlInstrumentMap &instr
     bool hidden_instr_name = score->style().style_b(Sid::HIDE_INSTRUMENT_NAME_IF_ONE_INSTRUMENT) && parts.size() == 1;
 
     xml.start_element("part-list");
-    size_t staff_count = 0; // count sum of # staves in parts
+    loia::usize staff_count = 0; // count sum of # staves in parts
     const bool group_time = score->style().style_v(Sid::TIME_SIG_PLACEMENT).value<TimeSigPlacement>() == TimeSigPlacement::ACROSS_STAVES;
     loia::Array<int, ::mu::iex::musicxml::max_part_groups>
         part_group_end; // staff where part group ends (bracketSpan is in staves, not parts)
     part_group_end.fill(-1);
-    for (size_t idx = 0; idx < parts.size(); ++idx) {
+    for (loia::usize idx = 0; idx < parts.size(); ++idx) {
         const Part *part = parts[idx];
         bool bracket_found = false;
         // handle brackets
-        for (size_t i = 0; i < part->nstaves(); i++) {
+        for (loia::usize i = 0; i < part->nstaves(); i++) {
             Staff *st = part->staff(i);
             if (!st) {
                 continue;
             }
             const staff_idx_t staff_idx = st->idx();
-            for (size_t j = 0; j < score->bracket_levels(staff_idx) + 1; j++) {
+            for (loia::usize j = 0; j < score->bracket_levels(staff_idx) + 1; j++) {
                 if (score->bracket_type(staff_idx, j) == BracketType::NO_BRACKET) {
                     continue;
                 }
@@ -7616,19 +7616,19 @@ static void clamp_music_xml_octave(int &octave) { octave = loia::clamp(octave, 0
  Write the staff details for \a part to \a xml.
  */
 
-static void write_staff_details(XmlWriter &xml, const Part *part, const loia::Vec<size_t> &hidden_staves) {
+static void write_staff_details(XmlWriter &xml, const Part *part, const loia::Vec<loia::usize> &hidden_staves) {
     const Instrument *instrument = part->instrument();
-    const size_t staves = part->nstaves();
+    const loia::usize staves = part->nstaves();
 
     // staff details
-    for (size_t i = 0; i < staves; i++) {
+    for (loia::usize i = 0; i < staves; i++) {
         Staff *st = part->staff(i);
         const double mag = st->staff_mag(Fraction(0, 1));
         bool hidden = false;
         if (!st->show()) {
             hidden = true;
         } else {
-            for (size_t staff_idx : hidden_staves) {
+            for (loia::usize staff_idx : hidden_staves) {
                 if (i == staff_idx) {
                     hidden = true;
                 }
@@ -7675,7 +7675,7 @@ static void write_staff_details(XmlWriter &xml, const Part *part, const loia::Ve
 
             if (st->is_tab_staff(Fraction(0, 1)) && instrument->string_data()) {
                 loia::Vec<InstrString> l = instrument->string_data()->string_list();
-                for (size_t ii = 0; ii < l.size(); ii++) {
+                for (loia::usize ii = 0; ii < l.size(); ii++) {
                     char step = ' ';
                     int alter = 0;
                     int octave = 0;
@@ -7718,7 +7718,7 @@ static void write_staff_details(XmlWriter &xml, const Part *part, const loia::Ve
 void ExportMusicXml::write_instrument_change(const InstrumentChange *instr_change) {
     const Instrument *instr = instr_change->instrument();
     const Part *part = instr_change->part();
-    const size_t part_nr = muse::index_of(score_->parts(), part);
+    const loia::usize part_nr = muse::index_of(score_->parts(), part);
     const int inst_nr = muse::value(instr_map_, instr, -1);
     const loia::String long_name = instr->name_as_plain_text();
     const loia::String short_name = instr->abbreviature_as_plain_text();
@@ -7925,7 +7925,7 @@ static bool system_has_measures(const System *const system) { return system->fir
 static loia::Vec<TBox *> find_text_frames_to_write_as_words_above(const Measure *const measure) {
     const System *system = measure->covering_mm_rest_or_this()->system();
     const Page *page = system->page();
-    const size_t system_index = muse::index_of(page->systems(), system);
+    const loia::usize system_index = muse::index_of(page->systems(), system);
     loia::Vec<TBox *> tboxes;
     if (is_first_measure_in_system(measure)) {
         for (int idx = static_cast<int>(system_index - 1); idx >= 0 && !system_has_measures(page->system(idx)); --idx) {
@@ -7948,10 +7948,10 @@ static loia::Vec<TBox *> find_text_frames_to_write_as_words_above(const Measure 
 static loia::Vec<TBox *> find_text_frames_to_write_as_words_below(const Measure *const measure) {
     const System *system = measure->covering_mm_rest_or_this()->system();
     const Page *page = system->page();
-    const size_t system_index = static_cast<int>(muse::index_of(page->systems(), system));
+    const loia::usize system_index = static_cast<int>(muse::index_of(page->systems(), system));
     loia::Vec<TBox *> tboxes;
     if (is_first_measure_in_last_system(measure)) {
-        for (size_t idx = system_index + 1; idx < page->systems().size() /* && !systemHasMeasures(page->system(idx))*/; ++idx) {
+        for (loia::usize idx = system_index + 1; idx < page->systems().size() /* && !systemHasMeasures(page->system(idx))*/; ++idx) {
             const System *sys = page->system(static_cast<int>(idx));
             for (MeasureBase *mb : sys->measures()) {
                 if (mb->is_t_box()) {
@@ -8088,7 +8088,7 @@ void ExportMusicXml::write_measure_tracks(const Measure *const m, const int part
  Write each staff of a measure for a given part.
  */
 
-void ExportMusicXml::write_measure_staves(const Measure *m, const int part_index, const staff_idx_t start_staff, const size_t nstaves,
+void ExportMusicXml::write_measure_staves(const Measure *m, const int part_index, const staff_idx_t start_staff, const loia::usize nstaves,
                                           const bool use_drumset, FigBassMap &fb_map, loia::HashSet<const Spanner *> &spanners_stopped) {
     const staff_idx_t end_staff = start_staff + nstaves;
     const Measure *const orig_m = m;
@@ -8151,7 +8151,7 @@ void ExportMusicXml::write_measure_staves(const Measure *m, const int part_index
 void ExportMusicXml::write_measure(const Measure *const m, const int part_index, const int staff_count, MeasureNumberStateHandler &mnsh,
                                    FigBassMap &fb_map, const MeasurePrintContext &mpc, loia::HashSet<const Spanner *> &spanners_stopped) {
     const Part *part = score_->parts()[part_index];
-    const size_t staves = part->nstaves();
+    const loia::usize staves = part->nstaves();
     const TrackRange track_range = part->track_range();
     const track_idx_t strack = track_range.start_track;
     const track_idx_t etrack = track_range.end_track;
@@ -8215,7 +8215,7 @@ void ExportMusicXml::write_measure(const Measure *const m, const int part_index,
         write_staff_details(xml_, part, hidden_staves_);
         write_instrument_details(part->instrument(), score_->style().style_b(Sid::CONCERT_PITCH));
     } else {
-        for (size_t staff_idx : hidden_staves_) {
+        for (loia::usize staff_idx : hidden_staves_) {
             attr_.do_attr(xml_, true);
             XmlWriter::Attributes attributes;
             if (staves > 1) {
@@ -8341,7 +8341,7 @@ void ExportMusicXml::write_parts() {
     int staff_count = 0;
     const auto &parts = score_->parts();
 
-    for (size_t part_index = 0; part_index < parts.size(); ++part_index) {
+    for (loia::usize part_index = 0; part_index < parts.size(); ++part_index) {
         const Part *part = parts[part_index];
         gh_.reset(); // reset glissando handler state for each part
         tick_ = {0, 1};
@@ -8361,7 +8361,7 @@ void ExportMusicXml::write_parts() {
         const auto &pages = score_->pages();
         MeasurePrintContext mpc;
 
-        for (size_t page_index = 0; page_index < pages.size(); ++page_index) {
+        for (loia::usize page_index = 0; page_index < pages.size(); ++page_index) {
             const Page *page = pages[page_index];
             mpc.page_start = true;
             mpc.page_number = page->page_number() + 1 + score_->page_number_offset();
@@ -8743,7 +8743,7 @@ void ExportMusicXml::harmony(Harmony const *const h, FretDiagram const *const fd
                         // (required by some other applications)
                         int tag_degree = muse::text_ops::to_int(muse::text_ops::mid(tag, 3));
                         loia::String kind_text_extension;
-                        for (size_t i = 0;
+                        for (loia::usize i = 0;
                              i < kind_text.size() && muse::text_ops::is_unicode_digit(static_cast<unsigned char>(kind_text[i])); ++i) {
                             kind_text_extension.push_back(kind_text[i]);
                         }
@@ -8754,7 +8754,7 @@ void ExportMusicXml::harmony(Harmony const *const h, FretDiagram const *const fd
                     }
                     xml_.start_element("degree");
                     alter = 0;
-                    size_t idx = 3;
+                    loia::usize idx = 3;
                     if (tag.get(idx).value_or('\0') == '#') {
                         alter = 1;
                         ++idx;
@@ -8859,9 +8859,9 @@ void ExportMusicXml::harmony(Harmony const *const h, FretDiagram const *const fd
                     } else if (*start > 0 && text[*start - 1] == '#') {
                         alter = 1;
                     }
-                    const size_t end = text.find_first_not_of(roman, *start).value_or(text.size());
+                    const loia::usize end = text.find_first_not_of(roman, *start).value_or(text.size());
                     const loia::String number_str(text.substr(*start, end - *start));
-                    size_t harmony = 1;
+                    loia::usize harmony = 1;
                     if (muse::text_ops::contains_ignore_case(number_str, "v")) {
                         if (muse::text_ops::starts_with_ignore_case(number_str, "i")) {
                             harmony = 4;

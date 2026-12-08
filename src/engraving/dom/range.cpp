@@ -26,6 +26,7 @@
 #include <loia/array.h>
 #include <loia/hash_map.h>
 #include <loia/math.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "barline.h"
@@ -451,8 +452,8 @@ void TrackList::read(const Segment *fs, const Segment *es) {
     //
     // connect ties
     //
-    size_t n = size();
-    for (size_t i = 0; i < n; ++i) {
+    loia::usize n = size();
+    for (loia::usize i = 0; i < n; ++i) {
         EngravingItem *e = (*this)[i];
         if (!e->is_chord()) {
             continue;
@@ -463,7 +464,7 @@ void TrackList::read(const Segment *fs, const Segment *es) {
             if (!tie) {
                 continue;
             }
-            for (size_t k = i + 1; k < n; ++k) {
+            for (loia::usize k = i + 1; k < n; ++k) {
                 EngravingItem *ee = (*this)[k];
                 if (!ee->is_chord()) {
                     continue;
@@ -823,10 +824,10 @@ bool ScoreRange::NoteEndpointRef::matches(const Note &note) const {
     return note.pitch() == pitch && note.string() == string && note.tpc1() == tpc1 && note.tpc2() == tpc2;
 }
 
-size_t ScoreRange::backup_local_grace(const Chord &chord, const Chord *range_chord, SourceHandle staff) {
+loia::usize ScoreRange::backup_local_grace(const Chord &chord, const Chord *range_chord, SourceHandle staff) {
     const auto existing =
         loia::find_if(local_graces_.begin(), local_graces_.end(), [&](const LocalGraceBackup &b) noexcept { return b.source == &chord; });
-    const auto index = static_cast<size_t>(existing - local_graces_.begin());
+    const auto index = static_cast<loia::usize>(existing - local_graces_.begin());
     if (existing != local_graces_.end()) return index;
 
     auto *backup = chord.clone();
@@ -837,7 +838,7 @@ size_t ScoreRange::backup_local_grace(const Chord &chord, const Chord *range_cho
             delete tie;
         }
     }
-    size_t split_grace_index = 0;
+    loia::usize split_grace_index = 0;
     for (const Chord *sibling : to_chord(chord.ownership_parent())->grace_notes()) {
         if (sibling == &chord) break;
         if (sibling->is_grace_after() == chord.is_grace_after()) ++split_grace_index;
@@ -884,7 +885,7 @@ bool ScoreRange::make_note_endpoint_ref(Note *note, NoteEndpointRef &out) {
         primary_note = note;
     } else if (out.is_grace) {
         const auto graces = out.is_after_grace ? primary->grace_notes_after() : primary->grace_notes_before();
-        size_t idx = 0;
+        loia::usize idx = 0;
         bool found = false;
         for (const Chord *g : graces) {
             if (g == primary_note->chord()) {
@@ -1000,7 +1001,7 @@ void ScoreRange::backup_note_spanners(const Fraction &stick, const Fraction &eti
     loia::HashSet<Tie *> seen_ties;
     loia::Vec<Tie *> ties_to_remove;
     // Resolving the other endpoint can discover another excerpt-only grace.
-    for (size_t i = 0; i < local_graces_.size(); ++i) {
+    for (loia::usize i = 0; i < local_graces_.size(); ++i) {
         for (auto *note : local_graces_[i].source->notes()) {
             for (auto *tie : loia::Array{note->tie_back_non_partial(), note->tie_for_non_partial()}) {
                 if (!tie || !seen_ties.insert(tie).second) continue;
@@ -1039,12 +1040,12 @@ void ScoreRange::restore_note_spanners(Score *score, const TrackList::WrittenCho
     };
 
     loia::Vec<Chord *> restored_graces(local_graces_.size());
-    loia::Vec<size_t> grace_order;
-    for (size_t i = 0; i < local_graces_.size(); ++i) grace_order.push_back(i);
-    loia::stable_sort(grace_order.begin(), grace_order.end(), [&](size_t a, size_t b) noexcept {
+    loia::Vec<loia::usize> grace_order;
+    for (loia::usize i = 0; i < local_graces_.size(); ++i) grace_order.push_back(i);
+    loia::stable_sort(grace_order.begin(), grace_order.end(), [&](loia::usize a, loia::usize b) noexcept {
         return local_graces_[a].grace->grace_index() < local_graces_[b].grace->grace_index();
     });
-    for (size_t i : grace_order) {
+    for (loia::usize i : grace_order) {
         const auto &backup = local_graces_[i];
         auto *staff = resolve_staff(backup.staff);
         const auto written = written_chords.find(backup.range_chord);
@@ -1056,7 +1057,7 @@ void ScoreRange::restore_note_spanners(Score *score, const TrackList::WrittenCho
         auto *grace = backup.grace->clone();
         grace->set_ownership_parent(main);
         grace->set_track(main->track());
-        const size_t index = first == last ? backup.grace->grace_index() : backup.split_grace_index;
+        const loia::usize index = first == last ? backup.grace->grace_index() : backup.split_grace_index;
         grace->set_grace_index(loia::min(index, main->grace_notes().size()));
         staff->score()->add_element_tracked(grace);
         restored_graces[i] = grace;
@@ -1077,7 +1078,7 @@ void ScoreRange::restore_note_spanners(Score *score, const TrackList::WrittenCho
                 anchor = ref.grace_index < graces.size() ? graces[ref.grace_index] : nullptr;
             }
             if (!anchor) return nullptr;
-            size_t ordinal = 0;
+            loia::usize ordinal = 0;
             for (auto *note : anchor->notes()) {
                 if (ref.matches(*note) && ordinal++ == ref.note_ordinal) {
                     return note->staff() == staff ? note : to_note(note->find_linked_in_staff(staff));
@@ -1332,13 +1333,13 @@ bool ScoreRange::write(Score *score, const Fraction &tick) const {
             Slur *slur = to_slur(s);
             if (slur->start_cr() && slur->start_cr()->is_grace()) {
                 Chord *sc = slur->start_chord();
-                size_t idx = sc->grace_index();
+                loia::usize idx = sc->grace_index();
                 Chord *dc = to_chord(score->find_cr(s->tick(), s->track()));
                 s->set_start_element(dc->grace_notes()[idx]);
             }
             if (slur->end_cr() && slur->end_cr()->is_grace()) {
                 Chord *sc = slur->end_chord();
-                size_t idx = sc->grace_index();
+                loia::usize idx = sc->grace_index();
                 Chord *dc = to_chord(score->find_cr(s->tick2(), s->track2()));
                 s->set_end_element(dc->grace_notes()[idx]);
             }
@@ -1510,7 +1511,7 @@ bool ScoreRange::insert_bar_line(Measure *m, const BarLinesBackup &bar_line) con
             else if (bl->staff_idx() == (m->score()->nstaves() - 1)) {
                 bool same_bl = true;
                 // We check if and every previous stave has the same type of BL
-                for (size_t i = 0; i < (m->score()->nstaves() - 1); ++i) {
+                for (loia::usize i = 0; i < (m->score()->nstaves() - 1); ++i) {
                     BarLine *sbl = to_bar_line(seg->element(staff2track(i)));
                     if (!sbl || (sbl->bar_line_type() != blt)) {
                         same_bl = false;
@@ -1521,7 +1522,7 @@ bool ScoreRange::insert_bar_line(Measure *m, const BarLinesBackup &bar_line) con
 
                 if (bl_across_staves && !middle) {
                     // Set Spanstaff to true if not in the middle and there is the same BL across staves
-                    for (size_t i = 0; i < (m->score()->nstaves() - 1); ++i) {
+                    for (loia::usize i = 0; i < (m->score()->nstaves() - 1); ++i) {
                         BarLine *sbl = to_bar_line(seg->element(staff2track(i)));
                         if (sbl) {
                             sbl->set_span_staff(middle ? false : true);

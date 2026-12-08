@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/box.h>
+#include <loia/types.h>
 
 #include "audioencoder.h"
 
@@ -41,7 +42,7 @@ struct FlacEncoder {
     ~FlacEncoder() noexcept;
 
     bool begin(samples_t total_samples_number);
-    size_t encode(samples_t samples_per_channel, const float *input);
+    loia::usize encode(samples_t samples_per_channel, const float *input);
     loia::Expected<void, loia::String> end();
 
 private:

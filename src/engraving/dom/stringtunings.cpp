@@ -23,6 +23,7 @@
 #include "stringtunings.h"
 
 #include <loia/math.h>
+#include <loia/types.h>
 
 #include "../editing/editpart.h"
 #include "containers.h"
@@ -220,8 +221,8 @@ loia::String StringTunings::generate_text() const {
         return "";
     }
 
-    size_t column_count = 0;
-    size_t row_count = 0;
+    loia::usize column_count = 0;
+    loia::usize row_count = 0;
 
     if (visible_string_list.size() < 4) {
         row_count = visible_string_list.size();
@@ -232,9 +233,9 @@ loia::String StringTunings::generate_text() const {
     }
 
     loia::String result;
-    for (size_t i = 0; i < row_count; ++i) {
-        for (size_t j = 0; j < column_count; ++j) {
-            size_t index = i + j * row_count;
+    for (loia::usize i = 0; i < row_count; ++i) {
+        for (loia::usize j = 0; j < column_count; ++j) {
+            loia::usize index = i + j * row_count;
             if (index < visible_string_list.size()) {
                 result += visible_string_list[index];
             }

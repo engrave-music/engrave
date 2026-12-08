@@ -25,6 +25,7 @@
 #include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/flat_set.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "../dom/arpeggio.h"
@@ -97,14 +98,14 @@ void EditChord::remove_chord_parentheses(Chord *chord, loia::Vec<Note *> notes, 
     if (notes.empty()) {
         return;
     }
-    loia::BTreeMap<size_t, loia::Vec<Note *>> notes_by_group;
+    loia::BTreeMap<loia::usize, loia::Vec<Note *>> notes_by_group;
 
     for (Note *n : notes) {
         const NoteParenthesisInfo *note_paren_info = chord->find_note_parenthesis_info(n);
         if (!note_paren_info) {
             continue;
         }
-        const size_t group_idx = chord->parenthesis_group_index(note_paren_info);
+        const loia::usize group_idx = chord->parenthesis_group_index(note_paren_info);
 
         auto group_it = notes_by_group.find(group_idx);
 

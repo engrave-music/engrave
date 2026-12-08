@@ -30,6 +30,7 @@
 #include <loia/math.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/utf8.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -81,7 +82,7 @@ namespace mu::iex::musicxml {
 
 struct NoteList {
     NoteList();
-    void add_note(const int start_tick, const int end_tick, const size_t staff);
+    void add_note(const int start_tick, const int end_tick, const loia::usize staff);
     void dump(const int &voice) const;
     bool staves_overlap(const int staff1, const int staff2) const;
     bool any_staff_overlaps() const;
@@ -121,7 +122,7 @@ NoteList::NoteList() {
     }
 }
 
-void NoteList::add_note(const int start_tick, const int end_tick, const size_t staff) {
+void NoteList::add_note(const int start_tick, const int end_tick, const loia::usize staff) {
     if (staff < staff_note_lists.size()) {
         staff_note_lists[staff].push_back(StartStop(start_tick, end_tick));
     }
@@ -131,7 +132,7 @@ void NoteList::dump(const int &voice) const {
     // dump contents
     for (int i = 0; i < ::mu::engraving::max_staves; ++i) {
         loia::print("voice {} staff {}:", voice, i);
-        for (size_t j = 0; j < staff_note_lists[i].size(); ++j) {
+        for (loia::usize j = 0; j < staff_note_lists[i].size(); ++j) {
             loia::print(" {}-{}", staff_note_lists[i][j].first, staff_note_lists[i][j].second);
         }
         loia::println("");
@@ -160,12 +161,12 @@ bool NoteList::notes_overlap(const StartStop &n1, const StartStop &n2) const { r
  */
 
 bool NoteList::staves_overlap(const int staff1, const int staff2) const {
-    if (staff1 < 0 || staff2 < 0 || static_cast<size_t>(staff1) >= staff_note_lists.size() ||
-        static_cast<size_t>(staff2) >= staff_note_lists.size()) {
+    if (staff1 < 0 || staff2 < 0 || static_cast<loia::usize>(staff1) >= staff_note_lists.size() ||
+        static_cast<loia::usize>(staff2) >= staff_note_lists.size()) {
         return false;
     }
-    for (size_t i = 0; i < staff_note_lists[staff1].size(); ++i) {
-        for (size_t j = 0; j < staff_note_lists[staff2].size(); ++j) {
+    for (loia::usize i = 0; i < staff_note_lists[staff1].size(); ++i) {
+        for (loia::usize j = 0; j < staff_note_lists[staff2].size(); ++j) {
             if (notes_overlap(staff_note_lists[staff1][i], staff_note_lists[staff2][j])) {
                 //printf(" %d-%d", staff1, staff2);
                 return true;
@@ -251,7 +252,7 @@ static void allocate_staves(VoiceList &vc_lst) {
 
     // handle regular (non-overlapping) voices
     // note: outer loop executed vcLst.size() times, as each inner loop handles exactly one item
-    for (size_t i = 0; i < vc_lst.size(); ++i) {
+    for (loia::usize i = 0; i < vc_lst.size(); ++i) {
         // find the regular voice containing the highest number of chords and rests that has not been handled yet
         int max = 0;
         int key = -1;
@@ -278,7 +279,7 @@ static void allocate_staves(VoiceList &vc_lst) {
     // the ones with the highest number of chords and rests get allocated first
     for (int h = 0; h < ::mu::engraving::max_staves; ++h) {
         // note: middle loop executed vcLst.size() times, as each inner loop handles exactly one item
-        for (size_t i = 0; i < vc_lst.size(); ++i) {
+        for (loia::usize i = 0; i < vc_lst.size(); ++i) {
             // find the overlapping voice containing the highest number of chords and rests that has not been handled yet
             int max = 0;
             int key = -1;
@@ -435,7 +436,7 @@ bool MusicXmlParserPass1::determine_measure_length(loia::Vec<Fraction> &ml) cons
     // Sort by part id so equal-duration fractions keep the representation from the first part.
     loia::Vec<loia::Pair<const loia::String *, const MusicXmlPart *>> ordered_parts;
     ordered_parts.reserve(parts_.size());
-    size_t n_measures = 0;
+    loia::usize n_measures = 0;
     for (const auto &[id, part] : parts_) {
         ordered_parts.emplace_back(&id, &part);
         if (part.n_measures() > n_measures) {
@@ -446,7 +447,7 @@ bool MusicXmlParserPass1::determine_measure_length(loia::Vec<Fraction> &ml) cons
                [](const auto &lhs, const auto &rhs) noexcept { return *lhs.first < *rhs.first; });
 
     // determine max length of a specific measure in all parts
-    for (size_t i = 0; i < n_measures; ++i) {
+    for (loia::usize i = 0; i < n_measures; ++i) {
         Fraction max_meas_dur;
         for (const auto &[_, part] : ordered_parts) {
             if (i < part->n_measures()) {
@@ -627,7 +628,7 @@ track_idx_t MusicXmlParserPass1::track_for_part(const loia::String &id) const {
  Return the measure start time for measure \a i.
  */
 
-Fraction MusicXmlParserPass1::get_measure_start(const size_t i) const {
+Fraction MusicXmlParserPass1::get_measure_start(const loia::usize i) const {
     if (i < measure_start_.size()) {
         return measure_start_[i];
     } else {
@@ -706,11 +707,11 @@ static bool override_text_style_for_composer(const loia::String &credit_string) 
     // HACK: check if the string is likely to contain composer credit, so the proper text style can be applied.
     // TODO: introduce a flag to decide if we want to do this or not.
     const auto text = credit_string.view();
-    const auto name_length = [](loia::StrView name) -> size_t {
+    const auto name_length = [](loia::StrView name) -> loia::usize {
         if (name.empty() || !muse::text_ops::is_ascii_upper(static_cast<unsigned char>(name.front()))) {
             return 0;
         }
-        size_t length = 1;
+        loia::usize length = 1;
         for (const auto step : loia::utf8::codepoints(name.substr(1))) {
             const char32_t c = step.cp;
             if (!muse::text_ops::is_ascii_upper(c) && !muse::text_ops::is_ascii_lower(c) && c != U'ö' && c != U'\'' && c != U'’' &&
@@ -727,7 +728,7 @@ static bool override_text_style_for_composer(const loia::String &credit_string) 
             continue;
         }
         names = muse::text_ops::trim_ascii_start(names);
-        const size_t first = name_length(names);
+        const loia::usize first = name_length(names);
         if (first != 0 && first < names.size() && muse::text_ops::is_ascii_space(static_cast<unsigned char>(names[first])) &&
             name_length(names.substr(first + 1))) {
             return true;
@@ -1012,11 +1013,11 @@ static void infer_from_title(loia::String &title, loia::String &inferred_subtitl
     if (title.view().ends_with('\n')) {
         title_lines.pop_back();
     }
-    size_t nr_of_title_lines = title_lines.size();
+    loia::usize nr_of_title_lines = title_lines.size();
     if (nr_of_title_lines == 1) {
         return;
     }
-    for (size_t i = nr_of_title_lines; i > 0; --i) {
+    for (loia::usize i = nr_of_title_lines; i > 0; --i) {
         loia::String line = title_lines[i - 1];
         if (is_likely_credit_text(line, true)) {
             credit_lines.insert(credit_lines.begin(), line);
@@ -1198,7 +1199,7 @@ void MusicXmlParserPass1::create_measures_and_vboxes(Score *score, const loia::V
     }
 
     int page_nr = 0;
-    for (size_t i = 0; i < ml.size(); ++i) {
+    for (loia::usize i = 0; i < ml.size(); ++i) {
         VBox *vbox = nullptr;
 
         // add a header vbox if the this measure is the first in the score or the first on a new page
@@ -1262,7 +1263,7 @@ static void determine_measure_start(const loia::Vec<Fraction> &ml, loia::Vec<Fra
     // first measure starts at t = 0
     ms[0] = Fraction(0, 1);
     // all others start at start time previous measure plus length previous measure
-    for (size_t i = 1; i < ml.size(); i++) {
+    for (loia::usize i = 1; i < ml.size(); i++) {
         ms[i] = ms[i - 1] + ml[i - 1];
     }
 }
@@ -1368,7 +1369,7 @@ Err MusicXmlParserPass1::parse() {
  */
 
 static bool all_staff_groups_identical(Part const *const p) {
-    for (size_t i = 1; i < p->nstaves(); ++i) {
+    for (loia::usize i = 1; i < p->nstaves(); ++i) {
         if (p->staff(0)->const_staff_type(Fraction(0, 1))->group() != p->staff(i)->const_staff_type(Fraction(0, 1))->group()) {
             return false;
         }
@@ -1387,7 +1388,7 @@ static bool all_staff_groups_identical(Part const *const p) {
  by Dolet.
  */
 
-static bool is_redundant_bracket(Staff const *const staff, const BracketType bracket_type, const size_t span) {
+static bool is_redundant_bracket(Staff const *const staff, const BracketType bracket_type, const loia::usize span) {
     for (const BracketItem *bracket : staff->score()->brackets(staff->idx())) {
         if (bracket->bracket_type() == bracket_type && bracket->bracket_span() == span) {
             return true;
@@ -1447,8 +1448,8 @@ void MusicXmlParserPass1::score_partwise() {
     // handle the explicit brackets
     const auto il = score_->parts();
     for (const auto &group : part_group_list) {
-        if (group.start < 0 || group.span < 0 || static_cast<size_t>(group.start) >= il.size() ||
-            static_cast<size_t>(group.span) > il.size() - static_cast<size_t>(group.start)) {
+        if (group.start < 0 || group.span < 0 || static_cast<loia::usize>(group.start) >= il.size() ||
+            static_cast<loia::usize>(group.span) > il.size() - static_cast<loia::usize>(group.start)) {
             add_error(loia::String("MusicXML part group out of range"));
             if (loia::try_perform<mu::iex::OnImportDiagnostic>(
                     mu::iex::OnImportDiagnostic::Request{engrave::Severity::WARNING, "MusicXML part group out of range"})
@@ -1460,7 +1461,7 @@ void MusicXmlParserPass1::score_partwise() {
         }
         // determine span in staves
         // and span all barlines except last if applicable
-        size_t staves_span = 0;
+        loia::usize staves_span = 0;
         for (int j = 0; j < group.span; j++) {
             Part *spanned_part = il[group.start + j];
             staves_span += spanned_part->nstaves();
@@ -1505,7 +1506,7 @@ void MusicXmlParserPass1::score_partwise() {
     for (const Part *p : il) {
         if (p->nstaves() > 1 && !muse::contains(part_set, p)) {
             Staff *staff = p->staff(0);
-            const size_t column = score_->bracket_levels(staff->idx()) + 1;
+            const loia::usize column = score_->bracket_levels(staff->idx()) + 1;
             EditStaffBrackets::set_bracket_type(score_, staff->idx(), column, BracketType::BRACE);
             EditStaffBrackets::set_bracket_span(score_, staff->idx(), column, p->nstaves());
             if (all_staff_groups_identical(p)) {
@@ -1590,7 +1591,7 @@ void MusicXmlParserPass1::identification() {
 static loia::String text2syms(const loia::String &t, const EngravingFontsProvider &fonts) {
     EngravingFontPtr sf = fonts.fallback_font();
     loia::HashMap<loia::String, SymId> map;
-    size_t max_string_size = 0; // maximum string size found
+    loia::usize max_string_size = 0; // maximum string size found
 
     for (int i = int(SymId::NO_SYM); i < int(SymId::LAST_SYM); ++i) {
         SymId id = SymId(i);
@@ -1627,7 +1628,7 @@ static loia::String text2syms(const loia::String &t, const EngravingFontsProvide
             res += "</sym>";
             muse::text_ops::remove_range(in, 0, max_match);
         } else {
-            const size_t length = muse::text_ops::decode_at(in, 0).len;
+            const loia::usize length = muse::text_ops::decode_at(in, 0).len;
             res += muse::text_ops::left(in, length);
             muse::text_ops::remove_range(in, 0, length);
         }
@@ -2287,7 +2288,7 @@ static void part_group_start(MusicXmlPartGroupMap &pgs, int n, int p, const loia
         return;
     }
 
-    MusicXmlPartGroup group{.start = p, .type = bracket_type, .barline_span = barline_span, .column = static_cast<size_t>(n)};
+    MusicXmlPartGroup group{.start = p, .type = bracket_type, .barline_span = barline_span, .column = static_cast<loia::usize>(n)};
     if (color.is_valid()) {
         group.color = color;
     }
@@ -2610,10 +2611,10 @@ void MusicXmlParserPass1::midi_instrument(const loia::String &part_id) {
  Also handle HideMode.
  */
 
-static void set_number_of_staves_for_part(Part *const part, const size_t staves) {
+static void set_number_of_staves_for_part(Part *const part, const loia::usize staves) {
     IF_ASSERT_FAILED(part) { return; }
 
-    size_t prevnstaves = part->nstaves();
+    loia::usize prevnstaves = part->nstaves();
     if (staves > part->nstaves()) {
         part->set_staves(static_cast<int>(staves));
     }
@@ -2904,7 +2905,7 @@ void MusicXmlParserPass1::attributes(const loia::String &part_id, const Fraction
         // When this occurs, we can discard hidden staves
         // and store a mapping between staffNumber and staffIndex.
         int staff_number = 1;
-        size_t staff_index = 0;
+        loia::usize staff_index = 0;
         for (; staff_number <= staves; ++staff_number) {
             if (hidden_staves.find(staff_number) != hidden_staves.end()) {
                 logger_->log_error(muse::text_ops::arg("removing hidden staff %1", staff_number), &e_);
@@ -2985,7 +2986,7 @@ static bool determine_time_sig(MusicXmlLogger *logger, const XmlStreamReader *co
 
     btp = muse::text_ops::to_int(beat_type);
     const auto list = muse::text_ops::split(beats, '+');
-    for (size_t i = 0; i < list.size(); i++) {
+    for (loia::usize i = 0; i < list.size(); i++) {
         bts += muse::text_ops::to_int(list[i]);
     }
 

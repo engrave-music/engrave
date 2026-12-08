@@ -287,13 +287,15 @@ int ScoreOrder::instrument_sorting_index(const loia::String &instrument_id, bool
     loia::String family =
         muse::contains(instrument_map, instrument_id) ? instrument_map.at(instrument_id).id : ii.instr_template->family_id();
 
-    size_t index = groups.size();
+    loia::usize index = groups.size();
 
-    auto calculate_index = [instrument_id, &ii](size_t index) { return index * ii.template_count + ii.instr_template->sequence_order; };
+    auto calculate_index = [instrument_id, &ii](loia::usize index) {
+        return index * ii.template_count + ii.instr_template->sequence_order;
+    };
 
     Priority priority = Priority::UNDEFINED;
 
-    for (size_t i = 0; i < groups.size(); ++i) {
+    for (loia::usize i = 0; i < groups.size(); ++i) {
         const ScoreGroup &sg = groups[i];
 
         if ((sg.family == soloists_group) && is_soloist) {
@@ -374,7 +376,7 @@ void ScoreOrder::set_brackets_and_barlines(Score *score) {
 
         staff_idx_t staff_idx{0};
         const bool is_multi_staff_instrument = instr_template->staff_count > 1;
-        const size_t part_staff_count = part->nstaves();
+        const loia::usize part_staff_count = part->nstaves();
 
         int template_bracket_span = 0;
         for (loia::usize i = 0; i < ::mu::engraving::max_staves; ++i) {
@@ -400,7 +402,7 @@ void ScoreOrder::set_brackets_and_barlines(Score *score) {
             // The number of staves could differ from the template
             // Use template spans if span doesn't cover whole set of staves (eg. organ), otherwise cover all staves
             if (part_staff_count > 1) {
-                size_t bracket_span = bracket_spans_all_staves ? part_staff_count : instr_template->bracket_span[staff_idx];
+                loia::usize bracket_span = bracket_spans_all_staves ? part_staff_count : instr_template->bracket_span[staff_idx];
                 EditStaffBrackets::add_bracket_tracked(score, staff, 0, instr_template->bracket[staff_idx], bracket_span);
 
                 int barline_span = instr_template->barline_span[barline_spans_all_staves - 1 ? 0 : staff_idx];

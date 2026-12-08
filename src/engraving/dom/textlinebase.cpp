@@ -22,6 +22,8 @@
 
 #include "textlinebase.h"
 
+#include <loia/types.h>
+
 #include "global/types/text_ops.h"
 #include "log.h"
 #include "score.h"
@@ -34,7 +36,7 @@ namespace mu::engraving {
 TextLineBase::LayoutData::~LayoutData() noexcept {
     if (!segments.empty() && item_) {
         Spanner *owner = const_cast<Spanner *>(static_cast<const Spanner *>(item_));
-        for (uint32_t i = 0; i < static_cast<uint32_t>(segments.size()); ++i) {
+        for (loia::u32 i = 0; i < static_cast<loia::u32>(segments.size()); ++i) {
             TextLineBaseSegmentData &seg = segments[i];
             clear_snap_peer_links(SnapNode{owner, i}, seg.snapped_before, seg.snapped_after);
             if (seg.system) {
@@ -50,13 +52,13 @@ const loia::Vec<TextLineBaseSegmentData> &TextLineBase::text_line_segments() con
     return is_layout_data_current() ? ldata()->segments : empty;
 }
 
-TextLineBaseSegmentData *TextLineBase::text_line_segment_at(size_t idx) {
+TextLineBaseSegmentData *TextLineBase::text_line_segment_at(loia::usize idx) {
     if (!is_layout_data_current()) return nullptr;
     auto &segs = mutldata()->segments;
     return idx < segs.size() ? &segs[idx] : nullptr;
 }
 
-const TextLineBaseSegmentData *TextLineBase::text_line_segment_at(size_t idx) const {
+const TextLineBaseSegmentData *TextLineBase::text_line_segment_at(loia::usize idx) const {
     const auto &segs = text_line_segments();
     return idx < segs.size() ? &segs[idx] : nullptr;
 }
@@ -66,12 +68,12 @@ TextLineBaseSegmentData *TextLineBase::front_text_line_segment() { return text_l
 const TextLineBaseSegmentData *TextLineBase::front_text_line_segment() const { return text_line_segment_at(0); }
 
 TextLineBaseSegmentData *TextLineBase::back_text_line_segment() {
-    const size_t n = text_line_segments().size();
+    const loia::usize n = text_line_segments().size();
     return n > 0 ? text_line_segment_at(n - 1) : nullptr;
 }
 
 const TextLineBaseSegmentData *TextLineBase::back_text_line_segment() const {
-    const size_t n = text_line_segments().size();
+    const loia::usize n = text_line_segments().size();
     return n > 0 ? text_line_segment_at(n - 1) : nullptr;
 }
 

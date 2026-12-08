@@ -25,6 +25,7 @@
 #include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/limits.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "arpeggiolayout.h"
@@ -87,7 +88,7 @@ void MeasureLayout::layout2(Measure *item, LayoutContext &ctx) {
     assert(item->system());
     assert(ctx.dom().nstaves() == item->mstaves().size());
 
-    for (size_t staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
+    for (loia::usize staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
         if (Spacer *sp = item->vspacer_down(staff_idx)) {
             TLayout::layout_spacer(sp, ctx);
             double y = item->system()->staff(staff_idx)->y() + sp->staff_offset_y();
@@ -124,7 +125,7 @@ void MeasureLayout::layout2(Measure *item, LayoutContext &ctx) {
     };
 
     const Fraction stick = item->system()->measures().front()->tick();
-    const size_t tracks = ctx.dom().ntracks();
+    const loia::usize tracks = ctx.dom().ntracks();
     static const SegmentType st{SegmentType::CHORD_REST};
     for (track_idx_t track = 0; track < tracks; ++track) {
         if (!ctx.dom().staff(track2staff(track))->layout_show()) {
@@ -199,7 +200,7 @@ void MeasureLayout::layout_measure(MeasureBase *current_mb, LayoutContext &ctx) 
     const DomAccessor &dom = ctx.dom();
     const LayoutConfiguration &conf = ctx.conf();
 
-    for (size_t staff_idx = 0; staff_idx < dom.nstaves(); ++staff_idx) {
+    for (loia::usize staff_idx = 0; staff_idx < dom.nstaves(); ++staff_idx) {
         const Staff *staff = dom.staff(staff_idx);
 
         track_idx_t start_track = staff_idx * ::mu::engraving::voices;
@@ -299,7 +300,7 @@ void MeasureLayout::layout_measure(MeasureBase *current_mb, LayoutContext &ctx) 
         }
         seg->set_enabled(true);
         bar_lines_set_span(seg, ctx); // this also creates necessary barlines
-        for (size_t staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
+        for (loia::usize staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
             BarLine *b = to_bar_line(seg->effective_element(staff_idx * ::mu::engraving::voices));
             if (b) {
                 b->set_bar_line_type(BarLineType::START_REPEAT);
@@ -464,7 +465,7 @@ void MeasureLayout::compute_pre_spacing_items(Measure *m, LayoutContext &ctx) {
 
 void MeasureLayout::layout_staff_lines(Measure *m, LayoutContext &ctx) {
     auto &staff_lines = m->mutldata()->staff_lines;
-    const size_t nstaves = m->mstaves().size();
+    const loia::usize nstaves = m->mstaves().size();
     staff_lines.resize(nstaves);
     for (staff_idx_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
         if (m->is_cutaway_clef(staff_idx) && (ctx.dom().staff(staff_idx)->cutaway() || !m->visible(staff_idx))) {
@@ -750,7 +751,7 @@ void MeasureLayout::bar_lines_set_span(Segment *seg, LayoutContext &ctx) {
 //---------------------------------------------------------
 
 void MeasureLayout::create_end_bar_lines(Measure *m, bool is_last_measure_in_system, LayoutContext &ctx) {
-    const size_t nstaves = ctx.dom().nstaves();
+    const loia::usize nstaves = ctx.dom().nstaves();
     Segment *barline_seg = m->find_rendered_segment_r(SegmentType::END_BAR_LINE, m->ticks());
     const Measure *next_measure = m->next_measure();
     double barline_width = 0.0;
@@ -912,7 +913,7 @@ void MeasureLayout::create_end_bar_lines(Measure *m, bool is_last_measure_in_sys
 }
 
 void MeasureLayout::set_clef_seg_visibility(Measure *m, bool is_last_measure_in_system, LayoutContext &ctx) {
-    const size_t nstaves = ctx.dom().nstaves();
+    const loia::usize nstaves = ctx.dom().nstaves();
     bool section_break_hide_courtesy = false;
     if (LayoutBreak *section_break_element = m->section_break_element()) {
         section_break_hide_courtesy = !section_break_element->show_courtesy();
@@ -973,7 +974,7 @@ void MeasureLayout::set_clef_seg_visibility(Measure *m, bool is_last_measure_in_
 void MeasureLayout::set_courtesy_time_sig(Measure *m, const Fraction &ref_sig_tick, const Fraction &courtesy_sig_tick,
                                           const SegmentType courtesy_seg_type, LayoutContext &ctx) {
     // Find original element
-    const size_t nstaves = ctx.dom().nstaves();
+    const loia::usize nstaves = ctx.dom().nstaves();
     const Fraction courtesy_sig_r_tick = courtesy_sig_tick - m->tick();
     const Measure *prev_measure = m->prev_measure_mm();
 
@@ -1100,7 +1101,7 @@ void MeasureLayout::set_courtesy_time_sig(Measure *m, const Fraction &ref_sig_ti
 void MeasureLayout::set_courtesy_key_sig(Measure *m, const Fraction &ref_sig_tick, const Fraction &courtesy_sig_tick,
                                          const SegmentType courtesy_seg_type, LayoutContext &ctx) {
     // Find original element
-    const size_t nstaves = ctx.dom().nstaves();
+    const loia::usize nstaves = ctx.dom().nstaves();
     const Fraction courtesy_sig_r_tick = courtesy_sig_tick - m->tick();
     const Measure *prev_measure = m->prev_measure_mm();
 
@@ -1233,7 +1234,7 @@ void MeasureLayout::set_courtesy_key_sig(Measure *m, const Fraction &ref_sig_tic
 void MeasureLayout::set_courtesy_clef(Measure *m, const Fraction &ref_clef_tick, const Fraction &courtesy_clef_tick,
                                       const SegmentType courtesy_seg_type, LayoutContext &ctx) {
     // Find original element
-    const size_t nstaves = ctx.dom().nstaves();
+    const loia::usize nstaves = ctx.dom().nstaves();
     const Fraction courtesy_clef_r_tick = courtesy_clef_tick - m->tick();
     const Measure *prev_measure = m->prev_measure_mm();
 
@@ -1977,7 +1978,7 @@ void MeasureLayout::remove_system_header(Measure *m) {
 }
 
 void MeasureLayout::add_system_trailer(Measure *m, Measure *nm, LayoutContext &ctx) {
-    const size_t nstaves = ctx.dom().nstaves();
+    const loia::usize nstaves = ctx.dom().nstaves();
     bool system_break_hide_courtesy = false;
     if (LayoutBreak *section_break_element = m->section_break_element()) {
         system_break_hide_courtesy = !section_break_element->show_courtesy();
@@ -2048,7 +2049,7 @@ void MeasureLayout::create_system_begin_bar_line(Measure *m, LayoutContext &ctx)
         return;
     }
     Segment *s = m->find_rendered_segment(SegmentType::BEGIN_BAR_LINE, m->tick());
-    size_t n = 0;
+    loia::usize n = 0;
     if (m->system()) {
         for (SysStaff *sys_staff : m->system()->staves()) {
             if (sys_staff->show()) {

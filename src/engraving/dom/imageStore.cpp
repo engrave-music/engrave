@@ -23,6 +23,7 @@
 #include "imageStore.h"
 
 #include <loia/path.h>
+#include <loia/types.h>
 
 #include "image.h"
 #include "log.h"
@@ -141,9 +142,9 @@ ImageStoreItem *ImageStore::get_image(loia::StrView name) const {
 // Upstream used an MD4 service that this engine does not provide; the key only
 // deduplicates images and names their files in the archive.
 static loia::Vec<loia::u8> content_key(loia::Span<const loia::u8> ba) {
-    uint64_t a = 14695981039346656037ull;
-    uint64_t b = 0x84222325cbf29ce4ull;
-    for (size_t i = 0; i < ba.size(); ++i) {
+    loia::u64 a = 14695981039346656037ull;
+    loia::u64 b = 0x84222325cbf29ce4ull;
+    for (loia::usize i = 0; i < ba.size(); ++i) {
         a = (a ^ ba[i]) * 1099511628211ull;
         b = (b ^ ba[i]) * 1099511628211ull;
     }

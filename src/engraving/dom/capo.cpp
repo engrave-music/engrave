@@ -22,6 +22,7 @@
 
 #include "capo.h"
 
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "engraving/style/styletypes.h"
@@ -113,7 +114,7 @@ void Capo::set_params(const CapoParams &params) { params_ = params; }
 
 bool Capo::should_automatically_generate_text() const { return should_automatically_generate_text_; }
 
-loia::String Capo::generate_text(size_t string_count) const {
+loia::String Capo::generate_text(loia::usize string_count) const {
     if (!params_.active || params_.fret_position == 0) {
         return loia::String("No capo");
     }

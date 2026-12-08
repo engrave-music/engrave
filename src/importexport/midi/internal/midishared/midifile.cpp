@@ -26,6 +26,7 @@
 #include <loia/btree.h>
 #include <loia/limits.h>
 #include <loia/math.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "containers.h"
@@ -163,7 +164,7 @@ void MidiFile::write_event(const MidiEvent &event) {
 
 bool MidiFile::write_track(const MidiTrack &t) {
     write("MTrk", 4);
-    int64_t lenpos = static_cast<int64_t>(fp->pos());
+    loia::i64 lenpos = static_cast<loia::i64>(fp->pos());
     write_long(0); // dummy len
 
     status = -1;
@@ -197,10 +198,10 @@ bool MidiFile::write_track(const MidiTrack &t) {
     put(0xff); // Meta
     put(0x2f); // EOT
     putvl(0);  // len 0
-    int64_t endpos = static_cast<int64_t>(fp->pos());
-    fp->seek(static_cast<size_t>(lenpos));
+    loia::i64 endpos = static_cast<loia::i64>(fp->pos());
+    fp->seek(static_cast<loia::usize>(lenpos));
     write_long(static_cast<int>(endpos - lenpos - 4)); // tracklen
-    fp->seek(static_cast<size_t>(endpos));
+    fp->seek(static_cast<loia::usize>(endpos));
     return write_error;
 }
 
@@ -271,11 +272,11 @@ bool MidiFile::read_track() {
     if (bad_format_ || loia::mem_cmp(tag, "MTrk", sizeof(tag)) != 0) {
         return false;
     }
-    const uint32_t length = read_long();
+    const loia::u32 length = read_long();
     if (bad_format_) {
         return false;
     }
-    const size_t file_end = read_end;
+    const loia::usize file_end = read_end;
     if (length > file_end - fp->pos()) {
         return false;
     }
@@ -300,18 +301,18 @@ bool MidiFile::read_track() {
     return false;
 }
 
-void MidiFile::read(void *p, size_t length) {
+void MidiFile::read(void *p, loia::usize length) {
     if (bad_format_) {
         if (length > 0) loia::mem_set(p, 0, length);
         return;
     }
-    if (length > read_end - fp->pos() || fp->read(static_cast<uint8_t *>(p), length) != length) {
+    if (length > read_end - fp->pos() || fp->read(static_cast<loia::u8 *>(p), length) != length) {
         set_read_error("bad midifile: unexpected end of chunk");
         if (length > 0) loia::mem_set(p, 0, length);
     }
 }
 
-loia::Vec<unsigned char> MidiFile::read_payload(size_t length) {
+loia::Vec<unsigned char> MidiFile::read_payload(loia::usize length) {
     if (bad_format_) {
         return {};
     }
@@ -332,9 +333,9 @@ loia::Vec<unsigned char> MidiFile::read_payload(size_t length) {
 //   write
 //---------------------------------------------------------
 
-bool MidiFile::write(const void *p, int64_t len) {
-    const size_t rv = fp->write(static_cast<const uint8_t *>(p), static_cast<size_t>(len));
-    if (rv == static_cast<size_t>(len)) {
+bool MidiFile::write(const void *p, loia::i64 len) {
+    const loia::usize rv = fp->write(static_cast<const loia::u8 *>(p), static_cast<loia::usize>(len));
+    if (rv == static_cast<loia::usize>(len)) {
         return false;
     }
     write_error = true;
@@ -366,10 +367,10 @@ void MidiFile::write_short(int i) {
     put(i);
 }
 
-uint32_t MidiFile::read_long() {
-    uint8_t bytes[4];
+loia::u32 MidiFile::read_long() {
+    loia::u8 bytes[4];
     read(bytes, sizeof(bytes));
-    return (static_cast<uint32_t>(bytes[0]) << 24) | (static_cast<uint32_t>(bytes[1]) << 16) | (static_cast<uint32_t>(bytes[2]) << 8) |
+    return (static_cast<loia::u32>(bytes[0]) << 24) | (static_cast<loia::u32>(bytes[1]) << 16) | (static_cast<loia::u32>(bytes[2]) << 8) |
            bytes[3];
 }
 
@@ -740,7 +741,7 @@ void MidiTrack::merge_note_on_off() {
 //---------------------------------------------------------
 
 void MidiFile::separate_channel() {
-    for (size_t i = 0; i < tracks_value.size(); ++i) {
+    for (loia::usize i = 0; i < tracks_value.size(); ++i) {
         // create a list of channels used in current track
         loia::Vec<int> channel;
         MidiTrack &midi_track = tracks_value[i]; // current track
@@ -751,14 +752,14 @@ void MidiFile::separate_channel() {
             }
         }
         midi_track.set_out_channel(channel.empty() ? 0 : channel[0]);
-        size_t nn = channel.size();
+        loia::usize nn = channel.size();
         if (nn <= 1) {
             continue;
         }
         loia::sort(channel.begin(), channel.end());
         // -- split --
         // insert additional tracks, assign to them found channels
-        for (size_t ii = 1; ii < nn; ++ii) {
+        for (loia::usize ii = 1; ii < nn; ++ii) {
             MidiTrack t;
             t.set_out_channel(channel[ii]);
             tracks_value.insert(tracks_value.begin() + i + ii, loia::move(t));
@@ -773,7 +774,7 @@ void MidiFile::separate_channel() {
             const MidiEvent &e = ie->second;
             if (e.is_channel_event()) {
                 int ch = e.channel();
-                size_t idx = muse::index_of(channel, ch);
+                loia::usize idx = muse::index_of(channel, ch);
                 MidiTrack &t = tracks_value[i + idx];
                 if (&t != &actual_midi_track) {
                     t.insert(ie->first, e);

@@ -23,6 +23,7 @@
 
 #include <loia/algo.h>
 #include <loia/limits.h>
+#include <loia/types.h>
 #include <loia/utf8.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -76,7 +77,7 @@ void TextLayout::layout_base_text_base1(const TextBase *item, TextBase::LayoutDa
 
     double max_block_width = loia::lowest_value<double>();
     // adjust the bounding box for the text item
-    for (size_t i = 0; i < ldata->blocks.size(); ++i) {
+    for (loia::usize i = 0; i < ldata->blocks.size(); ++i) {
         TextBlock &t = ldata->blocks[i];
         layout_text_block(&t, item);
         y += t.line_spacing();
@@ -207,7 +208,7 @@ void layout_value_text_block(TextBlock &block, const ValueTextFontParams &params
         shape.add(RectF(0.0, -fm.ascent(), 1.0, fm.ascent()), ctx_owner, element_type, false, visible);
         line_spacing = loia::max(line_spacing, fm.line_spacing());
     } else {
-        for (size_t idx = 0; idx < fragments.size(); ++idx) {
+        for (loia::usize idx = 0; idx < fragments.size(); ++idx) {
             TextFragment &f = fragments[idx];
             f.pos.set_x(x);
             Font fragment_font = f.font(params);
@@ -267,7 +268,7 @@ void TextLayout::layout_value_text(const EngravingItem *ctx_owner, ValueTextData
     }
 
     Shape shape;
-    for (size_t i = 0; i < text.blocks.size(); ++i) {
+    for (loia::usize i = 0; i < text.blocks.size(); ++i) {
         TextBlock &block = text.blocks[i];
         double x_adj = -block.bounding_rect().left();
         if (text.position == AlignH::HCENTER) {
@@ -353,7 +354,7 @@ void TextLayout::compute_text_high_res_shape(const TextBase *item, TextBase::Lay
         for (const TextFragment &fragment : block.fragments()) {
             FontMetrics font_metrics = FontMetrics(fragment.font(item));
             double x = fragment.pos.x();
-            const size_t text_size = fragment.text.size();
+            const loia::usize text_size = fragment.text.size();
             for (const auto step : loia::utf8::codepoints(fragment.text.view())) {
                 const loia::String text = muse::text_ops::from_ucs4(step.cp);
                 RectF character_bounding_rect = font_metrics.tight_bounding_rect(text);
@@ -382,7 +383,7 @@ Shape TextLayout::compute_value_text_high_res_shape(const EngravingItem *ctx_own
         for (const TextFragment &fragment : block.fragments()) {
             FontMetrics font_metrics = FontMetrics(fragment.font(params));
             double x = fragment.pos.x();
-            const size_t text_size = fragment.text.size();
+            const loia::usize text_size = fragment.text.size();
             for (const auto step : loia::utf8::codepoints(fragment.text.view())) {
                 const loia::String ch = muse::text_ops::from_ucs4(step.cp);
                 RectF character_bounding_rect = font_metrics.tight_bounding_rect(ch);
@@ -433,7 +434,7 @@ void TextLayout::text_horizontal_layout(const TextBase *item, Shape &shape, doub
     }
 
     // Position and alignment
-    for (size_t i = 0; i < ldata->blocks.size(); ++i) {
+    for (loia::usize i = 0; i < ldata->blocks.size(); ++i) {
         TextBlock &text_block = ldata->blocks[i];
         double x_adj = left_margin - text_block.bounding_rect().left();
 
@@ -559,7 +560,7 @@ void TextLayout::layout_text_block(TextBlock *item, const TextBase *t) {
         shape.add(temp, t);
         line_spacing = loia::max(line_spacing, fm.line_spacing());
     } else {
-        for (size_t idx = 0; idx < fragments.size(); ++idx) {
+        for (loia::usize idx = 0; idx < fragments.size(); ++idx) {
             TextFragment &f = fragments[idx];
             f.pos.set_x(x);
             Font fragment_font = f.font(t);
@@ -625,7 +626,7 @@ void TextLayout::substitute_music_font(Font &font, double size) {
     }
 }
 
-double TextLayout::music_symbol_base_line_adjust(const TextBlock *block, const TextBase *t, const TextFragment &f, size_t idx) {
+double TextLayout::music_symbol_base_line_adjust(const TextBlock *block, const TextBase *t, const TextFragment &f, loia::usize idx) {
     Font fragment_font = f.font(t);
     FontMetrics fm(fragment_font);
     const bool adjust_symbol = fragment_font.type() == Font::Type::MUSIC_SYMBOL_TEXT && t->is_marker();

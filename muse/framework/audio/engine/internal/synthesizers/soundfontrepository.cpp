@@ -27,6 +27,7 @@
 #include <loia/path.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "fluidsynth/fluidsoundfontparser.h"
@@ -82,7 +83,7 @@ void SoundFontRepository::add_sound_font_data(const SoundFontUri &uri, loia::Spa
     {
         FILE *file = fopen(file_name.c_str(), "wb");
         IF_ASSERT_FAILED(file) { return; }
-        size_t wsize = fwrite(data.data(), sizeof(loia::u8), data.size(), file);
+        loia::usize wsize = fwrite(data.data(), sizeof(loia::u8), data.size(), file);
         IF_ASSERT_FAILED(wsize == data.size()) {
             fclose(file);
             return;

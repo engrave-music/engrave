@@ -29,6 +29,7 @@
 #include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../engravingerrors.h"
@@ -103,21 +104,21 @@ public:
 
     const EIDRegister *eid_register() const { return &eid_register_; }
 
-    uint64_t document_id() const noexcept { return eid_register_.document_id(); }
+    loia::u64 document_id() const noexcept { return eid_register_.document_id(); }
 
     void set_read_only(bool ro) { read_only_ = ro; }
 
     MutationSession *mutation_session() const { return mutation_session_ ? mutation_session_->get() : nullptr; }
 
-    uint64_t source_revision() const { return source_revision_; }
+    loia::u64 source_revision() const { return source_revision_; }
 
-    uint64_t saved_revision() const { return saved_revision_; }
+    loia::u64 saved_revision() const { return saved_revision_; }
 
     void mark_saved() { saved_revision_ = source_revision_; }
 
     void advance_source_revision() noexcept { ++source_revision_; }
 
-    void restore_source_revisions(uint64_t current, uint64_t saved) noexcept {
+    void restore_source_revisions(loia::u64 current, loia::u64 saved) noexcept {
         source_revision_ = current;
         saved_revision_ = saved;
     }
@@ -196,7 +197,7 @@ public:
     Fraction loop_boundary_tick(LoopBoundaryType type) const;
     void set_loop_boundary_tick(LoopBoundaryType type, Fraction tick);
 
-    void add_excerpt(Excerpt *, size_t index = muse::nidx);
+    void add_excerpt(Excerpt *, loia::usize index = muse::nidx);
     void remove_excerpt(Excerpt *);
     void delete_excerpt(Excerpt *);
 
@@ -250,8 +251,8 @@ private:
 
     EIDRegister eid_register_;
     mutable loia::Optional<loia::Box<MutationSession>> mutation_session_;
-    uint64_t source_revision_ = 0;
-    uint64_t saved_revision_ = 0;
+    loia::u64 source_revision_ = 0;
+    loia::u64 saved_revision_ = 0;
     TimeSigMap *sigmap_ = nullptr;
     RepeatList *expanded_repeat_list_ = nullptr;
     RepeatList *non_expanded_repeat_list_ = nullptr;

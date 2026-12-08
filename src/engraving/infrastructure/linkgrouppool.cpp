@@ -6,6 +6,7 @@
 
 #include <loia/io.h>
 #include <loia/limits.h>
+#include <loia/types.h>
 
 #include "../dom/engravingitem.h"
 #include "../dom/engravingobject.h"
@@ -28,24 +29,24 @@ EngravingObject *LinkGroupPool::resolve(DomId id) const noexcept {
     return dom_pool_ ? dom_pool_->get_object(id) : nullptr;
 }
 
-uint32_t LinkGroupPool::allocate_group() {
-    uint32_t gid = free_head_;
+loia::u32 LinkGroupPool::allocate_group() {
+    loia::u32 gid = free_head_;
     if (gid != 0) {
         free_head_ = groups_[gid].next_free;
         groups_[gid].next_free = 0;
         groups_[gid].members.clear();
     } else {
-        if (groups_.size() >= loia::max_value<uint32_t>()) {
+        if (groups_.size() >= loia::max_value<loia::u32>()) {
             loia::panic("link group pool exhausted");
         }
-        gid = static_cast<uint32_t>(groups_.size());
+        gid = static_cast<loia::u32>(groups_.size());
         groups_.emplace_back();
     }
     ++live_group_count_;
     return gid;
 }
 
-void LinkGroupPool::free_group(uint32_t group_id) noexcept {
+void LinkGroupPool::free_group(loia::u32 group_id) noexcept {
     assert(group_id != 0 && group_id < groups_.size());
     assert(live_group_count_ > 0);
     groups_[group_id].members.clear();
@@ -54,24 +55,24 @@ void LinkGroupPool::free_group(uint32_t group_id) noexcept {
     --live_group_count_;
 }
 
-uint32_t LinkGroupPool::create_group(DomId first, DomId second) {
+loia::u32 LinkGroupPool::create_group(DomId first, DomId second) {
     assert(!first.is_null() && !second.is_null() && first != second);
     assert(!first.is_layout_pool() && !second.is_layout_pool());
-    const uint32_t gid = allocate_group();
+    const loia::u32 gid = allocate_group();
     auto &m = groups_[gid].members;
     m.push_back(first);
     m.push_back(second);
     return gid;
 }
 
-void LinkGroupPool::add_member(uint32_t group_id, DomId member) {
+void LinkGroupPool::add_member(loia::u32 group_id, DomId member) {
     assert(group_id != 0 && group_id < groups_.size());
     assert(!member.is_null() && !member.is_layout_pool());
     assert(!contains(group_id, member));
     groups_[group_id].members.push_back(member);
 }
 
-void LinkGroupPool::remove_member(uint32_t group_id, DomId member) noexcept {
+void LinkGroupPool::remove_member(loia::u32 group_id, DomId member) noexcept {
     if (group_id == 0 || group_id >= groups_.size()) {
         return;
     }
@@ -101,7 +102,7 @@ void LinkGroupPool::remove_member(uint32_t group_id, DomId member) noexcept {
     }
 }
 
-uint32_t LinkGroupPool::merge_groups(uint32_t dst_group_id, uint32_t src_group_id) {
+loia::u32 LinkGroupPool::merge_groups(loia::u32 dst_group_id, loia::u32 src_group_id) {
     if (dst_group_id == 0) return src_group_id;
     if (src_group_id == 0 || dst_group_id == src_group_id) return dst_group_id;
     assert(dst_group_id < groups_.size() && src_group_id < groups_.size());
@@ -119,14 +120,14 @@ uint32_t LinkGroupPool::merge_groups(uint32_t dst_group_id, uint32_t src_group_i
     return dst_group_id;
 }
 
-size_t LinkGroupPool::group_size(uint32_t group_id) const noexcept {
+loia::usize LinkGroupPool::group_size(loia::u32 group_id) const noexcept {
     if (group_id == 0 || group_id >= groups_.size()) {
         return 0;
     }
     return groups_[group_id].members.size();
 }
 
-bool LinkGroupPool::contains(uint32_t group_id, DomId member) const noexcept {
+bool LinkGroupPool::contains(loia::u32 group_id, DomId member) const noexcept {
     if (group_id == 0 || group_id >= groups_.size() || member.is_null()) {
         return false;
     }
@@ -138,7 +139,7 @@ bool LinkGroupPool::contains(uint32_t group_id, DomId member) const noexcept {
     return false;
 }
 
-SmallLinkList LinkGroupPool::members(uint32_t group_id) const {
+SmallLinkList LinkGroupPool::members(loia::u32 group_id) const {
     SmallLinkList result;
     if (group_id == 0 || group_id >= groups_.size()) {
         return result;
@@ -151,7 +152,7 @@ SmallLinkList LinkGroupPool::members(uint32_t group_id) const {
     return result;
 }
 
-EngravingObject *LinkGroupPool::main_element(uint32_t group_id) const {
+EngravingObject *LinkGroupPool::main_element(loia::u32 group_id) const {
     const SmallLinkList list = members(group_id);
     if (list.empty()) {
         return nullptr;
@@ -215,7 +216,7 @@ EngravingObject *LinkGroupPool::main_element(uint32_t group_id) const {
     };
 
     EngravingObject *best = list.front();
-    for (size_t i = 1; i < list.size(); ++i) {
+    for (loia::usize i = 1; i < list.size(); ++i) {
         if (earlier(list[i], best)) {
             best = list[i];
         }

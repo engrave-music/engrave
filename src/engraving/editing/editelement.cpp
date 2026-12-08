@@ -22,6 +22,7 @@
 
 #include <loia/algo.h>
 #include <loia/flat_set.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -449,7 +450,7 @@ void Score::delete_item(EngravingItem *el) {
                 ke.set_key(t_key);
                 EditKeySig::change_key_sig(this, k->staff(), k->tick(), ke);
             }
-            for (size_t i = 0; i < k->part()->nstaves(); i++) {
+            for (loia::usize i = 0; i < k->part()->nstaves(); i++) {
                 for (Staff *staff : k->part()->staff(i)->staff_list()) {
                     KeySigEvent e = staff->key_sig_event(k->tick());
                     staff->score()->update_instrument_change_transpositions(e, staff, k->tick());
@@ -521,7 +522,7 @@ void Score::delete_item(EngravingItem *el) {
                 change_measure_repeat_count(m, 0, mr->staff_idx());
                 // don't remove grouping if within measure repeat group on another staff
                 bool other_staves_still_need_group = false;
-                for (size_t staff_idx = 0; staff_idx < nstaves(); ++staff_idx) {
+                for (loia::usize staff_idx = 0; staff_idx < nstaves(); ++staff_idx) {
                     if (m->is_measure_repeat_group_with_next_m(staff_idx) && staff_idx != mr->staff_idx()) {
                         other_staves_still_need_group = true;
                         break;

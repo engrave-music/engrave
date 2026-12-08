@@ -22,6 +22,7 @@
 #pragma once
 
 #include <loia/btree.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -180,8 +181,8 @@ private:
         Shape shape; // x relative to the system, y relative to the upper staff of the item's gap
         bool is_lyrics = false;
         bool on_upper_gap_staff = false; // whether the item hangs below the upper staff of its gap or sits above the lower one
-        static constexpr uint32_t no_segment = ~uint32_t{0};
-        uint32_t seg_idx = no_segment;
+        static constexpr loia::u32 no_segment = ~loia::u32{0};
+        loia::u32 seg_idx = no_segment;
     };
 
     // The space between two vertically adjacent visible staves
@@ -199,7 +200,7 @@ private:
     static bool whammy_bar_should_be_centered_between_staves(const WhammyBar *wbar, const TextLineBaseSegmentData &seg,
                                                              const System *system);
     static bool element_has_another_stacked_outside(const EngravingItem *element, ElementType element_type, const Shape &element_shape,
-                                                    const SkylineLine &skyline_line, uint32_t seg_idx = CenterableItem::no_segment);
+                                                    const SkylineLine &skyline_line, loia::u32 seg_idx = CenterableItem::no_segment);
     static bool shapes_stack_vertically(const Shape &shape1, const Shape &shape2, double min_horizontal_clearance);
     static void collect_centerable_items(const System *system, loia::Vec<Gap> &gaps, loia::Vec<MMRest *> &mm_rests_to_center);
     static loia::Vec<loia::Vec<const CenterableItem *>> group_items_to_center_together(const loia::Vec<const CenterableItem *> &items,

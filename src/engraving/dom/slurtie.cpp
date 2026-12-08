@@ -22,6 +22,9 @@
 
 #include "slurtie.h"
 
+#include <loia/limits.h>
+#include <loia/types.h>
+
 #include "authoredoverride.h"
 #include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
 #include "engraving/rendering/score/scorerenderer.h"
@@ -113,18 +116,18 @@ const SlurTieSegmentData *SlurTie::back_slur_segment() const {
     return segs.empty() ? nullptr : &segs.back();
 }
 
-SlurTieSegmentData *SlurTie::slur_segment_at(size_t n) {
+SlurTieSegmentData *SlurTie::slur_segment_at(loia::usize n) {
     if (!is_layout_data_current()) return nullptr;
     auto &segs = mutldata()->slur_segments;
     return n < segs.size() ? &segs[n] : nullptr;
 }
 
-const SlurTieSegmentData *SlurTie::slur_segment_at(size_t n) const {
+const SlurTieSegmentData *SlurTie::slur_segment_at(loia::usize n) const {
     const auto &segs = slur_segments();
     return n < segs.size() ? &segs[n] : nullptr;
 }
 
-void SlurTie::move_segment_to_system(uint32_t seg_idx, System *s) {
+void SlurTie::move_segment_to_system(loia::u32 seg_idx, System *s) {
     auto &segs = mutldata()->slur_segments;
     IF_ASSERT_FAILED(seg_idx < segs.size()) { return; }
     SlurTieSegmentData &seg = segs[seg_idx];
@@ -145,24 +148,24 @@ void SlurTie::move_segment_to_system(uint32_t seg_idx, System *s) {
     }
 }
 
-uint32_t SlurTie::get_next_layout_system_segment(System *system) {
+loia::u32 SlurTie::get_next_layout_system_segment(System *system) {
     auto &segs = mutldata()->slur_segments;
-    uint32_t found = UINT32_MAX;
-    uint32_t detached = UINT32_MAX;
-    for (uint32_t i = 0; i < static_cast<uint32_t>(segs.size()); ++i) {
+    loia::u32 found = loia::max_value<loia::u32>();
+    loia::u32 detached = loia::max_value<loia::u32>();
+    for (loia::u32 i = 0; i < static_cast<loia::u32>(segs.size()); ++i) {
         if (segs[i].system == system) {
             found = i;
             break;
         }
-        if (detached == UINT32_MAX && !segs[i].system) {
+        if (detached == loia::max_value<loia::u32>() && !segs[i].system) {
             detached = i;
         }
     }
-    if (found == UINT32_MAX) {
+    if (found == loia::max_value<loia::u32>()) {
         found = detached;
     }
-    if (found == UINT32_MAX) {
-        found = static_cast<uint32_t>(segs.size());
+    if (found == loia::max_value<loia::u32>()) {
+        found = static_cast<loia::u32>(segs.size());
         segs.emplace_back();
     }
     move_segment_to_system(found, system);
@@ -172,7 +175,7 @@ uint32_t SlurTie::get_next_layout_system_segment(System *system) {
 void SlurTie::erase_slur_segments() {
     if (!has_layout_data()) return;
     auto &segs = mutldata()->slur_segments;
-    for (uint32_t i = 0; i < static_cast<uint32_t>(segs.size()); ++i) {
+    for (loia::u32 i = 0; i < static_cast<loia::u32>(segs.size()); ++i) {
         if (segs[i].system) {
             segs[i].system->remove_segment_ref(this, i);
             segs[i].system = nullptr;
@@ -184,8 +187,8 @@ void SlurTie::erase_slur_segments() {
 void SlurTie::erase_detached_slur_segments() {
     if (!has_layout_data()) return;
     auto &segs = mutldata()->slur_segments;
-    uint32_t write = 0;
-    for (uint32_t read = 0; read < static_cast<uint32_t>(segs.size()); ++read) {
+    loia::u32 write = 0;
+    for (loia::u32 read = 0; read < static_cast<loia::u32>(segs.size()); ++read) {
         if (!segs[read].system) {
             continue;
         }
@@ -231,7 +234,7 @@ PropertyValue SlurTie::property_default_impl(Pid id) const {
 void SlurTie::fixup_segments(unsigned nsegs) {
     auto &segs = mutldata()->slur_segments;
     while (segs.size() > nsegs) {
-        const uint32_t idx = static_cast<uint32_t>(segs.size() - 1);
+        const loia::u32 idx = static_cast<loia::u32>(segs.size() - 1);
         if (segs.back().system) {
             segs.back().system->remove_segment_ref(this, idx);
             segs.back().system = nullptr;
@@ -241,7 +244,7 @@ void SlurTie::fixup_segments(unsigned nsegs) {
     while (segs.size() < nsegs) {
         segs.emplace_back();
     }
-    for (uint32_t i = 0; i < static_cast<uint32_t>(segs.size()); ++i) {
+    for (loia::u32 i = 0; i < static_cast<loia::u32>(segs.size()); ++i) {
         segs[i].authored_ordinal = i;
         segs[i].track = track();
         apply_slur_tie_segment_overrides(*this, {AuthoredChildRole::SPANNER_SEGMENT, i}, segs[i]);

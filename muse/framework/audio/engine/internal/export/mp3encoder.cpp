@@ -30,6 +30,7 @@
 
 #include <loia/fmt.h>
 #include <loia/math.h>
+#include <loia/types.h>
 
 #include "global/io/iodevice.h"
 #include "log.h"
@@ -69,7 +70,7 @@ bool Mp3Encoder::begin(const samples_t /*totalSamplesNumber*/) {
     // flush needs at least 7200. Same buffer is used for encode + lame_encode_flush, hence margin + ceil.
     const samples_t n = format_.output_spec.samples_per_channel > 0 ? format_.output_spec.samples_per_channel : 4096;
     const double sz = 7200.0 + 1.25 * static_cast<double>(n) + 7200.0;
-    output_buffer_.resize(static_cast<size_t>(loia::ceil(sz)) + 512);
+    output_buffer_.resize(static_cast<loia::usize>(loia::ceil(sz)) + 512);
 
     if (!handler_->init()) {
         return false;
@@ -78,7 +79,7 @@ bool Mp3Encoder::begin(const samples_t /*totalSamplesNumber*/) {
     return true;
 }
 
-size_t Mp3Encoder::encode(const samples_t samples_per_channel, const float *input) {
+loia::usize Mp3Encoder::encode(const samples_t samples_per_channel, const float *input) {
     if (samples_per_channel > format_.output_spec.samples_per_channel) {
         LOGE() << "Chunk size exceeds buffer capacity";
         return 0;
@@ -93,8 +94,8 @@ size_t Mp3Encoder::encode(const samples_t samples_per_channel, const float *inpu
     }
 
     if (encoded_bytes > 0) {
-        const size_t written = dst_device_->write(output_buffer_.data(), static_cast<size_t>(encoded_bytes));
-        if (written != static_cast<size_t>(encoded_bytes)) {
+        const loia::usize written = dst_device_->write(output_buffer_.data(), static_cast<loia::usize>(encoded_bytes));
+        if (written != static_cast<loia::usize>(encoded_bytes)) {
             return 0;
         }
     }
@@ -106,7 +107,7 @@ loia::Expected<void, loia::String> Mp3Encoder::end() {
     const int encoded_bytes = lame_encode_flush(handler_->flags, output_buffer_.data(), static_cast<int>(output_buffer_.size()));
     if (encoded_bytes < 0) return loia::Unexpected(loia::format("MP3 finalization failed: {}", encoded_bytes));
     if (encoded_bytes > 0 &&
-        dst_device_->write(output_buffer_.data(), static_cast<size_t>(encoded_bytes)) != static_cast<size_t>(encoded_bytes))
+        dst_device_->write(output_buffer_.data(), static_cast<loia::usize>(encoded_bytes)) != static_cast<loia::usize>(encoded_bytes))
         return loia::Unexpected(loia::String("MP3 finalization write failed"));
     return {};
 }

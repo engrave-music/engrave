@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include <stdint.h>
+#include <loia/types.h>
 
 #include "../infrastructure/shape.h"
 #include "draw/types/color.h"
@@ -36,7 +36,7 @@ struct System;
 struct LineSegmentDataBase {
     System *system = nullptr;
     SpannerSegmentType segment_type = SpannerSegmentType::SINGLE;
-    uint32_t authored_ordinal = 0;
+    loia::u32 authored_ordinal = 0;
     PointF pos;
     PointF offset;
     PointF p2;
@@ -127,19 +127,19 @@ public:
 
     void set_dash_gap_len(double val) { dash_gap_len_ = val; }
 
-    size_t value_line_segment_count() const;
-    LineSegmentDataBase *value_line_segment_at(size_t idx);
-    const LineSegmentDataBase *value_line_segment_at(size_t idx) const;
-    size_t raw_value_line_segment_count() const;
-    LineSegmentDataBase *raw_value_line_segment_at(size_t idx);
-    const LineSegmentDataBase *raw_value_line_segment_at(size_t idx) const;
+    loia::usize value_line_segment_count() const;
+    LineSegmentDataBase *value_line_segment_at(loia::usize idx);
+    const LineSegmentDataBase *value_line_segment_at(loia::usize idx) const;
+    loia::usize raw_value_line_segment_count() const;
+    LineSegmentDataBase *raw_value_line_segment_at(loia::usize idx);
+    const LineSegmentDataBase *raw_value_line_segment_at(loia::usize idx) const;
     LineSegmentDataBase *front_value_line_segment();
     const LineSegmentDataBase *front_value_line_segment() const;
     LineSegmentDataBase *back_value_line_segment();
     const LineSegmentDataBase *back_value_line_segment() const;
-    void move_value_line_segment_to_system(uint32_t seg_idx, System *s);
-    uint32_t get_next_value_line_segment(System *system);
-    void fixup_value_line_segments(uint32_t target_number);
+    void move_value_line_segment_to_system(loia::u32 seg_idx, System *s);
+    loia::u32 get_next_value_line_segment(System *system);
+    void fixup_value_line_segments(loia::u32 target_number);
     void erase_value_line_segments();
     void erase_detached_value_line_segments();
     void sort_value_line_segments_by_system();

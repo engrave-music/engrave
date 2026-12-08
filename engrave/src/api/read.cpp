@@ -15,6 +15,7 @@
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/traits.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/variant.h>
 #include <loia/vec.h>
@@ -250,7 +251,7 @@ loia::Vec<Pid> spanner_segment_pids(mu::engraving::ElementType segment_type) {
     }
 }
 
-PropertyRead read_spanner_segment_property(const Spanner &spanner, uint32_t index, mu::engraving::ElementType segment_type, Pid pid) {
+PropertyRead read_spanner_segment_property(const Spanner &spanner, loia::u32 index, mu::engraving::ElementType segment_type, Pid pid) {
     using mu::engraving::AuthoredChildKey;
     using mu::engraving::AuthoredChildRole;
     using mu::engraving::ElementType;

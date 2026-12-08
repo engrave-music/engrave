@@ -22,6 +22,8 @@
 
 #pragma once
 
+#include <loia/types.h>
+
 #include "dom/textbase.h"
 #include "dom/valuetext.h"
 #include "draw/types/font.h"
@@ -44,6 +46,6 @@ struct TextLayout {
 private:
     static void text_horizontal_layout(const TextBase *item, Shape &shape, double max_block_width, TextBase::LayoutData *ldata);
     static void justify_line(const ValueTextFontParams &params, TextBlock *text_block, double max_block_width);
-    static double music_symbol_base_line_adjust(const TextBlock *block, const TextBase *t, const TextFragment &f, size_t idx);
+    static double music_symbol_base_line_adjust(const TextBlock *block, const TextBase *t, const TextFragment &f, loia::usize idx);
 };
 } // namespace mu::engraving::rendering::score

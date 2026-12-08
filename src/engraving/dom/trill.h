@@ -24,6 +24,7 @@
 #define MU_ENGRAVING_TRILL_H
 
 #include <loia/fn.h>
+#include <loia/types.h>
 
 #include "line.h"
 
@@ -63,8 +64,8 @@ public:
     PointF line_pos_impl(Grip grip, System **system) const;
 
     const loia::Vec<SymbolLineSegmentData> &trill_segments() const;
-    SymbolLineSegmentData *trill_segment_at(size_t idx);
-    const SymbolLineSegmentData *trill_segment_at(size_t idx) const;
+    SymbolLineSegmentData *trill_segment_at(loia::usize idx);
+    const SymbolLineSegmentData *trill_segment_at(loia::usize idx) const;
 
     void set_trill_type(TrillType tt);
 

@@ -22,8 +22,6 @@
 
 #include "soundtrackwriter.h"
 
-#include <stdint.h>
-
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/math.h>
@@ -32,6 +30,7 @@
 #include <loia/thread.h>
 #include <loia/time.h>
 #include <loia/traits.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "../denormalguard.h"
@@ -68,7 +67,7 @@ struct SoundTrackWriter::SerialSink {
     float *acquire(bool) { return writer.interm_buffer_.data(); }
 
     bool commit(samples_t chunk, bool, samples_t frames_written) {
-        const size_t encoded = [&] {
+        const loia::usize encoded = [&] {
             OfflineTimer timer(OfflineTiming::current().encode);
             OfflineCancellation::EncodingScope phase;
             return (*writer.encoder_ptr_)->encode(chunk, writer.interm_buffer_.data());
@@ -83,14 +82,14 @@ struct SoundTrackWriter::SerialSink {
 // slots, and an encoder thread that owns the encoder for its whole life. Silent blocks carry only a
 // flag; the encoder reads them from the writer's zeroed buffer.
 struct AsyncEncoderState {
-    uint64_t produced = 0;
-    uint64_t consumed = 0;
+    loia::u64 produced = 0;
+    loia::u64 consumed = 0;
     bool closed = false;
     bool done = false;
 };
 
 struct SoundTrackWriter::AsyncEncoder {
-    static constexpr size_t k_slots = 4;
+    static constexpr loia::usize k_slots = 4;
     enum class Outcome { ABORTED, NO_ENCODER, ENCODE_FAILED, END_FAILED, OK };
 
     struct Slot {
@@ -264,7 +263,7 @@ private:
             }
             const float *input = slot->silent ? writer_.interm_buffer_.data() : slot->samples.data();
 
-            size_t encoded = 0;
+            loia::usize encoded = 0;
             {
                 OfflineTimer timer(timing.encode);
                 encoded = (*encoder)->encode(slot->frames, input);
@@ -301,13 +300,13 @@ private:
     loia::Expected<void, loia::String> end_ret_;
     double encode_seconds_ = 0, flush_seconds_ = 0;
     // Calling thread only.
-    uint64_t next_produce_ = 0;
-    uint64_t reported_ = 0;
+    loia::u64 next_produce_ = 0;
+    loia::u64 reported_ = 0;
 };
 
 SoundTrackWriter::SoundTrackWriter(
     io::IODevice &dst_device, const SoundTrackFormat &format, const secs_t total_duration, engine::OfflineRenderSession *source,
-    loia::UniqueFn<void(uint64_t) const> block_completed,
+    loia::UniqueFn<void(loia::u64) const> block_completed,
     loia::Optional<loia::FnRef<encode::AudioEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory,
     loia::UniqueFn<bool() const> cancelled, loia::Atomic<bool> *encoder_stop)
     : cancelled_(loia::move(cancelled)), source_(source), block_completed_(loia::move(block_completed)), dst_device_(&dst_device),
@@ -441,7 +440,7 @@ loia::Expected<void, loia::String> SoundTrackWriter::write_streaming(Sink &sink)
 
     samples_t frames_written = 0;
     const samples_t audio_end = leading_silence_samples_ + data_samples_;
-    const size_t block_size = interm_buffer_.size();
+    const loia::usize block_size = interm_buffer_.size();
 
     // Leading silence, the actual audio data, then trailing silence.
     const struct {
@@ -451,7 +450,7 @@ loia::Expected<void, loia::String> SoundTrackWriter::write_streaming(Sink &sink)
 
     for (const auto &phase : phases) {
         while (frames_written < phase.end && !poll_cancellation()) {
-            const samples_t chunk = static_cast<samples_t>(loia::min<uint64_t>(render_step_, phase.end - frames_written));
+            const samples_t chunk = static_cast<samples_t>(loia::min<loia::u64>(render_step_, phase.end - frames_written));
 
             float *buffer = sink.acquire(phase.silent);
             // The encoder ended early; the caller reports its outcome.

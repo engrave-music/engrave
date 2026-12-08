@@ -26,6 +26,7 @@
 #include <loia/hash_map.h>
 #include <loia/math.h>
 #include <loia/span.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include FT_FREETYPE_H
@@ -94,7 +95,7 @@ struct HeightMetrics {
 };
 
 struct muse::draw::FData {
-    loia::Span<const uint8_t> font_data;
+    loia::Span<const loia::u8> font_data;
     FT_Face face = nullptr;
     hb_font_t *hb_font = nullptr;
     mutable loia::SegmentedHashMap<glyph_idx_t, GlyphMetrics> glyphs_metrics;
@@ -243,7 +244,7 @@ loia::Vec<ShapedGlyph> FontFaceFT::glyphs(const char32_t *text, int text_length)
             ShapedGlyph p;
             p.idx = sm->idx;
             p.x_advance = sm->linear_advance;
-            p.cluster = static_cast<uint32_t>(i);
+            p.cluster = static_cast<loia::u32>(i);
 
             result.push_back(loia::move(p));
         }
@@ -251,7 +252,7 @@ loia::Vec<ShapedGlyph> FontFaceFT::glyphs(const char32_t *text, int text_length)
         hb_buffer_t *hb_buffer = hb_buffer_create();
         hb_segment_properties_t props = HB_SEGMENT_PROPERTIES_DEFAULT;
 
-        hb_buffer_add_utf32(hb_buffer, (uint32_t *) text, text_length, 0, -1);
+        hb_buffer_add_utf32(hb_buffer, (loia::u32 *) text, text_length, 0, -1);
         hb_buffer_set_direction(hb_buffer, props.direction);
         hb_buffer_set_script(hb_buffer, props.script);
 

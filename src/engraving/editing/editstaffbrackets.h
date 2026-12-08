@@ -22,23 +22,25 @@
 
 #pragma once
 
+#include <loia/types.h>
+
 #include "../dom/staff.h"
 
 namespace mu::engraving {
 struct Score;
 
 struct EditStaffBrackets {
-    static void add_bracket_tracked(Score *score, Staff *staff, size_t level, BracketType type, size_t span);
+    static void add_bracket_tracked(Score *score, Staff *staff, loia::usize level, BracketType type, loia::usize span);
 
-    static void fill_brackets(Score *score, staff_idx_t staff_idx, size_t idx);
+    static void fill_brackets(Score *score, staff_idx_t staff_idx, loia::usize idx);
     static void clean_brackets(Score *score, staff_idx_t staff_idx);
 
-    static void adjust_brackets_del(Score *score, size_t sidx, size_t eidx);
+    static void adjust_brackets_del(Score *score, loia::usize sidx, loia::usize eidx);
 
-    static void set_bracket_type(Score *score, staff_idx_t staff_idx, size_t idx, BracketType val);
-    static void set_bracket_span(Score *score, staff_idx_t staff_idx, size_t idx, size_t val);
-    static void set_bracket_visible(Score *score, staff_idx_t staff_idx, size_t idx, bool v);
-    static void change_bracket_column(Score *score, staff_idx_t staff_idx, size_t old_column, size_t new_column);
+    static void set_bracket_type(Score *score, staff_idx_t staff_idx, loia::usize idx, BracketType val);
+    static void set_bracket_span(Score *score, staff_idx_t staff_idx, loia::usize idx, loia::usize val);
+    static void set_bracket_visible(Score *score, staff_idx_t staff_idx, loia::usize idx, bool v);
+    static void change_bracket_column(Score *score, staff_idx_t staff_idx, loia::usize old_column, loia::usize new_column);
     static void add_bracket(Score *score, staff_idx_t staff_idx, BracketItem *);
     static void insert_bracket(Score *score, staff_idx_t staff_idx, BracketItem *b);
 };

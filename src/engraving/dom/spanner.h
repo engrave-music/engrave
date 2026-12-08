@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/fn.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../types/types.h"
@@ -112,7 +113,7 @@ public:
 
     Anchor anchor() const { return static_cast<Anchor>(element_type_traits(type()).spanner_anchor); }
 
-    size_t nsegments() const;
+    loia::usize nsegments() const;
 
     bool segments_empty() const { return nsegments() == 0; }
 

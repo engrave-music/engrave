@@ -25,6 +25,7 @@
 #include <loia/algo.h>
 #include <loia/fs.h>
 #include <loia/path.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -160,7 +161,7 @@ bool HeaderFooterLayout::update_header_footer_text(LayoutContext &ctx, Page *pag
     // ... also, opening less-than characters are escaped if they are followed by a space or a digit,
     // to avoid confusion with XML tags, but not if they are followed by a letter
     loia::String escaped;
-    for (size_t pos = 0, n = s.size(); pos < n;) {
+    for (loia::usize pos = 0, n = s.size(); pos < n;) {
         const auto step = muse::text_ops::decode_at(s, pos);
         const char32_t c = step.cp;
         pos += step.len;
@@ -271,7 +272,7 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
             new_fragments.back().format = default_format;
         }
 
-        for (size_t pos = 0, n = s.size(); pos < n;) {
+        for (loia::usize pos = 0, n = s.size(); pos < n;) {
             const auto step = muse::text_ops::decode_at(s, pos);
             const char32_t c = step.cp;
             pos += step.len;

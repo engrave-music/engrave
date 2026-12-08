@@ -22,6 +22,7 @@
 #include "spanner.h"
 
 #include <loia/hash_map.h>
+#include <loia/types.h>
 
 #include "anchors.h"
 #include "chord.h"
@@ -108,8 +109,8 @@ void Spanner::detach_all_segments() {
     if (is_slur_tie()) {
         if (has_layout_data()) {
             auto *st = static_cast<SlurTie *>(this);
-            const size_t n = st->mutldata()->slur_segments.size();
-            for (uint32_t i = 0; i < static_cast<uint32_t>(n); ++i) {
+            const loia::usize n = st->mutldata()->slur_segments.size();
+            for (loia::u32 i = 0; i < static_cast<loia::u32>(n); ++i) {
                 st->move_segment_to_system(i, nullptr);
             }
         }
@@ -118,8 +119,8 @@ void Spanner::detach_all_segments() {
     if (is_s_line() || is_lyrics_line()) {
         if (has_layout_data()) {
             auto *line = static_cast<SLine *>(this);
-            const size_t n = line->raw_value_line_segment_count();
-            for (uint32_t i = 0; i < static_cast<uint32_t>(n); ++i) {
+            const loia::usize n = line->raw_value_line_segment_count();
+            for (loia::u32 i = 0; i < static_cast<loia::u32>(n); ++i) {
                 line->move_value_line_segment_to_system(i, nullptr);
             }
             if (is_guitar_bend()) {
@@ -740,8 +741,8 @@ void Spanner::set_visible_impl(bool f) {
         }
     } else if (is_s_line() || is_lyrics_line()) {
         auto *line = static_cast<SLine *>(this);
-        const size_t n = line->value_line_segment_count();
-        for (size_t i = 0; i < n; ++i) {
+        const loia::usize n = line->value_line_segment_count();
+        for (loia::usize i = 0; i < n; ++i) {
             line->value_line_segment_at(i)->visible = f;
         }
     }
@@ -757,8 +758,8 @@ void Spanner::set_autoplace_impl(bool f) {
         }
     } else if (is_s_line() || is_lyrics_line()) {
         auto *line = static_cast<SLine *>(this);
-        const size_t n = line->value_line_segment_count();
-        for (size_t i = 0; i < n; ++i) {
+        const loia::usize n = line->value_line_segment_count();
+        for (loia::usize i = 0; i < n; ++i) {
             line->value_line_segment_at(i)->autoplace = f;
         }
     }
@@ -774,8 +775,8 @@ void Spanner::set_color_impl(const Color &col) {
         }
     } else if (is_s_line() || is_lyrics_line()) {
         auto *line = static_cast<SLine *>(this);
-        const size_t n = line->value_line_segment_count();
-        for (size_t i = 0; i < n; ++i) {
+        const loia::usize n = line->value_line_segment_count();
+        for (loia::usize i = 0; i < n; ++i) {
             line->value_line_segment_at(i)->color = col;
         }
     }
@@ -791,8 +792,8 @@ void Spanner::set_z_impl(int val) {
         }
     } else if (is_s_line() || is_lyrics_line()) {
         auto *line = static_cast<SLine *>(this);
-        const size_t n = line->value_line_segment_count();
-        for (size_t i = 0; i < n; ++i) {
+        const loia::usize n = line->value_line_segment_count();
+        for (loia::usize i = 0; i < n; ++i) {
             line->value_line_segment_at(i)->z = val;
         }
     }
@@ -902,7 +903,7 @@ void Spanner::trigger_layout_impl() const {
     score()->set_layout(tick_, tick_ + ticks_, staff_idx(), track2staff(tr2), this);
 }
 
-size_t Spanner::nsegments() const {
+loia::usize Spanner::nsegments() const {
     if (is_slur_tie()) {
         return static_cast<const SlurTie *>(this)->slur_segments().size();
     }

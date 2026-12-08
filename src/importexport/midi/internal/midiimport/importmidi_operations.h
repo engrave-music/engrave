@@ -22,8 +22,6 @@
 #ifndef IMPORTMIDI_OPERATIONS_H
 #define IMPORTMIDI_OPERATIONS_H
 
-#include <stdint.h>
-
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/string.h>
@@ -205,7 +203,7 @@ struct FileData {
     MidiFile midi_file;
     loia::Vec<MTrack> tracks;
     int processings_of_opened_file = 0;
-    int64_t file_modification_time = 0;
+    loia::i64 file_modification_time = 0;
     bool has_tempo_text = false;
     loia::Vec<loia::u8> h_header_data;
     loia::Vec<loia::u8> v_header_data;
@@ -235,7 +233,6 @@ struct Data {
     loia::Vec<loia::String> all_midi_files() const;
     void set_operations_file(const loia::String &file_name);
 
-
 private:
     friend struct CurrentTrackSetter;
     friend struct CurrentMidiFileSetter;
@@ -260,10 +257,10 @@ private:
     Data &opers_value;
     int old_value;
     // disallow heap allocation - for stack-only usage
-    void *operator new(size_t);           // standard new
-    void *operator new(size_t, void *);   // placement new
-    void *operator new[](size_t);         // array new
-    void *operator new[](size_t, void *); // placement array new
+    void *operator new(loia::usize);           // standard new
+    void *operator new(loia::usize, void *);   // placement new
+    void *operator new[](loia::usize);         // array new
+    void *operator new[](loia::usize, void *); // placement array new
 };
 
 // scoped setter of current MIDI file
@@ -279,10 +276,10 @@ private:
     Data &opers_value;
     loia::String old_value;
     // disallow heap allocation - for stack-only usage
-    void *operator new(size_t);           // standard new
-    void *operator new(size_t, void *);   // placement new
-    void *operator new[](size_t);         // array new
-    void *operator new[](size_t, void *); // placement array new
+    void *operator new(loia::usize);           // standard new
+    void *operator new(loia::usize, void *);   // placement new
+    void *operator new[](loia::usize);         // array new
+    void *operator new[](loia::usize, void *); // placement array new
 };
 } // namespace MidiOperations
 

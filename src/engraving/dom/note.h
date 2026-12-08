@@ -27,6 +27,7 @@
 #include <loia/optional.h>
 #include <loia/small_vec.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "containers.h"
@@ -391,7 +392,7 @@ public:
 
     int customize_velocity(int velo) const;
 
-    const NoteDotData *dot(int n) const { return n >= 0 && size_t(n) < dots().size() ? &dots()[n] : nullptr; }
+    const NoteDotData *dot(int n) const { return n >= 0 && loia::usize(n) < dots().size() ? &dots()[n] : nullptr; }
 
     const loia::Vec<NoteDotData> &dots() const;
 

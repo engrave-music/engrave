@@ -52,7 +52,7 @@ struct CaptureOutputBuffer final : io::Buffer {
     explicit CaptureOutputBuffer(loia::Vec<loia::u8> *data, bool limit_output = true) : Buffer(data), limit_output_(limit_output) {}
 
 protected:
-    bool resize_data(size_t size) override {
+    bool resize_data(loia::usize size) override {
         if (limit_output_ && io::active_write_budget && !io::active_write_budget->output_size(size)) return false;
         return Buffer::resize_data(size);
     }
@@ -67,20 +67,20 @@ struct ChunkedWrite470Device final : io::IODevice {
 protected:
     bool do_open(OpenMode) override { return true; }
 
-    size_t data_size() const override { return inner_.size(); }
+    loia::usize data_size() const override { return inner_.size(); }
 
-    const uint8_t *raw_data() const override { return nullptr; }
+    const loia::u8 *raw_data() const override { return nullptr; }
 
-    bool resize_data(size_t) override { return true; }
+    bool resize_data(loia::usize) override { return true; }
 
-    size_t write_data(const uint8_t *data, size_t len) override {
-        size_t written = 0;
+    loia::usize write_data(const loia::u8 *data, loia::usize len) override {
+        loia::usize written = 0;
         while (written < len) {
             if (engrave::testing::progress.stage != engrave::testing::Write470Progress::Stage::NONE) {
                 ++engrave::testing::progress.units;
             }
             if (auto *budget = io::active_write_budget; budget && !budget->poll()) return written;
-            const size_t chunk = loia::min<size_t>(4096, len - written);
+            const loia::usize chunk = loia::min<loia::usize>(4096, len - written);
             if (inner_.write(data + written, chunk) != chunk) return written;
             written += chunk;
         }

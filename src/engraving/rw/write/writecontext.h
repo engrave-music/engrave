@@ -25,6 +25,7 @@
 #include <loia/hash_map.h>
 #include <loia/optional.h>
 #include <loia/string.h>
+#include <loia/types.h>
 
 #include "containers.h"
 #include "engraving/dom/score.h"
@@ -54,7 +55,7 @@ struct WriteContext {
 
     bool is_470() const noexcept { return msc_version == 470; }
 
-    EID first_emitted_spanner_link(uint32_t link_group_id, ElementType type, EID eid);
+    EID first_emitted_spanner_link(loia::u32 link_group_id, ElementType type, EID eid);
 
     loia::HashSet<const Segment *> written_segments;
     const loia::BTreeMap<loia::String, loia::String> *metadata_override = nullptr;
@@ -87,7 +88,7 @@ struct WriteContext {
 
     bool standalone() const { return standalone_value; }
 
-    EID standalone_link(uint32_t group_id, EID current) { return standalone_links.try_emplace(group_id, current).first->second; }
+    EID standalone_link(loia::u32 group_id, EID current) { return standalone_links.try_emplace(group_id, current).first->second; }
 
     void set_inline_style(bool value) { inline_style_value = value; }
 
@@ -133,8 +134,8 @@ private:
     bool inline_style_value{false};
     bool inline_excerpts_value{false};
     bool transaction_snapshot_value{false};
-    loia::HashMap<loia::Pair<uint32_t, ElementType>, EID> spanner_links;
-    loia::HashMap<uint32_t, EID> standalone_links;
+    loia::HashMap<loia::Pair<loia::u32, ElementType>, EID> spanner_links;
+    loia::HashMap<loia::u32, EID> standalone_links;
 
     loia::Optional<WriteRange> range_value;
 };

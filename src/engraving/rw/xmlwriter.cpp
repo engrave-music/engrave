@@ -342,12 +342,12 @@ loia::String format_element_with_attrs(const loia::String &name, const XmlWriter
         stream << ' ' << a.first << "=\"";
         switch (a.second.index()) {
             case 0: break;
-            case 1: stream << int32_t{loia::get<int>(a.second)}; break;
-            case 2: stream << uint32_t{loia::get<unsigned int>(a.second)}; break;
-            case 3: stream << int64_t{loia::get<signed long int>(a.second)}; break;
-            case 4: stream << uint64_t{loia::get<unsigned long int>(a.second)}; break;
-            case 5: stream << int64_t{loia::get<signed long long>(a.second)}; break;
-            case 6: stream << uint64_t{loia::get<unsigned long long>(a.second)}; break;
+            case 1: stream << loia::i32{loia::get<int>(a.second)}; break;
+            case 2: stream << loia::u32{loia::get<unsigned int>(a.second)}; break;
+            case 3: stream << loia::i64{loia::get<signed long int>(a.second)}; break;
+            case 4: stream << loia::u64{loia::get<unsigned long int>(a.second)}; break;
+            case 5: stream << loia::i64{loia::get<signed long long>(a.second)}; break;
+            case 6: stream << loia::u64{loia::get<unsigned long long>(a.second)}; break;
             case 7: stream << loia::get<double>(a.second); break;
             case 8: {
                 const auto escaped = muse::XmlStreamWriter::escape_string(loia::get<const char *>(a.second), compact);

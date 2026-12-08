@@ -21,14 +21,13 @@
  */
 #include "importmidi_instrument.h"
 
-#include <stdint.h>
-
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/limits.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -190,7 +189,7 @@ constexpr loia::Array g_m1_sound_data{
 static_assert(::mu::iex::midi::MidiInstr::g_m1_sound_data.size() == 128);
 
 const InstrumentTemplate *get_preferred_instrument(const GM1Program sound) {
-    const loia::StrView id = ::mu::iex::midi::MidiInstr::g_m1_sound_data[static_cast<uint8_t>(sound)].preferred_instrument_id;
+    const loia::StrView id = ::mu::iex::midi::MidiInstr::g_m1_sound_data[static_cast<loia::u8>(sound)].preferred_instrument_id;
     InstrumentIndex idx = search_template_index_for_id(loia::String(id));
     if (idx.group_index == -1) {
         return nullptr;
@@ -637,7 +636,7 @@ void create_instruments(Score *score, loia::Vec<MTrack> &tracks) {
         }
 
         if (instr) {
-            for (size_t i = 0; i != part->nstaves(); ++i) {
+            for (loia::usize i = 0; i != part->nstaves(); ++i) {
                 if (instr->staff_type_preset) {
                     part->staff(i)->init(instr, nullptr, static_cast<int>(i));
                     part->staff(i)->set_staff_type(Fraction(0, 1), *(instr->staff_type_preset));
@@ -648,7 +647,7 @@ void create_instruments(Score *score, loia::Vec<MTrack> &tracks) {
             }
         }
 
-        for (size_t i = 0; i != part->nstaves(); ++i) {
+        for (loia::usize i = 0; i != part->nstaves(); ++i) {
             if (i > 0) {
                 ++idx;
             }

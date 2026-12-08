@@ -27,6 +27,7 @@
 #include <loia/fn.h>
 #include <loia/optional.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/unique_fn.h>
 #include <loia/vec.h>
 
@@ -50,14 +51,13 @@ struct SoundTrackWriter {
 
     SoundTrackWriter(
         io::IODevice &dst_device, const SoundTrackFormat &format, const secs_t total_duration, engine::OfflineRenderSession *source,
-        loia::UniqueFn<void(uint64_t) const> block_completed = {},
+        loia::UniqueFn<void(loia::u64) const> block_completed = {},
         loia::Optional<loia::FnRef<encode::AudioEncoder(const SoundTrackFormat &, io::IODevice &) const>> encoder_factory = loia::nullopt,
         loia::UniqueFn<bool() const> cancelled = {}, loia::Atomic<bool> *encoder_stop = nullptr);
     ~SoundTrackWriter();
 
     loia::Expected<void, loia::String> write();
     void abort();
-
 
 private:
     struct SerialSink;
@@ -74,7 +74,7 @@ private:
     loia::UniqueFn<bool() const> cancelled_;
 
     engine::OfflineRenderSession *source_;
-    loia::UniqueFn<void(uint64_t) const> block_completed_;
+    loia::UniqueFn<void(loia::u64) const> block_completed_;
 
     io::IODevice *dst_device_ = nullptr;
     SoundTrackFormat format_;

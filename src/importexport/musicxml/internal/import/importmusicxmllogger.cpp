@@ -22,6 +22,8 @@
 
 #include "importmusicxmllogger.h"
 
+#include <loia/types.h>
+
 #include "global/serialization/xmlstreamreader.h"
 #include "global/types/text_ops.h"
 #include "log.h"
@@ -36,7 +38,7 @@ namespace mu::iex::musicxml {
 static loia::String xml_location(const muse::XmlStreamReader *xmlreader) {
     loia::String loc;
     if (xmlreader) {
-        loc = muse::text_ops::arg(" at byte offset %1", size_t(xmlreader->byte_offset()));
+        loc = muse::text_ops::arg(" at byte offset %1", loia::usize(xmlreader->byte_offset()));
     }
     return loc;
 }

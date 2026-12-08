@@ -22,8 +22,6 @@
 
 #include "importgtp.h"
 
-#include <stdint.h>
-
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/diag.h>
@@ -31,6 +29,7 @@
 #include <loia/math.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/utf8.h>
 
 #include "engraving/dom/arpeggio.h"
@@ -125,7 +124,7 @@ void GuitarPro::set_read_error(loia::StrView msg) {
 //   skip
 //---------------------------------------------------------
 
-void GuitarPro::skip(int64_t len) {
+void GuitarPro::skip(loia::i64 len) {
     if (read_error_) {
         return;
     }
@@ -133,12 +132,12 @@ void GuitarPro::skip(int64_t len) {
         set_read_error("Invalid negative skip in Guitar Pro file");
         return;
     }
-    const size_t pos = f->pos();
-    if (static_cast<uint64_t>(len) > f->size() - pos) {
+    const loia::usize pos = f->pos();
+    if (static_cast<loia::u64>(len) > f->size() - pos) {
         set_read_error("Unexpected end of Guitar Pro file");
         return;
     }
-    if (!f->seek(pos + static_cast<size_t>(len))) {
+    if (!f->seek(pos + static_cast<loia::usize>(len))) {
         set_read_error("Failed to skip Guitar Pro data");
     }
 }
@@ -147,7 +146,7 @@ void GuitarPro::skip(int64_t len) {
 //   createTuningString
 //---------------------------------------------------------
 static const auto flat_presets = [] {
-    using Map = loia::HashMap<uint64_t, loia::String>;
+    using Map = loia::HashMap<loia::u64, loia::String>;
     const Map::value_type entries[] = {
         // 63 58 54 49 44 39
         {0x3f3a36312c27, {"Eb Ab Db Gb Bb Eb"}},
@@ -163,10 +162,10 @@ bool GuitarPro::create_tuning_string(int strings, int tuning[]) {
     bool use_flats = false;
     const char *tune[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
     loia::Vec<int> pitch;
-    uint64_t k = 0;
+    loia::u64 k = 0;
     for (int i = 0; i < strings; ++i) {
         pitch.push_back(tuning[i]);
-        k |= (uint64_t) tuning[i] << 8 * i;
+        k |= (loia::u64) tuning[i] << 8 * i;
     }
     if (auto preset = ::mu::iex::guitarpro::flat_presets.find(k); preset != ::mu::iex::guitarpro::flat_presets.end()) {
         tunings.push_back(preset->second);
@@ -182,7 +181,7 @@ bool GuitarPro::create_tuning_string(int strings, int tuning[]) {
     return use_flats;
 }
 
-bool GuitarPro::init_dynamics(size_t staves_num) {
+bool GuitarPro::init_dynamics(loia::usize staves_num) {
     if (read_error_) {
         staves = 0;
         measures = 0;
@@ -203,7 +202,7 @@ bool GuitarPro::init_dynamics(size_t staves_num) {
 //    read
 //---------------------------------------------------------
 
-void GuitarPro::read(void *p, int64_t len) {
+void GuitarPro::read(void *p, loia::i64 len) {
     if (len == 0) {
         return;
     }
@@ -212,13 +211,13 @@ void GuitarPro::read(void *p, int64_t len) {
         return;
     }
     if (read_error_) {
-        loia::mem_set(p, 0, static_cast<size_t>(len));
+        loia::mem_set(p, 0, static_cast<loia::usize>(len));
         return;
     }
-    int64_t rv = static_cast<int64_t>(f->read((uint8_t *) p, static_cast<size_t>(len)));
+    loia::i64 rv = static_cast<loia::i64>(f->read((loia::u8 *) p, static_cast<loia::usize>(len)));
     if (rv != len) {
         set_read_error("Unexpected end of Guitar Pro file");
-        loia::mem_set(p, 0, static_cast<size_t>(len));
+        loia::mem_set(p, 0, static_cast<loia::usize>(len));
         return;
     }
     cur_pos += len;
@@ -238,8 +237,8 @@ int GuitarPro::read_char() {
 //   readUInt8
 //---------------------------------------------------------
 
-uint8_t GuitarPro::read_u_int8() {
-    uint8_t c;
+loia::u8 GuitarPro::read_u_int8() {
+    loia::u8 c;
     read(&c, 1);
     return c;
 }
@@ -265,16 +264,16 @@ loia::String GuitarPro::read_pascal_string(int n) {
     if (read_error_) {
         return {};
     }
-    uint8_t l = read_u_int8();
+    loia::u8 l = read_u_int8();
     if (read_error_) {
         return {};
     }
-    const size_t remaining = f->pos() <= f->size() ? f->size() - f->pos() : 0;
-    if (static_cast<size_t>(l) > remaining) {
+    const loia::usize remaining = f->pos() <= f->size() ? f->size() - f->pos() : 0;
+    if (static_cast<loia::usize>(l) > remaining) {
         set_read_error("Unexpected end of Guitar Pro string");
         return {};
     }
-    loia::Vec<char> s(static_cast<size_t>(l) + 1);
+    loia::Vec<char> s(static_cast<loia::usize>(l) + 1);
     read(&s[0], l);
     if (read_error_) {
         return {};
@@ -305,12 +304,12 @@ loia::String GuitarPro::read_word_pascal_string() {
     if (read_error_) {
         return {};
     }
-    const size_t remaining = f->pos() <= f->size() ? f->size() - f->pos() : 0;
-    if (l < 0 || static_cast<size_t>(l) > remaining) {
+    const loia::usize remaining = f->pos() <= f->size() ? f->size() - f->pos() : 0;
+    if (l < 0 || static_cast<loia::usize>(l) > remaining) {
         set_read_error("Invalid Guitar Pro string length");
         return {};
     }
-    loia::Vec<char> c(static_cast<size_t>(l) + 1);
+    loia::Vec<char> c(static_cast<loia::usize>(l) + 1);
     read(&c[0], l);
     if (read_error_) {
         return {};
@@ -335,12 +334,12 @@ loia::String GuitarPro::read_byte_pascal_string() {
     if (read_error_) {
         return {};
     }
-    const size_t remaining = f->pos() <= f->size() ? f->size() - f->pos() : 0;
-    if (static_cast<size_t>(l) > remaining) {
+    const loia::usize remaining = f->pos() <= f->size() ? f->size() - f->pos() : 0;
+    if (static_cast<loia::usize>(l) > remaining) {
         set_read_error("Unexpected end of Guitar Pro string");
         return {};
     }
-    loia::Vec<char> c(static_cast<size_t>(l) + 1);
+    loia::Vec<char> c(static_cast<loia::usize>(l) + 1);
     read(&c[0], l);
     if (read_error_) {
         return {};
@@ -373,12 +372,12 @@ loia::String GuitarPro::read_delphi_string() {
     if (maxl != l + 1 && maxl > 255) {
         l = maxl - 1;
     }
-    const size_t remaining = f->pos() <= f->size() ? f->size() - f->pos() : 0;
-    if (l < 0 || static_cast<size_t>(l) > remaining) {
+    const loia::usize remaining = f->pos() <= f->size() ? f->size() - f->pos() : 0;
+    if (l < 0 || static_cast<loia::usize>(l) > remaining) {
         set_read_error("Invalid Guitar Pro string length");
         return {};
     }
-    loia::Vec<char> c(static_cast<size_t>(l) + 1);
+    loia::Vec<char> c(static_cast<loia::usize>(l) + 1);
     read(&c[0], l);
     if (read_error_) {
         return {};
@@ -392,15 +391,15 @@ loia::String GuitarPro::read_delphi_string() {
 //---------------------------------------------------------
 
 int GuitarPro::read_int() {
-    uint8_t x;
+    loia::u8 x;
     read(&x, 1);
-    uint32_t r = x;
+    loia::u32 r = x;
     read(&x, 1);
-    r |= static_cast<uint32_t>(x) << 8;
+    r |= static_cast<loia::u32>(x) << 8;
     read(&x, 1);
-    r |= static_cast<uint32_t>(x) << 16;
+    r |= static_cast<loia::u32>(x) << 16;
     read(&x, 1);
-    r |= static_cast<uint32_t>(x) << 24;
+    r |= static_cast<loia::u32>(x) << 24;
     return static_cast<int>(r);
 }
 
@@ -595,7 +594,7 @@ void GuitarPro::set_tuplet(Tuplet *tuplet, int tuple) {
 void GuitarPro::add_dynamic(Note *note, int d) {
     // guitar pro only allows their users to go from ppp to fff
     static const loia::Array<loia::String, 9> map_dyn{"f", "ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"};
-    if (d < 0 || static_cast<size_t>(d) >= map_dyn.size()) {
+    if (d < 0 || static_cast<loia::usize>(d) >= map_dyn.size()) {
         return;
     }
     if (!note->chord()) {
@@ -694,8 +693,8 @@ loia::Vec<PitchValue> GuitarPro::read_bend_data_from_file() {
         }
         return bend_data;
     }
-    const size_t remaining = f->pos() <= f->size() ? f->size() - f->pos() : 0;
-    if (static_cast<size_t>(num_points) > remaining / 9) {
+    const loia::usize remaining = f->pos() <= f->size() ? f->size() - f->pos() : 0;
+    if (static_cast<loia::usize>(num_points) > remaining / 9) {
         set_read_error("Invalid Guitar Pro bend point count");
         return bend_data;
     }
@@ -747,8 +746,8 @@ void GuitarPro::read_bend(Note *note) {
 //---------------------------------------------------------
 
 void GuitarPro::read_lyrics() {
-    gp_lyrics.lyric_track = static_cast<size_t>(read_int()); // lyric track
-    gp_lyrics.from_beat = static_cast<size_t>(read_int());
+    gp_lyrics.lyric_track = static_cast<loia::usize>(read_int()); // lyric track
+    gp_lyrics.from_beat = static_cast<loia::usize>(read_int());
     gp_lyrics.beat_counter_value = 0;
 
     loia::String lyrics = read_word_pascal_string();
@@ -831,8 +830,8 @@ void GuitarPro::create_slide(int sl, ChordRest *cr, int staff_idx, [[maybe_unuse
     }
 }
 
-Note *GuitarPro::slide_end_note(const Note &start, size_t max_chords) {
-    size_t chords = 0;
+Note *GuitarPro::slide_end_note(const Note &start, loia::usize max_chords) {
+    loia::usize chords = 0;
     for (Segment *seg = start.chord()->segment()->next1(SegmentType::CHORD_REST); seg && chords < max_chords;
          seg = seg->next1(SegmentType::CHORD_REST)) {
         ChordRest *cr = seg->cr(start.track());
@@ -965,7 +964,7 @@ void GuitarPro::create_measures() {
     LOGD("measures %zu bars.size %zu", measures, bars.size());
 
     //      for (int i = 0; i < measures; ++i) {
-    for (size_t i = 0; i < bars.size(); ++i) { // ?? (ws)
+    for (loia::usize i = 0; i < bars.size(); ++i) { // ?? (ws)
         Fraction nts = bars[i].timesig;
         Measure *m = Factory::create_measure(score);
         m->set_tick(tick);
@@ -973,7 +972,7 @@ void GuitarPro::create_measures() {
         m->set_ticks(nts);
 
         if (i == 0 || ts.numerator() != nts.numerator() || ts.denominator() != nts.denominator()) {
-            for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
+            for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
                 const Staff *staff = score->staff(staff_idx);
                 const StaffType *staff_type = staff->staff_type(Fraction(0, 1)); // at tick 0
                 if (staff_type->gen_timesig()) {
@@ -986,7 +985,7 @@ void GuitarPro::create_measures() {
             }
         }
         if (i == 0 || (bars[i].keysig != ::mu::iex::guitarpro::gp_invalid_keysig)) {
-            for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
+            for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
                 int keysig = bars[i].keysig != ::mu::iex::guitarpro::gp_invalid_keysig ? bars[i].keysig : key;
                 if (tick.is_zero() || (int) score->staff(staff_idx)->key(tick) != (int) Key(keysig)) {
                     Segment *s = m->get_segment(SegmentType::KEY_SIG, tick);
@@ -1101,7 +1100,7 @@ bool GuitarPro1::read(IODevice *io) {
     //
     // create a part for every staff
     //
-    for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
+    for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
         Part *part = Factory::create_part(score);
         Staff *s = Factory::create_staff(part);
 
@@ -1109,7 +1108,7 @@ bool GuitarPro1::read(IODevice *io) {
         score->append_part(part);
     }
 
-    for (size_t i = 0; i < staves; ++i) {
+    for (loia::usize i = 0; i < staves; ++i) {
         int tuning[::mu::iex::guitarpro::gp_max_string_number];
 
         int strings = version > 101 ? read_int() : 6;
@@ -1141,7 +1140,7 @@ bool GuitarPro1::read(IODevice *io) {
 
     Fraction ts;
     Fraction tick = {0, 1};
-    for (size_t i = 0; i < measures; ++i) {
+    for (loia::usize i = 0; i < measures; ++i) {
         Fraction nts = bars[i].timesig;
         Measure *m = Factory::create_measure(score);
         m->set_tick(tick);
@@ -1149,7 +1148,7 @@ bool GuitarPro1::read(IODevice *io) {
         m->set_ticks(nts);
 
         if (i == 0 || ts != nts) {
-            for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
+            for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
                 Segment *s = m->get_segment(SegmentType::TIME_SIG, tick);
                 TimeSig *t = Factory::create_time_sig(s);
                 t->set_track(staff_idx * ::mu::engraving::voices);
@@ -1166,7 +1165,7 @@ bool GuitarPro1::read(IODevice *io) {
     previous_tempo = temp;
     Measure *measure = score->first_measure();
     bool mix_change = false;
-    for (size_t bar = 0; bar < measures; ++bar, measure = measure->next_measure()) {
+    for (loia::usize bar = 0; bar < measures; ++bar, measure = measure->next_measure()) {
         if (read_error_) {
             return false;
         }
@@ -1180,18 +1179,18 @@ bool GuitarPro1::read(IODevice *io) {
             segment->add(s);
         }
         loia::Vec<Tuplet *> tuplets(staves);
-        for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
+        for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
             tuplets[staff_idx] = 0;
         }
 
-        for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
+        for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
             Fraction measure_len = {0, 1};
             track_idx_t track = staff_idx * ::mu::engraving::voices;
             Fraction fraction = measure->tick();
             int beats = read_int();
             for (int beat = 0; beat < beats; ++beat) {
                 //                        int pause = 0;
-                uint8_t beat_bits = read_u_int8();
+                loia::u8 beat_bits = read_u_int8();
                 bool dotted = beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_dotted;
                 if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_pause) {
                     /*pause =*/
@@ -1461,8 +1460,8 @@ bool GuitarPro2::read(IODevice *io) {
         }
         return false;
     }
-    const size_t remaining_comments = f->pos() <= f->size() ? f->size() - f->pos() : 0;
-    if (static_cast<size_t>(n) > remaining_comments / 5) {
+    const loia::usize remaining_comments = f->pos() <= f->size() ? f->size() - f->pos() : 0;
+    if (static_cast<loia::usize>(n) > remaining_comments / 5) {
         set_read_error("Invalid Guitar Pro comment count");
         return false;
     }
@@ -1503,9 +1502,9 @@ bool GuitarPro2::read(IODevice *io) {
 
     int tnumerator = 4;
     int tdenominator = 4;
-    for (size_t i = 0; i < measures; ++i) {
+    for (loia::usize i = 0; i < measures; ++i) {
         GpBar bar;
-        uint8_t bar_bits = read_u_int8();
+        loia::u8 bar_bits = read_u_int8();
         if (bar_bits & ::mu::iex::guitarpro::GuitarPro::score_timesig_numerator) {
             tnumerator = read_u_int8();
         }
@@ -1520,7 +1519,7 @@ bool GuitarPro2::read(IODevice *io) {
             bar.repeats = read_u_int8() + 1;
         }
         if (bar_bits & ::mu::iex::guitarpro::GuitarPro::score_volta) {
-            uint8_t volta_number = read_u_int8();
+            loia::u8 volta_number = read_u_int8();
             while (volta_number > 0) {
                 // volta information is represented as a binary number
                 bar.volta.volta_type = ::mu::iex::guitarpro::gp_volta_binary;
@@ -1546,7 +1545,7 @@ bool GuitarPro2::read(IODevice *io) {
     //
     // create a part for every staff
     //
-    for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
+    for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
         Part *part = Factory::create_part(score);
         Staff *s = Factory::create_staff(part);
 
@@ -1556,7 +1555,7 @@ bool GuitarPro2::read(IODevice *io) {
 
     Fraction ts;
     Fraction tick = {0, 1};
-    for (size_t i = 0; i < measures; ++i) {
+    for (loia::usize i = 0; i < measures; ++i) {
         Fraction nts = bars[i].timesig;
         Measure *m = Factory::create_measure(score);
         m->set_tick(tick);
@@ -1564,7 +1563,7 @@ bool GuitarPro2::read(IODevice *io) {
         m->set_ticks(nts);
 
         if (i == 0 || ts != nts) {
-            for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
+            for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
                 Segment *s = m->get_segment(SegmentType::TIME_SIG, tick);
                 TimeSig *t = Factory::create_time_sig(s);
                 t->set_track(staff_idx * ::mu::engraving::voices);
@@ -1578,11 +1577,11 @@ bool GuitarPro2::read(IODevice *io) {
         ts = nts;
     }
 
-    for (size_t i = 0; i < staves; ++i) {
+    for (loia::usize i = 0; i < staves; ++i) {
         int tuning[::mu::iex::guitarpro::gp_max_string_number];
 
-        uint8_t c = read_u_int8(); // simulations bitmask
-        if (c & 0x2) {             // 12 stringed guitar
+        loia::u8 c = read_u_int8(); // simulations bitmask
+        if (c & 0x2) {              // 12 stringed guitar
         }
         if (c & 0x4) { // banjo track
         }
@@ -1657,7 +1656,7 @@ bool GuitarPro2::read(IODevice *io) {
 
         if (capo > 0 && !engraving_configuration()->guitar_pro_import_experimental()) {
             Segment *s = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
-            const size_t track = i * ::mu::engraving::voices;
+            const loia::usize track = i * ::mu::engraving::voices;
 
             CapoParams params;
             params.active = true;
@@ -1690,7 +1689,7 @@ bool GuitarPro2::read(IODevice *io) {
     previous_tempo = temp;
     Measure *measure = score->first_measure();
     bool mix_change = false;
-    for (size_t bar = 0; bar < measures; ++bar, measure = measure->next_measure()) {
+    for (loia::usize bar = 0; bar < measures; ++bar, measure = measure->next_measure()) {
         if (read_error_) {
             return false;
         }
@@ -1706,18 +1705,18 @@ bool GuitarPro2::read(IODevice *io) {
 
         loia::Vec<Tuplet *> tuplets(staves);
         // Tuplet* tuplets[staves];
-        for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
+        for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
             tuplets[staff_idx] = 0;
         }
 
-        for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
+        for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
             Fraction measure_len = {0, 1};
             track_idx_t track = staff_idx * ::mu::engraving::voices;
             Fraction fraction = measure->tick();
             int beats = read_int();
             for (int beat = 0; beat < beats; ++beat) {
                 //                        int pause = 0;
-                uint8_t beat_bits = read_u_int8();
+                loia::u8 beat_bits = read_u_int8();
                 bool dotted = beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_dotted;
                 if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_pause) {
                     /*pause =*/
@@ -1840,7 +1839,7 @@ bool GuitarPro2::read(IODevice *io) {
 
 GuitarPro::ReadNoteResult GuitarPro1::read_note(int string, Note *note) {
     ReadNoteResult read_result;
-    uint8_t note_bits = read_u_int8();
+    loia::u8 note_bits = read_u_int8();
     if (note_bits & ::mu::iex::guitarpro::GuitarPro::note_ghost) {
         if (version == 300) {
             note->set_ghost(true);
@@ -1851,7 +1850,7 @@ GuitarPro::ReadNoteResult GuitarPro1::read_note(int string, Note *note) {
     }
 
     bool tie_note = false;
-    uint8_t variant = 1;
+    loia::u8 variant = 1;
     if (note_bits & ::mu::iex::guitarpro::GuitarPro::note_dead) {
         variant = read_u_int8();
         if (variant == 1) { // normal note
@@ -1910,8 +1909,8 @@ GuitarPro::ReadNoteResult GuitarPro1::read_note(int string, Note *note) {
         LOGD("Fingering=========%d %d", a, b);
     }
     if (note_bits & ::mu::iex::guitarpro::GuitarPro::beat_effects_value) {
-        uint8_t mod_mask1 = read_u_int8();
-        uint8_t mod_mask2 = 0;
+        loia::u8 mod_mask1 = read_u_int8();
+        loia::u8 mod_mask2 = 0;
         if (version >= 400) {
             mod_mask2 = read_u_int8();
         }
@@ -2139,9 +2138,9 @@ GuitarPro::ReadNoteResult GuitarPro1::read_note(int string, Note *note) {
 //---------------------------------------------------------
 
 int GuitarPro1::read_beat_effects(int, Segment *) {
-    uint8_t fx_bits1 = read_u_int8();
+    loia::u8 fx_bits1 = read_u_int8();
     if (fx_bits1 & ::mu::iex::guitarpro::GuitarPro::beat_effect) {
-        uint8_t num = read_u_int8();
+        loia::u8 num = read_u_int8();
         switch (num) {
             case 0: // tremolo bar
                 read_int();
@@ -2187,8 +2186,8 @@ bool GuitarPro3::read(IODevice *io) {
         }
         return false;
     }
-    const size_t remaining_comments = f->pos() <= f->size() ? f->size() - f->pos() : 0;
-    if (static_cast<size_t>(n) > remaining_comments / 5) {
+    const loia::usize remaining_comments = f->pos() <= f->size() ? f->size() - f->pos() : 0;
+    if (static_cast<loia::usize>(n) > remaining_comments / 5) {
         set_read_error("Invalid Guitar Pro comment count");
         return false;
     }
@@ -2231,9 +2230,9 @@ bool GuitarPro3::read(IODevice *io) {
 
     int tnumerator = 4;
     int tdenominator = 4;
-    for (size_t i = 0; i < measures; ++i) {
+    for (loia::usize i = 0; i < measures; ++i) {
         GpBar bar;
-        uint8_t bar_bits = read_u_int8();
+        loia::u8 bar_bits = read_u_int8();
         if (bar_bits & ::mu::iex::guitarpro::GuitarPro::score_timesig_numerator) {
             tnumerator = read_u_int8();
         }
@@ -2248,7 +2247,7 @@ bool GuitarPro3::read(IODevice *io) {
             bar.repeats = read_u_int8() + 1;
         }
         if (bar_bits & ::mu::iex::guitarpro::GuitarPro::score_volta) { // a volta
-            uint8_t volta_number = read_u_int8();
+            loia::u8 volta_number = read_u_int8();
             // voltas are represented as a binary number
             bar.volta.volta_type = ::mu::iex::guitarpro::gp_volta_binary;
             while (volta_number > 0) {
@@ -2279,7 +2278,7 @@ bool GuitarPro3::read(IODevice *io) {
     //
     // create a part for every staff
     //
-    for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
+    for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
         Part *part = Factory::create_part(score);
         Staff *s = Factory::create_staff(part);
 
@@ -2289,7 +2288,7 @@ bool GuitarPro3::read(IODevice *io) {
 
     Fraction ts;
     Fraction tick = {0, 1};
-    for (size_t i = 0; i < measures; ++i) {
+    for (loia::usize i = 0; i < measures; ++i) {
         Fraction nts = bars[i].timesig;
         Measure *m = Factory::create_measure(score);
         m->set_tick(tick);
@@ -2297,7 +2296,7 @@ bool GuitarPro3::read(IODevice *io) {
         m->set_ticks(nts);
 
         if (i == 0 || ts != nts) {
-            for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
+            for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
                 Segment *s = m->get_segment(SegmentType::TIME_SIG, tick);
                 TimeSig *t = Factory::create_time_sig(s);
                 t->set_track(staff_idx * ::mu::engraving::voices);
@@ -2306,7 +2305,7 @@ bool GuitarPro3::read(IODevice *io) {
             }
         }
         if (i == 0 && key) {
-            for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
+            for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
                 Segment *s = m->get_segment(SegmentType::KEY_SIG, tick);
                 KeySig *t = Factory::create_key_sig(s);
                 t->set_key(Key(key));
@@ -2338,11 +2337,11 @@ bool GuitarPro3::read(IODevice *io) {
         ts = nts;
     }
 
-    for (size_t i = 0; i < staves; ++i) {
+    for (loia::usize i = 0; i < staves; ++i) {
         int tuning[::mu::iex::guitarpro::gp_max_string_number];
 
-        uint8_t c = read_u_int8(); // simulations bitmask
-        if (c & 0x2) {             // 12 stringed guitar
+        loia::u8 c = read_u_int8(); // simulations bitmask
+        if (c & 0x2) {              // 12 stringed guitar
         }
         if (c & 0x4) { // banjo track
         }
@@ -2416,7 +2415,7 @@ bool GuitarPro3::read(IODevice *io) {
 
         if (capo > 0) {
             Segment *s = measure->get_segment(SegmentType::CHORD_REST, measure->tick());
-            const size_t track = i * ::mu::engraving::voices;
+            const loia::usize track = i * ::mu::engraving::voices;
 
             CapoParams params;
             params.active = true;
@@ -2450,7 +2449,7 @@ bool GuitarPro3::read(IODevice *io) {
     previous_tempo = temp;
     Measure *measure = score->first_measure();
     bool mix_change = false;
-    for (size_t bar = 0; bar < measures; ++bar, measure = measure->next_measure()) {
+    for (loia::usize bar = 0; bar < measures; ++bar, measure = measure->next_measure()) {
         if (read_error_) {
             return false;
         }
@@ -2465,11 +2464,11 @@ bool GuitarPro3::read(IODevice *io) {
         }
 
         loia::Vec<Tuplet *> tuplets(staves);
-        for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
+        for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
             tuplets[staff_idx] = 0;
         }
 
-        for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
+        for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
             Fraction measure_len = {0, 1};
             track_idx_t track = staff_idx * ::mu::engraving::voices;
             Fraction fraction = measure->tick();
@@ -2485,7 +2484,7 @@ bool GuitarPro3::read(IODevice *io) {
                 bool has_vibrato_w_trem_bar = false;
 
                 //                        int pause = 0;
-                uint8_t beat_bits = read_u_int8();
+                loia::u8 beat_bits = read_u_int8();
                 bool dotted = beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_dotted;
                 if (beat_bits & ::mu::iex::guitarpro::GuitarPro::beat_pause) {
                     /*pause =*/
@@ -2764,7 +2763,7 @@ bool GuitarPro3::read(IODevice *io) {
 
 int GuitarPro3::read_beat_effects(int track, Segment *segment) {
     int effects = 0;
-    uint8_t fx_bits = read_u_int8();
+    loia::u8 fx_bits = read_u_int8();
 
     if (fx_bits & ::mu::iex::guitarpro::GuitarPro::beat_effect) {
         effects = read_u_int8(); // effect 1-tapping, 2-slapping, 3-popping
@@ -2848,7 +2847,7 @@ void GuitarPro::add_tunings() {
 
             const StringData sd = *p->instrument()->string_data();
             loia::Vec<int> tuning(sd.strings());
-            for (size_t i = 0; i < tuning.size(); ++i) {
+            for (loia::usize i = 0; i < tuning.size(); ++i) {
                 tuning[i] = sd.string_list()[i].pitch + p->instrument()->transpose().chromatic;
             }
 
@@ -2954,7 +2953,7 @@ Err import_gtp(MasterScore *score, muse::io::IODevice *io, bool experimental) {
         return Err::FILE_BAD_FORMAT;
     }
     char header[5] = {};
-    if (io->read((uint8_t *) (header), 4) != 4) {
+    if (io->read((loia::u8 *) (header), 4) != 4) {
         return Err::FILE_BAD_FORMAT;
     }
     header[4] = 0;
@@ -3024,12 +3023,12 @@ Err import_gtp(MasterScore *score, muse::io::IODevice *io, bool experimental) {
     }
     // otherwise it's an older version - check the header
     if (loia::StrView(&header[1]) == "FIC") {
-        uint8_t l = 0;
-        if (io->read((uint8_t *) &l, 1) != 1) {
+        loia::u8 l = 0;
+        if (io->read((loia::u8 *) &l, 1) != 1) {
             return Err::FILE_BAD_FORMAT;
         }
         char ss[31] = {};
-        if (io->read((uint8_t *) (ss), 30) != 30) {
+        if (io->read((loia::u8 *) (ss), 30) != 30) {
             return Err::FILE_BAD_FORMAT;
         }
         if (l >= sizeof(ss)) {

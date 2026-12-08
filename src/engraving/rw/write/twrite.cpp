@@ -25,10 +25,12 @@
 #include <loia/array.h>
 #include <loia/charconv.h>
 #include <loia/hash_map.h>
+#include <loia/limits.h>
 #include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/utf8.h>
 #include <loia/vec.h>
 
@@ -508,11 +510,11 @@ EID resolve_authored_link(const EngravingItem *owner, AuthoredChildKey child, co
     if (owner->is_chord() && main->is_chord() && child.subordinal == 1 &&
         (child.role == AuthoredChildRole::PAREN_LEFT || child.role == AuthoredChildRole::PAREN_RIGHT)) {
         const auto &groups = to_chord(owner)->note_parentheses();
-        matching.ordinal = UINT32_MAX;
+        matching.ordinal = loia::max_value<loia::u32>();
         if (child.ordinal < groups.size()) {
             const auto *main_chord = to_chord(main);
             matching.ordinal =
-                static_cast<uint32_t>(main_chord->parenthesis_group_index(main_chord->matching_parenthesis_group(groups[child.ordinal])));
+                static_cast<loia::u32>(main_chord->parenthesis_group_index(main_chord->matching_parenthesis_group(groups[child.ordinal])));
         }
     }
     const auto *target = main_table ? main_table->carrier(matching) : nullptr;
@@ -718,12 +720,12 @@ void write_authored_segment_text(const EngravingItem *owner, const AuthoredOverr
 void write_authored_segments(const EngravingItem *owner, bool slur, XmlWriter &xml, WriteContext &ctx,
                              AuthoredChildRole role = AuthoredChildRole::SPANNER_SEGMENT) {
     const auto &table = *authored_override_table(owner);
-    uint32_t next = 0;
+    loia::u32 next = 0;
     for (const auto &carrier : table.carriers) {
         const auto key = carrier.child;
         if (key.role != role || (nested_spanner_role(role) && key.subordinal != 1)) continue;
         if (ctx.is_470() && !slur) {
-            auto segment_subtype = [&](uint32_t idx) -> SpannerSegmentType {
+            auto segment_subtype = [&](loia::u32 idx) -> SpannerSegmentType {
                 if (role == AuthoredChildRole::HOLD_LINE && owner->is_guitar_bend()) {
                     if (const auto *seg = to_guitar_bend(owner)->hold_segment_at(idx)) return seg->segment_type;
                 } else if (owner->is_spanner() && !owner->is_slur_tie()) {
@@ -1202,7 +1204,7 @@ void TWrite::write(const Beam *item, XmlWriter &xml, WriteContext &ctx) {
 
     int idx = item->direction_idx();
     for (int direction : loia::Array{idx, 1 - idx}) {
-        uint32_t next = 0;
+        loia::u32 next = 0;
         for (const auto &entry : item->authored_overrides.entries) {
             if (entry.child.role != AuthoredChildRole::BEAM_FRAGMENT || entry.child.direction != direction || entry.pid != Pid::BEAM_POS)
                 continue;
@@ -1400,7 +1402,7 @@ void TWrite::write(const Chord *item, XmlWriter &xml, WriteContext &ctx) {
             }
         }
     } else {
-        uint32_t paren_ordinal = 0;
+        loia::u32 paren_ordinal = 0;
         for (const NoteParenthesisInfo &paren_pair : item->note_parentheses()) {
             xml.start_element("NoteParenGroup");
 
@@ -1545,7 +1547,7 @@ void TWrite::write(const ChordLine *item, XmlWriter &xml, WriteContext &ctx) {
         // Emit all four in 5.00, including zeros and dormant straight/wavy controls.
         // In 4.70, omit inactive or zero controls.
         static constexpr const char *names[4]{"o1", "o2", "o3", "o4"};
-        for (size_t i = 0; i < 4; ++i) {
+        for (loia::usize i = 0; i < 4; ++i) {
             if (ctx.is_470() && (item->chord_line_type() == ChordLineType::NOTYPE || item->is_wavy() ||
                                  (item->is_straight() && (i == 1 || i == 2)) || (offsets[i].x() == 0.0 && offsets[i].y() == 0.0))) {
                 continue;
@@ -1560,9 +1562,9 @@ void TWrite::write(const ChordLine *item, XmlWriter &xml, WriteContext &ctx) {
         }
     } else if (item->modified()) {
         const PainterPath &path = item->legacy_absolute_path();
-        size_t n = path.element_count();
+        loia::usize n = path.element_count();
         xml.start_element("Path");
-        for (size_t i = 0; i < n; ++i) {
+        for (loia::usize i = 0; i < n; ++i) {
             const PainterPath::Element &e = path.element_at(i);
             double spatium = item->style().spatium();
             double x = e.x / spatium;
@@ -2063,7 +2065,7 @@ void TWrite::write(const HarpPedalDiagram *item, XmlWriter &xml, WriteContext &c
 
     // Write vector of harp strings.  Order is always D, C, B, E, F, G, A
     xml.start_element("pedalState");
-    for (size_t idx = 0; idx < item->get_pedal_state().size(); idx++) {
+    for (loia::usize idx = 0; idx < item->get_pedal_state().size(); idx++) {
         xml.tag("string", {{"name", idx}}, static_cast<int>(item->get_pedal_state()[idx]));
     }
     xml.end_element();
@@ -2155,7 +2157,7 @@ void TWrite::write(const Instrument *item, XmlWriter &xml, WriteContext &ctx, co
         xml.tag("useDrumset", item->use_drumset());
         item->drumset()->save(xml);
     }
-    for (size_t i = 0; i < item->cleff_type_count(); ++i) {
+    for (loia::usize i = 0; i < item->cleff_type_count(); ++i) {
         ClefTypeList ct = item->clef_type(i);
         if (ct.concert_clef == ct.transposing_clef) {
             if (ct.concert_clef != ClefType::G) {
@@ -3407,7 +3409,7 @@ void TWrite::write(const TremoloTwoChord *item, XmlWriter &xml, WriteContext &ct
     const int idx = item->direction_idx();
     for (int direction : loia::Array{idx, 1 - idx}) {
         const auto *entry =
-            item->authored_overrides.find({AuthoredChildRole::BEAM_FRAGMENT, 0, static_cast<uint8_t>(direction)}, Pid::BEAM_POS);
+            item->authored_overrides.find({AuthoredChildRole::BEAM_FRAGMENT, 0, static_cast<loia::u8>(direction)}, Pid::BEAM_POS);
         if (!entry) continue;
         if (direction != idx)
             xml.start_element("Fragment", {{"direction", direction}});
@@ -3670,7 +3672,7 @@ void TWrite::write_segments(XmlWriter &xml, WriteContext &ctx, track_idx_t strac
                 voice_events = &it->second;
             }
         }
-        size_t event_idx = 0;
+        loia::usize event_idx = 0;
 
         auto flush_unanchored_events = [&](const Fraction &before_tick, bool flush_all) -> bool {
             if (!voice_events) return false;

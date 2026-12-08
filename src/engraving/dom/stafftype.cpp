@@ -22,6 +22,8 @@
 
 #include "stafftype.h"
 
+#include <loia/types.h>
+
 #include "draw/fontmetrics.h"
 #include "engraving/internal/engravingconfiguration.h"
 #include "engraving/style/styletypes.h"
@@ -335,7 +337,7 @@ void StaffType::set_jianpu_metrics() {
     jianpu_box_h_ = fm.tight_bounding_rect("01234567").height();
 }
 
-void StaffType::set_fret_preset_idx(size_t idx) {
+void StaffType::set_fret_preset_idx(loia::usize idx) {
     // Clear all previous formatting
     fret_font_ = Font();
     if (idx >= fret_fonts_.size()) {
@@ -358,7 +360,7 @@ void StaffType::set_fret_preset(const loia::String &name) {
     if (name == "MuseScore Tab Late Renaiss") {
         loc_name = "MuseScore Phalèse";
     }
-    size_t idx = 0;
+    loia::usize idx = 0;
     for (idx = 0; idx < fret_fonts_.size(); idx++) {
         if (fret_fonts_[idx].display_name == loc_name) {
             break;
@@ -398,8 +400,8 @@ void StaffType::set_duration_metrics() {
     font.set_point_size_f(duration_font_size_);
     FontMetrics fm(font);
     loia::String txt;
-    txt.reserve(size_t(TabVal::NUM_OF));
-    for (size_t i = 0; i < size_t(TabVal::NUM_OF); ++i) {
+    txt.reserve(loia::usize(TabVal::NUM_OF));
+    for (loia::usize i = 0; i < loia::usize(TabVal::NUM_OF); ++i) {
         muse::text_ops::append_char(txt, duration_fonts_[duration_font_idx_].display_value[i]);
     }
     RectF bb(fm.tight_bounding_rect(txt));
@@ -475,7 +477,7 @@ void StaffType::set_fret_metrics() {
 //---------------------------------------------------------
 
 void StaffType::set_duration_font_name(const loia::String &name) {
-    size_t idx;
+    loia::usize idx;
     for (idx = 0; idx < duration_fonts_.size(); idx++) {
         if (duration_fonts_[idx].display_name == name) {
             break;
@@ -495,7 +497,9 @@ void StaffType::set_duration_font_name(const loia::String &name) {
 //   durationBoxH / durationBoxY
 //---------------------------------------------------------
 
-double StaffType::default_spatium() const { return StyleDef::style_values[static_cast<size_t>(Sid::SPATIUM)].default_value.to_double(); }
+double StaffType::default_spatium() const {
+    return StyleDef::style_values[static_cast<loia::usize>(Sid::SPATIUM)].default_value.to_double();
+}
 
 double StaffType::duration_box_h() const {
     if (!gen_durations_ && !stemless_) {
@@ -569,7 +573,7 @@ loia::String StaffType::fret_string(int fret, int string, bool dead_note) const 
 }
 
 loia::String StaffType::duration_string(DurationType type, int dots) const {
-    loia::String s = muse::text_ops::from_ucs4(duration_fonts_[duration_font_idx_].display_value[size_t(type)]);
+    loia::String s = muse::text_ops::from_ucs4(duration_fonts_[duration_font_idx_].display_value[loia::usize(type)]);
     for (int count = 0; count < dots; count++) {
         muse::text_ops::append_char(s, duration_fonts_[duration_font_idx_].display_dot);
     }
@@ -702,23 +706,23 @@ Spatium StaffType::phys_string_to_y_offset(int strg) const {
 
 TablatureFretFont::TablatureFretFont() {
     // Set up defaults
-    for (size_t i = 0; i < ::mu::engraving::num_of_digitfrets; i++) {
+    for (loia::usize i = 0; i < ::mu::engraving::num_of_digitfrets; i++) {
         display_digit[i] = muse::text_ops::number(i);
     }
 
-    for (size_t i = 0; i < ::mu::engraving::num_of_letterfrets; i++) {
+    for (loia::usize i = 0; i < ::mu::engraving::num_of_letterfrets; i++) {
         display_letter[i] = static_cast<char32_t>(U'a' + i);
     }
 
-    for (size_t i = 0; i < ::mu::engraving::num_of_bassstring_slashes; i++) {
-        for (size_t j = 0; j < i; j++) {
+    for (loia::usize i = 0; i < ::mu::engraving::num_of_bassstring_slashes; i++) {
+        for (loia::usize j = 0; j < i; j++) {
             slash_char[i].append("/");
         }
     }
 }
 
 TablatureDurationFont::TablatureDurationFont() {
-    for (size_t i = 0; i < size_t(TabVal::NUM_OF); i++) {
+    for (loia::usize i = 0; i < loia::usize(TabVal::NUM_OF); i++) {
         display_value[i] = static_cast<char32_t>(U'a' + i);
     }
 }
@@ -742,7 +746,7 @@ static TablatureFretFont make_muse_score_fret_font_preset(const loia::String &fa
     f.display_name = display_name;
     f.def_size = 10.0;
     f.display_digit[10] = loia::String("X");
-    for (size_t i = 0; i < ::mu::engraving::num_of_bassstring_slashes; ++i) {
+    for (loia::usize i = 0; i < ::mu::engraving::num_of_bassstring_slashes; ++i) {
         f.slash_char[i] = muse::text_ops::from_ucs4(static_cast<char32_t>(U'A' + i));
     }
     return f;
@@ -814,7 +818,7 @@ loia::Vec<loia::String> StaffType::tab_font_names(bool b_duration) {
 //    returns: true if idx is valid | false if it is not
 //---------------------------------------------------------
 
-bool StaffType::tab_font_data(bool b_duration, size_t n_idx, double &p_size, double &p_y_off) {
+bool StaffType::tab_font_data(bool b_duration, loia::usize n_idx, double &p_size, double &p_y_off) {
     if (b_duration) {
         if (n_idx < duration_fonts_.size()) {
             TablatureDurationFont f = duration_fonts_[n_idx];
@@ -873,7 +877,7 @@ const StaffType *StaffType::preset(StaffTypes idx) {
 }
 
 const StaffType *StaffType::preset_from_xml_name(const loia::String &xml_name) {
-    for (size_t i = 0; i < presets_.size(); ++i) {
+    for (loia::usize i = 0; i < presets_.size(); ++i) {
         if (presets_[i].xml_name() == xml_name) {
             return &presets_[i];
         }

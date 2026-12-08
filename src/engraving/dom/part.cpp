@@ -26,6 +26,7 @@
 #include <loia/btree.h>
 #include <loia/flat_set.h>
 #include <loia/hash_map.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "chordrest.h"
@@ -175,10 +176,10 @@ Part *Part::origin_part(track_idx_t track, const Fraction &tick) {
     return const_cast<Part *>(const_cast<const Part *>(this)->origin_part(track, tick));
 }
 
-size_t Part::nstaves() const { return staves_.size(); }
+loia::usize Part::nstaves() const { return staves_.size(); }
 
-size_t Part::visible_staves_count() const {
-    size_t result = 0;
+loia::usize Part::visible_staves_count() const {
+    loia::usize result = 0;
     for (const Staff *staff : staves()) {
         if (staff->show()) {
             ++result;
@@ -188,9 +189,9 @@ size_t Part::visible_staves_count() const {
     return result;
 }
 
-size_t Part::layout_visible_staves_count() const {
+loia::usize Part::layout_visible_staves_count() const {
     const auto s = staves();
-    return static_cast<size_t>(loia::count_if(s.begin(), s.end(), [](const Staff *staff) noexcept { return staff->layout_show(); }));
+    return static_cast<loia::usize>(loia::count_if(s.begin(), s.end(), [](const Staff *staff) noexcept { return staff->layout_show(); }));
 }
 
 DomHandleRange<Staff> Part::staves() const noexcept { return DomHandleRange<Staff>(score(), staves_.as_span()); }
@@ -842,7 +843,7 @@ int Part::lyric_count() const {
         return 0;
     }
 
-    size_t count = 0;
+    loia::usize count = 0;
     SegmentType st = SegmentType::CHORD_REST;
     const TrackRange range = track_range();
     for (Segment *seg = score()->first_measure()->first(st); seg; seg = seg->next1(st)) {

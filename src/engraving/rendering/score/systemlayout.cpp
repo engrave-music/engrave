@@ -25,6 +25,7 @@
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/limits.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "alignmentlayout.h"
@@ -548,7 +549,7 @@ System *SystemLayout::get_next_system(LayoutContext &ctx) {
     }
     ctx.mut_dom().systems().push_back(system);
     if (!is_v_box) {
-        size_t nstaves = ctx.dom().nstaves();
+        loia::usize nstaves = ctx.dom().nstaves();
         system->adjust_staves_number(nstaves);
         for (staff_idx_t i = 0; i < nstaves; ++i) {
             system->staff(i)->set_show(ctx.dom().staff(i)->layout_show());
@@ -637,7 +638,7 @@ static bool compute_show_sys_staff(const System *system, const Staff *staff, con
 
     // check if notes moved into this staff
     Part *part = staff->part();
-    const size_t n = part->nstaves();
+    const loia::usize n = part->nstaves();
     if (n > 1) {
         staff_idx_t idx = part->staves().front()->idx();
         for (staff_idx_t i = 0; i < n; ++i) {
@@ -955,20 +956,20 @@ void SystemLayout::layout_voltas(const ElementsToLayout &elements_to_layout, Lay
     process_lines(system, ctx, elements_to_layout.voltas);
 
     loia::HashSet<Volta *> aligned_voltas;
-    for (size_t i = 0; i < elements_to_layout.voltas.size(); ++i) {
+    for (loia::usize i = 0; i < elements_to_layout.voltas.size(); ++i) {
         Volta *volta1 = to_volta(elements_to_layout.voltas[i]);
         if (aligned_voltas.count(volta1)) {
             continue;
         }
 
         loia::Vec<SnapNode> voltas_to_align;
-        const size_t n1 = volta1->text_line_segments().size();
+        const loia::usize n1 = volta1->text_line_segments().size();
         if (n1 == 0) {
             continue;
         }
-        voltas_to_align.push_back(SnapNode{volta1, static_cast<uint32_t>(n1 - 1)});
+        voltas_to_align.push_back(SnapNode{volta1, static_cast<loia::u32>(n1 - 1)});
 
-        for (size_t j = i + 1; j < elements_to_layout.voltas.size(); ++j) {
+        for (loia::usize j = i + 1; j < elements_to_layout.voltas.size(); ++j) {
             Volta *volta2 = to_volta(elements_to_layout.voltas[j]);
             if (volta2->staff_idx() == volta1->staff_idx() && volta2->tick() == volta1->tick2() && !volta2->text_line_segments().empty()) {
                 voltas_to_align.push_back(SnapNode{volta2, 0});
@@ -1399,7 +1400,7 @@ void SystemLayout::collect_elements_to_layout(Measure *measure, ElementsToLayout
     elements.measures.push_back(measure);
 
     System *system = elements.system;
-    for (size_t staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
+    for (loia::usize staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
         if (measure->show_measure_number_on_staff(staff_idx)) {
             if (MeasureNumber *mno = measure->measure_number(staff_idx)) {
                 elements.measure_numbers.push_back(mno);
@@ -1589,7 +1590,7 @@ void SystemLayout::collect_spanners_to_layout(ElementsToLayout &elements, const 
 void SystemLayout::create_skylines(const ElementsToLayout &elements_to_layout, LayoutContext &ctx) {
     Shape element_shape;
     System *system = elements_to_layout.system;
-    for (size_t staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
+    for (loia::usize staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
         SysStaff *ss = system->staff(staff_idx);
         Skyline &skyline = ss->skyline();
         skyline.clear();
@@ -1764,17 +1765,17 @@ void SystemLayout::layout_note_anchored_spanners(System *system, Chord *chord) {
         for (Spanner *spanner : note->spanner_for()) {
             if (spanner->is_slur_tie()) {
                 SlurTie *st = to_slur_tie(spanner);
-                for (uint32_t i = 0; i < static_cast<uint32_t>(st->slur_segments().size()); ++i) {
+                for (loia::u32 i = 0; i < static_cast<loia::u32>(st->slur_segments().size()); ++i) {
                     st->move_segment_to_system(i, system);
                 }
             } else {
                 SLine *line = static_cast<SLine *>(spanner);
-                for (uint32_t i = 0; i < static_cast<uint32_t>(line->value_line_segment_count()); ++i) {
+                for (loia::u32 i = 0; i < static_cast<loia::u32>(line->value_line_segment_count()); ++i) {
                     line->move_value_line_segment_to_system(i, system);
                 }
                 if (spanner->is_guitar_bend()) {
                     GuitarBend *bend = to_guitar_bend(spanner);
-                    for (uint32_t i = 0; i < static_cast<uint32_t>(bend->hold_segments().size()); ++i) {
+                    for (loia::u32 i = 0; i < static_cast<loia::u32>(bend->hold_segments().size()); ++i) {
                         bend->move_hold_segment_to_system(i, system);
                     }
                 }
@@ -1809,13 +1810,13 @@ void SystemLayout::do_layout_note_spanners_linear(System *system, LayoutContext 
 void SystemLayout::process_slurs(System *system, LayoutContext &ctx, const loia::Vec<Spanner *> &slurs) {
     struct SlurSegEntry {
         Slur *slur = nullptr;
-        uint32_t seg_idx = 0;
+        loia::u32 seg_idx = 0;
     };
 
     loia::Vec<SlurSegEntry> segments;
     for (Spanner *sp : slurs) {
         Slur *slur = to_slur(sp);
-        uint32_t seg_idx = SlurTieLayout::layout_system(slur, system, ctx);
+        loia::u32 seg_idx = SlurTieLayout::layout_system(slur, system, ctx);
         SlurTieSegmentData *ss = slur->slur_segment_at(seg_idx);
         if (ss && ss->autoplace) {
             segments.push_back({slur, seg_idx});
@@ -1844,7 +1845,7 @@ void SystemLayout::process_slurs(System *system, LayoutContext &ctx, const loia:
 void SystemLayout::process_lines(System *system, LayoutContext &ctx, const loia::Vec<Spanner *> &lines, bool align) {
     struct LineSegEntry {
         SLine *value_line = nullptr;
-        uint32_t value_seg_idx = 0;
+        loia::u32 value_seg_idx = 0;
 
         LineSegmentDataBase *val_seg() const { return value_line ? value_line->value_line_segment_at(value_seg_idx) : nullptr; }
 
@@ -1872,7 +1873,7 @@ void SystemLayout::process_lines(System *system, LayoutContext &ctx, const loia:
     loia::Vec<LineSegEntry> segments;
     for (Spanner *sp : lines) {
         SLine *line = static_cast<SLine *>(sp);
-        const uint32_t seg_idx = TLayout::layout_system_value_s_line(line, system, ctx);
+        const loia::u32 seg_idx = TLayout::layout_system_value_s_line(line, system, ctx);
         if (const LineSegmentDataBase *seg = line->value_line_segment_at(seg_idx);
             seg && seg->autoplace && line->style().style_b(Sid::AUTOPLACE_ENABLED)) {
             segments.push_back({line, seg_idx});
@@ -1880,7 +1881,7 @@ void SystemLayout::process_lines(System *system, LayoutContext &ctx, const loia:
     }
 
     if (align && segments.size() > 1) {
-        const size_t nstaves = system->staves().size();
+        const loia::usize nstaves = system->staves().size();
         const double default_y = segments[0].pos_y();
         loia::Vec<double> y_above = loia::Vec<double>::filled(nstaves, loia::lowest_value<double>());
         loia::Vec<double> y_below = loia::Vec<double>::filled(nstaves, loia::lowest_value<double>());
@@ -2103,9 +2104,9 @@ void SystemLayout::restore_old_system_layout(System *system, LayoutContext &ctx)
 void SystemLayout::layout_system(System *system, LayoutContext &ctx, double leading_h_boxes_width) {
     SystemHeaderLayout::update_system_header_width(system, ctx);
 
-    size_t nstaves = system->staves().size();
+    loia::usize nstaves = system->staves().size();
 
-    for (size_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
+    for (loia::usize staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
         SysStaff *s = system->staves()[staff_idx];
         const Staff *staff = ctx.dom().staff(staff_idx);
         if (!staff->layout_show() || !s->show()) {
@@ -2162,9 +2163,9 @@ void SystemLayout::layout2(System *system, LayoutContext &ctx) {
     }
 
     system->set_pos(0.0, 0.0);
-    loia::Vec<loia::Pair<size_t, SysStaff *>> visible_staves;
+    loia::Vec<loia::Pair<loia::usize, SysStaff *>> visible_staves;
 
-    for (size_t i = 0; i < system->staves().size(); ++i) {
+    for (loia::usize i = 0; i < system->staves().size(); ++i) {
         const Staff *s = ctx.dom().staff(i);
         SysStaff *ss = system->staves()[i];
         if (s->layout_show() && ss->show()) {
@@ -2447,8 +2448,8 @@ double SystemLayout::min_distance(const System *top, const System *bottom, const
     double min_vertical_distance = conf.style_absolute(Sid::MIN_VERTICAL_DISTANCE);
     double dist =
         conf.is_vertical_spread_enabled() ? conf.style_absolute(Sid::MIN_SYSTEM_SPREAD) : conf.style_absolute(Sid::MIN_SYSTEM_DISTANCE);
-    size_t first_staff = 0;
-    size_t last_staff = 0;
+    loia::usize first_staff = 0;
+    loia::usize last_staff = 0;
 
     for (first_staff = 0; first_staff < top->staves().size() - 1; ++first_staff) {
         if (dom.staff(first_staff)->layout_show() && bottom->staff(first_staff)->show()) {
@@ -2575,14 +2576,14 @@ static Shape shape_relative_to_staff(const EngravingItem *item, double system_x)
 }
 
 void SystemLayout::collect_centerable_items(const System *system, loia::Vec<Gap> &gaps, loia::Vec<MMRest *> &mm_rests_to_center) {
-    const size_t n_staves = system->staves().size();
+    const loia::usize n_staves = system->staves().size();
     if (n_staves < 2) {
         return;
     }
 
     struct GapsOfStaff {
-        size_t for_items_below = muse::nidx;
-        size_t for_items_above = muse::nidx;
+        loia::usize for_items_below = muse::nidx;
+        loia::usize for_items_above = muse::nidx;
     };
 
     loia::Vec<GapsOfStaff> gaps_of_staff(n_staves);
@@ -2608,7 +2609,7 @@ void SystemLayout::collect_centerable_items(const System *system, loia::Vec<Gap>
         if (staff_idx >= n_staves) {
             return;
         }
-        const size_t gap_idx = above ? gaps_of_staff[staff_idx].for_items_above : gaps_of_staff[staff_idx].for_items_below;
+        const loia::usize gap_idx = above ? gaps_of_staff[staff_idx].for_items_above : gaps_of_staff[staff_idx].for_items_below;
         if (gap_idx == muse::nidx) {
             // The staff is hidden, or there is no staff on that side to center against
             return;
@@ -2651,7 +2652,7 @@ void SystemLayout::collect_centerable_items(const System *system, loia::Vec<Gap>
             if (staff_idx >= n_staves) {
                 continue;
             }
-            const size_t gap_idx = above ? gaps_of_staff[staff_idx].for_items_above : gaps_of_staff[staff_idx].for_items_below;
+            const loia::usize gap_idx = above ? gaps_of_staff[staff_idx].for_items_above : gaps_of_staff[staff_idx].for_items_below;
             if (gap_idx == muse::nidx) {
                 continue;
             }
@@ -2683,7 +2684,7 @@ void SystemLayout::collect_centerable_items(const System *system, loia::Vec<Gap>
         if (staff_idx >= n_staves) {
             continue;
         }
-        const size_t gap_idx = above ? gaps_of_staff[staff_idx].for_items_above : gaps_of_staff[staff_idx].for_items_below;
+        const loia::usize gap_idx = above ? gaps_of_staff[staff_idx].for_items_above : gaps_of_staff[staff_idx].for_items_below;
         if (gap_idx == muse::nidx) {
             continue;
         }
@@ -2880,7 +2881,7 @@ bool SystemLayout::whammy_bar_should_be_centered_between_staves(const WhammyBar 
 }
 
 bool SystemLayout::element_has_another_stacked_outside(const EngravingItem *element, ElementType element_type, const Shape &element_shape,
-                                                       const SkylineLine &skyline_line, uint32_t seg_idx) {
+                                                       const SkylineLine &skyline_line, loia::u32 seg_idx) {
     double elem_shape_left = element_shape.left();
     double elem_shape_right = element_shape.right();
     double elem_shape_top = element_shape.top();
@@ -2998,15 +2999,15 @@ SystemLayout::group_items_to_center_together(const loia::Vec<const CenterableIte
      * below the upper staff from the ones above the lower staff if they don't overlap). Other centerable items
      * join the group if they overlap horizontally, or if they are snapped to each other, so that they will
      * preserve their relative positions. */
-    const size_t n_items = items.size();
-    loia::Vec<size_t> group_ids = loia::Vec<size_t>::filled(n_items, muse::nidx);
-    size_t n_group_ids = 0;
+    const loia::usize n_items = items.size();
+    loia::Vec<loia::usize> group_ids = loia::Vec<loia::usize>::filled(n_items, muse::nidx);
+    loia::usize n_group_ids = 0;
 
-    for (size_t i = 0; i < n_items; ++i) {
+    for (loia::usize i = 0; i < n_items; ++i) {
         if (group_ids[i] == muse::nidx) {
             group_ids[i] = n_group_ids++;
         }
-        for (size_t j = i + 1; j < n_items; ++j) {
+        for (loia::usize j = i + 1; j < n_items; ++j) {
             const bool are_verses_of_the_same_block =
                 items[i]->is_lyrics && items[j]->is_lyrics && items[i]->on_upper_gap_staff == items[j]->on_upper_gap_staff;
             const SnapNode node_i{items[i]->item, items[i]->seg_idx};
@@ -3020,9 +3021,9 @@ SystemLayout::group_items_to_center_together(const loia::Vec<const CenterableIte
             if (group_ids[j] == muse::nidx) {
                 group_ids[j] = group_ids[i];
             } else if (group_ids[j] != group_ids[i]) {
-                const size_t id_to_merge = group_ids[j];
-                const size_t id_to_keep = group_ids[i];
-                for (size_t &group_id : group_ids) {
+                const loia::usize id_to_merge = group_ids[j];
+                const loia::usize id_to_keep = group_ids[i];
+                for (loia::usize &group_id : group_ids) {
                     if (group_id == id_to_merge) {
                         group_id = id_to_keep;
                     }
@@ -3031,11 +3032,11 @@ SystemLayout::group_items_to_center_together(const loia::Vec<const CenterableIte
         }
     }
 
-    loia::Vec<size_t> group_id_to_index = loia::Vec<size_t>::filled(n_group_ids, muse::nidx);
+    loia::Vec<loia::usize> group_id_to_index = loia::Vec<loia::usize>::filled(n_group_ids, muse::nidx);
     loia::Vec<loia::Vec<const CenterableItem *>> groups;
 
-    for (size_t i = 0; i < n_items; ++i) {
-        size_t &index = group_id_to_index[group_ids[i]];
+    for (loia::usize i = 0; i < n_items; ++i) {
+        loia::usize &index = group_id_to_index[group_ids[i]];
         if (index == muse::nidx) {
             index = groups.size();
             groups.emplace_back();

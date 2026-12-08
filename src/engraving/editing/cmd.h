@@ -21,6 +21,7 @@
  */
 #pragma once
 #include <loia/hash_map.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../dom/engravingobject.h"
@@ -63,7 +64,7 @@ loia::Vec<EngravingObject *> compound_objects(EngravingObject *object);
 
 struct CmdState {
     ScoreChanges changes;
-    size_t mutation_count = 0;
+    loia::usize mutation_count = 0;
     LayoutFlags layout_flags;
 
     bool excerpts_changed = false;

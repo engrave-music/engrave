@@ -25,6 +25,7 @@
 #include <loia/hash_map.h>
 #include <loia/io.h>
 #include <loia/math.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "../style/style.h"
@@ -209,7 +210,7 @@ loia::Array<PointF, 4> ChordLine::offset_points(const loia::Array<PointF, 4> &of
     loia::Array<PointF, 4> points = is_to_the_left() ?
                                         loia::Array<PointF, 4>{PointF(), PointF(0.0, y / 2), PointF(x / 2, y), PointF(x, y)} :
                                         loia::Array<PointF, 4>{PointF(), PointF(x / 2, 0.0), PointF(x, y / 2), PointF(x, y)};
-    for (size_t i = 0; i < points.size(); ++i) {
+    for (loia::usize i = 0; i < points.size(); ++i) {
         const PointF clamped_offset(clamp_chord_line_coordinate(offsets[i].x()), clamp_chord_line_coordinate(offsets[i].y()));
         const PointF computed = (points[i] * sp + clamped_offset) * mag;
         points[i] = PointF(clamp_chord_line_coordinate(computed.x()), clamp_chord_line_coordinate(computed.y()));
@@ -281,7 +282,7 @@ PropertyValue ChordLine::get_property_impl(Pid property_id) const {
 
 ChordLine::AppearanceState ChordLine::appearance_state() const {
     AppearanceState state;
-    for (size_t i = 0; i < ::mu::engraving::ChordLine::appearance_properties.size(); ++i) {
+    for (loia::usize i = 0; i < ::mu::engraving::ChordLine::appearance_properties.size(); ++i) {
         state.values[i] = get_property(::mu::engraving::ChordLine::appearance_properties[i]);
         state.flags[i] = property_flags(::mu::engraving::ChordLine::appearance_properties[i]);
     }
@@ -296,7 +297,7 @@ ChordLine::AppearanceState ChordLine::appearance_state() const {
 }
 
 void ChordLine::restore_appearance(const AppearanceState &state) {
-    for (size_t i = 0; i < ::mu::engraving::ChordLine::appearance_properties.size(); ++i) {
+    for (loia::usize i = 0; i < ::mu::engraving::ChordLine::appearance_properties.size(); ++i) {
         set_property(::mu::engraving::ChordLine::appearance_properties[i], state.values[i]);
         set_property_flags(::mu::engraving::ChordLine::appearance_properties[i], state.flags[i]);
     }

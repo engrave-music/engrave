@@ -21,6 +21,7 @@
  */
 
 #include <loia/hash_map.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "excerpt.h"
@@ -69,14 +70,14 @@ void MasterScore::check_midi_mapping() {
     for (Part *part : parts()) {
         for (const auto &pair : part->instruments()) {
             const Instrument *instr = pair.second;
-            for (size_t j = 0; j < instr->channel().size(); ++j) {
+            for (loia::usize j = 0; j < instr->channel().size(); ++j) {
                 drum.push_back(instr->use_drumset());
             }
         }
     }
     int last_channel = -1; // port*16+channel
     int last_drum_port = -1;
-    size_t index = 0;
+    loia::usize index = 0;
     for (const MidiMapping &m : midi_mapping_) {
         if (index >= drum.size()) {
             break;
@@ -163,13 +164,13 @@ void MasterScore::rebuild_excerpts_midi_mapping() {
             assert(p->instruments().size() == master_part->instruments().size());
             for (const auto &[tick, i_master] : master_part->instruments()) {
                 Instrument *i_local = p->instrument(Fraction::from_ticks(tick));
-                const size_t nchannels = i_master->channel().size();
+                const loia::usize nchannels = i_master->channel().size();
                 if (i_local->channel().size() != nchannels) {
                     // may happen, e.g., if user changes an instrument
                     (*i_local) = (*i_master);
                     continue;
                 }
-                for (size_t c = 0; c < nchannels; ++c) {
+                for (loia::usize c = 0; c < nchannels; ++c) {
                     InstrChannel *c_local = i_local->channel(static_cast<int>(c));
                     const InstrChannel *c_master = i_master->channel(static_cast<int>(c));
                     c_local->set_channel(c_master->channel());

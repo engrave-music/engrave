@@ -22,8 +22,6 @@
 
 #include "fluidsequencer.h"
 
-#include <stdint.h>
-
 #include <loia/bitset.h>
 #include <loia/fmt.h>
 #include <loia/io.h>
@@ -31,6 +29,7 @@
 #include <loia/math.h>
 #include <loia/optional.h>
 #include <loia/try.h>
+#include <loia/types.h>
 
 #include "audio/engine/internal/offlinecancellation.h"
 #include "audio/engine/internal/playbackcapture.h"
@@ -43,8 +42,8 @@ using namespace muse::audio::synth;
 using namespace muse::midi;
 using namespace muse::mpe;
 
-static constexpr uint32_t ctrl_on = 127;
-static constexpr uint32_t ctrl_off = 0;
+static constexpr loia::u32 ctrl_on = 127;
+static constexpr loia::u32 ctrl_off = 0;
 
 void FluidSequencer::init(const PlaybackSetupData &setup_data, const loia::Optional<midi::Program> &program_override,
                           bool use_dynamic_events, const channel_t max_channels) {
@@ -136,15 +135,15 @@ loia::Expected<void, StoreLimit> FluidSequencer::update_main_stream_events(const
         loia::StrBuf out;
         loia::format_to(out, "timeline {}\n", test::PlaybackCapture::id(this));
         const auto &flat = main_stream_events_.events;
-        const auto total = static_cast<uint32_t>(flat.size());
-        for (uint32_t i = 0; i < total;) {
+        const auto total = static_cast<loia::u32>(flat.size());
+        for (loia::u32 i = 0; i < total;) {
             const mpe::timestamp_t at = flat[i].timestamp;
-            uint32_t j = i + 1;
+            loia::u32 j = i + 1;
             while (j < total && flat[j].timestamp == at) {
                 ++j;
             }
             loia::format_to(out, "group {} {}\n", at, j - i);
-            for (uint32_t k = i; k < j; ++k) {
+            for (loia::u32 k = i; k < j; ++k) {
                 const auto *words = flat[k].event.midi20_words();
                 loia::format_to(out, "midi {} {} {} {}\n", words[0], words[1], words[2], words[3]);
             }
@@ -173,9 +172,9 @@ loia::Expected<bool, StoreLimit> FluidSequencer::add_playback_events(engine::Mid
     // The legacy map order is (group, seq). Notes are stored in emission (seq) order, so a stable order by
     // group is the map order; tracks whose groups were emitted in ascending order (the usual walk) need no
     // sort. Cold events and empty groups lower to no MIDI event and are skipped
-    const auto total = static_cast<uint32_t>(events.notes.size());
+    const auto total = static_cast<loia::u32>(events.notes.size());
     bool ascending = true;
-    for (uint32_t i = 1; i < total; ++i) {
+    for (loia::u32 i = 1; i < total; ++i) {
         if (i % 4096 == 0 && OfflineCancellation::requested()) {
             destination.clear();
             return false;
@@ -192,7 +191,7 @@ loia::Expected<bool, StoreLimit> FluidSequencer::add_playback_events(engine::Mid
             destination.clear();
             return loia::Unexpected(reserved.error());
         }
-        for (uint32_t i = 0; i < total; ++i) {
+        for (loia::u32 i = 0; i < total; ++i) {
             if (i % 4096 == 4095 && OfflineCancellation::requested()) {
                 destination.clear();
                 return false;
@@ -213,7 +212,7 @@ loia::Expected<bool, StoreLimit> FluidSequencer::add_playback_events(engine::Mid
         }
     }
 
-    for (uint32_t i = 0; i < total; ++i) {
+    for (loia::u32 i = 0; i < total; ++i) {
         if (OfflineCancellation::requested()) {
             destination.clear();
             return false;
@@ -236,8 +235,8 @@ loia::Expected<bool, StoreLimit> FluidSequencer::add_playback_events(engine::Mid
 loia::Expected<bool, StoreLimit> FluidSequencer::add_dynamic_events(engine::MidiTimeline &destination) {
     OfflineCancellation::SequencerScope phase;
     constexpr mpe::timestamp_t step_interval_us = 30000;
-    constexpr uint32_t k_poll_stride = 4096;
-    uint32_t sample_steps = 0;
+    constexpr loia::u32 k_poll_stride = 4096;
+    loia::u32 sample_steps = 0;
     bool cancelled = false;
     loia::Optional<StoreLimit> limit_error;
 
@@ -420,7 +419,7 @@ loia::Expected<void, StoreLimit> FluidSequencer::add_pedal_event(engine::MidiTim
 
 loia::Expected<void, StoreLimit> FluidSequencer::add_control_change(engine::MidiTimeline &destination, const mpe::timestamp_t timestamp,
                                                                     const int midi_control_idx, const channel_t channel_idx,
-                                                                    const uint32_t value) {
+                                                                    const loia::u32 value) {
     midi::Event cc(Event::Opcode::CONTROL_CHANGE, Event::MessageType::CHANNEL_VOICE10);
     cc.set_index(midi_control_idx);
     cc.set_channel(channel_idx);
@@ -435,8 +434,8 @@ loia::Expected<void, StoreLimit> FluidSequencer::add_control_change(engine::Midi
 loia::Expected<bool, StoreLimit> FluidSequencer::add_pitch_curve(engine::MidiTimeline &destination, const mpe::NoteRecord &note,
                                                                  const loia::Span<const mpe::CurvePoint> pitch_curve,
                                                                  const mpe::ArticulationRecord &art_meta, const channel_t channel_idx) {
-    constexpr uint32_t k_poll_stride = 4096;
-    uint32_t work = 0;
+    constexpr loia::u32 k_poll_stride = 4096;
+    loia::u32 work = 0;
 
     const timestamp_t note_timestamp_to = note.actual_timestamp + note.actual_duration;
     const timestamp_t pitch_bend_timestamp_to = loia::min(art_meta.timestamp + art_meta.overall_duration, note_timestamp_to);
@@ -462,8 +461,8 @@ loia::Expected<bool, StoreLimit> FluidSequencer::add_pitch_curve(engine::MidiTim
 
         //! NOTE: Increasing this number results in fewer points being interpolated
         constexpr mpe::pitch_level_t point_weight = mpe::pitch_level_step / 25;
-        size_t point_count = loia::abs(next_it->value - curr_it->value) / point_weight;
-        point_count = loia::max(point_count, size_t(1));
+        loia::usize point_count = loia::abs(next_it->value - curr_it->value) / point_weight;
+        point_count = loia::max(point_count, loia::usize(1));
 
         const auto points = lerp(curr_point, next_point, point_count);
 
@@ -490,7 +489,7 @@ loia::Expected<bool, StoreLimit> FluidSequencer::add_pitch_curve(engine::MidiTim
 }
 
 loia::Expected<void, StoreLimit> FluidSequencer::add_pitch_bend(engine::MidiTimeline &destination, const mpe::timestamp_t timestamp,
-                                                                const midi::channel_t channel_idx, const uint32_t value) {
+                                                                const midi::channel_t channel_idx, const loia::u32 value) {
     midi::Event event(Event::Opcode::PITCH_BEND, Event::MessageType::CHANNEL_VOICE10);
     event.set_channel(channel_idx);
     event.set_data(value);
@@ -502,8 +501,8 @@ loia::Expected<void, StoreLimit> FluidSequencer::add_pitch_bend(engine::MidiTime
 
 loia::Expected<bool, StoreLimit> FluidSequencer::add_sostenuto_events(engine::MidiTimeline &destination,
                                                                       const SostenutoTimeAndDurations &sostenuto_time_and_durations) {
-    constexpr uint32_t k_poll_stride = 4096;
-    uint32_t work = 0;
+    constexpr loia::u32 k_poll_stride = 4096;
+    loia::u32 work = 0;
 
     for (channel_t channel_idx = 0; channel_idx < k_fluid_channel_count; ++channel_idx) {
         const auto &channel_events = sostenuto_time_and_durations[channel_idx];
@@ -514,7 +513,7 @@ loia::Expected<bool, StoreLimit> FluidSequencer::add_sostenuto_events(engine::Mi
             destination.clear();
             return false;
         }
-        for (size_t i = 0; i < channel_events.size(); ++i) {
+        for (loia::usize i = 0; i < channel_events.size(); ++i) {
             if (++work >= k_poll_stride) {
                 work = 0;
                 if (OfflineCancellation::requested()) {

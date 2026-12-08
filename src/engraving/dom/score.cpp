@@ -32,6 +32,7 @@
 #include <loia/hash_map.h>
 #include <loia/io.h>
 #include <loia/math.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "../rendering/paddingtable.h"
@@ -513,7 +514,7 @@ void Score::rebuild_time_sig_map(Measure *measure) {
         if (!segment.is_time_sig_type()) {
             continue;
         }
-        for (size_t staff_idx = 0; staff_idx < staves_.size(); ++staff_idx) {
+        for (loia::usize staff_idx = 0; staff_idx < staves_.size(); ++staff_idx) {
             TimeSig *ts = to_time_sig(segment.element(staff_idx * ::mu::engraving::voices));
             if (ts) {
                 staff(staff_idx)->add_time_sig(ts);
@@ -898,7 +899,7 @@ MeasureBase *Score::first_mm() const {
 
 MeasureBase *Score::measure(int idx) const {
     if (idx < 0) return nullptr;
-    return measures_.at(static_cast<size_t>(idx));
+    return measures_.at(static_cast<loia::usize>(idx));
 }
 
 //    Returns a measure containing chords and/or rests
@@ -1175,7 +1176,7 @@ void Score::cmd_remove_part(Part *part) {
     EditStaveSharing::handle_remove_part(part);
 
     staff_idx_t sidx = staff_idx(part);
-    size_t n = part->nstaves();
+    loia::usize n = part->nstaves();
 
     for (staff_idx_t i = 0; i < n; ++i) {
         cmd_remove_staff(sidx);
@@ -1188,7 +1189,7 @@ void Score::cmd_remove_part(Part *part) {
     }
 }
 
-void Score::insert_part(Part *part, size_t target_part_idx) {
+void Score::insert_part(Part *part, loia::usize target_part_idx) {
     if (!part) {
         return;
     }
@@ -1227,7 +1228,7 @@ void Score::remove_part(Part *part) {
     part_idx_t index = muse::index_of(parts_, EngravingObject::dom_handle(part));
 
     if (index == muse::nidx) {
-        for (size_t i = 0; i < parts_.size(); ++i) {
+        for (loia::usize i = 0; i < parts_.size(); ++i) {
             if (resolve(parts_[i])->id() == part->id()) {
                 index = i;
                 break;
@@ -1255,7 +1256,7 @@ void Score::remove_part(Part *part) {
     set_instruments_changed(true);
 }
 
-static void rebase_stave_sharing_tracks(Score &score, size_t old_staff_count, auto new_staff_index) {
+static void rebase_stave_sharing_tracks(Score &score, loia::usize old_staff_count, auto new_staff_index) {
     bool changed = false;
     const auto remap = [&](track_idx_t track) {
         const auto old_staff = track2staff(track);
@@ -1321,8 +1322,8 @@ void Score::insert_staff(Staff *staff, staff_idx_t ridx) {
                 }
             } else if (s->is_s_line()) {
                 auto *line = static_cast<SLine *>(s);
-                const size_t n = line->value_line_segment_count();
-                for (size_t seg_i = 0; seg_i < n; ++seg_i) {
+                const loia::usize n = line->value_line_segment_count();
+                for (loia::usize seg_i = 0; seg_i < n; ++seg_i) {
                     line->value_line_segment_at(seg_i)->track = t;
                 }
             }
@@ -1408,8 +1409,8 @@ void Score::remove_staff(Staff *staff) {
                 }
             } else if (s->is_s_line()) {
                 auto *line = static_cast<SLine *>(s);
-                const size_t n = line->value_line_segment_count();
-                for (size_t seg_i = 0; seg_i < n; ++seg_i) {
+                const loia::usize n = line->value_line_segment_count();
+                for (loia::usize seg_i = 0; seg_i < n; ++seg_i) {
                     line->value_line_segment_at(seg_i)->track = t;
                 }
             }
@@ -1748,10 +1749,10 @@ ScoreOrder Score::score_order() const {
 
 void Score::set_score_order(ScoreOrder order) { score_order_ = loia::make_box<ScoreOrder>(loia::move(order)); }
 
-void Score::update_braces_and_barlines(Part *part, size_t new_index) {
+void Score::update_braces_and_barlines(Part *part, loia::usize new_index) {
     bool no_braces_found = true;
-    for (size_t index_in_part = 0; index_in_part < part->nstaves(); ++index_in_part) {
-        size_t index_in_score = part->staves()[index_in_part]->idx();
+    for (loia::usize index_in_part = 0; index_in_part < part->nstaves(); ++index_in_part) {
+        loia::usize index_in_score = part->staves()[index_in_part]->idx();
         for (BracketItem *bi : brackets(index_in_score)) {
             no_braces_found = false;
             if (bi->bracket_type() == BracketType::BRACE) {
@@ -1762,7 +1763,7 @@ void Score::update_braces_and_barlines(Part *part, size_t new_index) {
         }
     }
 
-    auto update_bracket_span = [this, part](size_t mod_index, size_t ref_index) {
+    auto update_bracket_span = [this, part](loia::usize mod_index, loia::usize ref_index) {
         Staff *mod_staff = staff(part->staves()[mod_index]->idx());
         Staff *ref_staff = staff(part->staves()[ref_index]->idx());
         mod_staff->change_property(Pid::STAFF_BARLINE_SPAN, ref_staff->get_property(Pid::STAFF_BARLINE_SPAN));
@@ -1811,7 +1812,7 @@ void Score::remap_brackets_and_barlines() {
         Staff *master_staff = master->staff(master_staff_idx);
         const auto staff_brackets = master->brackets(master_staff_idx);
 
-        for (size_t bracket_idx = 0; bracket_idx < staff_brackets.size(); ++bracket_idx) {
+        for (loia::usize bracket_idx = 0; bracket_idx < staff_brackets.size(); ++bracket_idx) {
             BracketItem *bracket = staff_brackets[bracket_idx];
             Staff *first_bracketed = nullptr;
             int span = 0;
@@ -1819,7 +1820,7 @@ void Score::remap_brackets_and_barlines() {
             // There is no guarantee that bracket->bracketSpan() is correctly bounded,
             // so masterStaffIdx + bracket->bracketSpan() might be > master->nstaves(),
             // in which case masterStaff below will become null.
-            size_t end_spanned_master_staff_idx = loia::min(master_staff_idx + bracket->bracket_span(), master->nstaves());
+            loia::usize end_spanned_master_staff_idx = loia::min(master_staff_idx + bracket->bracket_span(), master->nstaves());
 
             for (staff_idx_t spanned_master_st_idx = master_staff_idx; spanned_master_st_idx < end_spanned_master_staff_idx;
                  ++spanned_master_st_idx) {
@@ -2048,7 +2049,7 @@ void Score::remove_unmanaged_spanner(Spanner *s) {
 loia::Vec<staff_idx_t> Score::unique_staves() const {
     loia::Vec<staff_idx_t> sl;
 
-    for (size_t staff_idx = 0; staff_idx < nstaves(); ++staff_idx) {
+    for (loia::usize staff_idx = 0; staff_idx < nstaves(); ++staff_idx) {
         Staff *s = staff(staff_idx);
         if (s->has_links()) {
             bool already_in_list = false;
@@ -2237,8 +2238,8 @@ EngravingItem *Score::get_score_element_of_measure_base(MeasureBase *mb) const {
     return el;
 }
 
-size_t Score::nmeasures() const {
-    size_t n = 0;
+loia::usize Score::nmeasures() const {
+    loia::usize n = 0;
     for (const Measure *m = first_measure(); m; m = m->next_measure()) {
         n++;
     }
@@ -2275,7 +2276,7 @@ bool Score::has_lyrics() const {
 
     SegmentType st = SegmentType::CHORD_REST;
     for (Segment *seg = first_measure()->first(st); seg; seg = seg->next1(st)) {
-        for (size_t i = 0; i < ntracks(); ++i) {
+        for (loia::usize i = 0; i < ntracks(); ++i) {
             ChordRest *cr = to_chord_rest(seg->element(static_cast<int>(i)));
             if (cr && !cr->lyrics().empty()) {
                 return true;
@@ -2306,8 +2307,8 @@ int Score::lyric_count() const { return int(lyrics().size()); }
 loia::Vec<Lyrics *> Score::lyrics() const {
     loia::Vec<Lyrics *> result;
     SegmentType st = SegmentType::CHORD_REST;
-    for (size_t track = 0; track < ntracks(); track++) {
-        size_t max_lyrics = 1;
+    for (loia::usize track = 0; track < ntracks(); track++) {
+        loia::usize max_lyrics = 1;
         for (Measure *m = first_measure(); m; m = m->next_measure()) {
             m->set_playback_count(0);
         }
@@ -2317,7 +2318,7 @@ loia::Vec<Lyrics *> Score::lyrics() const {
             Fraction start_tick = Fraction::from_ticks(rs->tick);
             Fraction end_tick = Fraction::from_ticks(rs->end_tick());
             for (Measure *m = tick2measure(start_tick); m; m = m->next_measure()) {
-                size_t play_count = m->playback_count();
+                loia::usize play_count = m->playback_count();
                 for (Segment *seg = m->first(st); seg; seg = seg->next(st)) {
                     ChordRest *cr = to_chord_rest(seg->element(track));
                     if (!cr || cr->lyrics().empty()) {
@@ -2342,9 +2343,9 @@ loia::Vec<Lyrics *> Score::lyrics() const {
             }
         }
         // consider remaining lyrics
-        for (size_t lyrics_number = 0; lyrics_number < max_lyrics; lyrics_number++) {
+        for (loia::usize lyrics_number = 0; lyrics_number < max_lyrics; lyrics_number++) {
             for (Measure *m = first_measure(); m; m = m->next_measure()) {
-                size_t play_count = m->playback_count();
+                loia::usize play_count = m->playback_count();
                 if (lyrics_number < play_count) {
                     continue;
                 }
@@ -2401,7 +2402,7 @@ int Score::harmony_count() const {
 
 int Score::keysig() const {
     Key result = Key::C;
-    for (size_t staff_idx = 0; staff_idx < nstaves(); ++staff_idx) {
+    for (loia::usize staff_idx = 0; staff_idx < nstaves(); ++staff_idx) {
         Staff *st = staff(staff_idx);
         constexpr Fraction t(0, 1);
         Key key = st->concert_key(t);
@@ -2559,7 +2560,7 @@ Part *Score::part_by_id(const ID &part_id) const {
 
 void Score::clear_system_object_staves() { system_object_staves_.clear(); }
 
-void Score::add_system_object_staff(Staff *staff, size_t position) {
+void Score::add_system_object_staff(Staff *staff, loia::usize position) {
     if (!staff) {
         return;
     }
@@ -2591,7 +2592,7 @@ const loia::Vec<Staff *> Score::system_object_staves_with_top_staff() const {
     return result;
 }
 
-size_t Score::visible_part_count() const {
+loia::usize Score::visible_part_count() const {
     int count = 0;
     for (const Part *part : parts()) {
         if (part->show()) {
@@ -2635,7 +2636,7 @@ bool Score::has_shared_parts() const {
     return false;
 }
 
-size_t Score::visible_staves_count() const {
+loia::usize Score::visible_staves_count() const {
     int count = 0;
     for (const Staff *staff : staves()) {
         if (staff->show()) {
@@ -2679,7 +2680,7 @@ void Score::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
 ///   Rebuild tie connections.
 
 void Score::connect_ties(bool silent) {
-    size_t tracks = nstaves() * ::mu::engraving::voices;
+    loia::usize tracks = nstaves() * ::mu::engraving::voices;
     Measure *m = first_measure();
     if (!m) {
         return;
@@ -3008,7 +3009,7 @@ void Score::update_channel() {
                     continue;
                 }
                 Chord *c = to_chord(e);
-                size_t channel = st->channel(c->tick(), c->voice());
+                loia::usize channel = st->channel(c->tick(), c->voice());
                 Instrument *instr = c->part()->instrument(c->tick());
                 if (channel >= instr->channel().size()) {
                     LOGD() << "Channel " << channel << " too high. Max " << instr->channel().size();
@@ -3025,15 +3026,15 @@ void Score::update_channel() {
     }
 }
 
-const SystemDivider *Score::system_divider(size_t system_idx, SystemDividerType type) const {
+const SystemDivider *Score::system_divider(loia::usize system_idx, SystemDividerType type) const {
     if (auto it = system_dividers_.find(system_idx); it != system_dividers_.end()) {
-        return resolve(it->second[static_cast<size_t>(type)]);
+        return resolve(it->second[static_cast<loia::usize>(type)]);
     }
 
     return nullptr;
 }
 
-void Score::add_system_divider(size_t system_idx, OwnedPtr<SystemDivider> divider) {
+void Score::add_system_divider(loia::usize system_idx, OwnedPtr<SystemDivider> divider) {
     const auto assign_ids = [&](auto &&self, EngravingItem &item) -> void {
         if (!item.eid().is_valid()) item.assign_new_eid();
         for_each_owned_item_child(item, [&](EngravingItem *child) {
@@ -3042,7 +3043,7 @@ void Score::add_system_divider(size_t system_idx, OwnedPtr<SystemDivider> divide
     };
     divider->set_ownership_parent(this);
     assign_ids(assign_ids, *divider);
-    const auto side = static_cast<size_t>(divider->divider_type());
+    const auto side = static_cast<loia::usize>(divider->divider_type());
     SystemDividerId &slot = system_dividers_[system_idx][side];
     if (SystemDivider *old = resolve(slot)) {
         slot = {};
@@ -3052,7 +3053,7 @@ void Score::add_system_divider(size_t system_idx, OwnedPtr<SystemDivider> divide
     slot = EngravingObject::dom_handle(divider.release());
 }
 
-BracketType Score::bracket_type(staff_idx_t staff_idx, size_t idx) const {
+BracketType Score::bracket_type(staff_idx_t staff_idx, loia::usize idx) const {
     const auto staff_brackets = brackets(staff_idx);
     if (idx < staff_brackets.size()) {
         return staff_brackets[idx]->bracket_type();
@@ -3060,7 +3061,7 @@ BracketType Score::bracket_type(staff_idx_t staff_idx, size_t idx) const {
     return BracketType::NO_BRACKET;
 }
 
-size_t Score::bracket_span(staff_idx_t staff_idx, size_t idx) const {
+loia::usize Score::bracket_span(staff_idx_t staff_idx, loia::usize idx) const {
     const auto staff_brackets = brackets(staff_idx);
     if (idx < staff_brackets.size()) {
         return staff_brackets[idx]->bracket_span();
@@ -3076,15 +3077,15 @@ DomHandleRange<BracketItem> Score::brackets(staff_idx_t staff_idx) const {
 }
 
 loia::Vec<BracketItemId> &Score::mut_bracket_ids(staff_idx_t staff_idx) {
-    const size_t new_size = loia::max(static_cast<size_t>(staff_idx) + 1, staves_.size());
+    const loia::usize new_size = loia::max(static_cast<loia::usize>(staff_idx) + 1, staves_.size());
     if (brackets_.size() < new_size) {
         brackets_.resize(new_size);
     }
     return brackets_[staff_idx];
 }
 
-size_t Score::bracket_levels(staff_idx_t staff_idx) const {
-    size_t columns = 0;
+loia::usize Score::bracket_levels(staff_idx_t staff_idx) const {
+    loia::usize columns = 0;
     for (const BracketItem *bi : brackets(staff_idx)) {
         columns = loia::max(columns, bi->column());
     }

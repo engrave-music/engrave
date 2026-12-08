@@ -26,6 +26,7 @@
 #include <loia/hash_map.h>
 #include <loia/limits.h>
 #include <loia/math.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "../paddingtable.h"
@@ -179,7 +180,7 @@ void AccidentalsLayout::split_into_sub_chords(AccidentalsLayoutContext &ctx) {
 
     static constexpr int line_diff_of_seventh = 6;
 
-    for (size_t i = 1; i < ctx.all_accidentals.size(); ++i) {
+    for (loia::usize i = 1; i < ctx.all_accidentals.size(); ++i) {
         Accidental *prev_acc = ctx.all_accidentals[i - 1];
         Accidental *cur_acc = ctx.all_accidentals[i];
         bool start_new_group = cur_acc->line() - prev_acc->line() >= line_diff_of_seventh;
@@ -203,7 +204,7 @@ void AccidentalsLayout::merge_adjacent_sub_groups_if_too_small(AccidentalsLayout
     bool grouping_changed = false;
     do {
         grouping_changed = false;
-        for (size_t i = 0; i < ctx.accidental_sub_chords.size() - 1; ++i) {
+        for (loia::usize i = 0; i < ctx.accidental_sub_chords.size() - 1; ++i) {
             loia::Vec<Accidental *> &this_group = ctx.accidental_sub_chords[i];
             loia::Vec<Accidental *> &next_group = ctx.accidental_sub_chords[i + 1];
             bool group_is_small = this_group.size() + next_group.size() <= ctx.small_group_limit();
@@ -232,9 +233,9 @@ void AccidentalsLayout::merge_sub_groups_with_octaves_across(AccidentalsLayoutCo
     bool found_octave = false;
     do {
         found_octave = false;
-        for (size_t i = 0; i < ctx.accidental_sub_chords.size() - 1; ++i) {
+        for (loia::usize i = 0; i < ctx.accidental_sub_chords.size() - 1; ++i) {
             loia::Vec<Accidental *> &this_group = ctx.accidental_sub_chords[i];
-            for (size_t j = i + 1; j < ctx.accidental_sub_chords.size(); ++j) {
+            for (loia::usize j = i + 1; j < ctx.accidental_sub_chords.size(); ++j) {
                 loia::Vec<Accidental *> &next_group = ctx.accidental_sub_chords[j];
                 found_octave = is_octave_across_groups(this_group, next_group);
                 if (found_octave) {
@@ -339,7 +340,7 @@ AccidentalGroups AccidentalsLayout::split_into_priority_groups(loia::Vec<Acciden
         groups = split_according_to_accid_displacement(accidentals, ctx);
     }
 
-    size_t cur_groups_count = groups.size();
+    loia::usize cur_groups_count = groups.size();
     if (ctx.align_octaves_across_sub_chords()) {
         merge_sub_groups_with_octaves_across(ctx);
         if (groups.size() != cur_groups_count) {
@@ -441,7 +442,7 @@ AccidentalGroups AccidentalsLayout::split_according_to_note_displacement(loia::V
         move_seconds_in_same_group(sub_groups);
     }
 
-    for (size_t i = 0; i < sub_groups.size(); ++i) {
+    for (loia::usize i = 0; i < sub_groups.size(); ++i) {
         for (Accidental *acc : sub_groups[i]) {
             acc->mutldata()->vertical_subgroup = static_cast<int>(i);
         }
@@ -471,10 +472,10 @@ void AccidentalsLayout::move_seconds_in_same_group(AccidentalGroups &sub_groups)
     bool second_moved = false;
     do {
         second_moved = false;
-        for (size_t i = 0; i < sub_groups.size() - 1; ++i) {
+        for (loia::usize i = 0; i < sub_groups.size() - 1; ++i) {
             loia::Vec<Accidental *> &this_group = sub_groups[i];
             loia::Vec<Accidental *> &next_group = sub_groups[i + 1];
-            for (size_t j = 0; j < this_group.size(); ++j) {
+            for (loia::usize j = 0; j < this_group.size(); ++j) {
                 Accidental *acc1 = this_group[j];
                 for (Accidental *second_acc : acc1->ldata()->seconds.value()) {
                     if (muse::remove(next_group, second_acc)) {
@@ -503,7 +504,7 @@ void AccidentalsLayout::move_seconds_in_same_group(AccidentalGroups &sub_groups)
 }
 
 void AccidentalsLayout::determine_stacking_order(loia::Vec<Accidental *> &accidentals, AccidentalsLayoutContext &ctx) {
-    size_t group_size = accidentals.size();
+    loia::usize group_size = accidentals.size();
 
     if (group_size <= ctx.small_group_limit()) {
         compute_standard_ordering(accidentals, ctx);
@@ -526,7 +527,7 @@ void AccidentalsLayout::compute_ordering_with_least_columns(loia::Vec<Accidental
         loia::HashMap<Accidental *, int> accidental_column;
         accidental_column[acc_group.front()] = 0;
         int max_column = 0;
-        for (size_t i = 1; i < acc_group.size(); ++i) {
+        for (loia::usize i = 1; i < acc_group.size(); ++i) {
             Accidental *acc1 = acc_group[i];
             accidental_column[acc1] = max_column;
             for (int j = static_cast<int>(i - 1); j >= 0; --j) {
@@ -573,7 +574,7 @@ void AccidentalsLayout::compute_standard_ordering(loia::Vec<Accidental *> &accid
 }
 
 void AccidentalsLayout::compute_compact_ordering(loia::Vec<Accidental *> &accidentals, AccidentalsLayoutContext &ctx) {
-    const size_t tot_accid_number = accidentals.size();
+    const loia::usize tot_accid_number = accidentals.size();
     Accidental *const bottom_acc = accidentals.back();
 
     loia::Vec<Accidental *> accidentals_placed;
@@ -939,14 +940,14 @@ void AccidentalsLayout::collect_vertical_sets_of_offset_octaves(loia::HashSet<Ac
                                                                 loia::BTreeMap<Accidental *, loia::Vec<Accidental *>> &vertical_sets,
                                                                 AccidentalsLayoutContext &ctx) {
     for (loia::Vec<Accidental *> &accidental_group : ctx.accidental_sub_chords) {
-        for (size_t i = 0; i < accidental_group.size(); ++i) {
+        for (loia::usize i = 0; i < accidental_group.size(); ++i) {
             Accidental *acc1 = accidental_group[i];
             acc1->ldata()->column.value();
             if (muse::contains(accidentals_already_grouped, acc1)) {
                 continue;
             }
             double x1 = x_pos_relative_to_segment(acc1);
-            for (size_t j = i + 1; j < accidental_group.size(); ++j) {
+            for (loia::usize j = i + 1; j < accidental_group.size(); ++j) {
                 Accidental *acc2 = accidental_group[j];
                 if (!is_octave(acc1, acc2) || muse::contains(accidentals_already_grouped, acc2)) {
                     continue;
@@ -978,7 +979,7 @@ void AccidentalsLayout::collect_vertical_sets_of_offset_octaves(loia::HashSet<Ac
 void AccidentalsLayout::collect_vertical_sets(loia::HashSet<Accidental *> &accidentals_already_grouped,
                                               loia::BTreeMap<Accidental *, loia::Vec<Accidental *>> &vertical_sets,
                                               AccidentalsLayoutContext &ctx) {
-    for (size_t i = 0; i < ctx.all_accidentals.size(); ++i) {
+    for (loia::usize i = 0; i < ctx.all_accidentals.size(); ++i) {
         Accidental *acc1 = ctx.all_accidentals[i];
         if (muse::contains(accidentals_already_grouped, acc1)) {
             continue;
@@ -986,7 +987,7 @@ void AccidentalsLayout::collect_vertical_sets(loia::HashSet<Accidental *> &accid
         int column1 = acc1->ldata()->column;
         int vertical_sub1 = acc1->ldata()->vertical_subgroup;
         double x1 = x_pos_relative_to_segment(acc1);
-        for (size_t j = i + 1; j < ctx.all_accidentals.size(); ++j) {
+        for (loia::usize j = i + 1; j < ctx.all_accidentals.size(); ++j) {
             Accidental *acc2 = ctx.all_accidentals[j];
             if (acc2->accidental_type() != acc1->accidental_type() || muse::contains(accidentals_already_grouped, acc2) ||
                 !muse::real_is_equal(acc1->mag(), acc2->mag())) {
@@ -1014,7 +1015,7 @@ void AccidentalsLayout::align_vertical_sets(AccidentalGroups &vert_sets, Acciden
     AccidentalGroups accidental_columns;
     for (loia::Vec<Accidental *> &group : ctx.accidental_sub_chords) {
         for (Accidental *acc : group) {
-            size_t column = acc->ldata()->column;
+            loia::usize column = acc->ldata()->column;
             while (accidental_columns.size() <= column) {
                 accidental_columns.push_back(loia::Vec<Accidental *>());
             }
@@ -1035,9 +1036,9 @@ void AccidentalsLayout::align_vertical_sets(AccidentalGroups &vert_sets, Acciden
         }
 
         // Re-check the outer ones for collisions
-        size_t cur_column = vert_set.front()->ldata()->column.value();
+        loia::usize cur_column = vert_set.front()->ldata()->column.value();
         Shape accidental_group_shape;
-        for (size_t column = 0; column < accidental_columns.size(); ++column) {
+        for (loia::usize column = 0; column < accidental_columns.size(); ++column) {
             if (column < cur_column) {
                 continue;
             }

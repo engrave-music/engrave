@@ -4,6 +4,7 @@
 #include <loia/diag.h>
 #include <loia/hash_map.h>
 #include <loia/str_view.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "engraving/types/constants.h"
@@ -140,7 +141,7 @@ void GP67DomBuilder::build_gp_master_tracks(pugi::xml_node master_track) {
             //! TODO volume and pan(balance) of mixer are set here
         } else if (node_name == "Tracks") {
             loia::String tracks = xml_text(current_node);
-            size_t tracks_count = muse::text_ops::split(tracks, ' ').size();
+            loia::usize tracks_count = muse::text_ops::split(tracks, ' ').size();
             master_tracks->set_tracks_count(tracks_count);
         }
 

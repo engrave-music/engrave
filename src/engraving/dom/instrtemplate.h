@@ -24,6 +24,7 @@
 #include <loia/array.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "clef.h"
@@ -84,7 +85,7 @@ struct InstrumentTemplate {
     loia::String music_xml_id; ///< used in MusicXML 3.0
     loia::String description;  ///< a longer description of the instrument
 
-    size_t staff_count = 0;
+    loia::usize staff_count = 0;
     int sequence_order = 0;
 
     Trait trait;
@@ -159,7 +160,7 @@ struct InstrumentGroup {
 struct InstrumentIndex {
     int group_index = 0;
     int instr_index = 0;
-    size_t template_count = 0;
+    loia::usize template_count = 0;
     const InstrumentTemplate *instr_template = nullptr;
 
     InstrumentIndex(int g, int i, const InstrumentTemplate *it);

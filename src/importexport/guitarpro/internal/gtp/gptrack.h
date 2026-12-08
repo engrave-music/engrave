@@ -1,11 +1,10 @@
 #ifndef MU_IMPORTEXPORT_GPTRACK_H
 #define MU_IMPORTEXPORT_GPTRACK_H
 
-#include <stddef.h>
-
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -116,16 +115,16 @@ struct GPTrack {
 
     loia::Vec<InstrumentString> strings() const {
         loia::Vec<InstrumentString> ss;
-        for (size_t i = 0; i < staff_properties_value.tuning.size(); ++i) {
+        for (loia::usize i = 0; i < staff_properties_value.tuning.size(); ++i) {
             ss.push_back({static_cast<int>(i + 1), staff_properties_value.tuning[i]});
         }
 
         return ss;
     }
 
-    void set_staff_count(size_t n) { staff_count_value = n; }
+    void set_staff_count(loia::usize n) { staff_count_value = n; }
 
-    size_t staff_count() const { return staff_count_value; }
+    loia::usize staff_count() const { return staff_count_value; }
 
     void set_transpose(int t) { transpose_value = t; }
 
@@ -159,7 +158,7 @@ protected:
     int midi_channel_value{0};
     bool is_guitar_value{false};
     int idx_value{-1};
-    size_t staff_count_value{1};
+    loia::usize staff_count_value{1};
     StaffProperties staff_properties_value;
     loia::HashMap<loia::String, Sound> sounds_value;
     loia::BTreeMap<SoundAutomationPos, SoundAutomation> automations;

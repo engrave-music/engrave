@@ -22,6 +22,7 @@
 #pragma once
 
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -55,7 +56,7 @@ public:
         Part::clear_dom_links_for_rollback();
     }
 
-    void add_origin_part(Part *p, size_t position = muse::nidx);
+    void add_origin_part(Part *p, loia::usize position = muse::nidx);
     void remove_origin_part(Part *p);
 
     loia::Vec<Part *> origin_parts() const;

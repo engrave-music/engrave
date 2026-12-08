@@ -22,8 +22,6 @@
 
 #include "exportmidi.h"
 
-#include <stdint.h>
-
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/btree.h>
@@ -69,7 +67,7 @@ constexpr double k_pitch_bend_range_rpn_semitones = 12.0;
 constexpr double k_pitch_bend_range_default_semitones = 2.0;
 constexpr muse::mpe::timestamp_t k_dynamic_step_us = 30000;
 
-bool check_budget(uint64_t bytes = 0) {
+bool check_budget(loia::u64 bytes = 0) {
     if (auto *budget = muse::io::active_write_budget) {
         return bytes ? budget->charge(bytes) : budget->poll();
     }
@@ -128,13 +126,13 @@ int note_velocity(const muse::mpe::NoteRecord &note, loia::Span<const muse::mpe:
     return loia::clamp(expression_level(level), 1, 127);
 }
 
-uint8_t note_pitch_index(muse::mpe::pitch_level_t pitch_level) {
+loia::u8 note_pitch_index(muse::mpe::pitch_level_t pitch_level) {
     const float steps =
         muse::mpe::zero_pitch_level_midi_equivalent + static_cast<float>(pitch_level) / static_cast<float>(muse::mpe::pitch_level_step);
-    return static_cast<uint8_t>(loia::clamp(loia::floor(steps + 0.5f), 0.0f, 127.0f));
+    return static_cast<loia::u8>(loia::clamp(loia::floor(steps + 0.5f), 0.0f, 127.0f));
 }
 
-double note_tuning_semitones(muse::mpe::pitch_level_t pitch_level, uint8_t midi_pitch) {
+double note_tuning_semitones(muse::mpe::pitch_level_t pitch_level, loia::u8 midi_pitch) {
     const int semitones = static_cast<int>(midi_pitch) - muse::mpe::zero_pitch_level_midi_equivalent;
     const muse::mpe::pitch_level_t delta = pitch_level - semitones * muse::mpe::pitch_level_step;
     return static_cast<double>(delta) / static_cast<double>(muse::mpe::pitch_level_step);
@@ -150,7 +148,7 @@ int pitch_bend_from_level(muse::mpe::pitch_level_t pitch_level, double range_sem
     return pitch_bend_from_semitones(semitones, range_semitones);
 }
 
-MidiEvent make_pitch_bend(uint8_t channel, int value) {
+MidiEvent make_pitch_bend(loia::u8 channel, int value) {
     return MidiEvent(ME_PITCHBEND, channel, static_cast<uchar>(value & 0x7f), static_cast<uchar>((value >> 7) & 0x7f));
 }
 
@@ -227,7 +225,7 @@ struct MidiTimeMap {
 
 // Priority ensures canonical SMF ordering at equal ticks:
 // meta/setup -> note-off -> bend center reset -> dynamic channel setup -> controllers/active bend -> note-on.
-enum class EventOrder : uint8_t {
+enum class EventOrder : loia::u8 {
     META_OR_SETUP = 0,
     NOTE_OFF = 1,
     BEND_RESET = 2,
@@ -249,13 +247,13 @@ struct BendPoint {
 };
 
 struct LoweredNote {
-    size_t track_idx = 0;
+    loia::usize track_idx = 0;
     int port = 0;
-    uint8_t base_channel = 0;
-    uint8_t assigned_channel = 0;
+    loia::u8 base_channel = 0;
+    loia::u8 assigned_channel = 0;
     const InstrChannel *instr_channel = nullptr;
-    uint8_t midi_pitch = 0;
-    uint8_t velocity = 0;
+    loia::u8 midi_pitch = 0;
+    loia::u8 velocity = 0;
     int start_tick = 0;
     int end_tick = 0;
     int bend_end_tick = 0;
@@ -300,15 +298,15 @@ bool reconcile_unisons(const loia::Vec<MidiTrack> &tracks, loia::Vec<loia::Vec<P
     struct NoteRef {
         int tick = 0;
         EventOrder order = EventOrder::NOTE_OFF;
-        size_t track_idx = 0;
-        size_t event_idx = 0;
+        loia::usize track_idx = 0;
+        loia::usize event_idx = 0;
     };
 
     loia::Vec<NoteRef> refs;
-    for (size_t ti = 0; ti < pending.size(); ++ti) {
+    for (loia::usize ti = 0; ti < pending.size(); ++ti) {
         if (!check_budget()) return false;
         const auto &list = pending[ti];
-        for (size_t ei = 0; ei < list.size(); ++ei) {
+        for (loia::usize ei = 0; ei < list.size(); ++ei) {
             if (!list[ei].discard && list[ei].event.type() == ME_NOTEON) {
                 if (!check_budget(sizeof(NoteRef))) return false;
                 refs.push_back(NoteRef{list[ei].tick, list[ei].order, ti, ei});
@@ -326,8 +324,8 @@ bool reconcile_unisons(const loia::Vec<MidiTrack> &tracks, loia::Vec<loia::Vec<P
 
     struct UnisonKey {
         int port = 0;
-        uint8_t channel = 0;
-        uint8_t pitch = 0;
+        loia::u8 channel = 0;
+        loia::u8 pitch = 0;
 
         bool operator<(const UnisonKey &o) const noexcept {
             if (port != o.port) return port < o.port;
@@ -337,14 +335,14 @@ bool reconcile_unisons(const loia::Vec<MidiTrack> &tracks, loia::Vec<loia::Vec<P
     };
 
     struct UnisonState {
-        uint32_t active_count = 0;
-        size_t active_track = 0;
-        size_t active_event_idx = 0;
+        loia::u32 active_count = 0;
+        loia::usize active_track = 0;
+        loia::usize active_event_idx = 0;
         int last_on_tick = -1;
     };
 
     loia::FlatMap<UnisonKey, UnisonState> states;
-    loia::Vec<loia::Pair<size_t, PendingEvent>> additions;
+    loia::Vec<loia::Pair<loia::usize, PendingEvent>> additions;
 
     for (const NoteRef &ref : refs) {
         if (!check_budget()) return false;
@@ -358,7 +356,7 @@ bool reconcile_unisons(const loia::Vec<MidiTrack> &tracks, loia::Vec<loia::Vec<P
             } else if (ref.track_idx != st.active_track) {
                 // Hoist the final note-off onto the track that struck the active note.
                 pe.discard = true;
-                if (!check_budget(sizeof(loia::Pair<size_t, PendingEvent>))) return false;
+                if (!check_budget(sizeof(loia::Pair<loia::usize, PendingEvent>))) return false;
                 additions.emplace_back(st.active_track, PendingEvent{pe.tick, EventOrder::NOTE_OFF, pe.event, false});
             }
         } else {
@@ -374,7 +372,7 @@ bool reconcile_unisons(const loia::Vec<MidiTrack> &tracks, loia::Vec<loia::Vec<P
                     ++st.active_count;
                 } else {
                     // Staggered overlap: close the earlier note right before restriking.
-                    if (!check_budget(sizeof(loia::Pair<size_t, PendingEvent>))) return false;
+                    if (!check_budget(sizeof(loia::Pair<loia::usize, PendingEvent>))) return false;
                     additions.emplace_back(st.active_track, PendingEvent{pe.tick, EventOrder::NOTE_OFF,
                                                                          MidiEvent(ME_NOTEON, key.channel, key.pitch, 0), false});
                     ++st.active_count;
@@ -443,9 +441,9 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
         builder.play_repeats = midi_expand_repeats;
         builder.metronome_enabled = false;
         auto check_cb = [] { return !check_budget(); };
-        auto charge_working = [](uint64_t bytes) { return check_budget(bytes); };
-        const loia::Optional<loia::FnRef<bool(uint64_t)>> charge_ref =
-            muse::io::active_write_budget ? loia::Optional<loia::FnRef<bool(uint64_t)>>(charge_working) : loia::nullopt;
+        auto charge_working = [](loia::u64 bytes) { return check_budget(bytes); };
+        const loia::Optional<loia::FnRef<bool(loia::u64)>> charge_ref =
+            muse::io::active_write_budget ? loia::Optional<loia::FnRef<bool(loia::u64)>>(charge_working) : loia::nullopt;
         auto built = builder.build(master, loia::FnRef<bool()>(check_cb), charge_ref);
         if (!built) {
             if (built.error().kind == PlaybackBuildError::Kind::StoreLimit) {
@@ -462,13 +460,13 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
     if (!time_map.ok) return false;
 
     loia::Vec<loia::Vec<PendingEvent>> pending(tracks.size());
-    const auto emit = [&](size_t track_idx, int tick, EventOrder order, MidiEvent ev) -> bool {
+    const auto emit = [&](loia::usize track_idx, int tick, EventOrder order, MidiEvent ev) -> bool {
         if (!check_budget(sizeof(PendingEvent))) return false;
         pending[track_idx].push_back(PendingEvent{loia::max(0, tick), order, loia::move(ev), false});
         return true;
     };
 
-    const auto emit_channel_setup = [&](size_t track_idx, int tick, EventOrder order, uint8_t channel, const InstrChannel *ch,
+    const auto emit_channel_setup = [&](loia::usize track_idx, int tick, EventOrder order, loia::u8 channel, const InstrChannel *ch,
                                         bool include_bank, bool reset_and_rpn) -> bool {
         if (reset_and_rpn) {
             if (!emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_RESET_ALL_CTRL, 0))) return false;
@@ -513,7 +511,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
     }
 
     // Reserve all statically mapped channels per MIDI port so dynamic bend channels never collide with them.
-    loia::FlatMap<int, uint16_t> static_port_channels;
+    loia::FlatMap<int, loia::u16> static_port_channels;
     for (const Part *part : master->parts()) {
         if (!part) continue;
         for (const auto &pair : part->instruments()) {
@@ -521,23 +519,23 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                 const InstrChannel *ch = master->playback_channel(instr_chan);
                 if (!ch) continue;
                 const int ch_port = master->midi_port(ch->channel());
-                const uint8_t channel = static_cast<uint8_t>(master->midi_channel(ch->channel()) & 0x0f);
-                static_port_channels[ch_port] |= static_cast<uint16_t>(1u << channel);
+                const loia::u8 channel = static_cast<loia::u8>(master->midi_channel(ch->channel()) & 0x0f);
+                static_port_channels[ch_port] |= static_cast<loia::u16>(1u << channel);
             }
         }
     }
 
-    loia::FlatSet<loia::Pair<size_t, uint8_t>> configured_track_channels;
-    loia::FlatMap<loia::Pair<staff_idx_t, int>, size_t> overflow_port_tracks;
+    loia::FlatSet<loia::Pair<loia::usize, loia::u8>> configured_track_channels;
+    loia::FlatMap<loia::Pair<staff_idx_t, int>, loia::usize> overflow_port_tracks;
 
-    const auto resolve_target_track = [&](staff_idx_t local_staff, int port, uint8_t channel,
-                                          const InstrChannel *ch) -> loia::Optional<size_t> {
+    const auto resolve_target_track = [&](staff_idx_t local_staff, int port, loia::u8 channel,
+                                          const InstrChannel *ch) -> loia::Optional<loia::usize> {
         if (tracks[local_staff].out_port() == port) {
             return local_staff;
         }
         const auto key = loia::Pair<staff_idx_t, int>{local_staff, port};
         auto it = overflow_port_tracks.find(key);
-        size_t target_idx = 0;
+        loia::usize target_idx = 0;
         if (it == overflow_port_tracks.end()) {
             if (!check_budget(sizeof(MidiTrack) + sizeof(loia::Vec<PendingEvent>))) return loia::nullopt;
             target_idx = tracks.size();
@@ -551,7 +549,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
             if (staff) {
                 const loia::String part_name = staff->part_name();
                 const auto *raw = reinterpret_cast<const unsigned char *>(part_name.c_str());
-                const size_t len = part_name.size() + 1;
+                const loia::usize len = part_name.size() + 1;
                 loia::Vec<unsigned char> data(raw, raw + len);
                 MidiEvent name_ev;
                 name_ev.set_type(ME_META);
@@ -592,7 +590,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
             // Track name
             const loia::String part_name = staff->part_name();
             const auto *raw = reinterpret_cast<const unsigned char *>(part_name.c_str());
-            const size_t len = part_name.size() + 1;
+            const loia::usize len = part_name.size() + 1;
             loia::Vec<unsigned char> data(raw, raw + len);
             MidiEvent name_ev;
             name_ev.set_type(ME_META);
@@ -680,7 +678,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                         const InstrChannel *ch = master->playback_channel(instr_chan);
                         if (!ch) continue;
                         if (master->midi_port(ch->channel()) != tracks[staff_idx].out_port()) continue;
-                        const uint8_t channel = static_cast<uint8_t>(master->midi_channel(ch->channel()) & 0x0f);
+                        const loia::u8 channel = static_cast<loia::u8>(master->midi_channel(ch->channel()) & 0x0f);
                         if (!configured_track_channels.emplace(staff_idx, channel).second) continue;
                         if (!emit_channel_setup(staff_idx, 0, EventOrder::META_OR_SETUP, channel, ch, /*include_bank=*/false,
                                                 /*reset_and_rpn=*/true)) {
@@ -724,7 +722,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                                 lyric_text += " ";
                             }
                             const auto *l_raw = reinterpret_cast<const unsigned char *>(lyric_text.c_str());
-                            const size_t l_len = lyric_text.size() + 1;
+                            const loia::usize l_len = lyric_text.size() + 1;
                             loia::Vec<unsigned char> l_data(l_raw, l_raw + l_len);
                             MidiEvent l_ev;
                             l_ev.set_type(ME_META);
@@ -747,7 +745,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                             RehearsalMark *r = to_rehearsal_mark(e);
                             const loia::String r_text = r->plain_text();
                             const auto *r_raw = reinterpret_cast<const unsigned char *>(r_text.c_str());
-                            const size_t r_len = r_text.size() + 1;
+                            const loia::usize r_len = r_text.size() + 1;
                             loia::Vec<unsigned char> r_data(r_raw, r_raw + r_len);
                             MidiEvent m_ev;
                             m_ev.set_type(ME_META);
@@ -794,30 +792,30 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
         }
 
         // Sort note indices by group_timestamp if not already ascending.
-        const size_t total_notes = events.notes.size();
+        const loia::usize total_notes = events.notes.size();
         bool ascending = true;
-        for (size_t i = 1; i < total_notes; ++i) {
+        for (loia::usize i = 1; i < total_notes; ++i) {
             if (events.notes[i].group_timestamp < events.notes[i - 1].group_timestamp) {
                 ascending = false;
                 break;
             }
         }
-        loia::Vec<size_t> order;
+        loia::Vec<loia::usize> order;
         if (!ascending) {
-            if (!check_budget(total_notes * sizeof(size_t))) return false;
+            if (!check_budget(total_notes * sizeof(loia::usize))) return false;
             order.resize(total_notes);
-            for (size_t i = 0; i < total_notes; ++i) order[i] = i;
-            loia::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) noexcept {
+            for (loia::usize i = 0; i < total_notes; ++i) order[i] = i;
+            loia::stable_sort(order.begin(), order.end(), [&](loia::usize a, loia::usize b) noexcept {
                 return events.notes[a].group_timestamp < events.notes[b].group_timestamp;
             });
         }
 
         // Deduplicate pedal CCs shared by notes in the same chord and merge sostenuto intervals.
         struct PedalKey {
-            size_t track_idx = 0;
-            uint8_t channel = 0;
+            loia::usize track_idx = 0;
+            loia::u8 channel = 0;
             int tick = 0;
-            uint8_t value = 0;
+            loia::u8 value = 0;
 
             bool operator<(const PedalKey &o) const noexcept {
                 if (track_idx != o.track_idx) return track_idx < o.track_idx;
@@ -834,10 +832,10 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
             muse::mpe::duration_t duration = 0;
         };
 
-        loia::FlatMap<loia::Pair<size_t, uint8_t>, loia::Vec<SostenutoSpan>> sostenuto_spans;
-        loia::FlatMap<muse::mpe::layer_idx_t, loia::FlatSet<loia::Pair<size_t, uint8_t>>> dynamic_layer_targets;
+        loia::FlatMap<loia::Pair<loia::usize, loia::u8>, loia::Vec<SostenutoSpan>> sostenuto_spans;
+        loia::FlatMap<muse::mpe::layer_idx_t, loia::FlatSet<loia::Pair<loia::usize, loia::u8>>> dynamic_layer_targets;
 
-        for (size_t idx = 0; idx < total_notes; ++idx) {
+        for (loia::usize idx = 0; idx < total_notes; ++idx) {
             if (!check_budget()) return false;
             const muse::mpe::NoteRecord &note = events.notes[ascending ? idx : order[idx]];
             const auto staff_it = master_to_local_staff.find(static_cast<staff_idx_t>(note.staff_layer));
@@ -858,18 +856,18 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
             const InstrChannel *ch = resolve_track_channel(master, instr, articulations);
             if (!ch) continue;
             const int port = master->midi_port(ch->channel());
-            const uint8_t channel = static_cast<uint8_t>(master->midi_channel(ch->channel()) & 0x0f);
+            const loia::u8 channel = static_cast<loia::u8>(master->midi_channel(ch->channel()) & 0x0f);
             const auto target_track_opt = resolve_target_track(local_staff, port, channel, ch);
             if (!target_track_opt) return false;
-            const size_t target_track = *target_track_opt;
+            const loia::usize target_track = *target_track_opt;
 
             const muse::mpe::layer_idx_t layer =
                 muse::mpe::make_layer_idx(static_cast<muse::mpe::staff_layer_idx_t>(note.staff_layer), note.voice_layer);
             dynamic_layer_targets[layer].emplace(target_track, channel);
 
-            const uint8_t midi_pitch = note_pitch_index(note.nominal_pitch_level);
+            const loia::u8 midi_pitch = note_pitch_index(note.nominal_pitch_level);
             const double tuning_semitones = note_tuning_semitones(note.nominal_pitch_level, midi_pitch);
-            const uint8_t velocity = static_cast<uint8_t>(note_velocity(note, expr_curve, use_snd));
+            const loia::u8 velocity = static_cast<loia::u8>(note_velocity(note, expr_curve, use_snd));
 
             const bool has_start = note.actual_duration > 0;
             const bool has_end = note.actual_duration != muse::mpe::infinite_duration;
@@ -913,7 +911,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                     const int bend_end_tick = has_end ? loia::max(raw_bend_end_tick, start_tick + 1) : raw_bend_end_tick;
 
                     int prev_bend = -1;
-                    for (size_t p = 0; p + 1 < pitch_curve.size(); ++p) {
+                    for (loia::usize p = 0; p + 1 < pitch_curve.size(); ++p) {
                         const auto &curr = pitch_curve[p];
                         const auto &next = pitch_curve[p + 1];
                         const int curr_val = pitch_bend_from_level(curr.value, pitch_bend_range_semitones);
@@ -926,8 +924,8 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                             static_cast<muse::mpe::timestamp_t>(meta.overall_duration * muse::mpe::percentage_to_factor(next.at));
 
                         constexpr muse::mpe::pitch_level_t k_point_weight = muse::mpe::pitch_level_step / 25;
-                        const size_t point_count =
-                            loia::max<size_t>(1, static_cast<size_t>(loia::abs(next.value - curr.value) / k_point_weight));
+                        const loia::usize point_count =
+                            loia::max<loia::usize>(1, static_cast<loia::usize>(loia::abs(next.value - curr.value) / k_point_weight));
                         const auto points = muse::interpolation::lerp(
                             muse::interpolation::Point{static_cast<double>(curr_us), static_cast<double>(curr_val)},
                             muse::interpolation::Point{static_cast<double>(next_us), static_cast<double>(next_val)}, point_count);
@@ -1002,7 +1000,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
             });
             muse::mpe::timestamp_t cur_start = spans[0].start;
             muse::mpe::timestamp_t cur_end = spans[0].start + spans[0].duration;
-            for (size_t i = 1; i < spans.size(); ++i) {
+            for (loia::usize i = 1; i < spans.size(); ++i) {
                 const muse::mpe::timestamp_t s = spans[i].start;
                 const muse::mpe::timestamp_t e = s + spans[i].duration;
                 if (s < cur_end || s == cur_start) {
@@ -1069,9 +1067,9 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
         int end = 0;
     };
 
-    loia::FlatMap<int, loia::Vec<size_t>> bent_notes_by_port;
-    loia::FlatMap<loia::Pair<int, uint8_t>, loia::Vec<TickInterval>> unbent_spans;
-    for (size_t i = 0; i < lowered_notes.size(); ++i) {
+    loia::FlatMap<int, loia::Vec<loia::usize>> bent_notes_by_port;
+    loia::FlatMap<loia::Pair<int, loia::u8>, loia::Vec<TickInterval>> unbent_spans;
+    for (loia::usize i = 0; i < lowered_notes.size(); ++i) {
         const LoweredNote &n = lowered_notes[i];
         if (!n.has_start) continue;
         if (n.has_non_center_bend && n.base_channel != 9) {
@@ -1090,19 +1088,19 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
 
     for (auto &[port, indices] : bent_notes_by_port) {
         if (!check_budget()) return false;
-        loia::sort(indices.begin(), indices.end(), [&](size_t a, size_t b) noexcept {
+        loia::sort(indices.begin(), indices.end(), [&](loia::usize a, loia::usize b) noexcept {
             if (lowered_notes[a].start_tick != lowered_notes[b].start_tick) {
                 return lowered_notes[a].start_tick < lowered_notes[b].start_tick;
             }
             return a < b;
         });
 
-        const uint16_t reserved =
-            static_cast<uint16_t>((static_port_channels.contains(port) ? static_port_channels[port] : 0u) | (1u << 9));
+        const loia::u16 reserved =
+            static_cast<loia::u16>((static_port_channels.contains(port) ? static_port_channels[port] : 0u) | (1u << 9));
         loia::Array<int, 16> base_bend_busy_until{};
         loia::Array<DynamicChannelState, 16> dyn_channels{};
 
-        for (const size_t idx : indices) {
+        for (const loia::usize idx : indices) {
             if (!check_budget()) return false;
             LoweredNote &n = lowered_notes[idx];
             const int n_end = n.has_end ? loia::max(n.end_tick, n.bend_end_tick) : loia::max(n.start_tick + 1, n.bend_end_tick);
@@ -1124,8 +1122,8 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                 continue;
             }
 
-            loia::Optional<uint8_t> allocated;
-            for (uint8_t c = 0; c < 16; ++c) {
+            loia::Optional<loia::u8> allocated;
+            for (loia::u8 c = 0; c < 16; ++c) {
                 if ((reserved & (1u << c)) != 0) continue;
                 if (dyn_channels[c].free_at_tick <= n.start_tick) {
                     allocated = c;
@@ -1138,7 +1136,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                 continue;
             }
 
-            const uint8_t dyn_ch = *allocated;
+            const loia::u8 dyn_ch = *allocated;
             DynamicChannelState &dstate = dyn_channels[dyn_ch];
             n.assigned_channel = dyn_ch;
             dstate.free_at_tick = n_end;
@@ -1209,12 +1207,12 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
     if (!reconcile_unisons(tracks, pending)) return false;
 
     // Phase D: Sort each track canonically by (tick, order) and populate MidiFile.
-    for (size_t i = 0; i < tracks.size(); ++i) {
+    for (loia::usize i = 0; i < tracks.size(); ++i) {
         if (!check_budget()) return false;
         auto &list = pending[i];
         loia::stable_sort(list.begin(), list.end(), [](const PendingEvent &a, const PendingEvent &b) noexcept {
             if (a.tick != b.tick) return a.tick < b.tick;
-            return static_cast<uint8_t>(a.order) < static_cast<uint8_t>(b.order);
+            return static_cast<loia::u8>(a.order) < static_cast<loia::u8>(b.order);
         });
         for (const PendingEvent &item : list) {
             if (item.discard) continue;

@@ -19,7 +19,8 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include <stdint.h>
+
+#include <loia/types.h>
 
 #include "engraving/dom/bracketitem.h"
 #include "engraving/dom/factory.h"
@@ -39,9 +40,9 @@ using namespace mu::engraving;
 
 namespace mu::iex::guitarpro {
 namespace {
-constexpr uint64_t g_p7_max_entry_bytes = 64ull * 1024 * 1024;
-constexpr uint64_t g_p7_max_total_bytes = 128ull * 1024 * 1024;
-constexpr size_t g_p7_max_entries = 4096;
+constexpr loia::u64 g_p7_max_entry_bytes = 64ull * 1024 * 1024;
+constexpr loia::u64 g_p7_max_total_bytes = 128ull * 1024 * 1024;
+constexpr loia::usize g_p7_max_entries = 4096;
 } // namespace
 
 //---------------------------------------------------------
@@ -60,7 +61,7 @@ bool GuitarPro7::read(IODevice *io) {
         return false;
     }
 
-    uint64_t total = 0;
+    loia::u64 total = 0;
     for (const auto &entry : entries) {
         if (entry.size > ::mu::iex::guitarpro::g_p7_max_entry_bytes || total > ::mu::iex::guitarpro::g_p7_max_total_bytes - entry.size) {
             LOGE() << "Guitar Pro 7 archive declares an unsafe uncompressed size";
@@ -102,14 +103,14 @@ bool GuitarPro7::read(IODevice *io) {
 
 GuitarPro::GPProperties GuitarPro7::read_properties(loia::Vec<loia::u8> *data) {
     GPProperties properties;
-    size_t parts_info_size = data->size();
-    const size_t num_instr_offset = 8;
+    loia::usize parts_info_size = data->size();
+    const loia::usize num_instr_offset = 8;
     if (parts_info_size <= num_instr_offset) {
         LOGE() << "failed to read gp properties";
         return properties;
     }
 
-    size_t number_of_instruments = static_cast<size_t>((*data)[num_instr_offset]);
+    loia::usize number_of_instruments = static_cast<loia::usize>((*data)[num_instr_offset]);
     if (parts_info_size <= num_instr_offset + number_of_instruments) {
         LOGE() << "failed to read gp properties";
         return properties;
@@ -117,7 +118,7 @@ GuitarPro::GPProperties GuitarPro7::read_properties(loia::Vec<loia::u8> *data) {
 
     loia::Vec<TabImportOption> parts_import_opts = properties.parts_import_options;
 
-    for (size_t i = num_instr_offset + 1; i <= num_instr_offset + number_of_instruments; i++) {
+    for (loia::usize i = num_instr_offset + 1; i <= num_instr_offset + number_of_instruments; i++) {
         parts_import_opts.push_back(static_cast<TabImportOption>((*data)[i]));
     }
 

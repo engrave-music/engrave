@@ -26,6 +26,7 @@
 #include <loia/limits.h>
 #include <loia/math.h>
 #include <loia/span.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -219,9 +220,9 @@ double find_match_rank(const loia::BTreeSet<ReducedFraction> &beat_set, const ::
             beat_count = 0;
             int relation_count = 0;
             int relation_matches = 0;
-            for (size_t i = 0; i != beats_of_bar.size() - 1; ++i) {
+            for (loia::usize i = 0; i != beats_of_bar.size() - 1; ++i) {
                 const auto s1 = saliences.find(beats_of_bar[i]);
-                for (size_t j = i + 1; j != beats_of_bar.size(); ++j) {
+                for (loia::usize j = i + 1; j != beats_of_bar.size(); ++j) {
                     ++relation_count; // before s1 search check
                     if (s1 == saliences.end()) {
                         continue;
@@ -300,7 +301,7 @@ void set_time_sig(engraving::TimeSigMap *sigmap, const ReducedFraction &time_sig
 }
 
 void find_beat_locations(const MidiTimeline<MidiChord> &all_chords, engraving::TimeSigMap *sigmap, double ticks_per_sec) {
-    const size_t min_beat_count = 8;
+    const loia::usize min_beat_count = 8;
     const auto bar_fractions = find_time_signatures(ReducedFraction(sigmap->timesig(0).timesig()));
     using SalienceFn = double (*)(const ReducedFraction &, const MidiChord &, double);
     const auto salience_funcs = loia::Vec<SalienceFn>::of(find_chord_salience1, find_chord_salience2);

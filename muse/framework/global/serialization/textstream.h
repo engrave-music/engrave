@@ -21,8 +21,6 @@
  */
 #pragma once
 
-#include <stdint.h>
-
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/types.h>
@@ -53,21 +51,20 @@ struct TextStream {
     void set_error() noexcept { failed_ = true; }
 
     TextStream &operator<<(char ch);
-    TextStream &operator<<(int32_t);
-    TextStream &operator<<(uint32_t);
+    TextStream &operator<<(loia::i32);
+    TextStream &operator<<(loia::u32);
     TextStream &operator<<(double);
-    TextStream &operator<<(int64_t);
-    TextStream &operator<<(uint64_t);
+    TextStream &operator<<(loia::i64);
+    TextStream &operator<<(loia::u64);
     TextStream &operator<<(const char *s);
     TextStream &operator<<(loia::StrView);
     TextStream &operator<<(loia::Span<const loia::u8> b);
-
 
 private:
     void write(const char *ch, loia::usize len);
     io::IODevice *device_ = nullptr;
     io::WriteBudget *budget_ = nullptr;
-    loia::Vec<uint8_t> buf_;
+    loia::Vec<loia::u8> buf_;
     bool round_trip_doubles_ = false;
     bool failed_ = false;
 };

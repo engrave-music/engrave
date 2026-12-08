@@ -133,8 +133,8 @@ EngravingObject *DomPoolStore::get_object_unchecked(DomId id) const noexcept {
     return raw ? __builtin_launder(reinterpret_cast<EngravingObject *>(raw)) : nullptr;
 }
 
-uint64_t DomPoolStore::total_live() const noexcept {
-    uint64_t sum = 0;
+loia::u64 DomPoolStore::total_live() const noexcept {
+    loia::u64 sum = 0;
 #define ENGRAVE_DOM_POOL_TYPE(Type, Tag, ChunkSize, IsLeaf) sum += pools_->pool_##Tag.live_count();
 #include "dompooltypes.inc"
 #undef ENGRAVE_DOM_POOL_TYPE

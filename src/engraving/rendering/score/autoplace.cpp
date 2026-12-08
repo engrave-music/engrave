@@ -22,6 +22,7 @@
 #include "autoplace.h"
 
 #include <loia/flat_set.h>
+#include <loia/types.h>
 
 #include "dom/chordrest.h"
 #include "dom/harmony.h"
@@ -71,7 +72,7 @@ void Autoplace::autoplace_measure_element(const EngravingItem *item, EngravingIt
 
 void Autoplace::autoplace_spanner_segment(const Spanner *spanner, const System *system, ElementType seg_type, const Shape &shape,
                                           Spatium min_distance, bool autoplace, PointF &pos, staff_idx_t staff_idx_override,
-                                          uint32_t seg_idx) {
+                                          loia::u32 seg_idx) {
     if (!spanner || spanner->anchor() == Spanner::Anchor::NOTE) {
         return;
     }
@@ -105,7 +106,7 @@ double Autoplace::distance_to_move_item(const EngravingItem *item, const Skyline
 
 double Autoplace::distance_to_move_item(const EngravingItem *item, ElementType item_type, const SkylineLine &staff_skyline,
                                         const Shape &shape, bool above, double min_skyline_horizontal_clearance, double min_distance,
-                                        uint32_t seg_idx) {
+                                        loia::u32 seg_idx) {
     const SkylineLine filtered_skyline = staff_skyline.get_filtered_copy([item, item_type, seg_idx](const ShapeElement &shape_el) {
         const EngravingItem *skyline_item = shape_el.item();
         if (!skyline_item) {
@@ -169,7 +170,7 @@ bool Autoplace::items_should_ignore_each_other(const EngravingItem *item_to_auto
 }
 
 bool Autoplace::items_should_ignore_each_other(const EngravingItem *item_to_autoplace, ElementType type1,
-                                               const EngravingItem *item_in_skyline, ElementType type2, uint32_t seg_idx1) {
+                                               const EngravingItem *item_in_skyline, ElementType type2, loia::u32 seg_idx1) {
     if (item_to_autoplace == item_in_skyline && type1 == type2) {
         return true;
     }

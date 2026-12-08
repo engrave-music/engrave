@@ -35,9 +35,9 @@
 using namespace muse;
 
 namespace {
-size_t utf8_chunk_size(loia::StrView text) {
+loia::usize utf8_chunk_size(loia::StrView text) {
     if (text.size() <= 4096) return text.size();
-    size_t count = 4096;
+    loia::usize count = 4096;
     while (count > 4093 && (static_cast<unsigned char>(text[count]) & 0xc0) == 0x80) --count;
     return count;
 }
@@ -50,8 +50,8 @@ struct XmlStreamWriter::Impl {
 
     void put_level() {
         if (!indent) return;
-        size_t level = stack.size();
-        for (size_t i = 0; i < level * 2; ++i) {
+        loia::usize level = stack.size();
+        for (loia::usize i = 0; i < level * 2; ++i) {
             stream << ' ';
         }
     }
@@ -118,11 +118,11 @@ loia::String XmlStreamWriter::escape_string(const loia::StrView str, bool compac
     auto *budget = io::active_write_budget;
     if (budget && budget->failed()) return {};
     loia::String escaped;
-    size_t next_poll = 0;
-    for (size_t pos = 0; pos < str.size();) {
+    loia::usize next_poll = 0;
+    for (loia::usize pos = 0; pos < str.size();) {
         if (pos >= next_poll) {
             if (budget) {
-                const size_t chunk = loia::min<size_t>(4096, str.size() - pos);
+                const loia::usize chunk = loia::min<loia::usize>(4096, str.size() - pos);
                 const auto max = loia::max_value<loia::u64>();
                 const auto amount = chunk > max / 6 ? max : static_cast<loia::u64>(chunk) * 6;
                 if (!budget->charge(amount)) return {};
@@ -150,7 +150,7 @@ void XmlStreamWriter::write_escaped(loia::StrView value) {
     const bool compact = !impl_->indent;
     if (const auto *budget = io::active_write_budget; budget && budget->archive_entry) {
         while (value.size() > 4096) {
-            const size_t length = utf8_chunk_size(value);
+            const loia::usize length = utf8_chunk_size(value);
             const loia::String escaped = escape_string(value.substr(0, length), compact);
             if (has_error()) [[unlikely]] {
                 impl_->stream.set_error();
@@ -177,12 +177,12 @@ void XmlStreamWriter::write_value(const Value &v) {
     // double, const char*, loia::StrView, String
     switch (v.index()) {
         case 0: break;
-        case 1: impl_->stream << int32_t{loia::get<int>(v)}; break;
-        case 2: impl_->stream << uint32_t{loia::get<unsigned int>(v)}; break;
-        case 3: impl_->stream << int64_t{loia::get<signed long int>(v)}; break;
-        case 4: impl_->stream << uint64_t{loia::get<unsigned long int>(v)}; break;
-        case 5: impl_->stream << int64_t{loia::get<signed long long>(v)}; break;
-        case 6: impl_->stream << uint64_t{loia::get<unsigned long long>(v)}; break;
+        case 1: impl_->stream << loia::i32{loia::get<int>(v)}; break;
+        case 2: impl_->stream << loia::u32{loia::get<unsigned int>(v)}; break;
+        case 3: impl_->stream << loia::i64{loia::get<signed long int>(v)}; break;
+        case 4: impl_->stream << loia::u64{loia::get<unsigned long int>(v)}; break;
+        case 5: impl_->stream << loia::i64{loia::get<signed long long>(v)}; break;
+        case 6: impl_->stream << loia::u64{loia::get<unsigned long long>(v)}; break;
         case 7: impl_->stream << loia::get<double>(v); break;
         case 8: write_escaped(loia::get<const char *>(v)); break;
         case 9: write_escaped(loia::get<loia::StrView>(v)); break;
@@ -328,7 +328,7 @@ void XmlStreamWriter::element_text_raw(loia::StrView name, loia::StrView body, b
     loia::String chunk;
     while (!body.empty()) {
         if (has_error() || !impl_->stream.require_entry_space(body.size())) return;
-        const size_t count = utf8_chunk_size(body);
+        const loia::usize count = utf8_chunk_size(body);
         chunk.clear();
         for (char ch : body.substr(0, count)) {
             if (line_breaks && ch == '\n')

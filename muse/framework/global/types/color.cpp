@@ -1,13 +1,12 @@
 #include "color.h"
 
-#include <stddef.h>
-
 #include <loia/algo.h>
+#include <loia/types.h>
 
 namespace muse {
 static constexpr int from_hex(char c);
 static int hex2int(const char *s, int n);
-static bool get_hex_rgb(const char *name, size_t len, Rgba *rgba);
+static bool get_hex_rgb(const char *name, loia::usize len, Rgba *rgba);
 static loia::String rgb2hex(int r, int g, int b, int a = Color::default_alpha);
 static loia::String rgb2hex(Rgba rgba);
 static void append_hex_component(int num, loia::String &out);
@@ -141,7 +140,7 @@ static int hex2int(const char *s, int n) {
     return result;
 }
 
-static bool get_hex_rgb(const char *name, size_t len, Rgba *rgba) {
+static bool get_hex_rgb(const char *name, loia::usize len, Rgba *rgba) {
     if (name[0] != '#') {
         return false;
     }

@@ -22,11 +22,10 @@
 
 #include "tempotimeline.h"
 
-#include <stdint.h>
-
 #include <loia/algo.h>
 #include <loia/limits.h>
 #include <loia/math.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "automation/tempovalues.h"
@@ -36,10 +35,10 @@
 
 using namespace mu::engraving;
 
-static constexpr int64_t min_tempo_resample_steps = 8;
-static constexpr int64_t max_tempo_resample_steps = 100'000;
+static constexpr loia::i64 min_tempo_resample_steps = 8;
+static constexpr loia::i64 max_tempo_resample_steps = 100'000;
 
-static double tick_delta(int to, int from) { return static_cast<double>(static_cast<int64_t>(to) - static_cast<int64_t>(from)); }
+static double tick_delta(int to, int from) { return static_cast<double>(static_cast<loia::i64>(to) - static_cast<loia::i64>(from)); }
 
 static TempoValues resample_tempo_values(const AutomationCurve &tempo_curve) {
 
@@ -93,10 +92,10 @@ static TempoValues resample_tempo_values(const AutomationCurve &tempo_curve) {
             continue;
         }
 
-        const int64_t segment_ticks = static_cast<int64_t>(it->first) - static_cast<int64_t>(anchor_u_tick);
-        const int64_t steps = loia::clamp(segment_ticks / Constants::division, ::min_tempo_resample_steps, ::max_tempo_resample_steps);
-        for (int64_t s = 1; s < steps; ++s) {
-            const int utick = static_cast<int>(static_cast<int64_t>(anchor_u_tick) + (segment_ticks * s) / steps);
+        const loia::i64 segment_ticks = static_cast<loia::i64>(it->first) - static_cast<loia::i64>(anchor_u_tick);
+        const loia::i64 steps = loia::clamp(segment_ticks / Constants::division, ::min_tempo_resample_steps, ::max_tempo_resample_steps);
+        for (loia::i64 s = 1; s < steps; ++s) {
+            const int utick = static_cast<int>(static_cast<loia::i64>(anchor_u_tick) + (segment_ticks * s) / steps);
 
             while (authored_hint != authored.end() && authored_hint->first < utick) {
                 ++authored_hint;
@@ -190,14 +189,14 @@ void TempoTimeline::rebuild(const TempoValues &tempo_values, const PausesMap &pa
 }
 
 double TempoTimeline::utick2utime(int utick) const {
-    const size_t n = points_.size();
+    const loia::usize n = points_.size();
     if (n == 0) {
         return 0.;
     }
 
     const auto it = loia::upper_bound(points_.begin(), points_.end(), utick,
                                       [](int value, const TempoTimePoint &point) noexcept { return value < point.utick; });
-    const size_t index = it == points_.begin() ? 0 : size_t((it - 1) - points_.begin());
+    const loia::usize index = it == points_.begin() ? 0 : loia::usize((it - 1) - points_.begin());
 
     const TempoTimePoint &from = points_[index];
     const double nominal_time = from.time + tick_delta(utick, from.utick) / (Constants::division * from.bps);
@@ -205,7 +204,7 @@ double TempoTimeline::utick2utime(int utick) const {
 }
 
 int TempoTimeline::utime2utick(double time) const {
-    const size_t n = points_.size();
+    const loia::usize n = points_.size();
     if (n == 0) {
         return 0;
     }
@@ -217,7 +216,7 @@ int TempoTimeline::utime2utick(double time) const {
 
     const auto it = loia::upper_bound(points_.begin(), points_.end(), nominal_secs,
                                       [](double value, const TempoTimePoint &point) noexcept { return value < point.time; });
-    const size_t index = it == points_.begin() ? 0 : size_t((it - 1) - points_.begin());
+    const loia::usize index = it == points_.begin() ? 0 : loia::usize((it - 1) - points_.begin());
 
     const TempoTimePoint &from = points_[index];
 
@@ -238,14 +237,14 @@ int TempoTimeline::utime2utick(double time) const {
 }
 
 BeatsPerSecond TempoTimeline::tempo(int utick) const {
-    const size_t n = points_.size();
+    const loia::usize n = points_.size();
     if (n == 0) {
         return Constants::default_tempo;
     }
 
     const auto it = loia::upper_bound(points_.begin(), points_.end(), utick,
                                       [](int value, const TempoTimePoint &point) noexcept { return value < point.utick; });
-    const size_t index = it == points_.begin() ? 0 : size_t((it - 1) - points_.begin());
+    const loia::usize index = it == points_.begin() ? 0 : loia::usize((it - 1) - points_.begin());
 
     return BeatsPerSecond(points_[index].bps);
 }

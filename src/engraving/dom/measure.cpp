@@ -29,6 +29,7 @@
 
 #include <loia/algo.h>
 #include <loia/btree.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "../editing/editclef.h"
@@ -216,7 +217,7 @@ Measure::Measure(Score *parent) : MeasureBase(ElementType::MEASURE, parent), tim
     set_ticks(Fraction(4, 4));
     repeat_count_ = 2;
 
-    size_t n = score()->nstaves();
+    loia::usize n = score()->nstaves();
     mstaves_.reserve(n);
     for (staff_idx_t staff_idx = 0; staff_idx < n; ++staff_idx) {
         mstaves_.emplace_back(score());
@@ -684,8 +685,8 @@ ChordRest *Measure::find_chord_rest(Fraction t, track_idx_t track) const {
 Segment *Measure::tick2segment(const Fraction &input_t, SegmentType st) {
     const Fraction t = input_t - tick();
     const auto &keys = segments_.keys();
-    const size_t n = keys.size();
-    for (size_t i = 0; i < n; ++i) {
+    const loia::usize n = keys.size();
+    for (loia::usize i = 0; i < n; ++i) {
         if (keys[i].rtick == t) {
             if (keys[i].type & st) {
                 return segments_.items()[i];
@@ -723,8 +724,8 @@ void Measure::rebuild_rendered_segments() {
     for (auto *s : ldata()->segments) {
         if (!find_segment_r(s->segment_type(), s->rtick())) insert(s);
     }
-    for (size_t i = 0; i < rendered.size(); ++i) {
-        rendered[i]->mutldata()->rendered_index = static_cast<uint32_t>(i);
+    for (loia::usize i = 0; i < rendered.size(); ++i) {
+        rendered[i]->mutldata()->rendered_index = static_cast<loia::u32>(i);
     }
 }
 
@@ -833,11 +834,11 @@ Segment *Measure::find_rendered_segment(SegmentType type, const Fraction &tick) 
 
 Segment *Measure::find_segment_r(SegmentType st, const Fraction &t) const {
     const auto &keys = segments_.keys();
-    const size_t n = keys.size();
+    const loia::usize n = keys.size();
     if (n == 0) {
         return nullptr;
     }
-    size_t i = 0;
+    loia::usize i = 0;
     if (t > (ticks() * Fraction(1, 2))) {
         i = n;
         while (i > 0 && keys[i - 1].rtick > t) {
@@ -877,8 +878,8 @@ Segment *Measure::ensure_segment_r(SegmentType type, const Fraction &t) {
 
 Segment *Measure::find_first_r(SegmentType st, const Fraction &t) const {
     const auto &keys = segments_.keys();
-    const size_t n = keys.size();
-    for (size_t i = 0; i < n && keys[i].rtick <= t; ++i) {
+    const loia::usize n = keys.size();
+    for (loia::usize i = 0; i < n && keys[i].rtick <= t; ++i) {
         if (keys[i].type & st) {
             return segments_.items()[i];
         }
@@ -928,7 +929,7 @@ void Measure::add_impl(EngravingItem *e) {
             Segment *seg = to_segment(e);
             Fraction t = seg->rtick();
             const auto &keys = segments_.keys();
-            size_t idx = 0;
+            loia::usize idx = 0;
             while (idx < keys.size() && keys[idx].rtick < t) {
                 ++idx;
             }
@@ -1093,8 +1094,8 @@ void Measure::remove_impl(EngravingItem *e) {
         case ElementType::MMREST:
         case ElementType::TIMESIG:
             for (Segment *segment = first(); segment; segment = segment->next()) {
-                size_t staves = score()->nstaves();
-                size_t tracks = staves * ::mu::engraving::voices;
+                loia::usize staves = score()->nstaves();
+                loia::usize tracks = staves * ::mu::engraving::voices;
                 for (track_idx_t track = 0; track < tracks; ++track) {
                     EngravingItem *ee = segment->element(track);
                     if (ee == e) {
@@ -1479,7 +1480,7 @@ bool Measure::is_first_in_section() const {
 }
 
 void Measure::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
-    size_t nstaves = score()->nstaves();
+    loia::usize nstaves = score()->nstaves();
     if (nstaves == 0) {
         return;
     }
@@ -1525,7 +1526,7 @@ void Measure::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
 ///   for the involved chords.
 
 void Measure::connect_tremolo() {
-    const size_t ntracks = score()->ntracks();
+    const loia::usize ntracks = score()->ntracks();
     constexpr SegmentType st = SegmentType::CHORD_REST;
     for (Segment *s = first(st); s; s = s->next(st)) {
         for (track_idx_t i = 0; i < ntracks; ++i) {
@@ -1759,7 +1760,7 @@ bool Measure::is_empty(staff_idx_t staff_idx, bool rendered) const {
             if (!a || a->system_flag() || !a->visible() || a->is_fermata()) {
                 return false;
             }
-            size_t atrack = a->track();
+            loia::usize atrack = a->track();
             return atrack >= strack && atrack < etrack;
         };
         if (rendered) {
@@ -1932,7 +1933,7 @@ Measure *Measure::clone_measure(Score *sc, const Fraction &tick, TieMap *tie_map
     m->set_header(header());
     m->set_trailer(trailer());
 
-    size_t tracks = sc->nstaves() * ::mu::engraving::voices;
+    loia::usize tracks = sc->nstaves() * ::mu::engraving::voices;
     TupletMap tuplet_map;
 
     for (Segment *oseg = first(); oseg; oseg = oseg->next()) {
@@ -1977,8 +1978,8 @@ Measure *Measure::clone_measure(Score *sc, const Fraction &tick, TieMap *tie_map
                 if (oe->is_chord()) {
                     Chord *och = to_chord(ocr);
                     Chord *nch = to_chord(ncr);
-                    size_t n = och->notes().size();
-                    for (size_t i = 0; i < n; ++i) {
+                    loia::usize n = och->notes().size();
+                    for (loia::usize i = 0; i < n; ++i) {
                         Note *on = och->notes()[i];
                         Note *nn = nch->notes()[i];
                         if (on->tie_for()) {
@@ -2402,7 +2403,7 @@ double Measure::first_note_rest_segment_x(bool leading) const {
             if (seg) {
                 // find maximum width
                 double width = 0.0;
-                size_t n = score()->nstaves();
+                loia::usize n = score()->nstaves();
                 for (staff_idx_t i = 0; i < n; ++i) {
                     if (!sys->staff(i)->show()) {
                         continue;

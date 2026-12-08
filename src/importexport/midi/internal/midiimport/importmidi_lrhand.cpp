@@ -25,6 +25,7 @@
 #include <loia/limits.h>
 #include <loia/math.h>
 #include <loia/optional.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -92,7 +93,7 @@ int find_last_split_point(const loia::Vec<ChordSplitData> &splits) {
     int min_penalty = loia::max_value<int>();
     const auto &possible_splits = splits[splits.size() - 1].possible_splits;
 
-    for (size_t i = 0; i != possible_splits.size(); ++i) {
+    for (loia::usize i = 0; i != possible_splits.size(); ++i) {
         if (possible_splits[i].penalty < min_penalty) {
             min_penalty = possible_splits[i].penalty;
             split_point = static_cast<int>(i);
@@ -111,7 +112,7 @@ void split_chords(const loia::Vec<ChordSplitData> &splits, MidiTimeline<MidiChor
 
     int split_point = find_last_split_point(splits);
 
-    for (size_t pos = splits.size() - 1;; --pos) {
+    for (loia::usize pos = splits.size() - 1;; --pos) {
         const MidiEventId chord_id = splits[pos].chord;
         const ReducedFraction on_time = chords.tick(chord_id);
         MidiChord &old_chord = chords.event(chord_id);

@@ -31,6 +31,7 @@
 #include <loia/fn.h>
 #include <loia/optional.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "bracketitem.h"
@@ -154,13 +155,13 @@ public:
 
     double staff_ypage(staff_idx_t staff_idx) const;
     double staff_canvas_ypage(staff_idx_t staff_idx) const;
-    SysStaff *staff(size_t staff_idx) const;
+    SysStaff *staff(loia::usize staff_idx) const;
 
     bool page_break() const;
 
     SysStaff *insert_staff(int);
     void remove_staff(int);
-    void adjust_staves_number(size_t nstaves);
+    void adjust_staves_number(loia::usize nstaves);
 
     staff_idx_t search_staff(double y, staff_idx_t preferred_staff = muse::nidx, double spacing_factor = 0.5) const;
     Fraction snap(const Fraction &tick, const PointF p) const;
@@ -200,8 +201,8 @@ public:
 
         BracketItem *bi = nullptr;
         Measure *measure = nullptr;
-        size_t first_staff = 0;
-        size_t last_staff = 0;
+        loia::usize first_staff = 0;
+        loia::usize last_staff = 0;
         InstrumentNameType label_type = InstrumentNameType::LONG;
         SymId brace_symbol = SymId::NO_SYM;
         SymId layout_brace_symbol = SymId::NO_SYM;
@@ -223,13 +224,13 @@ public:
 
         BracketType bracket_type() const { return bi->bracket_type(); }
 
-        size_t column() const { return bi->column(); }
+        loia::usize column() const { return bi->column(); }
 
-        size_t span() const { return bi->bracket_span(); }
+        loia::usize span() const { return bi->bracket_span(); }
 
         Fraction tick() const;
         double spatium(const Score *score) const;
-        void set_staff_span(const System *system, const MStyle &style, size_t a, size_t b);
+        void set_staff_span(const System *system, const MStyle &style, loia::usize a, loia::usize b);
         void sync_text_pos() const;
 
         bool intersects(const BracketData &other) const noexcept {
@@ -262,7 +263,7 @@ public:
 
     struct SpannerSegmentRef {
         Spanner *spanner = nullptr;
-        uint32_t seg_idx = 0;
+        loia::u32 seg_idx = 0;
         ElementType seg_type = ElementType::INVALID;
 
         bool operator==(const SpannerSegmentRef &) const noexcept = default;
@@ -273,11 +274,11 @@ public:
         return is_layout_data_current() ? segment_refs_ : empty;
     }
 
-    void add_segment_ref(Spanner *spanner, uint32_t seg_idx, ElementType seg_type = ElementType::INVALID);
-    void remove_segment_ref(Spanner *spanner, uint32_t seg_idx, ElementType seg_type = ElementType::INVALID) noexcept;
+    void add_segment_ref(Spanner *spanner, loia::u32 seg_idx, ElementType seg_type = ElementType::INVALID);
+    void remove_segment_ref(Spanner *spanner, loia::u32 seg_idx, ElementType seg_type = ElementType::INVALID) noexcept;
     void remove_spanner_refs(Spanner *spanner) noexcept;
     void remove_spanner_refs(Spanner *spanner, ElementType seg_type) noexcept;
-    void remap_segment_ref(Spanner *spanner, uint32_t old_idx, uint32_t new_idx, ElementType seg_type = ElementType::INVALID) noexcept;
+    void remap_segment_ref(Spanner *spanner, loia::u32 old_idx, loia::u32 new_idx, ElementType seg_type = ElementType::INVALID) noexcept;
 
     const SystemDividerLayout *system_divider_left() const { return system_divider_left_ ? &*system_divider_left_ : nullptr; }
 
@@ -319,7 +320,7 @@ public:
     loia::Vec<staff_idx_t> visible_staves_of_part(const Part *part) const;
     loia::Vec<Part *> visible_parts_of_group(staff_idx_t start, staff_idx_t end) const;
 
-    size_t get_brackets_columns_count() const;
+    loia::usize get_brackets_columns_count() const;
 
     void reset_shortest_longest_chord_rest();
 

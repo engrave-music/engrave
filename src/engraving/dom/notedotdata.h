@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #pragma once
 
-#include <stdint.h>
+#include <loia/types.h>
 
 #include "../types/types.h"
 #include "draw/types/color.h"
@@ -16,7 +16,7 @@ struct NoteDotData {
     Color color;
     int z = 11300;
     track_idx_t track = muse::nidx;
-    uint32_t authored_ordinal = 0; // preserves Jianpu residual dot index
+    loia::u32 authored_ordinal = 0; // preserves Jianpu residual dot index
     bool visible = true;
     bool autoplace = true;
 

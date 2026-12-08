@@ -7,6 +7,7 @@
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/traits.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/variant.h>
 #include <loia/vec.h>
@@ -610,7 +611,7 @@ Value to_value(PType type, const PropertyValue &value) {
         case PType::UNDEFINED: return {};
         case PType::BOOL: return value.to_bool();
         case PType::INT: return loia::i64(value.to_int());
-        case PType::SIZE_T: return loia::i64(value.value<size_t>());
+        case PType::SIZE_T: return loia::i64(value.value<loia::usize>());
         case PType::INT_VEC: return int_list(value.value<loia::Vec<int>>());
         case PType::REAL: return value.to_double();
         case PType::SPATIUM: return value.value<Spatium>().val();
@@ -727,7 +728,7 @@ Result<PropertyValue> from_value(PType type, const Value &value) {
                 if (*v < 0 || static_cast<loia::u64>(*v) > loia::max_value<loia::usize>()) {
                     return out_of_range(loia::format("the size {}", *v));
                 }
-                return PropertyValue(size_t(*v));
+                return PropertyValue(loia::usize(*v));
             }
             return fail(ValueKind::INT);
         case PType::INT_VEC:

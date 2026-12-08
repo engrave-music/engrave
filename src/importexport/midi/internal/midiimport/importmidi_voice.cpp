@@ -26,6 +26,7 @@
 #include <loia/hash_map.h>
 #include <loia/limits.h>
 #include <loia/math.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -44,7 +45,7 @@ using namespace mu::engraving;
 namespace mu::iex::midi { namespace MidiVoice {
 // no more than VOICES
 
-size_t to_int_voice_count(MidiOperations::VoiceCount value) {
+loia::usize to_int_voice_count(MidiOperations::VoiceCount value) {
     switch (value) {
         case MidiOperations::VoiceCount::V_1: return 1;
         case MidiOperations::VoiceCount::V_2: return 2;
@@ -57,7 +58,7 @@ size_t to_int_voice_count(MidiOperations::VoiceCount value) {
 int voice_limit() {
     const auto &opers = midi_import_operations.data()->track_opers;
     const int current_track = midi_import_operations.current_track();
-    const size_t allowed_voice_count = to_int_voice_count(opers.max_voice_count.value(current_track));
+    const loia::usize allowed_voice_count = to_int_voice_count(opers.max_voice_count.value(current_track));
 
     assert(allowed_voice_count <= ::mu::engraving::voices);
 
@@ -67,7 +68,7 @@ int voice_limit() {
 #ifndef NDEBUG
 
 bool are_notes_sorted_by_off_time_in_asc_order(const loia::Vec<MidiNote> &notes, const loia::Vec<int> &group_of_indexes) {
-    for (size_t i = 0; i != group_of_indexes.size() - 1; ++i) {
+    for (loia::usize i = 0; i != group_of_indexes.size() - 1; ++i) {
         if (notes[group_of_indexes[i]].off_time > notes[group_of_indexes[i + 1]].off_time) {
             return false;
         }
@@ -441,7 +442,7 @@ VoiceSplit find_best_split(MidiEventId chord_id, const MidiTimeline<MidiChord> &
     int best_split = -1;
 
     const auto &chord = chords.event(chord_id);
-    for (size_t i = 0; i != possible_splits.size(); ++i) {
+    for (loia::usize i = 0; i != possible_splits.size(); ++i) {
         const int voice = possible_splits[i].voice;
         const auto &notes = chord.notes;
         int total_pitch_dist = 0;

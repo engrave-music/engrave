@@ -26,6 +26,7 @@
 #include <loia/array.h>
 #include <loia/optional.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../types/types.h"
@@ -120,8 +121,8 @@ public:
     TextLineBase(const ElementType &type, EngravingObject *parent, ElementFlags = ElementFlag::NOTHING);
 
     const loia::Vec<TextLineBaseSegmentData> &text_line_segments() const;
-    TextLineBaseSegmentData *text_line_segment_at(size_t idx);
-    const TextLineBaseSegmentData *text_line_segment_at(size_t idx) const;
+    TextLineBaseSegmentData *text_line_segment_at(loia::usize idx);
+    const TextLineBaseSegmentData *text_line_segment_at(loia::usize idx) const;
     TextLineBaseSegmentData *front_text_line_segment();
     const TextLineBaseSegmentData *front_text_line_segment() const;
     TextLineBaseSegmentData *back_text_line_segment();

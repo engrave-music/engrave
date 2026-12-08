@@ -22,6 +22,7 @@
 #include "paddingtable.h"
 
 #include <loia/algo.h>
+#include <loia/types.h>
 
 #include "dom/engravingitem.h"
 #include "log.h"
@@ -32,8 +33,8 @@ using namespace mu::engraving;
 void PaddingTable::init(double min_pad_unit) {
     PaddingTable &table = *this;
 
-    for (size_t i = 0; i < ::mu::engraving::tot_element_types; ++i) {
-        for (size_t j = 0; j < ::mu::engraving::tot_element_types; ++j) {
+    for (loia::usize i = 0; i < ::mu::engraving::tot_element_types; ++i) {
+        for (loia::usize j = 0; j < ::mu::engraving::tot_element_types; ++j) {
             table[i][j] = min_pad_unit;
         }
     }
@@ -285,7 +286,7 @@ const ParenPaddingTable &ParenPaddingTables::get_table_for(const EngravingItem *
 }
 
 void ParenPaddingTable::init(double min_pad_unit) {
-    for (size_t i = 0; i < ::mu::engraving::tot_element_types; ++i) {
+    for (loia::usize i = 0; i < ::mu::engraving::tot_element_types; ++i) {
         paren_before_[i] = min_pad_unit;
         paren_after_[i] = min_pad_unit;
     }

@@ -2,9 +2,8 @@
 
 #ifdef __cplusplus
 #include <assert.h>
-#include <stddef.h>
-#include <stdint.h>
 
+#include <loia/types.h>
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/atomic.h>

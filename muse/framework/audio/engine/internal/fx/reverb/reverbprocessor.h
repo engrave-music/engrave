@@ -23,11 +23,10 @@
 #ifndef MUSE_AUDIO_REVERBPROCESSOR_H
 #define MUSE_AUDIO_REVERBPROCESSOR_H
 
-#include <stdint.h>
-
 #include <loia/expected.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -98,14 +97,14 @@ private:
         loia::Pair<float, float> range;
     };
 
-    void get_parameter_info(int32_t index, ParameterInfo &info);
+    void get_parameter_info(loia::i32 index, ParameterInfo &info);
 
-    float get_parameter(int32_t index);
+    float get_parameter(loia::i32 index);
 
-    void set_parameter(int32_t index, float new_value);
+    void set_parameter(loia::i32 index, float new_value);
 
     loia::Expected<void, loia::String> set_format(audioch_t input_audio_channels_count, double input_sample_rate,
-                                                  int32_t maximum_block_size);
+                                                  loia::i32 maximum_block_size);
 
     void delete_signal_buffers();
 
@@ -125,7 +124,7 @@ private:
 
         void allocate_parameters(int num);
         void setup_parameter(int index, loia::StrView name, loia::Pair<float, float> value_range, float initial_value);
-        bool set_format(audioch_t input_audio_channels_count, double input_sample_rate, int32_t maximum_block_size);
+        bool set_format(audioch_t input_audio_channels_count, double input_sample_rate, loia::i32 maximum_block_size);
 
         audioch_t audio_channels_count_value = 0;
         double sample_rate_value = 0.0;
@@ -137,7 +136,7 @@ private:
 
     // Specific effect data
     template <int num_lines>
-    void process_lines(float **signal_ptr, int32_t num_samples);
+    void process_lines(float **signal_ptr, loia::i32 num_samples);
     static constexpr int max_num_delays = 24;
 
     void calculate_tail_params();

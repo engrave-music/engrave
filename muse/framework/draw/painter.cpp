@@ -22,8 +22,6 @@
 
 #include "painter.h"
 
-#include <stdint.h>
-
 #include <cairo/cairo-ft.h>
 #include <cairo/cairo.h>
 #include <ft2build.h>
@@ -125,8 +123,8 @@ loia::Vec<cairo_rectangle_t> subtract_rects(const cairo_rectangle_t &background,
     const double background_left = background.x;
     const double background_right = background.x + background.width;
 
-    loia::FlatMap<loia::Pair<double, double>, size_t> previous_spans;
-    for (size_t yi = 0; yi + 1 < ys.size(); ++yi) {
+    loia::FlatMap<loia::Pair<double, double>, loia::usize> previous_spans;
+    for (loia::usize yi = 0; yi + 1 < ys.size(); ++yi) {
         const double y0 = ys[yi];
         const double y1 = ys[yi + 1];
         if (!(y1 > y0)) {
@@ -154,7 +152,7 @@ loia::Vec<cairo_rectangle_t> subtract_rects(const cairo_rectangle_t &background,
             }
         }
 
-        loia::FlatMap<loia::Pair<double, double>, size_t> current_spans;
+        loia::FlatMap<loia::Pair<double, double>, loia::usize> current_spans;
         auto emit_run = [&](double x0, double x1) {
             if (!(x1 > x0)) {
                 return;
@@ -244,19 +242,19 @@ loia::String join_with_spaces(loia::Span<const loia::String> paragraphs) {
     return out;
 }
 
-uint64_t fnv1a(const uint8_t *data, size_t size) {
-    uint64_t h = 1469598103934665603ull;
-    for (size_t i = 0; i < size; ++i) {
-        h ^= static_cast<uint64_t>(data[i]);
+loia::u64 fnv1a(const loia::u8 *data, loia::usize size) {
+    loia::u64 h = 1469598103934665603ull;
+    for (loia::usize i = 0; i < size; ++i) {
+        h ^= static_cast<loia::u64>(data[i]);
         h *= 1099511628211ull;
     }
     return h;
 }
 
 struct PngReadClosure {
-    const uint8_t *data = nullptr;
-    size_t size = 0;
-    size_t pos = 0;
+    const loia::u8 *data = nullptr;
+    loia::usize size = 0;
+    loia::usize pos = 0;
 };
 
 cairo_status_t read_png_stream(void *closure, unsigned char *data, unsigned int length) {
@@ -343,7 +341,7 @@ struct CachedFont {
     }
 
     loia::Expected<cairo_font_face_t *, loia::String> cairo_face(bool synth_bold, bool synth_italic) const {
-        const size_t index = (synth_bold ? 1u : 0u) | (synth_italic ? 2u : 0u);
+        const loia::usize index = (synth_bold ? 1u : 0u) | (synth_italic ? 2u : 0u);
         cairo_font_face_t *&slot = cairo_faces[index];
         if (slot) {
             return slot;
@@ -461,7 +459,7 @@ struct CairoFontCache::Impl {
             ft_library_ = loia::make_arc<FtLibrary>(library);
         }
 
-        if (font_data.data.size() > static_cast<size_t>(loia::max_value<FT_Long>())) {
+        if (font_data.data.size() > static_cast<loia::usize>(loia::max_value<FT_Long>())) {
             return loia::err(loia::String("Painter: font file is too large for FreeType"));
         }
 
@@ -525,7 +523,7 @@ private:
             if (a.type != b.type) return a.type < b.type;
             const auto *pa = a.bytes ? a.bytes->get() : nullptr;
             const auto *pb = b.bytes ? b.bytes->get() : nullptr;
-            return reinterpret_cast<uintptr_t>(pa) < reinterpret_cast<uintptr_t>(pb);
+            return reinterpret_cast<loia::uptr>(pa) < reinterpret_cast<loia::uptr>(pb);
         }
     };
 
@@ -590,8 +588,8 @@ struct Painter::Impl {
     };
 
     struct CachedSurface {
-        size_t size = 0;
-        uint64_t hash = 0;
+        loia::usize size = 0;
+        loia::u64 hash = 0;
         cairo_surface_t *surface = nullptr;
     };
 
@@ -641,7 +639,7 @@ struct Painter::Impl {
     void restore();
 
     void draw_path(const PainterPath &path);
-    void draw_polygon(const PointF *points, size_t point_count, PolygonMode mode);
+    void draw_polygon(const PointF *points, loia::usize point_count, PolygonMode mode);
     void draw_text(const PointF &point, loia::StrView text);
     void draw_text(const RectF &rect, Alignment alignment, TextFlags text_flags, loia::StrView text);
     void draw_symbol(const PointF &point, char32_t ucs4_code);
@@ -1069,7 +1067,7 @@ bool Painter::Impl::apply_pen() {
                 dashes.push_back(dash);
             }
 
-            if (all_zero || dashes.size() > static_cast<size_t>(loia::max_value<int>())) {
+            if (all_zero || dashes.size() > static_cast<loia::usize>(loia::max_value<int>())) {
                 cairo_set_dash(cr, nullptr, 0, 0.0);
             } else {
                 cairo_set_dash(cr, dashes.data(), static_cast<int>(dashes.size()), 0.0);
@@ -1116,7 +1114,7 @@ loia::Optional<loia::Vec<RectF>> Painter::Impl::copy_clip_rects() {
     cairo_get_matrix(cr, &ctm);
 
     loia::Vec<RectF> rects;
-    rects.reserve(list->num_rectangles > 0 ? static_cast<size_t>(list->num_rectangles) : 0u);
+    rects.reserve(list->num_rectangles > 0 ? static_cast<loia::usize>(list->num_rectangles) : 0u);
     for (int i = 0; i < list->num_rectangles; ++i) {
         const cairo_rectangle_t &user_rect = list->rectangles[i];
         double min_x = loia::max_value<double>();
@@ -1361,7 +1359,7 @@ void Painter::Impl::build_path(const PainterPath &path) {
     PointF ctrl1;
     PointF ctrl2;
 
-    for (size_t i = 0; i < path.element_count(); ++i) {
+    for (loia::usize i = 0; i < path.element_count(); ++i) {
         const PainterPath::Element e = path.element_at(i);
         switch (e.type) {
             case PainterPath::ElementType::MOVE_TO_ELEMENT:
@@ -1452,7 +1450,7 @@ void Painter::Impl::draw_path(const PainterPath &path) {
     ensure_ok("drawPath");
 }
 
-void Painter::Impl::draw_polygon(const PointF *points, size_t point_count, PolygonMode mode) {
+void Painter::Impl::draw_polygon(const PointF *points, loia::usize point_count, PolygonMode mode) {
     if (failed() || !active) [[unlikely]] {
         return;
     }
@@ -1492,7 +1490,7 @@ void Painter::Impl::draw_polygon(const PointF *points, size_t point_count, Polyg
 
     cairo_new_path(cr);
     cairo_move_to(cr, points[0].x(), points[0].y());
-    for (size_t i = 1; i < point_count; ++i) {
+    for (loia::usize i = 1; i < point_count; ++i) {
         cairo_line_to(cr, points[i].x(), points[i].y());
     }
     if (fill) {
@@ -1525,7 +1523,7 @@ loia::Optional<ShapedLine> Painter::Impl::shape_text(const FtFaceEntry &entry, c
     if (text.empty()) {
         return line;
     }
-    if (text.size() > static_cast<size_t>(loia::max_value<int>())) {
+    if (text.size() > static_cast<loia::usize>(loia::max_value<int>())) {
         set_error(PainterError::Kind::Runtime, "Painter: text is too long");
         return loia::nullopt;
     }
@@ -1793,7 +1791,7 @@ void Painter::Impl::draw_shaped_line(const CachedFont &cached, const Font &font,
     if (line.glyphs.empty()) {
         return;
     }
-    if (line.glyphs.size() > static_cast<size_t>(loia::max_value<int>())) {
+    if (line.glyphs.size() > static_cast<loia::usize>(loia::max_value<int>())) {
         set_error(PainterError::Kind::Runtime, "Painter: glyph run is too long");
         return;
     }
@@ -1808,9 +1806,9 @@ void Painter::Impl::draw_shaped_line(const CachedFont &cached, const Font &font,
     set_source_color(state.pen.color());
 
     auto is_space = loia::Vec<char>::filled(line.glyphs.size(), 0);
-    size_t space_count = 0;
-    for (size_t i = 0; i < line.glyphs.size(); ++i) {
-        const size_t cluster = line.clusters[i];
+    loia::usize space_count = 0;
+    for (loia::usize i = 0; i < line.glyphs.size(); ++i) {
+        const loia::usize cluster = line.clusters[i];
         if (cluster < line.text.size()) {
             const loia::utf8::Decoded d = loia::utf8::decode_next(line.text, cluster);
             if (d.len > 0 && is_space_char(d.cp)) {
@@ -1827,7 +1825,7 @@ void Painter::Impl::draw_shaped_line(const CachedFont &cached, const Font &font,
 
     loia::Vec<cairo_glyph_t> glyphs = line.glyphs;
     double shift = 0.0;
-    for (size_t i = 0; i < glyphs.size(); ++i) {
+    for (loia::usize i = 0; i < glyphs.size(); ++i) {
         glyphs[i].x += x + shift;
         glyphs[i].y += baseline;
         if (is_space[i]) {
@@ -1913,7 +1911,7 @@ void Painter::Impl::draw_text_in_rect(const Font &font, const RectF &rect, Align
     }
 
     for (int i = 0; i < line_count; ++i) {
-        const ShapedLine &line = lines[static_cast<size_t>(i)];
+        const ShapedLine &line = lines[static_cast<loia::usize>(i)];
 
         double x = rect.x();
         if (alignment.test_flag(ALIGN_RIGHT)) {
@@ -1989,7 +1987,7 @@ cairo_surface_t *Painter::Impl::pixmap_surface(const Pixmap &pm) {
     }
 
     const loia::Vec<loia::u8> &data = pm.data();
-    const uint64_t hash = fnv1a(data.data(), data.size());
+    const loia::u64 hash = fnv1a(data.data(), data.size());
     const unsigned int key = pm.key();
 
     auto existing = surfaces.find(key);
@@ -2264,11 +2262,11 @@ void Painter::draw_path(const PainterPath &path) {
     impl_->draw_path(path);
 }
 
-void Painter::draw_lines(const LineF *lines, size_t line_count) {
+void Painter::draw_lines(const LineF *lines, loia::usize line_count) {
     if (impl_->failed()) [[unlikely]] {
         return;
     }
-    for (size_t i = 0; i < line_count; ++i) {
+    for (loia::usize i = 0; i < line_count; ++i) {
         if (impl_->failed()) [[unlikely]] {
             return;
         }
@@ -2280,7 +2278,7 @@ void Painter::draw_lines(const LineF *lines, size_t line_count) {
     }
 }
 
-void Painter::draw_lines(const PointF *point_pairs, size_t line_count) {
+void Painter::draw_lines(const PointF *point_pairs, loia::usize line_count) {
     static_assert(sizeof(LineF) == 2 * sizeof(PointF), "must be: sizeof(LineF) == 2 * sizeof(PointF)");
     if (impl_->failed()) [[unlikely]] {
         return;
@@ -2288,11 +2286,11 @@ void Painter::draw_lines(const PointF *point_pairs, size_t line_count) {
     draw_lines((const LineF *) point_pairs, line_count);
 }
 
-void Painter::draw_rects(const RectF *rects, size_t rect_count) {
+void Painter::draw_rects(const RectF *rects, loia::usize rect_count) {
     if (impl_->failed()) [[unlikely]] {
         return;
     }
-    for (size_t i = 0; i < rect_count; ++i) {
+    for (loia::usize i = 0; i < rect_count; ++i) {
         if (impl_->failed()) [[unlikely]] {
             return;
         }
@@ -2314,14 +2312,14 @@ void Painter::draw_ellipse(const RectF &rect) {
     impl_->draw_path(path);
 }
 
-void Painter::draw_polyline(const PointF *points, size_t point_count) {
+void Painter::draw_polyline(const PointF *points, loia::usize point_count) {
     if (impl_->failed()) [[unlikely]] {
         return;
     }
     impl_->draw_polygon(points, point_count, PolygonMode::POLYLINE);
 }
 
-void Painter::draw_polygon(const PointF *points, size_t point_count, FillRule fill_rule) {
+void Painter::draw_polygon(const PointF *points, loia::usize point_count, FillRule fill_rule) {
     if (impl_->failed()) [[unlikely]] {
         return;
     }
@@ -2329,7 +2327,7 @@ void Painter::draw_polygon(const PointF *points, size_t point_count, FillRule fi
     impl_->draw_polygon(points, point_count, mode);
 }
 
-void Painter::draw_convex_polygon(const PointF *points, size_t point_count) {
+void Painter::draw_convex_polygon(const PointF *points, loia::usize point_count) {
     if (impl_->failed()) [[unlikely]] {
         return;
     }

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #ifdef ENGRAVE_PLAYBACK_HARNESS
-#include <stdint.h>
+
 #include <stdlib.h>
 
 #include <loia/atomic.h>
+#include <loia/types.h>
 
 namespace muse::audio::test {
 struct AllocationMetrics {
@@ -15,7 +16,7 @@ struct AllocationMetrics {
                                                               "create", "fonts", "flush",  "model",  "tracks", "aux"};
     inline static loia::Atomic<unsigned> phase{0};
     inline static loia::Atomic<bool> enabled{false};
-    inline static loia::Atomic<uint64_t> counts[phase_count][OP_COUNT]{};
+    inline static loia::Atomic<loia::u64> counts[phase_count][OP_COUNT]{};
 
     static void count(Operation op) noexcept {
         if (enabled.load(loia::MemoryOrder::Relaxed)) {

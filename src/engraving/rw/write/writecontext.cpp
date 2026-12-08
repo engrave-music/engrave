@@ -22,6 +22,8 @@
 
 #include "writecontext.h"
 
+#include <loia/types.h>
+
 #include "engraving/internal/engravingconfiguration.h"
 
 using namespace mu::engraving;
@@ -29,6 +31,6 @@ using namespace mu::engraving::write;
 
 EngravingConfiguration *WriteContext::configuration() const { return score_->configuration(); }
 
-EID WriteContext::first_emitted_spanner_link(uint32_t link_group_id, ElementType type, EID eid) {
+EID WriteContext::first_emitted_spanner_link(loia::u32 link_group_id, ElementType type, EID eid) {
     return link_group_id != 0 ? spanner_links.try_emplace(loia::Pair{link_group_id, type}, eid).first->second : eid;
 }

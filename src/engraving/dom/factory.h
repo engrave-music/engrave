@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/str_view.h>
+#include <loia/types.h>
 
 #include "engravingitem.h"
 
@@ -70,7 +71,7 @@ struct Factory {
     static Bend *create_bend(DummyParentOr<Note> parent);
 
     static BracketItem *create_bracket_item(DummyParentOr<EngravingItem> parent);
-    static BracketItem *create_bracket_item(DummyParentOr<EngravingItem> parent, BracketType bracket_type, size_t span);
+    static BracketItem *create_bracket_item(DummyParentOr<EngravingItem> parent, BracketType bracket_type, loia::usize span);
 
     static Breath *create_breath(DummyParentOr<Segment> parent);
 

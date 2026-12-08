@@ -23,6 +23,7 @@
 #include "tremolotwochord.h"
 
 #include <loia/algo.h>
+#include <loia/types.h>
 
 #include "chord.h"
 #include "draw/types/transform.h"
@@ -233,7 +234,7 @@ Fraction TremoloTwoChord::tremolo_len() const {
 
 void TremoloTwoChord::set_beam_pos(const PairF &bp) {
     const int idx = direction_idx();
-    authored_overrides.set({{AuthoredChildRole::BEAM_FRAGMENT, 0, static_cast<uint8_t>(idx)},
+    authored_overrides.set({{AuthoredChildRole::BEAM_FRAGMENT, 0, static_cast<loia::u8>(idx)},
                             Pid::BEAM_POS,
                             PropertyValue::from_value(bp),
                             PropertyFlags::NOSTYLE});
@@ -246,7 +247,7 @@ void TremoloTwoChord::set_beam_fragment(const BeamFragment &bf) {
 
 PairF TremoloTwoChord::beam_pos() const {
     const auto *entry =
-        authored_overrides.find({AuthoredChildRole::BEAM_FRAGMENT, 0, static_cast<uint8_t>(direction_idx())}, Pid::BEAM_POS);
+        authored_overrides.find({AuthoredChildRole::BEAM_FRAGMENT, 0, static_cast<loia::u8>(direction_idx())}, Pid::BEAM_POS);
     return entry ? entry->value.value<PairF>() : PairF(0.0, 0.0);
 }
 

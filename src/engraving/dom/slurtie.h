@@ -22,10 +22,9 @@
 
 #pragma once
 
-#include <stdint.h>
-
 #include <loia/array.h>
 #include <loia/optional.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "draw/types/painterpath.h"
@@ -91,10 +90,10 @@ struct HopoTextData {
 struct SlurTieSegmentData {
     SpannerSegmentType spanner_segment_type = SpannerSegmentType::SINGLE;
     System *system = nullptr;
-    uint32_t authored_ordinal = 0;
+    loia::u32 authored_ordinal = 0;
 
-    loia::Array<UP, static_cast<size_t>(Grip::GRIPS)> ups_arr{};
-    loia::Array<PointF, static_cast<size_t>(Grip::GRIPS)> adjustment_offsets{};
+    loia::Array<UP, static_cast<loia::usize>(Grip::GRIPS)> ups_arr{};
+    loia::Array<PointF, static_cast<loia::usize>(Grip::GRIPS)> adjustment_offsets{};
     PointF end_point_off1;
     PointF end_point_off2;
     double extra_height = 0.0;
@@ -120,11 +119,11 @@ struct SlurTieSegmentData {
 
     loia::Vec<HopoTextData> hopo_texts;
 
-    const UP &ups(Grip i) const noexcept { return ups_arr[static_cast<size_t>(i)]; }
+    const UP &ups(Grip i) const noexcept { return ups_arr[static_cast<loia::usize>(i)]; }
 
-    UP &ups(Grip i) noexcept { return ups_arr[static_cast<size_t>(i)]; }
+    UP &ups(Grip i) noexcept { return ups_arr[static_cast<loia::usize>(i)]; }
 
-    void set_slur_offset(Grip i, const PointF &val) noexcept { ups_arr[static_cast<size_t>(i)].off = val; }
+    void set_slur_offset(Grip i, const PointF &val) noexcept { ups_arr[static_cast<loia::usize>(i)].off = val; }
 
     PointF effective_pos() const noexcept { return pos + offset; }
 
@@ -163,11 +162,11 @@ struct SlurTieSegmentData {
 
     bool is_end_points_edited() const noexcept { return !(ups(Grip::START).off.is_null() && ups(Grip::END).off.is_null()); }
 
-    void add_adjustment_offset(const PointF &off, Grip grip) noexcept { adjustment_offsets[static_cast<size_t>(grip)] += off; }
+    void add_adjustment_offset(const PointF &off, Grip grip) noexcept { adjustment_offsets[static_cast<loia::usize>(grip)] += off; }
 
     void reset_adjustment_offset() noexcept { adjustment_offsets.fill(PointF()); }
 
-    PointF adjustment_offset(Grip grip) const noexcept { return adjustment_offsets[static_cast<size_t>(grip)]; }
+    PointF adjustment_offset(Grip grip) const noexcept { return adjustment_offsets[static_cast<loia::usize>(grip)]; }
 
     PointF page_pos() const;
 };
@@ -209,11 +208,11 @@ public:
     const SlurTieSegmentData *front_slur_segment() const;
     SlurTieSegmentData *back_slur_segment();
     const SlurTieSegmentData *back_slur_segment() const;
-    SlurTieSegmentData *slur_segment_at(size_t n);
-    const SlurTieSegmentData *slur_segment_at(size_t n) const;
+    SlurTieSegmentData *slur_segment_at(loia::usize n);
+    const SlurTieSegmentData *slur_segment_at(loia::usize n) const;
 
-    void move_segment_to_system(uint32_t seg_idx, System *s);
-    uint32_t get_next_layout_system_segment(System *system);
+    void move_segment_to_system(loia::u32 seg_idx, System *s);
+    loia::u32 get_next_layout_system_segment(System *system);
     void erase_slur_segments();
     void erase_detached_slur_segments();
 

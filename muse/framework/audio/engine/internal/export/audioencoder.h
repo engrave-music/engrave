@@ -22,11 +22,10 @@
 
 #pragma once
 
-#include <stddef.h>
-
 #include <loia/dyn.h>
 #include <loia/expected.h>
 #include <loia/string.h>
+#include <loia/types.h>
 
 #include "audio/common/audiotypes.h"
 
@@ -34,19 +33,19 @@ namespace muse::audio::encode {
 struct EncoderTrait {
     struct VTable {
         bool (*begin)(void *, samples_t);
-        size_t (*encode)(void *, samples_t, const float *);
+        loia::usize (*encode)(void *, samples_t, const float *);
         loia::Expected<void, loia::String> (*end)(void *);
 
         template <class T>
             requires requires(T &m, samples_t total_samples, samples_t samples_per_channel, const float *input) {
                 { m.begin(total_samples) } -> loia::ConvertibleTo<bool>;
-                { m.encode(samples_per_channel, input) } -> loia::ConvertibleTo<size_t>;
+                { m.encode(samples_per_channel, input) } -> loia::ConvertibleTo<loia::usize>;
                 { m.end() } -> loia::ConvertibleTo<loia::Expected<void, loia::String>>;
             }
         static consteval VTable make() noexcept {
             return {
                 [](void *p, samples_t total_samples) -> bool { return static_cast<T *>(p)->begin(total_samples); },
-                [](void *p, samples_t samples_per_channel, const float *input) -> size_t {
+                [](void *p, samples_t samples_per_channel, const float *input) -> loia::usize {
                     return static_cast<T *>(p)->encode(samples_per_channel, input);
                 },
                 [](void *p) -> loia::Expected<void, loia::String> { return static_cast<T *>(p)->end(); },
@@ -57,7 +56,7 @@ struct EncoderTrait {
     struct Interface {
         bool begin(this loia::DynMutable auto &&self, samples_t total_samples) { return self.vtable()->begin(self.data(), total_samples); }
 
-        size_t encode(this loia::DynMutable auto &&self, samples_t samples_per_channel, const float *input) {
+        loia::usize encode(this loia::DynMutable auto &&self, samples_t samples_per_channel, const float *input) {
             return self.vtable()->encode(self.data(), samples_per_channel, input);
         }
 

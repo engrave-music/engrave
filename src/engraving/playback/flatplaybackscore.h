@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <stdint.h>
-
 #include <loia/expected.h>
 #include <loia/fn.h>
 #include <loia/optional.h>
@@ -61,7 +59,8 @@ struct PlaybackScoreBuilder {
     // the partial store. charge_bytes, when set, receives incremental flat-store buffer growth in bytes
     // and returns false when the working-memory budget is exceeded. Returns StoreLimit when a buffer would
     // leave the uint32 format. An empty score gives an empty store.
-    loia::Expected<PlaybackScore, PlaybackBuildError> build(Score *score, loia::Optional<loia::FnRef<bool()>> checkpoint = loia::nullopt,
-                                                            loia::Optional<loia::FnRef<bool(uint64_t)>> charge_bytes = loia::nullopt) const;
+    loia::Expected<PlaybackScore, PlaybackBuildError>
+    build(Score *score, loia::Optional<loia::FnRef<bool()>> checkpoint = loia::nullopt,
+          loia::Optional<loia::FnRef<bool(loia::u64)>> charge_bytes = loia::nullopt) const;
 };
 } // namespace mu::engraving

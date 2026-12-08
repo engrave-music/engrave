@@ -24,6 +24,7 @@
 #include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/optional.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "arpeggiolayout.h"
@@ -158,7 +159,7 @@ void PageLayout::collect_page(LayoutContext &ctx, loia::Span<System *const> *fit
 
     // re-calculate positions for systems before current
     // (they may have been filled on previous layout)
-    size_t p_systems = page->systems().size();
+    loia::usize p_systems = page->systems().size();
     if (p_systems > 0) {
         SystemLayout::restore_layout2(page->system(0), ctx);
         y = page->system(0)->y() + page->system(0)->height();
@@ -169,7 +170,7 @@ void PageLayout::collect_page(LayoutContext &ctx, loia::Span<System *const> *fit
         y = page->tm();
     }
 
-    for (size_t i = 1; i < p_systems; ++i) {
+    for (loia::usize i = 1; i < p_systems; ++i) {
         System *cs = page->system(i);
         System *ps = page->system(i - 1);
         double distance = SystemLayout::min_distance(ps, cs, ctx);
@@ -332,7 +333,7 @@ void PageLayout::collect_page(LayoutContext &ctx, loia::Span<System *const> *fit
                 stick2 = m->tick();
             }
 
-            for (size_t track = 0; track < ctx.dom().ntracks(); ++track) {
+            for (loia::usize track = 0; track < ctx.dom().ntracks(); ++track) {
                 for (Segment *segment = m->rendered_first(); segment; segment = segment->rendered_next()) {
                     EngravingItem *e2 = segment->effective_element(track);
                     if (!e2) {
@@ -525,7 +526,7 @@ void PageLayout::repair_shared_spanners(Score &score) {
                 covered.push_back(system);
             }
             auto &segments = slur->mutldata()->slur_segments;
-            for (uint32_t i = 0; i < static_cast<uint32_t>(segments.size()); ++i) {
+            for (loia::u32 i = 0; i < static_cast<loia::u32>(segments.size()); ++i) {
                 if (!segments[i].system || loia::find(covered.begin(), covered.end(), segments[i].system) != covered.end()) continue;
                 slur->move_segment_to_system(i, nullptr);
                 stale = true;
@@ -546,7 +547,7 @@ void PageLayout::repair_shared_spanners(Score &score) {
                 const Fraction r = rhs.system ? rhs.system->first_measure()->tick() : Fraction::max();
                 return l < r;
             });
-            for (uint32_t i = 0; i < static_cast<uint32_t>(segments.size()); ++i) {
+            for (loia::u32 i = 0; i < static_cast<loia::u32>(segments.size()); ++i) {
                 segments[i].authored_ordinal = i;
                 if (segments[i].system) {
                     segments[i].system->add_segment_ref(slur, i);
@@ -576,8 +577,8 @@ void PageLayout::repair_shared_spanners(Score &score) {
                 continue;
             }
             const LineSegmentDataBase *segment = nullptr;
-            const size_t n = line->value_line_segment_count();
-            for (size_t i = 0; i < n; ++i) {
+            const loia::usize n = line->value_line_segment_count();
+            for (loia::usize i = 0; i < n; ++i) {
                 const LineSegmentDataBase *cand = line->value_line_segment_at(i);
                 if (cand && cand->system == system) {
                     segment = cand;
@@ -587,8 +588,8 @@ void PageLayout::repair_shared_spanners(Score &score) {
             stale |= !segment || segment->authored_ordinal != covered.size() || (placement && segment->placement != *placement);
             covered.push_back(system);
         }
-        const size_t n = line->value_line_segment_count();
-        for (uint32_t i = 0; i < static_cast<uint32_t>(n); ++i) {
+        const loia::usize n = line->value_line_segment_count();
+        for (loia::u32 i = 0; i < static_cast<loia::u32>(n); ++i) {
             const LineSegmentDataBase *seg = line->value_line_segment_at(i);
             if (!seg || !seg->system || loia::find(covered.begin(), covered.end(), seg->system) != covered.end()) continue;
             line->move_value_line_segment_to_system(i, nullptr);
@@ -733,7 +734,7 @@ void PageLayout::layout_page(LayoutContext &ctx, Page *page, double rest_height,
                [](System *a, System *b) noexcept { return a->distance() - a->height() < b->distance() - b->height(); });
     System *s0 = s_list[0];
     double dist = s0->distance() - s0->height(); // distance for shortest system
-    for (size_t i = 1; i < s_list.size(); ++i) {
+    for (loia::usize i = 1; i < s_list.size(); ++i) {
         System *si = s_list[i];
         double ndist = si->distance() - si->height(); // next taller system
         double fill = ndist - dist;                   // amount by which this system distance exceeds next shorter
@@ -743,7 +744,7 @@ void PageLayout::layout_page(LayoutContext &ctx, Page *page, double rest_height,
                 total_fill = rest_height; // too much; adjust amount
                 fill = rest_height / static_cast<double>(i);
             }
-            for (size_t k = 0; k < i; ++k) { // add amount to all shorter systems
+            for (loia::usize k = 0; k < i; ++k) { // add amount to all shorter systems
                 System *s = s_list[k];
                 double d = s->distance() + fill;
                 if ((d - s->height()) > max_dist) { // but don't exceed max system distance
@@ -989,7 +990,7 @@ void PageLayout::distribute_staves(LayoutContext &ctx, Page *page, double footer
 
 void PageLayout::layout_system_dividers(LayoutContext &ctx, Page *page) {
     const loia::Vec<System *> &systems = page->systems();
-    for (size_t i = 0; i < systems.size(); ++i) {
+    for (loia::usize i = 0; i < systems.size(); ++i) {
         System *system = systems[i];
         if (system->vbox()) {
             continue;
@@ -1019,7 +1020,7 @@ void PageLayout::update_system_divider(LayoutContext &ctx, System *system, Syste
     DO_ASSERT(system && next_system);
 
     Score *score = system->score();
-    size_t system_idx = muse::index_of(score->systems(), system);
+    loia::usize system_idx = muse::index_of(score->systems(), system);
     IF_ASSERT_FAILED(system_idx != muse::nidx) { return; }
 
     System::SystemDividerLayout div;

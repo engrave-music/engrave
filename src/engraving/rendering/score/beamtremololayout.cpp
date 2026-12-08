@@ -26,6 +26,7 @@
 #include <loia/array.h>
 #include <loia/limits.h>
 #include <loia/math.h>
+#include <loia/types.h>
 
 #include "../dom/beam.h"
 #include "../dom/chord.h"
@@ -124,7 +125,7 @@ void BeamTremoloLayout::offset_beam_to_remove_collisions(const BeamBase *item, c
     const ChordRest *first_chord_rest = chord_rests.front();
     const ChordRest *last_chord_rest = chord_rests.back();
 
-    size_t cur_chord_rest = 0;
+    loia::usize cur_chord_rest = 0;
     for (ChordRest *chord_rest : chord_rests) {
         if (!chord_rest->is_chord() || chord_rest == ldata->elements.back() || chord_rest == ldata->elements.front()) {
             cur_chord_rest++;
@@ -1155,7 +1156,7 @@ int BeamTremoloLayout::compute_desired_slant(const BeamBase *item, const BeamBas
         int beam_dir = start_pos == end_pos ? 0 : (start_pos > end_pos ? 1 : -1);
 
         // Calculate slant between notes on stave closest to the beam
-        size_t closest_chords_size = closest_chords_to_beam.size();
+        loia::usize closest_chords_size = closest_chords_to_beam.size();
         BeamBase::NotePosition closest_start_pos(closest_chords_size > 0 ? closest_chords_to_beam.front()->line() : 0,
                                                  closest_chords_size > 0 ? closest_chords_to_beam.front()->v_staff_idx() : 0);
         BeamBase::NotePosition closest_end_pos(closest_chords_size > 0 ? closest_chords_to_beam.back()->line() : 0,
@@ -1209,7 +1210,7 @@ SlopeConstraint BeamTremoloLayout::get_slope_constraint(const BeamBase::LayoutDa
                 if (higher_end > note_positions[1]) {
                     return SlopeConstraint::FLAT; // a note is higher in the staff than the highest end
                 }
-                size_t chord_count = elements.size();
+                loia::usize chord_count = elements.size();
                 if (chord_count >= 3 && note_positions.size() >= 3) {
                     bool middle_note_higher_than_higher_end = higher_end >= note_positions[2];
                     if (middle_note_higher_than_higher_end) {
@@ -1245,7 +1246,7 @@ SlopeConstraint BeamTremoloLayout::get_slope_constraint(const BeamBase::LayoutDa
                 if (lower_end < note_positions[note_positions.size() - 2]) {
                     return SlopeConstraint::FLAT;
                 }
-                size_t chord_count = elements.size();
+                loia::usize chord_count = elements.size();
                 if (chord_count >= 3 && note_positions.size() >= 3) {
                     bool middle_note_lower_than_lower_end = lower_end <= note_positions[note_positions.size() - 3];
                     if (middle_note_lower_than_lower_end) {

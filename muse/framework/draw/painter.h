@@ -22,8 +22,6 @@
 
 #pragma once
 
-#include <stddef.h>
-
 #include <loia/box.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
@@ -111,8 +109,8 @@ struct Painter {
     void draw_path(const PainterPath &path);
     void stroke_path(const PainterPath &path, const Pen &pen);
 
-    void draw_lines(const LineF *lines, size_t line_count);
-    void draw_lines(const PointF *point_pairs, size_t line_count);
+    void draw_lines(const LineF *lines, loia::usize line_count);
+    void draw_lines(const PointF *point_pairs, loia::usize line_count);
     inline void draw_line(const LineF &line);
     inline void draw_line(const PointF &p1, const PointF &p2);
     inline void draw_line(double x1, double y1, double x2, double y2);
@@ -121,20 +119,20 @@ struct Painter {
     inline void draw_rect(const RectF &rect);
     inline void draw_rect(double x1, double y1, double w, double h);
 
-    void draw_rects(const RectF *rects, size_t rect_count);
+    void draw_rects(const RectF *rects, loia::usize rect_count);
 
     void draw_rounded_rect(const RectF &rect, double x_radius, double y_radius);
 
     void draw_ellipse(const RectF &rect);
     inline void draw_ellipse(const PointF &center, double rx, double ry);
 
-    void draw_polyline(const PointF *points, size_t point_count);
+    void draw_polyline(const PointF *points, loia::usize point_count);
     inline void draw_polyline(const PolygonF &polyline);
 
-    void draw_polygon(const PointF *points, size_t point_count, FillRule fill_rule = FillRule::ODD_EVEN_FILL);
+    void draw_polygon(const PointF *points, loia::usize point_count, FillRule fill_rule = FillRule::ODD_EVEN_FILL);
     inline void draw_polygon(const PolygonF &polygon, FillRule fill_rule = FillRule::ODD_EVEN_FILL);
 
-    void draw_convex_polygon(const PointF *points, size_t point_count);
+    void draw_convex_polygon(const PointF *points, loia::usize point_count);
     inline void draw_convex_polygon(const PolygonF &polygon);
 
     void draw_arc(const RectF &rect, int a, int alen);

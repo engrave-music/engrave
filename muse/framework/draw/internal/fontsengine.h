@@ -23,6 +23,7 @@
 
 #include <loia/box.h>
 #include <loia/span.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "draw/types/font.h"
@@ -36,7 +37,7 @@ struct FontFaceFT;
 struct FontsEngine {
 private:
     music::RuntimeFontsDatabase &database_;
-    mutable uint64_t database_revision_ = 0;
+    mutable loia::u64 database_revision_ = 0;
 
 public:
     explicit FontsEngine(music::RuntimeFontsDatabase &database);

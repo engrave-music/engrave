@@ -25,6 +25,7 @@
 #include <loia/algo.h>
 #include <loia/math.h>
 #include <loia/str_view.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -56,12 +57,12 @@ const PropertyValue &MStyle::value(Sid idx) const {
         return dummy;
     }
 
-    const PropertyValue &val = values_[size_t(idx)];
+    const PropertyValue &val = values_[loia::usize(idx)];
     if (val.is_valid()) {
         return val;
     }
 
-    return StyleDef::style_values[size_t(idx)].default_value;
+    return StyleDef::style_values[loia::usize(idx)].default_value;
 }
 
 double MStyle::value_absolute(Sid idx) const {
@@ -69,7 +70,7 @@ double MStyle::value_absolute(Sid idx) const {
         return 0.0;
     }
 
-    return precomputed_values_[size_t(idx)];
+    return precomputed_values_[loia::usize(idx)];
 }
 
 void MStyle::set(const Sid t, const PropertyValue &val) {
@@ -77,7 +78,7 @@ void MStyle::set(const Sid t, const PropertyValue &val) {
         return;
     }
 
-    const size_t idx = size_t(t);
+    const loia::usize idx = loia::usize(t);
     values_[idx] = val;
     if (t == Sid::SPATIUM) {
         precompute_values();
@@ -91,7 +92,7 @@ void MStyle::set(const Sid t, const PropertyValue &val) {
 
 void MStyle::clear(const Sid idx) { set(idx, PropertyValue{}); }
 
-double MStyle::default_spatium() const { return StyleDef::style_values[static_cast<size_t>(Sid::SPATIUM)].default_value.to_double(); }
+double MStyle::default_spatium() const { return StyleDef::style_values[static_cast<loia::usize>(Sid::SPATIUM)].default_value.to_double(); }
 
 void MStyle::precompute_values() {
     double spatium_value = value(Sid::SPATIUM).to_real();
@@ -426,7 +427,7 @@ bool is_neutral_five_only(const MStyle &style, Sid sid) {
         case Sid::LYRICS_STACKING_ORDER: return actual.to_int() == int(LyricsStackingOrder::LYRICS_AFTER_PEDALS);
         // 4.70 draws dashed barlines with barWidth; compat load mirrors BAR_WIDTH into DASH_BAR_WIDTH.
         case Sid::DASH_BAR_WIDTH: return actual == style.value(Sid::BAR_WIDTH);
-        default: return actual == StyleDef::style_values[size_t(sid)].default_value;
+        default: return actual == StyleDef::style_values[loia::usize(sid)].default_value;
     }
 }
 
@@ -506,7 +507,7 @@ bool style_sid_is_470_compatible(const MStyle &style, Sid sid, const write::Writ
 }
 
 bool is_style_470_compatible(const MStyle &style, const write::Write470Features &features) {
-    for (size_t i = 0; i < size_t(Sid::STYLES); ++i) {
+    for (loia::usize i = 0; i < loia::usize(Sid::STYLES); ++i) {
         if (!poll_write_budget()) return false;
         if (!style_sid_is_470_compatible(style, static_cast<Sid>(i), features)) {
             return false;
@@ -539,14 +540,14 @@ loia::Optional<loia::String> validate_style_470(const Score &score, const write:
 // Static
 // ====================================================
 
-PType MStyle::value_type(const Sid i) { return StyleDef::style_values[size_t(i)].value_type(); }
+PType MStyle::value_type(const Sid i) { return StyleDef::style_values[loia::usize(i)].value_type(); }
 
 const char *MStyle::value_name(const Sid i) {
     if (i == Sid::NOSTYLE) {
         static const char *no_style = "no style";
         return no_style;
     }
-    const loia::StrView name = StyleDef::style_values[size_t(i)].xml_name;
+    const loia::StrView name = StyleDef::style_values[loia::usize(i)].xml_name;
     return name.empty() ? "" : name.data();
 }
 

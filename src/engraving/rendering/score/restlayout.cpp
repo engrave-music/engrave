@@ -25,6 +25,7 @@
 #include <loia/algo.h>
 #include <loia/limits.h>
 #include <loia/math.h>
+#include <loia/types.h>
 
 #include "beamlayout.h"
 #include "chordlayout.h"
@@ -54,22 +55,22 @@ int clamp_to_int(double value) {
 }
 
 // Dots start start_x after the rest origin; visible ones keep the dot-note distance.
-void layout_rest_dots(const Rest *item, Rest::LayoutData *ldata, const LayoutContext &ctx, size_t count, double start_x, double y) {
+void layout_rest_dots(const Rest *item, Rest::LayoutData *ldata, const LayoutContext &ctx, loia::usize count, double start_x, double y) {
     ldata->dots.resize(count);
-    const size_t authored = size_t(loia::max(item->dots(), 0));
-    const size_t first = authored > count && item->on_jianpu_staff() ? authored - count : 0;
+    const loia::usize authored = loia::usize(loia::max(item->dots(), 0));
+    const loia::usize first = authored > count && item->on_jianpu_staff() ? authored - count : 0;
     const double dot_mag = item->mag() * ctx.conf().style_d(Sid::DOT_MAG);
     const double dot_mag_s = dot_mag * (item->style().spatium() / item->default_spatium());
     const RectF dot_bbox = item->score()->engraving_font()->bbox(SymId::AUGMENTATION_DOT, dot_mag_s);
     double visible_x = start_x + ctx.conf().style_absolute(Sid::DOT_NOTE_DISTANCE) * item->mag();
     double visible_dx = ctx.conf().style_absolute(Sid::DOT_DOT_DISTANCE) * item->mag();
     double invisible_x = start_x;
-    for (size_t i = 0; i < ldata->dots.size(); ++i) {
+    for (loia::usize i = 0; i < ldata->dots.size(); ++i) {
         NoteDotData &dot = ldata->dots[i];
         dot.track = item->track();
         dot.mag = dot_mag;
         dot.bbox = dot_bbox;
-        apply_dot_overrides(*item, static_cast<uint32_t>(first + i), dot);
+        apply_dot_overrides(*item, static_cast<loia::u32>(first + i), dot);
         if (dot.visible) {
             dot.pos = PointF(visible_x, y);
             visible_x += visible_dx;
@@ -189,7 +190,7 @@ void RestLayout::layout_rest(const Rest *item, Rest::LayoutData *ldata, const La
         fill_shape(item, ldata, ctx.conf());
     }
 
-    layout_rest_dots(item, ldata, ctx, size_t(item->dots()), item->sym_width_no_ledger_lines(ldata),
+    layout_rest_dots(item, ldata, ctx, loia::usize(item->dots()), item->sym_width_no_ledger_lines(ldata),
                      item->dot_line() * item->spatium() * .5);
     fill_shape(item, ldata, ctx.conf());
 }
@@ -235,7 +236,7 @@ void RestLayout::layout_rest_for_jianpu(const Rest *item, Rest::LayoutData *ldat
     const int lines = drawn ? jianpu_augmentation_lines_for_duration(item->duration_type()) : 0;
     auto &line_data = ldata->jianpu_duration_lines;
     line_data.clear();
-    line_data.reserve(size_t(lines));
+    line_data.reserve(loia::usize(lines));
     const bool visible = staff_visible && item->visible();
     for (int i = 0; i < lines; ++i) {
         ChordRest::JianpuDurationLineData line;
@@ -250,7 +251,7 @@ void RestLayout::layout_rest_for_jianpu(const Rest *item, Rest::LayoutData *ldat
     // Dots the lines leave follow the last line, or the digit, centred on the digit.
     const int dots = drawn ? jianpu_residual_dots(item->duration_type().type(), item->dots()) : 0;
     const double dots_x = lines ? hx + width * 1.2 * lines + width : width;
-    layout_rest_dots(item, ldata, ctx, size_t(dots), dots_x, 0.0);
+    layout_rest_dots(item, ldata, ctx, loia::usize(dots), dots_x, 0.0);
 }
 
 void RestLayout::resolve_vertical_rest_conflicts(LayoutContext &ctx, Segment *segment, staff_idx_t staff_idx) {
@@ -389,7 +390,7 @@ void RestLayout::resolve_rest_vs_rest(loia::Vec<Rest *> &rests, const Staff *sta
     int lines = staff->lines(tick);
     const double min_rest_to_rest_clearance = 0.55 * spatium;
 
-    for (size_t i = 0; i < rests.size() - 1; ++i) {
+    for (loia::usize i = 0; i < rests.size() - 1; ++i) {
         Rest *rest1 = rests[i];
         if (!rest1->visible() || !rest1->autoplace()) {
             continue;
@@ -570,7 +571,7 @@ RestGroups RestLayout::compute_rest_groups(const System *system, LayoutContext &
                 rest_groups.push_back(RestGroup());
 
                 const auto &interruption_points_on_this_voice = interruption_points[voice];
-                size_t interruption_idx = 0;
+                loia::usize interruption_idx = 0;
                 track_idx_t track = s_track + voice;
 
                 for (const Segment *segment = measure->first(SegmentType::CHORD_REST); segment;

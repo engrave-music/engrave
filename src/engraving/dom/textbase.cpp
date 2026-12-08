@@ -24,6 +24,7 @@
 
 #include <loia/array.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -153,7 +154,7 @@ TextFragment TextFragment::split(int column) {
         return f;
     }
 
-    const size_t idx = muse::text_ops::offset_for_codepoint(text, static_cast<size_t>(column));
+    const loia::usize idx = muse::text_ops::offset_for_codepoint(text, static_cast<loia::usize>(column));
     if (idx > 0 && idx < text.size()) {
         f.text = loia::String(muse::text_ops::mid(text, idx));
         text = loia::String(muse::text_ops::left(text, idx));
@@ -290,16 +291,16 @@ void TextFragment::resolve_fallback(muse::draw::Font::Type font_type, const muse
     }
 }
 
-double TextBlock::xpos(size_t column, const TextBase *t) const {
-    size_t col = 0;
+double TextBlock::xpos(loia::usize column, const TextBase *t) const {
+    loia::usize col = 0;
     for (const TextFragment &f : fragments_) {
         if (column == col) {
             return f.pos.x();
         }
-        const size_t frag_cols = muse::text_ops::codepoint_count(f.text);
+        const loia::usize frag_cols = muse::text_ops::codepoint_count(f.text);
         if (column <= col + frag_cols) {
             FontMetrics fm(f.font(t));
-            const size_t idx = muse::text_ops::offset_for_codepoint(f.text, column - col);
+            const loia::usize idx = muse::text_ops::offset_for_codepoint(f.text, column - col);
             return f.pos.x() + fm.width(muse::text_ops::left(f.text, idx));
         }
         col += frag_cols;
@@ -325,15 +326,15 @@ const TextFragment *TextBlock::fragment(int column) const {
     return nullptr;
 }
 
-size_t TextBlock::columns() const {
-    size_t col = 0;
+loia::usize TextBlock::columns() const {
+    loia::usize col = 0;
     for (const TextFragment &f : fragments_) {
         col += muse::text_ops::codepoint_count(f.text);
     }
     return col;
 }
 
-void TextBlock::insert(size_t column, const CharFormat &format, const loia::String &s) {
+void TextBlock::insert(loia::usize column, const CharFormat &format, const loia::String &s) {
     int rcol, ridx;
     remove_empty_fragment(); // since we are going to write text, we don't need an empty fragment to hold format info. if such exists, delete it
     auto i = fragment(static_cast<int>(column), &rcol, &ridx);
@@ -700,7 +701,7 @@ void parse_xml_text_to_blocks(const Score *score, const loia::String &source, co
 }
 
 void layout_text_frame(const Font &base_font, FrameType frame_type, Spatium frame_width, Spatium padding_width, double spatium_value,
-                       size_t rows, const RectF &content_bbox, RectF &frame_out, RectF &bbox_out) {
+                       loia::usize rows, const RectF &content_bbox, RectF &frame_out, RectF &bbox_out) {
     if (content_bbox.width() <= 1.0 || content_bbox.height() < 1.0) {
         FontMetrics fm(base_font);
         double ch = fm.ascent();

@@ -25,6 +25,7 @@
 #include <loia/algo.h>
 #include <loia/flat_set.h>
 #include <loia/hash_map.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "beam.h"
@@ -700,13 +701,13 @@ loia::FlatSet<SymId> join_articulations(const loia::FlatSet<SymId> &articulation
         return splitted_symbols.find(symbol_id) != splitted_symbols.end();
     };
 
-    for (size_t i = 0; i < vsymbol_ids.size(); i++) {
+    for (loia::usize i = 0; i < vsymbol_ids.size(); i++) {
         if (symbol_selected(vsymbol_ids[i])) {
             continue;
         }
 
         bool found = false;
-        for (size_t j = i + 1; j < vsymbol_ids.size(); j++) {
+        for (loia::usize j = i + 1; j < vsymbol_ids.size(); j++) {
             if (symbol_selected(vsymbol_ids[i]) || symbol_selected(vsymbol_ids[j])) {
                 continue;
             }

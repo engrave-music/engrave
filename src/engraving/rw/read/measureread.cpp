@@ -21,6 +21,8 @@
  */
 #include "measureread.h"
 
+#include <loia/types.h>
+
 #include "../dom/ambitus.h"
 #include "../dom/anchors.h"
 #include "../dom/barline.h"
@@ -275,7 +277,7 @@ void MeasureRead::read_voice(Measure *measure, XmlReader &e, ReadContext &ctx, i
                     delete existing;
                 }
                 segment->add(chord);
-                for (size_t i = 0; i < grace_notes.size(); ++i) {
+                for (loia::usize i = 0; i < grace_notes.size(); ++i) {
                     Chord *gc = grace_notes[i];
                     gc->set_grace_index(static_cast<int>(i));
                     chord->add(gc);

@@ -29,6 +29,7 @@
 #include <loia/io.h>
 #include <loia/str_view.h>
 #include <loia/traits.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -381,7 +382,7 @@ void MnxImporter::import_brackets() {
         bi->set_bracket_type(brt);
         const int group_span = static_cast<int>(span.end - span.start + 1);
         bi->set_bracket_span(group_span);
-        bi->set_column(size_t(span.depth));
+        bi->set_column(loia::usize(span.depth));
         EditStaffBrackets::add_bracket(score_, staff_idx, bi);
         if (group_span <= 1 || span.kind != model::LayoutSpan::Kind::GROUP) {
             continue;
@@ -408,7 +409,7 @@ void MnxImporter::import_brackets() {
     for (staff_idx_t idx = 0; idx + 1 < staff_count; ++idx) {
         bool local_span = false;
         bool mensur_striche = false;
-        size_t priority = static_cast<size_t>(staff_count) + 1;
+        loia::usize priority = static_cast<loia::usize>(staff_count) + 1;
         for (const auto &override_span : group_barline_overrides_) {
             if (idx < override_span.start_staff || idx >= override_span.end_staff) {
                 continue;
@@ -416,7 +417,7 @@ void MnxImporter::import_brackets() {
             if (override_span.barline_override == model::BarlineOverride::UNIFIED) {
                 local_span = true;
             }
-            const size_t group_size = static_cast<size_t>(override_span.end_staff - override_span.start_staff + 1);
+            const loia::usize group_size = static_cast<loia::usize>(override_span.end_staff - override_span.start_staff + 1);
             if (priority > group_size) {
                 mensur_striche = override_span.barline_override == model::BarlineOverride::MENSURSTRICH;
                 priority = group_size;
@@ -516,7 +517,7 @@ void MnxImporter::set_barline(engraving::Measure *measure, const model::Barline 
         bool local_span = false;
         bool mensur_striche = false;
         bool mensur_last = false;
-        size_t priority = score_->nstaves() + 1;
+        loia::usize priority = score_->nstaves() + 1;
         for (const auto &override_span : group_barline_overrides_) {
             if (idx < override_span.start_staff || idx > override_span.end_staff) {
                 continue;
@@ -524,7 +525,7 @@ void MnxImporter::set_barline(engraving::Measure *measure, const model::Barline 
             if (override_span.barline_override == model::BarlineOverride::UNIFIED) {
                 local_span = true;
             }
-            const size_t group_size = static_cast<size_t>(override_span.end_staff - override_span.start_staff + 1);
+            const loia::usize group_size = static_cast<loia::usize>(override_span.end_staff - override_span.start_staff + 1);
             if (priority > group_size) {
                 mensur_striche = override_span.barline_override == model::BarlineOverride::MENSURSTRICH;
                 mensur_last = mensur_striche && idx == override_span.end_staff;
@@ -665,7 +666,7 @@ void MnxImporter::import_global_measures() {
     // pass 1 creates the measures as it goes
     int last_display_num = 0;
     const auto &global_measures = root().global.measures;
-    for (size_t measure_index = 0; measure_index < global_measures.size(); ++measure_index) {
+    for (loia::usize measure_index = 0; measure_index < global_measures.size(); ++measure_index) {
         const model::MeasureGlobal &mnx_measure = global_measures[measure_index];
         const bool is_first = measure_index == 0;
         Measure *measure = Factory::create_measure(score_);
@@ -730,7 +731,7 @@ void MnxImporter::import_global_measures() {
     }
 
     // pass 2 for items that require all measures to exist already
-    for (size_t measure_index = 0; measure_index < global_measures.size(); ++measure_index) {
+    for (loia::usize measure_index = 0; measure_index < global_measures.size(); ++measure_index) {
         if (const auto &ending = global_measures[measure_index].ending) {
             create_volta(mnx_measure_to_measure(measure_index), *ending);
         }

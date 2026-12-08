@@ -29,6 +29,7 @@
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -412,7 +413,7 @@ static loia::String render_program(const loia::Vec<RenderAction> &al) {
             // Include the growing UTF-16 string and the writer's escaped and encoded copies.
             const auto *set_action = a.get_if<RenderActionSet>();
             const auto units = set_action ? set_action->text().size() : 64;
-            if (!budget->charge((static_cast<uint64_t>(units) + 1) * 32)) return {};
+            if (!budget->charge((static_cast<loia::u64>(units) + 1) * 32)) return {};
         }
         if (!s.empty()) {
             s += " ";
@@ -546,7 +547,7 @@ static loia::String without_digits(loia::StrView text) {
 void ParsedChord::correct_xml_text(const loia::String &s) {
     loia::String xml_text = without_digits(xml_text_);
     if (!s.empty()) {
-        const size_t pos = xml_text.rfind(')').value_or(xml_text.size());
+        const loia::usize pos = xml_text.rfind(')').value_or(xml_text.size());
         muse::text_ops::insert_at(xml_text, pos, s);
     }
     xml_text_ = xml_text;
@@ -565,9 +566,9 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
     loia::StrView trailing = ")],/\\ ";
     loia::String initial;
     bool take6 = false, take7 = false, take9 = false, take11 = false, take13 = false;
-    size_t last_leading_token = 0;
-    size_t len = s.size();
-    size_t i = 0;
+    loia::usize last_leading_token = 0;
+    loia::usize len = s.size();
+    loia::usize i = 0;
     int third_key = 0, seventh_key = 0;
     bool sus_chord = false;
     loia::Vec<HDegree> hdl;
@@ -580,8 +581,8 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
 
     last_leading_token = token_list_.size();
     // get quality
-    const size_t quality_start = i;
-    size_t initial_end = i;
+    const loia::usize quality_start = i;
+    loia::usize initial_end = i;
     for (tok1 = "", tok1_l = "", initial = ""; i < len;) {
         const auto step = muse::text_ops::decode_at(s, i);
         const char32_t ch = step.cp;
@@ -699,7 +700,7 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
         i += step.len;
     }
 
-    size_t prev_idx = i;
+    loia::usize prev_idx = i;
 
     // Get type - either "typen" or "III"
     // Eat up to first number
@@ -926,7 +927,7 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
             i += step.len;
         }
         // get first token - up to first digit, paren, or comma
-        size_t mod_initial_end = i;
+        loia::usize mod_initial_end = i;
         for (tok1 = "", tok1_l = "", initial = ""; i < len;) {
             const auto step = muse::text_ops::decode_at(s, i);
             const char32_t ch = step.cp;
@@ -1344,7 +1345,7 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
             if (muse::remove(xml_degrees_, unalt)) {
                 loia::String alt(d);
                 muse::text_ops::replace_in_place(alt, "alt", "add");
-                size_t i1 = muse::index_of(xml_degrees_, d);
+                loia::usize i1 = muse::index_of(xml_degrees_, d);
                 if (i1 != muse::nidx) {
                     xml_degrees_[i1] = alt;
                 }
@@ -1512,9 +1513,9 @@ loia::String ParsedChord::from_xml(const loia::String &raw_kind, const loia::Str
         }
     }
     // convert no3,add[42] into sus[42]
-    size_t no3 = muse::index_of(modifier_list_, loia::String("no3"));
+    loia::usize no3 = muse::index_of(modifier_list_, loia::String("no3"));
     if (no3 != muse::nidx) {
-        size_t addn = muse::index_of(modifier_list_, loia::String("add4"));
+        loia::usize addn = muse::index_of(modifier_list_, loia::String("add4"));
         if (addn == muse::nidx) {
             addn = muse::index_of(modifier_list_, loia::String("add2"));
         }
@@ -1618,7 +1619,7 @@ loia::String ParsedChord::from_xml(const loia::String &raw_kind, const loia::Str
 //---------------------------------------------------------
 
 double ChordList::position(const loia::Vec<loia::String> &names, bool stack_modifiers, bool super_script, ChordTokenClass ctc,
-                           size_t modifier_idx, size_t nmodifiers) const {
+                           loia::usize modifier_idx, loia::usize nmodifiers) const {
     loia::String name = names.empty() ? "" : names.front();
     switch (ctc) {
         case ChordTokenClass::EXTENSION: return eadjust_;
@@ -1661,9 +1662,9 @@ const loia::Vec<RenderAction> &ParsedChord::render_list(const ChordList *cl, boo
         return render_list_;
     }
 
-    size_t mod_idx = 0;
-    const size_t mod_list_size = modifier_list_.size();
-    const size_t final_mod_idx = mod_list_size > 0 ? mod_list_size - 1 : 0;
+    loia::usize mod_idx = 0;
+    const loia::usize mod_list_size = modifier_list_.size();
+    const loia::usize final_mod_idx = mod_list_size > 0 ? mod_list_size - 1 : 0;
     const bool stack_modifiers_enabled = modifier_list_.size() > 1 && stacked;
     const bool super_script_enabled = !stack_modifiers_enabled && cl->chord_preset() == ChordStylePreset::JAZZ;
 
@@ -1700,7 +1701,7 @@ const loia::Vec<RenderAction> &ParsedChord::render_list(const ChordList *cl, boo
         if (stack_sus_or_add && stack_modifier && mod_idx == 0) {
             loia::String degrees;
             degrees.reserve(cur_mod.size());
-            for (size_t i = 0; i < cur_mod.size();) {
+            for (loia::usize i = 0; i < cur_mod.size();) {
                 const loia::StrView tail = muse::text_ops::mid(cur_mod, i);
                 if (tail.starts_with("sus") || tail.starts_with("add")) {
                     i += 3;
@@ -1743,7 +1744,7 @@ const loia::Vec<RenderAction> &ParsedChord::render_list(const ChordList *cl, boo
 
         // build render list
         // check for adjustments
-        const size_t remaining_mods = final_mod_idx > mod_idx ? final_mod_idx - mod_idx : 0;
+        const loia::usize remaining_mods = final_mod_idx > mod_idx ? final_mod_idx - mod_idx : 0;
         double y_adjust = adjust ? cl->position(tok.names, stack_modifier, super_script_modifier, ctc, remaining_mods, mod_list_size) : 0.0;
 
         // Modifier behaviour
@@ -2166,14 +2167,14 @@ void ChordList::write(XmlWriter &xml) const {
     if (xml.has_error()) return;
     using SymbolBucket = loia::Vec<const ChordSymbol *>;
     auto *budget = active_write_budget;
-    if (budget && !budget->charge(static_cast<uint64_t>(fonts.size()) * sizeof(SymbolBucket))) return;
+    if (budget && !budget->charge(static_cast<loia::u64>(fonts.size()) * sizeof(SymbolBucket))) return;
     loia::Vec<SymbolBucket> symbols_by_font(fonts.size());
     for (const auto &[name, symbol] : symbols_) {
         if (budget && !budget->charge(2 * sizeof(const ChordSymbol *))) return;
-        const auto font_idx = static_cast<size_t>(symbol.font_idx);
+        const auto font_idx = static_cast<loia::usize>(symbol.font_idx);
         if (font_idx < fonts.size()) symbols_by_font[font_idx].push_back(&symbol);
     }
-    for (size_t font_idx = 0; font_idx < fonts.size(); ++font_idx) {
+    for (loia::usize font_idx = 0; font_idx < fonts.size(); ++font_idx) {
         if (xml.has_error() || (budget && !budget->poll())) return;
         const auto &f = fonts[font_idx];
         xml.start_element("font", {{"id", font_idx}, {"family", f.family}});
@@ -2310,7 +2311,7 @@ bool poll_write_budget() {
     return !budget || budget->poll();
 }
 
-bool charge_write_budget(uint64_t bytes) {
+bool charge_write_budget(loia::u64 bytes) {
     auto *budget = active_write_budget;
     return !budget || budget->charge(bytes);
 }
@@ -2407,14 +2408,14 @@ bool ChordList::has_470_content() const {
 bool ChordList::plan_470(Plan470 &plan, bool inline_preset_diff, const Score *embedded_excerpt) const {
     if (!legacy_chord_list(*this)) return false;
 
-    if (!charge_write_budget(static_cast<uint64_t>(fonts.size()) * sizeof(Font470) +
-                             static_cast<uint64_t>(chord_token_list.size()) * sizeof(const ChordToken *))) {
+    if (!charge_write_budget(static_cast<loia::u64>(fonts.size()) * sizeof(Font470) +
+                             static_cast<loia::u64>(chord_token_list.size()) * sizeof(const ChordToken *))) {
         return false;
     }
     plan.fonts.resize(fonts.size());
     for (const auto &[name, symbol] : symbols_) {
         if (!charge_write_budget(2 * sizeof(const ChordSymbol *))) return false;
-        const auto font_idx = static_cast<size_t>(symbol.font_idx);
+        const auto font_idx = static_cast<loia::usize>(symbol.font_idx);
         if (font_idx < fonts.size()) plan.fonts[font_idx].symbols.push_back(&symbol);
     }
     plan.tokens.reserve(chord_token_list.size());
@@ -2437,21 +2438,21 @@ bool ChordList::subtract_470_preset(Plan470 &plan, const Score *embedded_excerpt
     // A symbol whose font index is out of range is never written, on either side.
     const auto preset_symbol = [&preset](const loia::String &name) -> const ChordSymbol * {
         const auto found = preset.symbols_.find(name);
-        if (found == preset.symbols_.end() || static_cast<size_t>(found->second.font_idx) >= preset.fonts.size()) return nullptr;
+        if (found == preset.symbols_.end() || static_cast<loia::usize>(found->second.font_idx) >= preset.fonts.size()) return nullptr;
         return &found->second;
     };
-    size_t missing_symbols = 0;
+    loia::usize missing_symbols = 0;
     for (const auto &[name, symbol] : preset.symbols_) {
         if (!poll_write_budget()) return false;
-        if (static_cast<size_t>(symbol.font_idx) < preset.fonts.size()) ++missing_symbols;
+        if (static_cast<loia::usize>(symbol.font_idx) < preset.fonts.size()) ++missing_symbols;
     }
 
     auto unclaimed_fonts = loia::Vec<bool>::filled(preset.fonts.size(), true);
-    size_t missing_fonts = preset.fonts.size();
-    for (size_t font_idx = 0; font_idx < fonts.size(); ++font_idx) {
+    loia::usize missing_fonts = preset.fonts.size();
+    for (loia::usize font_idx = 0; font_idx < fonts.size(); ++font_idx) {
         const ChordFont &font = fonts[font_idx];
         auto &entry = plan.fonts[font_idx];
-        size_t added_symbols = 0;
+        loia::usize added_symbols = 0;
         for (const ChordSymbol *symbol : entry.symbols) {
             if (!poll_write_budget()) return false;
             const ChordSymbol *stock = preset_symbol(symbol->name);
@@ -2465,7 +2466,7 @@ bool ChordList::subtract_470_preset(Plan470 &plan, const Score *embedded_excerpt
         entry.symbols.resize(added_symbols);
 
         // The reader appends every inline font, so each preset font can stand in for one identical font only.
-        size_t inherited = 0;
+        loia::usize inherited = 0;
         while (inherited < preset.fonts.size() && !(unclaimed_fonts[inherited] && same_written_font(font, preset.fonts[inherited]))) {
             if (!poll_write_budget()) return false;
             ++inherited;
@@ -2483,13 +2484,13 @@ bool ChordList::subtract_470_preset(Plan470 &plan, const Score *embedded_excerpt
     }
 
     auto unclaimed_tokens = loia::Vec<bool>::filled(preset.chord_token_list.size(), true);
-    size_t missing_tokens = preset.chord_token_list.size();
-    size_t added_tokens = 0;
+    loia::usize missing_tokens = preset.chord_token_list.size();
+    loia::usize added_tokens = 0;
     for (const ChordToken *token : plan.tokens) {
         bool inherited = false;
         for (const loia::String &name : token->names) {
             bool shadowed = false;
-            for (size_t stock_idx = 0; stock_idx < preset.chord_token_list.size(); ++stock_idx) {
+            for (loia::usize stock_idx = 0; stock_idx < preset.chord_token_list.size(); ++stock_idx) {
                 if (!poll_write_budget()) return false;
                 const ChordToken &stock = preset.chord_token_list[stock_idx];
                 if (!muse::contains(stock.names, name)) continue;
@@ -2554,7 +2555,7 @@ bool ChordList::write_470(XmlWriter &xml, bool inline_preset_diff, const Score *
         xml.start_document();
         xml.start_element("museScore", {{"version", "4.70"}});
     }
-    for (size_t font_idx = 0; font_idx < fonts.size(); ++font_idx) {
+    for (loia::usize font_idx = 0; font_idx < fonts.size(); ++font_idx) {
         if (xml.has_error() || !poll_write_budget()) return false;
         const auto &entry = plan.fonts[font_idx];
         if (!entry.written) continue;

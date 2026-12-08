@@ -25,6 +25,7 @@
 #include <loia/flat_set.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "engraving/dom/guitarbend.h"
@@ -176,7 +177,7 @@ struct TConv {
     static loia::String to_xml(EmbellishmentType v);
     static EmbellishmentType from_xml(loia::StrView tag, EmbellishmentType def);
     static loia::Vec<loia::String> embellishment_notes(EmbellishmentType v);
-    static size_t embellishments_count();
+    static loia::usize embellishments_count();
 
     static loia::StrView to_xml(ChordLineType v);
     static ChordLineType from_xml(loia::StrView tag, ChordLineType def);

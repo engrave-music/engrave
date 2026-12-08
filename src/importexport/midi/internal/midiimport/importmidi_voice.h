@@ -24,6 +24,7 @@
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/types.h>
 
 #include "importmidi_operation.h"
 #include "importmidi_timeline.h"
@@ -41,7 +42,7 @@ struct TupletData;
 } // namespace MidiTuplet
 
 namespace MidiVoice {
-size_t to_int_voice_count(MidiOperations::VoiceCount value);
+loia::usize to_int_voice_count(MidiOperations::VoiceCount value);
 int voice_limit();
 bool separate_voices(loia::BTreeMultiMap<int, MTrack> &tracks, const engraving::TimeSigMap *sigmap);
 

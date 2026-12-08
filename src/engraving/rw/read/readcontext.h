@@ -26,6 +26,7 @@
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -127,9 +128,9 @@ struct ReadContext {
 
     Interval transpose() const { return transpose_value; }
 
-    void set_transpose_chromatic(int8_t v) { transpose_value.chromatic = v; }
+    void set_transpose_chromatic(loia::i8 v) { transpose_value.chromatic = v; }
 
-    void set_transpose_diatonic(int8_t v) { transpose_value.diatonic = v; }
+    void set_transpose_diatonic(loia::i8 v) { transpose_value.diatonic = v; }
 
     TracksMap &tracks() { return tracks_value; }
 

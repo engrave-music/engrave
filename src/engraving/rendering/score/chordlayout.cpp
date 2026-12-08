@@ -28,6 +28,7 @@
 #include <loia/limits.h>
 #include <loia/math.h>
 #include <loia/optional.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "accidentalslayout.h"
@@ -475,9 +476,9 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
     int ledger_lines = 0;
     double ll_y = 0.0;
 
-    size_t num_of_notes = item->notes().size();
+    loia::usize num_of_notes = item->notes().size();
     double min_y = 1000.0; // just a very large value
-    for (size_t i = 0; i < num_of_notes; ++i) {
+    for (loia::usize i = 0; i < num_of_notes; ++i) {
         Note *note = item->notes()[i];
         ChordLayout::set_dot_relative_line(note, 0, ctx);
         TLayout::layout_note(note, note->mutldata());
@@ -722,7 +723,7 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
     double grace_mag = ctx.conf().style_d(Sid::GRACE_NOTE_MAG);
 
     loia::Vec<Chord *> grace_notes_before = item->Chord::grace_notes_before();
-    size_t nb = grace_notes_before.size();
+    loia::usize nb = grace_notes_before.size();
     if (nb) {
         double xl = -(item->space_lw() + min_note_distance);
         for (int i = static_cast<int>(nb) - 1; i >= 0; --i) {
@@ -736,7 +737,7 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
         }
     }
     loia::Vec<Chord *> gna = item->grace_notes_after();
-    size_t na = gna.size();
+    loia::usize na = gna.size();
     if (na) {
         // get factor for start distance after main note. Values found by testing.
         double fc;
@@ -776,7 +777,7 @@ void ChordLayout::layout_tablature(Chord *item, LayoutContext &ctx) {
         }
     }
 
-    for (size_t i = 0; i < num_of_notes; ++i) {
+    for (loia::usize i = 0; i < num_of_notes; ++i) {
         layout_note2(item->notes()[i], ctx);
     }
 
@@ -1543,7 +1544,7 @@ void ChordLayout::update_ledger_lines(Chord *item, LayoutContext &ctx) {
     double step_distance = line_distance * 0.5;
     item->resize_ledger_lines_to(ledger_line_data.size());
     auto &lines = item->mutldata()->ledger_lines;
-    for (size_t i = 0; i < ledger_line_data.size(); ++i) {
+    for (loia::usize i = 0; i < ledger_line_data.size(); ++i) {
         const LedgerLineSpec &lld = ledger_line_data[i];
         Chord::LedgerLineData &h = lines[i];
         h = Chord::LedgerLineData{
@@ -1777,7 +1778,7 @@ void ChordLayout::layout_jianpu_duration_lines(Chord *item, LayoutContext &ctx) 
     const double digit_right =
         loia::max(note->pos().x() + note->bbox_x_shift() + head_width, note->pos().x() + note->ldata()->jianpu_ink_box.right());
     const double lengthening_y = note->pos().y();
-    line_data.reserve(size_t(lines));
+    line_data.reserve(loia::usize(lines));
     for (int i = 0; i < lines; ++i) {
         ChordRest::JianpuDurationLineData line;
         line.track = track;
@@ -1835,7 +1836,7 @@ void ChordLayout::layout_jianpu_octave_dots(Chord *item, LayoutContext &ctx) {
 
         auto &dot_data = note->mutldata()->jianpu_octave_dots;
         dot_data.clear();
-        dot_data.reserve(size_t(dots));
+        dot_data.reserve(loia::usize(dots));
         const bool visible = staff_visible && jianpu_digit_drawn(note);
         for (int i = 0; i < dots; ++i) {
             Note::JianpuOctaveDotData dot;
@@ -2036,7 +2037,7 @@ void ChordLayout::layout_voice_offsets(System *system, staff_idx_t staff_idx, La
 
     // Per voice, its chord rests grouped by segment, and how far its content reaches
     // above and below its baseline.
-    constexpr size_t voice_count = ::mu::engraving::voices;
+    constexpr loia::usize voice_count = ::mu::engraving::voices;
     loia::Array<loia::Vec<loia::Vec<EngravingItem *>>, voice_count> groups_by_voice;
     loia::Array<double, voice_count> max_above{};
     loia::Array<double, voice_count> max_below{};
@@ -2405,14 +2406,14 @@ void ChordLayout::calculate_chord_offsets(Segment *segment, staff_idx_t staff_id
         // overlap (possibly unison)
 
         // build list of overlapping notes
-        for (size_t i = 0, n = pos_info.up_stem_notes.size(); i < n; ++i) {
+        for (loia::usize i = 0, n = pos_info.up_stem_notes.size(); i < n; ++i) {
             if (pos_info.up_stem_notes[i]->string_or_line() >= top_down_note->string_or_line() - 1) {
                 overlap_notes.push_back(pos_info.up_stem_notes[i]);
             } else {
                 break;
             }
         }
-        for (size_t i = pos_info.down_stem_notes.size(); i > 0; --i) { // loop most probably needs to be in this reverse order
+        for (loia::usize i = pos_info.down_stem_notes.size(); i > 0; --i) { // loop most probably needs to be in this reverse order
             if (pos_info.down_stem_notes[i - 1]->string_or_line() <= bottom_up_note->string_or_line() + 1) {
                 overlap_notes.push_back(pos_info.down_stem_notes[i - 1]);
             } else {
@@ -2431,7 +2432,7 @@ void ChordLayout::calculate_chord_offsets(Segment *segment, staff_idx_t staff_id
         int last_line = 1000;
         track_idx_t last_track = muse::nidx;
         Note *p = overlap_notes[0];
-        for (size_t i = 0, count = overlap_notes.size(); i < count; ++i) {
+        for (loia::usize i = 0, count = overlap_notes.size(); i < count; ++i) {
             Note *n = overlap_notes[i];
             NoteHeadType n_head_type;
             NoteHeadType p_head_type;
@@ -3084,19 +3085,19 @@ void ChordLayout::set_dot_relative_line(Note *note, int dot_move, LayoutContext 
     }
 
     auto &dots = note->mutldata()->dots;
-    dots.resize(static_cast<size_t>(loia::max(cdots, 0)));
+    dots.resize(static_cast<loia::usize>(loia::max(cdots, 0)));
 
-    const size_t authored = size_t(loia::max(raw_dots, 0));
-    const size_t first = authored > dots.size() && note->on_jianpu_staff() ? authored - dots.size() : 0;
+    const loia::usize authored = loia::usize(loia::max(raw_dots, 0));
+    const loia::usize first = authored > dots.size() && note->on_jianpu_staff() ? authored - dots.size() : 0;
     const double dot_mag = note->mag() * ctx.conf().style_d(Sid::DOT_MAG);
     const double dot_mag_s = dot_mag * (note->style().spatium() / note->default_spatium());
     const RectF dot_bbox = note->score()->engraving_font()->bbox(SymId::AUGMENTATION_DOT, dot_mag_s);
-    for (size_t i = 0; i < dots.size(); ++i) {
+    for (loia::usize i = 0; i < dots.size(); ++i) {
         NoteDotData &dot = dots[i];
         dot.track = note->track();
         dot.mag = dot_mag;
         dot.bbox = dot_bbox;
-        apply_dot_overrides(*note, static_cast<uint32_t>(first + i), dot);
+        apply_dot_overrides(*note, static_cast<loia::u32>(first + i), dot);
         dot.pos.set_y(y);
     }
 }
@@ -3132,7 +3133,7 @@ void ChordLayout::set_dot_x(const loia::Vec<Chord *> &chords, const loia::Array<
             continue;
         }
         const bool combine_voices = chord->should_combine_voice();
-        const size_t idx = (::mu::engraving::voices * (chord->staff_idx() - staff->idx() + 1)) + chord->voice();
+        const loia::usize idx = (::mu::engraving::voices * (chord->staff_idx() - staff->idx() + 1)) + chord->voice();
         if (!combine_chord_conflicts.empty()) {
             // There are conflicts
             if (muse::contains(combine_chord_conflicts, chord->track())) {
@@ -3295,7 +3296,7 @@ void ChordLayout::layout_chords3(const loia::Vec<Chord *> &chords, const loia::V
 
             const double dot_x = note_x + note->head_body_width() + chord->pos().x();
             if (chord->dots()) {
-                const size_t idx = (::mu::engraving::voices * (chord->staff_idx() - staff->idx() + 1)) + chord->voice();
+                const loia::usize idx = (::mu::engraving::voices * (chord->staff_idx() - staff->idx() + 1)) + chord->voice();
                 dot_pos[idx] = loia::max(dot_pos[idx], dot_x);
             }
 
@@ -3362,7 +3363,7 @@ void ChordLayout::get_note_list_for_dots(Chord *c, loia::Vec<Note *> &top_down_n
 
     // Check for cross staff notes on staff above without dots
     if (part_top_staff != c->v_staff_idx()) {
-        for (size_t i = part_top_staff * ::mu::engraving::voices; i < (part_top_staff + 1) * ::mu::engraving::voices; ++i) {
+        for (loia::usize i = part_top_staff * ::mu::engraving::voices; i < (part_top_staff + 1) * ::mu::engraving::voices; ++i) {
             if (Chord *voice_chord = chord_at_track(i)) {
                 if (voice_chord->v_staff_idx() == c->v_staff_idx()) {
                     has_upper_cross_notes = true;
@@ -3375,7 +3376,7 @@ void ChordLayout::get_note_list_for_dots(Chord *c, loia::Vec<Note *> &top_down_n
 
     // Check for cross staff notes on stave below
     if (part_bottom_staff != c->v_staff_idx()) {
-        for (size_t i = (c->v_staff_idx() + 1) * ::mu::engraving::voices; i < last_voice; ++i) {
+        for (loia::usize i = (c->v_staff_idx() + 1) * ::mu::engraving::voices; i < last_voice; ++i) {
             if (Chord *voice_chord = chord_at_track(i)) {
                 if (voice_chord->v_staff_idx() == c->v_staff_idx()) {
                     has_lower_cross_notes = true;
@@ -3409,7 +3410,7 @@ void ChordLayout::get_note_list_for_dots(Chord *c, loia::Vec<Note *> &top_down_n
         // guaranteed
         last_voice = has_lower_cross_notes ? last_voice : (c->v_staff_idx() + 1) * ::mu::engraving::voices;
         // Check staves above and below for moved chords (If staff below is available)
-        for (size_t i = start_voice; i < last_voice; ++i) {
+        for (loia::usize i = start_voice; i < last_voice; ++i) {
             if (Chord *voice_chord = chord_at_track(i)) {
                 // Skip chords on adjacent staves which have not been moved to this staff
                 if (voice_chord->v_staff_idx() != c->v_staff_idx()) {
@@ -3488,7 +3489,7 @@ Segment *ChordLayout::grace_notes_after_segment(const Chord *chord) {
 /* Grace-notes-after have the special property of belonging to
 *  a segment but being pre-appended to another. This repositioning
 *  is needed and must be called AFTER horizontal spacing is calculated. */
-void ChordLayout::reposition_grace_notes_after(Segment *segment, size_t tracks) {
+void ChordLayout::reposition_grace_notes_after(Segment *segment, loia::usize tracks) {
     for (track_idx_t track = 0; track < tracks; track++) {
         GraceNotesGroup *gng = segment->pre_appended_item(track);
         if (!gng) {
@@ -3749,7 +3750,7 @@ void ChordLayout::create_paren_groups(Chord *chord) {
     chord->mutldata()->set_shape(shape);
     output.clear();
     output.reserve(groups.size());
-    for (size_t i = 0; i < groups.size(); ++i) {
+    for (loia::usize i = 0; i < groups.size(); ++i) {
         auto &group = output.emplace_back(Chord::ParenthesisGroup{loia::move(groups[i]), {}, {}});
         const auto notes = group.info.notes();
         const bool any_visible =

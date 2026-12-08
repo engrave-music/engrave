@@ -25,6 +25,7 @@
 #include <loia/hash_map.h>
 #include <loia/limits.h>
 #include <loia/math.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "chordbracketlayout.h"
@@ -105,7 +106,7 @@ double HorizontalSpacing::update_spacing_for_last_added_measure(System *system, 
     ctx.x_left_barrier = system->left_margin();
     ctx.spacing_density = system->style().style_d(Sid::SPACING_DENSITY);
 
-    size_t measure_count = system->measures().size();
+    loia::usize measure_count = system->measures().size();
     IF_ASSERT_FAILED(measure_count > 0) { return 0.0; }
 
     MeasureBase *second_to_last = measure_count >= 2 ? system->measures()[measure_count - 2] : nullptr;
@@ -260,7 +261,7 @@ loia::Vec<HorizontalSpacing::SegmentPosition> HorizontalSpacing::space_segments(
     loia::Vec<SegmentPosition> placed_segments;
     placed_segments.reserve(seg_list.size());
 
-    for (size_t i = 0; i < seg_list.size(); ++i) {
+    for (loia::usize i = 0; i < seg_list.size(); ++i) {
         Segment *cur_seg = seg_list[i];
         if (ignore_segment_for_spacing(cur_seg)) {
             placed_segments.emplace_back(cur_seg, ctx.x_cur, /*ignoreForSpacing*/ true);
@@ -347,7 +348,7 @@ void HorizontalSpacing::space_against_previous_segments(Segment *segment, loia::
 
     bool segment_has_time_sig_above_staff = segment->has_time_sig_above_staves();
 
-    for (size_t i = prev_seg_positions.size(); i > 0; --i) {
+    for (loia::usize i = prev_seg_positions.size(); i > 0; --i) {
         const SegmentPosition &prev_seg_pos = prev_seg_positions[i - 1];
         if (prev_seg_pos.ignore_for_spacing) {
             continue;
@@ -386,7 +387,7 @@ void HorizontalSpacing::space_against_previous_segments(Segment *segment, loia::
             if (prev_cr_segments_count > 0) {
                 double space_increase = (x - ctx.x_cur) / prev_cr_segments_count;
                 double x_movement = space_increase;
-                for (size_t j = i; j < prev_seg_positions.size(); ++j) {
+                for (loia::usize j = i; j < prev_seg_positions.size(); ++j) {
                     SegmentPosition &seg_pos = prev_seg_positions[j];
                     if (seg_pos.ignore_for_spacing) {
                         continue;
@@ -489,7 +490,7 @@ void HorizontalSpacing::check_lyrics_against_right_margin(loia::Vec<SegmentPosit
 
     int chord_rest_segments_count = 0;
 
-    for (size_t i = seg_positions.size(); i > 1; --i) {
+    for (loia::usize i = seg_positions.size(); i > 1; --i) {
         SegmentPosition &seg_pos = seg_positions[i - 1];
         double x = seg_pos.x_pos_in_system_coords;
         Segment *seg = seg_pos.segment;
@@ -522,7 +523,7 @@ void HorizontalSpacing::check_lyrics_against_right_margin(loia::Vec<SegmentPosit
             double lyrics_overshoot = x_max_lyrics - system_edge;
             double space_increase = lyrics_overshoot / chord_rest_segments_count;
             double x_movement = space_increase;
-            for (size_t j = i; j < seg_positions.size(); ++j) {
+            for (loia::usize j = i; j < seg_positions.size(); ++j) {
                 SegmentPosition &sp = seg_positions[j];
                 sp.x_pos_in_system_coords += x_movement;
                 if (sp.segment->is_chord_rest_type()) {
@@ -626,7 +627,7 @@ void HorizontalSpacing::check_large_time_sig_against_right_margin(loia::Vec<Segm
 }
 
 void HorizontalSpacing::move_right_aligned_segments(loia::Vec<SegmentPosition> &placed_segments, const HorizontalSpacingContext &ctx) {
-    for (size_t i = 0; i < placed_segments.size(); ++i) {
+    for (loia::usize i = 0; i < placed_segments.size(); ++i) {
         Segment *segment = placed_segments[i].segment;
         if (!segment->is_right_aligned()) {
             continue;
@@ -634,7 +635,7 @@ void HorizontalSpacing::move_right_aligned_segments(loia::Vec<SegmentPosition> &
 
         double x = loia::max_value<double>();
 
-        for (size_t j = i + 1; j < placed_segments.size(); ++j) {
+        for (loia::usize j = i + 1; j < placed_segments.size(); ++j) {
             SegmentPosition &seg_pos = placed_segments[j];
             if (seg_pos.ignore_for_spacing) {
                 continue;
@@ -660,7 +661,7 @@ void HorizontalSpacing::move_right_aligned_segments(loia::Vec<SegmentPosition> &
         if (x != loia::max_value<double>()) {
             placed_segments[i].x_pos_in_system_coords = x;
             SegmentPosition &next_seg_pos = placed_segments[i + 1];
-            for (size_t j = i + 2; next_seg_pos.ignore_for_spacing && j < placed_segments.size(); ++j) {
+            for (loia::usize j = i + 2; next_seg_pos.ignore_for_spacing && j < placed_segments.size(); ++j) {
                 next_seg_pos = placed_segments[j];
             }
             double next_seg_x = next_seg_pos.x_pos_in_system_coords;
@@ -867,7 +868,7 @@ double HorizontalSpacing::min_stem_dist_on_non_adjacent_cross(const Segment *thi
         Beam *beam = chord->beam();
         loia::Vec<ChordRest *> beam_elements = beam->rendered_elements();
         Chord *prev_chord_on_beam = nullptr;
-        for (size_t i = 0; i < beam_elements.size(); ++i) {
+        for (loia::usize i = 0; i < beam_elements.size(); ++i) {
             if (beam_elements[i] == chord) {
                 if (i > 0) {
                     ChordRest *prev_chord_rest = beam_elements[i - 1];
@@ -1024,7 +1025,7 @@ double HorizontalSpacing::compute_min_measure_width(Measure *m) {
 }
 
 void HorizontalSpacing::enforce_minimum_measure_widths(const loia::Vec<Measure *> measure_group) {
-    for (size_t i = 0; i < measure_group.size(); ++i) {
+    for (loia::usize i = 0; i < measure_group.size(); ++i) {
         Measure *measure = measure_group[i];
         if (measure->is_mm_rest()) {
             continue; // minimum mmRest width is already enforced during spacing
@@ -1033,7 +1034,7 @@ void HorizontalSpacing::enforce_minimum_measure_widths(const loia::Vec<Measure *
         double diff = min_width - measure->width();
         if (diff > 0) {
             stretch_measure_to_target_width(measure, min_width);
-            for (size_t j = i + 1; j < measure_group.size(); ++j) {
+            for (loia::usize j = i + 1; j < measure_group.size(); ++j) {
                 measure_group[j]->mutldata()->move_x(diff);
             }
         }
@@ -1086,8 +1087,8 @@ void HorizontalSpacing::stretch_segments_to_width(loia::Vec<Spring> &springs, do
 }
 
 void HorizontalSpacing::set_positions_and_widths(const loia::Vec<SegmentPosition> &segment_positions) {
-    size_t segments_size = segment_positions.size();
-    for (size_t i = 0; i < segments_size; ++i) {
+    loia::usize segments_size = segment_positions.size();
+    for (loia::usize i = 0; i < segments_size; ++i) {
         const SegmentPosition &seg_pos = segment_positions[i];
         Segment *cur_seg = seg_pos.segment;
         double cur_x = seg_pos.x_pos_in_system_coords;
@@ -1099,7 +1100,7 @@ void HorizontalSpacing::set_positions_and_widths(const loia::Vec<SegmentPosition
 
         Segment *next_seg = cur_seg;
         double next_x = cur_x;
-        for (size_t j = i + 1; j < segments_size; ++j) {
+        for (loia::usize j = i + 1; j < segments_size; ++j) {
             const SegmentPosition &next_seg_pos = segment_positions[j];
             if (!next_seg_pos.ignore_for_spacing) {
                 next_seg = next_seg_pos.segment;
@@ -1785,7 +1786,7 @@ void HorizontalSpacing::compute_hanging_line_width(const Segment *first_seg, con
     const Segment *other_seg = first_seg->is_chord_rest_type() ? next_seg : first_seg;
     const bool incoming = !first_seg->is_chord_rest_type();
     const Measure *cr_measure = cr_seg->measure();
-    const size_t ntracks = cr_seg->score()->ntracks();
+    const loia::usize ntracks = cr_seg->score()->ntracks();
 
     loia::Vec<double> tie_lengths;
 

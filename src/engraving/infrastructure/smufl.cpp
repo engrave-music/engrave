@@ -23,6 +23,7 @@
 
 #include <loia/io.h>
 #include <loia/json.h>
+#include <loia/types.h>
 
 #include "dom/mscore.h"
 #include "engrave/src/runtime/resource_filesystem.h"
@@ -35,10 +36,10 @@ using namespace muse;
 using namespace muse::io;
 using namespace mu::engraving;
 
-loia::Array<Smufl::Code, size_t(SymId::LAST_SYM) + 1> Smufl::s_sym_id_codes{{}};
+loia::Array<Smufl::Code, loia::usize(SymId::LAST_SYM) + 1> Smufl::s_sym_id_codes{{}};
 
 const Smufl::Code Smufl::code(SymId id) {
-    const auto idx = static_cast<size_t>(id);
+    const auto idx = static_cast<loia::usize>(id);
     if (idx >= s_sym_id_codes.size()) {
         loia::panic("Smufl::code");
     }
@@ -46,7 +47,7 @@ const Smufl::Code Smufl::code(SymId id) {
 }
 
 char32_t Smufl::smufl_code(SymId id) {
-    const auto idx = static_cast<size_t>(id);
+    const auto idx = static_cast<loia::usize>(id);
     if (idx >= s_sym_id_codes.size()) {
         loia::panic("Smufl::smufl_code");
     }
@@ -75,7 +76,7 @@ bool Smufl::load_glyph_names_json() {
         return false;
     }
 
-    for (size_t i = 0; i < s_sym_id_codes.size(); ++i) {
+    for (loia::usize i = 0; i < s_sym_id_codes.size(); ++i) {
         SymId sym = static_cast<SymId>(i);
         if (sym == SymId::NO_SYM || sym == SymId::LAST_SYM) {
             continue;

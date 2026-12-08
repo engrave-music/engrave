@@ -23,6 +23,7 @@
 #include "harppedaldiagram.h"
 
 #include <loia/flat_set.h>
+#include <loia/types.h>
 
 #include "engraving/style/styletypes.h"
 #include "log.h"
@@ -35,7 +36,7 @@ using namespace mu;
 using namespace mu::engraving;
 
 // Position of separator character in diagram
-static constexpr size_t separator_idx = 3;
+static constexpr loia::usize separator_idx = 3;
 
 static loia::String harp_string_type_to_string(HarpStringType type) {
     switch (type) {
@@ -83,7 +84,7 @@ static bool pedal_position_to_accidental(PedalPosition pos, AccidentalVal &out) 
 
 void HarpPedalDiagram::set_playable_tpcs() {
     loia::FlatSet<int> playable_tpcs;
-    for (size_t i = 0; i < pedal_state_.size(); i++) {
+    for (loia::usize i = 0; i < pedal_state_.size(); i++) {
         const int string_step = harp_string_to_step(HarpStringType(i));
         AccidentalVal accidental_val = AccidentalVal::NATURAL;
         if (string_step < 0 || !pedal_position_to_accidental(pedal_state_[i], accidental_val)) {
@@ -134,7 +135,7 @@ void HarpPedalDiagram::set_is_diagram(bool diagram) {
 }
 
 void HarpPedalDiagram::set_pedal(HarpStringType harp_string, PedalPosition pedal) {
-    const size_t idx = static_cast<size_t>(harp_string);
+    const loia::usize idx = static_cast<loia::usize>(harp_string);
     if (idx >= pedal_state_.size() || (pedal != PedalPosition::FLAT && pedal != PedalPosition::NATURAL && pedal != PedalPosition::SHARP)) {
         return;
     }
@@ -145,7 +146,7 @@ void HarpPedalDiagram::set_pedal(HarpStringType harp_string, PedalPosition pedal
 loia::String HarpPedalDiagram::create_diagram_text() {
     loia::String diagram;
     if (is_diagram_) {
-        for (size_t idx = 0; idx < pedal_state_.size(); idx++) {
+        for (loia::usize idx = 0; idx < pedal_state_.size(); idx++) {
             if (idx == ::separator_idx) {
                 // insert separator
                 diagram.append("<sym>harpPedalDivider</sym>");
@@ -196,7 +197,7 @@ loia::String HarpPedalDiagram::create_diagram_text() {
 
         loia::String top_line, bottom_line;
 
-        for (size_t idx = 0; idx < pedal_state_.size(); idx++) {
+        for (loia::usize idx = 0; idx < pedal_state_.size(); idx++) {
             if (pedal_state_[idx] != prev_state[idx]) {
                 loia::String str_name = harp_string_type_to_string(HarpStringType(idx));
                 switch (pedal_state_[idx]) {

@@ -23,6 +23,7 @@
 #include "hairpin.h"
 
 #include <loia/algo.h>
+#include <loia/types.h>
 
 #include "draw/types/transform.h"
 #include "dynamic.h"
@@ -97,7 +98,7 @@ SnapNode Hairpin::find_element_to_snap_before(PlacementV seg_placement, bool ign
         bool ends_match = preceding_hairpin->track() == track() && preceding_hairpin->tick2() == start_tick &&
                           preceding_hairpin->place_above() == place_above() && preceding_hairpin->voice_assignment() == voice_assignment();
         if (ends_match && preceding_hairpin->snap_to_item_after()) {
-            const uint32_t back_idx = static_cast<uint32_t>(preceding_hairpin->text_line_segments().size() - 1);
+            const loia::u32 back_idx = static_cast<loia::u32>(preceding_hairpin->text_line_segments().size() - 1);
             return SnapNode{preceding_hairpin, back_idx};
         }
     }

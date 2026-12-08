@@ -2,6 +2,7 @@
 
 #include <loia/algo.h>
 #include <loia/limits.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "dom/beam.h"
@@ -60,11 +61,11 @@ void apply_property(EngravingObject &object, Pid id, const PropertyValue &value,
         auto &owner = static_cast<EngravingItem &>(object);
         const auto direction =
             object.is_beam() ? static_cast<Beam &>(object).direction_idx() : static_cast<TremoloTwoChord &>(object).direction_idx();
-        uint32_t ordinal = 0;
+        loia::u32 ordinal = 0;
         for (const auto &entry : authored_override_table(&owner)->entries)
             if (entry.child.role == AuthoredChildRole::BEAM_FRAGMENT && entry.child.direction == direction && entry.pid == id)
                 ordinal = loia::max(ordinal, entry.child.ordinal);
-        reset_child_override(owner, {AuthoredChildRole::BEAM_FRAGMENT, ordinal, uint8_t(direction)}, id);
+        reset_child_override(owner, {AuthoredChildRole::BEAM_FRAGMENT, ordinal, loia::u8(direction)}, id);
     } else if (reset_path && id == Pid::PATH &&
                (object.is_chord_line() && (loia::find(ChordLine::appearance_properties.begin(), ChordLine::appearance_properties.end(),
                                                       id) != ChordLine::appearance_properties.end() ||
@@ -85,7 +86,7 @@ void apply_text_format(TextBase &text, Pid id, const PropertyValue &value, Prope
     text.set_property(id, value);
 }
 
-void apply_part_membership(Part &part, size_t index, bool adding) {
+void apply_part_membership(Part &part, loia::usize index, bool adding) {
     if (adding)
         part.score()->insert_part(&part, index);
     else
@@ -107,7 +108,7 @@ void apply_staff_membership(Staff &staff, staff_idx_t index, bool adding) {
         staff.score()->remove_staff(&staff);
 }
 
-void apply_staff_brackets(Staff &staff, size_t level, BracketType type, size_t span, bool adding) {
+void apply_staff_brackets(Staff &staff, loia::usize level, BracketType type, loia::usize span, bool adding) {
     EditStaffBrackets::set_bracket_type(staff.score(), staff.idx(), level, adding ? type : BracketType::NO_BRACKET);
     if (adding) EditStaffBrackets::set_bracket_span(staff.score(), staff.idx(), level, span);
     staff.trigger_layout();
@@ -188,7 +189,7 @@ void mutate_staff_tracks(Measure *measure, staff_idx_t first, staff_idx_t last, 
     apply_staff_tracks(*measure, first, last, adding);
 }
 
-void mutate_staff_brackets(Staff *staff, size_t level, BracketType type, size_t span, bool adding) {
+void mutate_staff_brackets(Staff *staff, loia::usize level, BracketType type, loia::usize span, bool adding) {
     note_change(staff);
 
     apply_staff_brackets(*staff, level, type, span, adding);
@@ -201,7 +202,7 @@ void mutate_staff_membership(Staff *staff, staff_idx_t index, bool adding) {
     apply_staff_membership(*staff, index, adding);
 }
 
-void mutate_part_membership(Part *part, size_t index, bool adding) {
+void mutate_part_membership(Part *part, loia::usize index, bool adding) {
     note_change(part);
     if (!adding) defer_root(*part, part->master_score()->eid_register()->enroll(*part));
 
@@ -397,7 +398,8 @@ loia::Expected<void, loia::String> MutationSession::prepare_commit() {
     auto &state = master_score_->cmd_state();
     if (master_score_->read_only() || (state.error != MsError::MS_NO_ERROR && !state.error_is_warning))
         return loia::Unexpected(loia::String("the engine rejected the mutation batch"));
-    if (master_score_->source_revision() == loia::max_value<uint64_t>()) return loia::Unexpected(loia::String("source revision exhausted"));
+    if (master_score_->source_revision() == loia::max_value<loia::u64>())
+        return loia::Unexpected(loia::String("source revision exhausted"));
     master_score_->update(false, NormalizeMode::TRANSACTION);
     master_score_->invalidate_repeat_list();
     master_score_->update_repeat_list(true);

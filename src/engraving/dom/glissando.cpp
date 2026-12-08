@@ -25,6 +25,7 @@
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/flat_set.h>
+#include <loia/types.h>
 
 #include "chord.h"
 #include "engraving/style/styletypes.h"
@@ -68,13 +69,13 @@ const loia::Vec<LineSegmentDataBase> &Glissando::glissando_segments() const {
     return is_layout_data_current() ? ldata()->segments : empty;
 }
 
-LineSegmentDataBase *Glissando::glissando_segment_at(size_t idx) {
+LineSegmentDataBase *Glissando::glissando_segment_at(loia::usize idx) {
     if (!is_layout_data_current()) return nullptr;
     auto &segs = mutldata()->segments;
     return idx < segs.size() ? &segs[idx] : nullptr;
 }
 
-const LineSegmentDataBase *Glissando::glissando_segment_at(size_t idx) const {
+const LineSegmentDataBase *Glissando::glissando_segment_at(loia::usize idx) const {
     const auto &segs = glissando_segments();
     return idx < segs.size() ? &segs[idx] : nullptr;
 }

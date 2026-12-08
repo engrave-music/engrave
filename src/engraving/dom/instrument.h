@@ -26,6 +26,7 @@
 #include <loia/flat_set.h>
 #include <loia/optional.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../types/midicoreevent.h"
@@ -340,9 +341,9 @@ struct Instrument {
 
     InstrChannel *playback_channel(int idx, MasterScore *);
     const InstrChannel *playback_channel(int idx, const MasterScore *) const;
-    size_t cleff_type_count() const;
-    ClefTypeList clef_type(size_t staff_idx) const;
-    void set_clef_type(size_t staff_idx, const ClefTypeList &c);
+    loia::usize cleff_type_count() const;
+    ClefTypeList clef_type(loia::usize staff_idx) const;
+    void set_clef_type(loia::usize staff_idx, const ClefTypeList &c);
 
     const loia::Vec<NamedEventList> &midi_actions() const { return midi_actions_; }
 

@@ -5,6 +5,7 @@
 #include <loia/box.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -42,7 +43,7 @@ private:
     using TieMap = loia::BTreeMap<track_idx_t, loia::Vec<mu::engraving::Tie *>>;
 
     struct Context {
-        int32_t master_bar_index = 0;
+        loia::i32 master_bar_index = 0;
         track_idx_t cur_track = 0;
         Fraction cur_tick;
     };
@@ -80,7 +81,7 @@ private:
     void do_add_volta(const GPMasterBar *m_b, Measure *measure);
     void add_clef(const GPBar *bar, int cur_track);
     bool add_simile_mark(const GPBar *bar, int cur_track);
-    void add_barline(const GPMasterBar *m_b, Measure *measure, int32_t master_bar_index);
+    void add_barline(const GPMasterBar *m_b, Measure *measure, loia::i32 master_bar_index);
 
     void add_tie(const GPNote *gpnote, Note *note, TieMap &ties);
     void add_fret_diagram(const GPBeat *gpnote, ChordRest *note, const Context &ctx, bool as_harmony = true);
@@ -163,7 +164,7 @@ private:
 
     GPMasterBar::TimeSig last_time_sig;
     GPMasterBar::TripletFeelType last_triplet_feel = GPMasterBar::TripletFeelType::NONE;
-    loia::HashMap<size_t, GPMasterBar::KeySig> last_key_sigs;
+    loia::HashMap<loia::usize, GPMasterBar::KeySig> last_key_sigs;
     loia::Vec<loia::Pair<Measure *, GPMasterBar::Fermata>> fermatas;
     loia::BTreeMultiMap<int, GPMasterTracks::Automation> tempo_map;
     loia::HashMap<track_idx_t, GPBar::Clef> clefs;
@@ -174,11 +175,11 @@ private:
     loia::HashMap<Note *, int> original_pitches_; // info of changed pitches for keeping track of ties
     loia::HashMap<mu::engraving::Chord *, mu::engraving::TremoloType> tremolos_in_chords_;
     loia::HashMap<track_idx_t, mu::engraving::Slur *> slurs; // map(track, slur)
-    loia::HashMap<uint64_t /* part ID */, int /* fret position */> capo_params_;
+    loia::HashMap<loia::u64 /* part ID */, int /* fret position */> capo_params_;
 
     mutable GPBeat *current_gp_beat_ = nullptr; // used for passing info from notes
 
-    loia::HashMap<uint16_t, uint16_t> drum_extension;
+    loia::HashMap<loia::u16, loia::u16> drum_extension;
     mu::engraving::Volta *last_volta = nullptr;
     int last_diagram_idx = -1;
 

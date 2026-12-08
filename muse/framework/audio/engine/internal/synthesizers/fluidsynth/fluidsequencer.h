@@ -23,14 +23,13 @@
 #ifndef MUSE_AUDIO_FLUIDSEQUENCER_H
 #define MUSE_AUDIO_FLUIDSEQUENCER_H
 
-#include <stdint.h>
-
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/expected.h>
 #include <loia/hash_map.h>
 #include <loia/optional.h>
 #include <loia/span.h>
+#include <loia/types.h>
 #include <loia/unique_fn.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -73,7 +72,7 @@ struct FluidSequencer {
             if (const auto reserved = mpe::try_reserve_checked(destination, source.size()); !reserved) {
                 return loia::Unexpected(reserved.error());
             }
-            for (size_t i = 0; i < source.size(); ++i) {
+            for (loia::usize i = 0; i < source.size(); ++i) {
                 if (i % 4096 == 4095 && OfflineCancellation::requested()) return false;
                 if (!mpe::try_emplace_checked(destination, source[i])) {
                     return loia::Unexpected(StoreLimit{});
@@ -185,9 +184,9 @@ struct FluidSequencer {
 
 protected:
 
-    static constexpr uint32_t k_sort_block_size = 8192;
+    static constexpr loia::u32 k_sort_block_size = 8192;
 
-    static constexpr uint32_t next_sort_block_end(const uint32_t offset, const uint32_t total) noexcept {
+    static constexpr loia::u32 next_sort_block_end(const loia::u32 offset, const loia::u32 total) noexcept {
         return offset + loia::min(total - offset, k_sort_block_size);
     }
 
@@ -206,11 +205,11 @@ protected:
     template <class T, class Key>
     static loia::Expected<bool, StoreLimit> bounded_stable_sort_by(Buf<T> &events, Key &&key) {
         OfflineCancellation::SequencerScope phase;
-        constexpr uint32_t k_block_size = k_sort_block_size;
+        constexpr loia::u32 k_block_size = k_sort_block_size;
         if (OfflineCancellation::requested()) {
             return false;
         }
-        const auto total = static_cast<uint32_t>(events.size());
+        const auto total = static_cast<loia::u32>(events.size());
         if (total <= 1) {
             return true;
         }
@@ -218,17 +217,17 @@ protected:
         const auto by_key = [&key](const T &lhs, const T &rhs) noexcept { return key(lhs) < key(rhs); };
 
         Buf<T> scratch;
-        const uint32_t initial_scratch = loia::min(total, k_block_size);
+        const loia::u32 initial_scratch = loia::min(total, k_block_size);
         if (const auto reserved = try_reserve_checked(scratch, total > k_block_size ? total : initial_scratch); !reserved) {
             return loia::Unexpected(reserved.error());
         }
         scratch.resize(initial_scratch);
 
-        for (uint32_t offset = 0; offset < total;) {
+        for (loia::u32 offset = 0; offset < total;) {
             if (offset > 0 && OfflineCancellation::requested()) {
                 return false;
             }
-            const uint32_t block_end = next_sort_block_end(offset, total);
+            const loia::u32 block_end = next_sort_block_end(offset, total);
             loia::stable_sort(events.begin() + offset, events.begin() + block_end, scratch.begin(), by_key);
             offset = block_end;
         }
@@ -240,14 +239,14 @@ protected:
             return true;
         }
 
-        uint32_t merge_steps = 0;
-        for (uint64_t width = k_block_size; width < total; width *= 2) {
+        loia::u32 merge_steps = 0;
+        for (loia::u64 width = k_block_size; width < total; width *= 2) {
             scratch.clear();
-            for (uint64_t left = 0; left < total; left += 2 * width) {
-                const auto mid = static_cast<uint32_t>(loia::min<uint64_t>(left + width, total));
-                const auto right = static_cast<uint32_t>(loia::min<uint64_t>(left + 2 * width, total));
-                auto i = static_cast<uint32_t>(left);
-                uint32_t j = mid;
+            for (loia::u64 left = 0; left < total; left += 2 * width) {
+                const auto mid = static_cast<loia::u32>(loia::min<loia::u64>(left + width, total));
+                const auto right = static_cast<loia::u32>(loia::min<loia::u64>(left + 2 * width, total));
+                auto i = static_cast<loia::u32>(left);
+                loia::u32 j = mid;
                 while (i < mid && j < right) {
                     if (++merge_steps >= k_block_size) {
                         merge_steps = 0;
@@ -295,26 +294,26 @@ protected:
 
     static bool dedup_timeline(MidiTimeline &timeline) {
         OfflineCancellation::SequencerScope phase;
-        constexpr uint32_t k_poll_stride = 4096;
+        constexpr loia::u32 k_poll_stride = 4096;
         if (OfflineCancellation::requested()) {
             timeline.clear();
             return false;
         }
         auto &events = timeline.events;
-        const auto total = static_cast<uint32_t>(events.size());
+        const auto total = static_cast<loia::u32>(events.size());
         if (total <= 1) {
             return true;
         }
 
         loia::HashSet<CcKey, CcKeyHash> seen;
-        uint32_t write = 0;
-        uint32_t work = 0;
+        loia::u32 write = 0;
+        loia::u32 work = 0;
 
-        for (uint32_t bucket_start = 0; bucket_start < total;) {
+        for (loia::u32 bucket_start = 0; bucket_start < total;) {
             const mpe::timestamp_t bucket_time = events[bucket_start].timestamp;
             seen.clear();
 
-            uint32_t i = bucket_start;
+            loia::u32 i = bucket_start;
             for (; i < total && events[i].timestamp == bucket_time; ++i) {
                 if (++work >= k_poll_stride) {
                     work = 0;
@@ -351,16 +350,16 @@ protected:
 
     static loia::Expected<void, StoreLimit> collect_slices(MidiTimeline &timeline, const TimelineStream stream,
                                                            const mpe::timestamp_t limit, Buf<ChunkSlice> &plan) {
-        const auto total = static_cast<uint32_t>(timeline.events.size());
+        const auto total = static_cast<loia::u32>(timeline.events.size());
         while (timeline.cursor < total && timeline.events[timeline.cursor].timestamp <= limit) {
             if (OfflineCancellation::requested()) return {};
             const mpe::timestamp_t at = timeline.events[timeline.cursor].timestamp;
-            const uint32_t first = timeline.cursor;
+            const loia::u32 first = timeline.cursor;
             while (timeline.cursor < total && timeline.events[timeline.cursor].timestamp == at) {
                 if (OfflineCancellation::requested()) return {};
                 ++timeline.cursor;
             }
-            const uint32_t count = timeline.cursor - first;
+            const loia::u32 count = timeline.cursor - first;
             if (plan.back().at == at) {
                 if (plan.back().count == 0) {
                     plan.back().first = first;
@@ -428,7 +427,7 @@ private:
     //! A note's position in (group, seq) order: its legacy group key and its index in TrackEvents::notes
     struct NoteOrder {
         mpe::timestamp_t group_timestamp = 0;
-        uint32_t index = 0;
+        loia::u32 index = 0;
     };
 
     loia::Expected<bool, StoreLimit> add_playback_events(engine::MidiTimeline &destination, const mpe::TrackEvents &events,
@@ -440,12 +439,12 @@ private:
     loia::Expected<void, StoreLimit> add_pedal_event(engine::MidiTimeline &destination, const mpe::ArticulationRecord &articulation,
                                                      midi::channel_t channel_idx);
     loia::Expected<void, StoreLimit> add_control_change(engine::MidiTimeline &destination, mpe::timestamp_t timestamp, int midi_control_idx,
-                                                        midi::channel_t channel_idx, uint32_t value);
+                                                        midi::channel_t channel_idx, loia::u32 value);
     loia::Expected<bool, StoreLimit> add_pitch_curve(engine::MidiTimeline &destination, const mpe::NoteRecord &note,
                                                      loia::Span<const mpe::CurvePoint> pitch_curve,
                                                      const mpe::ArticulationRecord &articulation, midi::channel_t channel_idx);
     loia::Expected<void, StoreLimit> add_pitch_bend(engine::MidiTimeline &destination, mpe::timestamp_t timestamp,
-                                                    midi::channel_t channel_idx, uint32_t value);
+                                                    midi::channel_t channel_idx, loia::u32 value);
     loia::Expected<bool, StoreLimit> add_sostenuto_events(engine::MidiTimeline &destination,
                                                           const SostenutoTimeAndDurations &sostenuto_time_and_durations);
 

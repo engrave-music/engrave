@@ -21,17 +21,15 @@
  */
 #pragma once
 
-#include <stddef.h>
-#include <stdint.h>
-
 #include <loia/hash.h>
 #include <loia/span.h>
+#include <loia/types.h>
 
 #include "font.h"
 #include "geometry.h"
 
 namespace muse::draw {
-using glyph_idx_t = uint32_t;
+using glyph_idx_t = loia::u32;
 
 static constexpr double dpi_f = 5.0;
 static constexpr double dpi = 72.0 * ::muse::draw::dpi_f;
@@ -76,10 +74,10 @@ private:
 struct FontDataKeyHash {
     using is_avalanching = void;
 
-    size_t operator()(const FontDataKey &key) const noexcept {
-        const size_t h = key.family().id().hash();
-        const size_t flags = (key.bold() ? 1u : 0u) | (key.italic() ? 2u : 0u);
-        return loia::Hash<size_t>{}(h ^ (flags * 0x9e3779b97f4a7c15ULL));
+    loia::usize operator()(const FontDataKey &key) const noexcept {
+        const loia::usize h = key.family().id().hash();
+        const loia::usize flags = (key.bold() ? 1u : 0u) | (key.italic() ? 2u : 0u);
+        return loia::Hash<loia::usize>{}(h ^ (flags * 0x9e3779b97f4a7c15ULL));
     }
 };
 
@@ -88,7 +86,7 @@ inline FontDataKey data_key_for_font(const Font &f) { return FontDataKey(f.famil
 struct FontData {
     FontDataKey key;
     // Borrowed immutable resource; the font registry must outlive its faces.
-    loia::Span<const uint8_t> data;
+    loia::Span<const loia::u8> data;
 
     inline bool valid() const { return key.valid() && !data.empty(); }
 };
@@ -120,8 +118,8 @@ struct FaceKey {
 };
 
 struct FaceKeyHash {
-    size_t operator()(const FaceKey &key) const noexcept {
-        size_t h = FontDataKeyHash{}(key.data_key);
+    loia::usize operator()(const FaceKey &key) const noexcept {
+        loia::usize h = FontDataKeyHash{}(key.data_key);
         h ^= loia::Hash<int>{}(static_cast<int>(key.type)) + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
         h ^= loia::Hash<int>{}(key.pixel_size) + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
         return h;

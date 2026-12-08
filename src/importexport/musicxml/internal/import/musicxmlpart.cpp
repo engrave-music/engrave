@@ -23,6 +23,7 @@
 #include "musicxmlpart.h"
 
 #include <loia/algo.h>
+#include <loia/types.h>
 
 #include "engraving/dom/interval.h"
 #include "engraving/dom/mscore.h"
@@ -89,7 +90,7 @@ void MusicXmlPart::set_max_staff(const int staff) {
     }
 }
 
-Fraction MusicXmlPart::measure_duration(size_t i) const {
+Fraction MusicXmlPart::measure_duration(loia::usize i) const {
     if (i < measure_durations_.size()) {
         return measure_durations_[i];
     }
@@ -104,7 +105,7 @@ loia::String MusicXmlPart::to_string() const {
         res += muse::text_ops::arg("voice %1 map staff data %2\n", muse::text_ops::number(p.first + 1), p.second.to_string());
     }
 
-    for (size_t i = 0; i < measure_numbers_.size(); ++i) {
+    for (loia::usize i = 0; i < measure_numbers_.size(); ++i) {
         if (i > 0) {
             res += "\n";
         }

@@ -32,6 +32,7 @@
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/math.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "../editing/addremoveelement.h"
@@ -1471,7 +1472,7 @@ void Note::set_visible_impl(bool v) {
         }
     }
 
-    const auto index = static_cast<uint32_t>(chord()->parenthesis_group_index(note_paren_info));
+    const auto index = static_cast<loia::u32>(chord()->parenthesis_group_index(note_paren_info));
     for (auto role : loia::Array{AuthoredChildRole::PAREN_LEFT, AuthoredChildRole::PAREN_RIGHT})
         chord()->authored_overrides.set({{role, index, 0, 1}, Pid::VISIBLE, PropertyValue(visible)});
 }
@@ -2100,8 +2101,8 @@ void Note::local_spatium_changed_impl(double old_value, double new_value) {
         if (spanner->is_s_line()) {
             auto *line = static_cast<SLine *>(spanner);
             const double scale = new_value / old_value;
-            const size_t n = line->value_line_segment_count();
-            for (size_t i = 0; i < n; ++i) {
+            const loia::usize n = line->value_line_segment_count();
+            for (loia::usize i = 0; i < n; ++i) {
                 LineSegmentDataBase *seg = line->value_line_segment_at(i);
                 seg->offset *= scale;
                 seg->offset2 *= scale;

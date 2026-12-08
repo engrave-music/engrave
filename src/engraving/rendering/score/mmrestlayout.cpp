@@ -24,6 +24,7 @@
 #include <loia/array.h>
 #include <loia/flat_set.h>
 #include <loia/hash_map.h>
+#include <loia/types.h>
 
 #include "dom/barline.h"
 #include "dom/factory.h"
@@ -183,7 +184,7 @@ void MMRestLayout::create_mm_rest(LayoutContext &ctx, Measure *first_measure, Me
     mmr_measure->set_repeat_end(first_measure->repeat_end() || last_measure->repeat_end());
 
     Segment *chord_rest_seg = mmr_measure->ensure_segment_r(SegmentType::CHORD_REST, Fraction(0, 1));
-    for (size_t staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
+    for (loia::usize staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
         track_idx_t track = staff_idx * ::mu::engraving::voices;
         EngravingItem *existing = chord_rest_seg->effective_element(track);
         if (!existing) {
@@ -341,7 +342,7 @@ bool MMRestLayout::valid_mm_rest_measure(const LayoutContext &ctx, const Measure
         return false;
     }
 
-    const size_t nstaves = ctx.dom().nstaves();
+    const loia::usize nstaves = ctx.dom().nstaves();
     for (staff_idx_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
         if (staff_contributes_to_mm_rest(ctx.dom().staff(staff_idx)) && m->is_measure_repeat_group(staff_idx)) {
             return false;
@@ -361,7 +362,7 @@ bool MMRestLayout::valid_mm_rest_measure(const LayoutContext &ctx, const Measure
                 }
             }
         }
-        size_t tracks = ctx.dom().ntracks();
+        loia::usize tracks = ctx.dom().ntracks();
         if (!s->is_chord_rest_type()) {
             continue;
         }
@@ -431,7 +432,7 @@ bool MMRestLayout::break_mmr_for_element(Measure *measure, Measure *prev_measure
                 return true;
             }
         }
-        for (size_t staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
+        for (loia::usize staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
             if (!staff_contributes_to_mm_rest(ctx.dom().staff(staff_idx))) {
                 continue;
             }
@@ -471,7 +472,7 @@ bool MMRestLayout::break_mmr_for_element(Measure *measure, Measure *prev_measure
 
     // Break for breaths and annotations found mid-way into the previous measure
     for (Segment *s = prev_measure->first(); s; s = s->next()) {
-        for (size_t staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
+        for (loia::usize staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
             if (!staff_contributes_to_mm_rest(ctx.dom().staff(staff_idx))) {
                 continue;
             }
@@ -500,7 +501,7 @@ bool MMRestLayout::break_mmr_for_element(Measure *measure, Measure *prev_measure
     // Break for non-normal end barline in previous measure
     Segment *end_bar_seg = prev_measure->find_segment_r(SegmentType::END_BAR_LINE, prev_measure->ticks());
     if (end_bar_seg) {
-        for (size_t staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
+        for (loia::usize staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
             BarLine *bl = to_bar_line(end_bar_seg->element(staff_idx * ::mu::engraving::voices));
             if (!bl) {
                 continue;
@@ -517,7 +518,7 @@ bool MMRestLayout::break_mmr_for_element(Measure *measure, Measure *prev_measure
     // Break for courtesy clefs/sigs at the end of the previous measure,
     // only if the element is on a visible staff
     auto has_visible_element = [&ctx](Segment *seg) -> bool {
-        for (size_t staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
+        for (loia::usize staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
             if (!staff_contributes_to_mm_rest(ctx.dom().staff(staff_idx))) {
                 continue;
             }

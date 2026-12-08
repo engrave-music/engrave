@@ -26,6 +26,7 @@
 #include <loia/array.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -105,14 +106,14 @@ static int canonical_enharmonic_tpc(int tpc) {
 static HarmonyMapKey create_harmony_map_key(const loia::String &harmony, const NoteSpellingType &spelling_type, const ChordList *cl) {
     loia::String s = harmony;
     NoteCaseType note_case;
-    size_t idx;
+    loia::usize idx;
     int root_tpc = convert_note(s, spelling_type, note_case, idx);
 
     int bass_tpc = Tpc::TPC_INVALID;
     if (const auto slash = s.rfind('/')) {
         loia::String bs(muse::text_ops::mid(s, *slash + 1));
         s = loia::String(muse::text_ops::mid(s, idx, *slash - idx));
-        size_t idx2 = 0;
+        loia::usize idx2 = 0;
         bass_tpc = convert_note(bs, spelling_type, note_case, idx2);
 
         if (!tpc_is_valid(bass_tpc)) {
@@ -144,7 +145,7 @@ static bool is_simpler_harmony_name(const loia::String &a, const loia::String &b
 
 static DiagramInfo resolve_diagram(const loia::Vec<DiagramInfo> &diagrams) {
     DiagramInfo result = diagrams.front();
-    for (size_t i = 1; i < diagrams.size(); ++i) {
+    for (loia::usize i = 1; i < diagrams.size(); ++i) {
         if (is_simpler_harmony_name(diagrams[i].harmony_name, result.harmony_name)) {
             result = diagrams[i];
         }

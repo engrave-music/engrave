@@ -27,6 +27,7 @@
 #include <loia/array.h>
 #include <loia/fn.h>
 #include <loia/io.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "engravingitem.h"
@@ -72,9 +73,9 @@ public:
 
     loia::Vec<System *> &systems() { return systems_; }
 
-    System *system(size_t idx) { return systems_[idx]; }
+    System *system(loia::usize idx) { return systems_[idx]; }
 
-    const System *system(size_t idx) const {
+    const System *system(loia::usize idx) const {
         if (idx >= systems_.size()) {
             loia::panic("Page::system");
         }

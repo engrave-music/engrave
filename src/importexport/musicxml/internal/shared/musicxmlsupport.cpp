@@ -28,6 +28,7 @@
 
 #include <loia/flat_set.h>
 #include <loia/hash_map.h>
+#include <loia/types.h>
 
 #include "engraving/dom/accidental.h"
 #include "engraving/dom/chordlist.h"
@@ -48,7 +49,7 @@ namespace mu::iex::musicxml {
 loia::String strip_formatting_tags(const loia::String &text) {
     const auto view = text.view();
     loia::String result;
-    size_t copied = 0;
+    loia::usize copied = 0;
     auto opening = view.find('<');
     while (opening) {
         const auto end = view.find_first_of(">\r\n", *opening + 1);
@@ -72,7 +73,7 @@ loia::String strip_formatting_tags(const loia::String &text) {
 //   errorStringWithLocation
 //---------------------------------------------------------
 
-loia::String error_string_with_location(int64_t byte_offset, const loia::String &error) {
+loia::String error_string_with_location(loia::i64 byte_offset, const loia::String &error) {
     return muse::text_ops::arg("byte offset %1:", byte_offset) + " " + error;
 }
 

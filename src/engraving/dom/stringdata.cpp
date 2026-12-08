@@ -24,6 +24,8 @@
 
 #include <loia/algo.h>
 #include <loia/flat_set.h>
+#include <loia/limits.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "chord.h"
@@ -49,7 +51,7 @@ StringData::StringData(int num_frets, int num_strings, int strings[], bool use_f
     frets_ = num_frets;
 
     const int safe_num_strings = loia::max(0, num_strings);
-    string_table_.reserve(static_cast<size_t>(safe_num_strings));
+    string_table_.reserve(static_cast<loia::usize>(safe_num_strings));
     for (int i = 0; i < safe_num_strings; i++) {
         strg.pitch = strings[i];
         strg.use_flat = use_flats;
@@ -207,8 +209,8 @@ void StringData::fret_chords(Chord *chord) const {
     loia::Vec<int> b_used(strings);
 
     // determine used range of frets
-    int min_fret = INT32_MAX;
-    int max_fret = INT32_MIN;
+    int min_fret = loia::max_value<loia::i32>();
+    int max_fret = loia::min_value<loia::i32>();
     for (const auto &p : sorted_notes) {
         Note *note = p.second;
         if (note->string() != ::mu::engraving::invalid_string_index && note->display_fret() == Note::DisplayFretOption::NO_HARMONIC) {
@@ -451,7 +453,7 @@ bool StringData::convert_pitch(int pitch, int pitch_offset, int *string, int *fr
 //---------------------------------------------------------
 
 int StringData::get_pitch(int string, int fret, int pitch_offset) const {
-    size_t strings = string_table_.size();
+    loia::usize strings = string_table_.size();
     if (string < 0 || string >= static_cast<int>(strings)) {
         return ::mu::engraving::invalid_pitch;
     }
@@ -504,11 +506,11 @@ int StringData::fret(int pitch, int string, int pitch_offset) const {
 bool StringData::try_resolve_string_conflict_with_out_of_range_fret(const Note *note, int num_strings, loia::Vec<int> &b_used,
                                                                     int &n_new_string, int &n_new_fret) const {
     int best_string = -1;
-    int best_distance = INT32_MAX;
+    int best_distance = loia::max_value<loia::i32>();
     int best_raw_fret = 0;
 
     for (int s = 0; s < num_strings; s++) {
-        if (b_used[static_cast<size_t>(s)] >= 1) {
+        if (b_used[static_cast<loia::usize>(s)] >= 1) {
             continue;
         }
         const int open_pitch = string_table_[string_table_.size() - s - 1].pitch;
@@ -533,8 +535,8 @@ bool StringData::try_resolve_string_conflict_with_out_of_range_fret(const Note *
         return false;
     }
 
-    b_used[static_cast<size_t>(n_new_string)]--;
-    b_used[static_cast<size_t>(best_string)]++;
+    b_used[static_cast<loia::usize>(n_new_string)]--;
+    b_used[static_cast<loia::usize>(best_string)]++;
     n_new_fret = best_raw_fret;
     n_new_string = best_string;
     return true;

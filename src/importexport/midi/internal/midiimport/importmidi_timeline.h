@@ -1,8 +1,6 @@
 #pragma once
 
 #include <assert.h>
-#include <stddef.h>
-#include <stdint.h>
 
 #include <loia/array.h>
 #include <loia/box.h>
@@ -10,6 +8,7 @@
 #include <loia/hash.h>
 #include <loia/optional.h>
 #include <loia/traits.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -18,9 +17,9 @@
 namespace mu::iex::midi {
 
 struct MidiEventId {
-    uint32_t index = kInvalidIndex;
-    uint32_t generation = 0;
-    static constexpr uint32_t kInvalidIndex = ~uint32_t{0};
+    loia::u32 index = kInvalidIndex;
+    loia::u32 generation = 0;
+    static constexpr loia::u32 kInvalidIndex = ~loia::u32{0};
 
     constexpr bool valid() const noexcept { return index != kInvalidIndex; }
 
@@ -36,10 +35,10 @@ template <typename Event>
 struct MidiTimeline {
     using key_type = ReducedFraction;
 
-    static constexpr uint32_t kPageShift = 8;
-    static constexpr uint32_t kPageSize = 1u << kPageShift;
-    static constexpr uint32_t kPageMask = kPageSize - 1;
-    static constexpr uint32_t kNullIndex = MidiEventId::kInvalidIndex;
+    static constexpr loia::u32 kPageShift = 8;
+    static constexpr loia::u32 kPageSize = 1u << kPageShift;
+    static constexpr loia::u32 kPageMask = kPageSize - 1;
+    static constexpr loia::u32 kNullIndex = MidiEventId::kInvalidIndex;
 
     MidiTimeline() = default;
 
@@ -71,7 +70,7 @@ struct MidiTimeline {
 
     friend void swap(MidiTimeline &lhs, MidiTimeline &rhs) noexcept { lhs.swap(rhs); }
 
-    [[nodiscard]] size_t size() const noexcept { return size_; }
+    [[nodiscard]] loia::usize size() const noexcept { return size_; }
 
     [[nodiscard]] bool empty() const noexcept { return size_ == 0; }
 
@@ -202,8 +201,8 @@ private:
         Slot *next = nullptr;
         Slot *prev = nullptr;
         ReducedFraction tick;
-        uint32_t self_idx = kNullIndex;
-        uint32_t generation = 0;
+        loia::u32 self_idx = kNullIndex;
+        loia::u32 generation = 0;
         loia::Optional<Event> value;
     };
 
@@ -304,9 +303,9 @@ public:
     }
 
 private:
-    Slot &slot_at(uint32_t idx) noexcept { return pages_[idx >> kPageShift]->slots[idx & kPageMask]; }
+    Slot &slot_at(loia::u32 idx) noexcept { return pages_[idx >> kPageShift]->slots[idx & kPageMask]; }
 
-    const Slot &slot_at(uint32_t idx) const noexcept { return pages_[idx >> kPageShift]->slots[idx & kPageMask]; }
+    const Slot &slot_at(loia::u32 idx) const noexcept { return pages_[idx >> kPageShift]->slots[idx & kPageMask]; }
 
     static MidiEventId make_id(const Slot &s) noexcept { return MidiEventId{s.self_idx, s.generation}; }
 
@@ -319,7 +318,7 @@ private:
         if (next_fresh_ == pages_.size() * kPageSize) {
             pages_.push_back(loia::make_box<SlotPage>());
         }
-        const uint32_t idx = next_fresh_++;
+        const loia::u32 idx = next_fresh_++;
         Slot &s = slot_at(idx);
         s.self_idx = idx;
         return s;
@@ -370,12 +369,12 @@ private:
     }
 
     loia::Vec<loia::Box<SlotPage>> pages_;
-    loia::BTreeMultiMap<ReducedFraction, uint32_t> index_;
+    loia::BTreeMultiMap<ReducedFraction, loia::u32> index_;
     Slot *head_ = nullptr;
     Slot *tail_ = nullptr;
     Slot *free_head_ = nullptr;
-    uint32_t next_fresh_ = 0;
-    size_t size_ = 0;
+    loia::u32 next_fresh_ = 0;
+    loia::usize size_ = 0;
 };
 
 } // namespace mu::iex::midi
@@ -385,7 +384,7 @@ struct loia::Hash<mu::iex::midi::MidiEventId> {
     using is_avalanching = void;
 
     [[nodiscard]] constexpr loia::u64 operator()(const mu::iex::midi::MidiEventId &id) const noexcept {
-        const uint64_t packed = (static_cast<uint64_t>(id.generation) << 32) | static_cast<uint64_t>(id.index);
-        return loia::Hash<uint64_t>{}(packed);
+        const loia::u64 packed = (static_cast<loia::u64>(id.generation) << 32) | static_cast<loia::u64>(id.index);
+        return loia::Hash<loia::u64>{}(packed);
     }
 };

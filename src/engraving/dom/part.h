@@ -27,6 +27,7 @@
 #include <loia/flat_set.h>
 #include <loia/optional.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../types/types.h"
@@ -97,9 +98,9 @@ public:
     const muse::ID &id() const;
     void set_id(const muse::ID &id);
 
-    size_t nstaves() const;
-    size_t visible_staves_count() const;
-    size_t layout_visible_staves_count() const;
+    loia::usize nstaves() const;
+    loia::usize visible_staves_count() const;
+    loia::usize layout_visible_staves_count() const;
     DomHandleRange<Staff> staves() const noexcept;
 
     const loia::Vec<StaffId> &staff_ids() const noexcept { return staves_; }

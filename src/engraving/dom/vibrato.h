@@ -23,6 +23,8 @@
 #ifndef MU_ENGRAVING_VIBRATO_H
 #define MU_ENGRAVING_VIBRATO_H
 
+#include <loia/types.h>
+
 #include "line.h"
 
 namespace mu::engraving {
@@ -43,8 +45,8 @@ public:
     PointF line_pos_impl(Grip grip, System **system) const;
 
     const loia::Vec<SymbolLineSegmentData> &vibrato_segments() const;
-    SymbolLineSegmentData *vibrato_segment_at(size_t idx);
-    const SymbolLineSegmentData *vibrato_segment_at(size_t idx) const;
+    SymbolLineSegmentData *vibrato_segment_at(loia::usize idx);
+    const SymbolLineSegmentData *vibrato_segment_at(loia::usize idx) const;
 
     void set_vibrato_type(VibratoType tt) { vibrato_type_ = tt; }
 

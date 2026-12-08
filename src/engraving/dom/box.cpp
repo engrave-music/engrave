@@ -23,6 +23,7 @@
 #include "box.h"
 
 #include <loia/algo.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "editing/mutationsession.h"
@@ -402,7 +403,7 @@ void FBox::init() {
 
     diagrams_order_in_score_ = diagrams_names_in_score;
 
-    for (size_t i = 0; i < old_diagrams_names.size(); ++i) {
+    for (loia::usize i = 0; i < old_diagrams_names.size(); ++i) {
         loia::String old_name = old_diagrams_names[i];
         if (!muse::contains(diagrams_names_in_score, old_name)) {
             note_change(old_diagrams[i]);
@@ -411,13 +412,13 @@ void FBox::init() {
         }
     }
 
-    for (size_t i = 0; i < diagrams_names_in_score.size(); ++i) {
+    for (loia::usize i = 0; i < diagrams_names_in_score.size(); ++i) {
         loia::String new_name = diagrams_names_in_score[i];
         if (!muse::contains(old_diagrams_names, new_name)) {
             FretDiagram *new_diagram = FretDiagram::make_from_harmony_or_fret_diagram(harmony_or_diagrams_in_score[i]);
             new_diagram->set_ownership_parent(this);
             loia::String name_of_diagram_before_this = i > 0 ? diagrams_names_in_score[i - 1] : loia::String();
-            size_t idx = compute_insertion_idx(name_of_diagram_before_this);
+            loia::usize idx = compute_insertion_idx(name_of_diagram_before_this);
             note_change(new_diagram);
             add_at_idx(new_diagram, idx);
         }
@@ -434,7 +435,7 @@ void FBox::add_impl(EngravingItem *e) {
     }
 }
 
-void FBox::add_at_idx(FretDiagram *fret_diagram, size_t idx) {
+void FBox::add_at_idx(FretDiagram *fret_diagram, loia::usize idx) {
     fret_diagram->set_track(muse::nidx);
     fret_diagram->set_flag(ElementFlag::ON_STAFF, false);
 
@@ -454,12 +455,12 @@ void FBox::add_at_idx(FretDiagram *fret_diagram, size_t idx) {
     fret_diagram->added();
 }
 
-size_t FBox::compute_insertion_idx(const loia::String &name_of_diagram_before_this) {
+loia::usize FBox::compute_insertion_idx(const loia::String &name_of_diagram_before_this) {
     if (name_of_diagram_before_this.empty()) {
         return 0;
     }
 
-    for (size_t i = 0; i < el_.size(); ++i) {
+    for (loia::usize i = 0; i < el_.size(); ++i) {
         FretDiagram *fret_diagram = to_fret_diagram(resolve(el_[i]));
         if (fret_diagram->harmony_display_text() == name_of_diagram_before_this) {
             return i + 1;

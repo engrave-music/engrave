@@ -27,6 +27,7 @@
 #include <loia/limits.h>
 #include <loia/math.h>
 #include <loia/str_view.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -52,21 +53,21 @@ namespace mu::engraving {
 namespace {
 constinit InstrumentCatalog *s_instrument_catalog = nullptr;
 
-size_t levenshtein_distance(loia::StrView s1, loia::StrView s2) {
-    const size_t n1 = s1.size();
-    const size_t n2 = s2.size();
-    loia::Vec<size_t> v;
+loia::usize levenshtein_distance(loia::StrView s1, loia::StrView s2) {
+    const loia::usize n1 = s1.size();
+    const loia::usize n2 = s2.size();
+    loia::Vec<loia::usize> v;
     v.resize(n2 + 1);
 
-    for (size_t j = 0; j <= n2; ++j) {
+    for (loia::usize j = 0; j <= n2; ++j) {
         v[j] = j;
     }
 
-    for (size_t i = 0; i < n1; ++i) {
+    for (loia::usize i = 0; i < n1; ++i) {
         v[0] = i + 1;
-        size_t corner = i;
-        for (size_t j = 0; j < n2; ++j) {
-            const size_t upper = v[j + 1];
+        loia::usize corner = i;
+        for (loia::usize j = 0; j < n2; ++j) {
+            const loia::usize upper = v[j + 1];
             if (s1[i] == s2[j]) {
                 v[j + 1] = corner;
             } else {
@@ -530,8 +531,8 @@ void InstrumentTemplate::read(XmlReader &e) {
         } else if (tag == "Articulation") {
             MidiArticulation a;
             read::TRead::read(&a, e);
-            size_t n = midi_articulations.size();
-            size_t i;
+            loia::usize n = midi_articulations.size();
+            loia::usize i;
             for (i = 0; i < n; ++i) {
                 if (midi_articulations[i].name == a.name) {
                     midi_articulations[i] = a;
@@ -769,7 +770,7 @@ const InstrumentTemplate *combined_template_search(const Instrument &instrument)
     static constexpr int min_match_strength = midi_weight;
 
     // Also consider name almost-matches (i.e. fuzzy text search).
-    static constexpr size_t initial_levenshtein_distance = loia::max_value<size_t>();
+    static constexpr loia::usize initial_levenshtein_distance = loia::max_value<loia::usize>();
 
     const InstrumentTemplate *best_match = nullptr;
     int best_match_strength = min_match_strength;
@@ -901,7 +902,7 @@ const InstrumentTemplate *search_template_for_instr_name_list(const loia::Vec<lo
         for (const loia::String &name : name_list) {
             const auto text = name.view();
             const auto is_drumset = [&] {
-                for (size_t i = 0; i + 7 <= text.size(); ++i) {
+                for (loia::usize i = 0; i + 7 <= text.size(); ++i) {
                     auto tail = text.substr(i);
                     if (!muse::text_ops::starts_with_ignore_case(tail, "drum")) {
                         continue;

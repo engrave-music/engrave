@@ -22,6 +22,7 @@
 #include "benddataprocessorsplitchord.h"
 
 #include <loia/algo.h>
+#include <loia/types.h>
 
 #include "benddatacontextsplitchord.h"
 #include "engraving/dom/dummyparent.h"
@@ -80,7 +81,7 @@ static void create_split_duration_bends(const BendDataContextSplitChord &bend_da
             create_split_duration_bends_for_chord(bend_data_ctx, main_chord);
 
             Tuplet *tuplet = main_chord->tuplet();
-            for (size_t i = 1; i < chords_durations.size(); i++) {
+            for (loia::usize i = 1; i < chords_durations.size(); i++) {
                 Measure *current_measure = score->tick2measure(current_tick);
                 if (!current_measure) {
                     LOGE() << "bend import error : no valid measure for track " << track << ", tick " << current_tick.ticks();
@@ -168,7 +169,7 @@ static void create_split_duration_bends_for_chord(const BendDataContextSplitChor
     loia::sort(start_chord_notes.begin(), start_chord_notes.end(), [](Note *l, Note *r) noexcept { return l->pitch() < r->pitch(); });
 
     loia::sort(end_chord_notes.begin(), end_chord_notes.end(), [](Note *l, Note *r) noexcept { return l->pitch() < r->pitch(); });
-    for (size_t note_index = 0; note_index < end_chord_notes.size(); note_index++) {
+    for (loia::usize note_index = 0; note_index < end_chord_notes.size(); note_index++) {
         Note *start_note = start_chord_notes[note_index];
         Note *note = end_chord_notes[note_index];
 

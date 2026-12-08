@@ -23,6 +23,7 @@
 #include "gracechordcontext.h"
 
 #include <loia/algo.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "playback/utils/expressionutils.h"
@@ -42,7 +43,7 @@ static duration_t grace_notes_total_duration(const loia::Vec<Chord *> &grace_cho
 }
 
 static duration_t grace_notes_max_available_duration(const ArticulationType type, const RenderingContext &ctx,
-                                                     const size_t grace_notes_count) {
+                                                     const loia::usize grace_notes_count) {
     const duration_t halved_duration = 0.5 * ctx.nominal_duration;
     const duration_t two_thirds_duration = (2 * ctx.nominal_duration) / 3;
 

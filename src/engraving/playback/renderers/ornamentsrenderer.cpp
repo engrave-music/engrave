@@ -24,6 +24,7 @@
 
 #include <loia/algo.h>
 #include <loia/math.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "dom/ornament.h"
@@ -362,13 +363,13 @@ void OrnamentsRenderer::create_events(const ArticulationType type, NominalNoteCt
                                       const loia::Vec<mpe::pitch_level_t> &pitch_offsets, const NoteEmitter &emitter) {
     float available_duration_ratio = available_duration_ticks / static_cast<float>(overall_duration_ticks);
 
-    size_t total_notes_count = alterations_count * pitch_offsets.size();
+    loia::usize total_notes_count = alterations_count * pitch_offsets.size();
     float duration_step = (note_ctx.duration * available_duration_ratio) / total_notes_count;
 
     track_idx_t track_idx = staff2track(note_ctx.staff_idx, note_ctx.voice_idx);
 
     for (int alteration_step = 0; alteration_step < alterations_count; ++alteration_step) {
-        for (size_t alteration_sub_note_idx = 0; alteration_sub_note_idx < pitch_offsets.size(); ++alteration_sub_note_idx) {
+        for (loia::usize alteration_sub_note_idx = 0; alteration_sub_note_idx < pitch_offsets.size(); ++alteration_sub_note_idx) {
             NominalNoteCtx sub_note_ctx(note_ctx);
             sub_note_ctx.duration = duration_step;
             sub_note_ctx.pitch_level += pitch_offsets[alteration_sub_note_idx];

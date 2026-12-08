@@ -21,14 +21,13 @@
  */
 #pragma once
 
-#include <stdint.h>
-
 #include <loia/optional.h>
 #include <loia/str_view.h>
+#include <loia/types.h>
 
 namespace mu::iex::midi {
 // General MIDI Level 1 program numbers
-enum class GM1Program : uint8_t {
+enum class GM1Program : loia::u8 {
     // 0-7: Piano
     ACOUSTIC_GRAND_PIANO = 0,
     BRIGHT_ACOUSTIC_PIANO,
@@ -175,7 +174,7 @@ enum class GM1Program : uint8_t {
     GUNSHOT,
 };
 
-constexpr loia::Optional<GM1Program> to_gm1_program(const uint8_t v) {
+constexpr loia::Optional<GM1Program> to_gm1_program(const loia::u8 v) {
     if (v > 127) {
         return loia::nullopt;
     }
@@ -183,7 +182,7 @@ constexpr loia::Optional<GM1Program> to_gm1_program(const uint8_t v) {
     return GM1Program{v};
 }
 
-constexpr uint8_t to_midi_data(const GM1Program p) { return static_cast<uint8_t>(p); }
+constexpr loia::u8 to_midi_data(const GM1Program p) { return static_cast<loia::u8>(p); }
 
 loia::StrView get_midi_name(GM1Program);
 } // namespace mu::iex::midi

@@ -7,6 +7,7 @@
 #include <loia/hash_map.h>
 #include <loia/math.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "../guitarprodrumset.h"
@@ -220,7 +221,7 @@ static void set_pitch_by_ottava_type(mu::engraving::Note *note, mu::engraving::O
     note->set_pitch(clamp_pitch_octaved(note->pitch() - ::mu::engraving::ottava_default[int(type)].shift));
 }
 
-static loia::HashMap<uint64_t, mu::engraving::StringData> string_datas;
+static loia::HashMap<loia::u64, mu::engraving::StringData> string_datas;
 
 EngravingConfiguration *GPConverter::engraving_configuration() const { return score_value->configuration(); }
 
@@ -292,7 +293,7 @@ void GPConverter::fix_percussion() {
     // In this case the program value for this instrument will
     // be set to the pitch value of the notes of the instrument,
     // thus we need to reset this value to 0.
-    for (size_t i = 0; i < score_value->parts().size(); ++i) {
+    for (loia::usize i = 0; i < score_value->parts().size(); ++i) {
         mu::engraving::Part *p_part = score_value->parts()[i];
         IF_ASSERT_FAILED(!!p_part) { continue; }
 
@@ -343,7 +344,7 @@ void GPConverter::fill_tuplet() {
 }
 
 void GPConverter::convert(const loia::Vec<loia::Box<GPMasterBar>> &master_bars) {
-    for (uint32_t mi = 0; mi < master_bars.size(); ++mi) {
+    for (loia::u32 mi = 0; mi < master_bars.size(); ++mi) {
         Context ctx;
         ctx.master_bar_index = mi;
         convert_master_bar(master_bars[mi].get(), ctx);
@@ -382,7 +383,7 @@ void GPConverter::fix_empty_measures() {
     // Also store root Segment ptr will need it later to delete some rest elems
     loia::BTreeMap<track_idx_t, loia::Vec<loia::Pair<Segment *, EngravingItem *>>> elems;
 
-    size_t ntracks = score_value->ntracks();
+    loia::usize ntracks = score_value->ntracks();
     SegmentType type = SegmentType::CHORD_REST;
     Measure *last_measure = score_value->last_measure();
 
@@ -412,7 +413,7 @@ void GPConverter::fix_empty_measures() {
             if (seg_item_pairs.empty()) {
                 continue;
             }
-            for (size_t i = 1; i < seg_item_pairs.size(); ++i) {
+            for (loia::usize i = 1; i < seg_item_pairs.size(); ++i) {
                 Rest *rest = to_rest(seg_item_pairs[i].second);
                 if (Tuplet *tuplet = rest->tuplet()) {
                     tuplet->remove(rest);
@@ -460,19 +461,19 @@ void GPConverter::convert_bar(const GPBar *bar, Context ctx) {
     hide_rests_in_empty_measures(ctx.cur_track, ctx.cur_track + ::mu::iex::guitarpro::GPConverter::voices);
 }
 
-void GPConverter::add_barline(const GPMasterBar *m_b, Measure *measure, int32_t master_bar_index) {
+void GPConverter::add_barline(const GPMasterBar *m_b, Measure *measure, loia::i32 master_bar_index) {
     static bool inside_free_time = false;
-    size_t staves = score_value->staves().size();
-    bool last_measure = (master_bar_index == static_cast<int32_t>(gp_dom_value->master_bars().size() - 1));
+    loia::usize staves = score_value->staves().size();
+    bool last_measure = (master_bar_index == static_cast<loia::i32>(gp_dom_value->master_bars().size() - 1));
 
     if (!last_measure && m_b->barline_type() == GPMasterBar::BarlineType::NORMAL) {
-        for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
+        for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
             measure->set_end_bar_line_type(mu::engraving::BarLineType::NORMAL, staff_idx * ::mu::iex::guitarpro::GPConverter::voices);
         }
     }
 
     if (!last_measure && m_b->barline_type() == GPMasterBar::BarlineType::DOUBLE) {
-        for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
+        for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
             measure->set_end_bar_line_type(mu::engraving::BarLineType::DOUBLE, staff_idx * ::mu::iex::guitarpro::GPConverter::voices);
         }
     }
@@ -482,7 +483,7 @@ void GPConverter::add_barline(const GPMasterBar *m_b, Measure *measure, int32_t 
 
     if (m_b->free_time()) {
         if (!last_measure && m_b->barline_type() != GPMasterBar::BarlineType::DOUBLE) {
-            for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
+            for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
                 measure->set_end_bar_line_type(mu::engraving::BarLineType::BROKEN, staff_idx * ::mu::iex::guitarpro::GPConverter::voices);
             }
         }
@@ -490,7 +491,7 @@ void GPConverter::add_barline(const GPMasterBar *m_b, Measure *measure, int32_t 
             inside_free_time = true;
 
             // Free time text
-            for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
+            for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
                 Segment *s = measure->get_segment(SegmentType::TIME_SIG, measure->tick());
                 StaffText *st = Factory::create_staff_text(s);
                 st->set_track(staff_idx * ::mu::iex::guitarpro::GPConverter::voices);
@@ -750,7 +751,7 @@ void GPConverter::add_time_sig(const GPMasterBar *m_b, Measure *measure) {
     Fraction tick = measure->tick();
     auto score_time_sig = Fraction(sig.numerator, sig.denominator);
     measure->set_ticks(score_time_sig);
-    size_t staves = score_value->staves().size();
+    loia::usize staves = score_value->staves().size();
 
     if (last_time_sig.numerator == sig.numerator && last_time_sig.denominator == sig.denominator) {
         return;
@@ -758,7 +759,7 @@ void GPConverter::add_time_sig(const GPMasterBar *m_b, Measure *measure) {
     last_time_sig.numerator = sig.numerator;
     last_time_sig.denominator = sig.denominator;
 
-    for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
+    for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
         Staff *staff = score_value->staff(staff_idx);
         if (staff->staff_type()->gen_timesig()) {
             Segment *s = measure->get_segment(SegmentType::TIME_SIG, tick);
@@ -943,17 +944,17 @@ void GPConverter::add_key_sig(const GPMasterBar *m_b, Measure *measure) {
     using KS = GPMasterBar::KeySig::Accidentals;
 
     Fraction tick = measure->tick();
-    size_t staves = score_value->staves().size();
+    loia::usize staves = score_value->staves().size();
 
     auto get_num_sharps = [this](int key) {
         if (key > 0) {
-            for (size_t i = 0; i < sharps_to_key_converter_.size(); ++i) {
+            for (loia::usize i = 0; i < sharps_to_key_converter_.size(); ++i) {
                 if (sharps_to_key_converter_[i] == key) {
                     return i;
                 }
             }
         } else {
-            for (size_t i = 0; i < sharps_to_flat_keys_converter_.size(); ++i) {
+            for (loia::usize i = 0; i < sharps_to_flat_keys_converter_.size(); ++i) {
                 if (sharps_to_flat_keys_converter_[i] == key) {
                     return i;
                 }
@@ -963,14 +964,14 @@ void GPConverter::add_key_sig(const GPMasterBar *m_b, Measure *measure) {
         return muse::nidx;
     };
 
-    for (size_t staff_idx = 0; staff_idx < staves; ++staff_idx) {
+    for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
         if (!tick.is_zero() && last_key_sigs[staff_idx].accidental_count == m_b->key_sig().accidental_count) {
             continue;
         }
         int key = static_cast<int>(m_b->key_sig().accidental_count);
 
         bool use_flats = m_b->use_flats() || key < 0;
-        size_t num_sharps = get_num_sharps(key);
+        loia::usize num_sharps = get_num_sharps(key);
         IF_ASSERT_FAILED(num_sharps != muse::nidx) {
             LOGE() << "Unprocessable key for key signature";
             num_sharps = 0;
@@ -1086,7 +1087,7 @@ void GPConverter::set_up_track(const loia::Box<GPTrack> &t_r) {
     part->set_id(idx);
 
     score_value->append_part(part);
-    for (size_t staff_idx = 0; staff_idx < t_r->staff_count(); staff_idx++) {
+    for (loia::usize staff_idx = 0; staff_idx < t_r->staff_count(); staff_idx++) {
         Staff *s = Factory::create_staff(part);
         score_value->append_staff(s);
     }
@@ -1142,11 +1143,11 @@ void GPConverter::set_up_track(const loia::Box<GPTrack> &t_r) {
         auto tuning = staff_properties.tuning;
         bool use_preset_table = staff_properties.ignore_flats;
 
-        loia::Array<uint64_t, 3> flat_presets{0x3f3a36312c27, 0x3c37332e2924, 0x3f3a36312c25};
+        loia::Array<loia::u64, 3> flat_presets{0x3f3a36312c27, 0x3c37332e2924, 0x3f3a36312c25};
 
-        uint64_t k = 0;
-        for (size_t i = 0; i < tuning.size(); ++i) {
-            k |= (uint64_t) tuning[i] << 8 * i;
+        loia::u64 k = 0;
+        for (loia::usize i = 0; i < tuning.size(); ++i) {
+            k |= (loia::u64) tuning[i] << 8 * i;
         }
         bool use_flats =
             use_preset_table ? loia::find(flat_presets.begin(), flat_presets.end(), k) != flat_presets.end() : staff_properties.use_flats;
@@ -1209,7 +1210,7 @@ void GPConverter::hide_rests_in_empty_measures(track_idx_t start_track, track_id
             }
 
             Rest *rest = to_rest(element);
-            size_t voice = track_idx % ::mu::iex::guitarpro::GPConverter::voices;
+            loia::usize voice = track_idx % ::mu::iex::guitarpro::GPConverter::voices;
             bool main_voice = (voice == 0);
 
             // hiding rests in secondary voices for measures without any chords
@@ -1414,7 +1415,7 @@ void GPConverter::add_fermatas() {
         float converting_length = 1.5f - gp_fermata.length * 0.5f + gp_fermata.length * gp_fermata.length * 3;
         Segment *seg = measure->get_segment_r(SegmentType::CHORD_REST, tick);
 
-        for (size_t staff_idx = 0; staff_idx < score_value->staves().size(); staff_idx++) {
+        for (loia::usize staff_idx = 0; staff_idx < score_value->staves().size(); staff_idx++) {
             Fermata *fermata = mu::engraving::Factory::create_fermata(seg);
             SymId type = fermata_type(fr.second);
             fermata->set_sym_id_and_time_stretch(type);
@@ -1863,7 +1864,7 @@ void GPConverter::add_accent(const GPNote *gpnote, Note *note) {
 
     auto symbols_ids = note->chord()->articulation_symbol_ids();
 
-    auto accent_type = [](size_t flag_idx) {
+    auto accent_type = [](loia::usize flag_idx) {
         if (flag_idx == 0) {
             return SymId::ARTIC_STACCATO_ABOVE;
         } else if (flag_idx == 2) {
@@ -1875,7 +1876,7 @@ void GPConverter::add_accent(const GPNote *gpnote, Note *note) {
         }
     };
 
-    for (size_t flag_idx = 0; flag_idx < gpnote->accents().size(); flag_idx++) {
+    for (loia::usize flag_idx = 0; flag_idx < gpnote->accents().size(); flag_idx++) {
         if (gpnote->accents()[flag_idx] && symbols_ids.find(accent_type(flag_idx)) == symbols_ids.end()) {
             Articulation *art = mu::engraving::Factory::create_articulation(note->chord());
             art->set_sym_id(accent_type(flag_idx));
@@ -1906,7 +1907,7 @@ void GPConverter::add_slide(const GPNote *gpnote, Note *note) {
 }
 
 void GPConverter::add_single_slide(const GPNote *gpnote, Note *note) {
-    auto slide_type = [](size_t flag_idx) -> ChordLineType {
+    auto slide_type = [](loia::usize flag_idx) -> ChordLineType {
         switch (flag_idx) {
             case 2: return ChordLineType::FALL;
             case 3: return ChordLineType::DOIT;
@@ -1916,7 +1917,7 @@ void GPConverter::add_single_slide(const GPNote *gpnote, Note *note) {
         }
     };
 
-    for (size_t flag_idx = 2; flag_idx < gpnote->slides().size(); flag_idx++) {
+    for (loia::usize flag_idx = 2; flag_idx < gpnote->slides().size(); flag_idx++) {
         if (gpnote->slides()[flag_idx]) {
             ChordLine *cl = Factory::create_chord_line(note->chord());
             cl->set_chord_line_type(slide_type(flag_idx));
@@ -2035,10 +2036,10 @@ void GPConverter::add_bend(const GPNote *gpnote, Note *note) {
 }
 
 void GPConverter::set_pitch(Note *note, const GPNote::MidiPitch &midi_pitch) {
-    int32_t fret = midi_pitch.fret;
-    int32_t musescore_string{-1};
+    loia::i32 fret = midi_pitch.fret;
+    loia::i32 musescore_string{-1};
     if (midi_pitch.string != -1) {
-        musescore_string = static_cast<int32_t>(note->part()->instrument()->string_data()->strings()) - 1 - midi_pitch.string;
+        musescore_string = static_cast<loia::i32>(note->part()->instrument()->string_data()->strings()) - 1 - midi_pitch.string;
     }
 
     int pitch = 0;
@@ -2847,17 +2848,17 @@ void GPConverter::clear_defected_spanner() {
 int GPConverter::get_string_number_for(mu::engraving::Note *p_note, int pitch) const {
     const auto &string_table = p_note->part()->instrument()->string_data()->string_list();
 
-    const size_t string_table_size = string_table.size();
+    const loia::usize string_table_size = string_table.size();
 
     if (!string_table_size) {
         return -1;
     }
 
-    const int32_t last_idx = static_cast<int32_t>(string_table_size) - 1;
+    const loia::i32 last_idx = static_cast<loia::i32>(string_table_size) - 1;
 
-    for (int32_t idx = last_idx; idx >= 0; --idx) {
+    for (loia::i32 idx = last_idx; idx >= 0; --idx) {
         auto string = string_table[idx];
-        const int32_t curren_string_number = last_idx - idx;
+        const loia::i32 curren_string_number = last_idx - idx;
 
         if (pitch >= string.pitch) {
             bool empty_string = true;
@@ -2931,7 +2932,7 @@ void GPConverter::add_tuning() {
 
             const StringData sd = string_datas.at(p->id().to_uint64());
             loia::Vec<int> tuning(sd.strings());
-            for (size_t i = 0; i < tuning.size(); ++i) {
+            for (loia::usize i = 0; i < tuning.size(); ++i) {
                 tuning[i] = sd.string_list()[i].pitch + p->instrument()->transpose().chromatic;
             }
 
@@ -2954,15 +2955,15 @@ int GPConverter::capo_fret(const Part *part) const {
 
 void GPConverter::add_capos() {
     const Measure *first_measure = score_value->first_measure();
-    const size_t staves_count = score_value->staves().size();
+    const loia::usize staves_count = score_value->staves().size();
 
     Segment *segment = first_measure->first(SegmentType::CHORD_REST);
-    for (size_t i = 0; i < staves_count; ++i) {
+    for (loia::usize i = 0; i < staves_count; ++i) {
         Staff *staff = score_value->staff(i);
         const auto &it = capo_params_.find(staff->part()->id().to_uint64());
 
         if (it != capo_params_.end() && it->second > 0) {
-            size_t track = i * ::mu::iex::guitarpro::GPConverter::voices;
+            loia::usize track = i * ::mu::iex::guitarpro::GPConverter::voices;
 
             CapoParams params;
             params.active = true;

@@ -25,6 +25,7 @@
 #include <loia/algo.h>
 #include <loia/limits.h>
 #include <loia/math.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -128,7 +129,7 @@ static void create_clef(ClefType clef_type, Staff *staff, int tick, bool is_smal
 
 static AveragePitch find_average_seg_pitch(const Segment *seg, track_idx_t strack) {
     AveragePitch average_pitch;
-    for (size_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
+    for (loia::usize voice = 0; voice < ::mu::engraving::voices; ++voice) {
         ChordRest *cr = to_chord_rest(seg->element(strack + voice));
         if (cr && cr->is_chord()) {
             Chord *chord = to_chord(cr);
@@ -143,7 +144,7 @@ static AveragePitch find_average_seg_pitch(const Segment *seg, track_idx_t strac
 
 static MinMaxPitch find_min_max_seg_pitch(const Segment *seg, track_idx_t strack) {
     MinMaxPitch min_max_pitch;
-    for (size_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
+    for (loia::usize voice = 0; voice < ::mu::engraving::voices; ++voice) {
         ChordRest *cr = to_chord_rest(seg->element(strack + voice));
         if (cr && cr->is_chord()) {
             Chord *chord = to_chord(cr);
@@ -161,7 +162,7 @@ static MinMaxPitch find_min_max_seg_pitch(const Segment *seg, track_idx_t strack
 static bool does_clef_break_tie(const Staff *staff) {
     const track_idx_t strack = staff->idx() * ::mu::engraving::voices;
 
-    for (size_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
+    for (loia::usize voice = 0; voice < ::mu::engraving::voices; ++voice) {
         bool current_tie = false;
         for (Segment *seg = staff->score()->first_segment(SegmentType::ALL); seg; seg = seg->next1()) {
             if (seg->segment_type() == SegmentType::CHORD_REST) {
@@ -226,7 +227,7 @@ int find_pitch_penalty_for_clef(int pitch, int clef_index) {
 static loia::Pair<ElementType, ReducedFraction> find_chord_rest(const Segment *seg, track_idx_t strack) {
     ElementType el_type = ElementType::INVALID;
     ReducedFraction new_rest_len(0, 1);
-    for (size_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
+    for (loia::usize voice = 0; voice < ::mu::engraving::voices; ++voice) {
         ChordRest *cr = to_chord_rest(seg->element(strack + voice));
         if (!cr) {
             continue;
@@ -363,7 +364,7 @@ bool create_clefs(Staff *staff, const loia::Vec<loia::Vec<int>> &optimal_paths, 
     loia::Vec<loia::Pair<ClefType, int>> clefs_and_ticks;
 
     int current_clef = last_clef;
-    for (size_t i = optimal_paths[0].size() - 1; i; --i) {
+    for (loia::usize i = optimal_paths[0].size() - 1; i; --i) {
         const int prev_clef = optimal_paths[current_clef][i];
         if (prev_clef != current_clef) {
             clefs_and_ticks.push_back({clef_from_index(current_clef), segments[i]->tick().ticks()});
@@ -374,8 +375,8 @@ bool create_clefs(Staff *staff, const loia::Vec<loia::Vec<int>> &optimal_paths, 
         return false;
     }
 
-    create_clef(clef_from_index(current_clef), staff, 0); // main staff clef
-    for (size_t i = clefs_and_ticks.size(); i; --i) {     // clef changes
+    create_clef(clef_from_index(current_clef), staff, 0);  // main staff clef
+    for (loia::usize i = clefs_and_ticks.size(); i; --i) { // clef changes
         create_clef(clefs_and_ticks[i - 1].first, staff, clefs_and_ticks[i - 1].second, true);
     }
 
@@ -395,7 +396,7 @@ bool has_g_fclefs(const InstrumentTemplate *templ) {
     if (!templ) {
         return false;
     }
-    const size_t stave_count = templ->staff_count;
+    const loia::usize stave_count = templ->staff_count;
     bool has_g = false;
     bool has_f = false;
     for (staff_idx_t i = 0; i != stave_count; ++i) {
@@ -429,7 +430,7 @@ void create_clefs(Staff *staff, int index_of_operation, bool is_drum_track) {
         // find optimal clef changes via dynamic programming
         loia::Vec<loia::Vec<int>> penalties(2); // 0 - treble, 1 - bass
         // remember only 2 last positions to save memory
-        for (size_t i = 0; i != penalties.size(); ++i) {
+        for (loia::usize i = 0; i != penalties.size(); ++i) {
             penalties[i].resize(2); // 2 = current + prev
         }
         loia::Vec<loia::Vec<int>> optimal_paths(2); // first col is unused

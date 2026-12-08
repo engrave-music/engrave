@@ -47,7 +47,7 @@ namespace {
 struct EntryBuffer final : Buffer {
     EntryBuffer(OpenMode mode, loia::Vec<loia::u8> &data) : Buffer(&data) { open(mode); }
 protected:
-    bool resize_data(size_t size) override {
+    bool resize_data(loia::usize size) override {
         if (active_write_budget && !active_write_budget->entry_size(size)) return false;
         return Buffer::resize_data(size);
     }
@@ -115,7 +115,7 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
             };
 
             auto serialize_excerpt = [master_write_out_data, score, transaction_snapshot,
-                                      &budget_failed](Excerpt *excerpt, size_t excerpt_index) -> ExcerptData {
+                                      &budget_failed](Excerpt *excerpt, loia::usize excerpt_index) -> ExcerptData {
                 Score *part_score = excerpt->excerpt_score();
                 IF_ASSERT_FAILED(part_score && part_score != score) { return ExcerptData(); }
 
@@ -137,7 +137,7 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
                 return data;
             };
 
-            for (size_t excerpt_index = 0; excerpt_index < excerpts.size(); ++excerpt_index) {
+            for (loia::usize excerpt_index = 0; excerpt_index < excerpts.size(); ++excerpt_index) {
                 if (budget_failed()) {
                     return fail();
                 }

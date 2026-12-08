@@ -24,8 +24,8 @@
 #define MUSE_AUDIO_SPARSEFIRFILTER_H
 
 #include <assert.h>
-#include <stddef.h>
 
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "circularsamplebuffer.h"
@@ -49,7 +49,7 @@ struct SparseFirFilter {
         buffer_.write_block(0, n, signal_in);
 
         buffer_.read_block_with_gain(-impulses_[0].offset, n, signal_out, impulses_[0].gain_fact);
-        for (size_t i = 1; i < impulses_.size(); ++i) {
+        for (loia::usize i = 1; i < impulses_.size(); ++i) {
             buffer_.read_add_block_with_gain(-impulses_[i].offset, n, signal_out, impulses_[i].gain_fact);
         }
 

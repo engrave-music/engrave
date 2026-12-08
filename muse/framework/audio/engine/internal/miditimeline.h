@@ -22,11 +22,10 @@
 
 #pragma once
 
-#include <stdint.h>
-
 #include <loia/algo.h>
 #include <loia/hash.h>
 #include <loia/traits.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "audio/common/audiotypes.h"
@@ -55,8 +54,8 @@ static_assert(sizeof(TimedMidiEvent) == 24);
 struct CcKey {
     midi::Event::Opcode opcode = midi::Event::Opcode::CONTROL_CHANGE;
     midi::channel_t channel = 0;
-    uint8_t controller = 0;
-    uint32_t value = 0;
+    loia::u8 controller = 0;
+    loia::u32 value = 0;
 
     bool operator==(const CcKey &other) const noexcept = default;
 };
@@ -64,27 +63,27 @@ struct CcKey {
 struct CcKeyHash {
     using is_avalanching = void;
 
-    uint64_t operator()(const CcKey &key) const noexcept {
-        const uint64_t packed = (static_cast<uint64_t>(key.opcode) << 48) | (static_cast<uint64_t>(key.channel) << 40) |
-                                (static_cast<uint64_t>(key.controller) << 32) | static_cast<uint64_t>(key.value);
-        return loia::Hash<uint64_t>{}(packed);
+    loia::u64 operator()(const CcKey &key) const noexcept {
+        const loia::u64 packed = (static_cast<loia::u64>(key.opcode) << 48) | (static_cast<loia::u64>(key.channel) << 40) |
+                                 (static_cast<loia::u64>(key.controller) << 32) | static_cast<loia::u64>(key.value);
+        return loia::Hash<loia::u64>{}(packed);
     }
 };
 
 inline bool is_dedup_eligible_cc(const midi::Event &event) {
     return event.is_channel_voice() && event.opcode() == midi::Event::Opcode::CONTROL_CHANGE &&
-           event.index() != static_cast<uint8_t>(midi::expression_controller);
+           event.index() != static_cast<loia::u8>(midi::expression_controller);
 }
 
-enum class TimelineStream : uint8_t {
+enum class TimelineStream : loia::u8 {
     MAIN = 0,
     OFF = 1,
 };
 
 struct ChunkSlice {
     mpe::timestamp_t at = 0;
-    uint32_t first = 0;
-    uint32_t count = 0;
+    loia::u32 first = 0;
+    loia::u32 count = 0;
     TimelineStream stream = TimelineStream::MAIN;
 };
 
@@ -92,7 +91,7 @@ static_assert(loia::is_trivially_copyable_v<ChunkSlice>);
 
 struct MidiTimeline {
     Buf<TimedMidiEvent> events;
-    uint32_t cursor = 0;
+    loia::u32 cursor = 0;
 
     void clear() {
         events.clear();
@@ -105,7 +104,7 @@ struct MidiTimeline {
         const auto it =
             loia::lower_bound(events.cbegin(), events.cend(), position,
                               [](const TimedMidiEvent &entry, const mpe::timestamp_t target) noexcept { return entry.timestamp < target; });
-        cursor = static_cast<uint32_t>(it - events.cbegin());
+        cursor = static_cast<loia::u32>(it - events.cbegin());
     }
 };
 

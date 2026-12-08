@@ -24,6 +24,7 @@
 #include <loia/algo.h>
 #include <loia/fmt.h>
 #include <loia/hash_map.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "global/types/text_ops.h"
@@ -59,7 +60,7 @@ loia::Vec<Part *> SharedPart::origin_parts() const {
     return result;
 }
 
-void SharedPart::add_origin_part(Part *p, size_t position) {
+void SharedPart::add_origin_part(Part *p, loia::usize position) {
     const PartId p_id = EngravingObject::dom_handle(p);
     DO_ASSERT(p && p->type() == ElementType::PART && !muse::contains(origin_parts_, p_id));
 
@@ -67,16 +68,16 @@ void SharedPart::add_origin_part(Part *p, size_t position) {
     if (position != muse::nidx) {
         origin_parts_.insert(origin_parts_.begin() + loia::min(position, origin_parts_.size()), p_id);
     } else if (muse::contains(part_ids, p_id)) {
-        loia::HashMap<PartId, size_t> order;
-        for (size_t i = 0; i < part_ids.size(); ++i) {
+        loia::HashMap<PartId, loia::usize> order;
+        for (loia::usize i = 0; i < part_ids.size(); ++i) {
             order[part_ids[i]] = i;
         }
 
         auto it = loia::lower_bound(origin_parts_.begin(), origin_parts_.end(), p_id, [&order](PartId part1, PartId part2) noexcept {
             const auto it1 = order.find(part1);
             const auto it2 = order.find(part2);
-            const size_t o1 = it1 != order.end() ? it1->second : muse::nidx;
-            const size_t o2 = it2 != order.end() ? it2->second : muse::nidx;
+            const loia::usize o1 = it1 != order.end() ? it1->second : muse::nidx;
+            const loia::usize o2 = it2 != order.end() ? it2->second : muse::nidx;
             return o1 < o2;
         });
 

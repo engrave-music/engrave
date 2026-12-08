@@ -24,6 +24,7 @@
 #define MU_ENGRAVING_FIGUREDBASS_H
 
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "textbase.h"
@@ -260,7 +261,7 @@ public:
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid) const;
 
-    size_t items_count() const { return items_.size(); }
+    loia::usize items_count() const { return items_.size(); }
 
     void append_item(FiguredBassItem *item) {
         assert(item && !item->dom_id().is_null());
@@ -283,7 +284,7 @@ public:
         loia::Vec<double> line_lengths;   // lengths of duration indicator lines (in raster units)
         double printed_line_length = 0.0; // the length of lines actually printed (i.e. continuation lines)
 
-        double line_length(size_t idx) const {
+        double line_length(loia::usize idx) const {
             if (idx < line_lengths.size()) {
                 return line_lengths[idx];
             }

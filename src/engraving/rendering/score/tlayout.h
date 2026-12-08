@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/fn.h>
+#include <loia/types.h>
 
 #include "../../dom/accidental.h"
 #include "../../dom/ambitus.h"
@@ -205,14 +206,14 @@ struct TLayout {
     static void layout_glissando_segment(const Glissando *gliss, LineSegmentDataBase &seg);
     static void layout_grace_notes_group(GraceNotesGroup *item, LayoutContext &ctx);
     static void layout_grace_notes_group2(GraceNotesGroup *item);
-    static void layout_gradual_tempo_change_segment(GradualTempoChange *gtc, uint32_t seg_idx, TextLineBaseSegmentData &seg,
+    static void layout_gradual_tempo_change_segment(GradualTempoChange *gtc, loia::u32 seg_idx, TextLineBaseSegmentData &seg,
                                                     LayoutContext &ctx);
     static void layout_gradual_tempo_change(GradualTempoChange *item, LayoutContext &ctx);
     static void layout_guitar_bend(GuitarBend *item, LayoutContext &ctx, System *system = nullptr);
     static void layout_guitar_bend_segment(GuitarBend *bend, GuitarBendSegmentData &seg, LayoutContext &ctx);
     static void fill_guitar_bend_segment_shape(const GuitarBend *bend, GuitarBendSegmentData &seg);
 
-    static void layout_hairpin_segment(Hairpin *hp, uint32_t seg_idx, TextLineBaseSegmentData &seg, LayoutContext &ctx);
+    static void layout_hairpin_segment(Hairpin *hp, loia::u32 seg_idx, TextLineBaseSegmentData &seg, LayoutContext &ctx);
     static void layout_hairpin(Hairpin *item, LayoutContext &ctx);
     static void layout_hammer_on_pull_off(HammerOnPullOff *item, LayoutContext &ctx);
     static void layout_hammer_on_pull_off_segment(HammerOnPullOff *hopo, SlurTieSegmentData &seg, LayoutContext &ctx);
@@ -235,7 +236,7 @@ struct TLayout {
     static void layout_ledger_line(const Chord *chord, Chord::LedgerLineData &ll, const LayoutContext &ctx);
     static void layout_let_ring(LetRing *item, LayoutContext &ctx);
     static void layout_let_ring_segment(LetRing *item, TextLineBaseSegmentData &seg, LayoutContext &ctx);
-    static void layout_value_line_segment(SLine *line, uint32_t seg_idx, LineSegmentDataBase &seg, LayoutContext &ctx);
+    static void layout_value_line_segment(SLine *line, loia::u32 seg_idx, LineSegmentDataBase &seg, LayoutContext &ctx);
     static void layout_lyrics(Lyrics *item, LayoutContext &ctx);
     static void layout_lyrics_line(LyricsLine *item);
     static void layout_lyrics_line_segment(LyricsLine *line, LyricsLineSegmentData &seg, LayoutContext &ctx);
@@ -332,8 +333,8 @@ struct TLayout {
     static void update_barline_shape(const BarLine *item, BarLine::LayoutData *ldata, const LayoutContext &ctx);
 
     // layoutSystem;
-    static uint32_t layout_system_lyrics_line(LyricsLine *line, System *system, LayoutContext &ctx);
-    static uint32_t layout_system_value_s_line(SLine *line, System *system, LayoutContext &ctx);
+    static loia::u32 layout_system_lyrics_line(LyricsLine *line, System *system, LayoutContext &ctx);
+    static loia::u32 layout_system_value_s_line(SLine *line, System *system, LayoutContext &ctx);
 
 private:
 
@@ -344,12 +345,12 @@ private:
 
     static double volta_mid_end_segment_start_x(Volta *volta, System *system, LayoutContext &ctx);
 
-    static void manage_hairpin_snapping(Hairpin *hp, uint32_t seg_idx, TextLineBaseSegmentData &seg, LayoutContext &ctx);
+    static void manage_hairpin_snapping(Hairpin *hp, loia::u32 seg_idx, TextLineBaseSegmentData &seg, LayoutContext &ctx);
 
     static void check_rehearsal_mark_vs_big_time_sig(const RehearsalMark *item, RehearsalMark::LayoutData *ldata);
 
-    static void manage_tempo_change_snapping(GradualTempoChange *gtc, uint32_t seg_idx, TextLineBaseSegmentData &seg, LayoutContext &ctx);
-    static void do_layout_gradual_tempo_change_segment(GradualTempoChange *gtc, uint32_t seg_idx, TextLineBaseSegmentData &seg,
+    static void manage_tempo_change_snapping(GradualTempoChange *gtc, loia::u32 seg_idx, TextLineBaseSegmentData &seg, LayoutContext &ctx);
+    static void do_layout_gradual_tempo_change_segment(GradualTempoChange *gtc, loia::u32 seg_idx, TextLineBaseSegmentData &seg,
                                                        LayoutContext &ctx);
 
     static void align_tab_grace_notes_to_main_stave(GraceNotesGroup *grace_notes, const Staff *notation_staff);

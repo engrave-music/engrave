@@ -25,6 +25,7 @@
 #include <loia/math.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -173,7 +174,7 @@ bool FiguredBassItem::parse(loia::String &str) {
 int FiguredBassItem::parse_prefix_suffix(loia::String &str, bool b_prefix) {
     Modifier *dest = b_prefix ? &prefix_ : &suffix_;
     bool done = false;
-    size_t size = str.size();
+    loia::usize size = str.size();
     str = loia::String(muse::text_ops::trim_unicode(str));
 
     *dest = Modifier::NONE;
@@ -250,7 +251,7 @@ int FiguredBassItem::parse_prefix_suffix(loia::String &str, bool b_prefix) {
 // (no digit at all IS legal)
 
 int FiguredBassItem::parse_digit(loia::String &str) {
-    size_t size = str.size();
+    loia::usize size = str.size();
     str = loia::String(muse::text_ops::trim_unicode(str));
 
     digit_ = ::mu::engraving::fbi_digit_none;

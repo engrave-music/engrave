@@ -24,6 +24,7 @@
 
 #include <loia/algo.h>
 #include <loia/optional.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "global/log.h"
@@ -119,7 +120,7 @@ bool operator==(const RepeatSegment &lhs, const RepeatSegment &rhs) noexcept {
     if (lhs.measure_list_.size() != rhs.measure_list_.size()) {
         return false;
     }
-    for (size_t i = 0; i < lhs.measure_list_.size(); i++) {
+    for (loia::usize i = 0; i < lhs.measure_list_.size(); i++) {
         if (lhs.measure_list_[i] != rhs.measure_list_[i]) {
             return false;
         }
@@ -163,7 +164,7 @@ bool RepeatList::update(bool expand) {
 
     bool structure_changed = (old_segments.size() != size());
     if (!structure_changed) {
-        for (size_t i = 0; i < size(); ++i) {
+        for (loia::usize i = 0; i < size(); ++i) {
             if (!(old_segments[i] == *(*this)[i])) {
                 structure_changed = true;
                 break;
@@ -190,7 +191,7 @@ void RepeatList::update_uticks() {
 //---------------------------------------------------------
 
 int RepeatList::utick2tick(int tick) const {
-    size_t n = size();
+    loia::usize n = size();
     if (n == 0) {
         return tick;
     }
@@ -414,7 +415,7 @@ void RepeatList::collect_repeat_list_elements() {
     }
 
     Volta *volta = nullptr;
-    size_t next_volta_idx = 0;
+    loia::usize next_volta_idx = 0;
     for (; mb; mb = mb->next()) {
         if (mb->is_measure()) {
             Measure *m = to_measure(mb);

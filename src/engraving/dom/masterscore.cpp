@@ -24,6 +24,7 @@
 #include <loia/algo.h>
 #include <loia/io.h>
 #include <loia/path.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "automation/internal/scoreautomationcontroller.h"
@@ -226,13 +227,13 @@ void MasterScore::set_tempo_timeline_override(loia::Optional<TempoTimeline> time
 //   addExcerpt
 //---------------------------------------------------------
 
-void MasterScore::add_excerpt(Excerpt *ex, size_t index) {
+void MasterScore::add_excerpt(Excerpt *ex, loia::usize index) {
     if (!ex->inited()) {
         init_parts(ex);
     }
 
     const auto at = index == muse::nidx ? excerpts().size() : index;
-    for (size_t i = at; i < excerpts().size(); ++i)
+    for (loia::usize i = at; i < excerpts().size(); ++i)
         if (auto *score = excerpts()[i]->excerpt_score()) touch_source_subtree(*score);
     excerpts().insert(excerpts().begin() + at, ex);
     source_child_added(*this, ex->excerpt_score());
@@ -286,7 +287,7 @@ Score *MasterScore::create_score(const MStyle &s) { return new Score(this, s); }
 
 Fraction MasterScore::loop_boundary_tick(LoopBoundaryType type) const {
     IF_ASSERT_FAILED(type != LoopBoundaryType::UNKNOWN) { return Fraction(); }
-    return loop_boundaries_[size_t(type)];
+    return loop_boundaries_[loia::usize(type)];
 }
 
 void MasterScore::set_loop_boundary_tick(LoopBoundaryType type, Fraction tick) {
@@ -299,7 +300,7 @@ void MasterScore::set_loop_boundary_tick(LoopBoundaryType type, Fraction tick) {
         tick = last_measure()->end_tick();
     }
 
-    loop_boundaries_[size_t(type)] = tick;
+    loop_boundaries_[loia::usize(type)] = tick;
 }
 
 //---------------------------------------------------------
@@ -499,7 +500,7 @@ MeasureBase *MasterScore::insert_measure(MeasureBase *before_measure, const Inse
                 before_measure = to_measure(before_measure)->prev();
                 before_measure = before_measure ? before_measure->next() : first_measure();
             }
-            for (size_t staff_idx = 0; staff_idx < nstaves(); ++staff_idx) {
+            for (loia::usize staff_idx = 0; staff_idx < nstaves(); ++staff_idx) {
                 if (to_measure(before_measure)->is_measure_repeat_group_with_prev_m(staff_idx)) {
                     cmd_state().set_error(MsError::CANNOT_SPLIT_MEASURE_REPEAT);
                     return nullptr;
@@ -597,7 +598,7 @@ MeasureBase *MasterScore::insert_measure(MeasureBase *before_measure, const Inse
             if (pm && !options.move_signatures_clef && !is_beginning) {
                 Segment *ps = pm->find_segment(SegmentType::CLEF, tick);
                 if (ps && ps->enabled()) {
-                    for (size_t staff_idx = 0; staff_idx < score->nstaves(); ++staff_idx) {
+                    for (loia::usize staff_idx = 0; staff_idx < score->nstaves(); ++staff_idx) {
                         EngravingItem *pc = ps->element(staff_idx * ::mu::engraving::voices);
                         if (pc) {
                             previous_clef_list.push_back(to_clef(pc));
@@ -612,7 +613,7 @@ MeasureBase *MasterScore::insert_measure(MeasureBase *before_measure, const Inse
             }
 
             if (options.move_signatures_clef || is_beginning) {
-                for (size_t staff_idx = 0; staff_idx < score->nstaves(); ++staff_idx) {
+                for (loia::usize staff_idx = 0; staff_idx < score->nstaves(); ++staff_idx) {
                     for (Segment *s = measure_insert->first(), *next = nullptr; s && s->rtick().is_zero(); s = next) {
                         next = s->next();
                         if (!s->enabled()) {
@@ -711,7 +712,7 @@ MeasureBase *MasterScore::insert_measure(MeasureBase *before_measure, const Inse
         if (pm && !options.move_signatures_clef && !options.ignore_bar_lines) {
             Segment *pbs = pm->find_segment(SegmentType::END_BAR_LINE, tick);
             if (pbs && pbs->enabled()) {
-                for (size_t staff_idx = 0; staff_idx < score->nstaves(); ++staff_idx) {
+                for (loia::usize staff_idx = 0; staff_idx < score->nstaves(); ++staff_idx) {
                     EngravingItem *pb = pbs->element(staff_idx * ::mu::engraving::voices);
                     if (pb && !pb->generated()) {
                         previous_bar_lines_list.push_back(to_bar_line(pb));
@@ -789,8 +790,8 @@ MeasureBase *MasterScore::insert_measure(MeasureBase *before_measure, const Inse
         //
         // fill measure with rest
         // undoAddCR adds rest to linked staves as well
-        for (size_t staff_idx = 0; staff_idx < nstaves(); ++staff_idx) {
-            size_t track = staff_idx * ::mu::engraving::voices;
+        for (loia::usize staff_idx = 0; staff_idx < nstaves(); ++staff_idx) {
+            loia::usize track = staff_idx * ::mu::engraving::voices;
             Rest *rest = Factory::create_rest(dummy(), TDuration(DurationType::V_MEASURE));
             Fraction time_stretch(staff(staff_idx)->time_stretch(master_measure->tick()));
             rest->set_ticks(master_measure->ticks() * time_stretch);

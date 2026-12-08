@@ -22,6 +22,7 @@
 
 #include "segmentlist.h"
 
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "global/types/text_ops.h"
@@ -52,10 +53,10 @@ void SegmentList::invalidate_owner() {
     }
 }
 
-void SegmentList::reindex_from(size_t start_idx) noexcept {
-    for (size_t i = start_idx; i < items_.size(); ++i) {
+void SegmentList::reindex_from(loia::usize start_idx) noexcept {
+    for (loia::usize i = start_idx; i < items_.size(); ++i) {
         if (Segment *s = resolve_dom_handle(score_, items_[i])) {
-            s->seg_index_ = static_cast<uint32_t>(i);
+            s->seg_index_ = static_cast<loia::u32>(i);
         }
     }
 }
@@ -117,8 +118,8 @@ SegmentList SegmentList::clone() const {
 }
 
 Segment *SegmentList::first_active() const {
-    const size_t n = keys_.size();
-    for (size_t i = 0; i < n; ++i) {
+    const loia::usize n = keys_.size();
+    for (loia::usize i = 0; i < n; ++i) {
         if (keys_[i].type != SegmentType::TIME_TICK) {
             Segment *s = resolve_dom_handle(score_, items_[i]);
             if (s && s->visible()) {
@@ -129,13 +130,13 @@ Segment *SegmentList::first_active() const {
     return nullptr;
 }
 
-void SegmentList::sync_rtick(uint32_t idx, const Segment *s, const Fraction &rtick) noexcept {
+void SegmentList::sync_rtick(loia::u32 idx, const Segment *s, const Fraction &rtick) noexcept {
     if (s && idx < items_.size() && items_[idx] == EngravingObject::dom_handle(s)) {
         keys_[idx].rtick = rtick;
     }
 }
 
-void SegmentList::sync_type(uint32_t idx, const Segment *s, SegmentType type) noexcept {
+void SegmentList::sync_type(loia::u32 idx, const Segment *s, SegmentType type) noexcept {
     if (s && idx < items_.size() && items_[idx] == EngravingObject::dom_handle(s)) {
         keys_[idx].type = type;
     }
@@ -144,8 +145,8 @@ void SegmentList::sync_type(uint32_t idx, const Segment *s, SegmentType type) no
 #ifndef NDEBUG
 void SegmentList::check() {
     assert(items_.size() == keys_.size());
-    const size_t n = items_.size();
-    for (size_t i = 0; i < n; ++i) {
+    const loia::usize n = items_.size();
+    for (loia::usize i = 0; i < n; ++i) {
         Segment *s = resolve_dom_handle(score_, items_[i]);
         assert(s != nullptr);
         assert(s->seg_index_ == i);
@@ -175,7 +176,7 @@ void SegmentList::check() {
             case SegmentType::TIME_TICK: break;
             default: ASSERT_X(muse::text_ops::arg("SegmentList::check: invalid segment type: %1", int(s->segment_type()))); break;
         }
-        for (size_t j = i + 1; j < n; ++j) {
+        for (loia::usize j = i + 1; j < n; ++j) {
             if (items_[i] == items_[j]) {
                 ASSERT_X("SegmentList::check: segment twice in list");
             }
@@ -194,7 +195,7 @@ void SegmentList::insert(Segment *e, Segment *el) {
     assert(el->seg_index_ < items_.size() && items_[el->seg_index_] == EngravingObject::dom_handle(el));
     invalidate_owner();
 
-    const size_t idx = el->seg_index_;
+    const loia::usize idx = el->seg_index_;
     items_.insert(items_.begin() + idx, EngravingObject::dom_handle(e));
     keys_.insert(keys_.begin() + idx, SegmentKey{e->rtick(), e->segment_type()});
     reindex_from(idx);
@@ -211,7 +212,7 @@ void SegmentList::remove(Segment *e) {
     if (!e || e->seg_index_ >= items_.size() || items_[e->seg_index_] != target) {
         return;
     }
-    const size_t idx = e->seg_index_;
+    const loia::usize idx = e->seg_index_;
     e->seg_index_ = Segment::invalid_seg_index;
     items_.erase(items_.begin() + idx);
     keys_.erase(keys_.begin() + idx);
@@ -223,7 +224,7 @@ void SegmentList::push_back(Segment *e) {
     if (!score_) score_ = e->score();
     invalidate_owner();
 
-    const uint32_t idx = static_cast<uint32_t>(items_.size());
+    const loia::u32 idx = static_cast<loia::u32>(items_.size());
     items_.push_back(EngravingObject::dom_handle(e));
     keys_.push_back(SegmentKey{e->rtick(), e->segment_type()});
     e->seg_index_ = idx;
@@ -246,8 +247,8 @@ void SegmentList::push_front(Segment *e) {
 Segment *SegmentList::first_cr_segment() const { return first(SegmentType::CHORD_REST); }
 
 Segment *SegmentList::first(SegmentType types) const {
-    const size_t n = keys_.size();
-    for (size_t i = 0; i < n; ++i) {
+    const loia::usize n = keys_.size();
+    for (loia::usize i = 0; i < n; ++i) {
         if (keys_[i].type & types) {
             return resolve_dom_handle(score_, items_[i]);
         }
@@ -266,7 +267,7 @@ Segment *SegmentList::first(ElementFlag flags) const {
 }
 
 Segment *SegmentList::last(ElementFlag flags) const {
-    for (size_t i = items_.size(); i-- > 0;) {
+    for (loia::usize i = items_.size(); i-- > 0;) {
         Segment *s = resolve_dom_handle(score_, items_[i]);
         if (s && s->flag(flags)) {
             return s;
@@ -276,7 +277,7 @@ Segment *SegmentList::last(ElementFlag flags) const {
 }
 
 Segment *SegmentList::last(SegmentType types) const {
-    for (size_t i = keys_.size(); i-- > 0;) {
+    for (loia::usize i = keys_.size(); i-- > 0;) {
         if (keys_[i].type & types) {
             return resolve_dom_handle(score_, items_[i]);
         }

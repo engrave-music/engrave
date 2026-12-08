@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
-#include <stddef.h>
 
 #include <loia/env.h>
 #include <loia/io.h>
 #include <loia/time.h>
+#include <loia/types.h>
 
 #include "playbackmetrics.h"
 
@@ -20,7 +20,7 @@ struct OfflineTiming {
     double synth = 0, render = 0, encode = 0, setup = 0, teardown = 0, create = 0, fonts = 0, flush = 0, model = 0, tracks = 0, aux = 0;
     double mix = 0, encode_wait = 0;
     double synth_total = 0, synth_max_track = 0;
-    size_t synth_threads = 0, synth_tracks = 0;
+    loia::usize synth_threads = 0, synth_tracks = 0;
 
     static bool enabled() {
         static const bool value = loia::env::has("ENGRAVE_AUDIO_TIMING");

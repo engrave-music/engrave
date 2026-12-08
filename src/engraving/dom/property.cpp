@@ -22,6 +22,8 @@
 
 #include "property.h"
 
+#include <loia/types.h>
+
 #include "accidental.h"
 #include "global/types/text_ops.h"
 #include "log.h"
@@ -540,15 +542,15 @@ Pid property_id(loia::StrView s) {
 //   propertyType
 //---------------------------------------------------------
 
-PType property_type(Pid id) { return ::mu::engraving::property_list[size_t(id)].type; }
+PType property_type(Pid id) { return ::mu::engraving::property_list[loia::usize(id)].type; }
 
-PropertyGroup property_group(Pid id) { return ::mu::engraving::property_list[size_t(id)].group; }
+PropertyGroup property_group(Pid id) { return ::mu::engraving::property_list[loia::usize(id)].group; }
 
 //---------------------------------------------------------
 //   propertyLink
 //---------------------------------------------------------
 
-bool property_link(Pid id) { return ::mu::engraving::property_list[size_t(id)].link; }
+bool property_link(Pid id) { return ::mu::engraving::property_list[loia::usize(id)].link; }
 
 //---------------------------------------------------------
 //   propertyLinkSameScore
@@ -571,7 +573,7 @@ bool property_link_same_score(Pid id) {
 //   propertyName
 //---------------------------------------------------------
 
-const char *property_name(Pid id) { return ::mu::engraving::property_list[size_t(id)].name; }
+const char *property_name(Pid id) { return ::mu::engraving::property_list[loia::usize(id)].name; }
 
 //---------------------------------------------------------
 //    propertyFromString

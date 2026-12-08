@@ -24,6 +24,7 @@
 
 #include <loia/algo.h>
 #include <loia/math.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "dom/barline.h"
@@ -199,7 +200,7 @@ void MaskLayout::mask_barline_for_text(BarLine *barline, const loia::Vec<SystemT
 }
 
 void MaskLayout::cleanup_mask(const Shape &item_shape, loia::Vec<RectF> &mask, double min_fragment_length) {
-    for (size_t i = 0; i < mask.size(); ++i) {
+    for (loia::usize i = 0; i < mask.size(); ++i) {
         RectF &el = mask[i];
 
         if (loia::abs(el.top() - item_shape.top()) < min_fragment_length) {
@@ -215,7 +216,7 @@ void MaskLayout::cleanup_mask(const Shape &item_shape, loia::Vec<RectF> &mask, d
             el.adjust(0.0, 0.0, min_fragment_length, 0.0);
         }
 
-        for (size_t j = i + 1; j < mask.size(); ++j) {
+        for (loia::usize j = i + 1; j < mask.size(); ++j) {
             RectF &other_el = mask[j];
             if (intersects(el.left(), el.right(), other_el.left(), other_el.right())) {
                 bool other_is_below = other_el.y() > el.y();
@@ -431,7 +432,7 @@ void MaskLayout::compute_slur_tie_masks(SlurTie *slur_tie, SlurTieSegmentData &s
 
     Shape mask;
     const double spatium = slur_tie->spatium();
-    const double mask_padding = spatium * StyleDef::style_values[size_t(Sid::KEYSIG_LEFT_MARGIN)].default_value.to_double() / 2;
+    const double mask_padding = spatium * StyleDef::style_values[loia::usize(Sid::KEYSIG_LEFT_MARGIN)].default_value.to_double() / 2;
     const double horizontal_collision_padding = mask_padding;
     const double vertical_collision_padding = spatium * 0.1;
 

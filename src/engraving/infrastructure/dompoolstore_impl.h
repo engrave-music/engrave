@@ -3,6 +3,7 @@
 
 #include <assert.h>
 
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "../dom/accidental.h"
@@ -187,7 +188,7 @@ T *DomPoolStore::alloc(Args &&...args) {
 }
 
 template <typename T>
-void DomPoolStore::destroy(T *ptr, uint32_t slot_index) noexcept {
+void DomPoolStore::destroy(T *ptr, loia::u32 slot_index) noexcept {
     static_assert(DomPoolTypeTraits<T>::is_pooled, "Type is not registered in DomPoolStore");
     assert(ptr != nullptr);
     assert(ptr->dom_id().is_layout_pool() == is_layout_pool());

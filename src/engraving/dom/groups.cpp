@@ -24,6 +24,7 @@
 
 #include <loia/algo.h>
 #include <loia/hash_map.h>
+#include <loia/types.h>
 
 #include "chordrest.h"
 #include "durationtype.h"
@@ -50,7 +51,7 @@ struct NoteGroup {
 //   noteGroups
 //---------------------------------------------------------
 
-template <size_t N>
+template <loia::usize N>
 static Groups make_groups(const GroupNode (&arr)[N]) {
     return Groups(GroupNodes::from_span(arr));
 }

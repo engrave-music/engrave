@@ -81,7 +81,7 @@ ArticulationsProfilePtr ArticulationProfilesRepository::create_new() const { ret
 
 ArticulationsProfilePtr ArticulationProfilesRepository::default_profile(const ArticulationFamily family) const {
     if (default_profile_override) return *default_profile_override;
-    const auto index = static_cast<size_t>(family);
+    const auto index = static_cast<loia::usize>(family);
     if (index >= default_profiles_.size()) {
         return loia::nullopt;
     }

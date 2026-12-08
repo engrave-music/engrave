@@ -6,6 +6,7 @@
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/time.h>
+#include <loia/types.h>
 #include <loia/unique_fn.h>
 #include <loia/vec.h>
 
@@ -53,13 +54,13 @@ struct OfflineRenderSession {
     void cancel_prefetch() noexcept;
     // Synthesizes tracks on up to `threads` pool threads; null or 1 keeps every track on the caller.
     // Serial regardless while playback-harness capture or fault injection is active.
-    void set_parallelism(WorkerPool *, size_t threads);
+    void set_parallelism(WorkerPool *, loia::usize threads);
     // True while playback-harness capture or fault injection requires a single-threaded render.
     static bool serial_only();
 
     OfflineControl &master_control() { return outer_master_; }
 
-    size_t track_count() const noexcept { return tracks_.size(); }
+    loia::usize track_count() const noexcept { return tracks_.size(); }
 
     const loia::Optional<StoreLimit> &store_limit() const noexcept { return store_limit_; }
 private:
@@ -81,8 +82,8 @@ private:
         double synth_seconds = 0, last_seconds = 0;
     };
 
-    size_t active_tracks() const;
-    size_t synthesis_threads() const;
+    loia::usize active_tracks() const;
+    loia::usize synthesis_threads() const;
     // Synthesizes into slots[slot]. With `async`, returns once the block has started on the pool
     // (false when it could not start); otherwise returns after synthesis.
     loia::Expected<bool, loia::String> synthesize(samples_t, int slot, bool async);
@@ -103,9 +104,9 @@ private:
     OfflineControl session_master_, outer_master_;
     OfflineSignal session_signal_, outer_signal_;
     WorkerPool *pool_ = nullptr;
-    size_t threads_ = 1;
-    loia::Optional<size_t> granted_workers_;
-    loia::Vec<size_t> order_;
+    loia::usize threads_ = 1;
+    loia::Optional<loia::usize> granted_workers_;
+    loia::Vec<loia::usize> order_;
     // The slot the next process() mixes.
     int slot_ = 0;
     // Parameters of the block on the pool. Set before a block starts and read by its tasks.
@@ -116,7 +117,7 @@ private:
 
     struct BlockTask {
         OfflineRenderSession *self;
-        loia::Expected<void, loia::String> operator()(size_t index) const;
+        loia::Expected<void, loia::String> operator()(loia::usize index) const;
     };
 
     const BlockTask block_task_{this};

@@ -24,6 +24,7 @@
 
 #include <loia/algo.h>
 #include <loia/math.h>
+#include <loia/types.h>
 
 #include "../editing/editnote.h"
 #include "../editing/navigation.h"
@@ -94,13 +95,13 @@ const loia::Vec<GuitarBendSegmentData> &GuitarBend::bend_segments() const {
     return is_layout_data_current() ? ldata()->bend_segments : empty;
 }
 
-GuitarBendSegmentData *GuitarBend::bend_segment_at(size_t idx) {
+GuitarBendSegmentData *GuitarBend::bend_segment_at(loia::usize idx) {
     if (!is_layout_data_current()) return nullptr;
     auto &segs = mutldata()->bend_segments;
     return idx < segs.size() ? &segs[idx] : nullptr;
 }
 
-const GuitarBendSegmentData *GuitarBend::bend_segment_at(size_t idx) const {
+const GuitarBendSegmentData *GuitarBend::bend_segment_at(loia::usize idx) const {
     const auto &segs = bend_segments();
     return idx < segs.size() ? &segs[idx] : nullptr;
 }
@@ -125,13 +126,13 @@ const loia::Vec<GuitarBendHoldSegmentData> &GuitarBend::hold_segments() const {
     return is_layout_data_current() ? ldata()->hold_segments : empty;
 }
 
-GuitarBendHoldSegmentData *GuitarBend::hold_segment_at(size_t idx) {
+GuitarBendHoldSegmentData *GuitarBend::hold_segment_at(loia::usize idx) {
     if (!is_layout_data_current()) return nullptr;
     auto &segs = mutldata()->hold_segments;
     return idx < segs.size() ? &segs[idx] : nullptr;
 }
 
-const GuitarBendHoldSegmentData *GuitarBend::hold_segment_at(size_t idx) const {
+const GuitarBendHoldSegmentData *GuitarBend::hold_segment_at(loia::usize idx) const {
     const auto &segs = hold_segments();
     return idx < segs.size() ? &segs[idx] : nullptr;
 }
@@ -151,7 +152,7 @@ const GuitarBendHoldSegmentData *GuitarBend::back_hold_segment() const {
     return segs.empty() ? nullptr : &segs.back();
 }
 
-void GuitarBend::move_hold_segment_to_system(uint32_t seg_idx, System *s) {
+void GuitarBend::move_hold_segment_to_system(loia::u32 seg_idx, System *s) {
     auto &segs = mutldata()->hold_segments;
     IF_ASSERT_FAILED(seg_idx < segs.size()) { return; }
     GuitarBendHoldSegmentData &seg = segs[seg_idx];
@@ -171,10 +172,10 @@ void GuitarBend::move_hold_segment_to_system(uint32_t seg_idx, System *s) {
     }
 }
 
-void GuitarBend::fixup_hold_segments(uint32_t target_number) {
+void GuitarBend::fixup_hold_segments(loia::u32 target_number) {
     auto &segs = mutldata()->hold_segments;
     while (segs.size() > target_number) {
-        const uint32_t idx = static_cast<uint32_t>(segs.size() - 1);
+        const loia::u32 idx = static_cast<loia::u32>(segs.size() - 1);
         if (segs.back().system) {
             segs.back().system->remove_segment_ref(this, idx, ElementType::GUITAR_BEND_HOLD_SEGMENT);
             segs.back().system = nullptr;
@@ -184,7 +185,7 @@ void GuitarBend::fixup_hold_segments(uint32_t target_number) {
     while (segs.size() < target_number) {
         segs.emplace_back();
     }
-    for (uint32_t i = 0; i < static_cast<uint32_t>(segs.size()); ++i) {
+    for (loia::u32 i = 0; i < static_cast<loia::u32>(segs.size()); ++i) {
         segs[i].authored_ordinal = i;
         apply_guitar_bend_hold_segment_overrides(*this, i, segs[i]);
     }
@@ -193,7 +194,7 @@ void GuitarBend::fixup_hold_segments(uint32_t target_number) {
 void GuitarBend::erase_hold_segments() {
     if (!has_layout_data()) return;
     auto &segs = mutldata()->hold_segments;
-    for (uint32_t i = 0; i < static_cast<uint32_t>(segs.size()); ++i) {
+    for (loia::u32 i = 0; i < static_cast<loia::u32>(segs.size()); ++i) {
         if (segs[i].system) {
             segs[i].system->remove_segment_ref(this, i, ElementType::GUITAR_BEND_HOLD_SEGMENT);
             segs[i].system = nullptr;
@@ -205,7 +206,7 @@ void GuitarBend::erase_hold_segments() {
 void GuitarBend::detach_hold_segments() {
     if (!has_layout_data()) return;
     auto &segs = mutldata()->hold_segments;
-    for (uint32_t i = 0; i < static_cast<uint32_t>(segs.size()); ++i) {
+    for (loia::u32 i = 0; i < static_cast<loia::u32>(segs.size()); ++i) {
         move_hold_segment_to_system(i, nullptr);
     }
 }

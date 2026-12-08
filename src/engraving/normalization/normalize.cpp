@@ -2,6 +2,7 @@
 #include "normalize.h"
 
 #include <loia/algo.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "dom/box.h"
@@ -108,7 +109,7 @@ static void normalize_grace_tracks(Measure *measure, const Score &dom) {
 
                 if (cr->is_chord()) {
                     Chord *chord = to_chord(cr);
-                    size_t grace_index = 0;
+                    loia::usize grace_index = 0;
                     for (Chord *c : chord->grace_notes()) {
                         c->set_grace_index(grace_index++);
                         c->set_track(t);

@@ -365,7 +365,7 @@ public:
 
     bool has_elements(staff_idx_t staff_idx) const {
         static_assert(::mu::engraving::voices == 4);
-        if (staff_idx >= (static_cast<size_t>(ntracks_) + ::mu::engraving::voices - 1) / ::mu::engraving::voices) {
+        if (staff_idx >= (static_cast<loia::usize>(ntracks_) + ::mu::engraving::voices - 1) / ::mu::engraving::voices) {
             return false;
         }
         const track_idx_t start_track = staff_idx * ::mu::engraving::voices;

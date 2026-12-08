@@ -25,6 +25,7 @@
 #include <loia/diag.h>
 #include <loia/fmt.h>
 #include <loia/math.h>
+#include <loia/types.h>
 #include <loia/utf8.h>
 #include <loia/utility.h>
 
@@ -65,12 +66,12 @@ void ptb_set_error(loia::StrView msg) { loia::emit_diag(loia::String(msg)); }
 
 bool PowerTab::read_boolean() { return read_u_int8() != 0; }
 
-uint8_t PowerTab::read_u_int8() {
+loia::u8 PowerTab::read_u_int8() {
     if (ptb_has_error()) {
         return 0;
     }
-    uint8_t byte = 0;
-    if (file->read((uint8_t *) &byte, 1) != 1) {
+    loia::u8 byte = 0;
+    if (file->read((loia::u8 *) &byte, 1) != 1) {
         ptb_set_error("Unexpected end of PowerTab file");
         return 0;
     }
@@ -81,8 +82,8 @@ unsigned short PowerTab::read_short() {
     if (ptb_has_error()) {
         return 0;
     }
-    uint16_t val = 0;
-    if (file->read((uint8_t *) &val, 2) != 2) {
+    loia::u16 val = 0;
+    if (file->read((loia::u8 *) &val, 2) != 2) {
         ptb_set_error("Unexpected end of PowerTab file");
         return 0;
     }
@@ -94,7 +95,7 @@ char PowerTab::read_char() {
         return 0;
     }
     char byte = 0;
-    if (file->read((uint8_t *) &byte, 1) != 1) {
+    if (file->read((loia::u8 *) &byte, 1) != 1) {
         ptb_set_error("Unexpected end of PowerTab file");
         return 0;
     }
@@ -105,8 +106,8 @@ int PowerTab::read_int() {
     if (ptb_has_error()) {
         return 0;
     }
-    int32_t val = 0;
-    if (file->read((uint8_t *) &val, 4) != 4) {
+    loia::i32 val = 0;
+    if (file->read((loia::u8 *) &val, 4) != 4) {
         ptb_set_error("Unexpected end of PowerTab file");
         return 0;
     }
@@ -134,13 +135,13 @@ loia::String PowerTab::read_string(int length) {
             }
         }
     }
-    if (length < 0 || static_cast<size_t>(length) > file->size() - file->pos()) {
+    if (length < 0 || static_cast<loia::usize>(length) > file->size() - file->pos()) {
         ptb_set_error("Invalid PowerTab string length");
         return loia::String();
     }
 
     loia::String s = loia::String::repeated('\0', static_cast<loia::usize>(length));
-    if (length > 0 && file->read((uint8_t *) s.data(), static_cast<size_t>(length)) != static_cast<size_t>(length)) {
+    if (length > 0 && file->read((loia::u8 *) s.data(), static_cast<loia::usize>(length)) != static_cast<loia::usize>(length)) {
         ptb_set_error("Unexpected end of PowerTab file");
         return loia::String();
     }
@@ -453,7 +454,7 @@ void PowerTab::read_position(int staff, int voice, PtSection &sec) {
     beat.position = position;
     beat.voice = voice;
     bool add = false;
-    if (voice == 0 || static_cast<size_t>(staff) >= sec.beats.size() || sec.beats[staff].empty()) {
+    if (voice == 0 || static_cast<loia::usize>(staff) >= sec.beats.size() || sec.beats[staff].empty()) {
         beat = PtBeat(staff, voice);
         beat.position = position;
         add = true;
@@ -673,7 +674,7 @@ void PowerTab::fill_measure(tBeatList &elist, Measure *measure, int staff, loia:
             }
             bool has_hammer = false;
             for (const auto &n : beat.notes) {
-                if (n.str < 0 || static_cast<size_t>(n.str) >= tied_notes.size()) {
+                if (n.str < 0 || static_cast<loia::usize>(n.str) >= tied_notes.size()) {
                     LOGE() << "string index out of range, skipping note";
                     continue;
                 }
@@ -686,7 +687,7 @@ void PowerTab::fill_measure(tBeatList &elist, Measure *measure, int staff, loia:
 
                 const StringData *sd = score->staff(staff)->part()->instrument()->string_data();
                 const int k = loia::max(int(track_strings.size()) - n.str - 1, 0);
-                if (!sd || static_cast<size_t>(k) >= sd->string_list().size()) {
+                if (!sd || static_cast<loia::usize>(k) >= sd->string_list().size()) {
                     LOGE() << "string data missing for note pitch";
                     continue;
                 }
@@ -910,7 +911,7 @@ void PowerTab::add_to_score(PtSection &sec) {
         loia::mem_set(nvec.data(), 0, sizeof(Note *) * 10);
     }
 
-    if (sec.beats.size() > static_cast<size_t>(staves)) {
+    if (sec.beats.size() > static_cast<loia::usize>(staves)) {
         LOGE() << "Found more beat lists than staves, some beat lists will be skipped";
     }
 

@@ -1,5 +1,7 @@
 #include "gpdrumsetresolver.h"
 
+#include <loia/types.h>
+
 #include "log.h"
 
 namespace mu::iex::guitarpro {
@@ -161,7 +163,7 @@ void GPDrumSetResolver::init_gp_drum() {
     add_drum(GPDrum(122, 0, 2, "shkr"));
 }
 
-int32_t GPDrumSetResolver::pitch(int32_t element, int32_t variation, const loia::String &name) const {
+loia::i32 GPDrumSetResolver::pitch(loia::i32 element, loia::i32 variation, const loia::String &name) const {
     if (drum_value.find(name) == drum_value.end()) {
         return 0;
     }

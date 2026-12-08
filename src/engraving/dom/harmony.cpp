@@ -22,6 +22,7 @@
 
 #include "harmony.h"
 
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../editing/transpose.h"
@@ -177,7 +178,7 @@ loia::String Harmony::harmony_name() const {
         name = "(";
     }
 
-    for (size_t i = 0; i < chords_.size(); i++) {
+    for (loia::usize i = 0; i < chords_.size(); i++) {
         const HarmonyInfo *info = chords_[i];
         HChord hc = info->descr() ? info->descr()->chord : HChord();
         loia::String s, r, e, b;
@@ -502,7 +503,7 @@ const ChordDescription *Harmony::parse_single_harmony(const loia::String &ss, Ha
         prefer_minor = false;
     }
 
-    size_t idx = 0;
+    loia::usize idx = 0;
     const Staff *st = staff();
     Key key = st ? st->key(tick()) : Key::INVALID;
     NoteSpellingType spelling = style().style_v(Sid::CHORD_SYMBOL_SPELLING).value<NoteSpellingType>();
@@ -527,7 +528,7 @@ const ChordDescription *Harmony::parse_single_harmony(const loia::String &ss, Ha
     if (const auto slash = s.rfind('/')) {
         loia::String bs(muse::text_ops::mid(s, *slash + 1));
         s = loia::String(muse::text_ops::mid(s, idx, *slash - idx));
-        size_t idx2 = 0;
+        loia::usize idx2 = 0;
         if (harmony_type_ == HarmonyType::STANDARD) {
             info->set_bass_tpc(convert_note(bs, spelling, bass_case_, idx2));
         } else if (harmony_type_ == HarmonyType::NASHVILLE) {
@@ -651,7 +652,7 @@ void Harmony::set_harmony(const loia::String &s) {
     realized_harmony_.set_dirty(true);
 
     loia::Vec<const ChordDescription *> descriptions = parse_harmony(s);
-    for (size_t i = 0; i < chords_.size(); i++) {
+    for (loia::usize i = 0; i < chords_.size(); i++) {
         HarmonyInfo *info = chords_[i];
         const ChordDescription *cd = i < descriptions.size() ? descriptions[i] : nullptr;
 

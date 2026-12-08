@@ -23,6 +23,7 @@
 #include "location.h"
 
 #include <loia/limits.h>
+#include <loia/types.h>
 
 #include "chord.h"
 #include "engravingitem.h"
@@ -208,7 +209,7 @@ int Location::note(const EngravingItem *e) {
         if (notes.size() == 1) {
             return 0;
         }
-        size_t note_idx;
+        loia::usize note_idx;
         for (note_idx = 0; note_idx < notes.size(); ++note_idx) {
             if (n == notes[note_idx]) {
                 break;

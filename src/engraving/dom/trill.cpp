@@ -24,6 +24,7 @@
 
 #include <loia/algo.h>
 #include <loia/array.h>
+#include <loia/types.h>
 
 #include "../editing/addremoveelement.h"
 #include "../editing/mutationsession.h"
@@ -65,13 +66,13 @@ const loia::Vec<SymbolLineSegmentData> &Trill::trill_segments() const {
     return is_layout_data_current() ? ldata()->segments : empty;
 }
 
-SymbolLineSegmentData *Trill::trill_segment_at(size_t idx) {
+SymbolLineSegmentData *Trill::trill_segment_at(loia::usize idx) {
     if (!is_layout_data_current()) return nullptr;
     auto &segs = mutldata()->segments;
     return idx < segs.size() ? &segs[idx] : nullptr;
 }
 
-const SymbolLineSegmentData *Trill::trill_segment_at(size_t idx) const {
+const SymbolLineSegmentData *Trill::trill_segment_at(loia::usize idx) const {
     const auto &segs = trill_segments();
     return idx < segs.size() ? &segs[idx] : nullptr;
 }

@@ -31,6 +31,7 @@
 #include <loia/algo.h>
 #include <loia/fmt.h>
 #include <loia/limits.h>
+#include <loia/types.h>
 
 #include "global/io/iodevice.h"
 #include "log.h"
@@ -60,7 +61,7 @@ bool OggEncoder::begin(const samples_t) {
                                          auto *dst_device = static_cast<io::IODevice *>(user_data);
                                          IF_ASSERT_FAILED(dst_device) { return 1; }
 
-                                         const auto num_bytes_to_write = static_cast<size_t>(len);
+                                         const auto num_bytes_to_write = static_cast<loia::usize>(len);
                                          if (dst_device->write(ptr, num_bytes_to_write) != num_bytes_to_write) {
                                              return 1;
                                          }
@@ -90,7 +91,7 @@ bool OggEncoder::begin(const samples_t) {
     return true;
 }
 
-size_t OggEncoder::encode(const samples_t samples_per_channel, const float *input) {
+loia::usize OggEncoder::encode(const samples_t samples_per_channel, const float *input) {
     IF_ASSERT_FAILED(opus_encoder_) { return 0; }
 
     if (samples_per_channel == 0) {
@@ -100,7 +101,7 @@ size_t OggEncoder::encode(const samples_t samples_per_channel, const float *inpu
     const int n = static_cast<int>(loia::min(samples_per_channel, static_cast<samples_t>(loia::max_value<int>())));
     const int code = ope_encoder_write_float(opus_encoder_, input, n);
 
-    return code == OPE_OK ? static_cast<size_t>(n) : 0;
+    return code == OPE_OK ? static_cast<loia::usize>(n) : 0;
 }
 
 loia::Expected<void, loia::String> OggEncoder::end() {

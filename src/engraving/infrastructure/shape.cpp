@@ -25,6 +25,7 @@
 #include <loia/flat_set.h>
 #include <loia/fmt.h>
 #include <loia/limits.h>
+#include <loia/types.h>
 
 #include "dom/engravingitem.h"
 #include "log.h"
@@ -502,7 +503,7 @@ void Shape::add_translated(const Shape &other, const PointF &offset) {
     const auto count = other.elements_.size();
     const auto required = elements_.size() + count;
     if (required > elements_.capacity()) elements_.reserve(loia::max(required, elements_.capacity() * 2));
-    for (size_t i = 0; i < count; ++i) {
+    for (loia::usize i = 0; i < count; ++i) {
         auto element = other.elements_[i];
         element.translate(offset);
         elements_.push_back(element);

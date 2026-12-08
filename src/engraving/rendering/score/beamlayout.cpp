@@ -26,6 +26,7 @@
 #include <loia/hash_map.h>
 #include <loia/limits.h>
 #include <loia/math.h>
+#include <loia/types.h>
 
 #include "beamtremololayout.h"
 #include "chordlayout.h"
@@ -105,7 +106,7 @@ void BeamLayout::layout(Beam *item, const LayoutContext &ctx) {
 
     loia::Vec<ChordRest *> crl;
 
-    size_t n = 0;
+    loia::usize n = 0;
     for (ChordRest *cr : item->rendered_elements()) {
         auto new_system = cr->measure()->system();
         if (new_system && new_system != system) {
@@ -301,7 +302,7 @@ void BeamLayout::layout1(Beam *item, LayoutContext &ctx) {
     }
 
     int middle_staff_line = first_note->staff_type()->middle_line();
-    for (size_t i = 0; i < item->note_positions().size(); i++) {
+    for (loia::usize i = 0; i < item->note_positions().size(); i++) {
         item->note_positions()[i].line += middle_staff_line;
     }
 
@@ -320,7 +321,7 @@ void BeamLayout::layout1(Beam *item, LayoutContext &ctx) {
     item->set_slope(0.0);
 
     // Chord relayout can detach the entire beam if a member suppresses its stem.
-    for (size_t i = 0; i < item->rendered_elements().size(); ++i) {
+    for (loia::usize i = 0; i < item->rendered_elements().size(); ++i) {
         ChordRest *cr = item->rendered_elements()[i];
         bool prev_up = cr->up();
         ChordLayout::compute_up(cr, ctx);
@@ -383,7 +384,7 @@ void BeamLayout::layout2(Beam *item, const LayoutContext &ctx, const loia::Vec<C
 
     int fragment_index = item->direction_idx();
     const auto *manual = item->authored_overrides.find(
-        {AuthoredChildRole::BEAM_FRAGMENT, static_cast<uint32_t>(frag), static_cast<uint8_t>(fragment_index)}, Pid::BEAM_POS);
+        {AuthoredChildRole::BEAM_FRAGMENT, static_cast<loia::u32>(frag), static_cast<loia::u8>(fragment_index)}, Pid::BEAM_POS);
     if (manual) {
         const auto endpoints = manual->value.value<PairF>();
         item->beam_fragments()[frag]->py1[fragment_index] = endpoints.first * item->visual_spatium();
@@ -531,13 +532,13 @@ void BeamLayout::break_cross_measure_beams(Measure *measure, LayoutContext &ctx)
     }
 
     Measure *next = to_measure(mb_next);
-    const size_t ntracks = ctx.dom().ntracks();
+    const loia::usize ntracks = ctx.dom().ntracks();
     Segment *fst_seg = next->first(SegmentType::CHORD_REST);
     if (!fst_seg) {
         return;
     }
 
-    for (size_t track = 0; track < ntracks; ++track) {
+    for (loia::usize track = 0; track < ntracks; ++track) {
         const Staff *stf = ctx.dom().staff(track2staff(track));
 
         // don’t compute beams for invisible staves and tablature without stems
@@ -969,8 +970,8 @@ void BeamLayout::create_beam_segments(Beam *item, const LayoutContext &ctx, cons
 
     bool level_has_beam = false;
     int level = 0;
-    constexpr size_t no_last_chord = loia::max_value<size_t>();
-    size_t num_cr = chord_rests.size();
+    constexpr loia::usize no_last_chord = loia::max_value<loia::usize>();
+    loia::usize num_cr = chord_rests.size();
     bool french_style_beams = ctx.conf().style_b(Sid::FRENCH_STYLE_BEAMS);
     // A Jianpu rest is beamed like a chord, so none of the rest special cases apply.
     const bool jianpu = item->on_jianpu_staff();
@@ -983,9 +984,9 @@ void BeamLayout::create_beam_segments(Beam *item, const LayoutContext &ctx, cons
         bool break_beam = false;
         bool previous_break16 = false;
         bool previous_break32 = false;
-        size_t last_chord_index = no_last_chord;
+        loia::usize last_chord_index = no_last_chord;
 
-        for (size_t i = 0; i < num_cr; i++) {
+        for (loia::usize i = 0; i < num_cr; i++) {
             ChordRest *chord_rest = chord_rests[i];
             ChordRest *prev_chord_rest = i < 1 ? nullptr : chord_rests[i - 1];
 
@@ -1003,7 +1004,7 @@ void BeamLayout::create_beam_segments(Beam *item, const LayoutContext &ctx, cons
             if (unbeamed_rest(chord_rest) && level >= chord_rest->beams() &&
                 (beam_mode == BeamMode::MID || beam_mode == BeamMode::BEGIN16 || beam_mode == BeamMode::BEGIN32)) {
                 // if the level is lower than both the previous and next real chords, don't break here
-                size_t next_chord_index = i + 1;
+                loia::usize next_chord_index = i + 1;
                 while (next_chord_index < num_cr && chord_rests[next_chord_index]->is_rest()) {
                     ++next_chord_index;
                 }
@@ -1030,7 +1031,7 @@ void BeamLayout::create_beam_segments(Beam *item, const LayoutContext &ctx, cons
                 // under the beam if the next chords or rests are beamed
                 continue;
             } else {
-                size_t beamlet_index = static_cast<size_t>(i) - 1;
+                loia::usize beamlet_index = static_cast<loia::usize>(i) - 1;
                 if (!jianpu && last_chord_index < item->rendered_elements().size() &&
                     (chord_rest->is_rest() || (end_cr && end_cr->is_rest()))) {
                     // we broke the beam on this chordrest, but the last cr of the beam segment can't end on a rest
@@ -1388,7 +1389,7 @@ void BeamLayout::create_beamlet_segment(Beam *item, const LayoutContext &ctx, Ch
     b.is_beamlet = true;
     b.is_before = is_before;
     auto &segments = item->beam_segments();
-    const uint32_t beamlet_index = static_cast<uint32_t>(segments.size());
+    const loia::u32 beamlet_index = static_cast<loia::u32>(segments.size());
     segments.push_back(b);
     cr->set_beamlet(BeamletRef{item, beamlet_index});
 

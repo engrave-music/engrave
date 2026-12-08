@@ -29,6 +29,7 @@
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/math.h>
+#include <loia/types.h>
 
 #include "global/types/text_ops.h"
 #include "key.h"
@@ -667,15 +668,15 @@ loia::String tpc2_function(int tpc, Key key) {
 //----------------------------------------------
 
 int function2_tpc(const loia::String &s, Key key) {
-    size_t idx = 0;
+    loia::usize idx = 0;
     return function2_tpc(s, key, idx);
 }
 
-int function2_tpc(const loia::String &s, Key key, size_t &idx) {
+int function2_tpc(const loia::String &s, Key key, loia::usize &idx) {
     // Parse an optional leading ASCII or Unicode accidental longest-first, followed
     // by a scale-degree digit, keeping idx on an exact UTF-8 scalar boundary.
     int alter = 0;
-    size_t acc_len = 0;
+    loia::usize acc_len = 0;
     const loia::StrView view = s.view();
     if (view.starts_with("bb")) {
         alter = -2;
@@ -723,7 +724,7 @@ int function2_tpc(const loia::String &s, Key key, size_t &idx) {
 //   convertNote
 //    convert something like "C#" into tpc 21
 //---------------------------------------------------------
-int convert_note(const loia::String &s, NoteSpellingType note_spelling, NoteCaseType &note_case, size_t &idx) {
+int convert_note(const loia::String &s, NoteSpellingType note_spelling, NoteCaseType &note_case, loia::usize &idx) {
     bool use_german = false;
     bool use_solfeggio = false;
     static const int spellings[] = {
@@ -741,7 +742,7 @@ int convert_note(const loia::String &s, NoteSpellingType note_spelling, NoteCase
     }
     const auto first = muse::text_ops::decode_at(s, 0);
     note_case = muse::text_ops::is_lower_char(first.cp) ? NoteCaseType::LOWER : NoteCaseType::CAPITAL;
-    size_t acci;
+    loia::usize acci;
     switch (note_spelling) {
         case NoteSpellingType::SOLFEGGIO:
         case NoteSpellingType::FRENCH:
@@ -761,7 +762,7 @@ int convert_note(const loia::String &s, NoteSpellingType note_spelling, NoteCase
     }
     idx = acci;
     int alter = 0;
-    size_t n = s.size();
+    loia::usize n = s.size();
     loia::StrView acc = n > acci ? muse::text_ops::mid(s, acci) : loia::StrView();
     if (!acc.empty()) {
         if (acc.starts_with("bb")) {

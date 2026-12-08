@@ -23,6 +23,7 @@
 #include "rest.h"
 
 #include <loia/math.h>
+#include <loia/types.h>
 
 #include "../editing/addremoveelement.h"
 #include "../editing/editchord.h"
@@ -164,7 +165,7 @@ double Rest::sym_width_no_ledger_lines(LayoutData *ldata) const {
     return sym_width(ldata->sym);
 }
 
-const NoteDotData *Rest::dot(int n) const { return n >= 0 && size_t(n) < dot_list().size() ? &dot_list()[n] : nullptr; }
+const NoteDotData *Rest::dot(int n) const { return n >= 0 && loia::usize(n) < dot_list().size() ? &dot_list()[n] : nullptr; }
 
 const loia::Vec<NoteDotData> &Rest::dot_list() const {
     static const loia::Vec<NoteDotData> empty;

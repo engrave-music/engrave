@@ -22,6 +22,7 @@
 #include "utils.h"
 
 #include <loia/flat_set.h>
+#include <loia/types.h>
 
 #include "engraving/dom/chord.h"
 #include "engraving/dom/dummyparent.h"
@@ -119,7 +120,7 @@ loia::Vec<int> standard_tuning_for(int midi_program, int strings_count) {
 bool is_standard_tuning(int midi_program, const loia::Vec<int> &tuning) {
     const auto &standard_tuning = standard_tuning_for(midi_program, (int) tuning.size());
 
-    for (size_t i = 0; i < standard_tuning.size(); ++i) {
+    for (loia::usize i = 0; i < standard_tuning.size(); ++i) {
         if (tuning[i] != standard_tuning[i]) {
             return false;
         }
@@ -159,10 +160,10 @@ void create_ghost_note_paren_groups(Chord *ch) {
     }
 
     const auto notes = ch->notes();
-    const size_t count = notes.size();
+    const loia::usize count = notes.size();
     loia::Vec<Note *> current_group;
 
-    for (size_t i = 0; i <= count; ++i) {
+    for (loia::usize i = 0; i <= count; ++i) {
         if (i < count && notes[i]->ghost()) {
             current_group.push_back(notes[i]);
         } else if (!current_group.empty()) {

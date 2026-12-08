@@ -22,6 +22,7 @@
 
 #include <loia/algo.h>
 #include <loia/btree.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "../dom/chord.h"
@@ -461,7 +462,7 @@ void Score::reset_partial_slur(Slur *slur, bool undo) {
 }
 
 void Score::remove_stale_tie_jump_points(bool undo) {
-    size_t tracks = nstaves() * ::mu::engraving::voices;
+    loia::usize tracks = nstaves() * ::mu::engraving::voices;
     Measure *m = first_measure();
     if (!m) {
         return;

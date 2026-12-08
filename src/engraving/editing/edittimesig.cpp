@@ -24,6 +24,7 @@
 
 #include <loia/algo.h>
 #include <loia/hash_map.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -198,7 +199,7 @@ bool EditTimeSig::rewrite_measures(Score *score, Measure *start_measure, Measure
     if (!fmr) {
         // check for local time signatures
         for (Measure *m = start_measure; m; m = m->next_measure()) {
-            for (size_t si = 0; si < score->nstaves(); ++si) {
+            for (loia::usize si = 0; si < score->nstaves(); ++si) {
                 if (score->staff(si)->time_stretch(m->tick()) != Fraction(1, 1)) {
                     // we cannot change a staff with a local time signature
                     if (auto *master = score->master_score()) master->cmd_state().set_error(MsError::DEST_LOCAL_TIME_SIGNATURE);
@@ -262,7 +263,7 @@ bool EditTimeSig::rewrite_measures(Score *score, Measure *start_measure, Measure
         s->remove_measures(m1, m2, true);
 
         loia::Vec<MeasureBase *> new_chain;
-        new_chain.reserve(static_cast<size_t>(new_measures));
+        new_chain.reserve(static_cast<loia::usize>(new_measures));
         Fraction tick = start_measure->tick();
         for (int i = 0; i < new_measures; ++i) {
             Measure *m = Factory::create_measure(s);
@@ -443,7 +444,7 @@ bool EditTimeSig::rewrite_measures(Score *score, Measure *fm, const Fraction &ns
     }
     Segment *time_sig_seg = nm->ensure_segment(SegmentType::TIME_SIG, nm->tick());
 
-    for (size_t i = 0; i < score->nstaves(); ++i) {
+    for (loia::usize i = 0; i < score->nstaves(); ++i) {
         if (staff_idx != muse::nidx && i != staff_idx) {
             continue;
         }
@@ -591,7 +592,7 @@ bool EditTimeSig::add_time_sig(Score *score, Measure *fm, staff_idx_t staff_idx,
             if (score->sigmap()->timesig(seg->tick().ticks()).nominal().identical(ns)) {
                 // no change to global time signature,
                 // but we need to rewrite any staves with local time signatures
-                for (size_t i = 0; i < score->nstaves(); ++i) {
+                for (loia::usize i = 0; i < score->nstaves(); ++i) {
                     if (score->staff(i)->time_sig(tick) && score->staff(i)->time_sig(tick)->is_local()) {
                         if (!rewrite_measures(m_score, mf, ns, i)) {
                             if (auto *master = score->master_score(); master && master->cmd_state().error == MsError::MS_NO_ERROR) {
@@ -718,7 +719,7 @@ bool EditTimeSig::remove_time_sig(Score *score, TimeSig *ts) {
     // (if we fixed it to work for delete, it would fail for add)
     // so we will fix measure rest durations here
     // TODO: fix rewriteMeasures() to get this right
-    for (size_t i = 0; i < score->nstaves(); ++i) {
+    for (loia::usize i = 0; i < score->nstaves(); ++i) {
         TimeSig *tsig = score->staff(i)->time_sig(tick);
         if (tsig && tsig->is_local()) {
             for (Measure *nm = m; nm; nm = nm->next_measure()) {

@@ -23,6 +23,7 @@
 #include "instrument.h"
 
 #include <loia/algo.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -687,7 +688,7 @@ bool Instrument::operator==(const Instrument &i) const {
     equal &= i.articulation_ == articulation_;
 
     if (i.channel_.size() == channel_.size()) {
-        for (size_t cur = 0; cur < channel_.size(); cur++) {
+        for (loia::usize cur = 0; cur < channel_.size(); cur++) {
             if (*i.channel_[cur] != *channel_[cur]) {
                 return false;
             }
@@ -769,13 +770,13 @@ void Instrument::set_drumset(const Drumset *ds) {
     use_drumset_ = ds != nullptr;
 }
 
-size_t Instrument::cleff_type_count() const { return clef_type_.size(); }
+loia::usize Instrument::cleff_type_count() const { return clef_type_.size(); }
 
 //---------------------------------------------------------
 //   clefType
 //---------------------------------------------------------
 
-ClefTypeList Instrument::clef_type(size_t staff_idx) const {
+ClefTypeList Instrument::clef_type(loia::usize staff_idx) const {
     if (staff_idx >= clef_type_.size()) {
         if (clef_type_.empty()) {
             return ClefTypeList();
@@ -789,7 +790,7 @@ ClefTypeList Instrument::clef_type(size_t staff_idx) const {
 //   setClefType
 //---------------------------------------------------------
 
-void Instrument::set_clef_type(size_t staff_idx, const ClefTypeList &c) {
+void Instrument::set_clef_type(loia::usize staff_idx, const ClefTypeList &c) {
     while (clef_type_.size() <= staff_idx) {
         clef_type_.push_back(ClefTypeList());
     }

@@ -30,6 +30,7 @@
 #include <loia/algo.h>
 #include <loia/flat_set.h>
 #include <loia/math.h>
+#include <loia/types.h>
 
 #include "../dom/accidental.h"
 #include "../dom/articulation.h"
@@ -287,14 +288,14 @@ void Score::expand_voice(Segment *s, track_idx_t track) {
     }
 }
 
-Note *Score::set_grace_note(Chord *ch, int pitch, NoteType type, int len, size_t index) {
+Note *Score::set_grace_note(Chord *ch, int pitch, NoteType type, int len, loia::usize index) {
     TDuration duration;
     duration.set_val(len);
     return set_grace_note(ch, pitch, type, duration, index);
 }
 
 // The index is in storage order. The after-grace view traverses that order in reverse.
-Note *Score::set_grace_note(Chord *ch, int pitch, NoteType type, const TDuration &duration, size_t index) {
+Note *Score::set_grace_note(Chord *ch, int pitch, NoteType type, const TDuration &duration, loia::usize index) {
     Chord *chord = Factory::create_chord(this->dummy());
     Note *note = Factory::create_note(chord);
 
@@ -523,8 +524,8 @@ Segment *Score::set_note_rest_at(Segment *segment, track_idx_t track, NoteVal nv
         } else {
             dl = to_duration_list(dd, true);
         }
-        size_t n = dl.size();
-        for (size_t i = 0; i < n; ++i) {
+        loia::usize n = dl.size();
+        for (loia::usize i = 0; i < n; ++i) {
             const TDuration &d = dl[i];
             ChordRest *ncr = nullptr;
             Note *note = nullptr;
@@ -1025,7 +1026,7 @@ void Score::change_c_rlen(ChordRest *cr, const Fraction &dst_f, bool fill_with_r
                     }
                 }
             } else {
-                for (size_t i = d_list.size(); i > 0; --i) { // loop probably needs to be in this reverse order
+                for (loia::usize i = d_list.size(); i > 0; --i) { // loop probably needs to be in this reverse order
                     Chord *cc;
                     if (oc) {
                         cc = oc;

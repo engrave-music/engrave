@@ -28,6 +28,7 @@
 #include "system.h"
 
 #include <loia/algo.h>
+#include <loia/types.h>
 
 #include "beam.h"
 #include "box.h"
@@ -160,7 +161,7 @@ double System::BracketData::spatium(const Score *score) const {
     return score->style().spatium();
 }
 
-void System::BracketData::set_staff_span(const System *system, const MStyle &style, size_t a, size_t b) {
+void System::BracketData::set_staff_span(const System *system, const MStyle &style, loia::usize a, loia::usize b) {
     first_staff = a;
     last_staff = b;
 
@@ -169,7 +170,7 @@ void System::BracketData::set_staff_span(const System *system, const MStyle &sty
         int v = static_cast<int>(last_staff - first_staff + 1);
 
         // if staves inner staves are hidden, decrease span
-        for (size_t staff_index = first_staff; staff_index <= last_staff; ++staff_index) {
+        for (loia::usize staff_index = first_staff; staff_index <= last_staff; ++staff_index) {
             if (system && !system->staff(staff_index)->show()) {
                 --v;
             }
@@ -238,7 +239,7 @@ void System::clear() {
     // _systemDividers are reused
 }
 
-void System::add_segment_ref(Spanner *spanner, uint32_t seg_idx, ElementType seg_type) {
+void System::add_segment_ref(Spanner *spanner, loia::u32 seg_idx, ElementType seg_type) {
     if (seg_type == ElementType::INVALID && spanner) {
         seg_type = spanner_segment_type(spanner->type());
     }
@@ -248,7 +249,7 @@ void System::add_segment_ref(Spanner *spanner, uint32_t seg_idx, ElementType seg
     }
 }
 
-void System::remove_segment_ref(Spanner *spanner, uint32_t seg_idx, ElementType seg_type) noexcept {
+void System::remove_segment_ref(Spanner *spanner, loia::u32 seg_idx, ElementType seg_type) noexcept {
     if (seg_type == ElementType::INVALID && spanner) {
         seg_type = spanner_segment_type(spanner->type());
     }
@@ -265,7 +266,7 @@ void System::remove_spanner_refs(Spanner *spanner, ElementType seg_type) noexcep
         [spanner, seg_type](const SpannerSegmentRef &ref) noexcept { return ref.spanner == spanner && ref.seg_type == seg_type; });
 }
 
-void System::remap_segment_ref(Spanner *spanner, uint32_t old_idx, uint32_t new_idx, ElementType seg_type) noexcept {
+void System::remap_segment_ref(Spanner *spanner, loia::u32 old_idx, loia::u32 new_idx, ElementType seg_type) noexcept {
     if (seg_type == ElementType::INVALID && spanner) {
         seg_type = spanner_segment_type(spanner->type());
     }
@@ -326,18 +327,18 @@ void System::remove_staff(int idx) {
     delete staff;
 }
 
-void System::adjust_staves_number(size_t nstaves) {
-    for (size_t i = staves_.size(); i < nstaves; ++i) {
+void System::adjust_staves_number(loia::usize nstaves) {
+    for (loia::usize i = staves_.size(); i < nstaves; ++i) {
         insert_staff(static_cast<int>(i));
     }
-    const size_t dn = staves_.size() - nstaves;
-    for (size_t i = 0; i < dn; ++i) {
+    const loia::usize dn = staves_.size() - nstaves;
+    for (loia::usize i = 0; i < dn; ++i) {
         remove_staff(static_cast<int>(staves_.size()) - 1);
     }
 }
 
-size_t System::get_brackets_columns_count() const {
-    size_t columns = 0;
+loia::usize System::get_brackets_columns_count() const {
+    loia::usize columns = 0;
     for (const Staff *staff : score()->staves()) {
         for (auto bi : score()->brackets(staff->idx())) {
             columns = loia::max(columns, bi->column() + 1);
@@ -384,7 +385,7 @@ staff_idx_t System::prev_visible_staff(staff_idx_t start_staff_idx) const {
 }
 
 staff_idx_t System::last_visible_staff() const {
-    const size_t nstaves = loia::min(score()->nstaves(), staves_.size());
+    const loia::usize nstaves = loia::min(score()->nstaves(), staves_.size());
     if (nstaves < 1 || staves_.empty()) {
         return muse::nidx;
     }
@@ -415,7 +416,7 @@ staff_idx_t System::first_visible_staff() const { return first_visible_staff_fro
 
 staff_idx_t System::search_staff(double y, staff_idx_t preferred_staff /* = invalid */, double spacing_factor) const {
     staff_idx_t i = 0;
-    const size_t nstaves = score()->nstaves();
+    const loia::usize nstaves = score()->nstaves();
     for (; i < nstaves;) {
         SysStaff *stff = staff(i);
         if (!stff->show() || !score()->staff(i)->layout_show()) {
@@ -598,7 +599,7 @@ double System::staff_ypage(staff_idx_t staff_idx) const {
 
 double System::staff_canvas_ypage(staff_idx_t staff_idx) const { return staves_[staff_idx]->y() + y() + page()->canvas_pos().y(); }
 
-SysStaff *System::staff(size_t staff_idx) const {
+SysStaff *System::staff(loia::usize staff_idx) const {
     if (staff_idx < staves_.size()) {
         return staves_[staff_idx];
     }
@@ -607,7 +608,7 @@ SysStaff *System::staff(size_t staff_idx) const {
 }
 
 staff_idx_t System::first_visible_sys_staff() const {
-    size_t nstaves = staves_.size();
+    loia::usize nstaves = staves_.size();
     for (staff_idx_t i = 0; i < nstaves; ++i) {
         if (staves_[i]->show()) {
             return i;

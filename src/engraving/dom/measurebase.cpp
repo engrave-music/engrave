@@ -23,6 +23,7 @@
 #include "measurebase.h"
 
 #include <loia/algo.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 #include "../editing/editpagelocks.h"
@@ -259,7 +260,7 @@ MeasureBase *MeasureBase::next() const {
         const Score *s = score();
         if (!s) return nullptr;
         const auto &ids = s->measures()->item_ids();
-        const uint32_t next_idx = list_index_ + 1;
+        const loia::u32 next_idx = list_index_ + 1;
         if (next_idx < ids.size() && ids[list_index_] == dom_handle<MeasureBase>()) {
             return s->resolve(ids[next_idx]);
         }
@@ -729,10 +730,10 @@ static void clear_measure_layout_copies(MeasureBase *base) {
 
 MeasureBaseList::MeasureBaseList(Score *owner) : owner_(owner) {}
 
-void MeasureBaseList::reindex_from(size_t start_idx) {
-    for (size_t i = start_idx; i < items_.size(); ++i) {
+void MeasureBaseList::reindex_from(loia::usize start_idx) {
+    for (loia::usize i = start_idx; i < items_.size(); ++i) {
         if (MeasureBase *m = resolve_dom_handle(owner_, items_[i])) {
-            m->list_index_ = static_cast<uint32_t>(i);
+            m->list_index_ = static_cast<loia::u32>(i);
         }
     }
 }
@@ -774,7 +775,7 @@ void MeasureBaseList::push_front(MeasureBase *m) {
 void MeasureBaseList::append(MeasureBase *m) {
     assert(m && !m->dom_id().is_null() && m->list_index_ == MeasureBase::invalid_list_index);
     if (!owner_) owner_ = m->score();
-    const uint32_t idx = static_cast<uint32_t>(items_.size());
+    const loia::u32 idx = static_cast<loia::u32>(items_.size());
     items_.push_back(EngravingObject::dom_handle(m));
     ticks_.push_back(m->tick().ticks());
     m->list_index_ = idx;
@@ -793,7 +794,7 @@ void MeasureBaseList::insert_before(MeasureBase *before, MeasureBase *m) {
         append(m);
         return;
     }
-    const size_t idx = before->list_index_;
+    const loia::usize idx = before->list_index_;
     items_.insert(items_.begin() + idx, EngravingObject::dom_handle(m));
     ticks_.insert(ticks_.begin() + idx, m->tick().ticks());
     reindex_from(idx);
@@ -803,25 +804,25 @@ void MeasureBaseList::insert_before(MeasureBase *before, MeasureBase *m) {
 void MeasureBaseList::insert_before(MeasureBase *before, loia::Span<MeasureBase *const> chain) {
     if (chain.empty()) return;
     if (!owner_ && chain.front()) owner_ = chain.front()->score();
-    size_t idx = items_.size();
+    loia::usize idx = items_.size();
     if (before) {
         IF_ASSERT_FAILED(before->list_index_ != MeasureBase::invalid_list_index && before->list_index_ < items_.size() &&
                          items_[before->list_index_] == EngravingObject::dom_handle(before)) {
             idx = items_.size();
         }
         else {
-            idx = static_cast<size_t>(before->list_index_);
+            idx = static_cast<loia::usize>(before->list_index_);
         }
     }
-    const size_t count = chain.size();
-    const size_t old_size = items_.size();
+    const loia::usize count = chain.size();
+    const loia::usize old_size = items_.size();
     items_.resize(old_size + count);
     ticks_.resize(old_size + count);
-    for (size_t i = old_size; i > idx; --i) {
+    for (loia::usize i = old_size; i > idx; --i) {
         items_[i + count - 1] = items_[i - 1];
         ticks_[i + count - 1] = ticks_[i - 1];
     }
-    for (size_t i = 0; i < count; ++i) {
+    for (loia::usize i = 0; i < count; ++i) {
         MeasureBase *m = chain[i];
         assert(m && !m->dom_id().is_null() && m->list_index_ == MeasureBase::invalid_list_index);
         items_[idx + i] = EngravingObject::dom_handle(m);
@@ -842,7 +843,7 @@ void MeasureBaseList::remove(MeasureBase *m) {
     }
     if (owner_) source_child_removed(*owner_, m);
     clear_measure_layout_copies(m);
-    const size_t idx = m->list_index_;
+    const loia::usize idx = m->list_index_;
     m->list_index_ = MeasureBase::invalid_list_index;
     items_.erase(items_.begin() + idx);
     ticks_.erase(ticks_.begin() + idx);
@@ -851,14 +852,14 @@ void MeasureBaseList::remove(MeasureBase *m) {
 
 void MeasureBaseList::remove(MeasureBase *fm, MeasureBase *lm) {
     IF_ASSERT_FAILED(fm && lm) { return; }
-    const uint32_t first_idx = fm->list_index_;
-    const uint32_t last_idx = lm->list_index_;
+    const loia::u32 first_idx = fm->list_index_;
+    const loia::u32 last_idx = lm->list_index_;
     IF_ASSERT_FAILED(first_idx != MeasureBase::invalid_list_index && last_idx != MeasureBase::invalid_list_index &&
                      first_idx < items_.size() && last_idx < items_.size() && first_idx <= last_idx &&
                      items_[first_idx] == EngravingObject::dom_handle(fm) && items_[last_idx] == EngravingObject::dom_handle(lm)) {
         return;
     }
-    for (size_t i = first_idx; i <= last_idx; ++i) {
+    for (loia::usize i = first_idx; i <= last_idx; ++i) {
         MeasureBase *measure = resolve_dom_handle(owner_, items_[i]);
         if (!measure) continue;
         if (owner_) source_child_removed(*owner_, measure);
@@ -870,7 +871,7 @@ void MeasureBaseList::remove(MeasureBase *fm, MeasureBase *lm) {
     reindex_from(first_idx);
 }
 
-void MeasureBaseList::sync_tick(uint32_t idx, int tick) {
+void MeasureBaseList::sync_tick(loia::u32 idx, int tick) {
     if (idx < ticks_.size()) {
         ticks_[idx] = tick;
     }
@@ -886,13 +887,13 @@ Measure *MeasureBaseList::measure_by_tick(int tick) const {
     }
 
     auto it = loia::upper_bound(ticks_.begin(), ticks_.end(), tick);
-    const size_t pos = static_cast<size_t>(it - ticks_.begin());
+    const loia::usize pos = static_cast<loia::usize>(it - ticks_.begin());
     if (pos == 0) {
         MeasureBase *first_mb = resolve_dom_handle(owner_, items_[0]);
         return first_mb && first_mb->is_measure() ? to_measure(first_mb) : nullptr;
     }
 
-    for (size_t j = pos; j-- > 0;) {
+    for (loia::usize j = pos; j-- > 0;) {
         MeasureBase *mb = resolve_dom_handle(owner_, items_[j]);
         if (!mb) {
             break;
@@ -915,13 +916,13 @@ MeasureBase *MeasureBaseList::first_measure_base_at_tick(int tick) const {
     }
 
     auto it = loia::upper_bound(ticks_.begin(), ticks_.end(), tick);
-    const size_t pos = static_cast<size_t>(it - ticks_.begin());
+    const loia::usize pos = static_cast<loia::usize>(it - ticks_.begin());
     return resolve_dom_handle(owner_, items_[pos > 0 ? pos - 1 : 0]);
 }
 
 void MeasureBaseList::update_tick_index() {
     ticks_.resize(items_.size());
-    for (size_t i = 0; i < items_.size(); ++i) {
+    for (loia::usize i = 0; i < items_.size(); ++i) {
         MeasureBase *mb = resolve_dom_handle(owner_, items_[i]);
         ticks_[i] = mb ? mb->tick().ticks() : 0;
     }
