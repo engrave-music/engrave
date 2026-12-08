@@ -2,9 +2,8 @@
 // The engine's JSON DOM and text serialization.
 #pragma once
 
-#include <initializer_list>
-
 #include <loia/expected.h>
+#include <loia/initializer_list.h>
 #include <loia/json.h>
 #include <loia/optional.h>
 #include <loia/str_view.h>
@@ -30,7 +29,7 @@ using JsonObject = loia::JsonObject;
 // Lexicographically sorted object (metadata and positions).
 [[nodiscard]] inline Json make_sorted_object() noexcept { return Json::sorted_object(); }
 
-[[nodiscard]] inline Json json_obj(std::initializer_list<loia::Pair<loia::StrView, Json>> entries) {
+[[nodiscard]] inline Json json_obj(loia::InitList<loia::Pair<loia::StrView, Json>> entries) {
     if (entries.size() == 0) return Json::object();
     loia::JsonObject obj = loia::JsonObject::unsorted();
     obj.reserve(entries.size());
@@ -40,7 +39,7 @@ using JsonObject = loia::JsonObject;
     return Json(loia::move(obj));
 }
 
-[[nodiscard]] inline Json sorted_json_obj(std::initializer_list<loia::Pair<loia::StrView, Json>> entries) {
+[[nodiscard]] inline Json sorted_json_obj(loia::InitList<loia::Pair<loia::StrView, Json>> entries) {
     if (entries.size() == 0) return Json::sorted_object();
     loia::JsonObject obj = loia::JsonObject::unsorted();
     obj.reserve(entries.size());

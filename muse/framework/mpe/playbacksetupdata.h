@@ -23,9 +23,8 @@
 #ifndef MUSE_MPE_PLAYBACKSETUPDATA_H
 #define MUSE_MPE_PLAYBACKSETUPDATA_H
 
-#include <initializer_list>
-
 #include <loia/algo.h>
+#include <loia/initializer_list.h>
 #include <loia/optional.h>
 #include <loia/string.h>
 #include <loia/utility.h>
@@ -55,8 +54,7 @@ struct PlaybackSetupData {
         }
     }
 
-    PlaybackSetupData(SoundId id, SoundCategory category, std::initializer_list<SoundSubCategory> sound_sub_categories,
-                      bool supports_snd = false)
+    PlaybackSetupData(SoundId id, SoundCategory category, loia::InitList<SoundSubCategory> sound_sub_categories, bool supports_snd = false)
         : PlaybackSetupData(id, category, SoundSubCategories(sound_sub_categories.begin(), sound_sub_categories.end()), supports_snd) {}
 
     PlaybackSetupData(loia::String id, SoundCategory category, loia::Vec<loia::String> &&sub_categories = {})

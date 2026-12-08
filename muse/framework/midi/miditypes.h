@@ -21,10 +21,10 @@
  */
 #pragma once
 
-#include <initializer_list>
 #include <stdint.h>
 
 #include <loia/btree.h>
+#include <loia/initializer_list.h>
 #include <loia/vec.h>
 
 #include "midievent.h"
@@ -71,7 +71,7 @@ struct Programs : loia::Vec<midi::Program> {
     using loia::Vec<midi::Program>::Vec;
     Programs() noexcept = default;
 
-    Programs(std::initializer_list<midi::Program> init) : loia::Vec<midi::Program>(init.begin(), init.end()) {}
+    Programs(loia::InitList<midi::Program> init) : loia::Vec<midi::Program>(init.begin(), init.end()) {}
 };
 
 struct MidiMapping {

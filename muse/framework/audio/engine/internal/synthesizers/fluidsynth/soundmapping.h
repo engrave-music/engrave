@@ -23,10 +23,9 @@
 #ifndef MUSE_AUDIO_SOUNDMAPPING_H
 #define MUSE_AUDIO_SOUNDMAPPING_H
 
-#include <initializer_list>
-
 #include <loia/array.h>
 #include <loia/flat_set.h>
+#include <loia/initializer_list.h>
 #include <loia/io.h>
 #include <loia/optional.h>
 #include <loia/span.h>
@@ -48,7 +47,7 @@ struct SoundMappingKey {
 
     SoundMappingKey() = default;
 
-    SoundMappingKey(const mpe::SoundId sound_id, std::initializer_list<mpe::SoundSubCategory> categories)
+    SoundMappingKey(const mpe::SoundId sound_id, loia::InitList<mpe::SoundSubCategory> categories)
         : id(sound_id), sub_categories(categories.begin(), categories.end()) {}
 
     SoundMappingKey(const mpe::SoundId sound_id, SubCategories categories) : id(sound_id), sub_categories(loia::move(categories)) {}

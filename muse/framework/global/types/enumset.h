@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <initializer_list>
-
 #include <loia/bitset.h>
+#include <loia/initializer_list.h>
 #include <loia/io.h>
 #include <loia/types.h>
 
@@ -36,7 +35,7 @@ struct EnumSet {
 
     EnumSet() = default;
 
-    EnumSet(std::initializer_list<E> values) { insert(values.begin(), values.end()); }
+    EnumSet(loia::InitList<E> values) { insert(values.begin(), values.end()); }
 
     bool contains(E value) const {
         auto i = (static_cast<loia::usize>(value) + 1);

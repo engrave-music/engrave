@@ -22,8 +22,7 @@
 #ifndef MUSE_DRAW_PEN_H
 #define MUSE_DRAW_PEN_H
 
-#include <initializer_list>
-
+#include <loia/initializer_list.h>
 #include <loia/span.h>
 #include <loia/vec.h>
 
@@ -79,9 +78,7 @@ struct Pen {
         }
     }
 
-    void set_dash_pattern(std::initializer_list<double> pattern) {
-        set_dash_pattern(loia::Span<const double>(pattern.begin(), pattern.size()));
-    }
+    void set_dash_pattern(loia::InitList<double> pattern) { set_dash_pattern(loia::Span<const double>(pattern.begin(), pattern.size())); }
 
     double width_f() const { return width_; }
 

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <initializer_list>
 #include <stddef.h>
 
 #include <loia/algo.h>
 #include <loia/array.h>
+#include <loia/initializer_list.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
 
@@ -18,7 +18,7 @@ struct SetupSubCategories {
 
     constexpr SetupSubCategories() = default;
 
-    consteval SetupSubCategories(std::initializer_list<muse::mpe::SoundSubCategory> categories) {
+    consteval SetupSubCategories(loia::InitList<muse::mpe::SoundSubCategory> categories) {
         const auto end = loia::copy(categories.begin(), categories.end(), values.begin());
         // Match SoundSubCategories' set ordering and uniqueness.
         loia::sort(values.begin(), end);

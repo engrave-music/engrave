@@ -21,11 +21,10 @@
  */
 #include "engravingfont.h"
 
-#include <initializer_list>
-
 #include <loia/algo.h>
 #include <loia/flat_set.h>
 #include <loia/hash_map.h>
+#include <loia/initializer_list.h>
 #include <loia/io.h>
 #include <loia/json.h>
 #include <loia/types.h>
@@ -402,9 +401,9 @@ void EngravingFont::load_engraving_defaults(const Metadata &metadata) {
         // in newer versions, some settings have been split into two.
         loia::Vec<loia::StrView> child_keys;
 
-        EngravingDefault(std::initializer_list<Sid> sids) : sids(sids.begin(), sids.end()), child_keys() {}
+        EngravingDefault(loia::InitList<Sid> sids) : sids(sids.begin(), sids.end()), child_keys() {}
 
-        EngravingDefault(std::initializer_list<Sid> sids, std::initializer_list<loia::StrView> child_keys)
+        EngravingDefault(loia::InitList<Sid> sids, loia::InitList<loia::StrView> child_keys)
             : sids(sids.begin(), sids.end()), child_keys(child_keys.begin(), child_keys.end()) {}
     };
 

@@ -22,13 +22,13 @@
 #pragma once
 
 #include <assert.h>
-#include <initializer_list>
 #include <stdint.h>
 
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/fmt.h>
 #include <loia/hash_map.h>
+#include <loia/initializer_list.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 
@@ -105,11 +105,11 @@ struct Event {
 
     bool is_channel_voice20() const { return message_type() == MessageType::CHANNEL_VOICE20; }
 
-    bool is_message_type_in(std::initializer_list<MessageType> types) const {
+    bool is_message_type_in(loia::InitList<MessageType> types) const {
         return loia::find(types.begin(), types.end(), message_type()) != types.end();
     }
 
-    bool is_opcode_in(std::initializer_list<Opcode> opcodes) const {
+    bool is_opcode_in(loia::InitList<Opcode> opcodes) const {
         return loia::find(opcodes.begin(), opcodes.end(), opcode()) != opcodes.end();
     }
 
@@ -677,13 +677,13 @@ struct Event {
     }
 
 private:
-    void assert_message_type([[maybe_unused]] std::initializer_list<MessageType> supported_types) const {
+    void assert_message_type([[maybe_unused]] loia::InitList<MessageType> supported_types) const {
         assert(is_message_type_in(supported_types));
     }
 
     void assert_channel_voice() const { assert(is_channel_voice()); }
 
-    void assert_opcode([[maybe_unused]] std::initializer_list<Opcode> supported_opcodes) const { assert(is_opcode_in(supported_opcodes)); }
+    void assert_opcode([[maybe_unused]] loia::InitList<Opcode> supported_opcodes) const { assert(is_opcode_in(supported_opcodes)); }
 
     static uint32_t scale_up(uint32_t src_val, loia::usize src_bits, loia::usize dst_bits) {
         // simple bit shift

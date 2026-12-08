@@ -22,9 +22,8 @@
 
 #pragma once
 
-#include <initializer_list>
-
 #include <loia/box.h>
+#include <loia/initializer_list.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/utility.h>
@@ -58,7 +57,7 @@ struct XmlStreamWriter {
         using loia::Vec<Attribute>::Vec;
         Attributes() noexcept = default;
 
-        Attributes(std::initializer_list<Attribute> init) : loia::Vec<Attribute>(init.begin(), init.end()) {}
+        Attributes(loia::InitList<Attribute> init) : loia::Vec<Attribute>(init.begin(), init.end()) {}
     };
 
     void set_device(io::IODevice *dev);
