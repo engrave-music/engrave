@@ -77,6 +77,8 @@ bool MscWriter::is_opened() const { return writer_ ? writer_->is_opened() : fals
 
 bool MscWriter::has_error() const noexcept { return had_error_ || (writer_ && writer_->has_error()); }
 
+void MscWriter::set_error() noexcept { had_error_ = true; }
+
 MscWriter::Writer *MscWriter::writer() const {
     if (!writer_) {
         switch (params_.mode) {

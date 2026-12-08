@@ -175,3 +175,46 @@ TEST(ZipBuffer, StoredSelfAliasingEntrySurvivesHeaderWritesAndReallocation) {
         }
     }
 }
+
+TEST(TextStream, ClosedAndNullDeviceLatchFailureAndClearBuffer) {
+    // Null device: writing immediately latches failure.
+    {
+        muse::TextStream stream(nullptr);
+        stream << "hello";
+        EXPECT_TRUE(stream.has_error());
+    }
+
+    // Closed device: both small and multi-buffer writes latch failure without writing or buffering.
+    {
+        loia::Vec<loia::u8> bytes;
+        muse::io::Buffer closed_buf(&bytes);
+        ASSERT_FALSE(closed_buf.is_open());
+
+        muse::TextStream stream(&closed_buf);
+        stream << "small";
+        EXPECT_TRUE(stream.has_error());
+
+        loia::Vec<loia::u8> big;
+        big.resize(32768, static_cast<loia::u8>('x'));
+        stream << loia::Span<const loia::u8>(big.data(), big.size());
+        stream.flush();
+        EXPECT_TRUE(stream.has_error());
+        EXPECT_TRUE(bytes.empty());
+    }
+
+    // Device closed after buffering but before flush: flush latches failure and clears pending data.
+    {
+        loia::Vec<loia::u8> bytes;
+        muse::io::Buffer buf(&bytes);
+        ASSERT_TRUE(buf.open(muse::io::IODevice::WRITE_ONLY));
+
+        muse::TextStream stream(&buf);
+        stream << "pending";
+        EXPECT_FALSE(stream.has_error());
+
+        buf.close();
+        stream.flush();
+        EXPECT_TRUE(stream.has_error());
+        EXPECT_TRUE(bytes.empty());
+    }
+}

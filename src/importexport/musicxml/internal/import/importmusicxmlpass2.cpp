@@ -281,6 +281,11 @@ static void xml_set_pitch(Note *n, int step, int alter, double tuning, int octav
     //LOGD("xmlSetPitch(n=%p, step=%d, alter=%d, octave=%d, octaveShift=%d)",
     //       n, step, alter, octave, octaveShift);
 
+    if (step < 0 || step >= ::mu::engraving::step_delta_octave) {
+        step = 0;
+    }
+    alter = loia::clamp(alter, int(AccidentalVal::MIN), int(AccidentalVal::MAX));
+
     //const Staff* staff = n->score()->staff(track / VOICES);
     //const Instrument* instr = staff->part()->instr();
 

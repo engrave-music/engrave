@@ -1,3 +1,6 @@
+#include <cmath>
+
+#include "engraving/dom/chordline.h"
 #include "engraving/dom/fret.h"
 #include "engraving/dom/harppedaldiagram.h"
 #include "read_test_fixture.h"
@@ -299,5 +302,39 @@ TEST(Read, MscxInvalidHarpPedalStateValuesAreIgnoredWithoutTrapping) {
     unset_state[HarpStringType::D] = PedalPosition::UNSET;
     diagram->set_pedal_state(unset_state);
     EXPECT_EQ(diagram->playable_tpcs().size(), 6u);
+    ASSERT_TRUE((*opened)->render({.format = engrave::RenderFormat::SVG}));
+}
+
+TEST(Read, MscxNonPositiveSmallNoteMagDoesNotPanicChordLine) {
+    using namespace mu::engraving;
+    auto xml = read_text(write470_fixture());
+    const auto style_pos = xml.find("<Style>");
+    ASSERT_NE(style_pos, std::string::npos);
+    xml.insert(style_pos + 7, "<smallNoteMag>0</smallNoteMag>");
+
+    const auto chord_pos = xml.find("<Chord>");
+    ASSERT_NE(chord_pos, std::string::npos);
+    xml.insert(chord_pos + 7, "<small>1</small><ChordLine><subtype>1</subtype></ChordLine>");
+
+    auto opened = g_engine->open(as_bytes(xml), {.format = engrave::Format::MSCX});
+    ASSERT_TRUE(opened) << opened.error().message.c_str();
+    auto &master = master_of(**opened);
+    EXPECT_GT(master.style().style_d(Sid::SMALL_NOTE_MAG), 0.0);
+
+    ChordLine *chord_line = nullptr;
+    for (auto *object : engrave::document_objects(master)) {
+        if (object->is_chord_line()) {
+            chord_line = to_chord_line(object);
+            break;
+        }
+    }
+    ASSERT_NE(chord_line, nullptr);
+    const auto path = chord_line->source_offset_path(0.0, -1.0);
+    EXPECT_FALSE(path.is_empty());
+    const auto bbox = path.bounding_rect();
+    EXPECT_TRUE(std::isfinite(bbox.x()));
+    EXPECT_TRUE(std::isfinite(bbox.y()));
+    EXPECT_TRUE(std::isfinite(bbox.width()));
+    EXPECT_TRUE(std::isfinite(bbox.height()));
     ASSERT_TRUE((*opened)->render({.format = engrave::RenderFormat::SVG}));
 }

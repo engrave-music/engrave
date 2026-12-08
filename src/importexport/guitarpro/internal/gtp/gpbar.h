@@ -42,7 +42,7 @@ private:
     int id_value{-1};
     loia::Vec<loia::Box<GPVoice>> voices_value;
     Clef clef_value;
-    SimileMark simile_mark_value;
+    SimileMark simile_mark_value{SimileMark::NONE};
 };
 } // namespace mu::iex::guitarpro
 

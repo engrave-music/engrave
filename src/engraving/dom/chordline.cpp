@@ -198,8 +198,11 @@ loia::Expected<loia::Array<PointF, 4>, loia::StrView> ChordLine::xml_source_offs
 }
 
 loia::Array<PointF, 4> ChordLine::offset_points(const loia::Array<PointF, 4> &offsets, double sp, double mag) const {
-    if (!check_chord_line_scale(sp) || !check_chord_line_scale(mag)) {
-        loia::panic("ChordLine requires positive finite scale");
+    if (!check_chord_line_scale(sp)) {
+        sp = 1.0;
+    }
+    if (!check_chord_line_scale(mag)) {
+        mag = 1.0;
     }
     const double x = is_to_the_left() ? -1.2 : 1.2;
     const double y = is_below() ? 1.0 : -1.0;

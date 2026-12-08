@@ -186,20 +186,21 @@ bool GuitarPro::create_tuning_string(int strings, int tuning[]) {
     return use_flats;
 }
 
-void GuitarPro::init_dynamics(size_t staves_num) {
+bool GuitarPro::init_dynamics(size_t staves_num) {
     if (read_error_) {
         staves = 0;
         measures = 0;
-        return;
+        return false;
     }
     if (staves_num == 0 || staves_num > ::mu::iex::guitarpro::gp_max_track_number * 2) {
         set_read_error("Invalid Guitar Pro staff count");
         staves = 0;
         measures = 0;
-        return;
+        return false;
     }
     previous_dynamic_by_track.resize(staves_num * mu::engraving::voices);
     loia::fill(previous_dynamic_by_track.begin(), previous_dynamic_by_track.end(), ::mu::iex::guitarpro::GuitarPro::invalid_dynamic);
+    return true;
 }
 
 //---------------------------------------------------------
@@ -272,7 +273,8 @@ loia::String GuitarPro::read_pascal_string(int n) {
     if (read_error_) {
         return {};
     }
-    if (static_cast<size_t>(l) > f->size() - f->pos()) {
+    const size_t remaining = f->pos() <= f->size() ? f->size() - f->pos() : 0;
+    if (static_cast<size_t>(l) > remaining) {
         set_read_error("Unexpected end of Guitar Pro string");
         return {};
     }
@@ -307,7 +309,8 @@ loia::String GuitarPro::read_word_pascal_string() {
     if (read_error_) {
         return {};
     }
-    if (l < 0 || static_cast<size_t>(l) > f->size() - f->pos()) {
+    const size_t remaining = f->pos() <= f->size() ? f->size() - f->pos() : 0;
+    if (l < 0 || static_cast<size_t>(l) > remaining) {
         set_read_error("Invalid Guitar Pro string length");
         return {};
     }
@@ -336,7 +339,8 @@ loia::String GuitarPro::read_byte_pascal_string() {
     if (read_error_) {
         return {};
     }
-    if (static_cast<size_t>(l) > f->size() - f->pos()) {
+    const size_t remaining = f->pos() <= f->size() ? f->size() - f->pos() : 0;
+    if (static_cast<size_t>(l) > remaining) {
         set_read_error("Unexpected end of Guitar Pro string");
         return {};
     }
@@ -373,7 +377,8 @@ loia::String GuitarPro::read_delphi_string() {
     if (maxl != l + 1 && maxl > 255) {
         l = maxl - 1;
     }
-    if (l < 0 || static_cast<size_t>(l) > f->size() - f->pos()) {
+    const size_t remaining = f->pos() <= f->size() ? f->size() - f->pos() : 0;
+    if (l < 0 || static_cast<size_t>(l) > remaining) {
         set_read_error("Invalid Guitar Pro string length");
         return {};
     }
@@ -687,11 +692,26 @@ loia::Vec<PitchValue> GuitarPro::read_bend_data_from_file() {
     read_u_int8();                 // icon
     /*int amplitude =*/read_int(); // shown amplitude
     int num_points = read_int();   // the number of points in the bend
+    if (read_error_ || num_points < 0) {
+        if (num_points < 0) {
+            set_read_error("Invalid Guitar Pro bend point count");
+        }
+        return bend_data;
+    }
+    const size_t remaining = f->pos() <= f->size() ? f->size() - f->pos() : 0;
+    if (static_cast<size_t>(num_points) > remaining / 9) {
+        set_read_error("Invalid Guitar Pro bend point count");
+        return bend_data;
+    }
 
     for (int i = 0; i < num_points; ++i) {
         int bend_time = read_int();
         int bend_pitch = read_int();
         int bend_vibrato = read_u_int8();
+        if (read_error_) {
+            bend_data.clear();
+            break;
+        }
         bend_data.emplace_back(bend_time, bend_pitch, bend_vibrato);
     }
 
@@ -1443,8 +1463,23 @@ bool GuitarPro2::read(IODevice *io) {
     read_delphi_string(); // transcriber
     read_delphi_string(); // instructions
     int n = read_int();
-    for (int i = 0; i < n && !read_error_; ++i) {
-        comments.push_back(read_delphi_string());
+    if (read_error_ || n < 0) {
+        if (n < 0) {
+            set_read_error("Invalid Guitar Pro comment count");
+        }
+        return false;
+    }
+    const size_t remaining_comments = f->pos() <= f->size() ? f->size() - f->pos() : 0;
+    if (static_cast<size_t>(n) > remaining_comments / 5) {
+        set_read_error("Invalid Guitar Pro comment count");
+        return false;
+    }
+    for (int i = 0; i < n; ++i) {
+        loia::String comment = read_delphi_string();
+        if (read_error_) {
+            return false;
+        }
+        comments.push_back(loia::move(comment));
     }
 
     /*uint8_t num =*/read_u_int8(); // Shuffle rhythm feel
@@ -1470,8 +1505,7 @@ bool GuitarPro2::read(IODevice *io) {
     if (read_error_ || measures == 0 || measures > 100000) {
         return false;
     }
-    init_dynamics(staves);
-    if (read_error_) {
+    if (!init_dynamics(staves)) {
         return false;
     }
 
@@ -2154,8 +2188,24 @@ bool GuitarPro3::read(IODevice *io) {
 
     read_delphi_string(); // transcriber
     read_delphi_string(); // instructions
-    for (int i = 0, n = read_int(); i < n && !read_error_; ++i) {
-        comments.push_back(read_delphi_string());
+    int n = read_int();
+    if (read_error_ || n < 0) {
+        if (n < 0) {
+            set_read_error("Invalid Guitar Pro comment count");
+        }
+        return false;
+    }
+    const size_t remaining_comments = f->pos() <= f->size() ? f->size() - f->pos() : 0;
+    if (static_cast<size_t>(n) > remaining_comments / 5) {
+        set_read_error("Invalid Guitar Pro comment count");
+        return false;
+    }
+    for (int i = 0; i < n; ++i) {
+        loia::String comment = read_delphi_string();
+        if (read_error_) {
+            return false;
+        }
+        comments.push_back(loia::move(comment));
     }
 
     /*uint8_t num =*/read_u_int8(); // Shuffle rhythm feel
@@ -2181,8 +2231,7 @@ bool GuitarPro3::read(IODevice *io) {
     if (read_error_ || measures == 0 || measures > 100000) {
         return false;
     }
-    init_dynamics(staves);
-    if (read_error_) {
+    if (!init_dynamics(staves)) {
         return false;
     }
 

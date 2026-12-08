@@ -301,6 +301,7 @@ struct FtFaceEntry {
     FontDataKey key;
     loia::Span<const loia::u8> data;
     loia::Optional<loia::Arc<const loia::Vec<loia::u8>>> resource_owner;
+    loia::Vec<loia::u8> owned_bytes;
     FT_Face ft = nullptr;
     hb_face_t *hb = nullptr;
     unsigned int ft_upem = 1000;
@@ -468,8 +469,13 @@ struct CairoFontCache::Impl {
         auto &entry = cached->entry;
         entry->library = *ft_library_;
         entry->key = font_data.key;
-        entry->resource_owner = db.retain_font(font_data.key);
-        entry->data = font_data.data;
+        if (from_effect) {
+            entry->owned_bytes = loia::Vec<loia::u8>::from_span(font_data.data);
+            entry->data = loia::Span<const loia::u8>(entry->owned_bytes.data(), entry->owned_bytes.size());
+        } else {
+            entry->resource_owner = db.retain_font(font_data.key);
+            entry->data = font_data.data;
+        }
         if (entry->data.empty()) {
             return loia::err(loia::String("Painter: empty font file"));
         }

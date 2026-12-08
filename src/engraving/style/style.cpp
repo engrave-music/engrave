@@ -23,6 +23,7 @@
 #include "style.h"
 
 #include <loia/algo.h>
+#include <loia/math.h>
 #include <loia/str_view.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -116,7 +117,13 @@ bool MStyle::read_properties(XmlReader &e) {
             PType type = t.value_type();
             switch (type) {
                 case PType::SPATIUM: set(idx, Spatium(e.read_double())); break;
-                case PType::REAL: set(idx, e.read_double()); break;
+                case PType::REAL: {
+                    const double val = e.read_double();
+                    if (idx == Sid::SMALL_NOTE_MAG && (!loia::is_finite(val) || val <= 0.0)) {
+                        break;
+                    }
+                    set(idx, val);
+                } break;
                 case PType::BOOL: set(idx, bool(e.read_int())); break;
                 case PType::INT: set(idx, e.read_int()); break;
                 case PType::DIRECTION_V: set(idx, DirectionV(e.read_int())); break;

@@ -227,7 +227,10 @@ void GP67DomBuilder::build_gp_beats(pugi::xml_node beats_node) {
     while (inner_node) {
         loia::StrView node_name = xml_node_name(inner_node);
         if (node_name == "Beat") {
-            beats.insert(create_gp_beat(inner_node));
+            auto beat_entry = create_gp_beat(inner_node);
+            if (beat_entry.second->has_rhythm()) {
+                beats.insert(loia::move(beat_entry));
+            }
         }
 
         inner_node = inner_node.next_sibling();
@@ -359,6 +362,8 @@ loia::Box<GPMasterBar> GP67DomBuilder::create_gp_master_bar(pugi::xml_node maste
                     loia::Box<GPBar> bar = loia::move(*bar_ref);
                     bars_value.erase(idx);
                     master_bar->add_gp_bar(loia::move(bar));
+                } else {
+                    master_bar->add_gp_bar(loia::make_box<GPBar>());
                 }
             }
         } else if (node_name == "TripletFeel") {
@@ -600,6 +605,7 @@ loia::Pair<int, loia::Arc<GPBeat>> GP67DomBuilder::create_gp_beat(pugi::xml_node
     pugi::xml_node inner_node = beat_node.first_child();
     int beat_idx = muse::text_ops::to_int(xml_attr(beat_node, "id"));
     beat->set_id(beat_idx);
+    bool saw_rhythm = false;
 
     while (inner_node) {
         loia::StrView node_name = xml_node_name(inner_node);
@@ -613,6 +619,7 @@ loia::Pair<int, loia::Arc<GPBeat>> GP67DomBuilder::create_gp_beat(pugi::xml_node
             GPBeat::LegatoType legato = legato_type(origin, destination);
             beat->set_legato_type(legato);
         } else if (node_name == "Rhythm") {
+            saw_rhythm = true;
             int r_idx = muse::text_ops::to_int(xml_attr(inner_node, "ref"));
             if (auto *rhythm_ref = try_resolve_gpif_reference(rhythms_value, r_idx)) {
                 beat->add_gp_rhythm(*rhythm_ref);
@@ -685,6 +692,10 @@ loia::Pair<int, loia::Arc<GPBeat>> GP67DomBuilder::create_gp_beat(pugi::xml_node
         }
 
         inner_node = inner_node.next_sibling();
+    }
+
+    if (!saw_rhythm && !beat->has_rhythm()) {
+        report_gp_error("Guitar Pro beat missing rhythm");
     }
 
     return loia::Pair{beat_idx, loia::move(beat)};

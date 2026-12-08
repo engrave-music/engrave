@@ -320,7 +320,7 @@ protected:
 
     virtual loia::Optional<loia::Box<GP67DomBuilder>> create_gp_dom_builder() const { return loia::nullopt; }
 
-    void init_dynamics(size_t staves_num);
+    [[nodiscard]] bool init_dynamics(size_t staves_num);
     void add_tunings();
 
 public:

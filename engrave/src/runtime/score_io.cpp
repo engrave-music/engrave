@@ -352,10 +352,16 @@ engrave::Result<loia::String> export_native_score(const EngineContext &context, 
             io::Buffer style_buffer(&style_data), score_buffer(&score_data);
             style_buffer.open(io::IODevice::WRITE_ONLY);
             score_buffer.open(io::IODevice::WRITE_ONLY);
-            score->style().write(&style_buffer, options.transaction_snapshot);
-            success = write_excerpt_score(score, score_buffer, options, false);
-            writer.write_style_file(style_data);
-            writer.write_score_file(score_data);
+            const bool style_ok = score->style().write(&style_buffer, options.transaction_snapshot);
+            const bool score_ok = style_ok && write_excerpt_score(score, score_buffer, options, false);
+            if (!score_ok) {
+                writer.set_error();
+                success = false;
+            } else {
+                writer.write_style_file(style_data);
+                writer.write_score_file(score_data);
+                success = true;
+            }
         }
         writer.close();
         success = success && !writer.has_error();
@@ -426,7 +432,10 @@ engrave::Result<engrave::ExportOutput> export_native_score_470(engraving::Score 
             return engine_failure("could not open 4.70 archive writer");
         }
         msc_writer.write_score_file(xml_data);
-        if (budget && budget->failed()) return budget_error(*budget);
+        if (budget && budget->failed()) {
+            msc_writer.set_error();
+            return budget_error(*budget);
+        }
         if (const auto *cl = selected.chord_list(); cl && cl->has_470_content()) {
             loia::Vec<loia::u8> chord_data;
             CaptureOutputBuffer chord_buffer(&chord_data, false);
@@ -436,18 +445,23 @@ engrave::Result<engrave::ExportOutput> export_native_score_470(engraving::Score 
             {
                 engraving::XmlWriter chord_xml(&chord_device);
                 if (!cl->write_470(chord_xml, false)) {
+                    msc_writer.set_error();
                     if (budget && budget->failed()) return budget_error(*budget);
                     return engine_failure("could not write 4.70 chord list");
                 }
                 chord_xml.flush();
                 if (chord_xml.has_error()) {
+                    msc_writer.set_error();
                     if (budget && budget->failed()) return budget_error(*budget);
                     return engine_failure("could not write 4.70 chord list");
                 }
             }
             chord_device.close();
             chord_buffer.close();
-            if (budget && budget->failed()) return budget_error(*budget);
+            if (budget && budget->failed()) {
+                msc_writer.set_error();
+                return budget_error(*budget);
+            }
             msc_writer.write_chord_list_file(chord_data);
         }
         msc_writer.close();

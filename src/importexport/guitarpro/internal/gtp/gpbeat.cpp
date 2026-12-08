@@ -3,9 +3,19 @@
 #include <loia/algo.h>
 
 namespace mu::iex::guitarpro {
-loia::Pair<int, GPRhythm::RhytmType> GPBeat::lenth() const { return (*rhythm)->length(); }
+loia::Pair<int, GPRhythm::RhytmType> GPBeat::lenth() const {
+    if (!rhythm) {
+        return {0, GPRhythm::RhytmType::QUARTER};
+    }
+    return (*rhythm)->length();
+}
 
-GPRhythm::Tuplet GPBeat::tuplet() const { return (*rhythm)->tuplet(); }
+GPRhythm::Tuplet GPBeat::tuplet() const {
+    if (!rhythm) {
+        return {};
+    }
+    return (*rhythm)->tuplet();
+}
 
 void GPBeat::add_harmonic_mark_type(GPBeat::HarmonicMarkType type) {
     switch (type) {

@@ -6,8 +6,10 @@
 
 #include <cairo/cairo.h>
 #include <gtest/gtest.h>
+#include <loia/algo.h>
 #include <loia/arc.h>
 #include <loia/effect.h>
+#include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/vec.h>
@@ -16,7 +18,11 @@
 #include "draw/painter.h"
 #include "engrave/src/render/cairo_font_cache.h"
 #include "engrave/src/runtime/fonts_database.h"
+#include "engraving/infrastructure/mscwriter.h"
 #include "engraving/rw/write/write470_effects.h"
+#include "engraving/rw/write/writer.h"
+#include "global/io/buffer.h"
+#include "global/serialization/zipreader.h"
 #include "importexport/import_effects.h"
 #include "read_test_fixture.h"
 
@@ -29,6 +35,8 @@ TEST(Tier1Effects, OnMissingFontProvidesScopedFallbackWithoutPoisoningCache) {
     ASSERT_FALSE(font_bytes->empty());
 
     music::RuntimeFontsDatabase empty_db(loia::make_arc<const music::ActiveTable>());
+    empty_db.set_default_font(muse::draw::Font::Type::TEXT,
+                              muse::draw::FontDataKey(muse::draw::Font::FontFamily("MissingDefaultTier1Family"), false, false));
     muse::draw::CairoFontCache cache(empty_db);
 
     const auto draw_missing = [&]() -> bool {
@@ -51,26 +59,108 @@ TEST(Tier1Effects, OnMissingFontProvidesScopedFallbackWithoutPoisoningCache) {
     // Default (no EffectScope): missing font fails.
     EXPECT_FALSE(draw_missing());
 
-    // Scoped handler supplies a fallback face; draw succeeds.
+    // Scoped handler supplies temporary fallback bytes freed before Cairo replays/rasterizes the glyphs.
     int calls = 0;
     loia::String seen_family;
+    const cairo_rectangle_t extents{0.0, 0.0, 32.0, 32.0};
+    cairo_surface_t *recording = cairo_recording_surface_create(CAIRO_CONTENT_COLOR_ALPHA, &extents);
+    ASSERT_EQ(cairo_surface_status(recording), CAIRO_STATUS_SUCCESS);
     {
+        loia::Optional<loia::Vec<loia::u8>> temp_bytes = *font_bytes;
         const auto handler = [&](const muse::draw::OnMissingFont::Request &req) noexcept -> loia::Optional<muse::draw::FontData> {
             ++calls;
             seen_family = loia::String(req.family);
             muse::draw::FontData data;
             data.key = muse::draw::FontDataKey(muse::draw::Font::FontFamily("FreeSerif"), false, false);
-            data.data = loia::Span<const loia::u8>(font_bytes->data(), font_bytes->size());
+            data.data = loia::Span<const loia::u8>(temp_bytes->data(), temp_bytes->size());
             return data;
         };
         loia::EffectScope<muse::draw::OnMissingFont> scope(handler);
         EXPECT_TRUE(draw_missing());
+
+        cairo_t *rec_cr = cairo_create(recording);
+        {
+            muse::draw::Painter painter(rec_cr, cache);
+            muse::draw::Font font(muse::draw::Font::FontFamily("NoSuchTier1Family"), muse::draw::Font::Type::TEXT);
+            font.set_point_size_f(12.0);
+            painter.set_font(font);
+            painter.draw_text(muse::PointF(2.0, 16.0), loia::StrView("A"));
+            EXPECT_FALSE(painter.has_error());
+            EXPECT_TRUE(painter.end_draw());
+        }
+        cairo_destroy(rec_cr);
+
+        // Poison and free the temporary font bytes before rendering the recorded glyphs.
+        loia::fill(temp_bytes->begin(), temp_bytes->end(), static_cast<loia::u8>(0xDD));
+        temp_bytes.reset();
     }
     EXPECT_GE(calls, 1);
     EXPECT_EQ(seen_family, "nosuchtier1family");
 
+    cairo_surface_t *image = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 32, 32);
+    cairo_t *img_cr = cairo_create(image);
+    cairo_set_source_surface(img_cr, recording, 0.0, 0.0);
+    cairo_paint(img_cr);
+    EXPECT_EQ(cairo_status(img_cr), CAIRO_STATUS_SUCCESS);
+    cairo_surface_flush(image);
+    const unsigned char *pixels = cairo_image_surface_get_data(image);
+    const int byte_count = cairo_image_surface_get_stride(image) * cairo_image_surface_get_height(image);
+    bool has_ink = false;
+    for (int i = 0; i < byte_count; ++i) {
+        if (pixels[i] != 0) {
+            has_ink = true;
+            break;
+        }
+    }
+    EXPECT_TRUE(has_ink);
+    cairo_destroy(img_cr);
+    cairo_surface_destroy(image);
+    cairo_surface_destroy(recording);
+
     // Outside the scope: fallback was not persistently cached, so default failure returns.
     EXPECT_FALSE(draw_missing());
+}
+
+TEST(Tier1Effects, MscWriterSetErrorSuppressesContainerXmlAndClosedWriterFails) {
+    using namespace mu::engraving;
+
+    // P1-7: Marking MscWriter as failed suppresses META-INF/container.xml emission during close().
+    {
+        loia::Vec<loia::u8> archive_bytes;
+        muse::io::Buffer archive_buf(&archive_bytes);
+        ASSERT_TRUE(archive_buf.open(muse::io::IODevice::WRITE_ONLY));
+
+        MscWriter::Params params;
+        params.device = &archive_buf;
+        params.main_file_name = "score.mscx";
+        params.mode = MscIoMode::ZIP;
+        MscWriter writer(params);
+        ASSERT_TRUE(writer.open());
+
+        const loia::u8 style_bytes[] = {'<', 'm', 's', '/', '>'};
+        writer.write_style_file(loia::Span<const loia::u8>(style_bytes, sizeof(style_bytes)));
+        writer.set_error();
+        writer.close();
+        EXPECT_TRUE(writer.has_error());
+
+        archive_buf.close();
+        ASSERT_TRUE(archive_buf.open(muse::io::IODevice::READ_ONLY));
+        muse::ZipReader reader(&archive_buf);
+        EXPECT_FALSE(reader.file_exists("META-INF/container.xml"));
+    }
+
+    // P1-8: Writer::write_score against a closed IODevice must latch error and return false.
+    {
+        auto doc = g_engine->open(as_bytes(read_text(write470_fixture())));
+        ASSERT_TRUE(doc);
+        auto &master = master_of(**doc);
+
+        loia::Vec<loia::u8> out;
+        muse::io::Buffer closed_buf(&out);
+        EXPECT_FALSE(closed_buf.is_open());
+        EXPECT_FALSE(write::Writer().write_score(&master, &closed_buf));
+        EXPECT_TRUE(out.empty());
+    }
 }
 
 TEST(Tier1Effects, OnLossyFeatureOverridesRefusalAndWarningPolicy) {

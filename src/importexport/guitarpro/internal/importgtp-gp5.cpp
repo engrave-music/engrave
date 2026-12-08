@@ -111,8 +111,23 @@ void GuitarPro5::read_info() {
     read_delphi_string(); // transcriber
     read_delphi_string(); // instructions
     int n = read_int();
+    if (has_read_error() || n < 0) {
+        if (n < 0) {
+            set_read_error("Invalid Guitar Pro comment count");
+        }
+        return;
+    }
+    const size_t remaining = f->pos() <= f->size() ? f->size() - f->pos() : 0;
+    if (static_cast<size_t>(n) > remaining / 5) {
+        set_read_error("Invalid Guitar Pro comment count");
+        return;
+    }
     for (int i = 0; i < n; ++i) {
-        comments.push_back(read_delphi_string());
+        loia::String comment = read_delphi_string();
+        if (has_read_error()) {
+            break;
+        }
+        comments.push_back(loia::move(comment));
     }
 }
 
@@ -889,10 +904,12 @@ bool GuitarPro5::read(IODevice *io) {
 
     measures = read_int();
     staves = read_int();
-    if (measures == 0 || measures > 100000) {
+    if (has_read_error() || measures == 0 || measures > 100000) {
         return false;
     }
-    init_dynamics(staves);
+    if (!init_dynamics(staves)) {
+        return false;
+    }
 
     for (size_t str = 0; str < 7; ++str) {
         for (size_t staff = 0; staff < staves; ++staff) {
@@ -977,6 +994,9 @@ bool GuitarPro5::read(IODevice *io) {
     }
     read_measures(tempo);
     const Measure *m = score->first_measure();
+    if (!m) {
+        return false;
+    }
 
     // NOTE: GP doesn't support multiple tunings on one part
     // We're safe to just take the very first chord rest segment
@@ -1028,8 +1048,12 @@ bool GuitarPro5::read(IODevice *io) {
 
     loia::HashMap<int, int> counter;
     for (int i = 0; i < 19; ++i) {
-        if (articulations[i] != 0xFFFF) {
-            Measure *measure = to_measure(score->measure(articulations[i] - 1));
+        if (articulations[i] != 0xFFFF && articulations[i] > 0) {
+            MeasureBase *mb = score->measure(articulations[i] - 1);
+            Measure *measure = mb && mb->is_measure() ? to_measure(mb) : nullptr;
+            if (!measure) {
+                continue;
+            }
             if (i < 4) {
                 Segment *segment = measure->get_segment(SegmentType::BAR_LINE, measure->tick());
                 Symbol *sym = Factory::create_symbol(measure);

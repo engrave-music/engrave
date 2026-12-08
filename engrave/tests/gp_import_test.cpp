@@ -19,6 +19,7 @@
 #include <vector>
 
 #include <gtest/gtest.h>
+#include <loia/effect.h>
 #include <loia/flat_set.h>
 #include <loia/fmt.h>
 #include <loia/span.h>
@@ -43,6 +44,7 @@
 #include "global/io/buffer.h"
 #include "global/serialization/zipwriter.h"
 #include "importexport/guitarpro/internal/importgtp.h"
+#include "importexport/import_effects.h"
 #include <engrave/engrave.h>
 #include <engrave/fs.h>
 
@@ -532,6 +534,166 @@ TEST(GuitarProImport, GP7MalformedTimeSignatureAndFermataOffsetReturnInvalidInpu
         ASSERT_FALSE(res);
         EXPECT_EQ(res.error().code, engrave::ErrorCode::INVALID_INPUT);
     }
+}
+
+void append_i32_le(loia::Vec<loia::u8> &out, int32_t value) {
+    const auto u = static_cast<uint32_t>(value);
+    out.push_back(static_cast<loia::u8>(u & 0xFFu));
+    out.push_back(static_cast<loia::u8>((u >> 8) & 0xFFu));
+    out.push_back(static_cast<loia::u8>((u >> 16) & 0xFFu));
+    out.push_back(static_cast<loia::u8>((u >> 24) & 0xFFu));
+}
+
+void append_empty_delphi_string(loia::Vec<loia::u8> &out) {
+    append_i32_le(out, 1);
+    out.push_back(0);
+}
+
+loia::Vec<loia::u8> make_gp5_header_prefix() {
+    loia::Vec<loia::u8> out;
+    constexpr std::string_view ver = "FICHIER GUITAR PRO v5.10";
+    out.push_back(static_cast<loia::u8>(ver.size()));
+    for (char ch : ver) {
+        out.push_back(static_cast<loia::u8>(ch));
+    }
+    while (out.size() < 31) {
+        out.push_back(0);
+    }
+    // title, subtitle, artist, album, composer, poet, copyright, transcriber, instructions
+    for (int i = 0; i < 9; ++i) {
+        append_empty_delphi_string(out);
+    }
+    return out;
+}
+
+TEST(GuitarProImport, GP5TruncatedCommentCountAndInvalidStaffCountFailCleanly) {
+    // P1-1: Huge comment count immediately before EOF must stop without OOM or appending empty records.
+    {
+        auto bytes = make_gp5_header_prefix();
+        append_i32_le(bytes, 0x7FFFFFFF);
+        auto res = g_engine->open(bytes.span(), {.format = engrave::Format::GUITAR_PRO});
+        ASSERT_FALSE(res);
+        EXPECT_EQ(res.error().code, engrave::ErrorCode::INVALID_INPUT);
+    }
+
+    // P1-2: Invalid staff count (0) in GP5 must abort via init_dynamics() without reaching measure lookup.
+    {
+        auto bytes = make_gp5_header_prefix();
+        append_i32_le(bytes, 0); // 0 comments
+        // read_lyrics(): lyric_track(4) + from_beat(4) + word_pascal(4) + 4 * (int(4) + word_pascal(4))
+        for (int i = 0; i < 11; ++i) {
+            append_i32_le(bytes, 0);
+        }
+        // read_page_setup() for v5.10: skip(49) + 11 * (skip(4) + byte_pascal_string(len 0))
+        for (int i = 0; i < 49; ++i) {
+            bytes.push_back(0);
+        }
+        for (int i = 0; i < 11; ++i) {
+            append_i32_le(bytes, 0);
+            bytes.push_back(0);
+        }
+        append_i32_le(bytes, 120); // tempo
+        bytes.push_back(0);        // version > 500 skip(1)
+        append_i32_le(bytes, 0);   // key
+        bytes.push_back(0);        // octave
+        // read_channels(): gp_max_track_number * 2 channels * 12 bytes
+        for (int i = 0; i < mu::iex::guitarpro::gp_max_track_number * 2 * 12; ++i) {
+            bytes.push_back(0);
+        }
+        // articulations: 19 uint16_t entries; set entry 0 to measure 1 to guard against null deref if control kept going
+        bytes.push_back(1);
+        bytes.push_back(0);
+        for (int i = 1; i < 19; ++i) {
+            bytes.push_back(0xFF);
+            bytes.push_back(0xFF);
+        }
+        append_i32_le(bytes, 0); // skip(4)
+        append_i32_le(bytes, 1); // measures = 1
+        append_i32_le(bytes, 0); // staves = 0 -> init_dynamics() must fail
+
+        auto res = g_engine->open(bytes.span(), {.format = engrave::Format::GUITAR_PRO});
+        ASSERT_FALSE(res);
+        EXPECT_EQ(res.error().code, engrave::ErrorCode::INVALID_INPUT);
+    }
+}
+
+TEST(GuitarProImport, GP7SkipMissingRhythmAndMissingBarPreservesTrackAlignment) {
+    using namespace mu::iex;
+
+    const auto skip_handler = [](const OnImportDiagnostic::Request &) noexcept { return ImportRecovery::Skip; };
+
+    // P1-3: Beat with unresolved rhythm ref or omitted Rhythm must abort by default and safely skip when Skip is chosen.
+    for (const std::string_view beat_xml : {
+             std::string_view(R"(<Beat id="0"><Dynamic>MF</Dynamic><Rhythm ref="999"/><Notes>0</Notes></Beat>)"),
+             std::string_view(R"(<Beat id="0"><Dynamic>MF</Dynamic><Notes>0</Notes></Beat>)"),
+         }) {
+        std::string xml = minimal_gp7_xml("4/4", "");
+        const std::string target = R"(<Beat id="0"><Dynamic>MF</Dynamic><Rhythm ref="0"/><Notes>0</Notes></Beat>)";
+        const auto pos = xml.find(target);
+        ASSERT_NE(pos, std::string::npos);
+        xml.replace(pos, target.size(), beat_xml);
+
+        const auto bytes = make_gp7_archive(xml);
+        const auto default_res = g_engine->open(bytes.span(), {.format = engrave::Format::GUITAR_PRO});
+        ASSERT_FALSE(default_res);
+        EXPECT_EQ(default_res.error().code, engrave::ErrorCode::INVALID_INPUT);
+
+        loia::EffectScope<OnImportDiagnostic> scope(skip_handler);
+        const auto skip_res = g_engine->open(bytes.span(), {.format = engrave::Format::GUITAR_PRO});
+        ASSERT_TRUE(skip_res) << skip_res.error().message.c_str();
+    }
+
+    // P1-4: Two-track GP7 with missing Bar ID on track 0 must preserve track 1 alignment when Skip is chosen.
+    const std::string two_track_xml = R"(<?xml version="1.0" encoding="utf-8"?>
+<GPIF><GPVersion>7.5.0</GPVersion><Score><Title>T</Title></Score>
+<MasterTrack><Tracks>0 1</Tracks><Automations><Automation><Type>Tempo</Type><Linear>false</Linear><Bar>0</Bar><Position>0</Position><Value>120 2</Value></Automation></Automations></MasterTrack>
+<Tracks>
+<Track id="0"><Name><![CDATA[Guitar 1]]></Name><ShortName><![CDATA[G1]]></ShortName>
+<InstrumentSet><Name>Electric Guitar</Name><Type>electricGuitar</Type><LineCount>5</LineCount></InstrumentSet>
+<Transpose><Chromatic>0</Chromatic><Octave>-1</Octave></Transpose>
+<Staves><Staff><Properties><Property name="Tuning"><Pitches>40 45 50 55 59 64</Pitches></Property></Properties></Staff></Staves>
+</Track>
+<Track id="1"><Name><![CDATA[Guitar 2]]></Name><ShortName><![CDATA[G2]]></ShortName>
+<InstrumentSet><Name>Electric Guitar</Name><Type>electricGuitar</Type><LineCount>5</LineCount></InstrumentSet>
+<Transpose><Chromatic>0</Chromatic><Octave>-1</Octave></Transpose>
+<Staves><Staff><Properties><Property name="Tuning"><Pitches>40 45 50 55 59 64</Pitches></Property></Properties></Staff></Staves>
+</Track>
+</Tracks>
+<MasterBars><MasterBar><Key><AccidentalCount>0</AccidentalCount><Mode>Major</Mode></Key><Time>4/4</Time><Bars>999 1</Bars></MasterBar></MasterBars>
+<Bars><Bar id="1"><Clef>G2</Clef><Voices>0 -1 -1 -1</Voices></Bar></Bars>
+<Voices><Voice id="0"><Beats>0</Beats></Voice></Voices>
+<Beats><Beat id="0"><Dynamic>MF</Dynamic><Rhythm ref="0"/><Notes>0</Notes></Beat></Beats>
+<Notes><Note id="0"><Properties><Property name="Fret"><Fret>0</Fret></Property><Property name="Midi"><Number>64</Number></Property><Property name="String"><String>5</String></Property></Properties></Note></Notes>
+<Rhythms><Rhythm id="0"><NoteValue>Whole</NoteValue></Rhythm></Rhythms></GPIF>)";
+
+    const auto two_track_bytes = make_gp7_archive(two_track_xml);
+    const auto default_two = g_engine->open(two_track_bytes.span(), {.format = engrave::Format::GUITAR_PRO});
+    ASSERT_FALSE(default_two);
+    EXPECT_EQ(default_two.error().code, engrave::ErrorCode::INVALID_INPUT);
+
+    loia::EffectScope<OnImportDiagnostic> scope(skip_handler);
+    auto skip_two = g_engine->open(two_track_bytes.span(), {.format = engrave::Format::GUITAR_PRO});
+    ASSERT_TRUE(skip_two) << skip_two.error().message.c_str();
+
+    mu::engraving::MasterScore *master = engrave::DocumentAccess::master_score(**skip_two);
+    ASSERT_NE(master, nullptr);
+    ASSERT_EQ(master->nstaves(), 2u);
+    const mu::engraving::Measure *m = master->first_measure();
+    ASSERT_NE(m, nullptr);
+
+    size_t staff0_chords = 0;
+    size_t staff1_chords = 0;
+    for (mu::engraving::Segment *seg = m->first(mu::engraving::SegmentType::CHORD_REST); seg;
+         seg = seg->next(mu::engraving::SegmentType::CHORD_REST)) {
+        if (auto *e0 = seg->element(0); e0 && e0->is_chord()) {
+            ++staff0_chords;
+        }
+        if (auto *e1 = seg->element(mu::engraving::voices); e1 && e1->is_chord()) {
+            ++staff1_chords;
+        }
+    }
+    EXPECT_EQ(staff0_chords, 0u);
+    EXPECT_EQ(staff1_chords, 1u);
 }
 
 } // namespace

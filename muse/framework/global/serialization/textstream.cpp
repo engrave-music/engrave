@@ -57,7 +57,7 @@ void TextStream::flush() {
         return;
     }
     if (!device_ || !device_->is_open()) {
-        if (budget_ && !budget_->poll()) {
+        if (!buf_.empty() || (budget_ && !budget_->poll())) {
             failed_ = true;
             buf_.clear();
         }
@@ -178,6 +178,11 @@ void TextStream::write(const char *ch, size_t len) {
     if (failed_) [[unlikely]]
         return;
     if (len == 0) return;
+    if (!device_ || !device_->is_open()) {
+        failed_ = true;
+        buf_.clear();
+        return;
+    }
 
     if (len < ::textstream_buffersize && buf_.size() < ::textstream_buffersize - len) {
         buf_.append_range(loia::Span<const uint8_t>(reinterpret_cast<const uint8_t *>(ch), len));

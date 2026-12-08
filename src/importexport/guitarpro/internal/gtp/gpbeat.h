@@ -107,6 +107,8 @@ struct GPBeat {
 
     LegatoType legato_type() const { return legato; }
 
+    bool has_rhythm() const noexcept { return rhythm.has_value(); }
+
     loia::Pair<int, GPRhythm::RhytmType> lenth() const;
     GPRhythm::Tuplet tuplet() const;
 
