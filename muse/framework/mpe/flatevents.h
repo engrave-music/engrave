@@ -8,8 +8,8 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <stdexcept>
 
+#include <loia/expected.h>
 #include <loia/fn.h>
 #include <loia/optional.h>
 #include <loia/span.h>
@@ -28,13 +28,17 @@ struct Span {
     std::uint32_t count = 0;
 };
 
-//! The records of buf that span names; a span outside the buffer throws StoreLimit
+//! The records of buf that span names; a span outside the buffer returns StoreLimit
 template <class T>
-loia::Span<const T> checked_span(const Buf<T> &buf, const Span span) {
-    if (checked_grow<T>(span.first, span.count) > buf.size()) {
-        throw StoreLimit{"flat record span exceeds its buffer"};
+loia::Expected<loia::Span<const T>, StoreLimit> checked_span(const Buf<T> &buf, const Span span) noexcept {
+    const auto end = try_checked_grow<T>(span.first, span.count);
+    if (!end) {
+        return loia::Unexpected(end.error());
     }
-    return {buf.data() + span.first, span.count};
+    if (*end > buf.size()) {
+        return loia::Unexpected(StoreLimit{"flat record span exceeds its buffer"});
+    }
+    return loia::Span<const T>{buf.data() + span.first, span.count};
 }
 
 //! The ArticulationMeta fields the sequencer reads; type is also the legacy map key
@@ -152,25 +156,40 @@ struct TrackEvents;
 
 //! Bounded cancellation inside the emission loops (design 4.4): checkpoint runs after every
 //! k_stride frozen records (notes, articulations, curve points, cold events, empty groups,
-//! dynamic points), counted across calls. It may throw to abort; the store is then discarded
+//! dynamic points), counted across calls. Returning true stops emission; the store is then discarded.
 struct FreezeProgress {
     static constexpr std::uint32_t k_stride = 4096;
 
-    loia::Optional<loia::FnRef<void()>> checkpoint = loia::nullopt;
+    loia::Optional<loia::FnRef<bool()>> checkpoint = loia::nullopt;
     std::uint32_t pending = 0;
+    bool cancelled = false;
+    loia::Optional<StoreLimit> limit_error;
 #ifdef ENGRAVE_PLAYBACK_HARNESS
     // Dump A reads the original articulation data before it leaves the renderer.
     loia::Optional<loia::FnRef<loia::String(const TrackEvents &, const NoteRecord &, const ArticulationMap &)>> dump_note = loia::nullopt;
 #endif
 
-    void advance() {
+    bool stopped() const noexcept { return cancelled || limit_error.has_value(); }
+
+    void set_limit(const StoreLimit limit = StoreLimit{}) noexcept {
+        if (!limit_error) {
+            limit_error = limit;
+        }
+    }
+
+    bool advance() {
+        if (stopped()) {
+            return false;
+        }
         if (++pending < k_stride) {
-            return;
+            return true;
         }
         pending = 0;
-        if (checkpoint) {
-            (*checkpoint)();
+        if (checkpoint && (*checkpoint)()) {
+            cancelled = true;
+            return false;
         }
+        return true;
     }
 };
 
@@ -189,19 +208,25 @@ struct TrackEvents {
     loia::Vec<loia::String> note_dumps;
 #endif
 
-    loia::Span<const ArticulationRecord> note_articulations(const NoteRecord &note) const {
+    loia::Expected<loia::Span<const ArticulationRecord>, StoreLimit> note_articulations(const NoteRecord &note) const noexcept {
         return view(articulations, note.articulations);
     }
 
-    loia::Span<const CurvePoint> pitch_curve(const NoteRecord &note) const { return view(curve_points, note.pitch_curve); }
+    loia::Expected<loia::Span<const CurvePoint>, StoreLimit> pitch_curve(const NoteRecord &note) const noexcept {
+        return view(curve_points, note.pitch_curve);
+    }
 
-    loia::Span<const CurvePoint> expression_curve(const NoteRecord &note) const { return view(curve_points, note.expression_curve); }
+    loia::Expected<loia::Span<const CurvePoint>, StoreLimit> expression_curve(const NoteRecord &note) const noexcept {
+        return view(curve_points, note.expression_curve);
+    }
 
-    loia::Span<const DynamicPoint> layer_points(const DynamicLayer &layer) const { return view(dynamic_points, layer.points); }
+    loia::Expected<loia::Span<const DynamicPoint>, StoreLimit> layer_points(const DynamicLayer &layer) const noexcept {
+        return view(dynamic_points, layer.points);
+    }
 
 private:
     template <class T>
-    static loia::Span<const T> view(const Buf<T> &buf, const Span span) {
+    static loia::Expected<loia::Span<const T>, StoreLimit> view(const Buf<T> &buf, const Span span) noexcept {
         return checked_span(buf, span);
     }
 };

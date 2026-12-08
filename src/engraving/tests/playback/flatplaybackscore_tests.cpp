@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include <array>
 #include <memory>
-#include <stdexcept>
 #include <tuple>
 #include <type_traits>
 #include <vector>
@@ -172,7 +171,7 @@ TEST(FlatPlaybackStoreTests, FreezeDynamicsPreservesAutomationArrivalAndClearsOl
     FreezeProgress progress;
     freeze_dynamics(track, make_dynamics(), progress);
     ASSERT_EQ(track.dynamic_layers.size(), 2u);
-    const auto points = track.layer_points(track.dynamic_layers.back());
+    const auto points = track.layer_points(track.dynamic_layers.back()).value();
     ASSERT_EQ(points.size(), 2u);
     EXPECT_EQ(points[1].at, 1000000);
     const auto *arrival = loia::get_if<mpe::AutomationPoint::ExplicitArrival>(&points[1].point.in_value);
@@ -219,18 +218,18 @@ TEST(FlatPlaybackStoreTests, EmissionPreservesOrderAndFields) {
     EXPECT_EQ(*note.velocity_override, 0.375f);
     EXPECT_FALSE(track.notes[0].velocity_override.has_value());
 
-    const auto articulations = track.note_articulations(note);
+    const auto articulations = track.note_articulations(note).value();
     ASSERT_EQ(articulations.size(), 2u);
     EXPECT_EQ(articulations[0].type, ArticulationType::STACCATO);
     EXPECT_EQ(articulations[0].timestamp, 1);
     EXPECT_EQ(articulations[0].overall_duration, 300000);
     EXPECT_EQ(articulations[1].type, ArticulationType::TENUTO);
 
-    const auto pitch = track.pitch_curve(note);
+    const auto pitch = track.pitch_curve(note).value();
     ASSERT_EQ(pitch.size(), 2u);
     EXPECT_EQ(pitch[1].at, 5000);
     EXPECT_EQ(pitch[1].value, -1200);
-    const auto expression = track.expression_curve(note);
+    const auto expression = track.expression_curve(note).value();
     ASSERT_EQ(expression.size(), 11u);
     EXPECT_EQ(expression.front().value, 7000);
     EXPECT_EQ(expression.back().at, hundred_percent);
@@ -243,7 +242,7 @@ TEST(FlatPlaybackStoreTests, EmissionPreservesOrderAndFields) {
 
     ASSERT_EQ(track.dynamic_layers.size(), 2u);
     EXPECT_EQ(track.dynamic_layers[0].layer, 1u);
-    EXPECT_EQ(track.layer_points(track.dynamic_layers[1]).size(), 2u);
+    EXPECT_EQ(track.layer_points(track.dynamic_layers[1]).value().size(), 2u);
     EXPECT_EQ(track.setup.id, loia::String("violin"));
 
     // Dynamics are assigned, not appended.
@@ -256,20 +255,20 @@ TEST(FlatPlaybackStoreTests, EmissionRejectsMismatchedArticulationKey) {
     FreezeProgress progress;
     ArticulationMap articulations;
     articulations.emplace(ArticulationType::ACCENT, applied(ArticulationType::MARCATO, 0, 1));
-    EXPECT_THROW(emit_note(track, 0, {}, articulations, {}, progress), std::logic_error);
+    EXPECT_DEATH(emit_note(track, 0, {}, articulations, {}, progress), "");
     EXPECT_TRUE(track.notes.empty());
 
     const std::array<CurvePoint, 2> unordered{{{5000, 100}, {5000, 200}}};
-    EXPECT_THROW(emit_note(track, 0, {}, {}, unordered, progress), std::logic_error);
+    EXPECT_DEATH(emit_note(track, 0, {}, {}, unordered, progress), "");
     EXPECT_TRUE(track.notes.empty());
 
     // Passing a custom pitch curve that aliases track.curve_points survives forced buffer growth.
     const std::array<CurvePoint, 2> seed{{{0, 0}, {5000, 750}}};
     emit_note(track, 0, {0, 1000, 0, 0, 6000, 5000, 2.0}, {}, seed, progress);
     for (int i = 0; i < 8; ++i) {
-        emit_note(track, i + 1, {0, 1000, 0, 0, 6000, 5000, 2.0}, {}, track.pitch_curve(track.notes[0]), progress);
+        emit_note(track, i + 1, {0, 1000, 0, 0, 6000, 5000, 2.0}, {}, track.pitch_curve(track.notes[0]).value(), progress);
     }
-    const auto copied = track.pitch_curve(track.notes.back());
+    const auto copied = track.pitch_curve(track.notes.back()).value();
     ASSERT_EQ(copied.size(), 2u);
     EXPECT_EQ(copied[0].at, 0);
     EXPECT_EQ(copied[0].value, 0);
@@ -296,7 +295,7 @@ TEST(FlatPlaybackStoreTests, EmissionRejectsMismatchedArticulationKey) {
 
     TrackEvents scaled_track;
     emit_note(scaled_track, 0, {0, 1000, 0, 0, 6000, 5000, 2.0}, scaled_arts, {}, progress);
-    const auto clamped_pitch = scaled_track.pitch_curve(scaled_track.notes[0]);
+    const auto clamped_pitch = scaled_track.pitch_curve(scaled_track.notes[0]).value();
     ASSERT_EQ(clamped_pitch.size(), 2u);
     EXPECT_EQ(clamped_pitch[0].value, loia::max_value<pitch_level_t>());
     EXPECT_EQ(clamped_pitch[1].value, loia::min_value<pitch_level_t>());
@@ -329,8 +328,8 @@ TEST(FlatPlaybackStoreTests, CurvePointsRetainSignedValuesAndAmplitude) {
         FreezeProgress progress;
         emit_note(track, 0, {0, 1000, 0, 0, 6500, dynamic_level_from_type(mpe::DynamicType::NATURAL)}, articulations, cases[i], progress);
         ASSERT_EQ(track.notes.size(), 1u);
-        const auto pitch = track.pitch_curve(track.notes.front());
-        const auto expression = track.expression_curve(track.notes.front());
+        const auto pitch = track.pitch_curve(track.notes.front()).value();
+        const auto expression = track.expression_curve(track.notes.front()).value();
         ASSERT_EQ(pitch.size(), cases[i].size());
         ASSERT_EQ(expression.size(), cases[i].size());
         for (std::size_t j = 0; j < cases[i].size(); ++j) {
@@ -351,20 +350,22 @@ TEST(FlatPlaybackStoreTests, CurvePointsRetainSignedValuesAndAmplitude) {
 TEST(FlatPlaybackStoreTests, FreezeLoopsPollWithinTheStride) {
     constexpr std::uint32_t stride = FreezeProgress::k_stride;
 
-    struct Cancelled {};
-
     {
         std::vector<TextArticulationEvent> texts(stride * 2 + 10, make_text("t", 1));
         TrackEvents track;
-        auto cancel = [] { throw Cancelled{}; };
+        auto cancel = [] { return true; };
         FreezeProgress progress{.checkpoint = cancel};
-        EXPECT_THROW(freeze_cold_events(track, 0, loia::Span{texts}, progress), Cancelled);
+        freeze_cold_events(track, 0, loia::Span{texts}, progress);
+        EXPECT_TRUE(progress.cancelled);
         EXPECT_EQ(track.cold.size(), stride);
     }
     {
         TrackEvents track;
         std::uint32_t polls = 0;
-        auto bump = [&polls] { ++polls; };
+        auto bump = [&polls] {
+            ++polls;
+            return false;
+        };
         FreezeProgress progress{.checkpoint = bump};
         for (std::uint32_t i = 0; i < stride + 1; ++i) emit_fixture_note(track, 0, 6500, false, progress);
         EXPECT_EQ(polls, 16u);
@@ -376,15 +377,19 @@ TEST(FlatPlaybackStoreTests, FreezeLoopsPollWithinTheStride) {
         DynamicAutomationLayers layers;
         layers.emplace(0, loia::make_arc<const DynamicAutomationMap>(loia::move(curve)));
         TrackEvents track;
-        auto cancel = [] { throw Cancelled{}; };
+        auto cancel = [] { return true; };
         FreezeProgress progress{.checkpoint = cancel};
-        EXPECT_THROW(freeze_dynamics(track, layers, progress), Cancelled);
+        freeze_dynamics(track, layers, progress);
+        EXPECT_TRUE(progress.cancelled);
         EXPECT_EQ(track.dynamic_points.size(), stride);
     }
     {
         TrackEvents track;
         std::uint32_t polls = 0;
-        auto bump = [&polls] { ++polls; };
+        auto bump = [&polls] {
+            ++polls;
+            return false;
+        };
         FreezeProgress progress{.checkpoint = bump};
         const std::vector<SyllableEvent> one{make_syllable("a", 0)};
         for (std::uint32_t i = 0; i < stride * 3; ++i) freeze_cold_events(track, i, loia::Span{one}, progress);
@@ -398,9 +403,9 @@ TEST(FlatPlaybackStoreTests, RecordSpansAreChecked) {
     TrackEvents &track = fixture.flat.track(fixture.id);
     NoteRecord note = track.notes[0];
     note.pitch_curve.count = static_cast<std::uint32_t>(track.curve_points.size()) + 1;
-    EXPECT_THROW(loia::ignore = track.pitch_curve(note), StoreLimit);
+    EXPECT_FALSE(track.pitch_curve(note).has_value());
     note.pitch_curve = {loia::max_value<std::uint32_t>(), 1};
-    EXPECT_THROW(loia::ignore = track.pitch_curve(note), StoreLimit);
+    EXPECT_FALSE(track.pitch_curve(note).has_value());
 }
 
 // The sequencer lowers records in (group, seq) order regardless of emission order.
@@ -412,7 +417,7 @@ TEST(FlatPlaybackStoreTests, SequencerLowersRecordsInGroupOrder) {
     const auto lower = [](const TrackEvents &events) {
         TimelineSequencer sequencer;
         sequencer.init(events.setup, loia::nullopt, false, muse::audio::synth::k_fluid_channel_count);
-        sequencer.load(events);
+        EXPECT_TRUE(sequencer.load(events).has_value());
         std::vector<loia::Pair<timestamp_t, std::uint32_t>> timeline;
         for (const auto &entry : sequencer.main_stream_events_.events) timeline.push_back({entry.timestamp, entry.event.note()});
         return timeline;
@@ -469,7 +474,10 @@ protected:
         out.score = read_model_fixture(file);
         EXPECT_TRUE(out.score) << file.c_str();
         if (!out.score) return out;
-        out.playback = PlaybackScoreBuilder{profiles_}.build(out.score.get());
+        auto built = PlaybackScoreBuilder{profiles_}.build(out.score.get());
+        EXPECT_TRUE(built.has_value()) << file.c_str();
+        if (!built) return out;
+        out.playback = loia::move(*built);
         out.track = first_part_track(out.playback, *out.score);
         EXPECT_TRUE(out.track) << file.c_str();
         return out;
@@ -558,7 +566,7 @@ TEST_F(PlaybackScoreBuilderTests, IntegratesTempoChangesWithinNotes) {
         const auto &note = built.track->notes[i];
         EXPECT_NEAR(note.nominal_duration, expected[i], 2000);
         if (i >= expected.size() - 2) {
-            const auto articulations = built.track->note_articulations(note);
+            const auto articulations = built.track->note_articulations(note).value();
             ASSERT_EQ(articulations.size(), 1u);
             EXPECT_EQ(articulations.front().type, ArticulationType::PEDAL);
             EXPECT_NEAR(articulations.front().timestamp, note.nominal_timestamp, 2000);
@@ -580,7 +588,7 @@ TEST_F(PlaybackScoreBuilderTests, AppliesSpannersToTheirCoveredNotes) {
         const bool covered = beat % 4 == 1 || beat % 4 == 2;
         const auto expected = covered ? types[beat / 4] : ArticulationType::STANDARD;
         do {
-            const auto articulations = built.track->note_articulations(built.track->notes[next++]);
+            const auto articulations = built.track->note_articulations(built.track->notes[next++]).value();
             ASSERT_EQ(articulations.size(), 1u);
             EXPECT_EQ(articulations.front().type, expected);
             if (covered) {
@@ -600,7 +608,7 @@ TEST_F(PlaybackScoreBuilderTests, ResetsPizzicatoAtArco) {
         SCOPED_TRACE(i);
         const auto &note = built.track->notes[i];
         EXPECT_EQ(note.group_timestamp, i * quarter_at_120);
-        const auto articulations = built.track->note_articulations(note);
+        const auto articulations = built.track->note_articulations(note).value();
         ASSERT_EQ(articulations.size(), i == 0 ? 2u : 1u);
         EXPECT_TRUE(contains_articulation(articulations, i < 2 ? ArticulationType::PIZZICATO : ArticulationType::STANDARD));
         if (i == 0) EXPECT_TRUE(contains_articulation(articulations, ArticulationType::STACCATISSIMO));
@@ -611,7 +619,7 @@ TEST_F(PlaybackScoreBuilderTests, ResolvesSparseDynamicsAcrossHairpins) {
     const auto built = build_fixture("dynamics/dynamics.mscx");
     ASSERT_TRUE(built.track);
     ASSERT_FALSE(built.track->dynamic_layers.empty());
-    const auto curve = built.track->layer_points(built.track->dynamic_layers.front());
+    const auto curve = built.track->layer_points(built.track->dynamic_layers.front()).value();
     ASSERT_FALSE(curve.empty());
     EXPECT_LT(curve.size(), 10u);
     const auto level_at = [&](timestamp_t time) { return dynamic_level_from_normalized(evaluate_curve_at(curve, time)); };
@@ -660,7 +668,9 @@ TEST_F(PlaybackScoreBuilderTests, ResolvesSetupDataForMultiInstrumentScore) {
     };
     const SetupMap expected_setup_data = SetupMap::from_span(expected_entries);
 
-    const auto playback = PlaybackScoreBuilder{profiles_}.build(score.get());
+    const auto playback_res = PlaybackScoreBuilder{profiles_}.build(score.get());
+    ASSERT_TRUE(playback_res.has_value());
+    const auto &playback = *playback_res;
     for (const Part *part : score->parts()) {
         for (const auto &pair : part->instruments()) {
             const loia::String &instrument_id = pair.second->id();
@@ -683,7 +693,9 @@ TEST_F(PlaybackScoreBuilderTests, FallsBackToStandardArticulationWhenUnsupported
     muse::mpe::ArticulationProfileBundle standard_only_bundle;
     standard_only_bundle.profiles.fill(standard_only_profile);
 
-    const auto playback = PlaybackScoreBuilder{standard_only_bundle}.build(score.get());
+    const auto playback_res = PlaybackScoreBuilder{standard_only_bundle}.build(score.get());
+    ASSERT_TRUE(playback_res.has_value());
+    const auto &playback = *playback_res;
     for (const Part *part : {score->parts()[0], score->parts()[1]}) {
         const loia::String instrument_id_str = part->instrument_id();
         const char *instrument_id = instrument_id_str.c_str();
@@ -691,7 +703,7 @@ TEST_F(PlaybackScoreBuilderTests, FallsBackToStandardArticulationWhenUnsupported
         ASSERT_TRUE(track) << instrument_id;
         ASSERT_EQ(track->notes.size(), 8u) << instrument_id;
         for (const NoteRecord &note : track->notes) {
-            const auto articulations = track->note_articulations(note);
+            const auto articulations = track->note_articulations(note).value();
             ASSERT_EQ(articulations.size(), 1u) << instrument_id;
             EXPECT_EQ(articulations.front().type, ArticulationType::STANDARD) << instrument_id;
             EXPECT_GT(note.actual_duration, 0) << instrument_id;
@@ -706,7 +718,9 @@ TEST_F(PlaybackScoreBuilderTests, RendersFixtureNotesAndOptionalMetronome) {
         score->init_automation();
         PlaybackScoreBuilder builder{profiles_};
         builder.metronome_enabled = metronome;
-        const auto flat = builder.build(score.get());
+        const auto flat_res = builder.build(score.get());
+        ASSERT_TRUE(flat_res.has_value()) << path.c_str();
+        const auto &flat = *flat_res;
 
         const auto *clicks = flat.find(playback_metronome_track_id());
         ASSERT_TRUE(clicks) << path.c_str();
@@ -724,7 +738,9 @@ TEST_F(PlaybackScoreBuilderTests, BuilderCarriesDistinctPresets) {
     const std::unique_ptr<MasterScore> score(ScoreRW::read_score(fixture, true));
     ASSERT_TRUE(score);
     score->init_automation();
-    const auto flat = PlaybackScoreBuilder{profiles_}.build(score.get());
+    const auto flat_res = PlaybackScoreBuilder{profiles_}.build(score.get());
+    ASSERT_TRUE(flat_res.has_value());
+    const auto &flat = *flat_res;
 
     const TrackEvents *track = first_part_track(flat, *score);
     ASSERT_TRUE(track);
@@ -751,25 +767,28 @@ TEST_F(PlaybackScoreBuilderTests, BuilderPollsAndClearsTheCheckpoint) {
     const PlaybackScoreBuilder builder{profiles_};
 
     std::uint64_t built_polls = 0;
-    const auto count_poll = [&] { ++built_polls; };
-    auto flat = builder.build(score.get(), count_poll);
+    const auto count_poll = [&] {
+        ++built_polls;
+        return false;
+    };
+    auto flat_res = builder.build(score.get(), count_poll);
+    ASSERT_TRUE(flat_res.has_value());
+    auto &flat = *flat_res;
     const auto polls_before_release = built_polls;
-    flat.release();
+    EXPECT_TRUE(flat.release());
     EXPECT_EQ(built_polls, polls_before_release);
     EXPECT_GT(built_polls, 50u);
 
-    struct Cancelled {};
-
     std::uint64_t polls = 0;
-    EXPECT_THROW(loia::ignore = builder.build(score.get(),
-                                              [&] {
-                                                  if (++polls == 50) throw Cancelled{};
-                                              }),
-                 Cancelled);
+    const auto cancelled = builder.build(score.get(), [&] { return ++polls == 50; });
+    ASSERT_FALSE(cancelled.has_value());
+    EXPECT_EQ(cancelled.error().kind, PlaybackBuildError::Kind::Cancelled);
 }
 
 TEST_F(PlaybackScoreBuilderTests, BuilderReturnsNoTracksForNullScore) {
-    EXPECT_TRUE(PlaybackScoreBuilder{profiles_}.build(nullptr).tracks.empty());
+    const auto built = PlaybackScoreBuilder{profiles_}.build(nullptr);
+    ASSERT_TRUE(built.has_value());
+    EXPECT_TRUE(built->tracks.empty());
 }
 
 TEST_F(PlaybackScoreBuilderTests, RendererEmitsEmptyGroupsAndAppendsToExistingKeys) {
@@ -841,8 +860,6 @@ struct PlaybackContextReleaseTestAccess {
 } // namespace mu::engraving
 
 TEST(FlatPlaybackStoreTests, ReleaseDrainsMultiChunkAndFinishesAfterCancellation) {
-    struct Cancelled {};
-
     for (const std::size_t cancel_at : {std::size_t{0}, std::size_t{2}}) {
         PlaybackScore score;
         score.context = loia::make_arc<PlaybackContext>(nullptr);
@@ -853,19 +870,20 @@ TEST(FlatPlaybackStoreTests, ReleaseDrainsMultiChunkAndFinishesAfterCancellation
 
         std::size_t previous = 10000, polls = 0;
         const auto release = [&] {
-            score.release([&] {
+            return score.release([&] {
                 const std::size_t current = (score.context ? PlaybackContextReleaseTestAccess::size(**score.context) : 0) +
                                             (score.tracks.empty() ? 0 : score.tracks.front().second.cold.size());
                 EXPECT_LE(previous - current, 4096u);
                 previous = current;
-                if (++polls == cancel_at) throw Cancelled{};
+                ++polls;
+                return cancel_at != 0 && polls == cancel_at;
             });
         };
         if (cancel_at) {
-            EXPECT_THROW(release(), Cancelled);
+            EXPECT_FALSE(release());
             EXPECT_EQ(polls, cancel_at);
         } else {
-            release();
+            EXPECT_TRUE(release());
             EXPECT_GE(polls, 3u);
         }
         EXPECT_TRUE(score.tracks.empty());
@@ -873,16 +891,12 @@ TEST(FlatPlaybackStoreTests, ReleaseDrainsMultiChunkAndFinishesAfterCancellation
         EXPECT_TRUE(owner.expired());
     }
 
-    // PlaybackPartData::~PlaybackPartData drains in polled strides without escaping during stack unwind.
+    // PlaybackPartData::~PlaybackPartData drains in polled strides without aborting on cancellation.
     std::size_t polls = 0;
-    const auto unwind_check = [&] {
-        const auto checkpoint = [&] {
-            if (++polls == 2u) throw Cancelled{};
-        };
+    {
+        const auto checkpoint = [&] { return ++polls == 2u; };
         PlaybackPartData data(checkpoint);
         for (int i = 0; i < 5000; ++i) data.syllables[i].push_back(SyllableEvent{loia::String("s")});
-        throw Cancelled{};
-    };
-    EXPECT_THROW(unwind_check(), Cancelled);
+    }
     EXPECT_EQ(polls, 2u);
 }

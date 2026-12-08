@@ -64,12 +64,17 @@ struct XmlWriter : muse::XmlStreamWriter {
 
     void comment(const loia::String &text);
 
+    void fail(loia::String message);
+
+    const loia::String &error_string() const noexcept { return error_string_; }
+
     static loia::String xml_string(const loia::String &);
 
 private:
     void tag_property(loia::StrView name, PType type, const PropertyValue &data);
 
     loia::Vec<loia::Pair<const EngravingObject *, loia::StrView>> elements_value;
+    loia::String error_string_;
     bool record_elements = false;
 };
 } // namespace mu::engraving

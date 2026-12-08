@@ -2,8 +2,6 @@
 // Native runtime font services and retained asset storage.
 #include "runtime_assets.h"
 
-#include <exception>
-
 #include <ft2build.h>
 #include <loia/arc.h>
 #include <loia/atomic.h>
@@ -367,12 +365,8 @@ RuntimeAssets::RuntimeAssets(loia::StrView cache_root) : impl_(loia::make_box<Im
 
 RuntimeAssets::~RuntimeAssets() {
     if (!impl_->owner.installed) return;
-    try {
-        if (auto closed = shutdown(); !closed) {
-            loia::eprintln("Runtime resource cleanup: {}", closed.error());
-        }
-    } catch (const std::exception &error) {
-        loia::eprintln("Runtime resource cleanup: {}", error.what());
+    if (auto closed = shutdown(); !closed) {
+        loia::eprintln("Runtime resource cleanup: {}", closed.error());
     }
 }
 

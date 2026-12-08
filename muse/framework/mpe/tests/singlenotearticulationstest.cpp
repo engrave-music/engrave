@@ -49,8 +49,8 @@ TEST(MpeSingleNoteArticulationsTest, SingleArticulationPatterns) {
     const auto std_seg = make_segment(hundred_percent, 0, 0, k_natural);
     const TrackEvents std_track = run(ArticulationType::STANDARD, std_seg);
     ASSERT_EQ(std_track.notes.size(), 1u);
-    EXPECT_TRUE(curve_matches(std_track.expression_curve(std_track.notes.front()), std_seg.expression_pattern.dynamic_offset_map));
-    for (const CurvePoint &point : std_track.pitch_curve(std_track.notes.front())) {
+    EXPECT_TRUE(curve_matches(std_track.expression_curve(std_track.notes.front()).value(), std_seg.expression_pattern.dynamic_offset_map));
+    for (const CurvePoint &point : std_track.pitch_curve(std_track.notes.front()).value()) {
         EXPECT_EQ(point.value, 0);
     }
 
@@ -76,21 +76,21 @@ TEST(MpeSingleNoteArticulationsTest, SingleArticulationPatterns) {
         ASSERT_EQ(acc.notes.size(), 1u);
         EXPECT_EQ(acc.notes.front().nominal_duration, k_duration);
         EXPECT_EQ(acc.notes.front().nominal_dynamic_level, c.nominal);
-        EXPECT_EQ(max_amplitude_level(acc.expression_curve(acc.notes.front())), c.expected_max);
+        EXPECT_EQ(max_amplitude_level(acc.expression_curve(acc.notes.front()).value()), c.expected_max);
     }
 
     // Quick fall: decreasing linear pitch curve matches pattern.
     const auto fall_seg = make_segment(hundred_percent, 0, -pitch_level_step / (max_pitch_level / ten_percent), k_natural);
     const TrackEvents fall = run(ArticulationType::QUICK_FALL, fall_seg);
     ASSERT_EQ(fall.notes.size(), 1u);
-    EXPECT_TRUE(curve_matches(fall.pitch_curve(fall.notes.front()), fall_seg.pitch_pattern.pitch_offset_map));
+    EXPECT_TRUE(curve_matches(fall.pitch_curve(fall.notes.front()).value(), fall_seg.pitch_pattern.pitch_offset_map));
 
     // Scoop: pitch curve matches and actual timestamp shifts earlier by timestamp_offset.
     const auto ts_offset = static_cast<duration_percentage_t>(-2.5 * ten_percent);
     const auto scoop_seg = make_segment(hundred_percent, ts_offset, ArticulationMap::expected_size, k_natural);
     const TrackEvents scoop = run(ArticulationType::SCOOP, scoop_seg, 1000);
     ASSERT_EQ(scoop.notes.size(), 1u);
-    EXPECT_TRUE(curve_matches(scoop.pitch_curve(scoop.notes.front()), scoop_seg.pitch_pattern.pitch_offset_map));
+    EXPECT_TRUE(curve_matches(scoop.pitch_curve(scoop.notes.front()).value(), scoop_seg.pitch_pattern.pitch_offset_map));
     EXPECT_EQ(scoop.notes.front().actual_timestamp, 1000 + k_duration * percentage_to_factor(ts_offset));
 }
 

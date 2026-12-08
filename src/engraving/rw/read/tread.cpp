@@ -22,8 +22,6 @@
 
 #include "tread.h"
 
-#include <stdexcept>
-
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/box.h>
@@ -4207,14 +4205,18 @@ bool TRead::read_properties(Staff *s, XmlReader &e, ReadContext &ctx) {
             col = static_cast<int>(ctx.score()->brackets(s->idx()).size());
         }
         if (col < 0) {
-            throw std::out_of_range("bracket column out of range");
+            e.raise_error(loia::String("bracket column out of range"));
+            e.skip_current_element();
+            return true;
         }
         EditStaffBrackets::set_bracket_type(ctx.score(), s->idx(), col, BracketType(e.int_attribute("type", -1)));
         EditStaffBrackets::set_bracket_span(ctx.score(), s->idx(), col, e.int_attribute("span", 0));
         EditStaffBrackets::set_bracket_visible(ctx.score(), s->idx(), col, static_cast<bool>(e.int_attribute("visible", 1)));
         const auto &brackets = ctx.score()->brackets(s->idx());
         if (static_cast<size_t>(col) >= brackets.size()) {
-            throw std::out_of_range("bracket column out of range");
+            e.raise_error(loia::String("bracket column out of range"));
+            e.skip_current_element();
+            return true;
         }
         BracketItem *bi = brackets[col];
         if (color.is_valid()) {

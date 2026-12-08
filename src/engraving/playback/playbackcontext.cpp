@@ -28,6 +28,7 @@
 #include <loia/arc.h>
 #include <loia/flat_set.h>
 #include <loia/math.h>
+#include <loia/try.h>
 #include <loia/utility.h>
 
 #include "dom/lyrics.h"
@@ -68,9 +69,9 @@ static dynamic_level_t to_dynamic_level(double normalized_value) {
 }
 
 template <typename ByTrackMap, typename ResultMap, typename MergeFn>
-static void collect_by_track_range(const ByTrackMap &by_track_map, const track_idx_t track_from, const track_idx_t track_to,
+static bool collect_by_track_range(const ByTrackMap &by_track_map, const track_idx_t track_from, const track_idx_t track_to,
                                    const Score *score, const loia::FlatSet<track_idx_t> &used_tracks, ResultMap &result,
-                                   loia::Optional<loia::FnRef<void()>> checkpoint, MergeFn merge) {
+                                   loia::Optional<loia::FnRef<bool()>> checkpoint, MergeFn merge) {
     // Merge sorted track ranges; ties retain track order, then per-track emission order.
     using Iterator = typename ByTrackMap::mapped_type::const_iterator;
 
@@ -80,14 +81,14 @@ static void collect_by_track_range(const ByTrackMap &by_track_map, const track_i
 
     loia::Vec<Cursor> cursors;
     for (auto it = by_track_map.lower_bound(track_from); it != by_track_map.end() && it->first < track_to; ++it) {
-        if (checkpoint) (*checkpoint)();
+        if (checkpoint && (*checkpoint)()) return false;
         if (used_tracks.contains(it->first) && !it->second.empty()) cursors.push_back({it->second.begin(), it->second.end()});
     }
     for (;;) {
         std::size_t selected = cursors.size();
         timestamp_t earliest = 0;
         for (std::size_t i = 0; i < cursors.size(); ++i) {
-            if (checkpoint) (*checkpoint)();
+            if (checkpoint && (*checkpoint)()) return false;
             if (cursors[i].at == cursors[i].end) continue;
             const auto timestamp = timestamp_from_ticks(score, cursors[i].at->first);
             if (selected == cursors.size() || timestamp < earliest) {
@@ -96,9 +97,10 @@ static void collect_by_track_range(const ByTrackMap &by_track_map, const track_i
             }
         }
         if (selected == cursors.size()) break;
-        merge(result[earliest], cursors[selected].at->second);
+        if (!merge(result[earliest], cursors[selected].at->second)) return false;
         ++cursors[selected].at;
     }
+    return true;
 }
 
 PlaybackContext::PlaybackContext(const Score *score) : score_(score) {}
@@ -166,15 +168,16 @@ muse::mpe::timestamp_t PlaybackContext::find_playing_technique_timestamp(const t
 
 loia::FlatMap<timestamp_t, SoundPresetChangeEventList>
 PlaybackContext::sound_presets(const track_idx_t track_from, const track_idx_t track_to,
-                               loia::Optional<loia::FnRef<void()>> checkpoint) const {
+                               loia::Optional<loia::FnRef<bool()>> checkpoint) const {
     loia::FlatMap<timestamp_t, SoundPresetChangeEventList> result;
 
     collect_by_track_range(sound_presets_by_track_, track_from, track_to, score_, used_tracks_, result, checkpoint,
                            [&](SoundPresetChangeEventList &list, const SoundPresetChangeEventList &events) {
                                for (const auto &event : events) {
-                                   if (checkpoint) (*checkpoint)();
+                                   if (checkpoint && (*checkpoint)()) return false;
                                    list.push_back(event);
                                }
+                               return true;
                            });
 
     return result;
@@ -197,11 +200,14 @@ SoundPresetChangeEventList PlaybackContext::sound_presets(const track_idx_t trac
 
 loia::FlatMap<timestamp_t, TextArticulationEventList>
 PlaybackContext::text_articulations(const track_idx_t track_from, const track_idx_t track_to,
-                                    loia::Optional<loia::FnRef<void()>> checkpoint) const {
+                                    loia::Optional<loia::FnRef<bool()>> checkpoint) const {
     loia::FlatMap<timestamp_t, TextArticulationEventList> result;
 
     collect_by_track_range(text_articulations_by_track_, track_from, track_to, score_, used_tracks_, result, checkpoint,
-                           [](TextArticulationEventList &list, const TextArticulationEvent &event) { list.push_back(event); });
+                           [](TextArticulationEventList &list, const TextArticulationEvent &event) {
+                               list.push_back(event);
+                               return true;
+                           });
 
     return result;
 }
@@ -225,11 +231,14 @@ TextArticulationEvent PlaybackContext::text_articulation(const track_idx_t track
 }
 
 loia::FlatMap<timestamp_t, SyllableEventList> PlaybackContext::syllables(const track_idx_t track_from, const track_idx_t track_to,
-                                                                         loia::Optional<loia::FnRef<void()>> checkpoint) const {
+                                                                         loia::Optional<loia::FnRef<bool()>> checkpoint) const {
     loia::FlatMap<timestamp_t, SyllableEventList> result;
 
     collect_by_track_range(syllables_by_track_, track_from, track_to, score_, used_tracks_, result, checkpoint,
-                           [](SyllableEventList &list, const SyllableEvent &event) { list.push_back(event); });
+                           [](SyllableEventList &list, const SyllableEvent &event) {
+                               list.push_back(event);
+                               return true;
+                           });
 
     return result;
 }
@@ -253,7 +262,7 @@ SyllableEvent PlaybackContext::syllable(const track_idx_t track_idx, const int n
 }
 
 DynamicAutomationLayers PlaybackContext::dynamic_level_layers(const track_idx_t track_from, const track_idx_t track_to,
-                                                              loia::Optional<loia::FnRef<void()>> checkpoint) const {
+                                                              loia::Optional<loia::FnRef<bool()>> checkpoint) const {
 
     if (!score_ || !score_->automation_data()) {
         return {};
@@ -263,7 +272,7 @@ DynamicAutomationLayers PlaybackContext::dynamic_level_layers(const track_idx_t 
     loia::FlatMap<const AutomationCurve *, loia::Arc<const DynamicAutomationMap>> converted;
 
     for (track_idx_t track_idx = track_from; track_idx < track_to; ++track_idx) {
-        if (checkpoint) (*checkpoint)();
+        if (checkpoint && (*checkpoint)()) return result;
         const AutomationCurve *curve = dynamics_curve(track_idx);
         if (!curve || curve->empty()) {
             continue;
@@ -283,7 +292,7 @@ DynamicAutomationLayers PlaybackContext::dynamic_level_layers(const track_idx_t 
             }
 
             for (const auto &[tick, point] : *curve) {
-                if (checkpoint) (*checkpoint)();
+                if (checkpoint && (*checkpoint)()) return result;
                 levels.emplace_hint(levels.end(), static_cast<usecs_t>(expanded_timeline.utick2utime(tick) * 1000000), point.value);
             }
             entry = converted.emplace(curve, loia::make_arc<const DynamicAutomationMap>(loia::move(levels))).first;
@@ -295,17 +304,18 @@ DynamicAutomationLayers PlaybackContext::dynamic_level_layers(const track_idx_t 
     return result;
 }
 
-void PlaybackContext::update(const track_idx_t track_from, const track_idx_t track_to, const int tick_from, const int tick_to,
-                             bool expand_repeats, loia::Optional<loia::FnRef<void()>> checkpoint) {
+loia::Expected<bool, muse::StoreLimit> PlaybackContext::update(const track_idx_t track_from, const track_idx_t track_to,
+                                                               const int tick_from, const int tick_to, bool expand_repeats,
+                                                               loia::Optional<loia::FnRef<bool()>> checkpoint) {
 
-    IF_ASSERT_FAILED(score_) { return; }
+    IF_ASSERT_FAILED(score_) { return true; }
 
-    IF_ASSERT_FAILED(track_from <= track_to) { return; }
+    IF_ASSERT_FAILED(track_from <= track_to) { return true; }
 
     dynamics_curve_by_track_.clear();
 
     for (const RepeatSegment *repeat_segment : score_->repeat_list(expand_repeats)) {
-        if (checkpoint) (*checkpoint)();
+        if (checkpoint && (*checkpoint)()) return false;
         const int repeat_start_tick = repeat_segment->tick;
         const int repeat_end_tick = repeat_segment->end_tick();
 
@@ -317,7 +327,7 @@ void PlaybackContext::update(const track_idx_t track_from, const track_idx_t tra
         int tick_position_offset = repeat_segment->utick - repeat_segment->tick;
 
         for (const Measure *measure : repeat_segment->measure_list()) {
-            if (checkpoint) (*checkpoint)();
+            if (checkpoint && (*checkpoint)()) return false;
             const int measure_start_tick = measure->tick().ticks();
             const int measure_end_tick = measure->end_tick().ticks();
 
@@ -326,7 +336,7 @@ void PlaybackContext::update(const track_idx_t track_from, const track_idx_t tra
             }
 
             for (const Segment *segment = measure->first(); segment; segment = segment->next()) {
-                if (checkpoint) (*checkpoint)();
+                if (checkpoint && (*checkpoint)()) return false;
                 const int segment_tick = segment->tick().ticks();
                 if (segment_tick > tick_to) {
                     break;
@@ -338,13 +348,15 @@ void PlaybackContext::update(const track_idx_t track_from, const track_idx_t tra
 
                 int segment_start_tick = segment_tick + tick_position_offset;
 
-                handle_segment_elements(repeat_segment, segment, segment_start_tick, track_from, track_to, measure_repeats);
-                handle_segment_annotations(segment, segment_start_tick, track_from, track_to);
+                LOIA_TRY_VOID(handle_segment_elements(repeat_segment, segment, segment_start_tick, track_from, track_to, measure_repeats));
+                LOIA_TRY_VOID(handle_segment_annotations(segment, segment_start_tick, track_from, track_to));
             }
         }
 
         handle_measure_repeats(measure_repeats, tick_position_offset);
     }
+
+    return true;
 }
 
 void PlaybackContext::clear(const track_idx_t track_from, const track_idx_t track_to, const int tick_from, const int tick_to) {
@@ -503,8 +515,9 @@ void PlaybackContext::update_syllable_map(const TextBase *text, const int segmen
     }
 }
 
-void PlaybackContext::handle_segment_annotations(const Segment *segment, const int segment_position_tick, const track_idx_t track_from,
-                                                 const track_idx_t track_to) {
+loia::Expected<void, muse::StoreLimit> PlaybackContext::handle_segment_annotations(const Segment *segment, const int segment_position_tick,
+                                                                                   const track_idx_t track_from,
+                                                                                   const track_idx_t track_to) {
     const auto &parts = score_->parts();
     loia::Vec<SoundFlagMap> sound_flags_by_part(parts.size());
 
@@ -535,7 +548,9 @@ void PlaybackContext::handle_segment_annotations(const Segment *segment, const i
                     const auto part_index = loia::find(parts.begin(), parts.end(), annotation_part) - parts.begin();
                     auto &flags = sound_flags_by_part[part_index];
                     if (loia::none_of(flags.begin(), flags.end(), [flag](const auto &entry) { return entry.first == flag->staff_idx(); })) {
-                        muse::emplace_checked(flags, flag->staff_idx(), flag);
+                        if (!muse::try_emplace_checked(flags, flag->staff_idx(), flag)) {
+                            return loia::Unexpected(muse::StoreLimit{});
+                        }
                     }
                 }
             }
@@ -550,11 +565,14 @@ void PlaybackContext::handle_segment_annotations(const Segment *segment, const i
             update_sound_preset_and_text_articulation_map(part, flags_on_segment, segment_position_tick);
         }
     }
+
+    return {};
 }
 
-void PlaybackContext::handle_segment_elements(const RepeatSegment *repeat, const Segment *segment, const int segment_position_tick,
-                                              const track_idx_t track_from, const track_idx_t track_to,
-                                              loia::Vec<const MeasureRepeat *> &found_measure_repeats) {
+loia::Expected<void, muse::StoreLimit> PlaybackContext::handle_segment_elements(const RepeatSegment *repeat, const Segment *segment,
+                                                                                const int segment_position_tick,
+                                                                                const track_idx_t track_from, const track_idx_t track_to,
+                                                                                loia::Vec<const MeasureRepeat *> &found_measure_repeats) {
     for (track_idx_t track = track_from; track < track_to; ++track) {
         const EngravingItem *item = segment->element(track);
         if (!item) {
@@ -567,7 +585,8 @@ void PlaybackContext::handle_segment_elements(const RepeatSegment *repeat, const
         }
 
         if (item->is_chord_rest()) {
-            loia::ignore = muse::checked_grow<track_idx_t>(used_tracks_.size(), 1);
+            LOIA_TRY_LET(const loia::u32 _used_total, muse::try_checked_grow<track_idx_t>(used_tracks_.size(), 1));
+            loia::ignore = _used_total;
             used_tracks_.insert(track);
 
             const ChordRest *chord_rest = to_chord_rest(item);
@@ -583,7 +602,8 @@ void PlaybackContext::handle_segment_elements(const RepeatSegment *repeat, const
                 lyrics = chord_rest->lyrics(0);
                 if (chord_rest->lyrics().size() > 1) {
                     auto &positions = multi_verse_lyrics_position_map_[track];
-                    loia::ignore = muse::checked_grow<int>(positions.size(), 1);
+                    LOIA_TRY_LET(const loia::u32 _pos_total, muse::try_checked_grow<int>(positions.size(), 1));
+                    loia::ignore = _pos_total;
                     positions.insert(chord_rest->tick().ticks());
                 }
             } else if (has_only_one_lyrics_verse(repeat, track)) {
@@ -598,6 +618,8 @@ void PlaybackContext::handle_segment_elements(const RepeatSegment *repeat, const
             }
         }
     }
+
+    return {};
 }
 
 template <typename ItemsMap>

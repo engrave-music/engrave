@@ -36,9 +36,9 @@ struct OfflineRenderSession {
     OfflineRenderSession(const OfflineRenderSession &) = delete;
     OfflineRenderSession &operator=(const OfflineRenderSession &) = delete;
     loia::Expected<void, loia::String> add_track(loia::StrView, const mpe::TrackEvents &, const TrackParams &);
-    void add_aux_track(loia::StrView, const TrackParams &);
+    loia::Expected<void, loia::String> add_aux_track(loia::StrView, const TrackParams &);
 #ifdef ENGRAVE_PLAYBACK_HARNESS
-    // Throw with N published tracks plus a fully constructed unpublished track.
+    // Fail with N published tracks plus a fully constructed unpublished track.
     static thread_local int fail_after_tracks;
 #endif
     void reset_sources();
@@ -47,7 +47,7 @@ struct OfflineRenderSession {
     // Renders `frames` into `out`. A non-zero `next_frames` lets a fanned-out session synthesize the
     // following block of that size on the pool while this one is mixed; the next call must then ask
     // for exactly `next_frames`.
-    void process(float *out, samples_t frames, samples_t next_frames = 0);
+    loia::Expected<void, loia::String> process(float *out, samples_t frames, samples_t next_frames = 0);
     // Stops a prefetched block and waits for its workers. Its tracks are left mid-block, so a session
     // that abandoned a block must not render again.
     void cancel_prefetch() noexcept;
@@ -60,6 +60,8 @@ struct OfflineRenderSession {
     OfflineControl &master_control() { return outer_master_; }
 
     std::size_t track_count() const noexcept { return tracks_.size(); }
+
+    const loia::Optional<StoreLimit> &store_limit() const noexcept { return store_limit_; }
 private:
     struct Slot {
         loia::Vec<float> buffer;
@@ -74,6 +76,7 @@ private:
         OfflineSignal signal;
         AuxSendsParams sends;
         Slot slots[2];
+        loia::Optional<StoreLimit> limit_error;
         // Measured when fanning out or with ENGRAVE_AUDIO_TIMING.
         double synth_seconds = 0, last_seconds = 0;
     };
@@ -82,11 +85,12 @@ private:
     std::size_t synthesis_threads() const;
     // Synthesizes into slots[slot]. With `async`, returns once the block has started on the pool
     // (false when it could not start); otherwise returns after synthesis.
-    bool synthesize(samples_t, int slot, bool async);
-    void render_track(Track &, samples_t, int slot, bool measure);
-    void mix(float *, samples_t, int slot);
-    void initialize(Track &, const TrackParams &);
-    static void process_track(Track &, float *buffer, samples_t);
+    loia::Expected<bool, loia::String> synthesize(samples_t, int slot, bool async);
+    loia::Expected<void, loia::String> render_track(Track &, samples_t, int slot, bool measure);
+    loia::Expected<void, loia::String> mix(float *, samples_t, int slot);
+    loia::Expected<void, loia::String> initialize(Track &, const TrackParams &);
+    static loia::Expected<void, loia::String> process_track(Track &, float *buffer, samples_t);
+    void collect_track_store_limits() noexcept;
     AudioResources &resources_;
     OfflineRenderSettings config_;
     loia::UniqueFn<void(const midi::Event &) const> sink_;
@@ -112,12 +116,13 @@ private:
 
     struct BlockTask {
         OfflineRenderSession *self;
-        void operator()(std::size_t index) const;
+        loia::Expected<void, loia::String> operator()(std::size_t index) const;
     };
 
     const BlockTask block_task_{this};
     // Non-zero while a prefetched block of that size has started and not been finished.
     samples_t prefetched_frames_ = 0;
     loia::TimePoint prefetch_start_{};
+    loia::Optional<StoreLimit> store_limit_;
 };
 } // namespace muse::audio::engine

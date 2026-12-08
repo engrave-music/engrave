@@ -58,7 +58,7 @@ struct MscWriter {
     EngravingResult<void> open();
     void close();
     bool is_opened() const;
-    bool has_error() const;
+    bool has_error() const noexcept;
 
     void write_style_file(loia::Span<const loia::u8> data);
     void write_score_file(loia::Span<const loia::u8> data);

@@ -27,6 +27,8 @@
 #include <loia/box.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/types.h>
 
 #include "types/brush.h"
 #include "types/color.h"
@@ -44,6 +46,14 @@ typedef struct _cairo cairo_t;
 namespace muse::draw {
 struct CairoFontCache;
 
+struct PainterError {
+    enum class Kind : loia::u8 { None, InvalidArgument, Runtime, Cancelled, Limit };
+    Kind kind = Kind::None;
+    loia::String message;
+
+    [[nodiscard]] explicit operator bool() const noexcept { return kind != Kind::None; }
+};
+
 struct Painter {
     // Ownership of context stays with the caller; both context and fonts must
     // outlive this Painter. device_dpi is the logical DPI of the Cairo target
@@ -58,6 +68,10 @@ struct Painter {
 
     bool is_active() const;
     bool end_draw();
+
+    [[nodiscard]] bool has_error() const noexcept;
+    [[nodiscard]] const PainterError &error() const noexcept;
+    void set_error(PainterError::Kind kind, loia::StrView message) noexcept;
 
     void begin_object(loia::StrView name);
     void end_object();

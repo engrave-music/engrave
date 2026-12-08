@@ -21,7 +21,7 @@
  */
 #include "mnxexporter.h"
 
-#include <stdexcept>
+#include <loia/io.h>
 
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
@@ -57,15 +57,15 @@ model::Event *MnxExporter::mnx_event_from_cr(const engraving::ChordRest *cr) {
 }
 
 loia::usize MnxExporter::mnx_measure_index_from_measure(const engraving::Measure *measure) const {
-    IF_ASSERT_FAILED(measure) { throw std::logic_error("Measure is null while resolving MNX measure index."); }
+    IF_ASSERT_FAILED(measure) { loia::panic("Measure is null while resolving MNX measure index."); }
     const loia::usize result = muse::value(meas_to_mnx_meas_, measure, muse::nidx);
-    IF_ASSERT_FAILED(result != muse::nidx) { throw std::logic_error("Measure is not mapped to an MNX measure index."); }
+    IF_ASSERT_FAILED(result != muse::nidx) { loia::panic("Measure is not mapped to an MNX measure index."); }
     return result;
 }
 
 loia::Pair<loia::usize, int> MnxExporter::mnx_part_staff_from_staff_idx(engraving::staff_idx_t staff_idx) const {
     const auto it = staff_to_part_staff_.find(staff_idx);
-    IF_ASSERT_FAILED(it != staff_to_part_staff_.end()) { throw std::logic_error("Staff index is not mapped to an MNX part/staff."); }
+    IF_ASSERT_FAILED(it != staff_to_part_staff_.end()) { loia::panic("Staff index is not mapped to an MNX part/staff."); }
     return it->second;
 }
 

@@ -183,7 +183,7 @@ bool written_by_engine(loia::StrView path) {
 std::string composition_input() {
     const std::string raw = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/golden/created.json"));
     const auto score = music::parse_json(loia::StrView(raw.data(), raw.size()));
-    if (!score) throw std::runtime_error("invalid created.json");
+    if (!score) loia::panic("invalid created.json");
     const auto escaped = [](const music::Json &value) { return to_std(muse::text_ops::xml_escape(music::json_as<loia::String>(value))); };
     const auto parts = music::json_at(*score, "parts").elements();
     std::string xml =

@@ -3,11 +3,10 @@
 // The pinned engine revision is the vendor/musescore submodule (docs/dev/fork.md).
 #include "score_positions.h"
 
-#include <stdexcept>
-
 #include <loia/algo.h>
 #include <loia/limits.h>
 #include <loia/math.h>
+#include <loia/try.h>
 #include <loia/vec.h>
 
 #include "engraving/dom/masterscore.h"
@@ -22,23 +21,27 @@ namespace music {
 namespace {
 using namespace mu::engraving;
 
-int checked_int(double value) {
-    if (!loia::is_finite(value) || value < loia::min_value<int>() || value > loia::max_value<int>())
-        throw std::runtime_error("Position value exceeds supported integer range");
+engrave::Result<int> checked_int(double value) {
+    if (!loia::is_finite(value) || value < loia::min_value<int>() || value > loia::max_value<int>()) {
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::ENGINE_FAILURE, "Position value exceeds supported integer range"});
+    }
     return static_cast<int>(value);
 }
 
-System *layout_system(Measure *measure) {
-    if (!measure || !measure->system() || !measure->system()->page())
-        throw std::runtime_error("Score must be laid out before exporting positions");
+engrave::Result<System *> layout_system(Measure *measure) {
+    if (!measure || !measure->system() || !measure->system()->page()) {
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::ENGINE_FAILURE, "Score must be laid out before exporting positions"});
+    }
     return measure->system();
 }
 } // namespace
 
-loia::Optional<loia::Pair<double, double>> visit_score_positions(mu::engraving::Score *score, bool segments, const PositionVisitor &visitor,
-                                                                 bool resolve_ids, loia::usize element_count) {
-    if (!score || !score->master_score() || score->pages().empty() || !score->pages().front())
-        throw std::invalid_argument("A laid-out score with pages is required");
+engrave::Result<loia::Optional<loia::Pair<double, double>>> visit_score_positions(mu::engraving::Score *score, bool segments,
+                                                                                  const PositionVisitor &visitor, bool resolve_ids,
+                                                                                  loia::usize element_count) {
+    if (!score || !score->master_score() || score->pages().empty() || !score->pages().front()) {
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "A laid-out score with pages is required"});
+    }
 
     // Cache once: repeated access can rebuild the list after upstream tie cleanup.
     // Explicit expansion leaves the master score's playback preference unchanged.
@@ -52,10 +55,12 @@ loia::Optional<loia::Pair<double, double>> visit_score_positions(mu::engraving::
     loia::Vec<IdEntry> ids;
     if (resolve_ids) ids.reserve(element_count);
     loia::usize next_id = 0;
-    const auto add_element = [&](const void *item, auto x, auto y, double width, double height, Page *page) {
-        const auto id = checked_int(static_cast<double>(next_id++));
+    const auto add_element = [&](const void *item, auto x, auto y, double width, double height, Page *page) -> engrave::Result<bool> {
+        LOIA_TRY_LET(const int id, checked_int(static_cast<double>(next_id++)));
         const auto page_index = score->page_idx(page);
-        if (page_index >= score->pages().size()) throw std::runtime_error("Layout page is not in score");
+        if (page_index >= score->pages().size()) {
+            return loia::Unexpected(engrave::Error{engrave::ErrorCode::ENGINE_FAILURE, "Layout page is not in score"});
+        }
         if (!visitor.element(id, x, y, width, height, static_cast<int>(page_index))) return false;
         if (resolve_ids) ids.push_back({item, static_cast<loia::usize>(id)});
         return true;
@@ -66,7 +71,7 @@ loia::Optional<loia::Pair<double, double>> visit_score_positions(mu::engraving::
         while (first && !first->first(SegmentType::CHORD_REST)) first = first->next_measure_mm();
         for (auto *segment = first ? first->first(SegmentType::CHORD_REST) : nullptr; segment;
              segment = segment->next1_mm(SegmentType::CHORD_REST)) {
-            auto *system = layout_system(segment->measure());
+            LOIA_TRY_LET(auto *system, layout_system(segment->measure()));
             double width = 0;
             for (loia::usize track = 0; track < score->nstaves() * ::mu::engraving::voices; ++track) {
                 auto *item = segment->element(static_cast<int>(track));
@@ -77,31 +82,34 @@ loia::Optional<loia::Pair<double, double>> visit_score_positions(mu::engraving::
                 }
             }
             // Preserve upstream truncation specifically for segment x/y coordinates.
-            if (!add_element(segment, checked_int(segment->page_pos().x()), checked_int(segment->page_pos().y()), width, system->height(),
-                             system->page()))
-                return loia::nullopt;
+            LOIA_TRY_LET(const int seg_x, checked_int(segment->page_pos().x()));
+            LOIA_TRY_LET(const int seg_y, checked_int(segment->page_pos().y()));
+            LOIA_TRY_LET(const bool cont, add_element(segment, seg_x, seg_y, width, system->height(), system->page()));
+            if (!cont) return loia::Optional<loia::Pair<double, double>>(loia::nullopt);
         }
     } else {
         for (auto *measure = score->first_measure_mm(); measure; measure = measure->next_measure_mm()) {
-            auto *system = layout_system(measure);
-            if (!add_element(measure, measure->page_pos().x(), system->page_pos().y(), measure->ldata()->bbox().width(), system->height(),
-                             system->page()))
-                return loia::nullopt;
+            LOIA_TRY_LET(auto *system, layout_system(measure));
+            LOIA_TRY_LET(const bool cont, add_element(measure, measure->page_pos().x(), system->page_pos().y(),
+                                                      measure->ldata()->bbox().width(), system->height(), system->page()));
+            if (!cont) return loia::Optional<loia::Pair<double, double>>(loia::nullopt);
         }
     }
 
     if (resolve_ids) {
         loia::sort(ids.begin(), ids.end(), [](const IdEntry &a, const IdEntry &b) noexcept { return loia::Less{}(a.item, b.item); });
     }
-    const auto add_event = [&](const void *item, int tick) {
+    const auto add_event = [&](const void *item, int tick) -> engrave::Result<bool> {
         int id = 0;
         if (resolve_ids) {
             const auto it = loia::lower_bound(ids.begin(), ids.end(), item,
                                               [](const IdEntry &a, const void *b) noexcept { return loia::Less{}(a.item, b); });
-            if (it == ids.end() || it->item != item) throw std::runtime_error("Playback element has no layout position");
+            if (it == ids.end() || it->item != item) {
+                return loia::Unexpected(engrave::Error{engrave::ErrorCode::ENGINE_FAILURE, "Playback element has no layout position"});
+            }
             id = static_cast<int>(it->id);
         }
-        const auto time = checked_int(loia::nearbyint(score->utick2utime(tick) * 1000.0));
+        LOIA_TRY_LET(const int time, checked_int(loia::nearbyint(score->utick2utime(tick) * 1000.0)));
         return visitor.event(id, time);
     };
     for (const auto *repeat : repeats) {
@@ -110,38 +118,50 @@ loia::Optional<loia::Pair<double, double>> visit_score_positions(mu::engraving::
         const int offset = repeat->utick - repeat->tick;
         for (auto *measure = score->tick2measure_mm(Fraction::from_ticks(repeat->tick)); measure; measure = measure->next_measure_mm()) {
             if (segments) {
-                for (auto *segment = measure->first(SegmentType::CHORD_REST); segment; segment = segment->next(SegmentType::CHORD_REST))
-                    if (!add_event(segment, segment->tick().ticks() + offset)) return loia::nullopt;
+                for (auto *segment = measure->first(SegmentType::CHORD_REST); segment; segment = segment->next(SegmentType::CHORD_REST)) {
+                    LOIA_TRY_LET(const bool cont, add_event(segment, segment->tick().ticks() + offset));
+                    if (!cont) return loia::Optional<loia::Pair<double, double>>(loia::nullopt);
+                }
             } else {
-                if (!add_event(measure, measure->tick().ticks() + offset)) return loia::nullopt;
+                LOIA_TRY_LET(const bool cont, add_event(measure, measure->tick().ticks() + offset));
+                if (!cont) return loia::Optional<loia::Pair<double, double>>(loia::nullopt);
             }
             if (measure->end_tick().ticks() >= end_tick) break;
         }
     }
     const auto *page = score->pages().front();
-    return loia::Pair{page->width(), page->height()};
+    return loia::Optional<loia::Pair<double, double>>(loia::Pair{page->width(), page->height()});
 }
 
-Json score_positions(mu::engraving::Score *score, bool segments) {
+engrave::Result<Json> score_positions(mu::engraving::Score *score, bool segments) {
     loia::JsonArray elements;
     loia::JsonArray events;
 
-    const auto [width, height] = *visit_score_positions(
-        score, segments,
-        {[&](int id, double x, double y, double width, double height, int page) {
-             if (segments) {
-                 elements.push_back(sorted_json_obj(
-                     {{"id", id}, {"x", static_cast<int>(x)}, {"y", static_cast<int>(y)}, {"sx", width}, {"sy", height}, {"page", page}}));
-             } else {
-                 elements.push_back(sorted_json_obj({{"id", id}, {"x", x}, {"y", y}, {"sx", width}, {"sy", height}, {"page", page}}));
-             }
-             return true;
-         },
-         [&](int id, int time) {
-             events.push_back(sorted_json_obj({{"elid", id}, {"position", time}}));
-             return true;
-         }},
-        true);
+    LOIA_TRY_LET(const auto page_size,
+                 visit_score_positions(score, segments,
+                                       {[&](int id, double x, double y, double width, double height, int page) {
+                                            if (segments) {
+                                                elements.push_back(sorted_json_obj({{"id", id},
+                                                                                    {"x", static_cast<int>(x)},
+                                                                                    {"y", static_cast<int>(y)},
+                                                                                    {"sx", width},
+                                                                                    {"sy", height},
+                                                                                    {"page", page}}));
+                                            } else {
+                                                elements.push_back(sorted_json_obj(
+                                                    {{"id", id}, {"x", x}, {"y", y}, {"sx", width}, {"sy", height}, {"page", page}}));
+                                            }
+                                            return true;
+                                        },
+                                        [&](int id, int time) {
+                                            events.push_back(sorted_json_obj({{"elid", id}, {"position", time}}));
+                                            return true;
+                                        }},
+                                       true));
+    if (!page_size) {
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::ENGINE_FAILURE, "Score positions traversal stopped unexpectedly"});
+    }
+    const auto [width, height] = *page_size;
     loia::JsonObject result = loia::JsonObject::sorted();
     result.set("pageSize", sorted_json_obj({{"width", width}, {"height", height}}));
     result.set("elements", loia::move(elements));

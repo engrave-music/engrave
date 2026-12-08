@@ -21,14 +21,12 @@
  */
 #include "mnximporter.h"
 
-#include <exception>
-#include <stdexcept>
-
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/box.h>
 #include <loia/fmt.h>
 #include <loia/hash_map.h>
+#include <loia/io.h>
 #include <loia/str_view.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
@@ -244,7 +242,7 @@ static loia::Optional<model::PartTransposition> load_instrument(const model::Roo
 
 staff_idx_t MnxImporter::mnx_part_staff_to_staff_idx(loia::usize part_index, int staff_num) {
     staff_idx_t idx = muse::value(mnx_part_staff_to_staff_, loia::Pair{part_index, staff_num}, muse::nidx);
-    IF_ASSERT_FAILED(idx != muse::nidx) { throw std::logic_error("Unmapped staff encountered"); }
+    IF_ASSERT_FAILED(idx != muse::nidx) { loia::panic("Unmapped staff encountered"); }
     return idx;
 }
 
@@ -267,12 +265,10 @@ Measure *MnxImporter::try_mnx_measure_to_measure(const loia::usize mnx_meas_idx)
 
 Measure *MnxImporter::mnx_measure_to_measure(const loia::usize mnx_meas_idx) {
     Fraction meas_tick = muse::value(mnx_meas_to_tick_, mnx_meas_idx, {-1, 1});
-    IF_ASSERT_FAILED(meas_tick >= Fraction(0, 1)) {
-        throw std::logic_error(loia::format("MNX measure index {} is not mapped.", mnx_meas_idx).c_str());
-    }
+    IF_ASSERT_FAILED(meas_tick >= Fraction(0, 1)) { loia::panic(loia::format("MNX measure index {} is not mapped.", mnx_meas_idx)); }
     Measure *measure = score_->tick2measure(meas_tick);
     IF_ASSERT_FAILED(measure) {
-        throw std::logic_error(loia::format("MNX measure index {} has invalid tick {}", mnx_meas_idx, meas_tick.to_string()).c_str());
+        loia::panic(loia::format("MNX measure index {} has invalid tick {}", mnx_meas_idx, meas_tick.to_string()));
     }
     return measure;
 }
@@ -309,9 +305,7 @@ void MnxImporter::set_and_style_property(EngravingObject *e, Pid id, PropertyVal
 Fraction MnxImporter::mnx_measure_pos_to_tick(const model::MeasureRhythmicPosition &meas_pos) {
     const loia::usize meas_idx = index().measure_ids.at(meas_pos.measure.str());
     const Fraction meas_tick = muse::value(mnx_meas_to_tick_, meas_idx, Fraction(-1, 1));
-    IF_ASSERT_FAILED(meas_tick.positive()) {
-        throw std::logic_error(loia::format("MNX global measure at {} was not mapped.", meas_idx).c_str());
-    }
+    IF_ASSERT_FAILED(meas_tick.positive()) { loia::panic(loia::format("MNX global measure at {} was not mapped.", meas_idx)); }
     return meas_tick + to_muse_score_r_tick(meas_pos.position);
 }
 
@@ -474,7 +468,7 @@ void MnxImporter::create_key_sig(engraving::Measure *measure, int key_fifths) {
         key_sig_event.set_key(concert_key);
         if (!score()->style().style_b(Sid::CONCERT_PITCH)) {
             const loia::usize mnx_part_index = muse::value(staff_to_mnx_part_, idx, muse::nidx);
-            IF_ASSERT_FAILED(mnx_part_index != muse::nidx) { throw std::logic_error(loia::format("Staff {} is not mapped.", idx).c_str()); }
+            IF_ASSERT_FAILED(mnx_part_index != muse::nidx) { loia::panic(loia::format("Staff {} is not mapped.", idx)); }
             if (const auto &part_transposition = part_transpositions_[mnx_part_index]) {
                 int transp_fifths = model::transposed_key(*part_transposition, key_fifths);
                 const Key transp_key = to_muse_score_key(transp_fifths);
@@ -612,11 +606,11 @@ void MnxImporter::create_jump_or_marker(engraving::Measure *measure, loia::Varia
             using T = loia::decay_t<decltype(v)>;
 
             if constexpr (loia::is_same_v<T, JumpType>) {
-                IF_ASSERT_FAILED(item->is_jump()) { throw std::logic_error("Variant is JumpType but created item is not a Jump."); }
-                IF_ASSERT_FAILED(v != JumpType::USER) { throw std::logic_error("JumpType USER not supported."); }
+                IF_ASSERT_FAILED(item->is_jump()) { loia::panic("Variant is JumpType but created item is not a Jump."); }
+                IF_ASSERT_FAILED(v != JumpType::USER) { loia::panic("JumpType USER not supported."); }
                 to_jump(item)->set_jump_type(v);
             } else if constexpr (loia::is_same_v<T, MarkerType>) {
-                IF_ASSERT_FAILED(item->is_marker()) { throw std::logic_error("Variant is MarkerType but created item is not a Marker."); }
+                IF_ASSERT_FAILED(item->is_marker()) { loia::panic("Variant is MarkerType but created item is not a Marker."); }
                 to_marker(item)->set_marker_type(v);
                 to_marker(item)->reset_property(engraving::Pid::LABEL);
             } else {
@@ -769,28 +763,17 @@ void MnxImporter::create_clefs(loia::usize part_index, const loia::Vec<model::Po
 
 void MnxImporter::import_mnx() {
     // The document was validated when it was loaded, so importing it reports no input errors.
-    // MutationSession::run() runs end() only on the normal path, so an unexpected exception (an
-    // engine bug or an allocation failure) escaping this callback would leave the score holding
-    // an open mutation session. Keep it inside, let the session close, then rethrow.
-    std::exception_ptr failure;
-    score_->mutation_session()->run([&] {
-        try {
-            if (const auto &support = root().mnx.support) {
-                use_beams_ = support->use_beams_or_default();
-                use_accidental_display_ = support->use_accidental_display_or_default();
-            }
-            import_settings();
-            import_parts();
-            import_brackets();
-            import_global_measures();
-            import_part_measures();
-        } catch (...) {
-            failure = std::current_exception();
-        }
-    });
-
-    if (failure) {
-        std::rethrow_exception(failure);
+    auto *session = score_->mutation_session();
+    session->begin();
+    auto end_session = loia::make_defer([session]() noexcept { session->end(false); });
+    if (const auto &support = root().mnx.support) {
+        use_beams_ = support->use_beams_or_default();
+        use_accidental_display_ = support->use_accidental_display_or_default();
     }
+    import_settings();
+    import_parts();
+    import_brackets();
+    import_global_measures();
+    import_part_measures();
 }
 } // namespace mu::iex::mnxio

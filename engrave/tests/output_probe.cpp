@@ -17,9 +17,9 @@
 
 #include <algorithm>
 #include <cstdlib>
-#include <stdexcept>
 
 #include <loia/env.h>
+#include <loia/expected.h>
 #include <loia/fmt.h>
 #include <loia/io.h>
 #include <loia/span.h>
@@ -47,17 +47,23 @@ const char *extension_of(engrave::AudioFormat format) {
     return "bin";
 }
 
-void write(loia::StrView path, loia::Span<const loia::u8> data) {
-    if (auto ok = efs::write_file_bytes(path, data); !ok) {
-        throw std::runtime_error(loia::format("cannot write '{}': {}", path, ok.error().message).c_str());
-    }
+int report_failure(loia::StrView message) {
+    loia::eprintln("exception: {}", message);
+    return 3;
 }
 
-void write_audio(loia::StrView path, loia::Span<const loia::u8> data) { write(path, data); }
+loia::Expected<void, loia::String> write(loia::StrView path, loia::Span<const loia::u8> data) {
+    if (auto ok = efs::write_file_bytes(path, data); !ok) {
+        return loia::Unexpected(loia::format("cannot write '{}': {}", path, ok.error().message));
+    }
+    return {};
+}
 
-loia::Vec<loia::String> notes(engrave::Document &doc) {
+loia::Expected<void, loia::String> write_audio(loia::StrView path, loia::Span<const loia::u8> data) { return write(path, data); }
+
+loia::Expected<loia::Vec<loia::String>, loia::String> notes(engrave::Document &doc) {
     auto outline = doc.outline();
-    if (!outline) throw std::runtime_error("outline failed");
+    if (!outline) return loia::Unexpected(loia::String("outline failed"));
     loia::Vec<loia::String> result;
     for (int first = 0; first < outline->measure_count; first += 128) {
         engrave::Query q;
@@ -66,7 +72,7 @@ loia::Vec<loia::String> notes(engrave::Document &doc) {
         q.first_measure = first;
         q.measure_count = std::min(128, outline->measure_count - first);
         auto found = doc.query(q);
-        if (!found || found->next_cursor) throw std::runtime_error("note query incomplete");
+        if (!found || found->next_cursor) return loia::Unexpected(loia::String("note query incomplete"));
         for (const auto &n : found->elements) {
             loia::String row = loia::format("{}:{}:{}/{}", n.staff, n.voice, n.tick.num, n.tick.den);
             for (const auto &p : n.props) {
@@ -96,8 +102,9 @@ int usage() {
 int run_export(engrave::Engine &engine, loia::StrView score, loia::StrView out) {
     auto document = engine.open(score);
     if (!document) return report_error(document.error());
-    if (auto ok = efs::create_directories(out); !ok.is_ok()) throw std::runtime_error(ok.error().message.c_str());
+    if (auto ok = efs::create_directories(out); !ok.is_ok()) return report_failure(ok.error().message);
     const auto before = notes(**document);
+    if (!before) return report_failure(before.error());
     const loia::Pair<engrave::Format, const char *> formats[] = {{engrave::Format::MUSIC_XML, "score.musicxml"},
                                                                  {engrave::Format::MSCZ, "score.mscz"},
                                                                  {engrave::Format::MXL, "score.mxl"},
@@ -106,15 +113,18 @@ int run_export(engrave::Engine &engine, loia::StrView score, loia::StrView out) 
         engrave::ExportOptions ex;
         ex.format = kind;
         auto bytes = (*document)->export_score(ex);
-        if (!bytes) throw std::runtime_error(bytes.error().message.c_str());
+        if (!bytes) return report_failure(bytes.error().message);
         const loia::String target = efs::join(out, name);
-        write(target, *bytes);
+        if (auto ok = write(target, *bytes); !ok) return report_failure(ok.error());
         auto reopened = engine.open(target);
-        if (!reopened) throw std::runtime_error(reopened.error().message.c_str());
+        if (!reopened) return report_failure(reopened.error().message);
         // Native serialization must preserve note placement and pitch exactly.
         // Interchange import normalizes voices/staves; the captured oracle owns it.
-        if ((kind == engrave::Format::MSCZ || kind == engrave::Format::MSCX) && notes(**reopened) != before)
-            throw std::runtime_error("native semantic reopen changed notes");
+        if (kind == engrave::Format::MSCZ || kind == engrave::Format::MSCX) {
+            const auto after = notes(**reopened);
+            if (!after) return report_failure(after.error());
+            if (*after != *before) return report_failure("native semantic reopen changed notes");
+        }
     }
     return 0;
 }
@@ -126,20 +136,24 @@ int run_render(engrave::Engine &engine, loia::StrView score, loia::StrView out, 
     render.format = engrave::RenderFormat::SVG;
     const auto svg = (*document)->render(render);
     if (!svg) return report_error(svg.error());
-    if (auto ok = efs::create_directories(out); !ok.is_ok()) throw std::runtime_error(ok.error().message.c_str());
-    for (loia::usize page = 0; page < svg->pages.size(); ++page) write(efs::join(out, loia::format("page-{}.svg", page)), svg->pages[page]);
+    if (auto ok = efs::create_directories(out); !ok.is_ok()) return report_failure(ok.error().message);
+    for (loia::usize page = 0; page < svg->pages.size(); ++page) {
+        if (auto ok = write(efs::join(out, loia::format("page-{}.svg", page)), svg->pages[page]); !ok) return report_failure(ok.error());
+    }
 
     render.format = engrave::RenderFormat::PNG;
     render.dpi = png_dpi;
     const auto png = (*document)->render(render);
     if (!png) return report_error(png.error());
-    for (loia::usize page = 0; page < png->pages.size(); ++page) write(efs::join(out, loia::format("page-{}.png", page)), png->pages[page]);
+    for (loia::usize page = 0; page < png->pages.size(); ++page) {
+        if (auto ok = write(efs::join(out, loia::format("page-{}.png", page)), png->pages[page]); !ok) return report_failure(ok.error());
+    }
 
     render.format = engrave::RenderFormat::PDF;
     render.dpi = 144;
     const auto pdf = (*document)->render(render);
     if (!pdf) return report_error(pdf.error());
-    write(efs::join(out, "score.pdf"), pdf->document);
+    if (auto ok = write(efs::join(out, "score.pdf"), pdf->document); !ok) return report_failure(ok.error());
     if (out_pages) *out_pages = svg->pages.size();
     return 0;
 }
@@ -167,13 +181,13 @@ int run_audio(engrave::Engine &engine, loia::StrView score, loia::StrView out_fi
     const auto rendered = (*document)->render_audio(audio, [&bytes](loia::Span<const loia::u8> chunk) { bytes.append_range(chunk); });
     if (test_output_open_failure) {
         if (rendered || rendered.error().code != engrave::ErrorCode::IO || !bytes.empty())
-            throw std::runtime_error("output open failure did not return Io without calling the sink");
+            return report_failure("output open failure did not return Io without calling the sink");
         const auto recovered = (*document)->render_audio(audio, [&bytes](loia::Span<const loia::u8> chunk) { bytes.append_range(chunk); });
-        if (!recovered || bytes.empty()) throw std::runtime_error("render after output failure did not recover");
+        if (!recovered || bytes.empty()) return report_failure("render after output failure did not recover");
         return 0;
     }
     if (!rendered) return report_error(rendered.error());
-    write_audio(out_file, bytes);
+    if (auto ok = write_audio(out_file, bytes); !ok) return report_failure(ok.error());
     if (print_summary) {
         loia::println("{{\"bytes\": {}, \"frames\": {}, \"seconds\": {:.3f}, \"extension\": \"{}\"}}", rendered->bytes, rendered->frames,
                       rendered->seconds, extension_of(audio.format));
@@ -236,108 +250,102 @@ int main(int argc, char **argv) {
     if (assets.empty() || score.empty() || out.empty() || mode.empty()) return usage();
     if (no_audio && (mode != "capture" || !soundfonts.empty())) return usage();
 
-    try {
-        // This test-only mode runs in a fresh process, so the first render's
-        // temporary path is predictable without exposing engine internals.
-        struct CacheCleanup {
-            loia::String path;
-            loia::String blocked;
+    // This test-only mode runs in a fresh process, so the first render's
+    // temporary path is predictable without exposing engine internals.
+    struct CacheCleanup {
+        loia::String path;
+        loia::String blocked;
 
-            ~CacheCleanup() {
-                if (!blocked.empty()) loia::ignore = efs::remove(blocked);
-                if (!path.empty()) loia::ignore = efs::remove(path);
-            }
-        } cache_cleanup;
-
-        engrave::EngineOptions options;
-        options.resources = assets;
-        options.soundfonts = soundfonts;
-        options.audio_sample_rate = sample_rate;
-        if (!test_startup_font.empty()) options.fonts.push_back(test_startup_font);
-        if (test_output_open_failure) {
-            auto created = efs::create_directory(out);
-            if (mode != "audio" || format != "wav" || !created.is_ok() || !*created)
-                throw std::runtime_error("test needs a new cache directory and WAV audio");
-            cache_cleanup.path = out;
-            options.cache_dir = out;
-            const loia::u64 process = loia::env::current_pid();
-            const loia::String blocked = efs::join(out, loia::format("engrave-audio-{}-1.wav", process));
-            auto blocked_ok = efs::create_directory(blocked);
-            if (!blocked_ok.is_ok() || !*blocked_ok) throw std::runtime_error("cannot block test output path");
-            cache_cleanup.blocked = blocked;
+        ~CacheCleanup() {
+            if (!blocked.empty()) loia::ignore = efs::remove(blocked);
+            if (!path.empty()) loia::ignore = efs::remove(path);
         }
-        auto engine = engrave::Engine::create(options);
-        if (!engine) return report_error(engine.error());
-        if (!test_startup_font.empty()) {
-            const auto fonts = (*engine)->runtime_fonts();
-            if (fonts.size() != 1 || fonts[0].id <= 0 || fonts[0].family.empty() || fonts[0].content_fingerprint.empty() ||
-                !efs::is_absolute(fonts[0].path) || fonts[0].path == test_startup_font)
-                throw std::runtime_error("startup font metadata is incomplete");
-            const auto retained = fonts[0].path;
-            const auto retained_bytes = efs::read_file_string(retained);
-            const auto source_bytes = efs::read_file_string(test_startup_font);
-            if (!retained_bytes || !source_bytes || retained_bytes->empty() || *retained_bytes != *source_bytes)
-                throw std::runtime_error("startup font metadata did not identify the retained copy");
-            { auto doomed = loia::move(*engine); }
-            if (efs::exists(retained)) throw std::runtime_error("startup font survived Engine destruction");
-            return 0;
-        }
+    } cache_cleanup;
 
-        if (mode == "positions") {
-            auto document = (*engine)->open(score);
-            if (!document) return report_error(document.error());
-            if (auto ok = efs::create_directories(out); !ok.is_ok()) throw std::runtime_error(ok.error().message.c_str());
-            for (const auto [kind, filename] : {loia::Pair{engrave::PositionKind::MEASURE, "measurePositions.json"},
-                                                loia::Pair{engrave::PositionKind::SEGMENT, "segmentPositions.json"}}) {
-                const auto positions = (*document)->positions(kind);
-                if (!positions) throw std::runtime_error(positions.error().message.c_str());
-                loia::JsonObject result = loia::JsonObject::sorted();
-                result.set("page_size", music::sorted_json_obj({{"width", positions->page_width}, {"height", positions->page_height}}));
-                loia::JsonArray elements;
-                for (const auto &element : positions->elements)
-                    elements.push_back(music::sorted_json_obj({{"id", element.id},
-                                                               {"x", element.x},
-                                                               {"y", element.y},
-                                                               {"sx", element.sx},
-                                                               {"sy", element.sy},
-                                                               {"page", element.page}}));
-                loia::JsonArray events;
-                for (const auto &event : positions->events)
-                    events.push_back(music::sorted_json_obj({{"elid", event.elid}, {"position", event.position}}));
-                result.set("elements", loia::move(elements));
-                result.set("events", loia::move(events));
-                if (auto ok = efs::write_file_string(efs::join(out, filename), music::dump_json(music::Json(loia::move(result)))); !ok)
-                    throw std::runtime_error("cannot write positions");
-            }
-            return 0;
-        }
-
-        if (mode == "export") return run_export(**engine, score, out);
-
-        if (mode == "render") {
-            loia::usize pages = 0;
-            const int rc = run_render(**engine, score, out, &pages, png_dpi);
-            if (rc != 0) return rc;
-            loia::println("{{\"pages\": {}}}", pages);
-            return 0;
-        }
-
-        if (mode == "capture") {
-            if (const int rc = run_export(**engine, score, out); rc != 0) return rc;
-            loia::usize pages = 0;
-            if (const int rc = run_render(**engine, score, out, &pages); rc != 0) return rc;
-            if (!no_audio) {
-                if (const int rc = run_audio(**engine, score, efs::join(out, "score.wav"), "wav", repeats, sample_rate, false, false);
-                    rc != 0)
-                    return rc;
-            }
-            loia::println("{{\"pages\": {}}}", pages);
-            return 0;
-        }
-
-        return run_audio(**engine, score, out, format, repeats, sample_rate, test_output_open_failure, true);
-    } catch (const std::exception &error) {
-        loia::eprintln("exception: {}", error.what());
-        return 3;
+    engrave::EngineOptions options;
+    options.resources = assets;
+    options.soundfonts = soundfonts;
+    options.audio_sample_rate = sample_rate;
+    if (!test_startup_font.empty()) options.fonts.push_back(test_startup_font);
+    if (test_output_open_failure) {
+        auto created = efs::create_directory(out);
+        if (mode != "audio" || format != "wav" || !created.is_ok() || !*created)
+            return report_failure("test needs a new cache directory and WAV audio");
+        cache_cleanup.path = out;
+        options.cache_dir = out;
+        const loia::u64 process = loia::env::current_pid();
+        const loia::String blocked = efs::join(out, loia::format("engrave-audio-{}-1.wav", process));
+        auto blocked_ok = efs::create_directory(blocked);
+        if (!blocked_ok.is_ok() || !*blocked_ok) return report_failure("cannot block test output path");
+        cache_cleanup.blocked = blocked;
     }
+    auto engine = engrave::Engine::create(options);
+    if (!engine) return report_error(engine.error());
+    if (!test_startup_font.empty()) {
+        const auto fonts = (*engine)->runtime_fonts();
+        if (fonts.size() != 1 || fonts[0].id <= 0 || fonts[0].family.empty() || fonts[0].content_fingerprint.empty() ||
+            !efs::is_absolute(fonts[0].path) || fonts[0].path == test_startup_font)
+            return report_failure("startup font metadata is incomplete");
+        const auto retained = fonts[0].path;
+        const auto retained_bytes = efs::read_file_string(retained);
+        const auto source_bytes = efs::read_file_string(test_startup_font);
+        if (!retained_bytes || !source_bytes || retained_bytes->empty() || *retained_bytes != *source_bytes)
+            return report_failure("startup font metadata did not identify the retained copy");
+        { auto doomed = loia::move(*engine); }
+        if (efs::exists(retained)) return report_failure("startup font survived Engine destruction");
+        return 0;
+    }
+
+    if (mode == "positions") {
+        auto document = (*engine)->open(score);
+        if (!document) return report_error(document.error());
+        if (auto ok = efs::create_directories(out); !ok.is_ok()) return report_failure(ok.error().message);
+        for (const auto [kind, filename] : {loia::Pair{engrave::PositionKind::MEASURE, "measurePositions.json"},
+                                            loia::Pair{engrave::PositionKind::SEGMENT, "segmentPositions.json"}}) {
+            const auto positions = (*document)->positions(kind);
+            if (!positions) return report_failure(positions.error().message);
+            loia::JsonObject result = loia::JsonObject::sorted();
+            result.set("page_size", music::sorted_json_obj({{"width", positions->page_width}, {"height", positions->page_height}}));
+            loia::JsonArray elements;
+            for (const auto &element : positions->elements)
+                elements.push_back(music::sorted_json_obj({{"id", element.id},
+                                                           {"x", element.x},
+                                                           {"y", element.y},
+                                                           {"sx", element.sx},
+                                                           {"sy", element.sy},
+                                                           {"page", element.page}}));
+            loia::JsonArray events;
+            for (const auto &event : positions->events)
+                events.push_back(music::sorted_json_obj({{"elid", event.elid}, {"position", event.position}}));
+            result.set("elements", loia::move(elements));
+            result.set("events", loia::move(events));
+            if (auto ok = efs::write_file_string(efs::join(out, filename), music::dump_json(music::Json(loia::move(result)))); !ok)
+                return report_failure("cannot write positions");
+        }
+        return 0;
+    }
+
+    if (mode == "export") return run_export(**engine, score, out);
+
+    if (mode == "render") {
+        loia::usize pages = 0;
+        const int rc = run_render(**engine, score, out, &pages, png_dpi);
+        if (rc != 0) return rc;
+        loia::println("{{\"pages\": {}}}", pages);
+        return 0;
+    }
+
+    if (mode == "capture") {
+        if (const int rc = run_export(**engine, score, out); rc != 0) return rc;
+        loia::usize pages = 0;
+        if (const int rc = run_render(**engine, score, out, &pages); rc != 0) return rc;
+        if (!no_audio) {
+            if (const int rc = run_audio(**engine, score, efs::join(out, "score.wav"), "wav", repeats, sample_rate, false, false); rc != 0)
+                return rc;
+        }
+        loia::println("{{\"pages\": {}}}", pages);
+        return 0;
+    }
+
+    return run_audio(**engine, score, out, format, repeats, sample_rate, test_output_open_failure, true);
 }

@@ -5,10 +5,8 @@
 #include "test_environment.h"
 
 GTEST_API_ int main(int argc, char **argv) {
-    try {
-        music::test::setup_test_environment(&argc, argv);
-    } catch (const std::exception &e) {
-        std::cerr << "[test_environment] Initialization failed: " << e.what() << '\n';
+    if (auto err = music::test::setup_test_environment(&argc, argv); !err) {
+        std::cerr << "[test_environment] Initialization failed: " << err.error().c_str() << '\n';
         return 1;
     }
 

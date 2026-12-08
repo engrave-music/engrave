@@ -1,8 +1,5 @@
 #include "mutationsession.h"
 
-#include <exception>
-#include <stdexcept>
-
 #include <loia/algo.h>
 #include <loia/limits.h>
 #include <loia/utility.h>
@@ -384,17 +381,8 @@ void MutationSession::run(loia::FnRef<void()> func) {
         return;
     }
     begin();
-    std::exception_ptr error;
-    try {
-        func();
-        end();
-    } catch (...) {
-        error = std::current_exception();
-    }
-    if (error) {
-        end(true);
-        std::rethrow_exception(error);
-    }
+    func();
+    end(false);
 }
 
 void MutationSession::begin() {
@@ -404,12 +392,12 @@ void MutationSession::begin() {
     active_ = true;
 }
 
-void MutationSession::prepare_commit() {
-    if (!active_) throw std::logic_error("no active mutation batch");
+loia::Expected<void, loia::String> MutationSession::prepare_commit() {
+    if (!active_) return loia::Unexpected(loia::String("no active mutation batch"));
     auto &state = master_score_->cmd_state();
     if (master_score_->read_only() || (state.error != MsError::MS_NO_ERROR && !state.error_is_warning))
-        throw std::runtime_error("the engine rejected the mutation batch");
-    if (master_score_->source_revision() == loia::max_value<uint64_t>()) throw std::overflow_error("source revision exhausted");
+        return loia::Unexpected(loia::String("the engine rejected the mutation batch"));
+    if (master_score_->source_revision() == loia::max_value<uint64_t>()) return loia::Unexpected(loia::String("source revision exhausted"));
     master_score_->update(false, NormalizeMode::TRANSACTION);
     master_score_->invalidate_repeat_list();
     master_score_->update_repeat_list(true);
@@ -425,19 +413,21 @@ void MutationSession::prepare_commit() {
         if (changes.tick_to == -1 || changes.tick_to < tick) changes.tick_to = tick;
     }
     master_score_->update_automation(changes);
+    return {};
 }
 
-void MutationSession::commit_prepared() {
+loia::Expected<void, loia::String> MutationSession::commit_prepared() {
     const auto &state = master_score_->cmd_state();
     const bool changed = state.mutation_count != 0;
     if (changed) {
         if (state.error != MsError::MS_NO_ERROR && !state.error_is_warning)
-            throw std::runtime_error("the engine rejected batch finalization");
+            return loia::Unexpected(loia::String("the engine rejected batch finalization"));
         master_score_->advance_source_revision();
     }
     active_ = false;
     cleanup_detached();
     master_score_->cmd_state().reset();
+    return {};
 }
 
 void MutationSession::end(bool failed) {
@@ -446,9 +436,9 @@ void MutationSession::end(bool failed) {
         return;
     }
     if (!failed) {
-        prepare_commit();
-        commit_prepared();
-        return;
+        if (auto prepared = prepare_commit(); prepared) {
+            if (auto committed = commit_prepared(); committed) return;
+        }
     }
     if (master_score_->cmd_state().mutation_count != 0) master_score_->advance_source_revision();
     active_ = false;

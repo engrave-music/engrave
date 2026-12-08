@@ -23,7 +23,6 @@
 #include "automationrw.h"
 
 #include <cstdint>
-#include <stdexcept>
 
 #include <loia/charconv.h>
 #include <loia/json.h>
@@ -32,6 +31,7 @@
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/traits.h>
+#include <loia/try.h>
 #include <loia/utility.h>
 #include <loia/variant.h>
 
@@ -133,36 +133,38 @@ AutomationPoint read_point(loia::JsonRef source) {
 }
 
 // Older MSCZ writers stored decimals with up to six places, without exponents.
-loia::String automation_number(double value) {
-    if (!loia::is_finite(value)) throw std::overflow_error("Non-finite automation point");
+loia::Expected<loia::String, loia::String> automation_number(double value) {
+    if (!loia::is_finite(value)) return loia::err(loia::String("Non-finite automation point"));
     if (loia::abs(value) < 0x1p53 && loia::trunc(value) == value) {
         char buffer[loia::kMaxIntChars];
         const auto written = loia::to_chars(loia::Span<char>(buffer), static_cast<loia::i64>(value));
-        if (!written) throw std::overflow_error("Cannot write automation point");
+        if (!written) return loia::err(loia::String("Cannot write automation point"));
         return loia::String(*written);
     }
 
     // A fixed decimal can need all 309 significant integer digits of a double.
     char buffer[320];
     const auto written = loia::to_chars(loia::Span<char>(buffer), value, loia::FloatFormat::Fixed, 6);
-    if (!written) throw std::overflow_error("Cannot write automation point");
+    if (!written) return loia::err(loia::String("Cannot write automation point"));
     loia::StrView trimmed = *written;
     while (!trimmed.empty() && trimmed.back() == '0') trimmed.remove_suffix(1);
     if (!trimmed.empty() && trimmed.back() == '.') trimmed.remove_suffix(1);
     return loia::String(trimmed);
 }
 
-void write_point(loia::JsonWriter &writer, utick_t tick, const AutomationPoint &point) {
+loia::Expected<void, loia::String> write_point(loia::JsonWriter &writer, utick_t tick, const AutomationPoint &point) {
     writer.begin_object();
     const auto *arrival = loia::get_if<AutomationPoint::ExplicitArrival>(&point.value.in_value);
     if (arrival && !arrival->ease.is_none()) {
+        LOIA_TRY_LET(const auto ease_t, automation_number(arrival->ease.t.raw()));
+        LOIA_TRY_LET(const auto ease_val, automation_number(arrival->ease.value.raw()));
         writer.key("ease");
         writer.begin_array();
         writer.begin_object();
         writer.key("t");
-        writer.write_raw(automation_number(arrival->ease.t.raw()));
+        writer.write_raw(ease_t);
         writer.key("value");
-        writer.write_raw(automation_number(arrival->ease.value.raw()));
+        writer.write_raw(ease_val);
         writer.end_object();
         writer.end_array();
     }
@@ -171,8 +173,9 @@ void write_point(loia::JsonWriter &writer, utick_t tick, const AutomationPoint &
         writer.write_bool(true);
     }
     if (arrival) {
+        LOIA_TRY_LET(const auto in_val, automation_number(arrival->value.raw()));
         writer.key("inValue");
-        writer.write_raw(automation_number(arrival->value.raw()));
+        writer.write_raw(in_val);
     } else {
         writer.key("inValueKind");
         writer.write_string(from_previous);
@@ -181,11 +184,13 @@ void write_point(loia::JsonWriter &writer, utick_t tick, const AutomationPoint &
         writer.key("itemId");
         writer.write_string(point.item_id->to_string());
     }
+    LOIA_TRY_LET(const auto out_val, automation_number(point.value.out_value.raw()));
     writer.key("outValue");
-    writer.write_raw(automation_number(point.value.out_value.raw()));
+    writer.write_raw(out_val);
     writer.key("tick");
     writer.write_i64(static_cast<loia::i64>(tick));
     writer.end_object();
+    return {};
 }
 
 } // namespace
@@ -224,9 +229,15 @@ void AutomationRW::read(AutomationData &data, loia::Span<const loia::u8> bytes) 
     data.set_curves(loia::move(curves));
 }
 
-loia::Vec<loia::u8> AutomationRW::write(const AutomationData &data, bool write_generated) {
+loia::Expected<loia::Vec<loia::u8>, loia::String> AutomationRW::write(const AutomationData &data, bool write_generated) {
     auto *budget = muse::io::active_write_budget;
     if (budget && !budget->archive_entry) budget = nullptr;
+    auto budget_error = [budget]() -> loia::Unexpected<loia::String> {
+        if (budget && budget->failure == muse::io::WriteBudget::Failure::CANCELLED) {
+            return loia::err(loia::String("Automation write cancelled"));
+        }
+        return loia::err(loia::String("Automation write budget exceeded"));
+    };
     // Each point can materialize four fixed decimals of up to 320 bytes,
     // plus the formatted JSON representation.
     constexpr std::uint64_t curve_workspace = 512;
@@ -237,7 +248,7 @@ loia::Vec<loia::u8> AutomationRW::write(const AutomationData &data, bool write_g
     for (const auto &[key, curve] : data.curves()) {
         IF_ASSERT_FAILED(key.is_valid()) { continue; }
 
-        if (budget && !budget->charge(curve_workspace)) throw muse::io::WriteBudgetStop{};
+        if (budget && !budget->charge(curve_workspace)) return budget_error();
         bool has_points = false;
         for (const auto &[tick, point] : curve) {
             loia::ignore = tick;
@@ -245,7 +256,7 @@ loia::Vec<loia::u8> AutomationRW::write(const AutomationData &data, bool write_g
                 has_points = true;
                 break;
             }
-            if (budget && !budget->poll()) throw muse::io::WriteBudgetStop{};
+            if (budget && !budget->poll()) return budget_error();
         }
         if (!has_points) continue;
 
@@ -262,10 +273,10 @@ loia::Vec<loia::u8> AutomationRW::write(const AutomationData &data, bool write_g
         writer.begin_array();
         for (const auto &[tick, point] : curve) {
             if (write_generated || !point.generated) {
-                if (budget && !budget->charge(point_workspace)) throw muse::io::WriteBudgetStop{};
-                write_point(writer, tick, point);
+                if (budget && !budget->charge(point_workspace)) return budget_error();
+                LOIA_TRY_VOID(write_point(writer, tick, point));
             } else if (budget && !budget->poll()) {
-                throw muse::io::WriteBudgetStop{};
+                return budget_error();
             }
         }
         writer.end_array();

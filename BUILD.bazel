@@ -427,7 +427,7 @@ TEST_OPT_COPTS = select({
 
 cc_pch(
     name = "test_pch",
-    copts = ENGINE_COPTS + TEST_OPT_COPTS,
+    copts = ENGINE_COPTS + TEST_OPT_COPTS + ["-DGTEST_HAS_EXCEPTIONS=0"],
     header = "//bazel:pch/test_pch.h",
     deps = [
         ":muse_global",
@@ -444,7 +444,7 @@ TEST_PCH_INPUTS = select({
     "//conditions:default": [],
 })
 
-TEST_PCH_COPTS = ENGINE_COPTS + TEST_OPT_COPTS + select({
+TEST_PCH_COPTS = ENGINE_COPTS + TEST_OPT_COPTS + ["-DGTEST_HAS_EXCEPTIONS=0"] + select({
     "//bazel:pch_enabled": pch_consumer_copts(":test_pch"),
     "//conditions:default": [],
 })
@@ -579,6 +579,7 @@ cc_binary(
         "engrave/tests/describe_test.cpp",
         "engrave/tests/diagnostics_test.cpp",
         "engrave/tests/dom_pool_test.cpp",
+        "engrave/tests/effects_test.cpp",
         "engrave/tests/export_midi_test.cpp",
         "engrave/tests/flat_interval_index_test.cpp",
         "engrave/tests/fs_test.cpp",
@@ -617,6 +618,7 @@ cc_binary(
         ":mnx_model",
         ":probe_internal_headers",
         ":test_harness_headers",
+        "@cairo",
         "@gtest",
         "@pugixml",
         "@zlib",
@@ -657,6 +659,7 @@ cc_binary(
 cc_binary(
     name = "example_embedder",
     srcs = ["engrave/tests/example_embedder.cpp"],
+    copts = ENGINE_COPTS,
     deps = [":engrave_core"],
 )
 

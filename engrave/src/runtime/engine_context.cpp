@@ -1,7 +1,5 @@
 #include "engine_context.h"
 
-#include <stdexcept>
-
 #include <loia/atomic.h>
 #include <loia/io.h>
 
@@ -148,12 +146,8 @@ void EngineContext::Impl::teardown() noexcept {
 
     if (assets) {
         FontMetrics::set_provider(nullptr);
-        try {
-            if (auto closed = (*assets)->shutdown(); !closed) {
-                loia::eprintln("engrave: engine teardown failed: {}", closed.error());
-            }
-        } catch (const std::exception &error) {
-            loia::eprintln("engrave: engine teardown failed: {}", error.what());
+        if (auto closed = (*assets)->shutdown(); !closed) {
+            loia::eprintln("engrave: engine teardown failed: {}", closed.error());
         }
         assets.reset();
     }
@@ -163,26 +157,18 @@ void EngineContext::Impl::teardown() noexcept {
     }
 }
 
-EngineContext::EngineContext(loia::StrView assets, loia::StrView cache_root) : impl_(loia::make_box<Impl>()) {
+EngineContext::EngineContext(PrivateTag) : impl_(loia::make_box<Impl>()) {}
+
+engrave::Result<loia::Box<EngineContext>> EngineContext::create(loia::StrView assets, loia::StrView cache_root) {
     if (!engrave::fs::is_regular_file(engrave::fs::join(assets, "engraving/instruments/instruments.xml"))) {
-        throw std::invalid_argument((loia::String("Missing native resources: ") + assets).c_str());
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, loia::String("Missing native resources: ") + assets});
     }
     if (s_context_active.exchange(true)) {
-        throw std::runtime_error("Only one active engine context per process is supported");
+        return loia::Unexpected(
+            engrave::Error{engrave::ErrorCode::ENGINE_FAILURE, "Only one active engine context per process is supported"});
     }
-    Impl &d = *impl_;
-
-    struct InitGuard {
-        Impl &impl;
-        bool committed = false;
-
-        ~InitGuard() noexcept {
-            if (!committed) {
-                impl.teardown();
-                s_context_active = false;
-            }
-        }
-    } guard{d};
+    auto context = loia::make_box<EngineContext>(PrivateTag{});
+    Impl &d = *context->impl_;
 
     d.file_system = loia::make_box<NativeFileSystem>(assets);
     io::set_file_system(d.file_system->get());
@@ -215,7 +201,7 @@ EngineContext::EngineContext(loia::StrView assets, loia::StrView cache_root) : i
     d.images = loia::make_box<ImageStore>();
     d.catalog = loia::make_box<InstrumentCatalog>();
     load_instrument_templates(":/engraving/instruments/instruments.xml");
-    guard.committed = true;
+    return context;
 }
 
 EngineContext::~EngineContext() {

@@ -23,7 +23,6 @@
 #include "importmidi.h"
 
 #include <cstdint>
-#include <exception>
 
 #include <loia/algo.h>
 #include <loia/btree.h>
@@ -1157,13 +1156,12 @@ Err import_midi_from_buffer(MasterScore *score, loia::StrView bytes) {
     }
 
     MidiFile mf;
-    try {
-        if (!mf.read(&buffer)) {
+    if (!mf.read(&buffer)) {
+        if (!mf.read_error().empty()) {
+            LOGD("importMidi: bad file format: %s", mf.read_error().c_str());
+        } else {
             LOGD("importMidi: bad file format");
-            return Err::FILE_BAD_FORMAT;
         }
-    } catch (const std::exception &error) {
-        LOGD("importMidi: bad file format: %s", error.what());
         return Err::FILE_BAD_FORMAT;
     }
 

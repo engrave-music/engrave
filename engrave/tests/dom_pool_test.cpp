@@ -2,7 +2,6 @@
 
 #include <cstdint>
 #include <iterator>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 
@@ -63,6 +62,7 @@ struct PoolItem {
     explicit PoolItem(uint64_t v, uint64_t t = 0) noexcept : value(v), tag(t) {}
 };
 
+#if defined(__cpp_exceptions)
 struct ThrowingPoolItem {
     uint64_t value = 0;
 
@@ -70,6 +70,7 @@ struct ThrowingPoolItem {
         if (fail) throw std::runtime_error("pool construction failed");
     }
 };
+#endif
 
 struct ReentrantPoolItem;
 using ReentrantPool = TypedDomPool<ReentrantPoolItem, 16>;
@@ -256,6 +257,7 @@ TEST(DomPool, TypedDomPoolPointerStabilityReuseGenerationAndSaturation) {
 }
 
 TEST(DomPool, TypedDomPoolExceptionSafetyAndReentrantDtor) {
+#if defined(__cpp_exceptions)
     {
         TypedDomPool<ThrowingPoolItem, 8> pool(ElementType::TEXT);
         DomId failed_pre_id{};
@@ -280,6 +282,7 @@ TEST(DomPool, TypedDomPoolExceptionSafetyAndReentrantDtor) {
         EXPECT_EQ(ptr1, ptr0);
         pool.destroy(ptr1, id1.index());
     }
+#endif
 
     {
         ReentrantPoolState state{};

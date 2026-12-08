@@ -3,6 +3,7 @@
 #include <cassert>
 #include <cstdint>
 
+#include <loia/expected.h>
 #include <loia/fn.h>
 #include <loia/span.h>
 #include <loia/string.h>
@@ -87,8 +88,8 @@ struct MutationSession {
     void begin();
     void end(bool failed = false);
     void end_for_rollback();
-    void prepare_commit();
-    void commit_prepared();
+    loia::Expected<void, loia::String> prepare_commit();
+    loia::Expected<void, loia::String> commit_prepared();
     void cleanup_detached();
 
     bool is_active() const noexcept { return active_; }

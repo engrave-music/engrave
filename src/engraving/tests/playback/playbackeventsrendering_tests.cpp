@@ -181,8 +181,8 @@ protected:
             for (size_t i = 0; i < group.size(); ++i) {
                 const NoteRecord &note = group[i];
                 if (expected[i].articulation) {
-                    EXPECT_EQ(result.note_articulations(note).size(), 1u);
-                    EXPECT_TRUE(contains_articulation(result.note_articulations(note), *expected[i].articulation));
+                    EXPECT_EQ(result.note_articulations(note).value().size(), 1u);
+                    EXPECT_TRUE(contains_articulation(result.note_articulations(note).value(), *expected[i].articulation));
                 }
                 if (expected[i].duration) {
                     EXPECT_EQ(note.nominal_duration, *expected[i].duration);
@@ -241,9 +241,9 @@ TEST_F(EngravingPlaybackEventsRendererTests, SingleNote_Basic) {
         EXPECT_EQ(event.nominal_duration, k_quarter);
         EXPECT_EQ(event.nominal_pitch_level, pitch_level(PitchClass::F, 4));
         EXPECT_EQ(event.nominal_dynamic_level, dynamic_level_from_type(mpe::DynamicType::NATURAL));
-        EXPECT_EQ(result.note_articulations(event).size(), c.arts.size());
+        EXPECT_EQ(result.note_articulations(event).value().size(), c.arts.size());
         for (const ArticulationType art : c.arts) {
-            EXPECT_TRUE(contains_articulation(result.note_articulations(event), art));
+            EXPECT_TRUE(contains_articulation(result.note_articulations(event).value(), art));
         }
     }
 }
@@ -258,8 +258,8 @@ TEST_F(EngravingPlaybackEventsRendererTests, Ornaments_Trills) {
         for (const auto group : note_groups(result)) {
             EXPECT_EQ(group.size(), 8u);
             for (size_t i = 0; i < group.size(); ++i) {
-                EXPECT_EQ(result.note_articulations(group[i]).size(), 1u);
-                EXPECT_TRUE(contains_articulation(result.note_articulations(group[i]), ArticulationType::TRILL));
+                EXPECT_EQ(result.note_articulations(group[i]).value().size(), 1u);
+                EXPECT_TRUE(contains_articulation(result.note_articulations(group[i]).value(), ArticulationType::TRILL));
                 if (i == 0) EXPECT_EQ(group[i].nominal_pitch_level, f4);
                 if ((i + 1) % 2 == 0) EXPECT_EQ(group[i].nominal_pitch_level, f4 + 2 * pitch_level_step);
             }
@@ -280,8 +280,8 @@ TEST_F(EngravingPlaybackEventsRendererTests, Ornaments_Trills) {
         for (const auto group : note_groups(result)) {
             EXPECT_EQ(group.size(), 10u);
             for (size_t i = 0; i < group.size(); ++i) {
-                EXPECT_EQ(result.note_articulations(group[i]).size(), 1u);
-                EXPECT_TRUE(contains_articulation(result.note_articulations(group[i]), ArticulationType::TRILL_BAROQUE));
+                EXPECT_EQ(result.note_articulations(group[i]).value().size(), 1u);
+                EXPECT_TRUE(contains_articulation(result.note_articulations(group[i]).value(), ArticulationType::TRILL_BAROQUE));
                 if (i == 0 || (i % 2 == 0 && i < group.size() - 2)) {
                     EXPECT_EQ(group[i].nominal_pitch_level, f4 + 2 * pitch_level_step);
                 }
@@ -364,16 +364,16 @@ TEST_F(EngravingPlaybackEventsRendererTests, Ornaments_TiedTrills) {
             const auto group = groups[g];
             if (g == 0 || g == 3) {
                 ASSERT_EQ(group.size(), 1u);
-                EXPECT_EQ(result.note_articulations(group[0]).size(), 1u);
-                EXPECT_TRUE(contains_articulation(result.note_articulations(group[0]), ArticulationType::STANDARD));
+                EXPECT_EQ(result.note_articulations(group[0]).value().size(), 1u);
+                EXPECT_TRUE(contains_articulation(result.note_articulations(group[0]).value(), ArticulationType::STANDARD));
                 EXPECT_EQ(group[0].nominal_pitch_level, pitch_level(PitchClass::A, 4));
                 EXPECT_EQ(group[0].actual_duration, k_whole);
             } else {
                 ASSERT_EQ(group.size(), sub_notes);
                 for (size_t i = 0; i < group.size(); ++i) {
                     const NoteRecord &note = group[i];
-                    ASSERT_EQ(result.note_articulations(note).size(), 1u);
-                    const ArticulationRecord &art = result.note_articulations(note).front();
+                    ASSERT_EQ(result.note_articulations(note).value().size(), 1u);
+                    const ArticulationRecord &art = result.note_articulations(note).value().front();
                     EXPECT_EQ(art.type, ArticulationType::TRILL);
                     EXPECT_EQ(art.timestamp, trill_start);
                     EXPECT_EQ(art.overall_duration, trill_dur);
@@ -425,8 +425,8 @@ TEST_F(EngravingPlaybackEventsRendererTests, Ornaments_TiedTrills) {
             ASSERT_EQ(groups[r].size(), sub_notes);
             for (size_t i = 0; i < groups[r].size(); ++i) {
                 const NoteRecord &note = groups[r][i];
-                ASSERT_EQ(result.note_articulations(note).size(), 1u);
-                const ArticulationRecord &art = result.note_articulations(note).front();
+                ASSERT_EQ(result.note_articulations(note).value().size(), 1u);
+                const ArticulationRecord &art = result.note_articulations(note).value().front();
                 EXPECT_EQ(art.type, ArticulationType::TRILL);
                 EXPECT_EQ(art.timestamp, expected_ts[r]);
                 EXPECT_EQ(art.overall_duration, trill_dur);
@@ -484,7 +484,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, Glissando_DiscreteAndContinuous) {
             EXPECT_EQ(note.nominal_duration, k_quarter);
             EXPECT_EQ(note.nominal_timestamp, expected_ts[g]);
             EXPECT_EQ(note.nominal_pitch_level, pitch_level(PitchClass::F, 4));
-            const auto arts = result.note_articulations(note);
+            const auto arts = result.note_articulations(note).value();
             EXPECT_EQ(arts.size(), 1u);
             auto it = loia::find_if(arts.begin(), arts.end(), [](const ArticulationRecord &rec) noexcept {
                 return rec.type == ArticulationType::CONTINUOUS_GLISSANDO;
@@ -552,8 +552,8 @@ TEST_F(EngravingPlaybackEventsRendererTests, Glissando_OnTiedNotes) {
     TrackEvents result;
     render(chord, 0, ctx, result);
     ASSERT_EQ(result.notes.size(), 1u);
-    EXPECT_EQ(result.note_articulations(result.notes[0]).size(), 1u);
-    EXPECT_TRUE(contains_articulation(result.note_articulations(result.notes[0]), ArticulationType::STANDARD));
+    EXPECT_EQ(result.note_articulations(result.notes[0]).value().size(), 1u);
+    EXPECT_TRUE(contains_articulation(result.note_articulations(result.notes[0]).value(), ArticulationType::STANDARD));
     EXPECT_EQ(result.notes[0].nominal_pitch_level, a4);
     EXPECT_EQ(result.notes[0].nominal_duration, k_quarter + step_dur);
 
@@ -711,8 +711,8 @@ TEST_F(EngravingPlaybackEventsRendererTests, PartiallyTiedArpeggio) {
     for (size_t g = 0; g < groups.size(); ++g) {
         for (size_t i = 0; i < groups[g].size(); ++i) {
             const NoteRecord &note = groups[g][i];
-            EXPECT_EQ(result.note_articulations(note).size(), 1u);
-            ASSERT_TRUE(contains_articulation(result.note_articulations(note), ArticulationType::ARPEGGIO_UP));
+            EXPECT_EQ(result.note_articulations(note).value().size(), 1u);
+            ASSERT_TRUE(contains_articulation(result.note_articulations(note).value(), ArticulationType::ARPEGGIO_UP));
             const duration_t offset = 60000 * static_cast<duration_t>(i);
             EXPECT_EQ(note.actual_timestamp, expected_ts[g] + offset);
             EXPECT_EQ(note.actual_duration, expected_dur[g] - offset);
@@ -739,8 +739,8 @@ TEST_F(EngravingPlaybackEventsRendererTests, Tremolo_SingleAndTwoChord) {
         for (size_t c = 0; c < 4; ++c) {
             for (size_t n = 0; n < 3; ++n) {
                 const NoteRecord &note = result.notes[c * 3 + n];
-                EXPECT_EQ(result.note_articulations(note).size(), 1u);
-                EXPECT_TRUE(contains_articulation(result.note_articulations(note), ArticulationType::TREMOLO16TH));
+                EXPECT_EQ(result.note_articulations(note).value().size(), 1u);
+                EXPECT_TRUE(contains_articulation(result.note_articulations(note).value(), ArticulationType::TREMOLO16TH));
                 EXPECT_EQ(note.nominal_duration, k_semiquaver);
                 EXPECT_EQ(note.nominal_pitch_level, pitches[n]);
             }
@@ -756,8 +756,8 @@ TEST_F(EngravingPlaybackEventsRendererTests, Tremolo_SingleAndTwoChord) {
         for (size_t c = 0; c < 16; ++c) {
             for (size_t n = 0; n < 3; ++n) {
                 const NoteRecord &note = result.notes[c * 3 + n];
-                EXPECT_EQ(result.note_articulations(note).size(), 1u);
-                EXPECT_TRUE(contains_articulation(result.note_articulations(note), ArticulationType::TREMOLO16TH));
+                EXPECT_EQ(result.note_articulations(note).value().size(), 1u);
+                EXPECT_TRUE(contains_articulation(result.note_articulations(note).value(), ArticulationType::TREMOLO16TH));
                 EXPECT_EQ(note.nominal_duration, k_semiquaver);
                 EXPECT_EQ(note.nominal_pitch_level, (c % 2 == 0 ? first_pitches : second_pitches)[n]);
             }
@@ -789,8 +789,8 @@ TEST_F(EngravingPlaybackEventsRendererTests, Tremolo_OnTiedNotes) {
         TrackEvents first_result;
         render(first_chord, 0, ctx, first_result);
         ASSERT_EQ(first_result.notes.size(), 1u);
-        EXPECT_EQ(first_result.note_articulations(first_result.notes[0]).size(), 1u);
-        EXPECT_TRUE(contains_articulation(first_result.note_articulations(first_result.notes[0]), ArticulationType::STANDARD));
+        EXPECT_EQ(first_result.note_articulations(first_result.notes[0]).value().size(), 1u);
+        EXPECT_TRUE(contains_articulation(first_result.note_articulations(first_result.notes[0]).value(), ArticulationType::STANDARD));
         EXPECT_EQ(first_result.notes[0].nominal_pitch_level, pitch_level(PitchClass::A, 4));
         EXPECT_EQ(first_result.notes[0].nominal_duration, disable_playback ? k_whole : k_half);
 
@@ -833,9 +833,9 @@ TEST_F(EngravingPlaybackEventsRendererTests, Tremolo_TiedSpanAndRepeats) {
             ASSERT_EQ(group.size(), 32u);
             for (size_t i = 0; i < group.size(); ++i) {
                 const NoteRecord &note = group[i];
-                EXPECT_EQ(result.note_articulations(note).size(), 1u);
-                ASSERT_TRUE(contains_articulation(result.note_articulations(note), ArticulationType::TREMOLO32ND));
-                const ArticulationRecord &art = result.note_articulations(note).front();
+                EXPECT_EQ(result.note_articulations(note).value().size(), 1u);
+                ASSERT_TRUE(contains_articulation(result.note_articulations(note).value(), ArticulationType::TREMOLO32ND));
+                const ArticulationRecord &art = result.note_articulations(note).value().front();
                 EXPECT_EQ(art.type, ArticulationType::TREMOLO32ND);
                 EXPECT_EQ(art.timestamp, trem_start);
                 EXPECT_EQ(art.overall_duration, trem_dur);
@@ -849,7 +849,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, Tremolo_TiedSpanAndRepeats) {
                 EXPECT_EQ(note.actual_timestamp, note.nominal_timestamp);
                 const bool onset = note.nominal_timestamp == trem_start;
                 EXPECT_EQ(note.actual_duration, onset ? sub_dur : sub_dur / 2);
-                EXPECT_EQ(max_amplitude_level(result.expression_curve(note)),
+                EXPECT_EQ(max_amplitude_level(result.expression_curve(note).value()),
                           onset ? dynamic_level_from_type(mpe::DynamicType::NATURAL) : later_level);
             }
         }
@@ -875,9 +875,9 @@ TEST_F(EngravingPlaybackEventsRendererTests, Tremolo_TiedSpanAndRepeats) {
             ASSERT_EQ(groups[g].size(), 8u);
             for (size_t i = 0; i < groups[g].size(); ++i) {
                 const NoteRecord &note = groups[g][i];
-                EXPECT_EQ(result.note_articulations(note).size(), 1u);
-                ASSERT_TRUE(contains_articulation(result.note_articulations(note), ArticulationType::TREMOLO16TH));
-                const ArticulationRecord &art = result.note_articulations(note).front();
+                EXPECT_EQ(result.note_articulations(note).value().size(), 1u);
+                ASSERT_TRUE(contains_articulation(result.note_articulations(note).value(), ArticulationType::TREMOLO16TH));
+                const ArticulationRecord &art = result.note_articulations(note).value().front();
                 EXPECT_EQ(art.type, ArticulationType::TREMOLO16TH);
                 EXPECT_EQ(art.timestamp, expected_ts[g]);
                 EXPECT_EQ(art.overall_duration, expected_dur[g]);
@@ -969,7 +969,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, HandbellsLetVibrate) {
 
     const PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score.get());
     const TrackRange track_range = score->parts().front()->track_range();
-    (*ctx)->update(track_range.start_track, track_range.end_track, 0, score->end_tick().ticks());
+    ASSERT_TRUE((*ctx)->update(track_range.start_track, track_range.end_track, 0, score->end_tick().ticks()).has_value());
     const TrackEvents result = render_all_chords(score.get(), ctx, /*with_repeats*/ false);
 
     constexpr timestamp_t lv1_start = 0;
@@ -980,7 +980,7 @@ TEST_F(EngravingPlaybackEventsRendererTests, HandbellsLetVibrate) {
     for (const auto group : note_groups(result)) {
         EXPECT_FALSE(group.empty());
         for (const NoteRecord &note : group) {
-            const auto arts = result.note_articulations(note);
+            const auto arts = result.note_articulations(note).value();
             auto it = loia::find_if(arts.begin(), arts.end(),
                                     [](const ArticulationRecord &rec) noexcept { return rec.type == ArticulationType::PEDAL; });
             if (note.actual_timestamp < lv1_end) {

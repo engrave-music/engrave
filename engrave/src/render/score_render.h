@@ -40,10 +40,10 @@ struct PngRaster {
     // Raw pixel memory; bounds how many pages may wait to be encoded.
     loia::usize bytes() const noexcept;
     // Deflates the page and releases the surface; stops when shared_bytes + chunk
-    // exceeds max_bytes or shared_stop becomes true, and throws std::runtime_error
-    // on a Cairo failure.
-    EncodedPage encode(loia::Optional<loia::u64> max_bytes = {}, loia::Atomic<loia::u64> *shared_bytes = nullptr,
-                       const loia::Atomic<bool> *shared_stop = nullptr);
+    // exceeds max_bytes or shared_stop becomes true, and returns an error on a
+    // Cairo failure.
+    engrave::Result<EncodedPage> encode(loia::Optional<loia::u64> max_bytes = {}, loia::Atomic<loia::u64> *shared_bytes = nullptr,
+                                        const loia::Atomic<bool> *shared_stop = nullptr);
 
     int page = 0, dpi = 0;
     double raster_seconds = 0, encode_seconds = 0;

@@ -402,7 +402,9 @@ TEST(Read, ExcerptPositionsMatchTheLegacyWriterAndSelectionErrors) {
         ASSERT_TRUE(pages);
         auto selected = engrave::select_score(master_of(**document), excerpt);
         ASSERT_TRUE(selected);
-        const auto legacy = music::score_positions(*selected, kind == engrave::PositionKind::SEGMENT);
+        const auto legacy_res = music::score_positions(*selected, kind == engrave::PositionKind::SEGMENT);
+        ASSERT_TRUE(legacy_res) << legacy_res.error().message.c_str();
+        const auto &legacy = *legacy_res;
         EXPECT_DOUBLE_EQ(positions->page_width, music::json_as<double>(music::json_at(music::json_at(legacy, "pageSize"), "width")));
         EXPECT_DOUBLE_EQ(positions->page_height, music::json_as<double>(music::json_at(music::json_at(legacy, "pageSize"), "height")));
         EXPECT_NEAR(positions->page_width, 9921.2598, 0.1);

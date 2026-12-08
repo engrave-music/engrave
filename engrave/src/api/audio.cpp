@@ -10,8 +10,6 @@
 // into one temporary file in the engine's cache directory, which is then read
 // back in chunks and removed.
 
-#include <stdexcept>
-
 #include <loia/atomic.h>
 #include <loia/box.h>
 #include <loia/env.h>
@@ -137,11 +135,7 @@ struct MixContext {
 Result<MixContext> resolve_mix(const music::ScoreAudioMixDefaults &audio_defaults, int excerpt_id, mu::engraving::Score &selected,
                                loia::StrView excerpt_name) {
     MixContext context;
-    try {
-        context.tracks = music::score_audio_track_info(&selected);
-    } catch (const std::invalid_argument &error) {
-        return fail(ErrorCode::INVALID_ARGUMENT, error.what());
-    }
+    context.tracks = music::score_audio_track_info(&selected);
     context.defaults = music::score_audio_default_mix(audio_defaults, context.tracks.as_span(), excerpt_id, excerpt_name);
     return context;
 }
@@ -186,7 +180,7 @@ Result<AudioTracks> Document::audio_tracks(const ScoreSel &selection) {
 
 namespace {
 
-// The public error for a failed prepare or run; the engine's own failures throw.
+// The public error for a failed prepare or run.
 loia::Unexpected<Error> render_failure(const music::AudioRenderResult &rendered) {
     switch (rendered.failure) {
         case music::AudioRenderResult::Failure::CANCELLED: return fail(ErrorCode::CANCELLED, rendered.error);
@@ -196,7 +190,7 @@ loia::Unexpected<Error> render_failure(const music::AudioRenderResult &rendered)
         case music::AudioRenderResult::Failure::ENGINE_FAILURE:
         case music::AudioRenderResult::Failure::NONE: break;
     }
-    throw std::runtime_error(rendered.error.c_str());
+    return fail(ErrorCode::ENGINE_FAILURE, rendered.error);
 }
 
 } // namespace

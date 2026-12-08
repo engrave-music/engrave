@@ -1,12 +1,13 @@
 #include <algorithm>
 #include <cstddef>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include <gtest/gtest.h>
 #include <loia/box.h>
+#include <loia/fmt.h>
+#include <loia/io.h>
 #include <loia/limits.h>
 #include <loia/optional.h>
 #include <loia/span.h>
@@ -82,7 +83,7 @@ std::string native_source(engrave::Document &document) {
 
 ElementId id(std::string_view text) {
     const auto parsed = engrave::element_id_from_string(loia::StrView(text.data(), text.size()));
-    if (!parsed) throw std::invalid_argument(std::string(text) + " is not an element id");
+    if (!parsed) loia::panic(loia::format("{} is not an element id", loia::StrView(text.data(), text.size())));
     return *parsed;
 }
 

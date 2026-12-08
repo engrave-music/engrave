@@ -3,9 +3,11 @@
 
 #include <cstdint>
 
+#include <loia/expected.h>
 #include <loia/fn.h>
 #include <loia/optional.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/unique_fn.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -19,6 +21,17 @@
 namespace mu::engraving {
 struct Score;
 
+struct PlaybackBuildError {
+    enum class Kind : loia::u8 {
+        Cancelled,
+        StoreLimit,
+        BudgetLimit,
+    };
+
+    Kind kind = Kind::Cancelled;
+    const char *message = "";
+};
+
 //! NOTE: the flat playback store of one export: one TrackEvents per legacy model track, sorted by id.
 //! A track is created exactly when the legacy model creates its map entry during the shared walk
 struct PlaybackScore {
@@ -28,8 +41,8 @@ struct PlaybackScore {
     //! Finds or creates the track; the reference is valid until the next track is created
     muse::mpe::TrackEvents &track(const InstrumentTrackId &id);
     const muse::mpe::TrackEvents *find(const InstrumentTrackId &id) const;
-    // Drains nontrivial owners before freeing buffers. If a poll throws, finish cleanup and rethrow.
-    void release(loia::Optional<loia::FnRef<void()>> checkpoint = loia::nullopt);
+    // Drains nontrivial owners before freeing buffers. Always finishes cleanup; returns false if checkpoint cancelled.
+    bool release(loia::Optional<loia::FnRef<bool()>> checkpoint = loia::nullopt);
 };
 
 //! Builds an export snapshot on the score's owner thread.
@@ -44,11 +57,12 @@ struct PlaybackScoreBuilder {
         dump_note;
 #endif
 
-    // checkpoint runs between walk steps and inside the freeze loops and may throw to abort; the partial store
-    // is then discarded. charge_bytes, when set, receives incremental flat-store buffer growth in bytes as
-    // tracks and buffers expand and may throw to enforce working-memory budgets. Throws muse::mpe::StoreLimit
-    // when a buffer would leave the uint32 format. An empty score gives an empty store
-    PlaybackScore build(Score *score, loia::Optional<loia::FnRef<void()>> checkpoint = loia::nullopt,
-                        loia::Optional<loia::FnRef<void(std::uint64_t)>> charge_bytes = loia::nullopt) const;
+    // checkpoint runs between walk steps and inside the freeze loops; returning true aborts and discards
+    // the partial store. charge_bytes, when set, receives incremental flat-store buffer growth in bytes
+    // and returns false when the working-memory budget is exceeded. Returns StoreLimit when a buffer would
+    // leave the uint32 format. An empty score gives an empty store.
+    loia::Expected<PlaybackScore, PlaybackBuildError>
+    build(Score *score, loia::Optional<loia::FnRef<bool()>> checkpoint = loia::nullopt,
+          loia::Optional<loia::FnRef<bool(std::uint64_t)>> charge_bytes = loia::nullopt) const;
 };
 } // namespace mu::engraving

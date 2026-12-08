@@ -21,13 +21,12 @@
  */
 #include "twrite.h"
 
-#include <stdexcept>
-
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/charconv.h>
 #include <loia/hash_map.h>
 #include <loia/math.h>
+#include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/string.h>
 #include <loia/utf8.h>
@@ -162,6 +161,8 @@ using namespace mu::engraving;
 using namespace mu::engraving::write;
 
 void TWrite::write_item(const EngravingItem *item, XmlWriter &xml, WriteContext &ctx) {
+    if (xml.has_error()) [[unlikely]]
+        return;
     if (item->is_layout_copy()) return;
     switch (item->type()) {
         case ElementType::ACCIDENTAL: write(item_cast<const Accidental *>(item), xml, ctx); break;
@@ -265,6 +266,7 @@ void TWrite::write_item(const EngravingItem *item, XmlWriter &xml, WriteContext 
 
 void TWrite::write_items(DomHandleRange<EngravingItem> items, XmlWriter &xml, WriteContext &ctx) {
     for (const EngravingItem *e : items) {
+        if (xml.has_error()) return;
         write_item(e, xml, ctx);
     }
 }
@@ -813,6 +815,7 @@ void TWrite::write_property(const EngravingItem *item, XmlWriter &xml, Pid pid, 
 }
 
 void TWrite::write_page_locks(const Score *score, XmlWriter &xml) {
+    if (xml.has_error()) return;
     loia::Vec<RangeLock> locks = score->page_locks()->all_locks();
     if (locks.empty()) {
         return;
@@ -820,12 +823,14 @@ void TWrite::write_page_locks(const Score *score, XmlWriter &xml) {
 
     xml.start_element("PageLocks");
     for (const RangeLock &sl : locks) {
+        if (xml.has_error()) return;
         write_page_lock(&sl, xml);
     }
     xml.end_element();
 }
 
 void TWrite::write_system_locks(const Score *score, XmlWriter &xml) {
+    if (xml.has_error()) return;
     loia::Vec<RangeLock> locks = score->system_locks()->all_locks();
     if (locks.empty()) {
         return;
@@ -833,17 +838,21 @@ void TWrite::write_system_locks(const Score *score, XmlWriter &xml) {
 
     xml.start_element("SystemLocks");
     for (const RangeLock &sl : locks) {
+        if (xml.has_error()) return;
         write_system_lock(&sl, xml);
     }
     xml.end_element();
 }
 
 void TWrite::write_system_dividers(const Score *score, XmlWriter &xml, WriteContext &ctx) {
+    if (xml.has_error()) return;
     if (score->system_dividers().empty()) return;
     xml.start_element("SystemDividers");
     for (const auto &[index, dividers] : score->system_dividers()) {
+        if (xml.has_error()) return;
         xml.start_element("system", {{"idx", index}});
         for (const SystemDividerId divider_id : dividers) {
+            if (xml.has_error()) return;
             if (const SystemDivider *divider = score->resolve(divider_id)) write(divider, xml, ctx);
         }
         xml.end_element();
@@ -852,6 +861,7 @@ void TWrite::write_system_dividers(const Score *score, XmlWriter &xml, WriteCont
 }
 
 void TWrite::write_score_spanners(const Score *score, XmlWriter &xml, WriteContext &ctx) {
+    if (xml.has_error()) return;
     if (score->spanner_map().empty()) {
         return;
     }
@@ -864,6 +874,7 @@ void TWrite::write_score_spanners(const Score *score, XmlWriter &xml, WriteConte
     }
     xml.start_element("SpannerMap");
     for (const auto &i : score->spanner_map().map()) {
+        if (xml.has_error()) return;
         Spanner *s = i.second;
         if (!pending.count(s)) {
             continue;
@@ -884,6 +895,7 @@ void TWrite::write_score_spanners(const Score *score, XmlWriter &xml, WriteConte
 
 void TWrite::write_score_spanners(const Score *score, track_idx_t start_track, track_idx_t end_track, Segment *start_segment,
                                   Segment *end_segment, XmlWriter &xml, WriteContext &ctx) {
+    if (xml.has_error()) return;
     IF_ASSERT_FAILED(ctx.clipboardmode()) { LOGD() << "Should only be used in clipboard mode"; }
 
     loia::Vec<Spanner *> spanners_to_write;
@@ -913,16 +925,18 @@ void TWrite::write_score_spanners(const Score *score, track_idx_t start_track, t
 
     xml.start_element("SpannerMap");
     for (Spanner *s : spanners_to_write) {
+        if (xml.has_error()) return;
         TWrite::write_item(s, xml, ctx);
     }
     xml.end_element();
 }
 
 void TWrite::write_item_eid(const EngravingObject *item, XmlWriter &xml) {
+    if (xml.has_error()) return;
     const EID eid = item->eid();
     if (!eid.is_valid()) {
-        const loia::String msg = loia::String("native writer: missing EID for ") + item->type_name();
-        throw std::logic_error(msg.c_str());
+        xml.fail(loia::String("native writer: missing EID for ") + item->type_name());
+        return;
     }
 
     tag_eid(xml, "eid", eid);
@@ -1399,7 +1413,10 @@ void TWrite::write(const Chord *item, XmlWriter &xml, WriteContext &ctx) {
             xml.start_element("Notes");
             for (const Note *note : paren_pair.notes()) {
                 const EID note_eid = note->eid();
-                if (!note_eid.is_valid()) throw std::logic_error("native writer: missing parenthesized note EID");
+                if (!note_eid.is_valid()) {
+                    xml.fail("native writer: missing parenthesized note EID");
+                    return;
+                }
                 tag_eid(xml, "NoteEID", note_eid);
             }
             xml.end_element();
@@ -1496,11 +1513,11 @@ void TWrite::write_tuplet_end(DurationElement *item, XmlWriter &xml, WriteContex
     }
 }
 
-static loia::String chord_line_number_text(double value) {
+static loia::Optional<loia::String> chord_line_number_text(double value) {
     char buffer[64];
     const auto written = loia::to_chars(loia::Span<char>(buffer), value, loia::FloatFormat::General, 17);
     if (!written) {
-        throw std::runtime_error("Native coordinate serialization failed");
+        return loia::nullopt;
     }
     return muse::text_ops::from_ascii(written->data(), written->size());
 }
@@ -1521,7 +1538,8 @@ void TWrite::write(const ChordLine *item, XmlWriter &xml, WriteContext &ctx) {
     if (item->has_source_offsets()) {
         const auto offsets_res = item->xml_source_offsets();
         if (!offsets_res) {
-            throw std::runtime_error(loia::String(offsets_res.error()).c_str());
+            xml.fail(loia::String(offsets_res.error()));
+            return;
         }
         const auto &offsets = *offsets_res;
         // Emit all four in 5.00, including zeros and dormant straight/wavy controls.
@@ -1532,7 +1550,13 @@ void TWrite::write(const ChordLine *item, XmlWriter &xml, WriteContext &ctx) {
                                  (item->is_straight() && (i == 1 || i == 2)) || (offsets[i].x() == 0.0 && offsets[i].y() == 0.0))) {
                 continue;
             }
-            xml.tag(names[i], {{"x", chord_line_number_text(offsets[i].x())}, {"y", chord_line_number_text(offsets[i].y())}});
+            const auto x_text = chord_line_number_text(offsets[i].x());
+            const auto y_text = chord_line_number_text(offsets[i].y());
+            if (!x_text || !y_text) {
+                xml.fail("Native coordinate serialization failed");
+                return;
+            }
+            xml.tag(names[i], {{"x", *x_text}, {"y", *y_text}});
         }
     } else if (item->modified()) {
         const PainterPath &path = item->legacy_absolute_path();
@@ -1854,12 +1878,18 @@ void TWrite::write_properties(const Spanner *item, XmlWriter &xml, WriteContext 
             }
             if (EngravingItem *start_el = item->start_element()) {
                 const EID start_el_eid = start_el->eid();
-                if (!start_el_eid.is_valid()) throw std::logic_error("native writer: missing spanner start EID");
+                if (!start_el_eid.is_valid()) {
+                    xml.fail("native writer: missing spanner start EID");
+                    return;
+                }
                 tag_eid(xml, "startElement", start_el_eid);
             }
             if (EngravingItem *end_el = item->end_element()) {
                 const EID end_el_eid = end_el->eid();
-                if (!end_el_eid.is_valid()) throw std::logic_error("native writer: missing spanner end EID");
+                if (!end_el_eid.is_valid()) {
+                    xml.fail("native writer: missing spanner end EID");
+                    return;
+                }
                 tag_eid(xml, "endElement", end_el_eid);
             }
         }
@@ -3616,7 +3646,7 @@ void TWrite::write_segments(XmlWriter &xml, WriteContext &ctx, track_idx_t strac
 
 void TWrite::write_segments(XmlWriter &xml, WriteContext &ctx, track_idx_t strack, track_idx_t etrack, const loia::Vec<Segment *> &segments,
                             bool write_system_elements, bool force_time_sig) {
-    if (segments.empty()) {
+    if (xml.has_error() || segments.empty()) {
         return;
     }
 
@@ -3628,6 +3658,7 @@ void TWrite::write_segments(XmlWriter &xml, WriteContext &ctx, track_idx_t strac
 
     int last_track_written = static_cast<int>(strack - 1); // for counting necessary <voice> tags
     for (track_idx_t track = strack; track < etrack; ++track) {
+        if (xml.has_error()) return;
         bool voice_tag_written = false;
         bool time_sig_written = false; // for forceTimeSig
         bool cr_written = false;       // for forceTimeSig
@@ -3659,6 +3690,7 @@ void TWrite::write_segments(XmlWriter &xml, WriteContext &ctx, track_idx_t strac
         };
 
         for (Segment *segment : segments) {
+            if (xml.has_error()) return;
             if (track == 0) {
                 ctx.written_segments.erase(segment);
             }

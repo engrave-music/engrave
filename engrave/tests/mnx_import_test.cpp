@@ -13,6 +13,7 @@
 #include "engraving/dom/masterscore.h"
 #include "importexport/mnx/internal/export/mnxexporter.h"
 #include "model/document.h"
+#include "test_json.h"
 #include <engrave/engrave.h>
 #include <engrave/fs.h>
 

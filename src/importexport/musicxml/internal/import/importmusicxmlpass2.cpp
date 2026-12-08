@@ -23,7 +23,6 @@
 #include "importmusicxmlpass2.h"
 
 #include <cstdint>
-#include <stdexcept>
 
 #include <loia/algo.h>
 #include <loia/array.h>
@@ -111,6 +110,7 @@
 #include "engraving/types/symnames.h"
 #include "engraving/types/typesconv.h"
 #include "global/types/text_ops.h"
+#include "importexport/import_effects.h"
 #include "importexport/musicxml/internal/musicxmlconfiguration.h"
 #include "importmusicxmllogger.h"
 #include "importmusicxmlnoteduration.h"
@@ -2252,6 +2252,10 @@ Err MusicXmlParserPass2::parse() {
 
     if (!found) {
         logger_->log_error("this is not a MusicXML score-partwise file", &e_);
+        return Err::FILE_BAD_FORMAT;
+    }
+
+    if (e_.is_error()) {
         return Err::FILE_BAD_FORMAT;
     }
 
@@ -7325,10 +7329,20 @@ Note *MusicXmlParserPass2::note(const loia::String &part_id, Measure *measure, c
             } else {
                 static constexpr loia::Array<loia::StrView, 7> names = {"Do", "Re", "Mi", "Fa", "Sol", "La", "Si"};
                 if (mnp.step() < 0 || static_cast<size_t>(mnp.step()) >= names.size()) {
-                    throw std::out_of_range("invalid MusicXML pitch step");
+                    add_error(loia::String("invalid MusicXML pitch step"));
+                    if (loia::try_perform<mu::iex::OnImportDiagnostic>(
+                            mu::iex::OnImportDiagnostic::Request{engrave::Severity::WARNING, "invalid MusicXML pitch step"})
+                            .value_or(mu::iex::ImportRecovery::Abort) == mu::iex::ImportRecovery::Abort) {
+                        e_.raise_error(loia::String("invalid MusicXML pitch step"));
+                        while (e_.read_next_start_element()) {
+                            e_.skip_current_element();
+                        }
+                        return nullptr;
+                    }
+                } else {
+                    const bool is_fixed = muse::text_ops::from_ascii(names[mnp.step()]) == notehead_text;
+                    head_scheme = is_fixed ? NoteHeadScheme::HEAD_SOLFEGE_FIXED : NoteHeadScheme::HEAD_SOLFEGE;
                 }
-                const bool is_fixed = muse::text_ops::from_ascii(names[mnp.step()]) == notehead_text;
-                head_scheme = is_fixed ? NoteHeadScheme::HEAD_SOLFEGE_FIXED : NoteHeadScheme::HEAD_SOLFEGE;
             }
         } else if (e_.name() == "rest") {
             rest = true;

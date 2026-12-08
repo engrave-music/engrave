@@ -13,7 +13,6 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 
@@ -353,7 +352,7 @@ TEST(Audio, ByteBudgetsRejectWithoutPublishingAndIncludeHeaderPatches) {
     EXPECT_EQ(detail::render_audio(**document, wav_opts).bytes, wav.bytes);
 }
 
-// D4: render_audio drops per-render state between renders, so a failed sink
+// D4: render_audio drops per-render state between renders, so a failed/aborted render
 // does not poison the next render and a second render equals a fresh process.
 TEST(Audio, FailedSinkDoesNotPoisonNextRender) {
     auto document = detail::open_score(detail::audio_score());
@@ -361,9 +360,11 @@ TEST(Audio, FailedSinkDoesNotPoisonNextRender) {
     const engrave::AudioOptions options{.format = engrave::AudioFormat::WAV};
     const auto expected = detail::render_audio(**document, options);
     ASSERT_FALSE(expected.bytes.empty());
-    EXPECT_THROW(loia::ignore = (*document)->render_audio(
-                     options, [](loia::Span<const loia::u8>) { throw std::runtime_error("deliberate sink failure"); }),
-                 std::runtime_error);
+    engrave::AudioOptions limited = options;
+    limited.max_bytes = 1;
+    const auto failed = (*document)->render_audio(limited, [](loia::Span<const loia::u8>) {});
+    ASSERT_FALSE(failed);
+    EXPECT_EQ(failed.error().code, engrave::ErrorCode::RESOURCE_LIMIT);
     EXPECT_EQ(expected.bytes, detail::render_audio(**document, options).bytes);
 }
 

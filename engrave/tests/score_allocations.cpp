@@ -10,9 +10,10 @@
 #include <fstream>
 #include <iostream>
 #include <new>
-#include <stdexcept>
 
 #include <windows.h>
+#include <loia/alloc.h>
+#include <loia/io.h>
 #include <loia/time.h>
 #include <malloc.h>
 
@@ -106,13 +107,12 @@ void install_allocation_hooks() {
             if (!replacement) continue;
             DWORD previous = 0, ignored = 0;
             if (!VirtualProtect(&slots->u1.Function, sizeof(ULONG_PTR), PAGE_READWRITE, &previous))
-                throw std::runtime_error("IAT VirtualProtect failed");
+                loia::panic("IAT VirtualProtect failed");
             slots->u1.Function = replacement;
-            if (!VirtualProtect(&slots->u1.Function, sizeof(ULONG_PTR), previous, &ignored))
-                throw std::runtime_error("IAT protection restore failed");
+            if (!VirtualProtect(&slots->u1.Function, sizeof(ULONG_PTR), previous, &ignored)) loia::panic("IAT protection restore failed");
         }
     }
-    if (installed != 15) throw std::runtime_error("malloc/realloc/free/calloc imports not all hooked");
+    if (installed != 15) loia::panic("malloc/realloc/free/calloc imports not all hooked");
     const std::uint64_t bytes_before = Metrics::bytes;
     Metrics::enabled = true;
     auto volatile malloc_entry = &std::malloc;
@@ -120,15 +120,15 @@ void install_allocation_hooks() {
     auto volatile calloc_entry = &std::calloc;
     auto volatile free_entry = &std::free;
     auto *p = malloc_entry(16);
-    if (!p) throw std::bad_alloc();
+    if (!p) loia::oom_abort();
     auto *q = realloc_entry(p, 32);
     if (!q) {
         count_free(p);
-        throw std::bad_alloc();
+        loia::oom_abort();
     }
     free_entry(q);
     auto *zeroed = calloc_entry(2, 16);
-    if (!zeroed) throw std::bad_alloc();
+    if (!zeroed) loia::oom_abort();
     free_entry(zeroed);
     auto *object = ::operator new(16);
     ::operator delete(object);
@@ -141,7 +141,7 @@ void install_allocation_hooks() {
         Metrics::counts[0][Metrics::OP_MALLOC] != 2 || Metrics::counts[0][Metrics::OP_REALLOC] != 1 ||
         Metrics::counts[0][Metrics::OP_FREE] != 3 || Metrics::counts[0][Metrics::OP_CALLOC] != 1 ||
         Metrics::counts[0][Metrics::OP_ALIGNED_NEW] != 1 || Metrics::bytes - bytes_before != 160)
-        throw std::runtime_error("allocation hook self-check failed");
+        loia::panic("allocation hook self-check failed");
     for (auto &phase : Metrics::counts)
         for (auto &count : phase) count = 0;
     Metrics::bytes = 0;
@@ -150,7 +150,7 @@ void install_allocation_hooks() {
 void *operator new(std::size_t n) {
     Metrics::count(Metrics::OP_NEW);
     if (auto *p = count_malloc(n ? n : 1)) return p;
-    throw std::bad_alloc();
+    loia::oom_abort();
 }
 
 void *operator new[](std::size_t n) { return ::operator new(n); }
@@ -171,7 +171,7 @@ void *operator new(std::size_t n, std::align_val_t a) {
     Metrics::count(Metrics::OP_ALIGNED_NEW);
     Metrics::allocated(n);
     if (auto *p = _aligned_malloc(n ? n : 1, static_cast<std::size_t>(a))) return p;
-    throw std::bad_alloc();
+    loia::oom_abort();
 }
 
 void *operator new[](std::size_t n, std::align_val_t a) { return ::operator new(n, a); }
@@ -188,11 +188,8 @@ void operator delete(void *p, std::size_t, std::align_val_t a) noexcept { ::oper
 void operator delete[](void *p, std::size_t, std::align_val_t a) noexcept { ::operator delete(p, a); }
 
 void *operator new(std::size_t n, const std::nothrow_t &) noexcept {
-    try {
-        return ::operator new(n);
-    } catch (...) {
-        return nullptr;
-    }
+    Metrics::count(Metrics::OP_NEW);
+    return count_malloc(n ? n : 1);
 }
 
 void *operator new[](std::size_t n, const std::nothrow_t &tag) noexcept { return ::operator new(n, tag); }
@@ -202,11 +199,10 @@ void operator delete(void *p, const std::nothrow_t &) noexcept { ::operator dele
 void operator delete[](void *p, const std::nothrow_t &) noexcept { ::operator delete(p); }
 
 void *operator new(std::size_t n, std::align_val_t a, const std::nothrow_t &) noexcept {
-    try {
-        return ::operator new(n, a);
-    } catch (...) {
-        return nullptr;
-    }
+    Metrics::count(Metrics::OP_NEW);
+    Metrics::count(Metrics::OP_ALIGNED_NEW);
+    Metrics::allocated(n);
+    return _aligned_malloc(n ? n : 1, static_cast<std::size_t>(a));
 }
 
 void *operator new[](std::size_t n, std::align_val_t a, const std::nothrow_t &tag) noexcept { return ::operator new(n, a, tag); }
@@ -225,69 +221,67 @@ int main(int argc, char **argv) {
         std::cerr << "usage: score_allocations ASSETS INPUT_ROOT OUTPUT_JSON\n";
         return 2;
     }
-    try {
-#ifndef ENGRAVE_PROBE_NO_HOOKS
-        install_allocation_hooks();
-#endif
-        auto engine = engrave::Engine::create({.resources = argv[1]});
-        if (!engine) throw std::runtime_error(engine.error().message.c_str());
-        constexpr const char *files[] = {"golden/layout_elements.mscx",
-                                         "golden/tab_grace_prebend.mscx",
-                                         "golden/repeat_with_2_voltas.mscx",
-                                         "golden/hairpins_and_repeats.mscx",
-                                         "golden/custom_part_name.mscx",
-                                         "golden/ghost_note.mscx",
-                                         "golden/lyrics.mscx",
-                                         "audio/mix_parts.mscz",
-                                         "evening.musicxml",
-                                         "golden/bend.gp"};
-        std::ofstream out(argv[3]);
-        if (!out) throw std::runtime_error("cannot open output JSON");
-        out << "{\"runs\":5,\"format\":\"SVG\",\"files\":[";
-        std::uint64_t total_count = 0, total_bytes = 0;
-        double total_ms = 0;
-        bool first = true;
-        for (auto file : files) {
-            std::array<std::uint64_t, 5> counts{}, bytes{};
-            std::array<double, 5> times{};
-            for (int run = 0; run < 5; ++run) {
-                const auto path = engrave::fs::join(argv[2], file);
-                for (auto &n : Metrics::counts[0]) n = 0;
-                Metrics::bytes = 0;
-                const auto start = loia::SteadyClock::now();
-                Metrics::enabled = true;
-                {
-                    auto doc = (*engine)->open(path);
-                    if (!doc) throw std::runtime_error(doc.error().message.c_str());
-                    auto rendered = (*doc)->render({.format = engrave::RenderFormat::SVG});
-                    if (!rendered) throw std::runtime_error(rendered.error().message.c_str());
-                }
-                Metrics::enabled = false;
-                times[run] = (loia::SteadyClock::now() - start).as_s_f64() * 1000.0;
-                counts[run] = Metrics::counts[0][Metrics::OP_MALLOC] + Metrics::counts[0][Metrics::OP_REALLOC] +
-                              Metrics::counts[0][Metrics::OP_CALLOC] + Metrics::counts[0][Metrics::OP_ALIGNED_NEW];
-                bytes[run] = Metrics::bytes;
-            }
-            std::sort(counts.begin(), counts.end());
-            std::sort(bytes.begin(), bytes.end());
-            std::sort(times.begin(), times.end());
-            if (!first) out << ',';
-            first = false;
-            out << "{\"file\":\"" << file << "\",\"allocations\":" << counts[2] << ",\"bytes\":" << bytes[2] << ",\"ms\":" << times[2]
-                << '}';
-            total_count += counts[2];
-            total_bytes += bytes[2];
-            total_ms += times[2];
-        }
-        out << "],\"total\":{\"allocations\":" << total_count << ",\"bytes\":" << total_bytes << ",\"ms\":" << total_ms << "}}\n";
-        out.close();
-        if (!out) throw std::runtime_error("cannot write output JSON");
-        std::ifstream report(argv[3]);
-        std::cout << report.rdbuf();
-        return 0;
-    } catch (const std::exception &e) {
+    auto fail = [](const char *msg) -> int {
         Metrics::enabled = false;
-        std::cerr << e.what() << '\n';
+        std::cerr << msg << '\n';
         return 1;
+    };
+#ifndef ENGRAVE_PROBE_NO_HOOKS
+    install_allocation_hooks();
+#endif
+    auto engine = engrave::Engine::create({.resources = argv[1]});
+    if (!engine) return fail(engine.error().message.c_str());
+    constexpr const char *files[] = {"golden/layout_elements.mscx",
+                                     "golden/tab_grace_prebend.mscx",
+                                     "golden/repeat_with_2_voltas.mscx",
+                                     "golden/hairpins_and_repeats.mscx",
+                                     "golden/custom_part_name.mscx",
+                                     "golden/ghost_note.mscx",
+                                     "golden/lyrics.mscx",
+                                     "audio/mix_parts.mscz",
+                                     "evening.musicxml",
+                                     "golden/bend.gp"};
+    std::ofstream out(argv[3]);
+    if (!out) return fail("cannot open output JSON");
+    out << "{\"runs\":5,\"format\":\"SVG\",\"files\":[";
+    std::uint64_t total_count = 0, total_bytes = 0;
+    double total_ms = 0;
+    bool first = true;
+    for (auto file : files) {
+        std::array<std::uint64_t, 5> counts{}, bytes{};
+        std::array<double, 5> times{};
+        for (int run = 0; run < 5; ++run) {
+            const auto path = engrave::fs::join(argv[2], file);
+            for (auto &n : Metrics::counts[0]) n = 0;
+            Metrics::bytes = 0;
+            const auto start = loia::SteadyClock::now();
+            Metrics::enabled = true;
+            {
+                auto doc = (*engine)->open(path);
+                if (!doc) return fail(doc.error().message.c_str());
+                auto rendered = (*doc)->render({.format = engrave::RenderFormat::SVG});
+                if (!rendered) return fail(rendered.error().message.c_str());
+            }
+            Metrics::enabled = false;
+            times[run] = (loia::SteadyClock::now() - start).as_s_f64() * 1000.0;
+            counts[run] = Metrics::counts[0][Metrics::OP_MALLOC] + Metrics::counts[0][Metrics::OP_REALLOC] +
+                          Metrics::counts[0][Metrics::OP_CALLOC] + Metrics::counts[0][Metrics::OP_ALIGNED_NEW];
+            bytes[run] = Metrics::bytes;
+        }
+        std::sort(counts.begin(), counts.end());
+        std::sort(bytes.begin(), bytes.end());
+        std::sort(times.begin(), times.end());
+        if (!first) out << ',';
+        first = false;
+        out << "{\"file\":\"" << file << "\",\"allocations\":" << counts[2] << ",\"bytes\":" << bytes[2] << ",\"ms\":" << times[2] << '}';
+        total_count += counts[2];
+        total_bytes += bytes[2];
+        total_ms += times[2];
     }
+    out << "],\"total\":{\"allocations\":" << total_count << ",\"bytes\":" << total_bytes << ",\"ms\":" << total_ms << "}}\n";
+    out.close();
+    if (!out) return fail("cannot write output JSON");
+    std::ifstream report(argv[3]);
+    std::cout << report.rdbuf();
+    return 0;
 }

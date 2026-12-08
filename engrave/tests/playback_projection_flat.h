@@ -56,13 +56,13 @@ struct FlatProjection {
         else
             out.push_back('-');
         loia::format_to(out, " {} {}\n", static_cast<unsigned long long>(n.staff_layer), static_cast<unsigned long long>(n.voice_layer));
-        const auto articulations = track.note_articulations(n);
+        const auto articulations = track.note_articulations(n).value();
         loia::format_to(out, "arts {}", articulations.size());
         for (const muse::mpe::ArticulationRecord &a : articulations)
             loia::format_to(out, " {}:{}:{}", static_cast<int>(a.type), a.timestamp, a.overall_duration);
         out.push_back('\n');
-        points("pitch", track.pitch_curve(n));
-        points("expression", track.expression_curve(n));
+        points("pitch", track.pitch_curve(n).value());
+        points("expression", track.expression_curve(n).value());
     }
 
     void cold(const muse::mpe::ColdEvent &c) {
@@ -105,7 +105,7 @@ struct FlatProjection {
 
         loia::format_to(out, "dynamics {}\n", track.dynamic_layers.size());
         for (const muse::mpe::DynamicLayer &layer : track.dynamic_layers) {
-            const auto layer_points = track.layer_points(layer);
+            const auto layer_points = track.layer_points(layer).value();
             loia::format_to(out, "layer {} {}\n", static_cast<unsigned long long>(layer.layer), layer_points.size());
             for (const muse::mpe::DynamicPoint &p : layer_points) {
                 loia::format_to(out, "point {} {} {:016x}", p.at, p.point.in_value.index(),

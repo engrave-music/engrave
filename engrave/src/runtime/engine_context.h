@@ -3,6 +3,8 @@
 #include <loia/box.h>
 #include <loia/str_view.h>
 
+#include <engrave/error.h>
+
 namespace muse::io {
 struct NativeFileSystem;
 } // namespace muse::io
@@ -32,13 +34,18 @@ struct EngineAudio;
 // context per process, created and destroyed on the owner thread; every
 // document of the engine must be destroyed first.
 struct EngineContext {
+    struct PrivateTag {
+        explicit PrivateTag() = default;
+    };
+
     // assets is the UTF-8 path of the resource directory; cache_root the UTF-8
     // parent of the runtime cache directory (empty: the system temporary
-    // directory). Throws std::invalid_argument when the resources are missing,
-    // before any process state changes; std::runtime_error for a second context
+    // directory). Returns INVALID_ARGUMENT when the resources are missing,
+    // before any process state changes; ENGINE_FAILURE for a second context
     // in the process or a failed initialisation. Failed initialisation tears
     // down the partial context so another attempt can proceed.
-    explicit EngineContext(loia::StrView assets, loia::StrView cache_root = {});
+    static engrave::Result<loia::Box<EngineContext>> create(loia::StrView assets, loia::StrView cache_root = {});
+    explicit EngineContext(PrivateTag);
     ~EngineContext();
 
     EngineContext(const EngineContext &) = delete;

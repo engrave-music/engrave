@@ -24,6 +24,7 @@
 #define MUSE_AUDIO_FLUIDTRACK_H
 
 #include <loia/box.h>
+#include <loia/expected.h>
 #include <loia/flat_set.h>
 #include <loia/optional.h>
 #include <loia/span.h>
@@ -60,7 +61,7 @@ struct FluidTrack {
     ~FluidTrack();
     FluidTrack(const FluidTrack &) = delete;
     FluidTrack &operator=(const FluidTrack &) = delete;
-    void setup(const mpe::TrackEvents &events);
+    loia::Expected<void, engine::StoreLimit> setup(const mpe::TrackEvents &events);
 
     ProcessMode mode() const { return mode_; }
 
@@ -77,14 +78,14 @@ struct FluidTrack {
     AudioSourceType type() const;
 
     void setup_sound(const mpe::PlaybackSetupData &setup_data);
-    void setup_events(const mpe::TrackEvents &events);
+    loia::Expected<void, engine::StoreLimit> setup_events(const mpe::TrackEvents &events);
 
     void flush_sound(); // all channels
 
     TimePosition playback_position() const;
     void set_playback_position(const TimePosition &position);
 
-    samples_t process(float *buffer, samples_t samples_per_channel);
+    loia::Expected<samples_t, engine::StoreLimit> process(float *buffer, samples_t samples_per_channel);
 
     void set_mode(const ProcessMode mode);
     void set_output_spec(const OutputSpec &spec);

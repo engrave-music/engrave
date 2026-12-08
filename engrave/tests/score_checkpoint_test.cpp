@@ -1405,6 +1405,7 @@ TEST(ScoreCheckpointTest, PoolSnapshotMonotonicGenerationAndExceptionSafety) {
         EXPECT_TRUE(pool.empty());
     }
 
+#if defined(__cpp_exceptions)
     // 2. Case C copy_construct throw must leave live_mask / live_count consistent so teardown never double-destroys.
     {
         struct ThrowingPayload {
@@ -1450,6 +1451,7 @@ TEST(ScoreCheckpointTest, PoolSnapshotMonotonicGenerationAndExceptionSafety) {
         EXPECT_TRUE(pool.empty());
         EXPECT_EQ(live_instances, 0);
     }
+#endif
 }
 
 TEST(ScoreCheckpointTest, RollbackWithPreExistingDetachedRootsFromNormalization) {

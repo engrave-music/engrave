@@ -21,8 +21,6 @@
  */
 #include "measurewrite.h"
 
-#include <stdexcept>
-
 #include "dom/measure.h"
 #include "dom/measurenumber.h"
 #include "dom/mmrestrange.h"
@@ -37,6 +35,7 @@ using namespace mu::engraving::write;
 
 void MeasureWrite::write_measure(const Measure *measure, XmlWriter &xml, WriteContext &ctx, staff_idx_t staff, bool write_system_elements,
                                  bool force_time_sig) {
+    if (xml.has_error()) return;
     if (MScore::debug_mode) {
         const int mno = measure->measure_number() + 1;
         xml.comment(muse::text_ops::arg("Measure %1", mno));
@@ -101,6 +100,7 @@ void MeasureWrite::write_measure(const Measure *measure, XmlWriter &xml, WriteCo
     track_idx_t strack = staff * ::mu::engraving::voices;
     track_idx_t etrack = strack + ::mu::engraving::voices;
     for (const EngravingItem *e : measure->el()) {
+        if (xml.has_error()) return;
         if (e->generated()) {
             continue;
         }
@@ -123,6 +123,7 @@ void MeasureWrite::write_measure(const Measure *measure, XmlWriter &xml, WriteCo
 
         TWrite::write_item(e, xml, ctx);
     }
+    if (xml.has_error()) return;
     assert(measure->first());
     assert(measure->last());
     if (measure->first() && measure->last()) {

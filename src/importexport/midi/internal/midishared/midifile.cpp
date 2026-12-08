@@ -22,8 +22,6 @@
 
 #include "midifile.h"
 
-#include <stdexcept>
-
 #include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/limits.h>
@@ -62,6 +60,14 @@ MidiFile::MidiFile() {
     click = 0;
     read_end = 0;
     write_error = false;
+    bad_format_ = false;
+}
+
+void MidiFile::set_read_error(loia::StrView msg) {
+    if (!bad_format_) {
+        bad_format_ = true;
+        error_ = loia::String(msg);
+    }
 }
 
 //---------------------------------------------------------
@@ -217,20 +223,25 @@ bool MidiFile::read(MidiIODevice *in) {
     fp = in;
     tracks_value.clear();
     read_end = fp->size();
+    bad_format_ = false;
+    error_.clear();
 
-    char tag[4];
+    char tag[4]{};
     read(tag, sizeof(tag));
-    if (loia::mem_cmp(tag, "MThd", sizeof(tag)) != 0 || read_long() != 6) {
+    if (bad_format_ || loia::mem_cmp(tag, "MThd", sizeof(tag)) != 0 || read_long() != 6 || bad_format_) {
         return false;
     }
 
     format_value = read_short();
     const int track_count = read_short();
-    if (format_value > 1 || track_count == 0 || (format_value == 0 && track_count != 1)) {
+    if (bad_format_ || format_value > 1 || track_count == 0 || (format_value == 0 && track_count != 1)) {
         return false;
     }
 
     const int division = read_short();
+    if (bad_format_) {
+        return false;
+    }
     is_division_in_tps_value = (division & 0x8000) != 0;
     if (is_division_in_tps_value) {
         const int fps = 256 - (division >> 8);
@@ -247,20 +258,23 @@ bool MidiFile::read(MidiIODevice *in) {
     }
 
     for (int i = 0; i < track_count; ++i) {
-        if (!read_track()) {
+        if (!read_track() || bad_format_) {
             return false;
         }
     }
-    return true;
+    return !bad_format_;
 }
 
 bool MidiFile::read_track() {
-    char tag[4];
+    char tag[4]{};
     read(tag, sizeof(tag));
-    if (loia::mem_cmp(tag, "MTrk", sizeof(tag)) != 0) {
+    if (bad_format_ || loia::mem_cmp(tag, "MTrk", sizeof(tag)) != 0) {
         return false;
     }
     const uint32_t length = read_long();
+    if (bad_format_) {
+        return false;
+    }
     const size_t file_end = read_end;
     if (length > file_end - fp->pos()) {
         return false;
@@ -273,7 +287,7 @@ bool MidiFile::read_track() {
 
     while (fp->pos() < read_end) {
         MidiEvent event;
-        if (!read_event(event)) {
+        if (!read_event(event) || bad_format_) {
             return false;
         }
         if (event.type() == ME_META && event.meta_type() == META_EOT) {
@@ -287,18 +301,30 @@ bool MidiFile::read_track() {
 }
 
 void MidiFile::read(void *p, size_t length) {
+    if (bad_format_) {
+        if (length > 0) loia::mem_set(p, 0, length);
+        return;
+    }
     if (length > read_end - fp->pos() || fp->read(static_cast<uint8_t *>(p), length) != length) {
-        throw std::runtime_error("bad midifile: unexpected end of chunk");
+        set_read_error("bad midifile: unexpected end of chunk");
+        if (length > 0) loia::mem_set(p, 0, length);
     }
 }
 
 loia::Vec<unsigned char> MidiFile::read_payload(size_t length) {
+    if (bad_format_) {
+        return {};
+    }
     if (length > read_end - fp->pos()) {
-        throw std::runtime_error("bad midifile: event payload exceeds track length");
+        set_read_error("bad midifile: event payload exceeds track length");
+        return {};
     }
     // Text consumers require a trailing zero outside the event payload.
     loia::Vec<unsigned char> data(length + 1);
     read(data.data(), length);
+    if (bad_format_) {
+        return {};
+    }
     return data;
 }
 
@@ -364,16 +390,23 @@ void MidiFile::write_long(int i) {
  *--------------------------------------------------------*/
 
 int MidiFile::getvl() {
+    if (bad_format_) {
+        return 0;
+    }
     int value = 0;
     for (int i = 0; i < 4; ++i) {
-        uchar byte;
+        uchar byte = 0;
         read(&byte, 1);
+        if (bad_format_) {
+            return 0;
+        }
         value = (value << 7) | (byte & 0x7f);
         if (!(byte & 0x80)) {
             return value;
         }
     }
-    throw std::runtime_error("bad midifile: variable-length quantity exceeds four bytes");
+    set_read_error("bad midifile: variable-length quantity exceeds four bytes");
+    return 0;
 }
 
 /*---------------------------------------------------------
@@ -418,19 +451,25 @@ void MidiTrack::insert(int tick, const MidiEvent &event) { events_value.emplace(
 
 bool MidiFile::read_event(MidiEvent &event) {
     const int delta = getvl();
-    if (click > loia::max_value<int>() - delta) {
+    if (bad_format_ || click > loia::max_value<int>() - delta) {
         return false;
     }
     click += delta;
 
-    uchar first;
+    uchar first = 0;
     read(&first, 1);
+    if (bad_format_) {
+        return false;
+    }
     if (first == ME_SYSEX || first == ME_ENDSYSEX) {
         const int length = getvl();
-        if (length == 0) {
+        if (bad_format_ || length == 0) {
             return false;
         }
         auto data = read_payload(length);
+        if (bad_format_) {
+            return false;
+        }
         event.set_type(ME_SYSEX);
         event.set_len(data[length - 1] == ME_ENDSYSEX ? length - 1 : length);
         event.set_e_data(loia::move(data));
@@ -438,13 +477,16 @@ bool MidiFile::read_event(MidiEvent &event) {
     }
 
     if (first == ME_META) {
-        uchar type;
+        uchar type = 0;
         read(&type, 1);
         const int length = getvl();
-        if (!valid_meta_length(type, length)) {
+        if (bad_format_ || !valid_meta_length(type, length)) {
             return false;
         }
         auto data = read_payload(length);
+        if (bad_format_) {
+            return false;
+        }
         if (type == META_TEMPO && (data[0] | data[1] | data[2]) == 0) {
             return false;
         }
@@ -466,6 +508,9 @@ bool MidiFile::read_event(MidiEvent &event) {
     if (first >= 0x80) {
         status = first;
         read(&a, 1);
+        if (bad_format_) {
+            return false;
+        }
     } else if (status < 0) {
         return false;
     }
@@ -476,7 +521,7 @@ bool MidiFile::read_event(MidiEvent &event) {
     uchar b = 0;
     if (type != ME_PROGRAM && type != ME_AFTERTOUCH) {
         read(&b, 1);
-        if (b >= 0x80) {
+        if (bad_format_ || b >= 0x80) {
             return false;
         }
     }

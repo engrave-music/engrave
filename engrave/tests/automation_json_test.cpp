@@ -44,7 +44,9 @@ TEST(AutomationJson, ReadsLegacyFieldsAndWritesSixDecimalPlaces) {
     const auto original_curves = data.curves();
     AutomationRW::read(data, handles_test::as_bytes("[] garbage"));
     EXPECT_EQ(data.curves(), original_curves);
-    const auto bytes = AutomationRW::write(data, false);
+    const auto bytes_res = AutomationRW::write(data, false);
+    ASSERT_TRUE(bytes_res) << bytes_res.error().c_str();
+    const auto &bytes = *bytes_res;
     EXPECT_EQ(std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size()), R"([
   {
     "points": [
@@ -79,7 +81,7 @@ TEST(AutomationJson, SkipsMalformedCurvesAndTicks) {
             {"tick":2147483648,"outValue":99},{"tick":12,"outValue":2,"inValue":1,"ease":null}]}
     ])";
     AutomationData data;
-    EXPECT_NO_THROW(AutomationRW::read(data, handles_test::as_bytes(source)));
+    AutomationRW::read(data, handles_test::as_bytes(source));
     const auto &curve = data.curve(tempo_key);
     ASSERT_EQ(curve.size(), 1u);
     ASSERT_TRUE(curve.contains(12));
@@ -124,7 +126,9 @@ TEST(AutomationJson, WritesScopedCurvesAndPreservesWideIntegers) {
     EXPECT_TRUE(data.curve(staff).contains(0));
     EXPECT_TRUE(data.curve(staff).contains(2147483647));
 
-    const auto bytes = AutomationRW::write(data, false);
+    const auto bytes_res = AutomationRW::write(data, false);
+    ASSERT_TRUE(bytes_res) << bytes_res.error().c_str();
+    const auto &bytes = *bytes_res;
     EXPECT_EQ(std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size()), R"([
   {
     "points": [

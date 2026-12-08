@@ -39,10 +39,10 @@
 namespace muse::audio::engine {
 // The checked uint32 buffer helpers are shared with the flat MPE store
 using mpe::Buf;
-using mpe::checked_grow;
-using mpe::emplace_checked;
-using mpe::reserve_checked;
 using mpe::StoreLimit;
+using mpe::try_checked_grow;
+using mpe::try_emplace_checked;
+using mpe::try_reserve_checked;
 
 struct TimedMidiEvent {
     mpe::timestamp_t timestamp = 0;

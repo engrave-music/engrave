@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <exception>
-
 #include <loia/fn.h>
 #include <loia/optional.h>
 #include <loia/types.h>
@@ -34,17 +32,14 @@ void drain_playback_back(Container &items, const Step &step) {
     }
 }
 
-// As with PlaybackScore release, finish cleanup before rethrowing a latched cancellation.
+// As with PlaybackScore release, finish cleanup before reporting a latched cancellation.
+// Returns false if checkpoint returned true during drain; true otherwise.
 template <class Release>
-void release_playback_polled(loia::Optional<loia::FnRef<void()>> checkpoint, Release release) {
-    std::exception_ptr error;
+bool release_playback_polled(loia::Optional<loia::FnRef<bool()>> checkpoint, Release release) {
+    bool cancelled = false;
     const auto poll = [&] {
-        if (checkpoint && !error) {
-            try {
-                (*checkpoint)();
-            } catch (...) {
-                error = std::current_exception();
-            }
+        if (checkpoint && !cancelled && (*checkpoint)()) {
+            cancelled = true;
         }
     };
     loia::usize remaining = 4096;
@@ -56,6 +51,6 @@ void release_playback_polled(loia::Optional<loia::FnRef<void()>> checkpoint, Rel
         }
     });
     poll();
-    if (error) std::rethrow_exception(error);
+    return !cancelled;
 }
 } // namespace mu::engraving

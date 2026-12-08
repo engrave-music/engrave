@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/box.h>
+#include <loia/expected.h>
 #include <loia/optional.h>
 
 #include "../synthesizers/fluidsynth/fluidtrack.h"
@@ -39,7 +40,7 @@ struct FluidTrackSource {
     void seek(const TimePosition &position, const bool flush_sound = true);
     void flush();
 
-    void apply_input_params(const AudioInputParams &required_params);
+    loia::Expected<void, StoreLimit> apply_input_params(const AudioInputParams &required_params);
 
     bool initialized() const { return synth_.has_value(); }
 
@@ -51,7 +52,7 @@ struct FluidTrackSource {
         }
     }
 
-    void process(float *buffer, samples_t frames) { do_self_process(buffer, frames); }
+    loia::Expected<void, StoreLimit> process(float *buffer, samples_t frames) { return do_self_process(buffer, frames); }
 
     void set_mode(ProcessMode mode) {
         if (!synth_ || (*synth_)->mode() == mode) return;
@@ -63,7 +64,7 @@ private:
     void on_mode_changed(const ProcessMode mode);
     void on_output_spec_changed(const OutputSpec &spec);
 
-    void do_self_process(float *buffer, samples_t samples_per_channel);
+    loia::Expected<void, StoreLimit> do_self_process(float *buffer, samples_t samples_per_channel);
 
     AudioResources &resources_;
     OfflineRenderSettings config_;

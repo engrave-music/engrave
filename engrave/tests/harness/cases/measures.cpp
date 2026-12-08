@@ -2,11 +2,11 @@
 // InsertClef and SetLayoutBreak.
 
 #include <algorithm>
-#include <stdexcept>
 #include <string>
 #include <vector>
 
 #include <loia/arc.h>
+#include <loia/io.h>
 
 #include "engrave/tests/harness/harness.h"
 #include "engraving/dom/clef.h"
@@ -160,7 +160,7 @@ OpCase remove_case(std::string name, std::string fixture, int from, int count) {
                 shared->left.clear();
                 for (Score *score : scores_of(document)) {
                     const std::vector<Measure *> measures = measures_of(score);
-                    if (from + count > int(measures.size())) throw std::invalid_argument("the fixture is too short");
+                    if (from + count > int(measures.size())) loia::panic("the fixture is too short");
                     std::vector<ElementId> removed;
                     std::vector<ElementId> left;
                     for (int i = 0; i < int(measures.size()); ++i)
@@ -234,7 +234,7 @@ OpCase key_case(std::string name, std::string fixture, int at, int key, loia::Op
                 shared->was = keys_of(document, shared->tick);
                 loia::Optional<Ref> which;
                 if (staff) {
-                    if (std::size_t(*staff) >= master_of(document).nstaves()) throw std::invalid_argument("no such staff");
+                    if (std::size_t(*staff) >= master_of(document).nstaves()) loia::panic("no such staff");
                     which = id_of(*master_of(document).staff(mu::engraving::staff_idx_t(*staff)));
                 }
                 return make_batch(SetKeySig{.measure = id_of(target), .key = key, .staff = which});
@@ -271,7 +271,7 @@ OpCase clef_case(std::string name, std::string fixture, int at, int segment, int
                 Measure &measure = measure_of(master_of(document), std::size_t(at));
                 Segment *where = measure.first(SegmentType::CHORD_REST);
                 for (int i = 0; i < segment && where; ++i) where = where->next(SegmentType::CHORD_REST);
-                if (!where) throw std::invalid_argument("the measure has no such segment");
+                if (!where) loia::panic("the measure has no such segment");
                 shared->tick = where->tick();
                 shared->was = clefs_of(document, shared->tick);
                 const SegmentAddress address{.measure = id_of(measure),

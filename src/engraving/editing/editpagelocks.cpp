@@ -22,8 +22,6 @@
 
 #include "editpagelocks.h"
 
-#include <stdexcept>
-
 #include <loia/vec.h>
 
 #include "../dom/measure.h"

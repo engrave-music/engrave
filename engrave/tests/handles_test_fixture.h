@@ -43,6 +43,7 @@
 #include "engrave/src/score/export_options.h"
 #include "engrave/src/score/json.h"
 #include "engrave/src/score/score_excerpts.h"
+#include "engrave/tests/test_json.h"
 #include "engraving/dom/accidental.h"
 #include "engraving/dom/barline.h"
 #include "engraving/dom/beam.h"

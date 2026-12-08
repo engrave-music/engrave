@@ -3,7 +3,6 @@
 #pragma once
 
 #include <initializer_list>
-#include <stdexcept>
 
 #include <loia/expected.h>
 #include <loia/json.h>
@@ -65,58 +64,16 @@ template <class... V>
 }
 
 template <class V>
-inline void array_push(Json &array, V &&value) {
+inline bool array_push(Json &array, V &&value) {
     if (loia::JsonArray *arr = array.try_array()) {
         arr->push_back(Json(loia::forward<V>(value)));
-        return;
+        return true;
     }
-    throw std::runtime_error("array_push: value is not an array");
+    return false;
 }
 
 inline void erase_key(Json &object, loia::StrView key) {
     if (loia::JsonObject *obj = object.try_object()) obj->erase(key);
-}
-
-[[nodiscard]] inline Json &json_at(Json &object, loia::StrView key) {
-    if (Json *found = object.find(key)) return *found;
-    throw std::out_of_range("json_at: key not found");
-}
-
-[[nodiscard]] inline const Json &json_at(const Json &object, loia::StrView key) {
-    if (const Json *found = object.find(key)) return *found;
-    throw std::out_of_range("json_at: key not found");
-}
-
-[[nodiscard]] inline const Json &json_at(JsonRef object, loia::StrView key) {
-    if (const Json *found = object.find(key)) return *found;
-    throw std::out_of_range("json_at: key not found");
-}
-
-template <class T>
-[[nodiscard]] inline T json_as(JsonRef value) {
-    if constexpr (loia::SameAs<T, bool>) {
-        if (const auto v = value.try_bool(); v.has_value()) return *v;
-        throw std::runtime_error("json_as<bool>: value is not a boolean");
-    } else if constexpr (loia::SameAs<T, loia::StrView>) {
-        if (const auto v = value.try_str()) return *v;
-        throw std::runtime_error("json_as<StrView>: value is not a string");
-    } else if constexpr (loia::SameAs<T, loia::String>) {
-        if (const auto *v = value.try_string()) return *v;
-        throw std::runtime_error("json_as<String>: value is not a string");
-    } else if constexpr (loia::FloatingPoint<T>) {
-        if (const auto v = value.try_f64()) return static_cast<T>(*v);
-        throw std::runtime_error("json_as<float>: value is not a number");
-    } else if constexpr (loia::Integral<T>) {
-        if (const auto v = value.try_int<T>()) return *v;
-        throw std::runtime_error("json_as<int>: value is not a representable integer");
-    } else {
-        static_assert(!loia::SameAs<T, T>, "unsupported json_as<T> target type");
-    }
-}
-
-template <class T>
-[[nodiscard]] inline T json_as(const Json &value) {
-    return json_as<T>(value.ref());
 }
 
 template <class T>
@@ -125,8 +82,20 @@ template <class T>
     if (!found) return fallback;
     if constexpr (loia::SameAs<T, Json>) {
         return *found;
+    } else if constexpr (loia::SameAs<T, bool>) {
+        return found->try_bool().value_or(fallback);
+    } else if constexpr (loia::SameAs<T, loia::StrView>) {
+        return found->try_str().value_or(fallback);
+    } else if constexpr (loia::SameAs<T, loia::String>) {
+        if (const auto *v = found->try_string()) return *v;
+        return fallback;
+    } else if constexpr (loia::FloatingPoint<T>) {
+        if (const auto v = found->try_f64()) return static_cast<T>(*v);
+        return fallback;
+    } else if constexpr (loia::Integral<T>) {
+        return found->try_int<T>().value_or(fallback);
     } else {
-        return json_as<T>(*found);
+        static_assert(!loia::SameAs<T, T>, "unsupported json_value<T> target type");
     }
 }
 

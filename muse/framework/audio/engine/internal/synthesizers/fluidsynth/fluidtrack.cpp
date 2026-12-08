@@ -29,6 +29,7 @@
 #include <loia/fmt.h>
 #include <loia/optional.h>
 #include <loia/sync.h>
+#include <loia/try.h>
 #include <loia/utility.h>
 
 #include "audio/common/audiotypes.h"
@@ -375,7 +376,7 @@ void FluidTrack::setup_sound(const PlaybackSetupData &setup_data) {
     }
 }
 
-void FluidTrack::setup_events(const mpe::TrackEvents &events) { sequencer_.load(events); }
+loia::Expected<void, engine::StoreLimit> FluidTrack::setup_events(const mpe::TrackEvents &events) { return sequencer_.load(events); }
 
 void FluidTrack::flush_sound() {
     sequencer_.flush_offstream();
@@ -399,17 +400,17 @@ void FluidTrack::set_playback_position(const TimePosition &position) {
     }
 }
 
-samples_t FluidTrack::process(float *buffer, samples_t samples_per_channel) {
-    IF_ASSERT_FAILED(samples_per_channel > 0) { return 0; }
+loia::Expected<samples_t, engine::StoreLimit> FluidTrack::process(float *buffer, samples_t samples_per_channel) {
+    IF_ASSERT_FAILED(samples_per_channel > 0) { return samples_t(0); }
 
-    if (OfflineCancellation::requested()) return 0;
+    if (OfflineCancellation::requested()) return samples_t(0);
     if (flush_sound_requested_) {
         do_flush_sound();
         flush_sound_requested_ = false;
     }
 
     const msecs_t next_msecs = samples_to_msecs(samples_per_channel, output_spec_.sample_rate);
-    const engine::Buf<engine::ChunkSlice> &plan = sequencer_.move_playback_forward(next_msecs);
+    LOIA_TRY_LET(const loia::Span<const engine::ChunkSlice> plan, sequencer_.move_playback_forward(next_msecs));
 #ifdef ENGRAVE_PLAYBACK_HARNESS
     if (test::PlaybackCapture::synth)
         test::PlaybackCapture::synth(loia::format("process {} {} {}\n", test::PlaybackCapture::id(&sequencer_), samples_per_channel,
@@ -418,9 +419,9 @@ samples_t FluidTrack::process(float *buffer, samples_t samples_per_channel) {
     samples_t sample_offset = 0;
 
     for (std::uint32_t i = 0; i < plan.size(); ++i) {
-        if (OfflineCancellation::requested()) return 0;
+        if (OfflineCancellation::requested()) return samples_t(0);
         const engine::ChunkSlice &slice = plan[i];
-        const loia::Span<const engine::TimedMidiEvent> events = sequencer_.slice_events(slice);
+        LOIA_TRY_LET(const loia::Span<const engine::TimedMidiEvent> events, sequencer_.slice_events(slice));
         samples_t duration_in_samples = samples_per_channel - sample_offset;
 
         if (i + 1 < plan.size()) {
@@ -442,7 +443,7 @@ samples_t FluidTrack::process(float *buffer, samples_t samples_per_channel) {
         }
 #endif
         if (!process_sequence(events, duration_in_samples, buffer + sample_offset * ::fluid_audio_channels_count)) {
-            return 0;
+            return samples_t(0);
         }
 
         sample_offset += duration_in_samples;
@@ -488,7 +489,12 @@ void FluidTrack::update_expression_levels() {
 
     loia::Vec<FluidSequencer::ChannelExpressionLevel> levels;
     if (sequencer_.is_active()) {
-        levels = sequencer_.current_expression_levels();
+        auto current = sequencer_.current_expression_levels();
+        if (current) {
+            levels = loia::move(*current);
+        } else {
+            LOGE() << current.error().message;
+        }
     }
 
     const int natural_level = sequencer_.natural_expression_level();
@@ -545,10 +551,10 @@ FluidTrack::~FluidTrack() {
 #endif
 }
 
-void FluidTrack::setup(const mpe::TrackEvents &events) {
+loia::Expected<void, engine::StoreLimit> FluidTrack::setup(const mpe::TrackEvents &events) {
     setup_data_ = events.setup;
     setup_sound(events.setup);
-    setup_events(events);
+    return setup_events(events);
 }
 
 msecs_t FluidTrack::samples_to_msecs(samples_t samples, samples_t rate) const { return samples * 1000000 / rate; }

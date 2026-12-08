@@ -1,7 +1,5 @@
 #include <engrave/document.h>
 
-#include <exception>
-
 #include <loia/algo.h>
 #include <loia/arc.h>
 #include <loia/box.h>
@@ -98,31 +96,20 @@ void Document::Impl::bind_layout_boundary(mu::engraving::MasterScore &master, La
 
 void Document::Impl::ensure_layout(mu::engraving::Score &score) {
     adopt_layout_output(score);
-    std::exception_ptr error;
-    try {
-        if (score.layout_state.revision != revision && !score.layout_state.dirty)
-            score.invalidate_layout(mu::engraving::Fraction(0, 1), mu::engraving::Fraction(-1, 1));
-        if (score.layout_state.font_generation != engine->font_generation) {
-            // Justified fragments retain font-dependent splits, not only geometry.
-            score.scan_elements([](mu::engraving::EngravingItem *item) {
-                if (item->is_text_base()) mu::engraving::to_text_base(item)->mutldata()->layout_invalid = true;
-            });
-            score.invalidate_layout(mu::engraving::Fraction(0, 1), mu::engraving::Fraction(-1, 1));
-            score.layout_if_dirty();
-            score.layout_state.font_generation = engine->font_generation;
-        } else {
-            score.layout_if_dirty();
-        }
-        score.layout_state.revision = revision;
-    } catch (...) {
-        error = std::current_exception();
+    if (score.layout_state.revision != revision && !score.layout_state.dirty)
+        score.invalidate_layout(mu::engraving::Fraction(0, 1), mu::engraving::Fraction(-1, 1));
+    if (score.layout_state.font_generation != engine->font_generation) {
+        // Justified fragments retain font-dependent splits, not only geometry.
+        score.scan_elements([](mu::engraving::EngravingItem *item) {
+            if (item->is_text_base()) mu::engraving::to_text_base(item)->mutldata()->layout_invalid = true;
+        });
+        score.invalidate_layout(mu::engraving::Fraction(0, 1), mu::engraving::Fraction(-1, 1));
+        score.layout_if_dirty();
+        score.layout_state.font_generation = engine->font_generation;
+    } else {
+        score.layout_if_dirty();
     }
-    if (error) {
-        // LayoutContext and its borrowed payloads have unwound. A later geometry
-        // request must rebuild a complete view, including after a range failure.
-        discard_layout_output(score);
-        std::rethrow_exception(error);
-    }
+    score.layout_state.revision = revision;
 }
 
 void Document::Impl::discard_layout_output(mu::engraving::Score &score) {
@@ -158,67 +145,57 @@ Result<Document::Impl::Snapshot> Document::Impl::capture_snapshot(loia::Optional
             return loia::Unexpected(Error{ErrorCode::CANCELLED, "snapshot capture cancelled"});
         return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "snapshot capture byte limit exceeded"});
     };
-    try {
-        if (!budget.poll()) return stopped();
-        auto &master = *project->master_score();
-        auto remaining = byte_limit;
-        const auto reserve = [&](loia::usize count, loia::usize width = 1) {
-            if (count > remaining / width) return false;
-            remaining -= count * width;
-            return true;
-        };
-        if (!reserve(checkpoint_name_size ? sizeof(Checkpoint) : sizeof(Snapshot)) || !reserve(1) ||
-            (checkpoint_name_size && (!reserve(*checkpoint_name_size) || !reserve(1))))
-            return stopped();
-        if (const auto *timeline = master.tempo_timeline_override()) {
-            constexpr auto pause_bytes = sizeof(mu::engraving::PausesMap::value_type) + 4 * sizeof(void *);
-            if (!reserve(timeline->points().size(), sizeof(mu::engraving::TempoTimePoint)) ||
-                !reserve(timeline->pauses().size(), pause_bytes))
-                return stopped();
-        }
-        const auto scores = master.score_list();
-        if (!reserve(scores.size(), sizeof(Snapshot::Versions))) return stopped();
-        for (const auto *score : scores) {
-            if (!budget.poll() || !reserve(score->mscore_version().size()) || !reserve(1)) return stopped();
-        }
-        budget.output = remaining;
-        budget.archive_entry = loia::min<loia::usize>(remaining, max_uncompressed_file_bytes);
-        // XML escaping and temporary entry buffers also consume working memory.
-        budget.working = 16 * static_cast<loia::u64>(remaining);
-        Snapshot snapshot;
-        auto exported = music::export_native_score(**engine->context, project, "mscz",
-                                                   music::ExportOptions{.transaction_snapshot = true, .compress = false});
-        if (!budget.poll()) return stopped();
-        if (!exported)
-            return loia::Unexpected(Error{ErrorCode::IO, loia::format("cannot capture the snapshot: {}", exported.error().message)});
-        snapshot.bytes = loia::move(*exported);
-        // Restore reads each snapshot entry at most once, so the central directory
-        // bounds its decompression budget without inflating any entry.
-        muse::io::ByteView buffer(
-            loia::Span<const loia::u8>(reinterpret_cast<const loia::u8 *>(snapshot.bytes.data()), snapshot.bytes.size()));
-        buffer.open(muse::io::IODevice::READ_ONLY);
-        muse::ZipReader zip(&buffer);
-        if (zip.file_info_list().empty() || zip.has_error())
-            return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "the snapshot exceeds the native ZIP reader limits"});
-        if (!budget.poll()) return stopped();
-        snapshot.meta.runtime_tempo = master.runtime_tempo_state();
-        snapshot.meta.source_revision = master.source_revision();
-        snapshot.meta.saved_revision = master.saved_revision();
-        snapshot.meta.revision = revision;
-        snapshot.meta.versions.reserve(scores.size());
-        for (const auto *score : scores) {
-            if (!budget.poll()) return stopped();
-            snapshot.meta.versions.push_back({score->mscore_version(), score->mscore_revision(), score->msc_version()});
-        }
-        snapshot.byte_count = byte_limit - remaining + snapshot.bytes.size();
-        if (!budget.poll()) return stopped();
-        return snapshot;
-    } catch (const muse::io::WriteBudgetStop &) {
+    if (!budget.poll()) return stopped();
+    auto &master = *project->master_score();
+    auto remaining = byte_limit;
+    const auto reserve = [&](loia::usize count, loia::usize width = 1) {
+        if (count > remaining / width) return false;
+        remaining -= count * width;
+        return true;
+    };
+    if (!reserve(checkpoint_name_size ? sizeof(Checkpoint) : sizeof(Snapshot)) || !reserve(1) ||
+        (checkpoint_name_size && (!reserve(*checkpoint_name_size) || !reserve(1))))
         return stopped();
-    } catch (const std::exception &error) {
-        if (budget.failure != muse::io::WriteBudget::Failure::NONE) return stopped();
-        return loia::Unexpected(Error{ErrorCode::IO, loia::format("cannot capture the snapshot: {}", error.what())});
+    if (const auto *timeline = master.tempo_timeline_override()) {
+        constexpr auto pause_bytes = sizeof(mu::engraving::PausesMap::value_type) + 4 * sizeof(void *);
+        if (!reserve(timeline->points().size(), sizeof(mu::engraving::TempoTimePoint)) || !reserve(timeline->pauses().size(), pause_bytes))
+            return stopped();
     }
+    const auto scores = master.score_list();
+    if (!reserve(scores.size(), sizeof(Snapshot::Versions))) return stopped();
+    for (const auto *score : scores) {
+        if (!budget.poll() || !reserve(score->mscore_version().size()) || !reserve(1)) return stopped();
+    }
+    budget.output = remaining;
+    budget.archive_entry = loia::min<loia::usize>(remaining, max_uncompressed_file_bytes);
+    // XML escaping and temporary entry buffers also consume working memory.
+    budget.working = 16 * static_cast<loia::u64>(remaining);
+    Snapshot snapshot;
+    auto exported = music::export_native_score(**engine->context, project, "mscz",
+                                               music::ExportOptions{.transaction_snapshot = true, .compress = false});
+    if (budget.failed() || !budget.poll()) return stopped();
+    if (!exported) return loia::Unexpected(Error{ErrorCode::IO, loia::format("cannot capture the snapshot: {}", exported.error().message)});
+    snapshot.bytes = loia::move(*exported);
+    // Restore reads each snapshot entry at most once, so the central directory
+    // bounds its decompression budget without inflating any entry.
+    muse::io::ByteView buffer(loia::Span<const loia::u8>(reinterpret_cast<const loia::u8 *>(snapshot.bytes.data()), snapshot.bytes.size()));
+    buffer.open(muse::io::IODevice::READ_ONLY);
+    muse::ZipReader zip(&buffer);
+    if (zip.file_info_list().empty() || zip.has_error())
+        return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "the snapshot exceeds the native ZIP reader limits"});
+    if (!budget.poll()) return stopped();
+    snapshot.meta.runtime_tempo = master.runtime_tempo_state();
+    snapshot.meta.source_revision = master.source_revision();
+    snapshot.meta.saved_revision = master.saved_revision();
+    snapshot.meta.revision = revision;
+    snapshot.meta.versions.reserve(scores.size());
+    for (const auto *score : scores) {
+        if (!budget.poll()) return stopped();
+        snapshot.meta.versions.push_back({score->mscore_version(), score->mscore_revision(), score->msc_version()});
+    }
+    snapshot.byte_count = byte_limit - remaining + snapshot.bytes.size();
+    if (!budget.poll()) return stopped();
+    return snapshot;
 }
 
 Result<void> Document::checkpoint(loia::StrView name, loia::Optional<loia::FnRef<bool()>> cancelled) {
@@ -290,16 +267,12 @@ Result<void> Document::Impl::apply_restored_project(music::ScoreProject restored
     return {};
 }
 
-Result<void> Document::Impl::restore_snapshot(const Snapshot &snapshot, bool advance_revision) try {
+Result<void> Document::Impl::restore_snapshot(const Snapshot &snapshot, bool advance_revision) {
     if (advance_revision && revision == loia::max_value<loia::u64>())
         return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "document revision exhausted"});
     auto restored = music::load_native_score(**engine->context, snapshot.bytes, "mscz", true);
     if (!restored) return loia::Unexpected(Error{ErrorCode::IO, loia::format("cannot restore the snapshot: {}", restored.error().message)});
     return apply_restored_project(loia::move(*restored), snapshot.meta, advance_revision);
-} catch (const std::exception &error) {
-    return loia::Unexpected(Error{ErrorCode::IO, loia::format("cannot restore the snapshot: {}", error.what())});
-} catch (...) {
-    return loia::Unexpected(Error{ErrorCode::IO, "cannot restore the snapshot: the engine threw an unknown exception"});
 }
 
 void Document::Impl::rollback_score_checkpoint(mu::engraving::ScoreCheckpoint checkpoint, loia::u64 saved_revision) {
@@ -416,24 +389,18 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
             return loia::Unexpected(Error{ErrorCode::CANCELLED, "score capture cancelled"});
         return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "score capture byte limit exceeded"});
     };
-    std::exception_ptr caught;
-    try {
-        if (options.native_version == "4.70") {
-            auto result = music::export_native_score_470(**selected, name);
-            if (!budget.poll()) return stopped();
-            if (result && !budget.output_size(result->bytes.size())) return stopped();
-            return result;
-        }
-        auto data = music::export_native_score(**impl_->engine->context, impl_->project, name, backend);
-        if (!data) return loia::Unexpected(loia::move(data.error()));
-        if (!budget.poll() || !budget.output_size(data->size())) return stopped();
-        const auto *bytes = reinterpret_cast<const loia::u8 *>(data->data());
-        return ExportOutput{loia::Vec<loia::u8>(bytes, bytes + data->size()), {}};
-    } catch (...) {
-        caught = std::current_exception();
+    if (options.native_version == "4.70") {
+        auto result = music::export_native_score_470(**selected, name);
+        if (budget.failed() || !budget.poll()) return stopped();
+        if (result && !budget.output_size(result->bytes.size())) return stopped();
+        return result;
     }
-    if (budget.failure != muse::io::WriteBudget::Failure::NONE) return stopped();
-    std::rethrow_exception(caught);
+    auto data = music::export_native_score(**impl_->engine->context, impl_->project, name, backend);
+    if (budget.failed() || !budget.poll()) return stopped();
+    if (!data) return loia::Unexpected(loia::move(data.error()));
+    if (!budget.output_size(data->size())) return stopped();
+    const auto *bytes = reinterpret_cast<const loia::u8 *>(data->data());
+    return ExportOutput{loia::Vec<loia::u8>(bytes, bytes + data->size()), {}};
 }
 
 } // namespace engrave

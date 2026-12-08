@@ -69,11 +69,11 @@ constexpr double k_pitch_bend_range_rpn_semitones = 12.0;
 constexpr double k_pitch_bend_range_default_semitones = 2.0;
 constexpr muse::mpe::timestamp_t k_dynamic_step_us = 30000;
 
-void check_budget(std::uint64_t bytes = 0) {
+bool check_budget(std::uint64_t bytes = 0) {
     if (auto *budget = muse::io::active_write_budget) {
-        const bool ok = bytes ? budget->charge(bytes) : budget->poll();
-        if (!ok) throw muse::io::WriteBudgetStop{};
+        return bytes ? budget->charge(bytes) : budget->poll();
     }
+    return true;
 }
 
 bool is_bend_articulation(muse::mpe::ArticulationType type) {
@@ -168,6 +168,7 @@ struct MidiTimeMap {
     const TempoTimeline &timeline;
     loia::Vec<PauseEntry> pauses;
     loia::BTreeMap<int, double> tempo_events;
+    bool ok = true;
 
     MidiTimeMap(const MasterScore *master, const TempoTimeline &tl, bool expand_repeats) : timeline(tl) {
         const TimeSigMap *sigmap = master->sigmap();
@@ -175,7 +176,10 @@ struct MidiTimeMap {
         int cumulative_offset = 0;
 
         for (const TempoTimePoint &point : timeline.points()) {
-            check_budget(sizeof(PauseEntry));
+            if (!check_budget(sizeof(PauseEntry))) {
+                ok = false;
+                return;
+            }
             if (point.pause <= 0.0) {
                 tempo_events[point.utick + cumulative_offset] = point.bps;
                 continue;
@@ -292,7 +296,7 @@ const InstrChannel *resolve_track_channel(const MasterScore *master, const Instr
 
 // Reconcile overlapping same-pitch notes across all tracks sharing (port, channel, pitch)
 // so an earlier note's release never cuts off a later sounding unison prematurely.
-void reconcile_unisons(const loia::Vec<MidiTrack> &tracks, loia::Vec<loia::Vec<PendingEvent>> &pending) {
+bool reconcile_unisons(const loia::Vec<MidiTrack> &tracks, loia::Vec<loia::Vec<PendingEvent>> &pending) {
     struct NoteRef {
         int tick = 0;
         EventOrder order = EventOrder::NOTE_OFF;
@@ -302,16 +306,16 @@ void reconcile_unisons(const loia::Vec<MidiTrack> &tracks, loia::Vec<loia::Vec<P
 
     loia::Vec<NoteRef> refs;
     for (std::size_t ti = 0; ti < pending.size(); ++ti) {
-        check_budget();
+        if (!check_budget()) return false;
         const auto &list = pending[ti];
         for (std::size_t ei = 0; ei < list.size(); ++ei) {
             if (!list[ei].discard && list[ei].event.type() == ME_NOTEON) {
-                check_budget(sizeof(NoteRef));
+                if (!check_budget(sizeof(NoteRef))) return false;
                 refs.push_back(NoteRef{list[ei].tick, list[ei].order, ti, ei});
             }
         }
     }
-    if (refs.empty()) return;
+    if (refs.empty()) return true;
 
     loia::sort(refs.begin(), refs.end(), [](const NoteRef &a, const NoteRef &b) noexcept {
         if (a.tick != b.tick) return a.tick < b.tick;
@@ -343,7 +347,7 @@ void reconcile_unisons(const loia::Vec<MidiTrack> &tracks, loia::Vec<loia::Vec<P
     loia::Vec<loia::Pair<std::size_t, PendingEvent>> additions;
 
     for (const NoteRef &ref : refs) {
-        check_budget();
+        if (!check_budget()) return false;
         PendingEvent &pe = pending[ref.track_idx][ref.event_idx];
         const UnisonKey key{tracks[ref.track_idx].out_port(), pe.event.channel(), pe.event.pitch()};
         UnisonState &st = states[key];
@@ -354,7 +358,7 @@ void reconcile_unisons(const loia::Vec<MidiTrack> &tracks, loia::Vec<loia::Vec<P
             } else if (ref.track_idx != st.active_track) {
                 // Hoist the final note-off onto the track that struck the active note.
                 pe.discard = true;
-                check_budget(sizeof(loia::Pair<std::size_t, PendingEvent>));
+                if (!check_budget(sizeof(loia::Pair<std::size_t, PendingEvent>))) return false;
                 additions.emplace_back(st.active_track, PendingEvent{pe.tick, EventOrder::NOTE_OFF, pe.event, false});
             }
         } else {
@@ -370,7 +374,7 @@ void reconcile_unisons(const loia::Vec<MidiTrack> &tracks, loia::Vec<loia::Vec<P
                     ++st.active_count;
                 } else {
                     // Staggered overlap: close the earlier note right before restriking.
-                    check_budget(sizeof(loia::Pair<std::size_t, PendingEvent>));
+                    if (!check_budget(sizeof(loia::Pair<std::size_t, PendingEvent>))) return false;
                     additions.emplace_back(st.active_track, PendingEvent{pe.tick, EventOrder::NOTE_OFF,
                                                                          MidiEvent(ME_NOTEON, key.channel, key.pitch, 0), false});
                     ++st.active_count;
@@ -388,16 +392,17 @@ void reconcile_unisons(const loia::Vec<MidiTrack> &tracks, loia::Vec<loia::Vec<P
     }
 
     for (auto &[track_idx, ev] : additions) {
-        check_budget(sizeof(PendingEvent));
+        if (!check_budget(sizeof(PendingEvent))) return false;
         pending[track_idx].push_back(loia::move(ev));
     }
+    return true;
 }
 
 } // namespace
 
 bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool export_rp_ns) {
     if (!score_ || !device) return false;
-    check_budget();
+    if (!check_budget()) return false;
 
     MasterScore *master = score_->master_score();
     if (!master) return false;
@@ -420,62 +425,77 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
     // Ensure Staff::swing_map_ reflects any SystemText/StaffText swing markings loaded from MSCX.
     master->update_swing();
 
+    const auto fail_store_limit = [] {
+        if (auto *budget = muse::io::active_write_budget) {
+            budget->fail(muse::io::WriteBudget::Failure::LIMIT);
+        }
+        return false;
+    };
+
     // Build the flat repeat-expanded MPE store on the master score (excerpt staves
     // are linked to master staves, so building on master preserves primary staves).
     PlaybackScore playback;
-    const auto release_playback = loia::make_defer([&] { playback.release(); });
-    try {
+    const auto release_playback = loia::make_defer([&] { loia::ignore = playback.release(); });
+    {
         muse::mpe::ArticulationProfileBundle profiles;
         profiles.repository = profiles_;
         PlaybackScoreBuilder builder{loia::move(profiles)};
         builder.play_repeats = midi_expand_repeats;
         builder.metronome_enabled = false;
-        auto charge_working = [](std::uint64_t bytes) { check_budget(bytes); };
-        const loia::Optional<loia::FnRef<void(std::uint64_t)>> charge_ref =
-            muse::io::active_write_budget ? loia::Optional<loia::FnRef<void(std::uint64_t)>>(charge_working) : loia::nullopt;
-        playback = builder.build(master, [] { check_budget(); }, charge_ref);
-    } catch (const muse::mpe::StoreLimit &) {
-        if (auto *budget = muse::io::active_write_budget) {
-            budget->failure = muse::io::WriteBudget::Failure::LIMIT;
-            throw muse::io::WriteBudgetStop{};
+        auto check_cb = [] { return !check_budget(); };
+        auto charge_working = [](std::uint64_t bytes) { return check_budget(bytes); };
+        const loia::Optional<loia::FnRef<bool(std::uint64_t)>> charge_ref =
+            muse::io::active_write_budget ? loia::Optional<loia::FnRef<bool(std::uint64_t)>>(charge_working) : loia::nullopt;
+        auto built = builder.build(master, loia::FnRef<bool()>(check_cb), charge_ref);
+        if (!built) {
+            if (built.error().kind == PlaybackBuildError::Kind::StoreLimit) {
+                return fail_store_limit();
+            }
+            return false;
         }
-        return false;
+        playback = loia::move(*built);
     }
 
     const TempoTimeline &timeline = master->tempo_timeline(midi_expand_repeats);
     const RepeatList &repeats = master->repeat_list(midi_expand_repeats);
     const MidiTimeMap time_map(master, timeline, midi_expand_repeats);
+    if (!time_map.ok) return false;
 
     loia::Vec<loia::Vec<PendingEvent>> pending(tracks.size());
-    const auto emit = [&](std::size_t track_idx, int tick, EventOrder order, MidiEvent ev) {
-        check_budget(sizeof(PendingEvent));
+    const auto emit = [&](std::size_t track_idx, int tick, EventOrder order, MidiEvent ev) -> bool {
+        if (!check_budget(sizeof(PendingEvent))) return false;
         pending[track_idx].push_back(PendingEvent{loia::max(0, tick), order, loia::move(ev), false});
+        return true;
     };
 
     const auto emit_channel_setup = [&](std::size_t track_idx, int tick, EventOrder order, uint8_t channel, const InstrChannel *ch,
-                                        bool include_bank, bool reset_and_rpn) {
+                                        bool include_bank, bool reset_and_rpn) -> bool {
         if (reset_and_rpn) {
-            emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_RESET_ALL_CTRL, 0));
+            if (!emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_RESET_ALL_CTRL, 0))) return false;
             if (channel != 9 && export_rp_ns) {
-                emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_LRPN, 0));
-                emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_HRPN, 0));
-                emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_HDATA, 12));
-                emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_LRPN, 127));
-                emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_HRPN, 127));
+                if (!emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_LRPN, 0))) return false;
+                if (!emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_HRPN, 0))) return false;
+                if (!emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_HDATA, 12))) return false;
+                if (!emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_LRPN, 127))) return false;
+                if (!emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_HRPN, 127))) return false;
             }
         }
-        if (!ch) return;
+        if (!ch) return true;
         if (include_bank && ch->bank() != 0) {
-            emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_HBANK, static_cast<uchar>((ch->bank() >> 7) & 0x7f)));
-            emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_LBANK, static_cast<uchar>(ch->bank() & 0x7f)));
+            if (!emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_HBANK, static_cast<uchar>((ch->bank() >> 7) & 0x7f))))
+                return false;
+            if (!emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_LBANK, static_cast<uchar>(ch->bank() & 0x7f))))
+                return false;
         }
         if (ch->program() != -1) {
-            emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_PROGRAM, static_cast<uchar>(ch->program())));
+            if (!emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_PROGRAM, static_cast<uchar>(ch->program()))))
+                return false;
         }
-        emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_VOLUME, static_cast<uchar>(ch->volume())));
-        emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_PANPOT, static_cast<uchar>(ch->pan())));
-        emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_REVERB_SEND, static_cast<uchar>(ch->reverb())));
-        emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_CHORUS_SEND, static_cast<uchar>(ch->chorus())));
+        if (!emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_VOLUME, static_cast<uchar>(ch->volume())))) return false;
+        if (!emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_PANPOT, static_cast<uchar>(ch->pan())))) return false;
+        if (!emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_REVERB_SEND, static_cast<uchar>(ch->reverb()))))
+            return false;
+        return emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_CHORUS_SEND, static_cast<uchar>(ch->chorus())));
     };
 
     // Map master staff indices to this score's staff indices (filters excerpts cleanly).
@@ -510,7 +530,8 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
     loia::FlatSet<loia::Pair<std::size_t, uint8_t>> configured_track_channels;
     loia::FlatMap<loia::Pair<staff_idx_t, int>, std::size_t> overflow_port_tracks;
 
-    const auto resolve_target_track = [&](staff_idx_t local_staff, int port, uint8_t channel, const InstrChannel *ch) -> std::size_t {
+    const auto resolve_target_track = [&](staff_idx_t local_staff, int port, uint8_t channel,
+                                          const InstrChannel *ch) -> loia::Optional<std::size_t> {
         if (tracks[local_staff].out_port() == port) {
             return local_staff;
         }
@@ -518,7 +539,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
         auto it = overflow_port_tracks.find(key);
         std::size_t target_idx = 0;
         if (it == overflow_port_tracks.end()) {
-            check_budget(sizeof(MidiTrack) + sizeof(loia::Vec<PendingEvent>));
+            if (!check_budget(sizeof(MidiTrack) + sizeof(loia::Vec<PendingEvent>))) return loia::nullopt;
             target_idx = tracks.size();
             tracks.emplace_back();
             pending.emplace_back();
@@ -537,7 +558,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                 name_ev.set_meta_type(META_TRACK_NAME);
                 name_ev.set_e_data(loia::move(data));
                 name_ev.set_len(static_cast<int>(len));
-                emit(target_idx, 0, EventOrder::META_OR_SETUP, loia::move(name_ev));
+                if (!emit(target_idx, 0, EventOrder::META_OR_SETUP, loia::move(name_ev))) return loia::nullopt;
             }
             if (port >= 0 && port <= 127) {
                 MidiEvent port_ev;
@@ -545,14 +566,16 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                 port_ev.set_meta_type(META_PORT_CHANGE);
                 port_ev.set_len(1);
                 port_ev.set_e_data(loia::Vec<unsigned char>::of(static_cast<unsigned char>(port)));
-                emit(target_idx, 0, EventOrder::META_OR_SETUP, loia::move(port_ev));
+                if (!emit(target_idx, 0, EventOrder::META_OR_SETUP, loia::move(port_ev))) return loia::nullopt;
             }
         } else {
             target_idx = it->second;
         }
         if (ch && configured_track_channels.emplace(target_idx, channel).second) {
-            emit_channel_setup(target_idx, 0, EventOrder::META_OR_SETUP, channel, ch, /*include_bank=*/ch->bank() != 0,
-                               /*reset_and_rpn=*/true);
+            if (!emit_channel_setup(target_idx, 0, EventOrder::META_OR_SETUP, channel, ch, /*include_bank=*/ch->bank() != 0,
+                                    /*reset_and_rpn=*/true)) {
+                return loia::nullopt;
+            }
         }
         return target_idx;
     };
@@ -560,7 +583,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
     // Track metadata, key signatures, time signatures, tempo map, port/channel setup, lyrics, markers.
     if (!tracks.empty()) {
         for (staff_idx_t staff_idx = 0; staff_idx < score_->nstaves(); ++staff_idx) {
-            check_budget();
+            if (!check_budget()) return false;
             Staff *staff = score_->staff(staff_idx);
             Part *part = staff->part();
             tracks[staff_idx].set_out_port(part->midi_port());
@@ -576,7 +599,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
             name_ev.set_meta_type(META_TRACK_NAME);
             name_ev.set_e_data(loia::move(data));
             name_ev.set_len(static_cast<int>(len));
-            emit(staff_idx, 0, EventOrder::META_OR_SETUP, loia::move(name_ev));
+            if (!emit(staff_idx, 0, EventOrder::META_OR_SETUP, loia::move(name_ev))) return false;
 
             // Time signatures and tempo changes on Track 0
             if (staff_idx == 0) {
@@ -603,7 +626,8 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                         ts_ev.set_len(4);
                         ts_ev.set_e_data(loia::Vec<unsigned char>::of(static_cast<unsigned char>(ts.numerator()),
                                                                       static_cast<unsigned char>(denom_pow), 24, 8));
-                        emit(0, time_map.utick_to_smf(is->first + tick_offset), EventOrder::META_OR_SETUP, loia::move(ts_ev));
+                        if (!emit(0, time_map.utick_to_smf(is->first + tick_offset), EventOrder::META_OR_SETUP, loia::move(ts_ev)))
+                            return false;
                     }
                 }
 
@@ -618,7 +642,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                     tempo_ev.set_e_data(loia::Vec<unsigned char>::of(static_cast<unsigned char>(tempo >> 16),
                                                                      static_cast<unsigned char>(tempo >> 8),
                                                                      static_cast<unsigned char>(tempo)));
-                    emit(0, tick, EventOrder::META_OR_SETUP, loia::move(tempo_ev));
+                    if (!emit(0, tick, EventOrder::META_OR_SETUP, loia::move(tempo_ev))) return false;
                 }
             }
 
@@ -636,7 +660,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                     key_ev.set_len(2);
                     key_ev.set_e_data(loia::Vec<unsigned char>::of(static_cast<unsigned char>(ik->second.concert_key()), 0));
                     const int tick = ik->first + tick_offset;
-                    emit(staff_idx, time_map.utick_to_smf(tick), EventOrder::META_OR_SETUP, loia::move(key_ev));
+                    if (!emit(staff_idx, time_map.utick_to_smf(tick), EventOrder::META_OR_SETUP, loia::move(key_ev))) return false;
                     if (tick == 0) initial_key_sig_found = true;
                 }
             }
@@ -646,7 +670,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                 key_ev.set_meta_type(META_KEY_SIGNATURE);
                 key_ev.set_len(2);
                 key_ev.set_e_data(loia::Vec<unsigned char>::of(0, 0));
-                emit(staff_idx, 0, EventOrder::META_OR_SETUP, loia::move(key_ev));
+                if (!emit(staff_idx, 0, EventOrder::META_OR_SETUP, loia::move(key_ev))) return false;
             }
 
             // Top-staff channel setup for channels sharing this staff's MIDI port.
@@ -658,8 +682,10 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                         if (master->midi_port(ch->channel()) != tracks[staff_idx].out_port()) continue;
                         const uint8_t channel = static_cast<uint8_t>(master->midi_channel(ch->channel()) & 0x0f);
                         if (!configured_track_channels.emplace(staff_idx, channel).second) continue;
-                        emit_channel_setup(staff_idx, 0, EventOrder::META_OR_SETUP, channel, ch, /*include_bank=*/false,
-                                           /*reset_and_rpn=*/true);
+                        if (!emit_channel_setup(staff_idx, 0, EventOrder::META_OR_SETUP, channel, ch, /*include_bank=*/false,
+                                                /*reset_and_rpn=*/true)) {
+                            return false;
+                        }
                     }
                 }
             }
@@ -670,14 +696,14 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                 port_ev.set_meta_type(META_PORT_CHANGE);
                 port_ev.set_len(1);
                 port_ev.set_e_data(loia::Vec<unsigned char>::of(static_cast<unsigned char>(tracks[staff_idx].out_port())));
-                emit(staff_idx, 0, EventOrder::META_OR_SETUP, loia::move(port_ev));
+                if (!emit(staff_idx, 0, EventOrder::META_OR_SETUP, loia::move(port_ev))) return false;
             }
 
             // Lyrics (staff-scoped) and RehearsalMarks (Track 0)
             const track_idx_t start_track = staff2track(staff_idx);
             const track_idx_t end_track = staff2track(staff_idx + 1);
             for (const RepeatSegment *rs : repeats) {
-                check_budget();
+                if (!check_budget()) return false;
                 const int end_tick = rs->end_tick();
                 const int tick_offset = rs->utick - rs->tick;
 
@@ -705,8 +731,10 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                             l_ev.set_meta_type(META_LYRIC);
                             l_ev.set_e_data(loia::move(l_data));
                             l_ev.set_len(static_cast<int>(l_len));
-                            emit(staff_idx, time_map.utick_to_smf(cr->tick().ticks() + tick_offset), EventOrder::META_OR_SETUP,
-                                 loia::move(l_ev));
+                            if (!emit(staff_idx, time_map.utick_to_smf(cr->tick().ticks() + tick_offset), EventOrder::META_OR_SETUP,
+                                      loia::move(l_ev))) {
+                                return false;
+                            }
                         }
                     }
                 }
@@ -726,8 +754,10 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                             m_ev.set_meta_type(META_MARKER);
                             m_ev.set_e_data(loia::move(r_data));
                             m_ev.set_len(static_cast<int>(r_len));
-                            emit(0, time_map.utick_to_smf(r->segment()->tick().ticks() + tick_offset), EventOrder::META_OR_SETUP,
-                                 loia::move(m_ev));
+                            if (!emit(0, time_map.utick_to_smf(r->segment()->tick().ticks() + tick_offset), EventOrder::META_OR_SETUP,
+                                      loia::move(m_ev))) {
+                                return false;
+                            }
                         }
                     }
                 }
@@ -738,7 +768,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
     // Phase A: Lower MPE TrackEvents into notes, pedals, and expression curves (auxiliary Metronome & ChordSymbols muted by default).
     loia::Vec<LoweredNote> lowered_notes;
     for (const auto &[track_id, events] : playback.tracks) {
-        check_budget();
+        if (!check_budget()) return false;
         if (track_id == playback_metronome_track_id() || is_playback_chord_symbols_track(track_id)) {
             continue;
         }
@@ -757,7 +787,9 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
         loia::FlatMap<muse::mpe::layer_idx_t, loia::Span<const muse::mpe::DynamicPoint>> layer_curves;
         if (use_snd) {
             for (const muse::mpe::DynamicLayer &layer : events.dynamic_layers) {
-                layer_curves.emplace(layer.layer, events.layer_points(layer));
+                const auto pts = events.layer_points(layer);
+                if (!pts) return fail_store_limit();
+                layer_curves.emplace(layer.layer, *pts);
             }
         }
 
@@ -772,7 +804,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
         }
         loia::Vec<std::size_t> order;
         if (!ascending) {
-            check_budget(total_notes * sizeof(std::size_t));
+            if (!check_budget(total_notes * sizeof(std::size_t))) return false;
             order.resize(total_notes);
             for (std::size_t i = 0; i < total_notes; ++i) order[i] = i;
             loia::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) noexcept {
@@ -806,22 +838,30 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
         loia::FlatMap<muse::mpe::layer_idx_t, loia::FlatSet<loia::Pair<std::size_t, uint8_t>>> dynamic_layer_targets;
 
         for (std::size_t idx = 0; idx < total_notes; ++idx) {
-            check_budget();
+            if (!check_budget()) return false;
             const muse::mpe::NoteRecord &note = events.notes[ascending ? idx : order[idx]];
             const auto staff_it = master_to_local_staff.find(static_cast<staff_idx_t>(note.staff_layer));
             if (staff_it == master_to_local_staff.end()) {
                 continue; // Excerpt excludes this staff.
             }
             const staff_idx_t local_staff = staff_it->second;
-            const loia::Span<const muse::mpe::ArticulationRecord> articulations = events.note_articulations(note);
-            const loia::Span<const muse::mpe::CurvePoint> pitch_curve = events.pitch_curve(note);
-            const loia::Span<const muse::mpe::CurvePoint> expr_curve = events.expression_curve(note);
+            const auto articulations_res = events.note_articulations(note);
+            if (!articulations_res) return fail_store_limit();
+            const auto pitch_curve_res = events.pitch_curve(note);
+            if (!pitch_curve_res) return fail_store_limit();
+            const auto expr_curve_res = events.expression_curve(note);
+            if (!expr_curve_res) return fail_store_limit();
+            const loia::Span<const muse::mpe::ArticulationRecord> articulations = *articulations_res;
+            const loia::Span<const muse::mpe::CurvePoint> pitch_curve = *pitch_curve_res;
+            const loia::Span<const muse::mpe::CurvePoint> expr_curve = *expr_curve_res;
 
             const InstrChannel *ch = resolve_track_channel(master, instr, articulations);
             if (!ch) continue;
             const int port = master->midi_port(ch->channel());
             const uint8_t channel = static_cast<uint8_t>(master->midi_channel(ch->channel()) & 0x0f);
-            const std::size_t target_track = resolve_target_track(local_staff, port, channel, ch);
+            const auto target_track_opt = resolve_target_track(local_staff, port, channel, ch);
+            if (!target_track_opt) return false;
+            const std::size_t target_track = *target_track_opt;
 
             const muse::mpe::layer_idx_t layer =
                 muse::mpe::make_layer_idx(static_cast<muse::mpe::staff_layer_idx_t>(note.staff_layer), note.voice_layer);
@@ -915,13 +955,15 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                     if (meta.has_start()) {
                         const int t = time_map.timestamp_to_smf(meta.timestamp, false);
                         if (emitted_sustain.insert(PedalKey{target_track, channel, t, 127}).second) {
-                            emit(target_track, t, EventOrder::CONTROL, MidiEvent(ME_CONTROLLER, channel, CTRL_SUSTAIN, 127));
+                            if (!emit(target_track, t, EventOrder::CONTROL, MidiEvent(ME_CONTROLLER, channel, CTRL_SUSTAIN, 127)))
+                                return false;
                         }
                     }
                     if (meta.has_end()) {
                         const int t = time_map.timestamp_to_smf(meta.timestamp + meta.overall_duration, true);
                         if (emitted_sustain.insert(PedalKey{target_track, channel, t, 0}).second) {
-                            emit(target_track, t, EventOrder::CONTROL, MidiEvent(ME_CONTROLLER, channel, CTRL_SUSTAIN, 0));
+                            if (!emit(target_track, t, EventOrder::CONTROL, MidiEvent(ME_CONTROLLER, channel, CTRL_SUSTAIN, 0)))
+                                return false;
                         }
                     }
                     continue;
@@ -947,7 +989,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                 }
             }
 
-            check_budget(sizeof(LoweredNote) + ln.bend_points.size() * sizeof(BendPoint));
+            if (!check_budget(sizeof(LoweredNote) + ln.bend_points.size() * sizeof(BendPoint))) return false;
             lowered_notes.push_back(loia::move(ln));
         }
 
@@ -966,41 +1008,56 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                 if (s < cur_end || s == cur_start) {
                     cur_end = loia::max(cur_end, e);
                 } else {
-                    emit(key.first, time_map.timestamp_to_smf(cur_start, false), EventOrder::CONTROL,
-                         MidiEvent(ME_CONTROLLER, key.second, CTRL_SOSTENUTO, 127));
-                    emit(key.first, time_map.timestamp_to_smf(cur_end, true), EventOrder::CONTROL,
-                         MidiEvent(ME_CONTROLLER, key.second, CTRL_SOSTENUTO, 0));
+                    if (!emit(key.first, time_map.timestamp_to_smf(cur_start, false), EventOrder::CONTROL,
+                              MidiEvent(ME_CONTROLLER, key.second, CTRL_SOSTENUTO, 127))) {
+                        return false;
+                    }
+                    if (!emit(key.first, time_map.timestamp_to_smf(cur_end, true), EventOrder::CONTROL,
+                              MidiEvent(ME_CONTROLLER, key.second, CTRL_SOSTENUTO, 0))) {
+                        return false;
+                    }
                     cur_start = s;
                     cur_end = e;
                 }
             }
-            emit(key.first, time_map.timestamp_to_smf(cur_start, false), EventOrder::CONTROL,
-                 MidiEvent(ME_CONTROLLER, key.second, CTRL_SOSTENUTO, 127));
-            emit(key.first, time_map.timestamp_to_smf(cur_end, true), EventOrder::CONTROL,
-                 MidiEvent(ME_CONTROLLER, key.second, CTRL_SOSTENUTO, 0));
+            if (!emit(key.first, time_map.timestamp_to_smf(cur_start, false), EventOrder::CONTROL,
+                      MidiEvent(ME_CONTROLLER, key.second, CTRL_SOSTENUTO, 127))) {
+                return false;
+            }
+            if (!emit(key.first, time_map.timestamp_to_smf(cur_end, true), EventOrder::CONTROL,
+                      MidiEvent(ME_CONTROLLER, key.second, CTRL_SOSTENUTO, 0))) {
+                return false;
+            }
         }
 
         // Emit CC11 expression curves across every (track, channel) target used by each layer.
         if (use_snd && !dynamic_layer_targets.empty()) {
             for (const muse::mpe::DynamicLayer &layer : events.dynamic_layers) {
-                check_budget();
+                if (!check_budget()) return false;
                 const auto target_it = dynamic_layer_targets.find(layer.layer);
                 if (target_it == dynamic_layer_targets.end()) continue;
-                const loia::Span<const muse::mpe::DynamicPoint> curve = events.layer_points(layer);
+                const auto curve_res = events.layer_points(layer);
+                if (!curve_res) return fail_store_limit();
+                const loia::Span<const muse::mpe::DynamicPoint> curve = *curve_res;
                 if (curve.empty()) continue;
 
                 loia::Optional<int> last_level;
+                bool emit_ok = true;
                 muse::mpe::resample_curve(curve, k_dynamic_step_us, [&](muse::mpe::timestamp_t t, muse::real_t normalized) -> bool {
                     const int level = expression_level(muse::mpe::dynamic_level_from_normalized(normalized));
                     if (last_level == level) return true;
                     last_level = level;
                     const int tick = time_map.timestamp_to_smf(t, false);
                     for (const auto &[target_track, channel] : target_it->second) {
-                        emit(target_track, tick, EventOrder::CONTROL,
-                             MidiEvent(ME_CONTROLLER, channel, CTRL_EXPRESSION, static_cast<uchar>(level)));
+                        if (!emit(target_track, tick, EventOrder::CONTROL,
+                                  MidiEvent(ME_CONTROLLER, channel, CTRL_EXPRESSION, static_cast<uchar>(level)))) {
+                            emit_ok = false;
+                            return false;
+                        }
                     }
                     return true;
                 });
+                if (!emit_ok) return false;
             }
         }
     }
@@ -1032,7 +1089,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
     };
 
     for (auto &[port, indices] : bent_notes_by_port) {
-        check_budget();
+        if (!check_budget()) return false;
         loia::sort(indices.begin(), indices.end(), [&](std::size_t a, std::size_t b) noexcept {
             if (lowered_notes[a].start_tick != lowered_notes[b].start_tick) {
                 return lowered_notes[a].start_tick < lowered_notes[b].start_tick;
@@ -1046,7 +1103,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
         loia::Array<DynamicChannelState, 16> dyn_channels{};
 
         for (const std::size_t idx : indices) {
-            check_budget();
+            if (!check_budget()) return false;
             LoweredNote &n = lowered_notes[idx];
             const int n_end = n.has_end ? loia::max(n.end_tick, n.bend_end_tick) : loia::max(n.start_tick + 1, n.bend_end_tick);
 
@@ -1089,8 +1146,10 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
             const bool first_init = !dstate.initialized;
             const bool instr_changed = dstate.last_instr != n.instr_channel;
             if (first_init || instr_changed) {
-                emit_channel_setup(n.track_idx, n.start_tick, EventOrder::DYN_SETUP, dyn_ch, n.instr_channel,
-                                   /*include_bank=*/true, /*reset_and_rpn=*/first_init);
+                if (!emit_channel_setup(n.track_idx, n.start_tick, EventOrder::DYN_SETUP, dyn_ch, n.instr_channel,
+                                        /*include_bank=*/true, /*reset_and_rpn=*/first_init)) {
+                    return false;
+                }
                 dstate.initialized = true;
                 dstate.last_instr = n.instr_channel;
             }
@@ -1098,50 +1157,60 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
             if (n.use_snd && !n.dynamic_curve.empty()) {
                 const int init_level = expression_level(
                     muse::mpe::dynamic_level_from_normalized(muse::mpe::evaluate_curve_at(n.dynamic_curve, n.actual_timestamp)));
-                emit(n.track_idx, n.start_tick, EventOrder::CONTROL,
-                     MidiEvent(ME_CONTROLLER, dyn_ch, CTRL_EXPRESSION, static_cast<uchar>(init_level)));
+                if (!emit(n.track_idx, n.start_tick, EventOrder::CONTROL,
+                          MidiEvent(ME_CONTROLLER, dyn_ch, CTRL_EXPRESSION, static_cast<uchar>(init_level)))) {
+                    return false;
+                }
                 if (n.has_end && n.actual_duration > 0) {
                     const muse::mpe::timestamp_t end_us = n.actual_timestamp + n.actual_duration;
                     int last_level = init_level;
-                    muse::mpe::resample_curve(n.dynamic_curve, k_dynamic_step_us,
-                                              [&](muse::mpe::timestamp_t t, muse::real_t normalized) -> bool {
-                                                  if (t <= n.actual_timestamp) return true;
-                                                  if (t >= end_us) return false;
-                                                  const int level = expression_level(muse::mpe::dynamic_level_from_normalized(normalized));
-                                                  if (level != last_level) {
-                                                      last_level = level;
-                                                      emit(n.track_idx, time_map.timestamp_to_smf(t, false), EventOrder::CONTROL,
-                                                           MidiEvent(ME_CONTROLLER, dyn_ch, CTRL_EXPRESSION, static_cast<uchar>(level)));
-                                                  }
-                                                  return true;
-                                              });
+                    bool emit_ok = true;
+                    muse::mpe::resample_curve(
+                        n.dynamic_curve, k_dynamic_step_us, [&](muse::mpe::timestamp_t t, muse::real_t normalized) -> bool {
+                            if (t <= n.actual_timestamp) return true;
+                            if (t >= end_us) return false;
+                            const int level = expression_level(muse::mpe::dynamic_level_from_normalized(normalized));
+                            if (level != last_level) {
+                                last_level = level;
+                                if (!emit(n.track_idx, time_map.timestamp_to_smf(t, false), EventOrder::CONTROL,
+                                          MidiEvent(ME_CONTROLLER, dyn_ch, CTRL_EXPRESSION, static_cast<uchar>(level)))) {
+                                    emit_ok = false;
+                                    return false;
+                                }
+                            }
+                            return true;
+                        });
+                    if (!emit_ok) return false;
                 }
             }
         }
     }
 
     for (const LoweredNote &n : lowered_notes) {
-        check_budget();
+        if (!check_budget()) return false;
         if (n.has_start) {
-            emit(n.track_idx, n.start_tick, EventOrder::NOTE_ON, MidiEvent(ME_NOTEON, n.assigned_channel, n.midi_pitch, n.velocity));
+            if (!emit(n.track_idx, n.start_tick, EventOrder::NOTE_ON, MidiEvent(ME_NOTEON, n.assigned_channel, n.midi_pitch, n.velocity)))
+                return false;
         }
         if (n.has_end) {
-            emit(n.track_idx, n.end_tick, EventOrder::NOTE_OFF, MidiEvent(ME_NOTEON, n.assigned_channel, n.midi_pitch, 0));
+            if (!emit(n.track_idx, n.end_tick, EventOrder::NOTE_OFF, MidiEvent(ME_NOTEON, n.assigned_channel, n.midi_pitch, 0)))
+                return false;
         }
         for (const BendPoint &bp : n.bend_points) {
-            emit(n.track_idx, bp.tick, EventOrder::CONTROL, make_pitch_bend(n.assigned_channel, bp.value));
+            if (!emit(n.track_idx, bp.tick, EventOrder::CONTROL, make_pitch_bend(n.assigned_channel, bp.value))) return false;
         }
         if (n.bend_reset_tick.has_value()) {
-            emit(n.track_idx, *n.bend_reset_tick, EventOrder::BEND_RESET, make_pitch_bend(n.assigned_channel, k_pitch_bend_center));
+            if (!emit(n.track_idx, *n.bend_reset_tick, EventOrder::BEND_RESET, make_pitch_bend(n.assigned_channel, k_pitch_bend_center)))
+                return false;
         }
     }
 
     // Phase C: Reconcile overlapping same-pitch unisons across all tracks sharing (port, channel, pitch).
-    reconcile_unisons(tracks, pending);
+    if (!reconcile_unisons(tracks, pending)) return false;
 
     // Phase D: Sort each track canonically by (tick, order) and populate MidiFile.
     for (std::size_t i = 0; i < tracks.size(); ++i) {
-        check_budget();
+        if (!check_budget()) return false;
         auto &list = pending[i];
         loia::stable_sort(list.begin(), list.end(), [](const PendingEvent &a, const PendingEvent &b) noexcept {
             if (a.tick != b.tick) return a.tick < b.tick;
@@ -1149,7 +1218,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
         });
         for (const PendingEvent &item : list) {
             if (item.discard) continue;
-            check_budget();
+            if (!check_budget()) return false;
             tracks[i].insert(item.tick, item.event);
         }
     }

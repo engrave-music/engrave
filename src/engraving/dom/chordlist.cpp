@@ -412,7 +412,7 @@ static loia::String render_program(const loia::Vec<RenderAction> &al) {
             // Include the growing UTF-16 string and the writer's escaped and encoded copies.
             const auto *set_action = a.get_if<RenderActionSet>();
             const auto units = set_action ? set_action->text().size() : 64;
-            if (!budget->charge((static_cast<uint64_t>(units) + 1) * 32)) throw WriteBudgetStop{};
+            if (!budget->charge((static_cast<uint64_t>(units) + 1) * 32)) return {};
         }
         if (!s.empty()) {
             s += " ";
@@ -447,7 +447,12 @@ static loia::String render_program(const loia::Vec<RenderAction> &al) {
     return s;
 }
 
-static void write_render_list(XmlWriter &xml, const loia::Vec<RenderAction> &al, loia::StrView name) { xml.tag(name, render_program(al)); }
+static void write_render_list(XmlWriter &xml, const loia::Vec<RenderAction> &al, loia::StrView name) {
+    if (xml.has_error()) return;
+    const loia::String program = render_program(al);
+    if (xml.has_error() || (active_write_budget && active_write_budget->failed())) return;
+    xml.tag(name, program);
+}
 
 //---------------------------------------------------------
 //  read
@@ -483,6 +488,7 @@ void ChordToken::read(XmlReader &e) {
 //---------------------------------------------------------
 
 void ChordToken::write(XmlWriter &xml) const {
+    if (xml.has_error()) return;
     XmlWriter::Attributes attrs;
     switch (token_class) {
         case ChordTokenClass::QUALITY: attrs.push_back({"class", "quality"}); break;
@@ -494,6 +500,7 @@ void ChordToken::write(XmlWriter &xml) const {
     }
     xml.start_element("token", attrs);
     for (const loia::String &s : names) {
+        if (xml.has_error()) return;
         xml.tag("name", s);
     }
     write_render_list(xml, render_list, "render");
@@ -1987,6 +1994,7 @@ void ChordDescription::read(XmlReader &e) {
 //---------------------------------------------------------
 
 void ChordDescription::write(XmlWriter &xml) const {
+    if (xml.has_error()) return;
     if (generated && !export_ok) {
         return;
     }
@@ -1996,11 +2004,13 @@ void ChordDescription::write(XmlWriter &xml) const {
         xml.start_element("chord");
     }
     for (const loia::String &s : names) {
+        if (xml.has_error()) return;
         xml.tag("name", s);
     }
     xml.tag("xml", xml_kind);
     xml.tag("voicing", chord.voicing());
     for (const loia::String &s : xml_degrees) {
+        if (xml.has_error()) return;
         xml.tag("degree", s);
     }
     write_render_list(xml, render_list, "render");
@@ -2153,22 +2163,23 @@ void ChordList::read(XmlReader &e) {
 //---------------------------------------------------------
 
 void ChordList::write(XmlWriter &xml) const {
+    if (xml.has_error()) return;
     using SymbolBucket = loia::Vec<const ChordSymbol *>;
     auto *budget = active_write_budget;
-    if (budget && !budget->charge(static_cast<uint64_t>(fonts.size()) * sizeof(SymbolBucket))) throw WriteBudgetStop{};
+    if (budget && !budget->charge(static_cast<uint64_t>(fonts.size()) * sizeof(SymbolBucket))) return;
     loia::Vec<SymbolBucket> symbols_by_font(fonts.size());
     for (const auto &[name, symbol] : symbols_) {
-        if (budget && !budget->charge(2 * sizeof(const ChordSymbol *))) throw WriteBudgetStop{};
+        if (budget && !budget->charge(2 * sizeof(const ChordSymbol *))) return;
         const auto font_idx = static_cast<std::size_t>(symbol.font_idx);
         if (font_idx < fonts.size()) symbols_by_font[font_idx].push_back(&symbol);
     }
     for (std::size_t font_idx = 0; font_idx < fonts.size(); ++font_idx) {
-        if (budget && !budget->poll()) throw WriteBudgetStop{};
+        if (xml.has_error() || (budget && !budget->poll())) return;
         const auto &f = fonts[font_idx];
         xml.start_element("font", {{"id", font_idx}, {"family", f.family}});
         xml.tag("mag", f.mag);
         for (const auto *entry : symbols_by_font[font_idx]) {
-            if (budget && !budget->poll()) throw WriteBudgetStop{};
+            if (xml.has_error() || (budget && !budget->poll())) return;
             const auto &s = *entry;
             if (s.code == 0) {
                 xml.tag("sym", {{"name", s.name}, {"value", s.value}});
@@ -2182,7 +2193,7 @@ void ChordList::write(XmlWriter &xml) const {
         xml.tag("autoAdjust", {{"mag", nmag_}, {"adjust", nadjust_}});
     }
     for (const ChordToken &t : chord_token_list) {
-        if (budget && !budget->poll()) throw WriteBudgetStop{};
+        if (xml.has_error() || (budget && !budget->poll())) return;
         t.write(xml);
     }
     if (!render_list_root.empty()) {
@@ -2198,7 +2209,7 @@ void ChordList::write(XmlWriter &xml) const {
         write_render_list(xml, render_list_bass_offset, "renderBassOffset");
     }
     for (const auto &p : *this) {
-        if (budget && !budget->poll()) throw WriteBudgetStop{};
+        if (xml.has_error() || (budget && !budget->poll())) return;
         const ChordDescription &cd = *p.second;
         cd.write(xml);
     }
@@ -2260,7 +2271,10 @@ bool ChordList::write(const loia::String &name) const {
     }
 
     auto out_buf = Buffer::opened(IODevice::WRITE_ONLY);
-    write(&out_buf);
+    if (!write(&out_buf)) {
+        out_buf.close();
+        return false;
+    }
     out_buf.close();
 
     const loia::Vec<loia::u8> &bytes = out_buf.data();
@@ -2285,17 +2299,20 @@ bool ChordList::write(IODevice *device, bool transaction_snapshot) const {
     write(xml);
 
     xml.end_element();
+    xml.flush();
 
-    return true;
+    return !xml.has_error();
 }
 
 namespace {
-void poll_write_budget() {
-    if (auto *budget = active_write_budget; budget && !budget->poll()) throw WriteBudgetStop{};
+bool poll_write_budget() {
+    auto *budget = active_write_budget;
+    return !budget || budget->poll();
 }
 
-void charge_write_budget(std::uint64_t bytes) {
-    if (auto *budget = active_write_budget; budget && !budget->charge(bytes)) throw WriteBudgetStop{};
+bool charge_write_budget(std::uint64_t bytes) {
+    auto *budget = active_write_budget;
+    return !budget || budget->charge(bytes);
 }
 
 // A render program has no spelling for width-only text, a downward x-height move, or an alignment stop.
@@ -2311,7 +2328,7 @@ bool legacy_chord_action(const RenderAction &action) {
 
 bool legacy_chord_actions(const loia::Vec<RenderAction> &actions) {
     for (const RenderAction &action : actions) {
-        poll_write_budget();
+        if (!poll_write_budget()) return false;
         if (!legacy_chord_action(action)) return false;
     }
     return true;
@@ -2324,11 +2341,11 @@ bool legacy_chord_list(const ChordList &list) {
          loia::Array{&list.render_list_root, &list.render_list_function, &list.render_list_bass, &list.render_list_bass_offset})
         if (!legacy_chord_actions(*actions)) return false;
     for (const ChordToken &token : list.chord_token_list) {
-        poll_write_budget();
+        if (!poll_write_budget()) return false;
         if (!legacy_chord_actions(token.render_list)) return false;
     }
     for (const auto &[id, description] : list) {
-        poll_write_budget();
+        if (!poll_write_budget()) return false;
         if ((!description->generated || description->export_ok) && !legacy_chord_actions(description->render_list)) return false;
     }
     return true;
@@ -2356,8 +2373,12 @@ bool same_written_symbol(const ChordSymbol &left, const ChordSymbol &right) {
 
 // Render lists are compared as programs because distinct action lists can spell the same program.
 bool same_written_token(const ChordToken &left, const ChordToken &right) {
-    return left.token_class == right.token_class && left.names == right.names &&
-           render_program(left.render_list) == render_program(right.render_list);
+    if (left.token_class != right.token_class || left.names != right.names) return false;
+    const loia::String left_prog = render_program(left.render_list);
+    if (active_write_budget && active_write_budget->failed()) return false;
+    const loia::String right_prog = render_program(right.render_list);
+    if (active_write_budget && active_write_budget->failed()) return false;
+    return left_prog == right_prog;
 }
 
 struct Font470 {
@@ -2386,11 +2407,13 @@ bool ChordList::has_470_content() const {
 bool ChordList::plan_470(Plan470 &plan, bool inline_preset_diff, const Score *embedded_excerpt) const {
     if (!legacy_chord_list(*this)) return false;
 
-    charge_write_budget(static_cast<std::uint64_t>(fonts.size()) * sizeof(Font470) +
-                        static_cast<std::uint64_t>(chord_token_list.size()) * sizeof(const ChordToken *));
+    if (!charge_write_budget(static_cast<std::uint64_t>(fonts.size()) * sizeof(Font470) +
+                             static_cast<std::uint64_t>(chord_token_list.size()) * sizeof(const ChordToken *))) {
+        return false;
+    }
     plan.fonts.resize(fonts.size());
     for (const auto &[name, symbol] : symbols_) {
-        charge_write_budget(2 * sizeof(const ChordSymbol *));
+        if (!charge_write_budget(2 * sizeof(const ChordSymbol *))) return false;
         const auto font_idx = static_cast<std::size_t>(symbol.font_idx);
         if (font_idx < fonts.size()) plan.fonts[font_idx].symbols.push_back(&symbol);
     }
@@ -2419,7 +2442,7 @@ bool ChordList::subtract_470_preset(Plan470 &plan, const Score *embedded_excerpt
     };
     std::size_t missing_symbols = 0;
     for (const auto &[name, symbol] : preset.symbols_) {
-        poll_write_budget();
+        if (!poll_write_budget()) return false;
         if (static_cast<std::size_t>(symbol.font_idx) < preset.fonts.size()) ++missing_symbols;
     }
 
@@ -2430,7 +2453,7 @@ bool ChordList::subtract_470_preset(Plan470 &plan, const Score *embedded_excerpt
         auto &entry = plan.fonts[font_idx];
         std::size_t added_symbols = 0;
         for (const ChordSymbol *symbol : entry.symbols) {
-            poll_write_budget();
+            if (!poll_write_budget()) return false;
             const ChordSymbol *stock = preset_symbol(symbol->name);
             if (!stock) {
                 entry.symbols[added_symbols++] = symbol;
@@ -2444,7 +2467,7 @@ bool ChordList::subtract_470_preset(Plan470 &plan, const Score *embedded_excerpt
         // The reader appends every inline font, so each preset font can stand in for one identical font only.
         std::size_t inherited = 0;
         while (inherited < preset.fonts.size() && !(unclaimed_fonts[inherited] && same_written_font(font, preset.fonts[inherited]))) {
-            poll_write_budget();
+            if (!poll_write_budget()) return false;
             ++inherited;
         }
         const bool inherited_font = inherited < preset.fonts.size();
@@ -2467,10 +2490,12 @@ bool ChordList::subtract_470_preset(Plan470 &plan, const Score *embedded_excerpt
         for (const loia::String &name : token->names) {
             bool shadowed = false;
             for (std::size_t stock_idx = 0; stock_idx < preset.chord_token_list.size(); ++stock_idx) {
-                poll_write_budget();
+                if (!poll_write_budget()) return false;
                 const ChordToken &stock = preset.chord_token_list[stock_idx];
                 if (!muse::contains(stock.names, name)) continue;
-                if (!same_written_token(*token, stock)) {
+                const bool same = same_written_token(*token, stock);
+                if (active_write_budget && active_write_budget->failed()) return false;
+                if (!same) {
                     shadowed |= token->token_class == stock.token_class || token->token_class == ChordTokenClass::ALL ||
                                 stock.token_class == ChordTokenClass::ALL;
                     continue;
@@ -2500,10 +2525,16 @@ bool ChordList::subtract_470_preset(Plan470 &plan, const Score *embedded_excerpt
 
 loia::Optional<loia::String> ChordList::validate_470(bool inline_preset_diff, const Score *embedded_excerpt) const {
     if (!has_470_content()) return loia::nullopt;
-    if (!legacy_chord_list(*this)) return loia::String("custom chord list render actions or missing root program");
+    if (!legacy_chord_list(*this)) {
+        if (active_write_budget && active_write_budget->failed()) return loia::nullopt;
+        return loia::String("custom chord list render actions or missing root program");
+    }
     if (!inline_preset_diff) return loia::nullopt;
     Plan470 plan;
-    if (!plan_470(plan, true, embedded_excerpt)) return loia::String("inline custom chord list conflicting with the 4.7.6 preset");
+    if (!plan_470(plan, true, embedded_excerpt)) {
+        if (active_write_budget && active_write_budget->failed()) return loia::nullopt;
+        return loia::String("inline custom chord list conflicting with the 4.7.6 preset");
+    }
     return loia::nullopt;
 }
 
@@ -2512,6 +2543,7 @@ bool ChordList::valid_470(bool inline_preset_diff, const Score *embedded_excerpt
 }
 
 bool ChordList::write_470(XmlWriter &xml, bool inline_preset_diff, const Score *embedded_excerpt) const {
+    if (xml.has_error()) return false;
     if (!has_470_content()) return true;
     Plan470 plan;
     if (!plan_470(plan, inline_preset_diff, embedded_excerpt)) return false;
@@ -2523,7 +2555,7 @@ bool ChordList::write_470(XmlWriter &xml, bool inline_preset_diff, const Score *
         xml.start_element("museScore", {{"version", "4.70"}});
     }
     for (std::size_t font_idx = 0; font_idx < fonts.size(); ++font_idx) {
-        poll_write_budget();
+        if (xml.has_error() || !poll_write_budget()) return false;
         const auto &entry = plan.fonts[font_idx];
         if (!entry.written) continue;
         const ChordFont &font = fonts[font_idx];
@@ -2533,7 +2565,7 @@ bool ChordList::write_470(XmlWriter &xml, bool inline_preset_diff, const Score *
         xml.start_element("font", attrs);
         xml.tag("mag", font.mag);
         for (const ChordSymbol *symbol : entry.symbols) {
-            poll_write_budget();
+            if (xml.has_error() || !poll_write_budget()) return false;
             if (symbol->code == 0) {
                 xml.tag("sym", {{"name", symbol->name}, {"value", symbol->value}});
             } else {
@@ -2549,7 +2581,7 @@ bool ChordList::write_470(XmlWriter &xml, bool inline_preset_diff, const Score *
         xml.tag("autoAdjust", attrs, 1);
     }
     for (const ChordToken *token : plan.tokens) {
-        poll_write_budget();
+        if (xml.has_error() || !poll_write_budget()) return false;
         token->write(xml);
     }
     if (!render_list_root.empty()) write_render_list(xml, render_list_root, "renderRoot");
@@ -2557,7 +2589,7 @@ bool ChordList::write_470(XmlWriter &xml, bool inline_preset_diff, const Score *
     if (!render_list_bass.empty()) write_render_list(xml, render_list_bass, "renderBass");
     if (!render_list_bass_offset.empty()) write_render_list(xml, render_list_bass_offset, "renderBassOffset");
     for (const auto &[id, description] : *this) {
-        poll_write_budget();
+        if (xml.has_error() || !poll_write_budget()) return false;
         description->write(xml);
     }
     // An empty element overrides a program the reader kept from the preset.
@@ -2565,7 +2597,7 @@ bool ChordList::write_470(XmlWriter &xml, bool inline_preset_diff, const Score *
     if (plan.clear_bass) xml.tag("renderBass");
     if (plan.clear_bass_offset) xml.tag("renderBassOffset");
     xml.end_element();
-    return true;
+    return !xml.has_error();
 }
 
 loia::Optional<loia::String> ChordList470Validator::operator()(const Score &score, const write::Write470Features &) const {

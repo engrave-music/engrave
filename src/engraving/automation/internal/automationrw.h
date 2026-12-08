@@ -21,7 +21,9 @@
  */
 #pragma once
 
+#include <loia/expected.h>
 #include <loia/span.h>
+#include <loia/string.h>
 #include <loia/types.h>
 #include <loia/vec.h>
 
@@ -30,6 +32,6 @@ struct AutomationData;
 
 struct AutomationRW {
     static void read(AutomationData &data, loia::Span<const loia::u8> json);
-    static loia::Vec<loia::u8> write(const AutomationData &data, bool write_generated);
+    static loia::Expected<loia::Vec<loia::u8>, loia::String> write(const AutomationData &data, bool write_generated);
 };
 } // namespace mu::engraving

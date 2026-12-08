@@ -45,6 +45,7 @@ static void write_measure(XmlWriter &xml, WriteContext &ctx, MeasureBase *m, sta
 
 void StaffWrite::write_staff(const Staff *staff, XmlWriter &xml, write::WriteContext &ctx, MeasureBase *measure_start,
                              MeasureBase *measure_end, staff_idx_t staff_start, staff_idx_t staff_idx) {
+    if (xml.has_error()) return;
     xml.start_element(staff, {{"id", static_cast<int>(staff_idx + 1 - staff_start)}});
 
     ctx.set_cur_tick(measure_start->tick());
@@ -54,6 +55,7 @@ void StaffWrite::write_staff(const Staff *staff, XmlWriter &xml, write::WriteCon
     bool first_measure_written = false;
     bool force_time_sig = false;
     for (MeasureBase *m = measure_start; m != measure_end; m = m->next()) {
+        if (xml.has_error()) return;
         // force timesig if first measure and range is set
         if (ctx.should_write_range() && m->is_measure()) {
             if (!first_measure_written) {

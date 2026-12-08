@@ -2,7 +2,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <stdexcept>
 #include <vector>
 
 #include "engraving/dom/articulation.h"
@@ -20,11 +19,13 @@ struct alignas(8) SlabValue {
     std::size_t value;
 };
 
+#if defined(__cpp_exceptions)
 struct alignas(8) ThrowingSlabValue {
     explicit ThrowingSlabValue(bool fail) {
         if (fail) throw std::runtime_error("slot construction failed");
     }
 };
+#endif
 
 struct ReentrantSlabValue;
 using ReentrantSlabPool = muse::SlabPool<ReentrantSlabValue, int, 16>;
@@ -93,6 +94,7 @@ TEST(LayoutDataSlabPool, GrowthKeepsPayloadsStableAndVisitsOnlyLiveSlots) {
     EXPECT_EQ(first->value, 0u);
 }
 
+#if defined(__cpp_exceptions)
 TEST(LayoutDataSlabPool, FailedConstructionLeavesNoLiveSlotAndPreservesReuse) {
     int owner = 0;
     muse::SlabPool<ThrowingSlabValue, int, 16> pool;
@@ -111,6 +113,7 @@ TEST(LayoutDataSlabPool, FailedConstructionLeavesNoLiveSlotAndPreservesReuse) {
     EXPECT_EQ(pool.detach(first_slot), first);
     pool.finish_destroy(first_slot, first);
 }
+#endif
 
 TEST(LayoutDataSlabPool, FinishDestroyCanGrowPoolBeforePublishingDetachedSlot) {
     ReentrantSlabState state{};
@@ -182,17 +185,23 @@ TEST(LayoutDataSlabPool, ReleaseAllChunksDuringConstructionIsRejected) {
 
         ReleasingSlabValue(Pool &pool, bool &released_during_ctor, bool fail, std::size_t t) : tag(t) {
             released_during_ctor = pool.release_all_chunks();
+#if defined(__cpp_exceptions)
             if (fail) throw std::runtime_error("ctor failed after release attempt");
+#else
+            loia::ignore = fail;
+#endif
         }
     };
 
     int owner = 0;
     Pool pool;
     bool released = true;
+#if defined(__cpp_exceptions)
     EXPECT_THROW(pool.emplace(&owner, pool, released, true, 11u), std::runtime_error);
     EXPECT_FALSE(released);
     EXPECT_TRUE(pool.empty());
     EXPECT_TRUE(pool.release_all_chunks());
+#endif
 
     released = true;
     const auto [slot, ptr] = pool.emplace(&owner, pool, released, false, 42u);

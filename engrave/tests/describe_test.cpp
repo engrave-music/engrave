@@ -131,18 +131,13 @@ struct Corpus {
             unreadable.push_back(file);
             return;
         }
-        try {
-            auto project = music::load_native_score(engrave::DocumentAccess::context(engrave::test::core_env().ensure_describe_anchor()),
-                                                    bytes, backend_name(*format));
-            if (!project) {
-                unreadable.push_back(file);
-                return;
-            }
-            projects.push_back(*std::move(project));
-        } catch (const std::exception &) {
+        auto project = music::load_native_score(engrave::DocumentAccess::context(engrave::test::core_env().ensure_describe_anchor()), bytes,
+                                                backend_name(*format));
+        if (!project) {
             unreadable.push_back(file);
             return;
         }
+        projects.push_back(*std::move(project));
         mu::engraving::MasterScore *master = projects.back()->master_score();
         add_score(master);
         for (mu::engraving::Excerpt *excerpt : master->excerpts()) add_score(excerpt->excerpt_score());

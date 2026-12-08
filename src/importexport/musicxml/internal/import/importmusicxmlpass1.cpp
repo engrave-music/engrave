@@ -22,8 +22,6 @@
 
 #include "importmusicxmlpass1.h"
 
-#include <stdexcept>
-
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/btree.h>
@@ -60,6 +58,7 @@
 #include "engraving/style/textstyle.h"
 #include "engraving/types/symnames.h"
 #include "global/types/text_ops.h"
+#include "importexport/import_effects.h"
 #include "importexport/musicxml/internal/musicxmlconfiguration.h"
 #include "importmusicxmllogger.h"
 #include "importmusicxmlnoteduration.h"
@@ -1353,6 +1352,10 @@ Err MusicXmlParserPass1::parse() {
         return Err::FILE_BAD_FORMAT;
     }
 
+    if (e_.is_error()) {
+        return Err::FILE_BAD_FORMAT;
+    }
+
     return Err::NO_ERROR;
 }
 
@@ -1446,7 +1449,14 @@ void MusicXmlParserPass1::score_partwise() {
     for (const auto &group : part_group_list) {
         if (group.start < 0 || group.span < 0 || static_cast<size_t>(group.start) >= il.size() ||
             static_cast<size_t>(group.span) > il.size() - static_cast<size_t>(group.start)) {
-            throw std::out_of_range("MusicXML part group out of range");
+            add_error(loia::String("MusicXML part group out of range"));
+            if (loia::try_perform<mu::iex::OnImportDiagnostic>(
+                    mu::iex::OnImportDiagnostic::Request{engrave::Severity::WARNING, "MusicXML part group out of range"})
+                    .value_or(mu::iex::ImportRecovery::Abort) == mu::iex::ImportRecovery::Abort) {
+                e_.raise_error(loia::String("MusicXML part group out of range"));
+                return;
+            }
+            continue;
         }
         // determine span in staves
         // and span all barlines except last if applicable

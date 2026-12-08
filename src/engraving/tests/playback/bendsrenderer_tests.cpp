@@ -66,7 +66,7 @@ protected:
 
         s_playback_ctx = loia::make_arc<PlaybackContext>(s_score);
         const TrackRange track_range = s_score->parts().front()->track_range();
-        (*s_playback_ctx)->update(track_range.start_track, track_range.end_track, 0, s_score->end_tick().ticks());
+        ASSERT_TRUE((*s_playback_ctx)->update(track_range.start_track, track_range.end_track, 0, s_score->end_tick().ticks()).has_value());
 
         s_profile = loia::make_arc<ArticulationsProfile>();
         for (const ArticulationType type : {ArticulationType::STANDARD, ArticulationType::MULTIBEND, ArticulationType::PRE_APPOGGIATURA,
@@ -125,9 +125,9 @@ protected:
         if (exp.pitch) EXPECT_EQ(event.nominal_pitch_level, *exp.pitch);
         if (exp.timestamp) EXPECT_EQ(event.actual_timestamp, *exp.timestamp);
         if (exp.duration) EXPECT_EQ(event.actual_duration, *exp.duration);
-        EXPECT_TRUE(tests::curve_matches(events.pitch_curve(event), make_curve(curve)));
+        EXPECT_TRUE(tests::curve_matches(events.pitch_curve(event).value(), make_curve(curve)));
 
-        const auto articulations = events.note_articulations(event);
+        const auto articulations = events.note_articulations(event).value();
         if (exp.multibend_duration) {
             auto it = loia::find_if(articulations.begin(), articulations.end(),
                                     [](const ArticulationRecord &rec) noexcept { return rec.type == ArticulationType::MULTIBEND; });
@@ -204,11 +204,11 @@ TEST_F(EngravingBendsRendererTests, MultipleBendsOnOneChord) {
 
     const PitchCurve expected_bend = make_curve({{0, 0}, {5000, 100}});
     EXPECT_EQ(events.notes[0].nominal_pitch_level, pitch_level(PitchClass::D, 3));
-    EXPECT_TRUE(tests::curve_matches(events.pitch_curve(events.notes[0]), expected_bend));
+    EXPECT_TRUE(tests::curve_matches(events.pitch_curve(events.notes[0]).value(), expected_bend));
     EXPECT_EQ(events.notes[1].nominal_pitch_level, pitch_level(PitchClass::G, 3));
-    EXPECT_TRUE(tests::curve_matches(events.pitch_curve(events.notes[1]), expected_bend));
+    EXPECT_TRUE(tests::curve_matches(events.pitch_curve(events.notes[1]).value(), expected_bend));
     EXPECT_EQ(events.notes[2].nominal_pitch_level, pitch_level(PitchClass::C, 4));
-    EXPECT_FALSE(tests::curve_matches(events.pitch_curve(events.notes[2]), expected_bend));
+    EXPECT_FALSE(tests::curve_matches(events.pitch_curve(events.notes[2]).value(), expected_bend));
 }
 
 // Pre-bend grace note (G3->A3) is unplayable; only the principal note (A3 -> hold -> release to G3) renders.
@@ -289,7 +289,7 @@ TEST_F(EngravingBendsRendererTests, BendOnTiedNotes) {
     EXPECT_EQ(event.group_timestamp, ctx.nominal_timestamp);
     EXPECT_EQ(event.nominal_timestamp, ctx.nominal_timestamp);
     EXPECT_EQ(event.nominal_dynamic_level, dynamic_level_from_type(mpe::DynamicType::NATURAL));
-    EXPECT_EQ(max_amplitude_level(events.expression_curve(event)), bend_level);
+    EXPECT_EQ(max_amplitude_level(events.expression_curve(event).value()), bend_level);
 
     ArticulationMap window;
     window.emplace(ArticulationType::MULTIBEND,

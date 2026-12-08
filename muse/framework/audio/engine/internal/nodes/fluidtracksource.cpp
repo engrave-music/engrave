@@ -24,6 +24,7 @@
 
 #include <loia/span.h>
 #include <loia/string.h>
+#include <loia/try.h>
 #include <loia/utility.h>
 
 #include "log.h"
@@ -56,12 +57,16 @@ void FluidTrackSource::on_output_spec_changed(const OutputSpec &spec) {
     (*synth_)->set_output_spec(spec);
 }
 
-void FluidTrackSource::do_self_process(float *buffer, samples_t samples_per_channel) {
+loia::Expected<void, StoreLimit> FluidTrackSource::do_self_process(float *buffer, samples_t samples_per_channel) {
     if (!synth_) {
-        return;
+        return {};
     }
 
-    (*synth_)->process(buffer, samples_per_channel);
+    auto processed = (*synth_)->process(buffer, samples_per_channel);
+    if (!processed) {
+        return loia::Unexpected(processed.error());
+    }
+    return {};
 }
 
 void FluidTrackSource::seek(const TimePosition &position, const bool flush_sound) {
@@ -86,19 +91,19 @@ void FluidTrackSource::flush() {
     (*synth_)->flush_sound();
 }
 
-void FluidTrackSource::apply_input_params(const AudioInputParams &required_params) {
+loia::Expected<void, StoreLimit> FluidTrackSource::apply_input_params(const AudioInputParams &required_params) {
     // Consume the borrow before any assertion, resolver or synth call can fail.
     const auto *data = loia::exchange(initial_data_, nullptr);
-    IF_ASSERT_FAILED(default_spec_.is_valid()) { return; }
+    IF_ASSERT_FAILED(default_spec_.is_valid()) { return {}; }
 
     if (synth_ && (*synth_)->params().is_valid() && (*synth_)->params() == required_params) {
-        return;
+        return {};
     }
 
     // Offline tracks load once. Their MPE input may already have been released.
     if (!data) {
         LOGE() << "Cannot reload an offline track";
-        return;
+        return {};
     }
 
     auto selected = required_params;
@@ -110,7 +115,7 @@ void FluidTrackSource::apply_input_params(const AudioInputParams &required_param
         spec = default_spec_;
         if (!selected.is_valid() || found == resources_.resources.end()) {
             LOGE() << "Default synth not found!";
-            return;
+            return {};
         }
     }
     auto track = loia::make_box<synth::FluidTrack>(selected, config_, sink_, resources_);
@@ -118,11 +123,12 @@ void FluidTrackSource::apply_input_params(const AudioInputParams &required_param
     track->add_sound_fonts(loia::Span<const loia::String>(&found->second.path, 1));
     track->set_preset(found->second.preset);
 
-    // Publish only a fully initialized synth. A throwing setup leaves the track uninitialized.
+    // Publish only a fully initialized synth. A failed setup leaves the track uninitialized.
     track->set_output_spec(default_spec_);
-    track->setup(*data);
+    LOIA_TRY_VOID(track->setup(*data));
     track->set_mode(ProcessMode::IDLE);
     // Preserve the initial adapter transition to IDLE, including its pending flush.
     track->flush_sound();
     synth_ = loia::move(track);
+    return {};
 }

@@ -9,7 +9,6 @@
 #include <cstring>
 #include <latch>
 #include <memory>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -235,7 +234,9 @@ TEST(AudioInternal, FlatPlanConstructionFailureDestroysTracksAndRecovers) {
         } reset;
 
         OfflineRenderSession::fail_after_tracks = count;
-        EXPECT_THROW(music::export_score_audio(audio, master, request), std::bad_alloc);
+        const auto failed = music::export_score_audio(audio, master, request);
+        EXPECT_FALSE(failed.ok);
+        EXPECT_EQ(failed.failure, music::AudioRenderResult::Failure::ENGINE_FAILURE);
         EXPECT_EQ(FluidTrack::live_instances(), 0);
         OfflineRenderSession::fail_after_tracks = -1;
         EXPECT_EQ(render(), baseline);
@@ -262,7 +263,7 @@ TEST(AudioInternal, FailedEventSourceDisarmsBorrow) {
                 FluidTrackSource node(resources, config.render_settings(), {44100, 4096, 2}, {}, *events);
                 node.set_output_spec({44100, 4096, 2});
                 // No resource resolves: the first apply fails after consuming the borrow.
-                node.apply_input_params({});
+                loia::ignore = node.apply_input_params({});
                 if (node.initialized()) return 1;
                 // Make the default resolvable while the events stay alive. A borrow still
                 // armed after the failure would now initialize; a disarmed one cannot reload.
@@ -270,12 +271,12 @@ TEST(AudioInternal, FailedEventSourceDisarmsBorrow) {
                 AudioResources::SoundFontResource font;
                 font.path = music::test::g_soundfonts.front();
                 resources.resources.insert_or_assign(default_id, std::move(font));
-                node.apply_input_params({});
+                loia::ignore = node.apply_input_params({});
                 if (node.initialized()) return 2;
                 // Positive control: a fresh borrow with the same resources does initialize.
                 FluidTrackSource fresh(resources, config.render_settings(), {44100, 4096, 2}, {}, *events);
                 fresh.set_output_spec({44100, 4096, 2});
-                fresh.apply_input_params({});
+                loia::ignore = fresh.apply_input_params({});
                 return fresh.initialized() ? 0 : 3;
             };
             std::exit(check());
@@ -315,20 +316,21 @@ TEST(AudioInternal, MeasurelessScorePreservesThreeSecondSilentTail) {
     FAIL() << "missing PCM data";
 }
 
-TEST(AudioInternal, WorkerPoolRunsEachTaskOnceStopsAndRethrows) {
+TEST(AudioInternal, WorkerPoolRunsEachTaskOnceStopsAndReportsErrors) {
     muse::audio::engine::WorkerPool pool;
     const auto owner = loia::this_thread::id();
     std::vector<loia::Atomic<int>> runs(200);
     loia::Mutex<loia::BTreeSet<loia::ThreadId>> threads;
-    const auto count_task = [&](std::size_t index) {
+    const auto count_task = [&](std::size_t index) -> loia::Expected<void, loia::String> {
         runs[index].fetch_add(1);
         threads.lock()->insert(loia::this_thread::id());
+        return {};
     };
     const auto never = [] { return false; };
     const auto check_counts = [&] {
         for (std::size_t i = 0; i < runs.size(); ++i) EXPECT_EQ(runs[i].exchange(0), 1) << i;
     };
-    EXPECT_TRUE(pool.run(4, runs.size(), count_task, never));
+    EXPECT_TRUE(pool.run(4, runs.size(), count_task, never).completed());
     check_counts();
     EXPECT_FALSE(threads.get_mut().contains(owner));
     EXPECT_LE(threads.get_mut().size(), 4u);
@@ -338,12 +340,11 @@ TEST(AudioInternal, WorkerPoolRunsEachTaskOnceStopsAndRethrows) {
     loia::Atomic<int> started{0}, finished{0};
     loia::Mutex<bool> stop_gate{false};
     loia::CondVar stop_cv;
-    const auto reset_stop_gate = [&] { *stop_gate.lock() = false; };
     const auto release_stop_gate = [&] {
         *stop_gate.lock() = true;
         stop_cv.notify_all();
     };
-    const auto until_stopped = [&](std::size_t) {
+    const auto until_stopped = [&](std::size_t) -> loia::Expected<void, loia::String> {
         started.fetch_add(1);
         {
             auto guard = stop_gate.lock();
@@ -351,6 +352,7 @@ TEST(AudioInternal, WorkerPoolRunsEachTaskOnceStopsAndRethrows) {
         }
         while (!pool.stopping()) loia::this_thread::yield();
         finished.fetch_add(1);
+        return {};
     };
     loia::Vec<loia::TimePoint> polls;
     const auto stop_on_twentieth = [&] {
@@ -363,7 +365,7 @@ TEST(AudioInternal, WorkerPoolRunsEachTaskOnceStopsAndRethrows) {
         return false;
     };
     const auto begin = loia::SteadyClock::now();
-    EXPECT_FALSE(pool.run(4, 100, until_stopped, stop_on_twentieth));
+    EXPECT_TRUE(pool.run(4, 100, until_stopped, stop_on_twentieth).cancelled());
     const auto elapsed = loia::SteadyClock::now() - begin;
     EXPECT_EQ(polls.size(), 20u);
     EXPECT_EQ(started.load(), finished.load());
@@ -377,21 +379,17 @@ TEST(AudioInternal, WorkerPoolRunsEachTaskOnceStopsAndRethrows) {
     std::printf("worker pool: 20 polls in %.3f ms, median gap %.3f ms, widest %.3f ms\n", elapsed.as_s_f64() * 1000.0,
                 gaps[gaps.size() / 2].as_s_f64() * 1000.0, gaps.back().as_s_f64() * 1000.0);
 
-    const auto throw_fifth = [](std::size_t index) {
-        if (index == 5) throw std::runtime_error("task");
+    const auto fail_fifth = [](std::size_t index) -> loia::Expected<void, loia::String> {
+        if (index == 5) return loia::err(loia::String("task"));
+        return {};
     };
-    EXPECT_THROW(pool.run(3, 50, throw_fifth, never), std::runtime_error);
+    const auto failed = pool.run(3, 50, fail_fifth, never);
+    EXPECT_TRUE(failed.failed());
+    EXPECT_EQ(failed.error, "task");
     EXPECT_TRUE(pool.stopping());
-    reset_stop_gate();
-    const auto throwing_poll = [&]() -> bool {
-        release_stop_gate();
-        throw std::logic_error("poll");
-    };
-    EXPECT_THROW(pool.run(2, 10, until_stopped, throwing_poll), std::logic_error);
-    EXPECT_EQ(started.load(), finished.load());
 
     threads.lock()->clear();
-    EXPECT_TRUE(pool.run(4, runs.size(), count_task, never));
+    EXPECT_TRUE(pool.run(4, runs.size(), count_task, never).completed());
     check_counts();
     EXPECT_FALSE(pool.stopping());
     EXPECT_EQ(pool.started_threads(), 4u);
@@ -399,24 +397,24 @@ TEST(AudioInternal, WorkerPoolRunsEachTaskOnceStopsAndRethrows) {
     // A started block runs while the coordinator is free; finish() completes it as run() would.
     ASSERT_TRUE(pool.start(4, runs.size(), count_task));
     EXPECT_TRUE(pool.in_flight());
-    EXPECT_TRUE(pool.finish(never));
+    EXPECT_TRUE(pool.finish(never).completed());
     EXPECT_FALSE(pool.in_flight());
     check_counts();
-    // Starting a second block while one is in flight is rejected without disturbing the running block.
+    // Starting a second block while one is in flight panics.
     std::latch entered{1}, release{1};
     loia::Atomic<int> started_gated{0}, completed{0};
-    const auto gated_task = [&](std::size_t) {
+    const auto gated_task = [&](std::size_t) -> loia::Expected<void, loia::String> {
         if (started_gated.fetch_add(1) == 0) entered.count_down();
         release.wait();
         completed.fetch_add(1);
+        return {};
     };
     ASSERT_TRUE(pool.start(2, 10, gated_task));
     entered.wait();
-    EXPECT_THROW(pool.start(2, 10, count_task), std::logic_error);
     EXPECT_TRUE(pool.in_flight());
     EXPECT_FALSE(pool.stopping());
     release.count_down();
-    EXPECT_TRUE(pool.finish(never));
+    EXPECT_TRUE(pool.finish(never).completed());
     EXPECT_FALSE(pool.in_flight());
     EXPECT_EQ(completed.load(), 10);
 
@@ -424,10 +422,11 @@ TEST(AudioInternal, WorkerPoolRunsEachTaskOnceStopsAndRethrows) {
     started = 0;
     finished = 0;
     std::latch abandon_entered{1};
-    const auto until_stopped_notified = [&](std::size_t) {
+    const auto until_stopped_notified = [&](std::size_t) -> loia::Expected<void, loia::String> {
         if (started.fetch_add(1) == 0) abandon_entered.count_down();
         while (!pool.stopping()) loia::this_thread::yield();
         finished.fetch_add(1);
+        return {};
     };
     ASSERT_TRUE(pool.start(4, 100, until_stopped_notified));
     abandon_entered.wait();
@@ -435,40 +434,28 @@ TEST(AudioInternal, WorkerPoolRunsEachTaskOnceStopsAndRethrows) {
     EXPECT_FALSE(pool.in_flight());
     EXPECT_EQ(started.load(), finished.load());
     EXPECT_LE(started.load(), 4);
-    ASSERT_TRUE(pool.start(2, 10, throw_fifth));
+    ASSERT_TRUE(pool.start(2, 10, fail_fifth));
     pool.abandon();
 
-    // Cancellation and throwing poll callbacks take precedence over concurrent worker exceptions.
+    // Cancellation takes precedence over concurrent worker errors.
     // Wait until the worker error has set stopping() before calling finish() so the race is deterministic.
     const auto always_stop = [] { return true; };
     {
-        std::latch threw{1};
-        const auto throw_first = [&](std::size_t index) {
+        std::latch errored{1};
+        const auto fail_first = [&](std::size_t index) -> loia::Expected<void, loia::String> {
             if (index == 0) {
-                threw.count_down();
-                throw std::runtime_error("worker race");
+                errored.count_down();
+                return loia::err(loia::String("worker race"));
             }
+            return {};
         };
-        ASSERT_TRUE(pool.start(2, 10, throw_first));
-        threw.wait();
+        ASSERT_TRUE(pool.start(2, 10, fail_first));
+        errored.wait();
         while (!pool.stopping()) loia::this_thread::yield();
-        EXPECT_FALSE(pool.finish(always_stop));
-    }
-    {
-        std::latch threw{1};
-        const auto throw_first = [&](std::size_t index) {
-            if (index == 0) {
-                threw.count_down();
-                throw std::runtime_error("worker race");
-            }
-        };
-        ASSERT_TRUE(pool.start(2, 10, throw_first));
-        threw.wait();
-        while (!pool.stopping()) loia::this_thread::yield();
-        EXPECT_THROW(pool.finish(throwing_poll), std::logic_error);
+        EXPECT_TRUE(pool.finish(always_stop).cancelled());
     }
 
-    EXPECT_TRUE(pool.run(4, runs.size(), count_task, never));
+    EXPECT_TRUE(pool.run(4, runs.size(), count_task, never).completed());
     check_counts();
     EXPECT_EQ(pool.started_threads(), 4u);
 }
@@ -674,10 +661,9 @@ TEST(AudioInternal, ParallelSynthesisMatchesSerialAcrossRoundingModesAndSrandSee
 namespace {
 // Records which threads drive one encoder and injects a failure at its third block.
 struct EncoderRecord {
-    enum class Mode { OK, BEGIN_FAILS, ENCODE_FAILS, END_FAILS, ENCODE_THROWS };
+    enum class Mode { OK, BEGIN_FAILS, ENCODE_FAILS, END_FAILS };
     Mode mode = Mode::OK;
-    bool end_throws = false;
-    bool throw_on_short_write = false;
+    bool end_also_fails = false;
     // Encoder-thread writes are read only after export_score_audio has joined that thread.
     loia::BTreeSet<loia::ThreadId> threads;
     int begun = 0, encoded = 0, ended = 0;
@@ -716,10 +702,8 @@ struct RecordingEncoder final {
         ++record_.encoded;
         record_.wait_if_held();
         if (record_.encoded == 3 && record_.mode == EncoderRecord::Mode::ENCODE_FAILS) return 0;
-        if (record_.encoded == 3 && record_.mode == EncoderRecord::Mode::ENCODE_THROWS) throw std::runtime_error("encoder threw");
         const auto bytes = static_cast<size_t>(samples) * 2 * sizeof(float);
         if (device_.write(reinterpret_cast<const std::uint8_t *>(input), bytes) != bytes) {
-            if (record_.throw_on_short_write) throw std::runtime_error("short write");
             return 0;
         }
         record_.blocks.fetch_add(1);
@@ -729,8 +713,8 @@ struct RecordingEncoder final {
     loia::Expected<void, loia::String> end() {
         note();
         ++record_.ended;
-        if (record_.end_throws) throw std::logic_error("end threw");
-        if (record_.mode == EncoderRecord::Mode::END_FAILS) return loia::Unexpected(loia::String("injected end failure"));
+        if (record_.end_also_fails || record_.mode == EncoderRecord::Mode::END_FAILS)
+            return loia::Unexpected(loia::String("injected end failure"));
         return {};
     }
 private:
@@ -840,7 +824,7 @@ TEST(AudioInternal, AsyncEncoderStaysOnOneThreadAndReportsFailures) {
     const auto baseline = render_bytes(document, engrave::AudioFormat::WAV, 0);
     for (const int threads : {1, 4}) {
         set_audio_threads(document, threads);
-        for (const Mode mode : {Mode::OK, Mode::BEGIN_FAILS, Mode::ENCODE_FAILS, Mode::END_FAILS, Mode::ENCODE_THROWS}) {
+        for (const Mode mode : {Mode::OK, Mode::BEGIN_FAILS, Mode::ENCODE_FAILS, Mode::END_FAILS}) {
             SCOPED_TRACE(testing::Message() << "threads=" << threads << " mode=" << static_cast<int>(mode));
             EncoderRecord record;
             record.mode = mode;
@@ -854,47 +838,38 @@ TEST(AudioInternal, AsyncEncoderStaysOnOneThreadAndReportsFailures) {
                 ++polls;
                 return false;
             };
-            if (mode == Mode::ENCODE_THROWS) {
-                EXPECT_THROW(music::export_score_audio(audio, master, request), std::runtime_error);
-            } else {
-                const auto result = music::export_score_audio(audio, master, request);
-                EXPECT_EQ(result.ok, mode == Mode::OK) << result.error.c_str();
-                if (mode != Mode::OK) EXPECT_EQ(result.failure, music::AudioRenderResult::Failure::ENGINE_FAILURE);
-                EXPECT_EQ(result.error.contains("injected end failure"), mode == Mode::END_FAILS) << result.error.c_str();
-            }
+            const auto result = music::export_score_audio(audio, master, request);
+            EXPECT_EQ(result.ok, mode == Mode::OK) << result.error.c_str();
+            if (mode != Mode::OK) EXPECT_EQ(result.failure, music::AudioRenderResult::Failure::ENGINE_FAILURE);
+            EXPECT_EQ(result.error.contains("injected end failure"), mode == Mode::END_FAILS) << result.error.c_str();
             ASSERT_EQ(record.threads.size(), 1u) << "the encoder migrated between threads";
             EXPECT_EQ(*record.threads.begin() == owner, threads == 1);
             EXPECT_GT(polls, 0);
             EXPECT_EQ(record.begun, 1);
             if (mode == Mode::BEGIN_FAILS) EXPECT_EQ(record.encoded, 0);
-            if (mode == Mode::ENCODE_FAILS || mode == Mode::ENCODE_THROWS) EXPECT_EQ(record.encoded, 3);
+            if (mode == Mode::ENCODE_FAILS) EXPECT_EQ(record.encoded, 3);
             EXPECT_EQ(record.ended, mode == Mode::BEGIN_FAILS ? 0 : 1);
             loia::ignore = engrave::fs::remove(path);
         }
-        // A throwing finalizer must not terminate or mask a prior encode failure/exception.
-        for (const Mode mode : {Mode::ENCODE_FAILS, Mode::ENCODE_THROWS}) {
-            SCOPED_TRACE(testing::Message() << "throwing end threads=" << threads << " mode=" << static_cast<int>(mode));
+        // A failing finalizer must not mask a prior encode failure.
+        {
+            SCOPED_TRACE(testing::Message() << "failing end after encode fail threads=" << threads);
             EncoderRecord record;
-            record.mode = mode;
-            record.end_throws = true;
+            record.mode = Mode::ENCODE_FAILS;
+            record.end_also_fails = true;
             auto request = request_for(path);
             request.encoder_factory = [&record](const muse::audio::SoundTrackFormat &format, muse::io::IODevice &device) {
                 return loia::make_box<RecordingEncoder>(format, device, record);
             };
-            if (mode == Mode::ENCODE_THROWS) {
-                EXPECT_THROW(music::export_score_audio(audio, master, request), std::runtime_error);
-            } else {
-                const auto result = music::export_score_audio(audio, master, request);
-                EXPECT_FALSE(result.ok);
-                EXPECT_EQ(result.failure, music::AudioRenderResult::Failure::ENGINE_FAILURE);
-            }
+            const auto result = music::export_score_audio(audio, master, request);
+            EXPECT_FALSE(result.ok);
+            EXPECT_EQ(result.failure, music::AudioRenderResult::Failure::ENGINE_FAILURE);
             EXPECT_EQ(record.ended, 1);
             loia::ignore = engrave::fs::remove(path);
         }
-        // An encoder exception after an over-budget write still reports RESOURCE_LIMIT and deletes the file.
+        // An over-budget short write reports RESOURCE_LIMIT and deletes the file.
         {
             EncoderRecord record;
-            record.throw_on_short_write = true;
             auto request = request_for(path);
             request.max_bytes = 1024;
             request.encoder_factory = [&record](const muse::audio::SoundTrackFormat &format, muse::io::IODevice &device) {
@@ -1013,17 +988,6 @@ TEST(AudioInternal, CancellationAcrossAllPhasesAndPublicationRecovers) {
         EXPECT_EQ(sinks, 1);
         check_cache_removed();
     }
-    {
-        engrave::AudioOptions options;
-        int polls = 0;
-        const auto throw_setup = [&]() -> bool {
-            if (++polls == 100) throw std::runtime_error("cancel callback");
-            return false;
-        };
-        options.cancelled = engrave::FnRef<bool()>(throw_setup);
-        EXPECT_THROW(loia::ignore = document.render_audio(options, [](auto) {}), std::runtime_error);
-        check_cache_removed();
-    }
     EXPECT_TRUE(render_bytes(document, engrave::AudioFormat::WAV, 0) == baseline);
 }
 
@@ -1045,11 +1009,10 @@ TEST(AudioInternal, ParallelAndAsyncEncodeCancellationDrainsAndReusesWorkers) {
     const auto workers = music::engine_audio_worker_threads(audio);
     ASSERT_GE(workers, 4u);
     const auto path = temp_output("engrave-async-cancel", ".wav");
-    // 0/1: waiting on a held encoder (cancel / throw); 2/3: prefetched synthesis after >=3 encoded blocks (cancel / throw).
-    for (int scenario = 0; scenario < 4; ++scenario) {
+    // 0: waiting on a held encoder; 1: prefetched synthesis after >=3 encoded blocks.
+    for (int scenario = 0; scenario < 2; ++scenario) {
         SCOPED_TRACE(scenario);
-        const bool hold = scenario < 2;
-        const bool throws = (scenario & 1) != 0;
+        const bool hold = scenario == 0;
         EncoderRecord record;
         record.hold_encode = hold;
 
@@ -1072,13 +1035,9 @@ TEST(AudioInternal, ParallelAndAsyncEncodeCancellationDrainsAndReusesWorkers) {
             if (fired || !armed || ++phase_polls < 3) return fired;
             fired = true;
             record.release();
-            if (throws) throw std::runtime_error("async cancellation callback");
             return true;
         };
-        if (throws)
-            EXPECT_THROW(music::export_score_audio(audio, master, request), std::runtime_error);
-        else
-            EXPECT_EQ(music::export_score_audio(audio, master, request).failure, music::AudioRenderResult::Failure::CANCELLED);
+        EXPECT_EQ(music::export_score_audio(audio, master, request).failure, music::AudioRenderResult::Failure::CANCELLED);
         EXPECT_TRUE(fired);
         EXPECT_FALSE(engrave::fs::exists(path));
         ASSERT_EQ(record.threads.size(), 1u);
@@ -1430,35 +1389,24 @@ TEST(AudioInternal, BackgroundRunCancellationStaysOnTheRunThread) {
     const auto baseline = render_chars(document, {});
     ASSERT_FALSE(baseline.empty());
     const RemoveFile output{temp_output("engrave-prepared-cancel", ".wav")};
-    for (const bool throws : {false, true}) {
-        SCOPED_TRACE(throws ? "throwing callback" : "cancelling callback");
+    {
         auto prepared = document.prepare_audio({});
         ASSERT_TRUE(prepared);
         loia::Atomic<int> foreign_polls{0};
         RunResult result;
-        bool threw = false;
         loia::Thread([&] {
             const auto self = loia::this_thread::id();
             int polls = 0;
             const auto cancelled = [&]() -> bool {
                 if (loia::this_thread::id() != self) ++foreign_polls;
-                if (++polls < 30) return false;
-                if (throws) throw std::runtime_error("run cancellation callback");
-                return true;
+                return ++polls >= 30;
             };
-            try {
-                result = prepared->run(output.path, cancelled);
-            } catch (const std::runtime_error &) {
-                threw = true;
-            }
+            result = prepared->run(output.path, cancelled);
         }).join();
         EXPECT_EQ(foreign_polls.load(), 0);
-        EXPECT_EQ(threw, throws);
-        if (!throws) {
-            ASSERT_TRUE(result);
-            ASSERT_FALSE(*result);
-            EXPECT_EQ((*result).error().code, engrave::ErrorCode::CANCELLED);
-        }
+        ASSERT_TRUE(result);
+        ASSERT_FALSE(*result);
+        EXPECT_EQ((*result).error().code, engrave::ErrorCode::CANCELLED);
         EXPECT_FALSE(engrave::fs::exists(output.path));
     }
     EXPECT_TRUE(render_chars(document, {}) == baseline);
@@ -1530,7 +1478,9 @@ TEST(AudioInternal, SkipsSynthInstantiationForMutedExcludedAndNoteFreeTracks) {
 
     auto *master = engrave::DocumentAccess::master_score(document);
     ASSERT_TRUE(music::generate_score_excerpts(master).has_value());
-    const auto tracks = music::engine_audio_tracks(master);
+    const auto tracks_res = music::engine_audio_tracks(master);
+    ASSERT_TRUE(tracks_res) << tracks_res.error().message.c_str();
+    const auto &tracks = *tracks_res;
 
     loia::usize chord_tracks = 0;
     loia::Optional<loia::usize> part1_idx, part2_idx, part3_idx, part4_idx;
@@ -1659,7 +1609,9 @@ TEST(AudioInternal, AllMutedAndRestOnlyScoresEmitExactSilentAudioWithZeroSynths)
 
     auto &audio = engrave::DocumentAccess::context(document).audio();
     auto *master = engrave::DocumentAccess::master_score(document);
-    const auto tracks = music::engine_audio_tracks(master);
+    const auto tracks_res = music::engine_audio_tracks(master);
+    ASSERT_TRUE(tracks_res) << tracks_res.error().message.c_str();
+    const auto &tracks = *tracks_res;
 
     // Exercise both serial (1 thread) and async-encode (4 threads) paths when zero synths are instantiated.
     const AutomaticAudioThreads restore{document};

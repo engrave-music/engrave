@@ -22,10 +22,9 @@
 
 #include "scorerw.h"
 
-#include <stdexcept>
-
 #include <loia/fmt.h>
 #include <loia/fs.h>
+#include <loia/io.h>
 #include <loia/path.h>
 #include <loia/rng.h>
 #include <loia/string.h>
@@ -120,17 +119,17 @@ loia::String ScoreRW::scratch_path(const loia::String &name) {
 
     loia::String &dir = scratch_dir();
     if (dir.empty()) {
-        // Throws if no temp directory is available rather than falling back to the cwd. create_directory returns
+        // Panics if no temp directory is available rather than falling back to the cwd. create_directory returns
         // false when the name already exists, so each process reserves a directory of its own.
         const auto temp = loia::fs::temp_directory_path();
-        if (!temp) throw std::runtime_error("ScoreRW: cannot resolve temp directory");
+        if (!temp) loia::panic("ScoreRW: cannot resolve temp directory");
         loia::Xoshiro256 entropy =
             loia::Xoshiro256::from_os().value_or(loia::Xoshiro256(static_cast<loia::u64>(reinterpret_cast<loia::usize>(&dir))));
         loia::String candidate;
         for (;;) {
             candidate = loia::path::join(*temp, loia::format("engrave-score-rw-{}{}", entropy.next_u32(), entropy.next_u32()));
             const auto created = loia::fs::create_directory(candidate);
-            if (!created.is_ok()) throw std::runtime_error("ScoreRW: cannot create scratch directory");
+            if (!created.is_ok()) loia::panic("ScoreRW: cannot create scratch directory");
             if (*created) break;
         }
         dir = loia::move(candidate);
@@ -140,7 +139,7 @@ loia::String ScoreRW::scratch_path(const loia::String &name) {
     const loia::StrView parent = loia::path::parent(full);
     if (!parent.empty()) {
         const auto created = loia::fs::create_directories(parent);
-        if (!created.is_ok()) throw std::runtime_error("ScoreRW: cannot create scratch parent directory");
+        if (!created.is_ok()) loia::panic("ScoreRW: cannot create scratch parent directory");
     }
     return loia::path::to_generic(full);
 }

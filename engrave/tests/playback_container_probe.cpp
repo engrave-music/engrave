@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include <exception>
 #include <iostream>
-#include <stdexcept>
 
 #include <loia/dyn.h>
 #include <loia/flat_set.h>
 #include <loia/hash_map.h>
+#include <loia/io.h>
 #include <loia/traits.h>
 #include <loia/vec.h>
 
 namespace {
 void check(bool value) {
-    if (!value) throw std::runtime_error("container probe failed");
+    if (!value) loia::panic("container probe failed");
 }
 
 struct MoveWitness {
@@ -26,7 +25,7 @@ struct MoveWitness {
     }
 
     ~MoveWitness() {
-        if (self != this) std::terminate();
+        if (self != this) loia::panic("MoveWitness self-pointer mismatch");
     }
 };
 

@@ -75,7 +75,7 @@ bool Writer::write_score(Score *score, io::IODevice *device, rw::WriteInOutData 
         inout->ctx = ctx;
     }
 
-    return true;
+    return !xml.has_error();
 }
 
 bool Writer::write_score_470(Score *score, io::IODevice *device, const Write470Plan &plan, bool inline_master_chord_list,
@@ -119,7 +119,7 @@ bool Writer::write_score_470(Score *score, io::IODevice *device, const Write470P
     xml.end_element();
     xml.flush();
 
-    return true;
+    return !xml.has_error();
 }
 
 void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx) { write(score, xml, ctx, ctx.inline_style()); }
@@ -283,6 +283,7 @@ void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx, bool inline_
     };
 
     for (const Part *part : score->parts()) {
+        if (xml.has_error()) return;
         if (should_write_part(part)) {
             TWrite::write(part, xml, ctx);
         }
@@ -292,6 +293,7 @@ void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx, bool inline_
     ctx.set_track_diff(-static_cast<int>(staff_start * ::mu::engraving::voices));
     if (measure_start) {
         for (staff_idx_t staff_idx = staff_start; staff_idx < staff_end; ++staff_idx) {
+            if (xml.has_error()) return;
             const Staff *st = score->staff(staff_idx);
             StaffWrite::write_staff(st, xml, ctx, measure_start, measure_end, staff_start, staff_idx);
         }
@@ -306,6 +308,7 @@ void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx, bool inline_
     // 4.70 embeds excerpts inline inside the master score for both MSCX and MSCZ.
     if ((ctx.is_470() || ctx.inline_excerpts() || MScore::test_mode) && score->is_master() && !ctx.should_write_range()) {
         for (const Excerpt *excerpt : static_cast<MasterScore *>(score)->excerpts()) {
+            if (xml.has_error()) return;
             if (excerpt->excerpt_score() && excerpt->excerpt_score() != score) {
                 write(excerpt->excerpt_score(), xml, ctx, /*inline_chord_list=*/true);
             }

@@ -67,8 +67,8 @@ TEST(MpeMultiNoteArticulationsTest, StandardPattern) {
     for (const NoteRecord &note : track.notes) {
         EXPECT_EQ(note.nominal_timestamp, note.actual_timestamp);
         EXPECT_EQ(note.nominal_duration, note.actual_duration);
-        EXPECT_EQ(max_amplitude_level(track.expression_curve(note)), k_forte);
-        EXPECT_TRUE(curve_matches(track.pitch_curve(note), standard.pitch_pattern.pitch_offset_map));
+        EXPECT_EQ(max_amplitude_level(track.expression_curve(note).value()), k_forte);
+        EXPECT_TRUE(curve_matches(track.pitch_curve(note).value(), standard.pitch_pattern.pitch_offset_map));
     }
 }
 
@@ -90,9 +90,9 @@ TEST(MpeMultiNoteArticulationsTest, GlissandoPattern) {
     const TrackEvents track = emit_sequence(applied);
     ASSERT_EQ(track.notes.size(), k_notes.size());
     for (size_t i = 0; i < k_notes.size(); ++i) {
-        EXPECT_EQ(max_amplitude_level(track.expression_curve(track.notes[i])), k_forte);
+        EXPECT_EQ(max_amplitude_level(track.expression_curve(track.notes[i]).value()), k_forte);
         const auto &expected_pitch = (i < 2 ? gliss : standard).pitch_pattern.pitch_offset_map;
-        EXPECT_TRUE(curve_matches(track.pitch_curve(track.notes[i]), expected_pitch));
+        EXPECT_TRUE(curve_matches(track.pitch_curve(track.notes[i]).value(), expected_pitch));
     }
 }
 
@@ -116,6 +116,7 @@ TEST(MpeMultiNoteArticulationsTest, CrescendoPattern) {
     const TrackEvents track = emit_sequence(applied);
     ASSERT_EQ(track.notes.size(), k_notes.size());
     for (int i = 0; i < 4; ++i) {
-        EXPECT_EQ(max_amplitude_level(track.expression_curve(track.notes[static_cast<size_t>(i)])), k_forte + i * dyn_diff / k_segments);
+        EXPECT_EQ(max_amplitude_level(track.expression_curve(track.notes[static_cast<size_t>(i)]).value()),
+                  k_forte + i * dyn_diff / k_segments);
     }
 }

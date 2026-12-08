@@ -39,7 +39,7 @@ struct ScoreAudioTrackInfo {
 
 // Describes every instrument track of the selected score, including one entry
 // per instrument of a multi-instrument part and instrument change, and the
-// chord-symbol pseudo track. Throws std::invalid_argument for a null score.
+// chord-symbol pseudo track. Panics for a null score.
 loia::Vec<ScoreAudioTrackInfo> score_audio_track_info(mu::engraving::Score *score);
 
 struct TrackSoloMute {

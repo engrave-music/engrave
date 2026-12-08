@@ -25,6 +25,7 @@
 
 #include <cstdint>
 
+#include <loia/expected.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/utility.h>
@@ -37,7 +38,7 @@ struct ReverbProcessor {
     ReverbProcessor(const audio::AudioFxParams &params);
     ~ReverbProcessor();
 
-    void init(const OutputSpec &spec);
+    loia::Expected<void, loia::String> init(const OutputSpec &spec);
 #ifdef ENGRAVE_PLAYBACK_HARNESS
     // Fail before the pointer array or either channel allocation (0, 1, 2).
     static thread_local int fail_signal_allocation;
@@ -46,7 +47,7 @@ struct ReverbProcessor {
     AudioFxType type() const;
     loia::String name() const;
     const AudioFxParams &params() const;
-    void set_output_spec(const OutputSpec &spec);
+    loia::Expected<void, loia::String> set_output_spec(const OutputSpec &spec);
 
     bool active() const;
     void set_active(bool active);
@@ -55,7 +56,7 @@ struct ReverbProcessor {
 
     bool should_process_during_silence() const;
 
-    void process(float *buffer, samples_t sample_count, samples_t playback_position_samples = 0);
+    loia::Expected<void, loia::String> process(float *buffer, samples_t sample_count, samples_t playback_position_samples = 0);
 
 private:
     enum Params {
@@ -103,7 +104,8 @@ private:
 
     void set_parameter(int32_t index, float new_value);
 
-    bool set_format(audioch_t input_audio_channels_count, double input_sample_rate, int32_t maximum_block_size);
+    loia::Expected<void, loia::String> set_format(audioch_t input_audio_channels_count, double input_sample_rate,
+                                                  int32_t maximum_block_size);
 
     void delete_signal_buffers();
 
@@ -152,8 +154,8 @@ private:
 
     AudioFxParams params_;
 
-    float **signal_buffers_ = nullptr;
-    audioch_t signal_buffer_channels_ = 0;
+    loia::Vec<loia::Vec<float>> signal_storage_;
+    loia::Vec<float *> signal_ptrs_;
 };
 } // namespace muse::audio::fx
 

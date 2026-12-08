@@ -28,6 +28,7 @@
 #include "audio/engine/internal/export/audioencoder.h"
 #include "engraving/types/types.h"
 #include "midi/miditypes.h"
+#include <engrave/error.h>
 
 namespace muse::mpe {
 struct ArticulationProfilesRepository;
@@ -238,9 +239,7 @@ struct AudioRenderResult {
 // (engine_audio_tracks); tracks outside the excerpt keep neutral values and
 // are skipped as muted.
 //
-// Never throws for a bad score/format/engine state; inspect AudioRenderResult.
-// Exceptions from request.cancelled are rethrown after closing/removing the
-// intermediate and idling the render graph; none unwind through codec callbacks.
+// Never throws; inspect AudioRenderResult.
 // prepare_score_audio() followed by run_prepared_audio() on the same thread.
 AudioRenderResult export_score_audio(EngineAudio &audio, mu::engraving::MasterScore *master, const AudioRenderRequest &request);
 
@@ -256,7 +255,7 @@ struct PreparedAudioRender {
     ~PreparedAudioRender();
 
     // False once run_prepared_audio() has taken the session (even when that run
-    // failed or threw) and after a move.
+    // failed) and after a move.
     bool ready() const noexcept;
     // Active FluidSynth tracks instantiated in this session (excludes muted,
     // metronome, chord-symbol, excerpt-excluded, and note-free tracks).
@@ -272,7 +271,7 @@ struct PreparedAudioRender {
 // returns. request.cancelled is polled here only; request.output_path and
 // request.encoder_factory are ignored. A failure carries the AudioRenderResult
 // export_score_audio() would return; RESOURCE_LIMIT while another render is
-// active. Callback exceptions are rethrown after the partial graph is released.
+// active.
 loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(EngineAudio &audio, mu::engraving::MasterScore *master,
                                                                            const AudioRenderRequest &request);
 
@@ -280,8 +279,7 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
 // output_path, polling `cancelled` only on the calling thread (worker and
 // encoder threads see only stop flags), and tears the render session down
 // before returning, so a render runs once. Error precedence and output removal
-// follow export_score_audio(); a callback exception is rethrown after cleanup.
-// encoder_factory is the export_score_audio() test seam.
+// follow export_score_audio(). encoder_factory is the export_score_audio() test seam.
 AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrView output_path, loia::UniqueFn<bool() const> cancelled,
                                      loia::Optional<loia::FnRef<EncoderFactory>> encoder_factory = loia::nullopt,
                                      bool remove_on_encoder_failure = true);
@@ -307,7 +305,7 @@ struct EngineAudioTrackInfo {
 // pseudo-tracks in deterministic score order; the list index is the public
 // trackId. excerpt_id == -1 lists the master score; a non-negative value lists
 // only the excerpt's parts, matching what export_score_audio() renders.
-// Throws std::invalid_argument for a null master or an invalid excerpt id.
-loia::Vec<EngineAudioTrackInfo> engine_audio_tracks(mu::engraving::MasterScore *master, int excerpt_id = -1);
+// Returns INVALID_ARGUMENT / NOT_FOUND for a null master or invalid excerpt id.
+engrave::Result<loia::Vec<EngineAudioTrackInfo>> engine_audio_tracks(mu::engraving::MasterScore *master, int excerpt_id = -1);
 
 } // namespace music

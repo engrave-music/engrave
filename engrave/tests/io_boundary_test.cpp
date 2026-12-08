@@ -3,6 +3,7 @@
 #include <type_traits>
 
 #include <gtest/gtest.h>
+#include <loia/io.h>
 #include <loia/span.h>
 #include <loia/types.h>
 #include <loia/vec.h>
@@ -129,7 +130,10 @@ TEST(XmlBuffer, ParsesBorrowedBytesAtCurrentPositionWithoutReadAll) {
     struct BorrowOnlyBuffer : muse::io::Buffer {
         using Buffer::Buffer;
 
-        loia::Vec<loia::u8> do_read_all() override { throw std::runtime_error("unexpected owning read"); }
+        loia::Vec<loia::u8> do_read_all() override {
+            ADD_FAILURE() << "unexpected owning read";
+            return {};
+        }
     };
 
     const loia::StrView text("skip<root>value</root>");

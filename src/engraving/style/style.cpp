@@ -299,13 +299,16 @@ bool MStyle::write(IODevice *device, bool transaction_snapshot) {
     xml.start_element("museScore", {{"version", Constants::msc_version_str}});
     save(xml, false);
     xml.end_element();
-    return true;
+    xml.flush();
+    return !xml.has_error();
 }
 
 void MStyle::save(XmlWriter &xml, bool optimize) {
+    if (xml.has_error()) return;
     xml.start_element("Style");
 
     for (const StyleDef::StyleValue &st : StyleDef::style_values) {
+        if (xml.has_error()) return;
         Sid idx = st.sid;
         if (idx == Sid::SPATIUM) { // special handling for spatium
             continue;
@@ -386,10 +389,9 @@ static_assert(loia::is_constructible_v<write::Write470Validator, decltype(valida
 static_assert(loia::is_constructible_v<loia::Optional<write::Write470Validator>, decltype(&validate_style_470)>);
 static_assert(loia::is_constructible_v<loia::Optional<write::Write470Validator>, decltype(validate_style_470) &>);
 
-void poll_write_budget() {
-    if (auto *budget = muse::io::active_write_budget; budget && !budget->poll()) {
-        throw muse::io::WriteBudgetStop{};
-    }
+bool poll_write_budget() {
+    auto *budget = muse::io::active_write_budget;
+    return !budget || budget->poll();
 }
 
 bool is_active_five_only(Style470Disposition disposition, const MStyle &style, const write::Write470Features &features) noexcept {
@@ -459,10 +461,11 @@ void write_style_tag_470(XmlWriter &xml, const StyleDef::StyleValue &st, const P
 
 void MStyle::save_470(XmlWriter &xml, [[maybe_unused]] const write::Write470Features &features, bool force_show_one_instrument,
                       loia::Optional<loia::FnRef<void(XmlWriter &)>> write_inline_chord_list) const {
+    if (xml.has_error()) return;
     xml.start_element("Style");
 
     for (const StyleDef::StyleValue &st : StyleDef::style_values) {
-        poll_write_budget();
+        if (xml.has_error() || !poll_write_budget()) return;
         const Sid idx = st.sid;
         if (idx == Sid::SPATIUM || !is_legacy_style_470(idx)) {
             continue;
@@ -478,6 +481,7 @@ void MStyle::save_470(XmlWriter &xml, [[maybe_unused]] const write::Write470Feat
         write_style_tag_470(xml, st, value(idx));
     }
 
+    if (xml.has_error()) return;
     xml.tag("spatium", value(Sid::SPATIUM).to_real() / ::mu::engraving::dpmm);
     if (write_inline_chord_list) {
         (*write_inline_chord_list)(xml);
@@ -496,7 +500,7 @@ bool style_sid_is_470_compatible(const MStyle &style, Sid sid, const write::Writ
 
 bool is_style_470_compatible(const MStyle &style, const write::Write470Features &features) {
     for (size_t i = 0; i < size_t(Sid::STYLES); ++i) {
-        poll_write_budget();
+        if (!poll_write_budget()) return false;
         if (!style_sid_is_470_compatible(style, static_cast<Sid>(i), features)) {
             return false;
         }
@@ -508,7 +512,7 @@ loia::Optional<loia::String> validate_style_470(const Score &score, const write:
     const MStyle &style = score.style();
     loia::String rejected;
     for (const StyleDef::StyleValue &st : StyleDef::style_values) {
-        poll_write_budget();
+        if (!poll_write_budget()) return loia::nullopt;
         if (!style_sid_is_470_compatible(style, st.sid, features)) {
             if (!rejected.empty()) {
                 rejected += ", ";

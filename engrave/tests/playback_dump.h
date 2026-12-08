@@ -4,12 +4,12 @@
 #include <algorithm>
 #include <bit>
 #include <cstdint>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include <loia/fmt.h>
+#include <loia/io.h>
 #include <loia/string.h>
 #include <loia/tuple.h>
 #include <loia/variant.h>
@@ -60,11 +60,11 @@ struct LegacyDump {
                         n.actual_duration, +n.voice_layer, +n.staff_layer);
         bits(n.bps);
         loia::format_to(out, "\npitch {}\n", n.nominal_pitch_level);
-        curve(track.pitch_curve(n));
+        curve(track.pitch_curve(n).value());
         loia::format_to(out, "expression {} {}", n.nominal_dynamic_level, n.velocity_override.has_value() ? 1 : 0);
         if (n.velocity_override) bits(*n.velocity_override);
         out.push_back('\n');
-        curve(track.expression_curve(n));
+        curve(track.expression_curve(n).value());
         articulation_data(articulations);
     }
 
@@ -146,12 +146,12 @@ struct FlatDump {
 
     void track(std::uint64_t id, const loia::String &instrument, const muse::mpe::TrackEvents &track) {
         using namespace muse::mpe;
-        if (track.note_dumps.size() != track.notes.size()) throw std::runtime_error("dump A: a frozen note has no serialization");
+        if (track.note_dumps.size() != track.notes.size()) loia::panic("dump A: a frozen note has no serialization");
         LegacyDump dump{out};
         dump.track_header(id, instrument, track.setup);
         loia::format_to(out, "dynamics {}\n", track.dynamic_layers.size());
         for (const DynamicLayer &layer : track.dynamic_layers) {
-            const auto points = track.layer_points(layer);
+            const auto points = track.layer_points(layer).value();
             loia::format_to(out, "layer {} {}\n", +layer.layer, points.size());
             for (const DynamicPoint &point : points) dump.dynamics_point(point.at, point.point);
         }

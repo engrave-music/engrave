@@ -748,18 +748,35 @@ Result<Outline> Document::outline(const ScoreSel &selection) {
     // time signature summary, the page and measure counts); only the track list is
     // left out, because it is the audio engine's.
     const music::Json metadata = music::score_metadata(&score, loia::Span<const music::ScoreMetadataTrack>{});
-    const auto text = [&metadata](loia::StrView key) { return music::json_as<loia::String>(music::json_at(metadata, key)); };
+    const auto text = [&metadata](loia::StrView key) -> loia::String {
+        if (const auto *found = metadata.find(key)) {
+            if (const auto *str = found->try_string()) return *str;
+        }
+        return {};
+    };
+    const auto int_field = [&metadata](loia::StrView key) -> loia::i32 {
+        if (const auto *found = metadata.find(key)) {
+            if (const auto value = found->try_int<loia::i32>()) return *value;
+        }
+        return 0;
+    };
+    const auto double_field = [&metadata](loia::StrView key) -> double {
+        if (const auto *found = metadata.find(key)) {
+            if (const auto value = found->try_f64()) return *value;
+        }
+        return 0.0;
+    };
     outline.title = text("title");
     outline.subtitle = text("subtitle");
     outline.composer = text("composer");
     outline.poet = text("poet");
     outline.timesig = text("timesig");
     outline.mscore_version = text("mscoreVersion");
-    outline.file_version = music::json_as<loia::i32>(music::json_at(metadata, "fileVersion"));
+    outline.file_version = int_field("fileVersion");
     outline.pages = current_pages(score, impl_->revision, impl_->engine->font_generation);
-    outline.measure_count = music::json_as<loia::i32>(music::json_at(metadata, "measures"));
-    outline.key = music::json_as<loia::i32>(music::json_at(metadata, "keysig"));
-    outline.duration = music::json_as<double>(music::json_at(metadata, "duration"));
+    outline.measure_count = int_field("measures");
+    outline.key = int_field("keysig");
+    outline.duration = double_field("duration");
 
     fill_parts(outline, score);
     fill_measures(outline, score);

@@ -1,7 +1,6 @@
 #include "test_environment.h"
 
 #include <iostream>
-#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -119,7 +118,7 @@ std::string find_engraving_data_dir(const std::string &hint) {
     return "";
 }
 
-void setup_test_environment(int *argc, char **argv) {
+loia::Expected<void, loia::String> setup_test_environment(int *argc, char **argv) {
     std::string assets_hint;
     std::string engraving_hint;
 
@@ -167,23 +166,27 @@ void setup_test_environment(int *argc, char **argv) {
     config.assets_dir = find_assets_dir(assets_hint);
     config.engraving_data_dir = find_engraving_data_dir(engraving_hint);
 
-    setup_test_environment(config);
+    return setup_test_environment(config);
 }
 
-void setup_test_environment([[maybe_unused]] const TestEnvironmentConfig &config) {
+loia::Expected<void, loia::String> setup_test_environment([[maybe_unused]] const TestEnvironmentConfig &config) {
 #if defined(TEST_HAS_ENGRAVING)
     if (config.assets_dir.empty()) {
-        throw std::runtime_error("Engraving test environment requires assets (.runtime/assets not found). "
-                                 "Pass --assets=<path> or set MUSIC_MCP_RESOURCES.");
+        return loia::Unexpected(loia::String("Engraving test environment requires assets (.runtime/assets not found). "
+                                             "Pass --assets=<path> or set MUSIC_MCP_RESOURCES."));
     }
     if (config.engraving_data_dir.empty()) {
-        throw std::runtime_error("Engraving test environment requires data root (src/engraving/tests not found). "
-                                 "Pass --engraving-data=<path> or set ENGRAVING_TESTS_DATA_ROOT.");
+        return loia::Unexpected(loia::String("Engraving test environment requires data root (src/engraving/tests not found). "
+                                             "Pass --engraving-data=<path> or set ENGRAVING_TESTS_DATA_ROOT."));
     }
 
     // 1. The engine context (file system, fonts, engraving services, MusicXML
     //    configuration, instrument templates), torn down by teardown_test_environment().
-    s_context = loia::make_box<music::EngineContext>(config.assets_dir);
+    auto created = music::EngineContext::create(config.assets_dir);
+    if (!created) {
+        return loia::Unexpected(loia::move(created.error().message));
+    }
+    s_context = loia::move(*created);
 
     // 2. Set MScore test flags
     mu::engraving::MScore::test_mode = true;
@@ -196,6 +199,7 @@ void setup_test_environment([[maybe_unused]] const TestEnvironmentConfig &config
 
     mu::engraving::ScoreRW::set_services(&(*s_context)->engraving());
 #endif
+    return {};
 }
 
 void teardown_test_environment() {

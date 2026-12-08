@@ -5,8 +5,8 @@
 
 namespace muse::mpe {
 using muse::Buf;
-using muse::checked_grow;
-using muse::emplace_checked;
-using muse::reserve_checked;
 using muse::StoreLimit;
+using muse::try_checked_grow;
+using muse::try_emplace_checked;
+using muse::try_reserve_checked;
 } // namespace muse::mpe

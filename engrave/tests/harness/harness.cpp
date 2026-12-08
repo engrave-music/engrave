@@ -1,11 +1,11 @@
 #include "engrave/tests/harness/harness.h"
 
 #include <algorithm>
-#include <stdexcept>
 #include <utility>
 
 #include <gtest/gtest.h>
 #include <loia/hash_map.h>
+#include <loia/io.h>
 
 #include "engrave/src/api/handles.h"
 #include "engrave/src/api/pid_support.h"
@@ -98,12 +98,12 @@ Measure *measure_at(Score *score, int index) {
 
 Measure &measure_of(Score &score, std::size_t index) {
     Measure *measure = measure_at(&score, static_cast<int>(index));
-    if (!measure) throw std::invalid_argument(to_std(loia::format("the score has no measure {}", index)));
+    if (!measure) loia::panic(loia::format("the score has no measure {}", index));
     return *measure;
 }
 
 ElementId id_of(const EngravingObject &object) {
-    if (!object.eid().is_valid()) throw std::invalid_argument(to_std(loia::format("a {} has no id", object.type_name())));
+    if (!object.eid().is_valid()) loia::panic(loia::format("a {} has no id", object.type_name()));
     return from_engine(object.eid());
 }
 
@@ -113,7 +113,7 @@ ElementId find_id(Document &document, std::string_view type, loia::Optional<loia
         if (object->type_name() != type || !takes_id(*object) || !object->eid().is_valid()) continue;
         if (!match || (*match)(*object)) return from_engine(object->eid());
     }
-    throw std::invalid_argument(to_std(loia::format("the fixture has no matching {} with an id", loia::StrView(type.data(), type.size()))));
+    loia::panic(loia::format("the fixture has no matching {} with an id", loia::StrView(type.data(), type.size())));
 }
 
 ElementId nth_id(Document &document, std::string_view type, std::size_t index) {
@@ -123,20 +123,19 @@ ElementId nth_id(Document &document, std::string_view type, std::size_t index) {
 
 EngravingObject &element(Document &document, const ElementId &id) {
     const auto found = resolve(master_of(document), id);
-    if (!found) throw std::invalid_argument(found.error().message.c_str());
+    if (!found) loia::panic(found.error().message);
     return *found->object;
 }
 
 Value property(Document &document, const ElementId &id, std::string_view name) {
     const mu::engraving::Pid pid = api::pid_of(loia::StrView(name.data(), name.size()));
-    if (pid == mu::engraving::Pid::END)
-        throw std::invalid_argument(to_std(loia::format("no property '{}'", loia::StrView(name.data(), name.size()))));
+    if (pid == mu::engraving::Pid::END) loia::panic(loia::format("no property '{}'", loia::StrView(name.data(), name.size())));
     return api::to_value(mu::engraving::property_type(pid), element(document, id).get_property(pid));
 }
 
 ScoreSel excerpt(Document &document, std::size_t index) {
     const auto &excerpts = master_of(document).excerpts();
-    if (index >= excerpts.size()) throw std::invalid_argument(to_std(loia::format("the fixture has no excerpt {}", index)));
+    if (index >= excerpts.size()) loia::panic(loia::format("the fixture has no excerpt {}", index));
     return {from_engine(excerpts[index]->excerpt_score()->eid())};
 }
 
@@ -153,7 +152,7 @@ SegmentAddress address_in(Score &score, std::size_t index, std::int32_t staff, s
 
 Segment &segment_of(Document &document, const SegmentAddress &address) {
     const Result<Resolved> found = resolve(master_of(document), Address{address});
-    if (!found) throw std::invalid_argument(found.error().message.c_str());
+    if (!found) loia::panic(found.error().message);
     return *mu::engraving::to_segment(found->object);
 }
 

@@ -98,7 +98,7 @@ struct ScoreRenderer {
         int to_page = -1;
         int device_dpi = -1;
 
-        loia::UniqueFn<void() const> on_new_page;
+        loia::UniqueFn<bool() const> on_new_page;
     };
 
     template <typename T>

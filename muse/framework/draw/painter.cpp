@@ -23,7 +23,6 @@
 #include "painter.h"
 
 #include <cstdint>
-#include <stdexcept>
 
 #include <cairo/cairo-ft.h>
 #include <cairo/cairo.h>
@@ -32,6 +31,8 @@
 #include <loia/arc.h>
 #include <loia/array.h>
 #include <loia/box.h>
+#include <loia/effect.h>
+#include <loia/expected.h>
 #include <loia/flat_set.h>
 #include <loia/fmt.h>
 #include <loia/hash_map.h>
@@ -53,6 +54,7 @@
 #include <hb.h>
 
 #include "draw/internal/fontfaceutils.h"
+#include "draw_effects.h"
 #include "engrave/src/render/cairo_font_cache.h"
 #include "engrave/src/runtime/fonts_database.h"
 #include "global/types/text_ops.h"
@@ -339,7 +341,7 @@ struct CachedFont {
         }
     }
 
-    cairo_font_face_t *cairo_face(bool synth_bold, bool synth_italic) const {
+    loia::Expected<cairo_font_face_t *, loia::String> cairo_face(bool synth_bold, bool synth_italic) const {
         const size_t index = (synth_bold ? 1u : 0u) | (synth_italic ? 2u : 0u);
         cairo_font_face_t *&slot = cairo_faces[index];
         if (slot) {
@@ -351,14 +353,14 @@ struct CachedFont {
         FT_Face &variant = entry->variant_faces[index];
         if (!variant && FT_New_Memory_Face((*entry->library)->raw, entry->data.data(), static_cast<FT_Long>(entry->data.size()),
                                            entry->ft->face_index, &variant) != 0) {
-            throw std::runtime_error("Painter: cannot create independent font style face");
+            return loia::err(loia::String("Painter: cannot create independent font style face"));
         }
         auto owner = loia::make_box<loia::Arc<FtFaceEntry>>(entry);
         cairo_font_face_t *face = cairo_ft_font_face_create_for_ft_face(variant, 0);
         cairo_status_t status = cairo_font_face_status(face);
         if (status != CAIRO_STATUS_SUCCESS) {
             cairo_font_face_destroy(face);
-            throw std::runtime_error(loia::format("Painter: cannot create Cairo FT font face: {}", cairo_status_to_string(status)).c_str());
+            return loia::err(loia::format("Painter: cannot create Cairo FT font face: {}", cairo_status_to_string(status)));
         }
 
         if (synth_bold || synth_italic) {
@@ -373,8 +375,7 @@ struct CachedFont {
             status = cairo_font_face_status(face);
             if (status != CAIRO_STATUS_SUCCESS) {
                 cairo_font_face_destroy(face);
-                throw std::runtime_error(
-                    loia::format("Painter: cannot configure synthesized font face: {}", cairo_status_to_string(status)).c_str());
+                return loia::err(loia::format("Painter: cannot configure synthesized font face: {}", cairo_status_to_string(status)));
             }
         }
 
@@ -386,7 +387,7 @@ struct CachedFont {
         });
         if (status != CAIRO_STATUS_SUCCESS) {
             cairo_font_face_destroy(face);
-            throw std::runtime_error(loia::format("Painter: cannot retain FT font resources: {}", cairo_status_to_string(status)).c_str());
+            return loia::err(loia::format("Painter: cannot retain FT font resources: {}", cairo_status_to_string(status)));
         }
         loia::ignore = loia::move(owner).into_raw();
         slot = face;
@@ -399,10 +400,10 @@ struct CachedFont {
 struct CairoFontCache::Impl {
     explicit Impl(const music::RuntimeFontsDatabase &fonts) : db(fonts) {}
 
-    loia::Arc<CachedFont> get(const Font &font) {
+    loia::Expected<loia::Arc<CachedFont>, loia::String> get(const Font &font) {
         const FontDataKey requested = data_key_for_font(font);
         if (!requested.valid()) {
-            throw std::runtime_error("Painter: text drawing requires a non-empty font family");
+            return loia::err(loia::String("Painter: text drawing requires a non-empty font family"));
         }
 
         // Match FontsEngine's interpretation of ordinary score text before
@@ -423,31 +424,44 @@ struct CairoFontCache::Impl {
             return request_it->second;
         }
 
-        const FontData font_data = db.font_data(requested, type);
+        FontData font_data = db.font_data(requested, type);
+        bool from_effect = false;
         if (!font_data.valid()) {
-            throw std::runtime_error(
-                loia::format("Painter: music::RuntimeFontsDatabase returned no font data for family '{}'", requested.family().id().view())
-                    .c_str());
+            const OnMissingFont::Request req{
+                .family = requested.family().id().view(),
+                .type = type,
+                .bold = requested.bold(),
+                .italic = requested.italic(),
+            };
+            if (auto fallback = loia::try_perform<OnMissingFont>(req); fallback && fallback->has_value() && (*fallback)->valid()) {
+                font_data = **fallback;
+                from_effect = true;
+            } else {
+                return loia::err(loia::format("Painter: music::RuntimeFontsDatabase returned no font data for family '{}'",
+                                              requested.family().id().view()));
+            }
         }
 
         const music::FontRecord *record = music::find_record(*active, font_data.key);
         const ActualKey actual_key{font_data.key, type, record ? record->bytes : loia::nullopt};
-        auto actual_it = by_actual_.find(actual_key);
-        if (actual_it != by_actual_.end()) {
-            by_request_.insert_or_assign(request_key, actual_it->second);
-            return actual_it->second;
+        if (!from_effect) {
+            auto actual_it = by_actual_.find(actual_key);
+            if (actual_it != by_actual_.end()) {
+                by_request_.insert_or_assign(request_key, actual_it->second);
+                return actual_it->second;
+            }
         }
 
         if (!ft_library_) {
             FT_Library library = nullptr;
             if (FT_Init_FreeType(&library) != 0) {
-                throw std::runtime_error("Painter: FT_Init_FreeType failed");
+                return loia::err(loia::String("Painter: FT_Init_FreeType failed"));
             }
             ft_library_ = loia::make_arc<FtLibrary>(library);
         }
 
         if (font_data.data.size() > static_cast<size_t>(loia::max_value<FT_Long>())) {
-            throw std::runtime_error("Painter: font file is too large for FreeType");
+            return loia::err(loia::String("Painter: font file is too large for FreeType"));
         }
 
         auto cached = loia::make_arc<CachedFont>();
@@ -457,14 +471,13 @@ struct CairoFontCache::Impl {
         entry->resource_owner = db.retain_font(font_data.key);
         entry->data = font_data.data;
         if (entry->data.empty()) {
-            throw std::runtime_error("Painter: empty font file");
+            return loia::err(loia::String("Painter: empty font file"));
         }
 
         FT_Error ft_error = new_matching_memory_face((*ft_library_)->raw, entry->data.data(), static_cast<FT_Long>(entry->data.size()),
                                                      font_data.key, &entry->ft);
         if (ft_error != 0 || !entry->ft) {
-            throw std::runtime_error(
-                loia::format("Painter: FT_New_Memory_Face failed for family '{}'", font_data.key.family().id().view()).c_str());
+            return loia::err(loia::format("Painter: FT_New_Memory_Face failed for family '{}'", font_data.key.family().id().view()));
         }
 
         entry->ft_upem = entry->ft->units_per_EM ? static_cast<unsigned int>(entry->ft->units_per_EM) : 1000u;
@@ -476,15 +489,17 @@ struct CairoFontCache::Impl {
 
         entry->hb = hb_ft_face_create_referenced(entry->ft);
         if (!entry->hb) {
-            throw std::runtime_error("Painter: hb_ft_face_create_referenced failed");
+            return loia::err(loia::String("Painter: hb_ft_face_create_referenced failed"));
         }
         entry->hb_upem = hb_face_get_upem(entry->hb);
         if (!entry->hb_upem) {
             entry->hb_upem = entry->ft_upem;
         }
 
-        by_actual_.insert_or_assign(actual_key, cached);
-        by_request_.insert_or_assign(request_key, cached);
+        if (!from_effect) {
+            by_actual_.insert_or_assign(actual_key, cached);
+            by_request_.insert_or_assign(request_key, cached);
+        }
         return cached;
     }
 
@@ -585,9 +600,20 @@ struct Painter::Impl {
     // context; in that case we conservatively assume the surface bounds.
     bool base_clip_known = true;
     loia::HashMap<unsigned int, CachedSurface> surfaces;
+    PainterError error;
 
     Impl(cairo_t *context, CairoFontCache &font_cache, double device_dpi);
     ~Impl();
+
+    [[nodiscard]] bool failed() const noexcept { return error.kind != PainterError::Kind::None; }
+
+    void set_error(PainterError::Kind kind, loia::StrView message) noexcept {
+        if (kind == PainterError::Kind::None || failed()) {
+            return;
+        }
+        error.kind = kind;
+        error.message = message;
+    }
 
     bool end_draw();
 
@@ -621,32 +647,32 @@ struct Painter::Impl {
     void set_clipping(bool enable);
 
 private:
-    void ensure_ok(const char *what) const;
-    void validate_affine(const Transform &transform) const;
+    bool ensure_ok(const char *what);
+    bool validate_affine(const Transform &transform);
     void apply_transform();
     void update_view_transform();
     void update_matrix();
     void set_source_color(const Color &color);
-    double font_size_pixels(const Font &font) const;
-    loia::Arc<CachedFont> face_for(const Font &font);
+    loia::Optional<double> font_size_pixels(const Font &font);
+    loia::Optional<loia::Arc<CachedFont>> face_for(const Font &font);
 
     void build_path(const PainterPath &path);
-    void apply_pen();
-    void apply_brush_source();
+    bool apply_pen();
+    bool apply_brush_source();
 
-    loia::Vec<cairo_rectangle_t> copy_clip_rects();
-    cairo_rectangle_t device_bounds(const RectF &rect) const;
-    void reset_to_base_clip();
-    void apply_device_clip_rects(loia::Span<const cairo_rectangle_t> rects);
+    loia::Optional<loia::Vec<RectF>> copy_clip_rects();
+    loia::Optional<cairo_rectangle_t> device_bounds(const RectF &rect);
+    bool reset_to_base_clip();
+    bool apply_device_clip_rects(loia::Span<const cairo_rectangle_t> rects);
     void clear_user_clip();
 
-    ShapedLine shape_text(const FtFaceEntry &entry, const Font &font, loia::StrView text);
-    double measure_text(const FtFaceEntry &entry, const Font &font, loia::StrView text);
+    loia::Optional<ShapedLine> shape_text(const FtFaceEntry &entry, const Font &font, loia::StrView text);
+    loia::Optional<double> measure_text(const FtFaceEntry &entry, const Font &font, loia::StrView text);
     loia::Vec<loia::String> wrap_paragraph(const FtFaceEntry &entry, const Font &font, loia::StrView paragraph, double max_width,
                                            bool anywhere);
     loia::Vec<ShapedLine> layout_lines(const FtFaceEntry &entry, const Font &font, loia::StrView text, const RectF &rect,
                                        TextFlags text_flags);
-    void apply_font_state(const CachedFont &cached, const Font &font, double pixel_size);
+    bool apply_font_state(const CachedFont &cached, const Font &font, double pixel_size);
     void draw_text_decorations(const FtFaceEntry &entry, const Font &font, double pixel_size, double x, double baseline, double width);
     void draw_shaped_line(const CachedFont &cached, const Font &font, const ShapedLine &line, double x, double baseline, bool justify,
                           double target_width);
@@ -658,15 +684,22 @@ private:
 
 Painter::Impl::Impl(cairo_t *context, CairoFontCache &font_cache, double device_dpi) : cr(context), fonts(font_cache), dpi(device_dpi) {
     if (!cr) {
-        throw std::invalid_argument("Painter: cairo_t context must not be null");
+        set_error(PainterError::Kind::InvalidArgument, "Painter: cairo_t context must not be null");
+        active = false;
+        return;
     }
     if (!is_finite(dpi) || dpi <= 0.0) {
-        throw std::invalid_argument("Painter: device DPI must be a positive finite number");
+        set_error(PainterError::Kind::InvalidArgument, "Painter: device DPI must be a positive finite number");
+        active = false;
+        return;
     }
 
     const cairo_status_t status = cairo_status(cr);
     if (status != CAIRO_STATUS_SUCCESS) {
-        throw std::runtime_error(loia::format("Painter: cairo context is in error state: {}", cairo_status_to_string(status)).c_str());
+        set_error(PainterError::Kind::Runtime,
+                  loia::format("Painter: cairo context is in error state: {}", cairo_status_to_string(status)));
+        active = false;
+        return;
     }
 
     state.font = Font();
@@ -684,10 +717,13 @@ Painter::Impl::Impl(cairo_t *context, CairoFontCache &font_cache, double device_
         state.world_transform = state.transform;
     }
 
-    try {
-        base_clip = copy_clip_rects();
+    if (auto rects = copy_clip_rects()) {
+        base_clip.reserve(rects->size());
+        for (const RectF &r : *rects) {
+            base_clip.push_back(cairo_rectangle_t{r.x(), r.y(), r.width(), r.height()});
+        }
         base_clip_known = true;
-    } catch (const std::runtime_error &) {
+    } else {
         // Some vector backends (PDF/SVG) do not expose their clip as a
         // rectangle list. A fresh cairo_t's only clip is the surface bounds.
         base_clip.clear();
@@ -708,32 +744,49 @@ Painter::Impl::~Impl() {
     }
 }
 
-void Painter::Impl::ensure_ok(const char *what) const {
+bool Painter::Impl::ensure_ok(const char *what) {
+    if (failed()) [[unlikely]] {
+        return false;
+    }
     const cairo_status_t status = cairo_status(cr);
     if (status != CAIRO_STATUS_SUCCESS) {
-        throw std::runtime_error(loia::format("Painter: {}: {}", what, cairo_status_to_string(status)).c_str());
+        set_error(PainterError::Kind::Runtime, loia::format("Painter: {}: {}", what, cairo_status_to_string(status)));
+        return false;
     }
+    return true;
 }
 
 bool Painter::Impl::end_draw() {
+    if (failed()) [[unlikely]] {
+        active = false;
+        return false;
+    }
     if (!active) {
         return true;
     }
     active = false;
-    return cairo_status(cr) == CAIRO_STATUS_SUCCESS;
+    return ensure_ok("endDraw");
 }
 
-void Painter::Impl::validate_affine(const Transform &transform) const {
+bool Painter::Impl::validate_affine(const Transform &transform) {
     if (!finite_transform(transform)) {
-        throw std::runtime_error("Painter: non-finite transform");
+        set_error(PainterError::Kind::Runtime, "Painter: non-finite transform");
+        return false;
     }
     if (loia::abs(transform.m13()) > 1e-12 || loia::abs(transform.m23()) > 1e-12 || loia::abs(transform.m33() - 1.0) > 1e-12) {
-        throw std::runtime_error("Painter: projective transforms are not supported by Cairo");
+        set_error(PainterError::Kind::Runtime, "Painter: projective transforms are not supported by Cairo");
+        return false;
     }
+    return true;
 }
 
 void Painter::Impl::apply_transform() {
-    validate_affine(state.transform);
+    if (failed()) [[unlikely]] {
+        return;
+    }
+    if (!validate_affine(state.transform)) {
+        return;
+    }
 
     cairo_matrix_t matrix;
     matrix.xx = state.transform.m11();
@@ -775,6 +828,9 @@ void Painter::Impl::update_matrix() {
 }
 
 void Painter::Impl::set_world_transform(const Transform &matrix, bool combine) {
+    if (failed()) [[unlikely]] {
+        return;
+    }
     if (combine) {
         state.world_transform = matrix * state.world_transform;
     } else {
@@ -785,37 +841,52 @@ void Painter::Impl::set_world_transform(const Transform &matrix, bool combine) {
 }
 
 void Painter::Impl::scale(double sx, double sy) {
+    if (failed()) [[unlikely]] {
+        return;
+    }
     state.world_transform.scale(sx, sy);
     state.is_wx_f = true;
     update_matrix();
 }
 
 void Painter::Impl::rotate(double angle) {
+    if (failed()) [[unlikely]] {
+        return;
+    }
     state.world_transform.rotate(angle);
     state.is_wx_f = true;
     update_matrix();
 }
 
 void Painter::Impl::translate(double dx, double dy) {
+    if (failed()) [[unlikely]] {
+        return;
+    }
     state.world_transform.translate(dx, dy);
     state.is_wx_f = true;
     update_matrix();
 }
 
 void Painter::Impl::set_window(const RectF &window) {
+    if (failed()) [[unlikely]] {
+        return;
+    }
     state.window = window;
     state.is_vx_f = true;
     update_view_transform();
 }
 
 void Painter::Impl::set_viewport(const RectF &viewport) {
+    if (failed()) [[unlikely]] {
+        return;
+    }
     state.viewport = viewport;
     state.is_vx_f = true;
     update_view_transform();
 }
 
 void Painter::Impl::set_antialiasing(bool arg) {
-    if (!active) {
+    if (failed() || !active) [[unlikely]] {
         return;
     }
     state.antialiasing = arg;
@@ -824,7 +895,7 @@ void Painter::Impl::set_antialiasing(bool arg) {
 }
 
 void Painter::Impl::set_composition_mode(CompositionMode mode) {
-    if (!active) {
+    if (failed() || !active) [[unlikely]] {
         return;
     }
 
@@ -832,7 +903,9 @@ void Painter::Impl::set_composition_mode(CompositionMode mode) {
     switch (mode) {
         case CompositionMode::SOURCE_OVER: op = CAIRO_OPERATOR_OVER; break;
         case CompositionMode::HARD_LIGHT: op = CAIRO_OPERATOR_HARD_LIGHT; break;
-        default: throw std::runtime_error(loia::format("Painter: unsupported composition mode {}", static_cast<int>(mode)).c_str());
+        default:
+            set_error(PainterError::Kind::Runtime, loia::format("Painter: unsupported composition mode {}", static_cast<int>(mode)));
+            return;
     }
 
     state.composition = mode;
@@ -841,35 +914,35 @@ void Painter::Impl::set_composition_mode(CompositionMode mode) {
 }
 
 void Painter::Impl::set_font(const Font &font) {
-    if (!active) {
+    if (failed() || !active) [[unlikely]] {
         return;
     }
     state.font = font;
 }
 
 void Painter::Impl::set_pen(const Pen &pen) {
-    if (!active) {
+    if (failed() || !active) [[unlikely]] {
         return;
     }
     state.pen = pen;
 }
 
 void Painter::Impl::set_no_pen() {
-    if (!active) {
+    if (failed() || !active) [[unlikely]] {
         return;
     }
     state.pen = Pen(PenStyle::NO_PEN);
 }
 
 void Painter::Impl::set_brush(const Brush &brush) {
-    if (!active) {
+    if (failed() || !active) [[unlikely]] {
         return;
     }
     state.brush = brush;
 }
 
 void Painter::Impl::save() {
-    if (!active) {
+    if (failed() || !active) [[unlikely]] {
         return;
     }
     stack.push_back(state);
@@ -878,11 +951,13 @@ void Painter::Impl::save() {
 }
 
 void Painter::Impl::restore() {
-    if (!active || stack.empty()) {
+    if (failed() || !active || stack.empty()) [[unlikely]] {
         return;
     }
     cairo_restore(cr);
-    ensure_ok("restore");
+    if (!ensure_ok("restore")) {
+        return;
+    }
     state = loia::move(stack.back());
     stack.pop_back();
 }
@@ -896,7 +971,7 @@ void Painter::Impl::set_source_color(const Color &color) {
     cairo_set_source_rgba(cr, red, green, blue, alpha);
 }
 
-double Painter::Impl::font_size_pixels(const Font &font) const {
+loia::Optional<double> Painter::Impl::font_size_pixels(const Font &font) {
     if (font.pixel_size() > 0) {
         return double(font.pixel_size());
     }
@@ -906,14 +981,22 @@ double Painter::Impl::font_size_pixels(const Font &font) const {
             return pixel_size;
         }
     }
-    throw std::runtime_error("Painter: font has neither a point size nor a pixel size");
+    set_error(PainterError::Kind::Runtime, "Painter: font has neither a point size nor a pixel size");
+    return loia::nullopt;
 }
 
-loia::Arc<CachedFont> Painter::Impl::face_for(const Font &font) { return fonts.impl_->get(font); }
+loia::Optional<loia::Arc<CachedFont>> Painter::Impl::face_for(const Font &font) {
+    auto res = fonts.impl_->get(font);
+    if (!res) {
+        set_error(PainterError::Kind::Runtime, res.error());
+        return loia::nullopt;
+    }
+    return loia::move(*res);
+}
 
-void Painter::Impl::apply_pen() {
+bool Painter::Impl::apply_pen() {
     if (state.pen.style() == PenStyle::NO_PEN) {
-        return;
+        return true;
     }
 
     set_source_color(state.pen.color());
@@ -928,14 +1011,14 @@ void Painter::Impl::apply_pen() {
         case PenCapStyle::FLAT_CAP: cairo_set_line_cap(cr, CAIRO_LINE_CAP_BUTT); break;
         case PenCapStyle::SQUARE_CAP: cairo_set_line_cap(cr, CAIRO_LINE_CAP_SQUARE); break;
         case PenCapStyle::ROUND_CAP: cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND); break;
-        default: throw std::runtime_error("Painter: unsupported pen cap style");
+        default: set_error(PainterError::Kind::Runtime, "Painter: unsupported pen cap style"); return false;
     }
 
     switch (state.pen.join_style()) {
         case PenJoinStyle::MITER_JOIN: cairo_set_line_join(cr, CAIRO_LINE_JOIN_MITER); break;
         case PenJoinStyle::BEVEL_JOIN: cairo_set_line_join(cr, CAIRO_LINE_JOIN_BEVEL); break;
         case PenJoinStyle::ROUND_JOIN: cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND); break;
-        default: throw std::runtime_error("Painter: unsupported pen join style");
+        default: set_error(PainterError::Kind::Runtime, "Painter: unsupported pen join style"); return false;
     }
     // The score uses a tighter miter limit than Cairo's default.
     cairo_set_miter_limit(cr, 2.0);
@@ -986,36 +1069,39 @@ void Painter::Impl::apply_pen() {
                 cairo_set_dash(cr, dashes.data(), static_cast<int>(dashes.size()), 0.0);
             }
         } break;
-        default: throw std::runtime_error(loia::format("Painter: unsupported pen style {}", static_cast<int>(state.pen.style())).c_str());
-    }
-
-    ensure_ok("pen");
-}
-
-void Painter::Impl::apply_brush_source() {
-    switch (state.brush.style()) {
-        case BrushStyle::NO_BRUSH: return;
-        case BrushStyle::SOLID_PATTERN: set_source_color(state.brush.color()); return;
         default:
-            throw std::runtime_error(loia::format("Painter: unsupported brush style {}", static_cast<int>(state.brush.style())).c_str());
+            set_error(PainterError::Kind::Runtime, loia::format("Painter: unsupported pen style {}", static_cast<int>(state.pen.style())));
+            return false;
+    }
+
+    return ensure_ok("pen");
+}
+
+bool Painter::Impl::apply_brush_source() {
+    switch (state.brush.style()) {
+        case BrushStyle::NO_BRUSH: return true;
+        case BrushStyle::SOLID_PATTERN: set_source_color(state.brush.color()); return true;
+        default:
+            set_error(PainterError::Kind::Runtime,
+                      loia::format("Painter: unsupported brush style {}", static_cast<int>(state.brush.style())));
+            return false;
     }
 }
 
-loia::Vec<cairo_rectangle_t> Painter::Impl::copy_clip_rects() {
+loia::Optional<loia::Vec<RectF>> Painter::Impl::copy_clip_rects() {
     cairo_rectangle_list_t *list = cairo_copy_clip_rectangle_list(cr);
     auto list_guard = loia::make_defer([list] {
         if (list) cairo_rectangle_list_destroy(list);
     });
     if (!list) {
-        throw std::runtime_error("Painter: cairo_copy_clip_rectangle_list failed");
+        return loia::nullopt;
     }
 
     if (list->status != CAIRO_STATUS_SUCCESS) {
-        throw std::runtime_error(
-            loia::format("Painter: clip region is not representable as rectangles: {}", cairo_status_to_string(list->status)).c_str());
+        return loia::nullopt;
     }
     if (list->num_rectangles > 0 && !list->rectangles) {
-        throw std::runtime_error("Painter: clip rectangle list is missing its rectangles");
+        return loia::nullopt;
     }
 
     // cairo_copy_clip_rectangle_list() reports rectangles in the current user
@@ -1023,7 +1109,7 @@ loia::Vec<cairo_rectangle_t> Painter::Impl::copy_clip_rects() {
     cairo_matrix_t ctm;
     cairo_get_matrix(cr, &ctm);
 
-    loia::Vec<cairo_rectangle_t> rects;
+    loia::Vec<RectF> rects;
     rects.reserve(list->num_rectangles > 0 ? static_cast<size_t>(list->num_rectangles) : 0u);
     for (int i = 0; i < list->num_rectangles; ++i) {
         const cairo_rectangle_t &user_rect = list->rectangles[i];
@@ -1040,7 +1126,7 @@ loia::Vec<cairo_rectangle_t> Painter::Impl::copy_clip_rects() {
                 double py = y;
                 cairo_matrix_transform_point(&ctm, &px, &py);
                 if (!is_finite(px) || !is_finite(py)) {
-                    throw std::runtime_error("Painter: clip rectangle maps to non-finite device coordinates");
+                    return loia::nullopt;
                 }
                 min_x = loia::min(min_x, px);
                 min_y = loia::min(min_y, py);
@@ -1049,18 +1135,13 @@ loia::Vec<cairo_rectangle_t> Painter::Impl::copy_clip_rects() {
             }
         }
 
-        cairo_rectangle_t device_rect;
-        device_rect.x = min_x;
-        device_rect.y = min_y;
-        device_rect.width = max_x - min_x;
-        device_rect.height = max_y - min_y;
-        rects.push_back(device_rect);
+        rects.push_back(RectF(min_x, min_y, max_x - min_x, max_y - min_y));
     }
 
     return rects;
 }
 
-cairo_rectangle_t Painter::Impl::device_bounds(const RectF &rect) const {
+loia::Optional<cairo_rectangle_t> Painter::Impl::device_bounds(const RectF &rect) {
     cairo_matrix_t ctm;
     cairo_get_matrix(cr, &ctm);
 
@@ -1077,7 +1158,8 @@ cairo_rectangle_t Painter::Impl::device_bounds(const RectF &rect) const {
             double py = y;
             cairo_matrix_transform_point(&ctm, &px, &py);
             if (!is_finite(px) || !is_finite(py)) {
-                throw std::runtime_error("Painter: clip rectangle maps to non-finite device coordinates");
+                set_error(PainterError::Kind::Runtime, "Painter: clip rectangle maps to non-finite device coordinates");
+                return loia::nullopt;
             }
             min_x = loia::min(min_x, px);
             min_y = loia::min(min_y, py);
@@ -1094,7 +1176,7 @@ cairo_rectangle_t Painter::Impl::device_bounds(const RectF &rect) const {
     return out;
 }
 
-void Painter::Impl::reset_to_base_clip() {
+bool Painter::Impl::reset_to_base_clip() {
     cairo_matrix_t saved;
     cairo_get_matrix(cr, &saved);
 
@@ -1118,10 +1200,10 @@ void Painter::Impl::reset_to_base_clip() {
     }
 
     cairo_set_matrix(cr, &saved);
-    ensure_ok("reset clip");
+    return ensure_ok("reset clip");
 }
 
-void Painter::Impl::apply_device_clip_rects(loia::Span<const cairo_rectangle_t> rects) {
+bool Painter::Impl::apply_device_clip_rects(loia::Span<const cairo_rectangle_t> rects) {
     cairo_matrix_t saved;
     cairo_get_matrix(cr, &saved);
 
@@ -1137,17 +1219,19 @@ void Painter::Impl::apply_device_clip_rects(loia::Span<const cairo_rectangle_t> 
     }
     cairo_clip(cr);
     cairo_set_matrix(cr, &saved);
-    ensure_ok("apply clip");
+    return ensure_ok("apply clip");
 }
 
 void Painter::Impl::clear_user_clip() {
-    reset_to_base_clip();
+    if (!reset_to_base_clip()) {
+        return;
+    }
     state.has_user_clip = false;
     state.user_clip_rects.clear();
 }
 
 void Painter::Impl::set_clip_rect(const RectF &rect) {
-    if (!active) {
+    if (failed() || !active) [[unlikely]] {
         return;
     }
 
@@ -1159,27 +1243,34 @@ void Painter::Impl::set_clip_rect(const RectF &rect) {
 
     // Compute the cached device-space bounds before mutating the clip so a
     // failure leaves the context unchanged.
-    const cairo_rectangle_t device_rect = device_bounds(r);
+    const auto device_rect = device_bounds(r);
+    if (!device_rect) {
+        return;
+    }
     const bool clipping_enabled = state.clipping_enabled;
 
-    reset_to_base_clip();
+    if (!reset_to_base_clip()) {
+        return;
+    }
     cairo_new_path(cr);
     cairo_rectangle(cr, r.x(), r.y(), r.width(), r.height());
     cairo_set_fill_rule(cr, CAIRO_FILL_RULE_WINDING);
     cairo_clip(cr);
 
-    if (!clipping_enabled) {
-        reset_to_base_clip();
+    if (!clipping_enabled && !reset_to_base_clip()) {
+        return;
     }
-    ensure_ok("setClipRect");
+    if (!ensure_ok("setClipRect")) {
+        return;
+    }
 
     state.user_clip_rects.clear();
-    state.user_clip_rects.push_back(device_rect);
+    state.user_clip_rects.push_back(*device_rect);
     state.has_user_clip = true;
 }
 
 void Painter::Impl::set_mask(const RectF &background, loia::Span<const RectF> mask_rects) {
-    if (!active) {
+    if (failed() || !active) [[unlikely]] {
         return;
     }
 
@@ -1194,7 +1285,10 @@ void Painter::Impl::set_mask(const RectF &background, loia::Span<const RectF> ma
         return;
     }
 
-    const cairo_rectangle_t background_device = device_bounds(bg);
+    const auto background_device = device_bounds(bg);
+    if (!background_device) {
+        return;
+    }
     loia::Vec<cairo_rectangle_t> mask_devices;
     mask_devices.reserve(mask_rects.size());
     for (const RectF &raw_rect : mask_rects) {
@@ -1202,28 +1296,37 @@ void Painter::Impl::set_mask(const RectF &background, loia::Span<const RectF> ma
         if (!finite_rect(rect) || !rect.is_valid()) {
             continue;
         }
-        const cairo_rectangle_t mask_device = device_bounds(rect);
-        if (mask_device.width > 0.0 && mask_device.height > 0.0) {
-            mask_devices.push_back(mask_device);
+        const auto mask_device = device_bounds(rect);
+        if (!mask_device) {
+            return;
+        }
+        if (mask_device->width > 0.0 && mask_device->height > 0.0) {
+            mask_devices.push_back(*mask_device);
         }
     }
 
-    loia::Vec<cairo_rectangle_t> clip_rects = subtract_rects(background_device, mask_devices);
+    loia::Vec<cairo_rectangle_t> clip_rects = subtract_rects(*background_device, mask_devices);
     const bool clipping_enabled = state.clipping_enabled;
 
-    reset_to_base_clip();
-    apply_device_clip_rects(clip_rects);
-    if (!clipping_enabled) {
-        reset_to_base_clip();
+    if (!reset_to_base_clip()) {
+        return;
     }
-    ensure_ok("setMask");
+    if (!apply_device_clip_rects(clip_rects)) {
+        return;
+    }
+    if (!clipping_enabled && !reset_to_base_clip()) {
+        return;
+    }
+    if (!ensure_ok("setMask")) {
+        return;
+    }
 
     state.user_clip_rects = loia::move(clip_rects);
     state.has_user_clip = true;
 }
 
 void Painter::Impl::set_clipping(bool enable) {
-    if (!active) {
+    if (failed() || !active) [[unlikely]] {
         return;
     }
     if (state.clipping_enabled == enable) {
@@ -1231,12 +1334,15 @@ void Painter::Impl::set_clipping(bool enable) {
     }
 
     if (enable && state.has_user_clip) {
-        reset_to_base_clip();
-        apply_device_clip_rects(state.user_clip_rects);
-    } else {
-        reset_to_base_clip();
+        if (!reset_to_base_clip() || !apply_device_clip_rects(state.user_clip_rects)) {
+            return;
+        }
+    } else if (!reset_to_base_clip()) {
+        return;
     }
-    ensure_ok("setClipping");
+    if (!ensure_ok("setClipping")) {
+        return;
+    }
     state.clipping_enabled = enable;
 }
 
@@ -1299,10 +1405,12 @@ void Painter::Impl::build_path(const PainterPath &path) {
 }
 
 void Painter::Impl::draw_path(const PainterPath &path) {
-    if (!active) {
+    if (failed() || !active) [[unlikely]] {
         return;
     }
-    ensure_ok("drawPath");
+    if (!ensure_ok("drawPath")) {
+        return;
+    }
     if (path.is_empty()) {
         return;
     }
@@ -1319,7 +1427,9 @@ void Painter::Impl::draw_path(const PainterPath &path) {
     if (has_brush) {
         cairo_set_fill_rule(cr,
                             path.fill_rule() == PainterPath::FillRule::WINDING_FILL ? CAIRO_FILL_RULE_WINDING : CAIRO_FILL_RULE_EVEN_ODD);
-        apply_brush_source();
+        if (!apply_brush_source()) {
+            return;
+        }
         if (has_pen) {
             cairo_fill_preserve(cr);
         } else {
@@ -1328,17 +1438,21 @@ void Painter::Impl::draw_path(const PainterPath &path) {
     }
 
     if (has_pen) {
-        apply_pen();
+        if (!apply_pen()) {
+            return;
+        }
         cairo_stroke(cr);
     }
     ensure_ok("drawPath");
 }
 
 void Painter::Impl::draw_polygon(const PointF *points, size_t point_count, PolygonMode mode) {
-    if (!active) {
+    if (failed() || !active) [[unlikely]] {
         return;
     }
-    ensure_ok("drawPolygon");
+    if (!ensure_ok("drawPolygon")) {
+        return;
+    }
     if (!points || point_count == 0) {
         return;
     }
@@ -1359,7 +1473,9 @@ void Painter::Impl::draw_polygon(const PointF *points, size_t point_count, Polyg
             fill_rule = CAIRO_FILL_RULE_WINDING;
             break;
         case PolygonMode::POLYLINE: fill = false; break;
-        default: throw std::runtime_error(loia::format("Painter: unsupported polygon mode {}", static_cast<int>(mode)).c_str());
+        default:
+            set_error(PainterError::Kind::Runtime, loia::format("Painter: unsupported polygon mode {}", static_cast<int>(mode)));
+            return;
     }
 
     const bool has_brush = fill && state.brush.style() != BrushStyle::NO_BRUSH;
@@ -1379,7 +1495,9 @@ void Painter::Impl::draw_polygon(const PointF *points, size_t point_count, Polyg
 
     if (has_brush) {
         cairo_set_fill_rule(cr, fill_rule);
-        apply_brush_source();
+        if (!apply_brush_source()) {
+            return;
+        }
         if (has_pen) {
             cairo_fill_preserve(cr);
         } else {
@@ -1387,35 +1505,43 @@ void Painter::Impl::draw_polygon(const PointF *points, size_t point_count, Polyg
         }
     }
     if (has_pen) {
-        apply_pen();
+        if (!apply_pen()) {
+            return;
+        }
         cairo_stroke(cr);
     }
     ensure_ok("drawPolygon");
 }
 
-ShapedLine Painter::Impl::shape_text(const FtFaceEntry &entry, const Font &font, loia::StrView text) {
+loia::Optional<ShapedLine> Painter::Impl::shape_text(const FtFaceEntry &entry, const Font &font, loia::StrView text) {
     ShapedLine line;
     line.text = text;
     if (text.empty()) {
         return line;
     }
     if (text.size() > static_cast<size_t>(loia::max_value<int>())) {
-        throw std::runtime_error("Painter: text is too long");
+        set_error(PainterError::Kind::Runtime, "Painter: text is too long");
+        return loia::nullopt;
     }
 
-    const double pixel_size = font_size_pixels(font);
-    const double scale = pixel_size / double(entry.hb_upem ? entry.hb_upem : entry.ft_upem);
+    const auto pixel_size = font_size_pixels(font);
+    if (!pixel_size) {
+        return loia::nullopt;
+    }
+    const double scale = *pixel_size / double(entry.hb_upem ? entry.hb_upem : entry.ft_upem);
 
     hb_font_t *hb_font = hb_font_create(entry.hb);
     if (!hb_font) {
-        throw std::runtime_error("Painter: hb_font_create failed");
+        set_error(PainterError::Kind::Runtime, "Painter: hb_font_create failed");
+        return loia::nullopt;
     }
     hb_font_set_scale(hb_font, static_cast<int>(entry.hb_upem), static_cast<int>(entry.hb_upem));
 
     hb_buffer_t *buffer = hb_buffer_create();
     if (!buffer) {
         hb_font_destroy(hb_font);
-        throw std::runtime_error("Painter: hb_buffer_create failed");
+        set_error(PainterError::Kind::Runtime, "Painter: hb_buffer_create failed");
+        return loia::nullopt;
     }
 
     hb_buffer_add_utf8(buffer, text.data(), static_cast<int>(text.size()), 0, static_cast<int>(text.size()));
@@ -1428,7 +1554,8 @@ ShapedLine Painter::Impl::shape_text(const FtFaceEntry &entry, const Font &font,
     if (count > 0 && (!infos || !positions)) {
         hb_buffer_destroy(buffer);
         hb_font_destroy(hb_font);
-        throw std::runtime_error("Painter: HarfBuzz returned an incomplete glyph buffer");
+        set_error(PainterError::Kind::Runtime, "Painter: HarfBuzz returned an incomplete glyph buffer");
+        return loia::nullopt;
     }
 
     line.glyphs.reserve(count);
@@ -1468,8 +1595,12 @@ ShapedLine Painter::Impl::shape_text(const FtFaceEntry &entry, const Font &font,
     return line;
 }
 
-double Painter::Impl::measure_text(const FtFaceEntry &entry, const Font &font, loia::StrView text) {
-    return shape_text(entry, font, text).width;
+loia::Optional<double> Painter::Impl::measure_text(const FtFaceEntry &entry, const Font &font, loia::StrView text) {
+    const auto shaped = shape_text(entry, font, text);
+    if (!shaped) {
+        return loia::nullopt;
+    }
+    return shaped->width;
 }
 
 loia::Vec<loia::String> Painter::Impl::wrap_paragraph(const FtFaceEntry &entry, const Font &font, loia::StrView paragraph, double max_width,
@@ -1506,8 +1637,11 @@ loia::Vec<loia::String> Painter::Impl::wrap_paragraph(const FtFaceEntry &entry, 
             const loia::usize prev_end = end;
             end += d.len;
 
-            const double width = measure_text(entry, font, paragraph.substr(start, end - start));
-            if (width > max_width) {
+            const auto width = measure_text(entry, font, paragraph.substr(start, end - start));
+            if (!width) {
+                return {};
+            }
+            if (*width > max_width) {
                 if (prev_end > start) {
                     end = prev_end;
                 }
@@ -1562,24 +1696,41 @@ loia::Vec<ShapedLine> Painter::Impl::layout_lines(const FtFaceEntry &entry, cons
     for (const loia::String &paragraph : paragraphs) {
         if (wrap && max_width > 0.0) {
             const loia::Vec<loia::String> wrapped = wrap_paragraph(entry, font, paragraph, max_width, anywhere);
+            if (failed()) {
+                return {};
+            }
             for (const loia::String &line : wrapped) {
-                lines.push_back(shape_text(entry, font, line));
+                auto shaped = shape_text(entry, font, line);
+                if (!shaped) {
+                    return {};
+                }
+                lines.push_back(loia::move(*shaped));
             }
         } else {
-            lines.push_back(shape_text(entry, font, paragraph));
+            auto shaped = shape_text(entry, font, paragraph);
+            if (!shaped) {
+                return {};
+            }
+            lines.push_back(loia::move(*shaped));
         }
     }
     return lines;
 }
 
-void Painter::Impl::apply_font_state(const CachedFont &cached, const Font &font, double pixel_size) {
+bool Painter::Impl::apply_font_state(const CachedFont &cached, const Font &font, double pixel_size) {
     const FtFaceEntry &entry = *cached.entry;
     const bool face_bold = (entry.ft->style_flags & FT_STYLE_FLAG_BOLD) != 0;
     const bool face_italic = (entry.ft->style_flags & FT_STYLE_FLAG_ITALIC) != 0;
     const bool synth_bold = font.bold() && !entry.key.bold() && !face_bold;
     const bool synth_italic = font.italic() && !entry.key.italic() && !face_italic;
 
-    cairo_set_font_face(cr, cached.cairo_face(synth_bold, synth_italic));
+    auto face = cached.cairo_face(synth_bold, synth_italic);
+    if (!face) {
+        set_error(PainterError::Kind::Runtime, face.error());
+        return false;
+    }
+
+    cairo_set_font_face(cr, *face);
     cairo_set_font_size(cr, pixel_size);
 
     cairo_font_options_t *options = cairo_font_options_create();
@@ -1589,7 +1740,7 @@ void Painter::Impl::apply_font_state(const CachedFont &cached, const Font &font,
     cairo_set_font_options(cr, options);
     cairo_font_options_destroy(options);
 
-    ensure_ok("font");
+    return ensure_ok("font");
 }
 
 void Painter::Impl::draw_text_decorations(const FtFaceEntry &entry, const Font &font, double pixel_size, double x, double baseline,
@@ -1637,11 +1788,17 @@ void Painter::Impl::draw_shaped_line(const CachedFont &cached, const Font &font,
         return;
     }
     if (line.glyphs.size() > static_cast<size_t>(loia::max_value<int>())) {
-        throw std::runtime_error("Painter: glyph run is too long");
+        set_error(PainterError::Kind::Runtime, "Painter: glyph run is too long");
+        return;
     }
 
-    const double pixel_size = font_size_pixels(font);
-    apply_font_state(cached, font, pixel_size);
+    const auto pixel_size = font_size_pixels(font);
+    if (!pixel_size) {
+        return;
+    }
+    if (!apply_font_state(cached, font, *pixel_size)) {
+        return;
+    }
     set_source_color(state.pen.color());
 
     auto is_space = loia::Vec<char>::filled(line.glyphs.size(), 0);
@@ -1673,42 +1830,62 @@ void Painter::Impl::draw_shaped_line(const CachedFont &cached, const Font &font,
     }
 
     cairo_show_glyphs(cr, glyphs.data(), static_cast<int>(glyphs.size()));
-    ensure_ok("drawText");
+    if (!ensure_ok("drawText")) {
+        return;
+    }
 
     const double drawn_width = line.width + extra * double(space_count);
-    draw_text_decorations(*cached.entry, font, pixel_size, x, baseline, drawn_width);
+    draw_text_decorations(*cached.entry, font, *pixel_size, x, baseline, drawn_width);
 }
 
 void Painter::Impl::draw_text_at_point(const Font &font, const PointF &point, loia::StrView text) {
     const auto cached = face_for(font);
-    const auto &entry = cached->entry;
-    const double pixel_size = font_size_pixels(font);
-    const double line_height = line_height_for(*entry, pixel_size);
+    if (!cached) {
+        return;
+    }
+    const auto &entry = (*cached)->entry;
+    const auto pixel_size = font_size_pixels(font);
+    if (!pixel_size) {
+        return;
+    }
+    const double line_height = line_height_for(*entry, *pixel_size);
 
     const loia::String prepared = normalize_text(text, true);
     const loia::Vec<loia::String> paragraphs = split_paragraphs(prepared);
 
     double baseline = point.y();
     for (const loia::String &paragraph : paragraphs) {
-        const ShapedLine line = shape_text(*entry, font, paragraph);
-        draw_shaped_line(*cached, font, line, point.x(), baseline, false, 0.0);
+        const auto line = shape_text(*entry, font, paragraph);
+        if (!line) {
+            return;
+        }
+        draw_shaped_line(**cached, font, *line, point.x(), baseline, false, 0.0);
+        if (failed()) {
+            return;
+        }
         baseline += line_height;
     }
 }
 
 void Painter::Impl::draw_text_in_rect(const Font &font, const RectF &rect, Alignment alignment, TextFlags text_flags, loia::StrView text) {
     const auto cached = face_for(font);
-    const auto &entry = cached->entry;
-    const double pixel_size = font_size_pixels(font);
+    if (!cached) {
+        return;
+    }
+    const auto &entry = (*cached)->entry;
+    const auto pixel_size = font_size_pixels(font);
+    if (!pixel_size) {
+        return;
+    }
     const loia::String prepared = normalize_text(text, true);
     loia::Vec<ShapedLine> lines = layout_lines(*entry, font, prepared, rect, text_flags);
-    if (lines.empty()) {
+    if (failed() || lines.empty()) {
         return;
     }
 
-    const double ascent = ascent_for(*entry, pixel_size);
-    const double descent = descent_for(*entry, pixel_size);
-    const double line_height = line_height_for(*entry, pixel_size);
+    const double ascent = ascent_for(*entry, *pixel_size);
+    const double descent = descent_for(*entry, *pixel_size);
+    const double line_height = line_height_for(*entry, *pixel_size);
     const int line_count = static_cast<int>(lines.size());
 
     double first_baseline;
@@ -1742,20 +1919,26 @@ void Painter::Impl::draw_text_in_rect(const Font &font, const RectF &rect, Align
         const bool justify = alignment.test_flag(ALIGN_JUSTIFY) && (i + 1) < line_count &&
                              (text_flags.test_flag(TEXT_WORD_WRAP) || text_flags.test_flag(TEXT_WRAP_ANYWHERE));
 
-        draw_shaped_line(*cached, font, line, x, first_baseline + double(i) * line_height, justify, rect.width());
+        draw_shaped_line(**cached, font, line, x, first_baseline + double(i) * line_height, justify, rect.width());
+        if (failed()) {
+            return;
+        }
     }
 }
 
 void Painter::Impl::draw_text(const PointF &point, loia::StrView text) {
-    if (!active) {
+    if (failed() || !active) [[unlikely]] {
         return;
     }
-    ensure_ok("drawText");
+    if (!ensure_ok("drawText")) {
+        return;
+    }
     if (text.empty()) {
         return;
     }
     if (!finite_point(point)) {
-        throw std::invalid_argument("Painter: drawText point is not finite");
+        set_error(PainterError::Kind::InvalidArgument, "Painter: drawText point is not finite");
+        return;
     }
 
     draw_text_at_point(state.font, point, text);
@@ -1763,17 +1946,20 @@ void Painter::Impl::draw_text(const PointF &point, loia::StrView text) {
 }
 
 void Painter::Impl::draw_text(const RectF &rect, Alignment alignment, TextFlags text_flags, loia::StrView text) {
-    if (!active) {
+    if (failed() || !active) [[unlikely]] {
         return;
     }
-    ensure_ok("drawText");
+    if (!ensure_ok("drawText")) {
+        return;
+    }
     if (text.empty()) {
         return;
     }
 
     const RectF r = rect.normalized();
     if (!finite_rect(r)) {
-        throw std::invalid_argument("Painter: drawText rectangle is not finite");
+        set_error(PainterError::Kind::InvalidArgument, "Painter: drawText rectangle is not finite");
+        return;
     }
     if (!r.is_valid()) {
         return;
@@ -1784,7 +1970,7 @@ void Painter::Impl::draw_text(const RectF &rect, Alignment alignment, TextFlags 
 }
 
 void Painter::Impl::draw_symbol(const PointF &point, char32_t ucs4_code) {
-    if (!active) {
+    if (failed() || !active) [[unlikely]] {
         return;
     }
     draw_text(point, text_ops::from_ucs4(ucs4_code));
@@ -1792,7 +1978,8 @@ void Painter::Impl::draw_symbol(const PointF &point, char32_t ucs4_code) {
 
 cairo_surface_t *Painter::Impl::pixmap_surface(const Pixmap &pm) {
     if (pm.is_null()) {
-        throw std::runtime_error("Painter: cannot draw an empty Pixmap");
+        set_error(PainterError::Kind::Runtime, "Painter: cannot draw an empty Pixmap");
+        return nullptr;
     }
 
     const loia::Vec<loia::u8> &data = pm.data();
@@ -1818,18 +2005,21 @@ cairo_surface_t *Painter::Impl::pixmap_surface(const Pixmap &pm) {
 
     cairo_surface_t *surface = cairo_image_surface_create_from_png_stream(&read_png_stream, &closure);
     if (!surface) {
-        throw std::runtime_error("Painter: cannot allocate a Cairo image surface for Pixmap");
+        set_error(PainterError::Kind::Runtime, "Painter: cannot allocate a Cairo image surface for Pixmap");
+        return nullptr;
     }
     const cairo_status_t status = cairo_surface_status(surface);
     if (status != CAIRO_STATUS_SUCCESS) {
         const loia::String message = loia::format("Painter: cannot decode PNG Pixmap: {}", cairo_status_to_string(status));
         cairo_surface_destroy(surface);
-        throw std::runtime_error(message.c_str());
+        set_error(PainterError::Kind::Runtime, message);
+        return nullptr;
     }
 
     if (cairo_image_surface_get_width(surface) <= 0 || cairo_image_surface_get_height(surface) <= 0) {
         cairo_surface_destroy(surface);
-        throw std::runtime_error("Painter: decoded PNG has an empty image surface");
+        set_error(PainterError::Kind::Runtime, "Painter: decoded PNG has an empty image surface");
+        return nullptr;
     }
 
     CachedSurface cached;
@@ -1839,24 +2029,32 @@ cairo_surface_t *Painter::Impl::pixmap_surface(const Pixmap &pm) {
     surfaces[key] = cached;
     return surface;
 #else
-    throw std::runtime_error("Painter: this Cairo build has no PNG decoder; Pixmap drawing is unsupported");
+    set_error(PainterError::Kind::Runtime, "Painter: this Cairo build has no PNG decoder; Pixmap drawing is unsupported");
+    return nullptr;
 #endif
 }
 
 void Painter::Impl::draw_pixmap(const PointF &point, const Pixmap &pm) {
-    if (!active) {
+    if (failed() || !active) [[unlikely]] {
         return;
     }
-    ensure_ok("drawPixmap");
+    if (!ensure_ok("drawPixmap")) {
+        return;
+    }
     if (!finite_point(point)) {
-        throw std::invalid_argument("Painter: drawPixmap point is not finite");
+        set_error(PainterError::Kind::InvalidArgument, "Painter: drawPixmap point is not finite");
+        return;
     }
 
     cairo_surface_t *surface = pixmap_surface(pm);
+    if (!surface) {
+        return;
+    }
     const double surface_width = double(cairo_image_surface_get_width(surface));
     const double surface_height = double(cairo_image_surface_get_height(surface));
     if (!(surface_width > 0.0) || !(surface_height > 0.0)) {
-        throw std::runtime_error("Painter: invalid Pixmap image surface size");
+        set_error(PainterError::Kind::Runtime, "Painter: invalid Pixmap image surface size");
+        return;
     }
 
     const double draw_width = pm.width() > 0 ? double(pm.width()) : surface_width;
@@ -1870,13 +2068,15 @@ void Painter::Impl::draw_pixmap(const PointF &point, const Pixmap &pm) {
 
     cairo_pattern_t *pattern = cairo_pattern_create_for_surface(surface);
     if (!pattern) {
-        throw std::runtime_error("Painter: cannot allocate a Cairo source pattern for Pixmap");
+        set_error(PainterError::Kind::Runtime, "Painter: cannot allocate a Cairo source pattern for Pixmap");
+        return;
     }
     if (cairo_pattern_status(pattern) != CAIRO_STATUS_SUCCESS) {
         const loia::String message =
             loia::format("Painter: cannot create Pixmap source pattern: {}", cairo_status_to_string(cairo_pattern_status(pattern)));
         cairo_pattern_destroy(pattern);
-        throw std::runtime_error(message.c_str());
+        set_error(PainterError::Kind::Runtime, message);
+        return;
     }
     cairo_pattern_set_filter(pattern, CAIRO_FILTER_GOOD);
     cairo_set_source(cr, pattern);
@@ -1895,57 +2095,136 @@ Painter::~Painter() = default;
 
 cairo_t *Painter::cairo_context() const { return impl_->cr; }
 
-bool Painter::is_active() const { return impl_->active; }
+bool Painter::is_active() const { return impl_->active && !impl_->failed(); }
 
 bool Painter::end_draw() { return impl_->end_draw(); }
+
+bool Painter::has_error() const noexcept { return impl_->failed(); }
+
+const PainterError &Painter::error() const noexcept { return impl_->error; }
+
+void Painter::set_error(PainterError::Kind kind, loia::StrView message) noexcept { impl_->set_error(kind, message); }
 
 void Painter::begin_object(loia::StrView) {}
 
 void Painter::end_object() {}
 
-void Painter::set_antialiasing(bool arg) { impl_->set_antialiasing(arg); }
+void Painter::set_antialiasing(bool arg) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
+    impl_->set_antialiasing(arg);
+}
 
-void Painter::set_composition_mode(CompositionMode mode) { impl_->set_composition_mode(mode); }
+void Painter::set_composition_mode(CompositionMode mode) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
+    impl_->set_composition_mode(mode);
+}
 
-void Painter::set_font(const Font &font) { impl_->set_font(font); }
+void Painter::set_font(const Font &font) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
+    impl_->set_font(font);
+}
 
 const Font &Painter::font() const { return impl_->state.font; }
 
-void Painter::set_pen(const Pen &pen) { impl_->set_pen(pen); }
+void Painter::set_pen(const Pen &pen) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
+    impl_->set_pen(pen);
+}
 
-void Painter::set_no_pen() { impl_->set_no_pen(); }
+void Painter::set_no_pen() {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
+    impl_->set_no_pen();
+}
 
 const Pen &Painter::pen() const { return impl_->state.pen; }
 
-void Painter::set_brush(const Brush &brush) { impl_->set_brush(brush); }
+void Painter::set_brush(const Brush &brush) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
+    impl_->set_brush(brush);
+}
 
 const Brush &Painter::brush() const { return impl_->state.brush; }
 
-void Painter::save() { impl_->save(); }
+void Painter::save() {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
+    impl_->save();
+}
 
-void Painter::restore() { impl_->restore(); }
+void Painter::restore() {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
+    impl_->restore();
+}
 
 double Painter::device_logical_dpi() const { return impl_->dpi; }
 
-void Painter::set_world_transform(const Transform &matrix, bool combine) { impl_->set_world_transform(matrix, combine); }
+void Painter::set_world_transform(const Transform &matrix, bool combine) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
+    impl_->set_world_transform(matrix, combine);
+}
 
 const Transform &Painter::world_transform() const { return impl_->state.world_transform; }
 
-void Painter::scale(double sx, double sy) { impl_->scale(sx, sy); }
+void Painter::scale(double sx, double sy) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
+    impl_->scale(sx, sy);
+}
 
-void Painter::rotate(double angle) { impl_->rotate(angle); }
+void Painter::rotate(double angle) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
+    impl_->rotate(angle);
+}
 
-void Painter::translate(double dx, double dy) { impl_->translate(dx, dy); }
+void Painter::translate(double dx, double dy) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
+    impl_->translate(dx, dy);
+}
 
 RectF Painter::window() const { return impl_->state.window; }
 
-void Painter::set_window(const RectF &window) { impl_->set_window(window); }
+void Painter::set_window(const RectF &window) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
+    impl_->set_window(window);
+}
 
 RectF Painter::viewport() const { return impl_->state.viewport; }
 
-void Painter::set_viewport(const RectF &viewport) { impl_->set_viewport(viewport); }
+void Painter::set_viewport(const RectF &viewport) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
+    impl_->set_viewport(viewport);
+}
 
 void Painter::fill_path(const PainterPath &path, const Brush &brush) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
     Pen old_pen = pen();
     Brush old_brush = this->brush();
     set_pen(Pen(PenStyle::NO_PEN));
@@ -1958,6 +2237,9 @@ void Painter::fill_path(const PainterPath &path, const Brush &brush) {
 }
 
 void Painter::stroke_path(const PainterPath &path, const Pen &pen) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
     Pen old_pen = this->pen();
     Brush old_brush = brush();
     set_pen(pen);
@@ -1969,10 +2251,21 @@ void Painter::stroke_path(const PainterPath &path, const Pen &pen) {
     set_brush(old_brush);
 }
 
-void Painter::draw_path(const PainterPath &path) { impl_->draw_path(path); }
+void Painter::draw_path(const PainterPath &path) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
+    impl_->draw_path(path);
+}
 
 void Painter::draw_lines(const LineF *lines, size_t line_count) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
     for (size_t i = 0; i < line_count; ++i) {
+        if (impl_->failed()) [[unlikely]] {
+            return;
+        }
         PointF pts[2] = {lines[i].p1(), lines[i].p2()};
         if (pts[0] == pts[1]) {
             LOGE() << "draw point not implemented";
@@ -1983,12 +2276,20 @@ void Painter::draw_lines(const LineF *lines, size_t line_count) {
 
 void Painter::draw_lines(const PointF *point_pairs, size_t line_count) {
     static_assert(sizeof(LineF) == 2 * sizeof(PointF), "must be: sizeof(LineF) == 2 * sizeof(PointF)");
-
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
     draw_lines((const LineF *) point_pairs, line_count);
 }
 
 void Painter::draw_rects(const RectF *rects, size_t rect_count) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
     for (size_t i = 0; i < rect_count; ++i) {
+        if (impl_->failed()) [[unlikely]] {
+            return;
+        }
         PainterPath path;
         path.add_rect(rects[i]);
         if (path.is_empty()) {
@@ -1999,23 +2300,40 @@ void Painter::draw_rects(const RectF *rects, size_t rect_count) {
 }
 
 void Painter::draw_ellipse(const RectF &rect) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
     PainterPath path;
     path.add_ellipse(rect);
     impl_->draw_path(path);
 }
 
-void Painter::draw_polyline(const PointF *points, size_t point_count) { impl_->draw_polygon(points, point_count, PolygonMode::POLYLINE); }
+void Painter::draw_polyline(const PointF *points, size_t point_count) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
+    impl_->draw_polygon(points, point_count, PolygonMode::POLYLINE);
+}
 
 void Painter::draw_polygon(const PointF *points, size_t point_count, FillRule fill_rule) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
     PolygonMode mode = (fill_rule == FillRule::ODD_EVEN_FILL) ? PolygonMode::ODD_EVEN : PolygonMode::WINDING;
     impl_->draw_polygon(points, point_count, mode);
 }
 
 void Painter::draw_convex_polygon(const PointF *points, size_t point_count) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
     impl_->draw_polygon(points, point_count, PolygonMode::CONVEX);
 }
 
 void Painter::draw_arc(const RectF &r, int a, int alen) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
     RectF rect = r.normalized();
 
     PainterPath path;
@@ -2025,6 +2343,9 @@ void Painter::draw_arc(const RectF &r, int a, int alen) {
 }
 
 void Painter::draw_rounded_rect(const RectF &rect, double x_radius, double y_radius) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
     if (x_radius <= 0 || y_radius <= 0) {
         draw_rect(rect);
         return;
@@ -2036,6 +2357,9 @@ void Painter::draw_rounded_rect(const RectF &rect, double x_radius, double y_rad
 }
 
 void Painter::apply_font_size_scaling() {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
     static constexpr double mu_engraving_dpi = 1200; // Same as mu::engraving::DPI.
     Font f = font();
     double scaled_point_size = f.point_size_f() * mu_engraving_dpi / device_logical_dpi();
@@ -2044,21 +2368,33 @@ void Painter::apply_font_size_scaling() {
 }
 
 void Painter::draw_text(const PointF &point, loia::StrView text) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
     apply_font_size_scaling();
     impl_->draw_text(point, text);
 }
 
 void Painter::draw_text(const RectF &rect, Alignment alignment, TextFlags text_flags, loia::StrView text) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
     apply_font_size_scaling();
     impl_->draw_text(rect, alignment, text_flags, text);
 }
 
 void Painter::draw_symbol(const PointF &point, char32_t ucs4_code) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
     apply_font_size_scaling();
     impl_->draw_symbol(point, ucs4_code);
 }
 
 void Painter::fill_rect(const RectF &rect, const Brush &brush) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
     Pen old_pen = pen();
     Brush old_brush = this->brush();
     set_pen(Pen(PenStyle::NO_PEN));
@@ -2070,14 +2406,34 @@ void Painter::fill_rect(const RectF &rect, const Brush &brush) {
     set_pen(old_pen);
 }
 
-void Painter::draw_pixmap(const PointF &point, const Pixmap &pm) { impl_->draw_pixmap(point, pm); }
+void Painter::draw_pixmap(const PointF &point, const Pixmap &pm) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
+    impl_->draw_pixmap(point, pm);
+}
 
 bool Painter::has_clipping() const { return impl_->has_clipping(); }
 
-void Painter::set_clip_rect(const RectF &rect) { impl_->set_clip_rect(rect); }
+void Painter::set_clip_rect(const RectF &rect) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
+    impl_->set_clip_rect(rect);
+}
 
-void Painter::set_mask(const RectF &background, loia::Span<const RectF> mask_rects) { impl_->set_mask(background, mask_rects); }
+void Painter::set_mask(const RectF &background, loia::Span<const RectF> mask_rects) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
+    impl_->set_mask(background, mask_rects);
+}
 
-void Painter::set_clipping(bool enable) { impl_->set_clipping(enable); }
+void Painter::set_clipping(bool enable) {
+    if (impl_->failed()) [[unlikely]] {
+        return;
+    }
+    impl_->set_clipping(enable);
+}
 
 } // namespace muse::draw

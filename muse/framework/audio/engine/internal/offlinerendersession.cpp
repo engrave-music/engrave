@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "offlinerendersession.h"
 
-#include <new>
-
 #include <loia/algo.h>
+#include <loia/try.h>
 #include <loia/utility.h>
 
 #include "log.h"
@@ -48,8 +47,12 @@ OfflineRenderSession::~OfflineRenderSession() {
     reverb_.slots[0].buffer = {};
 }
 
-void OfflineRenderSession::initialize(Track &track, const TrackParams &params) {
-    track.slots[0].buffer.resize(spec_.samples_per_channel * spec_.audio_channel_count);
+loia::Expected<void, loia::String> OfflineRenderSession::initialize(Track &track, const TrackParams &params) {
+    const loia::usize buf_size = static_cast<loia::usize>(spec_.samples_per_channel) * spec_.audio_channel_count;
+    if (!track.slots[0].buffer.try_reserve(buf_size)) {
+        return loia::err(loia::String("track buffer allocation failed"));
+    }
+    track.slots[0].buffer.resize(buf_size);
     track.control.set_playhead_position(nullptr);
     track.control.set_output_spec(spec_);
     track.signal.set_output_spec(spec_);
@@ -57,8 +60,8 @@ void OfflineRenderSession::initialize(Track &track, const TrackParams &params) {
         const auto &fx = entry.second;
         if (!fx.is_valid() || fx.resource_meta.id != muse_reverb_id) continue;
         auto effect = loia::make_box<fx::ReverbProcessor>(fx);
-        effect->init(spec_);
-        effect->set_output_spec(spec_);
+        LOIA_TRY_VOID(effect->init(spec_));
+        LOIA_TRY_VOID(effect->set_output_spec(spec_));
         effect->set_mode(ProcessMode::IDLE);
         track.effects.push_back(loia::move(effect));
     }
@@ -66,6 +69,7 @@ void OfflineRenderSession::initialize(Track &track, const TrackParams &params) {
     track.control.set_pan(params.control.balance);
     track.control.set_muted(params.control.muted);
     track.sends = params.aux_sends;
+    return {};
 }
 
 loia::Expected<void, loia::String> OfflineRenderSession::add_track(loia::StrView, const mpe::TrackEvents &events,
@@ -74,25 +78,29 @@ loia::Expected<void, loia::String> OfflineRenderSession::add_track(loia::StrView
     const MidiEventSink sink = sink_ ? MidiEventSink(sink_) : loia::nullopt;
     track.source = loia::make_box<FluidTrackSource>(resources_, config_, spec_, sink, events);
     (*track.source)->set_output_spec(spec_);
-    (*track.source)->apply_input_params(params.source);
-    if (!(*track.source)->initialized()) return loia::Unexpected(loia::String("invalid synth"));
+    if (const auto applied = (*track.source)->apply_input_params(params.source); !applied) {
+        store_limit_ = applied.error();
+        return loia::err(loia::String(loia::StrView(applied.error().message)));
+    }
+    if (!(*track.source)->initialized()) return loia::err(loia::String("invalid synth"));
     (*track.source)->set_mode(ProcessMode::IDLE);
-    initialize(track, params);
+    LOIA_TRY_VOID(initialize(track, params));
     (*track.source)->seek(TimePosition::zero(spec_.sample_rate));
 #ifdef ENGRAVE_PLAYBACK_HARNESS
-    if (fail_after_tracks == static_cast<int>(tracks_.size())) throw std::bad_alloc();
+    if (fail_after_tracks == static_cast<int>(tracks_.size())) return loia::err(loia::String("injected allocation failure"));
 #endif
     tracks_.push_back(loia::move(track));
     return {};
 }
 
-void OfflineRenderSession::add_aux_track(loia::StrView, const TrackParams &params) {
+loia::Expected<void, loia::String> OfflineRenderSession::add_aux_track(loia::StrView, const TrackParams &params) {
     if (!has_reverb_) {
-        initialize(reverb_, params);
+        LOIA_TRY_VOID(initialize(reverb_, params));
         has_reverb_ = true;
     } else {
         has_aux2_ = true;
     }
+    return {};
 }
 
 void OfflineRenderSession::reset_sources() {
@@ -142,37 +150,57 @@ std::size_t OfflineRenderSession::synthesis_threads() const {
     return effective;
 }
 
-void OfflineRenderSession::process_track(Track &track, float *buffer, samples_t frames) {
+void OfflineRenderSession::collect_track_store_limits() noexcept {
+    if (store_limit_) return;
+    for (const auto &track : tracks_) {
+        if (track.limit_error) {
+            store_limit_ = track.limit_error;
+            return;
+        }
+    }
+}
+
+loia::Expected<void, loia::String> OfflineRenderSession::process_track(Track &track, float *buffer, samples_t frames) {
     if (!track.control.muted()) {
-        if (track.source) (*track.source)->process(buffer, frames);
-        for (auto &effect : track.effects)
-            if (effect->active()) effect->process(buffer, frames, 0);
+        if (track.source) {
+            if (const auto res = (*track.source)->process(buffer, frames); !res) {
+                track.limit_error = res.error();
+                return loia::err(loia::String(loia::StrView(res.error().message)));
+            }
+        }
+        for (auto &effect : track.effects) {
+            if (effect->active()) {
+                LOIA_TRY_VOID(effect->process(buffer, frames, 0));
+            }
+        }
         track.control.process(buffer, frames);
     }
     track.signal.process(buffer, frames);
+    return {};
 }
 
-void OfflineRenderSession::render_track(Track &track, samples_t frames, int slot, bool measure) {
+loia::Expected<void, loia::String> OfflineRenderSession::render_track(Track &track, samples_t frames, int slot, bool measure) {
     Slot &out = track.slots[slot];
     loia::fill(out.buffer.begin(), out.buffer.begin() + frames * spec_.audio_channel_count, 0.f);
     const loia::TimePoint start = measure ? loia::SteadyClock::now() : loia::TimePoint{};
-    process_track(track, out.buffer.data(), frames);
+    LOIA_TRY_VOID(process_track(track, out.buffer.data(), frames));
     if (measure) {
         track.last_seconds = (loia::SteadyClock::now() - start).as_s_f64();
         track.synth_seconds += track.last_seconds;
     }
     out.silent = track.signal.is_silent();
     out.processed = true;
+    return {};
 }
 
-void OfflineRenderSession::BlockTask::operator()(std::size_t index) const {
+loia::Expected<void, loia::String> OfflineRenderSession::BlockTask::operator()(std::size_t index) const {
     const ScopedDenormalGuard::WorkerScope fp_guard(self->block_fp_mode_);
     const auto stopping = [pool = self->pool_] { return pool->stopping(); };
     OfflineCancellation cancellation(stopping);
-    self->render_track(self->tracks_[self->order_[index]], self->block_frames_, self->block_slot_, self->block_measure_);
+    return self->render_track(self->tracks_[self->order_[index]], self->block_frames_, self->block_slot_, self->block_measure_);
 }
 
-bool OfflineRenderSession::synthesize(samples_t frames, int slot, bool async) {
+loia::Expected<bool, loia::String> OfflineRenderSession::synthesize(samples_t frames, int slot, bool async) {
     std::size_t threads = synthesis_threads();
     // If the OS grants fewer workers than requested (or none), record the actual
     // count; 0 falls back to the ordinary serial loop so the caller's live
@@ -189,7 +217,12 @@ bool OfflineRenderSession::synthesize(samples_t frames, int slot, bool async) {
     for (auto &track : tracks_) {
         Slot &out = track.slots[slot];
         out.processed = false;
-        if (out.buffer.size() < size) out.buffer.resize(size);
+        if (out.buffer.size() < size) {
+            if (!out.buffer.try_reserve(size)) {
+                return loia::err(loia::String("track synthesis buffer allocation failed"));
+            }
+            out.buffer.resize(size);
+        }
     }
     const bool measure = threads > 1 || OfflineTiming::enabled();
     loia::Optional<OfflineTimer> timer;
@@ -197,7 +230,10 @@ bool OfflineRenderSession::synthesize(samples_t frames, int slot, bool async) {
     if (threads <= 1) {
         for (auto &track : tracks_) {
             if (OfflineCancellation::requested()) return true;
-            render_track(track, frames, slot, measure);
+            if (auto res = render_track(track, frames, slot, measure); !res) {
+                collect_track_store_limits();
+                return loia::Unexpected(loia::move(res.error()));
+            }
         }
         return true;
     }
@@ -208,10 +244,14 @@ bool OfflineRenderSession::synthesize(samples_t frames, int slot, bool async) {
     order_.clear();
     order_.reserve(tracks_.size());
     for (std::size_t i = 0; i < tracks_.size(); ++i) {
-        if (tracks_[i].control.muted())
-            render_track(tracks_[i], frames, slot, measure);
-        else
+        if (tracks_[i].control.muted()) {
+            if (auto res = render_track(tracks_[i], frames, slot, measure); !res) {
+                collect_track_store_limits();
+                return loia::Unexpected(loia::move(res.error()));
+            }
+        } else {
             order_.push_back(i);
+        }
     }
     loia::sort(order_.begin(), order_.end(), [&](std::size_t a, std::size_t b) noexcept {
         return tracks_[a].last_seconds != tracks_[b].last_seconds ? tracks_[a].last_seconds > tracks_[b].last_seconds : a < b;
@@ -231,20 +271,27 @@ bool OfflineRenderSession::synthesize(samples_t frames, int slot, bool async) {
     // The caller keeps polling the owner's cancellation while it waits; tasks see only the pool's flag.
     OfflineCancellation::SynthesisScope phase;
     const auto poll = [] { return OfflineCancellation::requested(); };
-    pool_->run(threads, order_.size(), block_task_, poll);
+    WorkerPoolResult pool_res = pool_->run(threads, order_.size(), block_task_, poll);
+    if (pool_res.failed()) {
+        collect_track_store_limits();
+        return loia::err(loia::move(pool_res.error));
+    }
     return true;
 }
 
-void OfflineRenderSession::mix(float *out, samples_t frames, int slot) {
+loia::Expected<void, loia::String> OfflineRenderSession::mix(float *out, samples_t frames, int slot) {
     const size_t size = frames * spec_.audio_channel_count;
     Slot &reverb = reverb_.slots[0];
     reverb.processed = false;
     if (has_reverb_) {
+        if (!reverb.buffer.try_reserve(size)) {
+            return loia::err(loia::String("reverb mix buffer allocation failed"));
+        }
         reverb.buffer.resize(size);
         loia::fill(reverb.buffer.begin(), reverb.buffer.begin() + size, 0.f);
     }
     for (const auto &track : tracks_) {
-        if (OfflineCancellation::requested()) return;
+        if (OfflineCancellation::requested()) return {};
         const Slot &in = track.slots[slot];
         if (!in.processed || in.silent) continue;
         for (size_t i = 0; i < size; ++i) out[i] += in.buffer[i];
@@ -255,42 +302,54 @@ void OfflineRenderSession::mix(float *out, samples_t frames, int slot) {
         reverb.processed = true;
     }
     if (has_reverb_) {
-        if (OfflineCancellation::requested()) return;
+        if (OfflineCancellation::requested()) return {};
         if (reverb.processed || !reverb_.signal.is_silent()) {
-            process_track(reverb_, reverb.buffer.data(), frames);
+            LOIA_TRY_VOID(process_track(reverb_, reverb.buffer.data(), frames));
             if (!reverb_.signal.is_silent())
                 for (size_t i = 0; i < size; ++i) out[i] += reverb.buffer[i];
         }
     }
-    if (has_aux2_ && OfflineCancellation::requested()) return;
+    if (has_aux2_ && OfflineCancellation::requested()) return {};
+    return {};
 }
 
-void OfflineRenderSession::process(float *out, samples_t frames, samples_t next_frames) {
+loia::Expected<void, loia::String> OfflineRenderSession::process(float *out, samples_t frames, samples_t next_frames) {
     bool cancelled = false;
     {
         OfflineCancellation::SynthesisScope phase;
         if (prefetched_frames_) {
             IF_ASSERT_FAILED(prefetched_frames_ == frames) {
                 cancel_prefetch();
-                return;
+                return {};
             }
             prefetched_frames_ = 0;
             const auto poll = [] { return OfflineCancellation::requested(); };
-            pool_->finish(poll);
+            WorkerPoolResult pool_res = pool_->finish(poll);
             if (OfflineTiming::enabled()) OfflineTiming::current().synth += (loia::SteadyClock::now() - prefetch_start_).as_s_f64();
+            if (pool_res.failed()) {
+                collect_track_store_limits();
+                return loia::err(loia::move(pool_res.error));
+            }
         } else {
-            synthesize(frames, slot_, false);
+            LOIA_TRY_LET(const bool _synth_ok, synthesize(frames, slot_, false));
+            loia::ignore = _synth_ok;
         }
         cancelled = OfflineCancellation::requested();
     }
     const int slot = slot_;
-    if (!cancelled && next_frames && synthesize(next_frames, slot ^ 1, true)) slot_ = slot ^ 1;
+    if (!cancelled && next_frames) {
+        LOIA_TRY_LET(const bool started, synthesize(next_frames, slot ^ 1, true));
+        if (started) slot_ = slot ^ 1;
+    }
     const loia::TimePoint mix_start = OfflineTiming::enabled() ? loia::SteadyClock::now() : loia::TimePoint{};
-    if (!cancelled) mix(out, frames, slot);
+    if (!cancelled) {
+        LOIA_TRY_VOID(mix(out, frames, slot));
+    }
     // A cancelled mixer pull still passed through both master stages in the graph.
     session_master_.process(out, frames);
     session_signal_.process(out, frames);
     outer_master_.process(out, frames);
     outer_signal_.process(out, frames);
     if (OfflineTiming::enabled()) OfflineTiming::current().mix += (loia::SteadyClock::now() - mix_start).as_s_f64();
+    return {};
 }

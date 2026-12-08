@@ -31,8 +31,6 @@
 
 #include "score_metadata.h"
 
-#include <stdexcept>
-
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/flat_set.h>
@@ -41,6 +39,8 @@
 #include <loia/math.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/traits.h>
+#include <loia/try.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -314,14 +314,15 @@ Json track_json(const InstrumentTrackId &id, const MetadataTrack &track) {
     return Json(loia::move(json_track));
 }
 
-Json tracks_json_array(const Score *score, loia::Span<const MetadataTrack> tracks) {
+engrave::Result<Json> tracks_json_array(const Score *score, loia::Span<const MetadataTrack> tracks) {
     loia::JsonArray json_tracks_array;
     loia::FlatMap<InstrumentTrackId, Json> sorted_json_tracks;
 
     for (const MetadataTrack &track : tracks) {
         loia::u64 part_id_value = 0;
         if (!parse_part_id(track.part_id, part_id_value) || part_id_value == 0) {
-            throw std::invalid_argument(loia::format("score_metadata: invalid part id '{}'", track.part_id).c_str());
+            return loia::Unexpected(
+                engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, loia::format("score_metadata: invalid part id '{}'", track.part_id)});
         }
 
         const Part *part = nullptr;
@@ -332,26 +333,29 @@ Json tracks_json_array(const Score *score, loia::Span<const MetadataTrack> track
             }
         }
         if (!part) {
-            throw std::invalid_argument(loia::format("score_metadata: unknown part id '{}'", track.part_id).c_str());
+            return loia::Unexpected(
+                engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, loia::format("score_metadata: unknown part id '{}'", track.part_id)});
         }
 
         if (track.instrument_id.empty()) {
-            throw std::invalid_argument(loia::format("score_metadata: empty instrument id for part '{}'", track.part_id).c_str());
+            return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT,
+                                                   loia::format("score_metadata: empty instrument id for part '{}'", track.part_id)});
         }
 
         const InstrumentTrackIdSet ids = part->instrument_track_id_set();
         const auto match = loia::find_if(ids.begin(), ids.end(),
                                          [&track](const InstrumentTrackId &id) { return id.instrument_id == track.instrument_id; });
         if (match == ids.end()) {
-            throw std::invalid_argument(
-                loia::format("score_metadata: unknown instrument id '{}' for part '{}'", track.instrument_id, track.part_id).c_str());
+            return loia::Unexpected(engrave::Error{
+                engrave::ErrorCode::INVALID_ARGUMENT,
+                loia::format("score_metadata: unknown instrument id '{}' for part '{}'", track.instrument_id, track.part_id)});
         }
 
         const auto inserted = sorted_json_tracks.emplace(*match, make_sorted_object());
         if (!inserted.second) {
-            throw std::invalid_argument(
-                loia::format("score_metadata: duplicate track for part '{}' and instrument '{}'", track.part_id, track.instrument_id)
-                    .c_str());
+            return loia::Unexpected(engrave::Error{
+                engrave::ErrorCode::INVALID_ARGUMENT,
+                loia::format("score_metadata: duplicate track for part '{}' and instrument '{}'", track.part_id, track.instrument_id)});
         }
         inserted.first->second = track_json(*match, track);
     }
@@ -525,17 +529,18 @@ Json score_metadata(mu::engraving::Score *score, loia::Span<const ScoreMetadataT
     return make_score_metadata_json(score, metadata_tracks_json_array(tracks));
 }
 
-Json score_metadata(mu::engraving::Score *score, loia::Span<const MetadataTrack> tracks) {
+engrave::Result<Json> score_metadata(mu::engraving::Score *score, loia::Span<const MetadataTrack> tracks) {
     if (!score) {
         if (!tracks.empty()) {
-            throw std::invalid_argument("score_metadata: cannot validate tracks without a score");
+            return loia::Unexpected(
+                engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "score_metadata: cannot validate tracks without a score"});
         }
         return make_sorted_object();
     }
 
     // Validate and build the tracks before doing any other work, so an invalid
     // descriptor cannot produce a partially populated result.
-    Json json_tracks = tracks_json_array(score, tracks);
+    LOIA_TRY_LET(Json json_tracks, tracks_json_array(score, tracks));
     return make_score_metadata_json(score, loia::move(json_tracks));
 }
 

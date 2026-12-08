@@ -1,10 +1,9 @@
 #include "gpconverter.h"
 
-#include <stdexcept>
-
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/btree.h>
+#include <loia/diag.h>
 #include <loia/hash_map.h>
 #include <loia/math.h>
 #include <loia/string.h>
@@ -66,6 +65,7 @@
 #include "engraving/types/symid.h"
 #include "global/types/text_ops.h"
 #include "gpdommodel.h"
+#include "importexport/import_effects.h"
 #include "log.h"
 
 using namespace mu::engraving;
@@ -739,7 +739,13 @@ void GPConverter::configure_grace_chord(const GPBeat *beat, ChordRest *cr, GPBea
 void GPConverter::add_time_sig(const GPMasterBar *m_b, Measure *measure) {
     GPMasterBar::TimeSig sig = m_b->time_sig();
     if (sig.numerator <= 0 || sig.denominator <= 0) {
-        throw std::out_of_range("invalid GP time signature");
+        if (loia::try_perform<mu::iex::OnImportDiagnostic>(
+                mu::iex::OnImportDiagnostic::Request{engrave::Severity::WARNING, "invalid GP time signature"})
+                .value_or(mu::iex::ImportRecovery::Abort) == mu::iex::ImportRecovery::Abort) {
+            loia::emit_diag(loia::String("invalid GP time signature"));
+        }
+        measure->set_ticks(Fraction(4, 4));
+        return;
     }
     Fraction tick = measure->tick();
     auto score_time_sig = Fraction(sig.numerator, sig.denominator);

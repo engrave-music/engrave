@@ -5,7 +5,6 @@
 // The audio tests are in audio_test.cpp and audio_internal_test.cpp; the Engine is shared.
 
 #include <algorithm>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 
@@ -27,6 +26,7 @@
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
 #include "output_fixture.h"
+#include "test_json.h"
 #include <engrave/engrave.h>
 
 #ifdef _WIN32
@@ -257,7 +257,9 @@ TEST(Output, ScorePositionsPreserveRepeatsCollapseMmRestAndRejectNull) {
     for (const bool expanded : {false, true}) {
         for (const bool segments : {false, true}) {
             score->set_expand_repeats(expanded);
-            const auto data = music::score_positions(score, segments);
+            const auto data_res = music::score_positions(score, segments);
+            ASSERT_TRUE(data_res) << data_res.error().message.c_str();
+            const auto &data = *data_res;
             EXPECT_EQ(score->expand_repeats(), expanded);
             EXPECT_EQ(music::json_at(data, "elements").size(), 1u);
             EXPECT_EQ(music::json_at(data, "events").size(), 2u);
@@ -285,7 +287,9 @@ TEST(Output, ScorePositionsPreserveRepeatsCollapseMmRestAndRejectNull) {
     auto *mm_next = mm_first->next_measure_mm();
     ASSERT_TRUE(mm_next && !mm_next->is_mm_rest() && !mm_next->next_measure_mm());
     for (const bool segments : {false, true}) {
-        const auto pos = music::score_positions(mm_score, segments);
+        const auto pos_res = music::score_positions(mm_score, segments);
+        ASSERT_TRUE(pos_res) << pos_res.error().message.c_str();
+        const auto &pos = *pos_res;
         EXPECT_EQ(music::json_at(pos, "elements").size(), 2u);
         EXPECT_EQ(music::json_at(pos, "events").size(), 2u);
         EXPECT_EQ(music::json_as<int>(music::json_at(music::json_at(pos, "events")[0], "position")), 0);
@@ -293,7 +297,9 @@ TEST(Output, ScorePositionsPreserveRepeatsCollapseMmRestAndRejectNull) {
         check_on_page(pos);
     }
 
-    EXPECT_THROW(loia::ignore = music::score_positions(nullptr, false), std::invalid_argument);
+    const auto null_pos = music::score_positions(nullptr, false);
+    ASSERT_FALSE(null_pos);
+    EXPECT_EQ(null_pos.error().code, engrave::ErrorCode::INVALID_ARGUMENT);
 }
 
 // Sets the worker threads a render reads from EngineOptions::audio_threads, for one scope.
@@ -398,16 +404,6 @@ TEST(Output, CancellationAndCallbackExceptionsStopRenderAndRecover) {
                 EXPECT_EQ(result.error().code, engrave::ErrorCode::CANCELLED);
                 EXPECT_EQ(polls, stop);
             }
-            if (format == engrave::RenderFormat::PDF) {
-                int polls = 0;
-                const auto fail_at_2 = [&]() -> bool {
-                    if (++polls == 2) throw std::invalid_argument("callback failed");
-                    return false;
-                };
-                options.cancelled = engrave::FnRef<bool()>(fail_at_2);
-                EXPECT_THROW(loia::ignore = document.render(options), std::invalid_argument);
-                EXPECT_EQ(polls, 2);
-            }
             int polls = 0;
             const auto count_polls = [&] { return (++polls, false); };
             options.cancelled = engrave::FnRef<bool()>(count_polls);
@@ -416,7 +412,7 @@ TEST(Output, CancellationAndCallbackExceptionsStopRenderAndRecover) {
         }
     }
 
-    // Parallel PNG: every boundary stops, callback exceptions propagate, and next render recovers.
+    // Parallel PNG: every boundary stops cleanly and next render recovers.
     auto opened = open_multi_page_score();
     ASSERT_TRUE(opened);
     auto &document = **opened;
@@ -435,15 +431,6 @@ TEST(Output, CancellationAndCallbackExceptionsStopRenderAndRecover) {
         const auto result = document.render(options);
         ASSERT_FALSE(result) << stop;
         EXPECT_EQ(result.error().code, engrave::ErrorCode::CANCELLED) << stop;
-        EXPECT_EQ(polls, stop);
-
-        polls = 0;
-        const auto fail_callback = [&]() -> bool {
-            if (++polls == stop) throw std::invalid_argument("callback failed");
-            return false;
-        };
-        options.cancelled = engrave::FnRef<bool()>(fail_callback);
-        EXPECT_THROW(loia::ignore = document.render(options), std::invalid_argument) << stop;
         EXPECT_EQ(polls, stop);
     }
     options.cancelled.reset();

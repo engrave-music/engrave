@@ -1,5 +1,3 @@
-#include <exception>
-
 #include <loia/algo.h>
 #include <loia/atomic.h>
 #include <loia/expected.h>
@@ -13,6 +11,7 @@
 #include <loia/thread.h>
 #include <loia/time.h>
 #include <loia/traits.h>
+#include <loia/try.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -62,7 +61,7 @@ struct PngEncodersShared {
     loia::usize in_flight = 0, in_flight_bytes = 0;
     bool closed = false;
     bool limit_exceeded = false;
-    std::exception_ptr error;
+    loia::Optional<Error> error;
 };
 
 struct PngEncoders {
@@ -109,19 +108,19 @@ struct PngEncoders {
             }
             const loia::usize bytes = raster.bytes();
             const auto index = static_cast<loia::usize>(raster.page - first);
+            auto result = raster.encode(max_bytes, &encoded_bytes, &stop);
             loia::Vec<loia::u8> page_bytes;
             auto status = music::PngRaster::EncodeStatus::OK;
             double seconds = 0.0;
-            std::exception_ptr failure;
-            try {
-                auto result = raster.encode(max_bytes, &encoded_bytes, &stop);
-                status = result.status;
+            loia::Optional<Error> failure;
+            if (!result) {
+                failure = loia::move(result.error());
+            } else {
+                status = result->status;
                 if (status == music::PngRaster::EncodeStatus::OK) {
-                    page_bytes = bytes_of(result.bytes);
+                    page_bytes = bytes_of(result->bytes);
                     seconds = raster.encode_seconds;
                 }
-            } catch (...) {
-                failure = std::current_exception();
             }
             {
                 auto guard = shared.lock();
@@ -210,7 +209,7 @@ loia::Optional<Result<RenderOutput>> render_png_pages(const music::EngineContext
     if (const auto &hook = api::on_png_encoders_joined_for_test()) hook();
     if (poll()) return cancelled();
     auto &state = encoders.shared.get_mut();
-    if (state.error) std::rethrow_exception(state.error);
+    if (state.error) return loia::Unexpected(loia::move(*state.error));
     if (state.limit_exceeded) return fail(ErrorCode::RESOURCE_LIMIT, "render exceeds output byte limit");
     RenderOutput output;
     output.pages = loia::move(state.encoded);
@@ -340,11 +339,12 @@ Result<Positions> Document::positions(PositionKind kind, const ScoreSel &selecti
         return true;
     };
     const bool segments = kind == PositionKind::SEGMENT;
-    const auto size = music::visit_score_positions(
-        *selected, segments,
-        {[&](int, double, double, double, double, int) { return count(sizeof(PositionElement), element_count); },
-         [&](int, int) { return count(sizeof(PositionEvent), event_count); }},
-        false);
+    LOIA_TRY_LET(const auto size, music::visit_score_positions(*selected, segments,
+                                                               {[&](int, double, double, double, double, int) {
+                                                                    return count(sizeof(PositionElement), element_count);
+                                                                },
+                                                                [&](int, int) { return count(sizeof(PositionEvent), event_count); }},
+                                                               false));
     if (limit_exceeded) return fail(ErrorCode::RESOURCE_LIMIT, "position capture byte limit exceeded");
     if (!size) return fail(ErrorCode::CANCELLED, "position capture cancelled");
     Positions result;
@@ -352,18 +352,18 @@ Result<Positions> Document::positions(PositionKind kind, const ScoreSel &selecti
     result.page_height = size->second;
     result.elements.reserve(element_count);
     result.events.reserve(event_count);
-    const auto emitted = music::visit_score_positions(*selected, segments,
-                                                      {[&](int id, double x, double y, double sx, double sy, int page) {
-                                                           if (cancelled()) return false;
-                                                           result.elements.push_back({id, x, y, sx, sy, page});
-                                                           return true;
-                                                       },
-                                                       [&](int id, int time) {
-                                                           if (cancelled()) return false;
-                                                           result.events.push_back({id, time});
-                                                           return true;
-                                                       }},
-                                                      true, element_count);
+    LOIA_TRY_LET(const auto emitted, music::visit_score_positions(*selected, segments,
+                                                                  {[&](int id, double x, double y, double sx, double sy, int page) {
+                                                                       if (cancelled()) return false;
+                                                                       result.elements.push_back({id, x, y, sx, sy, page});
+                                                                       return true;
+                                                                   },
+                                                                   [&](int id, int time) {
+                                                                       if (cancelled()) return false;
+                                                                       result.events.push_back({id, time});
+                                                                       return true;
+                                                                   }},
+                                                                  true, element_count));
     if (!emitted || cancelled()) return fail(ErrorCode::CANCELLED, "position capture cancelled");
     return result;
 }

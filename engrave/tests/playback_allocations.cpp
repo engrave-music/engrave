@@ -5,9 +5,10 @@
 #include <cstdlib>
 #include <cstring>
 #include <new>
-#include <stdexcept>
 
 #include <windows.h>
+#include <loia/alloc.h>
+#include <loia/io.h>
 #include <malloc.h>
 
 #include "audio/engine/internal/playbackmetrics.h"
@@ -79,20 +80,19 @@ void install_allocation_hooks() {
             if (!replacement) continue;
             DWORD previous = 0, ignored = 0;
             if (!VirtualProtect(&slots->u1.Function, sizeof(ULONG_PTR), PAGE_READWRITE, &previous))
-                throw std::runtime_error("IAT VirtualProtect failed");
+                loia::panic("IAT VirtualProtect failed");
             slots->u1.Function = replacement;
-            if (!VirtualProtect(&slots->u1.Function, sizeof(ULONG_PTR), previous, &ignored))
-                throw std::runtime_error("IAT protection restore failed");
+            if (!VirtualProtect(&slots->u1.Function, sizeof(ULONG_PTR), previous, &ignored)) loia::panic("IAT protection restore failed");
         }
     }
-    if (installed != 7) throw std::runtime_error("malloc/realloc/free imports not all hooked");
+    if (installed != 7) loia::panic("malloc/realloc/free imports not all hooked");
     Metrics::enabled = true;
     auto *p = count_malloc(16);
-    if (!p) throw std::bad_alloc();
+    if (!p) loia::oom_abort();
     auto *q = count_realloc(p, 32);
     if (!q) {
         count_free(p);
-        throw std::bad_alloc();
+        loia::oom_abort();
     }
     count_free(q);
     auto *object = ::operator new(16);
@@ -101,7 +101,7 @@ void install_allocation_hooks() {
     if (Metrics::counts[0][Metrics::OP_NEW] != 1 || Metrics::counts[0][Metrics::OP_DELETE] != 1 ||
         Metrics::counts[0][Metrics::OP_MALLOC] < 2 || Metrics::counts[0][Metrics::OP_REALLOC] != 1 ||
         Metrics::counts[0][Metrics::OP_FREE] < 2)
-        throw std::runtime_error("allocation hook self-check failed");
+        loia::panic("allocation hook self-check failed");
     for (auto &phase : Metrics::counts)
         for (auto &count : phase) count = 0;
 }
@@ -109,7 +109,7 @@ void install_allocation_hooks() {
 void *operator new(std::size_t n) {
     Metrics::count(Metrics::OP_NEW);
     if (auto *p = std::malloc(n ? n : 1)) return p;
-    throw std::bad_alloc();
+    loia::oom_abort();
 }
 
 void *operator new[](std::size_t n) { return ::operator new(n); }
@@ -129,7 +129,7 @@ void *operator new(std::size_t n, std::align_val_t a) {
     Metrics::count(Metrics::OP_NEW);
     Metrics::count(Metrics::OP_ALIGNED_NEW);
     if (auto *p = _aligned_malloc(n ? n : 1, static_cast<std::size_t>(a))) return p;
-    throw std::bad_alloc();
+    loia::oom_abort();
 }
 
 void *operator new[](std::size_t n, std::align_val_t a) { return ::operator new(n, a); }
@@ -146,11 +146,8 @@ void operator delete(void *p, std::size_t, std::align_val_t a) noexcept { ::oper
 void operator delete[](void *p, std::size_t, std::align_val_t a) noexcept { ::operator delete(p, a); }
 
 void *operator new(std::size_t n, const std::nothrow_t &) noexcept {
-    try {
-        return ::operator new(n);
-    } catch (...) {
-        return nullptr;
-    }
+    Metrics::count(Metrics::OP_NEW);
+    return std::malloc(n ? n : 1);
 }
 
 void *operator new[](std::size_t n, const std::nothrow_t &tag) noexcept { return ::operator new(n, tag); }
@@ -160,11 +157,9 @@ void operator delete(void *p, const std::nothrow_t &) noexcept { ::operator dele
 void operator delete[](void *p, const std::nothrow_t &) noexcept { ::operator delete(p); }
 
 void *operator new(std::size_t n, std::align_val_t a, const std::nothrow_t &) noexcept {
-    try {
-        return ::operator new(n, a);
-    } catch (...) {
-        return nullptr;
-    }
+    Metrics::count(Metrics::OP_NEW);
+    Metrics::count(Metrics::OP_ALIGNED_NEW);
+    return _aligned_malloc(n ? n : 1, static_cast<std::size_t>(a));
 }
 
 void *operator new[](std::size_t n, std::align_val_t a, const std::nothrow_t &tag) noexcept { return ::operator new(n, a, tag); }

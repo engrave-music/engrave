@@ -22,6 +22,7 @@
 
 #include "xmlwriter.h"
 
+#include <loia/diag.h>
 #include <loia/types.h>
 #include <loia/utf8.h>
 #include <loia/utility.h>
@@ -51,6 +52,8 @@ void XmlWriter::start_element(loia::StrView name, const Attributes &attrs) { Xml
 void XmlWriter::start_element(const EngravingObject *se, const Attributes &attrs) { start_element(se->type_name(), se, attrs); }
 
 void XmlWriter::start_element(loia::StrView name, const EngravingObject *se, const Attributes &attrs) {
+    if (has_error()) [[unlikely]]
+        return;
     XmlStreamWriter::start_element(name, attrs);
 
     if (record_elements) {
@@ -80,6 +83,8 @@ void XmlWriter::tag_raw(const loia::String &element_with_attrs, const Value &bod
 //---------------------------------------------------------
 
 void XmlWriter::tag_property(Pid id, const PropertyValue &val, const PropertyValue &def) {
+    if (has_error()) [[unlikely]]
+        return;
     if (val == def) {
         return;
     }
@@ -115,6 +120,8 @@ void XmlWriter::tag_property(Pid id, const PropertyValue &val, const PropertyVal
 }
 
 void XmlWriter::tag_property(loia::StrView name, const PropertyValue &val, const PropertyValue &def) {
+    if (has_error()) [[unlikely]]
+        return;
     if (val == def) {
         return;
     }
@@ -331,6 +338,7 @@ loia::String format_element_with_attrs(const loia::String &name, const XmlWriter
     stream.set_round_trip_doubles(round_trip_doubles);
     stream << name;
     for (const XmlWriter::Attribute &a : attrs) {
+        if (stream.has_error()) return {};
         stream << ' ' << a.first << "=\"";
         switch (a.second.index()) {
             case 0: break;
@@ -343,17 +351,20 @@ loia::String format_element_with_attrs(const loia::String &name, const XmlWriter
             case 7: stream << loia::get<double>(a.second); break;
             case 8: {
                 const auto escaped = muse::XmlStreamWriter::escape_string(loia::get<const char *>(a.second), compact);
+                if (stream.has_error()) return {};
                 stream << loia::StrView(escaped.data(), escaped.size());
                 break;
             }
             case 9: {
                 const auto v = loia::get<loia::StrView>(a.second);
                 const auto escaped = muse::XmlStreamWriter::escape_string(v, compact);
+                if (stream.has_error()) return {};
                 stream << loia::StrView(escaped.data(), escaped.size());
                 break;
             }
             case 10: {
                 const auto escaped = muse::XmlStreamWriter::escape_string(loia::get<loia::String>(a.second).view(), compact);
+                if (stream.has_error()) return {};
                 stream << loia::StrView(escaped.data(), escaped.size());
                 break;
             }
@@ -363,11 +374,14 @@ loia::String format_element_with_attrs(const loia::String &name, const XmlWriter
     }
     stream.flush();
     buffer.close();
+    if (stream.has_error()) return {};
     return loia::String(loia::StrView(reinterpret_cast<const char *>(data.data()), data.size()));
 }
 } // namespace
 
 void XmlWriter::write_xml(const loia::String &name, const loia::String &text, bool line_breaks) {
+    if (has_error()) [[unlikely]]
+        return;
     if (const auto *budget = muse::io::active_write_budget; budget && budget->archive_entry) {
         element_text_raw(name, text.view(), line_breaks);
         return;
@@ -377,16 +391,28 @@ void XmlWriter::write_xml(const loia::String &name, const loia::String &text, bo
 }
 
 void XmlWriter::write_xml(const loia::String &name, const Attributes &attrs, const loia::String &text, bool line_breaks) {
+    if (has_error()) [[unlikely]]
+        return;
     if (attrs.empty()) {
         write_xml(name, text, line_breaks);
         return;
     }
 
     const loia::String open = format_element_with_attrs(name, attrs, !indent(), round_trip_doubles());
+    if (has_error()) [[unlikely]]
+        return;
     element_string_raw(open, sanitize_xml_text(text, line_breaks));
 }
 
 void XmlWriter::comment(const loia::String &text) { XmlStreamWriter::comment(text); }
+
+void XmlWriter::fail(loia::String message) {
+    if (error_string_.empty()) {
+        error_string_ = loia::move(message);
+        loia::emplace_diag<loia::String>(error_string_);
+    }
+    set_error();
+}
 
 loia::String XmlWriter::xml_string(const loia::String &s) { return muse::text_ops::xml_escape(s); }
 } // namespace mu::engraving

@@ -24,7 +24,6 @@
 #include <ctime>
 #include <iterator>
 #include <memory>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -55,6 +54,7 @@
 #include "engrave/src/score/score_metadata.h"
 #include "engrave/src/score/score_positions.h"
 #include "engrave/src/score/score_semantic.h"
+#include "engrave/tests/test_json.h"
 #include "engraving/automation/automationdata.h"
 #include "engraving/automation/tempovalues.h"
 #include "engraving/dom/accidental.h"

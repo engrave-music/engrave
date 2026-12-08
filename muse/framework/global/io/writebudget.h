@@ -75,7 +75,4 @@ struct WriteBudgetScope {
     WriteBudget *previous;
 };
 
-// Thrown only from the normal writer body, never from a cleanup flush.
-struct WriteBudgetStop {};
-
 } // namespace muse::io

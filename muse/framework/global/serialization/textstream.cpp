@@ -21,6 +21,7 @@
  */
 #include "textstream.h"
 
+#include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/charconv.h>
 #include <loia/span.h>
@@ -31,25 +32,73 @@
 
 using namespace muse;
 
-static constexpr int textstream_buffersize = 16384;
+static constexpr size_t textstream_buffersize = 16384;
 
-TextStream::TextStream(io::IODevice *device) : device_(device) { buf_.reserve(::textstream_buffersize); }
+TextStream::TextStream() : budget_(io::active_write_budget) {}
 
-TextStream::~TextStream() { flush(); }
+TextStream::TextStream(io::IODevice *device) : device_(device), budget_(io::active_write_budget) { buf_.reserve(::textstream_buffersize); }
 
-void TextStream::set_device(io::IODevice *device) { device_ = device; }
-
-void TextStream::flush() {
-    if (device_ && device_->is_open()) {
-        device_->write(buf_.data(), buf_.size());
-        buf_.clear();
+TextStream::~TextStream() {
+    if (!failed_) {
+        flush();
     }
 }
 
-void TextStream::require_entry_space(size_t bytes) const {
-    auto *budget = io::active_write_budget;
-    if (budget && budget->archive_entry && (!budget->poll() || !budget->entry_size((device_ ? device_->pos() : 0) + buf_.size() + bytes)))
-        throw io::WriteBudgetStop{};
+void TextStream::set_device(io::IODevice *device) {
+    device_ = device;
+    budget_ = io::active_write_budget;
+}
+
+bool TextStream::has_error() const noexcept { return failed_ || (budget_ && budget_->failed()) || (device_ && device_->has_error()); }
+
+void TextStream::flush() {
+    if (failed_) [[unlikely]] {
+        buf_.clear();
+        return;
+    }
+    if (!device_ || !device_->is_open()) {
+        if (budget_ && !budget_->poll()) {
+            failed_ = true;
+            buf_.clear();
+        }
+        return;
+    }
+    if (budget_) {
+        if (budget_->archive_entry && !budget_->entry_size(device_->pos() + buf_.size())) {
+            failed_ = true;
+            buf_.clear();
+            return;
+        }
+        if (!budget_->charge(buf_.size())) {
+            failed_ = true;
+            buf_.clear();
+            return;
+        }
+    }
+    if (!buf_.empty()) {
+        const size_t expected = buf_.size();
+        const size_t written = device_->write(buf_.data(), expected);
+        buf_.clear();
+        if (written != expected || device_->has_error() || (budget_ && budget_->failed())) {
+            failed_ = true;
+        }
+    }
+}
+
+bool TextStream::require_entry_space(size_t bytes) {
+    if (failed_) [[unlikely]]
+        return false;
+    if (budget_) {
+        if (budget_->failed()) {
+            failed_ = true;
+            return false;
+        }
+        if (budget_->archive_entry && (!budget_->poll() || !budget_->entry_size((device_ ? device_->pos() : 0) + buf_.size() + bytes))) {
+            failed_ = true;
+            return false;
+        }
+    }
+    return true;
 }
 
 TextStream &TextStream::operator<<(char ch) {
@@ -126,20 +175,25 @@ TextStream &TextStream::operator<<(loia::Span<const loia::u8> b) {
 }
 
 void TextStream::write(const char *ch, size_t len) {
-    auto *budget = io::active_write_budget;
-    require_entry_space(len);
-    if (budget && !budget->charge(len)) throw io::WriteBudgetStop{};
-    while (budget && budget->cancelled && len > 4096) {
-        const auto *first = reinterpret_cast<const uint8_t *>(ch);
-        buf_.append_range(loia::Span<const uint8_t>(first, 4096));
-        if (device_ && buf_.size() > ::textstream_buffersize) flush();
-        if (!budget->poll()) throw io::WriteBudgetStop{};
-        ch += 4096;
-        len -= 4096;
+    if (failed_) [[unlikely]]
+        return;
+    if (len == 0) return;
+
+    if (len < ::textstream_buffersize && buf_.size() < ::textstream_buffersize - len) {
+        buf_.append_range(loia::Span<const uint8_t>(reinterpret_cast<const uint8_t *>(ch), len));
+        return;
     }
-    buf_.append_range(loia::Span<const uint8_t>(reinterpret_cast<const uint8_t *>(ch), len));
-    if (device_ && buf_.size() > ::textstream_buffersize) {
-        flush();
-        if (budget && !budget->poll()) throw io::WriteBudgetStop{};
+
+    while (len > 0) {
+        const size_t avail = buf_.size() < ::textstream_buffersize ? ::textstream_buffersize - buf_.size() : 0;
+        const size_t take = avail > 0 ? loia::min(len, avail) : loia::min(len, ::textstream_buffersize);
+        buf_.append_range(loia::Span<const uint8_t>(reinterpret_cast<const uint8_t *>(ch), take));
+        ch += take;
+        len -= take;
+        if (device_ && buf_.size() >= ::textstream_buffersize) {
+            flush();
+            if (failed_) [[unlikely]]
+                return;
+        }
     }
 }

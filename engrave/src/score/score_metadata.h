@@ -33,6 +33,7 @@
 #include <loia/traits.h>
 
 #include "engrave/src/score/json.h"
+#include <engrave/error.h>
 
 namespace mu::engraving {
 struct Score;
@@ -93,10 +94,10 @@ Json score_metadata(mu::engraving::Score *score, loia::Span<const ScoreMetadataT
 // "fluid_soundfont"; the Fluid type omits it even if one was supplied, as
 // upstream does. Values are copied from the descriptors, never synthesized.
 //
-// Throws std::invalid_argument for a malformed/unknown part ID, an unknown
+// Returns INVALID_ARGUMENT for a malformed/unknown part ID, an unknown
 // instrument ID, a duplicate pair, or non-empty tracks with a null score.
 // Excerpts are handled as documented for the base overload.
-Json score_metadata(mu::engraving::Score *score, loia::Span<const MetadataTrack> tracks);
+engrave::Result<Json> score_metadata(mu::engraving::Score *score, loia::Span<const MetadataTrack> tracks);
 
 // Upstream webmscore titleFilenameSafe(), converted to UTF-8 loia::String:
 //   title.replace(/[\s<>:{}"/\\|?*~.\0\cA-\cZ]+/g, '_')

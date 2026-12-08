@@ -1,25 +1,33 @@
 #include "gp67dombuilder.h"
 
-#include <stdexcept>
-
 #include <loia/btree.h>
+#include <loia/diag.h>
 #include <loia/hash_map.h>
 #include <loia/str_view.h>
 #include <loia/vec.h>
 
 #include "engraving/types/constants.h"
 #include "global/log.h"
+#include "importexport/import_effects.h"
 
 using namespace muse;
 
 namespace mu::iex::guitarpro {
 
-template <typename T>
-static T &resolve_gpif_reference(loia::HashMap<int, T> &objects, int id) {
-    if (const auto object = objects.get(id)) {
-        return *object;
+static void report_gp_error(loia::StrView detail) {
+    if (loia::try_perform<mu::iex::OnImportDiagnostic>(mu::iex::OnImportDiagnostic::Request{engrave::Severity::WARNING, detail})
+            .value_or(mu::iex::ImportRecovery::Abort) == mu::iex::ImportRecovery::Abort) {
+        loia::emit_diag(loia::String(detail));
     }
-    throw std::out_of_range("Unresolved Guitar Pro object reference");
+}
+
+template <typename T>
+static T *try_resolve_gpif_reference(loia::HashMap<int, T> &objects, int id) {
+    if (const auto object = objects.get(id)) {
+        return &*object;
+    }
+    report_gp_error("Unresolved Guitar Pro object reference");
+    return nullptr;
 }
 
 GP67DomBuilder::GP67DomBuilder(Version version) : version_(version), gp_dom(loia::make_box<GPDomModel>()) {}
@@ -347,9 +355,11 @@ loia::Box<GPMasterBar> GP67DomBuilder::create_gp_master_bar(pugi::xml_node maste
             const loia::Vec<loia::StrView> bars = muse::text_ops::split(bars_element, ' ');
             for (const loia::StrView bar_idx : bars) {
                 int idx = muse::text_ops::to_int(bar_idx);
-                loia::Box<GPBar> bar = loia::move(resolve_gpif_reference(bars_value, idx));
-                bars_value.erase(idx);
-                master_bar->add_gp_bar(loia::move(bar));
+                if (auto *bar_ref = try_resolve_gpif_reference(bars_value, idx)) {
+                    loia::Box<GPBar> bar = loia::move(*bar_ref);
+                    bars_value.erase(idx);
+                    master_bar->add_gp_bar(loia::move(bar));
+                }
             }
         } else if (node_name == "TripletFeel") {
             master_bar->set_triplet_feel(triplet_feel_type(xml_text(inner_node)));
@@ -439,10 +449,12 @@ loia::Pair<int, loia::Box<GPBar>> GP67DomBuilder::create_gp_bar(pugi::xml_node b
                     continue;
                 }
 
-                loia::Box<GPVoice> voice = loia::move(resolve_gpif_reference(this->voices, idx));
-                voice->set_position(current_position);
-                this->voices.erase(idx);
-                bar->add_gp_voice(loia::move(voice));
+                if (auto *voice_ref = try_resolve_gpif_reference(this->voices, idx)) {
+                    loia::Box<GPVoice> voice = loia::move(*voice_ref);
+                    voice->set_position(current_position);
+                    this->voices.erase(idx);
+                    bar->add_gp_voice(loia::move(voice));
+                }
             }
         }
 
@@ -466,7 +478,9 @@ loia::Pair<int, loia::Box<GPVoice>> GP67DomBuilder::create_gp_voice(pugi::xml_no
             loia::Vec<loia::StrView> beats = muse::text_ops::split(beats_element, ' ');
             for (const loia::StrView beat_idx : beats) {
                 int idx = muse::text_ops::to_int(beat_idx);
-                voice->add_gp_beat(resolve_gpif_reference(beats_value, idx));
+                if (auto *beat_ref = try_resolve_gpif_reference(beats_value, idx)) {
+                    voice->add_gp_beat(*beat_ref);
+                }
             }
         }
 
@@ -600,13 +614,17 @@ loia::Pair<int, loia::Arc<GPBeat>> GP67DomBuilder::create_gp_beat(pugi::xml_node
             beat->set_legato_type(legato);
         } else if (node_name == "Rhythm") {
             int r_idx = muse::text_ops::to_int(xml_attr(inner_node, "ref"));
-            beat->add_gp_rhythm(resolve_gpif_reference(rhythms_value, r_idx));
+            if (auto *rhythm_ref = try_resolve_gpif_reference(rhythms_value, r_idx)) {
+                beat->add_gp_rhythm(*rhythm_ref);
+            }
         } else if (node_name == "Notes") {
             loia::String notes_str = xml_text(inner_node);
             loia::Vec<loia::StrView> str_list = muse::text_ops::split(notes_str, ' ');
             for (const auto str_idx : str_list) {
                 int idx = muse::text_ops::to_int(str_idx);
-                beat->add_gp_note(resolve_gpif_reference(this->notes, idx));
+                if (auto *note_ref = try_resolve_gpif_reference(this->notes, idx)) {
+                    beat->add_gp_note(*note_ref);
+                }
             }
             beat->sort_gp_notes();
         } else if (node_name == "GraceNotes") {
@@ -630,16 +648,18 @@ loia::Pair<int, loia::Arc<GPBeat>> GP67DomBuilder::create_gp_beat(pugi::xml_node
             loia::String tr_str = xml_text(inner_node);
             loia::Vec<loia::StrView> tr_list = muse::text_ops::split(tr_str, '/');
             if (tr_list.size() < 2) {
-                throw std::out_of_range("invalid GP tremolo");
+                report_gp_error("invalid GP tremolo");
+            } else {
+                bool num_ok = false;
+                bool denom_ok = false;
+                tr.numerator = muse::text_ops::to_int(tr_list[0], &num_ok);
+                tr.denominator = muse::text_ops::to_int(tr_list[1], &denom_ok);
+                if (!num_ok || !denom_ok || tr.denominator <= 0) {
+                    report_gp_error("invalid GP tremolo");
+                } else {
+                    beat->set_tremolo(tr);
+                }
             }
-            bool num_ok = false;
-            bool denom_ok = false;
-            tr.numerator = muse::text_ops::to_int(tr_list[0], &num_ok);
-            tr.denominator = muse::text_ops::to_int(tr_list[1], &denom_ok);
-            if (!num_ok || !denom_ok || tr.denominator <= 0) {
-                throw std::out_of_range("invalid GP tremolo");
-            }
-            beat->set_tremolo(tr);
         } else if (node_name == "Wah") {
             beat->set_wah(wah_type(xml_text(inner_node)));
         } else if (node_name == "Golpe") {
@@ -830,7 +850,8 @@ GPTrack::RSE GP67DomBuilder::read_track_rse(pugi::xml_node track_child_node) con
             loia::String str = xml_text(inner_node);
             loia::Vec<loia::StrView> str_list = muse::text_ops::split(str, ' ');
             if (str_list.size() <= 12) {
-                throw std::out_of_range("invalid GP track RSE parameters");
+                report_gp_error("invalid GP track RSE parameters");
+                return GPTrack::RSE();
             }
             GPTrack::RSE rse;
             rse.pan = muse::text_ops::to_float(str_list[11]);
@@ -870,14 +891,16 @@ GPMasterBar::TimeSig GP67DomBuilder::read_time_sig(pugi::xml_node time_node) con
     const loia::String time = xml_text(time_node);
     const loia::Vec<loia::StrView> time_sig = muse::text_ops::split(time, '/');
     if (time_sig.size() < 2) {
-        throw std::out_of_range("invalid GP time signature");
+        report_gp_error("invalid GP time signature");
+        return GPMasterBar::TimeSig{4, 4};
     }
     bool num_ok = false;
     bool denom_ok = false;
     const int numerator = muse::text_ops::to_int(time_sig[0], &num_ok);
     const int denominator = muse::text_ops::to_int(time_sig[1], &denom_ok);
     if (!num_ok || !denom_ok || numerator <= 0 || denominator <= 0) {
-        throw std::out_of_range("invalid GP time signature");
+        report_gp_error("invalid GP time signature");
+        return GPMasterBar::TimeSig{4, 4};
     }
     return GPMasterBar::TimeSig{numerator, denominator};
 }
@@ -1378,17 +1401,19 @@ loia::Vec<GPMasterBar::Fermata> GP67DomBuilder::read_fermatas(pugi::xml_node fer
                 loia::String str = xml_text(fermata_property);
                 loia::Vec<loia::StrView> numbers = muse::text_ops::split(str, '/');
                 if (numbers.size() != 2) {
-                    throw std::out_of_range("invalid GP fermata offset");
+                    report_gp_error("invalid GP fermata offset");
+                } else {
+                    bool num_ok = false;
+                    bool denom_ok = false;
+                    const int num = muse::text_ops::to_int(numbers[0], &num_ok);
+                    const int denom = muse::text_ops::to_int(numbers[1], &denom_ok);
+                    if (!num_ok || !denom_ok || denom <= 0) {
+                        report_gp_error("invalid GP fermata offset");
+                    } else {
+                        fermata.offset_num = num;
+                        fermata.offset_denom = denom;
+                    }
                 }
-                bool num_ok = false;
-                bool denom_ok = false;
-                const int num = muse::text_ops::to_int(numbers[0], &num_ok);
-                const int denom = muse::text_ops::to_int(numbers[1], &denom_ok);
-                if (!num_ok || !denom_ok || denom <= 0) {
-                    throw std::out_of_range("invalid GP fermata offset");
-                }
-                fermata.offset_num = num;
-                fermata.offset_denom = denom;
             } else if (node_name == "Length") {
                 fermata.length = muse::text_ops::to_float(xml_text(fermata_property));
             }

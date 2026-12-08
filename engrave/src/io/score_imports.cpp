@@ -1,12 +1,10 @@
 #include "score_imports.h"
 
-#include <exception>
-#include <new>
-#include <stdexcept>
-
+#include <loia/diag.h>
 #include <loia/fmt.h>
 #include <loia/span.h>
 #include <loia/traits.h>
+#include <loia/try.h>
 
 #include "engrave/src/runtime/resource_filesystem.h"
 #include "engraving/dom/masterscore.h"
@@ -19,13 +17,16 @@ namespace music {
 namespace {
 constexpr loia::usize max_import_bytes = 8 * 1024 * 1024;
 
-void load_guitarpro_style(mu::engraving::MasterScore *score) {
+engrave::Result<void> load_guitarpro_style(mu::engraving::MasterScore *score) {
     const auto style = muse::io::file_system()->read_file(":/engraving/styles/gp-style.mss");
-    if (!style) throw std::runtime_error("Failed to load the Guitar Pro style");
+    if (!style) {
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::ENGINE_FAILURE, "Failed to load the Guitar Pro style"});
+    }
     muse::io::ByteView style_view(loia::Span<const loia::u8>(style->data(), style->size()));
     if (!mu::engraving::EditStyle::load_style(score, style_view)) {
-        throw std::runtime_error("Failed to load the Guitar Pro style");
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::ENGINE_FAILURE, "Failed to load the Guitar Pro style"});
     }
+    return {};
 }
 } // namespace
 
@@ -39,18 +40,12 @@ engrave::Result<void> import_guitarpro_score(mu::engraving::MasterScore *score, 
 
     muse::io::ByteView buffer(loia::Span<const loia::u8>(reinterpret_cast<const loia::u8 *>(bytes.data()), bytes.size()));
 
-    mu::engraving::Err err = mu::engraving::Err::FILE_BAD_FORMAT;
-    std::exception_ptr oom;
-    try {
-        err = mu::iex::guitarpro::import_gtp(score, &buffer, false);
-    } catch (const std::bad_alloc &) {
-        oom = std::current_exception();
-    } catch (const std::exception &e) {
-        return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_INPUT, loia::format("Guitar Pro import failed: {}", e.what())});
-    }
-    if (oom) std::rethrow_exception(oom);
-
+    loia::DiagScope<loia::String> diag;
+    const mu::engraving::Err err = mu::iex::guitarpro::import_gtp(score, &buffer, false);
     if (err != mu::engraving::Err::NO_ERROR) {
+        if (const auto *msg = diag.get_if()) {
+            return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_INPUT, loia::format("Guitar Pro import failed: {}", *msg)});
+        }
         return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_INPUT,
                                                loia::format("Guitar Pro import failed with error {}", static_cast<int>(err))});
     }
@@ -60,7 +55,7 @@ engrave::Result<void> import_guitarpro_score(mu::engraving::MasterScore *score, 
 
     // GuitarProReader loads the same style after import. Linked tab staves are
     // deliberately not created; the no-linked-tab default is preserved.
-    load_guitarpro_style(score);
+    LOIA_TRY_VOID(load_guitarpro_style(score));
     return {};
 }
 } // namespace music

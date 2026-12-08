@@ -21,10 +21,8 @@
  */
 #include "masterscore.h"
 
-#include <exception>
-#include <stdexcept>
-
 #include <loia/algo.h>
+#include <loia/io.h>
 #include <loia/path.h>
 #include <loia/utility.h>
 
@@ -126,7 +124,7 @@ AutomationDataConstPtr MasterScore::automation_data_master() const { return auto
 void MasterScore::set_automation_data(AutomationDataPtr data) { automation_controller_->set_automation_data(loia::move(data)); }
 
 void MasterScore::apply_automation_points(const AutomationCurveKey &key, AutomationPointEdits &edits) {
-    if ((*mutation_session_)->is_active()) throw std::logic_error("automation source setup requires no active batch");
+    if ((*mutation_session_)->is_active()) loia::panic("automation source setup requires no active batch");
     IF_ASSERT_FAILED(key.is_valid() && !edits.empty()) { return; }
     automation_controller_->edit_points(key, edits);
 }
@@ -237,17 +235,7 @@ void MasterScore::add_excerpt(Excerpt *ex, size_t index) {
     for (size_t i = at; i < excerpts().size(); ++i)
         if (auto *score = excerpts()[i]->excerpt_score()) touch_source_subtree(*score);
     excerpts().insert(excerpts().begin() + at, ex);
-    std::exception_ptr error;
-    try {
-        source_child_added(*this, ex->excerpt_score());
-    } catch (...) {
-        error = std::current_exception();
-    }
-    if (error) {
-        // Keep ownership transfer all-or-nothing when observer notification fails.
-        excerpts().erase(excerpts().begin() + at);
-        std::rethrow_exception(error);
-    }
+    source_child_added(*this, ex->excerpt_score());
     set_excerpts_changed(true);
 }
 

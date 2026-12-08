@@ -1,7 +1,5 @@
 #include "engrave/src/api/batch.h"
 
-#include <exception>
-
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/expected.h>
@@ -66,40 +64,20 @@ Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options
     };
     if (options.mode == EditMode::Prefix) return attempt();
 
-    loia::Optional<Result<EditResult>> result;
-    try {
-        result.emplace(attempt());
-    } catch (const std::exception &exception) {
-        result.emplace(loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, exception.what()}));
-    } catch (...) {
-        result.emplace(loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine threw an unknown exception"}));
-    }
-    if (*result || !checkpoint) {
+    Result<EditResult> result = attempt();
+    if (result || !checkpoint) {
         defer_cleanup.reset();
-        if (*result && checkpoint) {
+        if (result && checkpoint) {
             checkpoint.reset();
             impl_->project->master_score()->mutation_session()->cleanup_detached();
         }
-        return loia::move(*result);
+        return result;
     }
 
     // The guard, its closures and the registry diff must be gone before rollback
     // restores the DOM they reference.
-    auto error = loia::move(result->error());
-    try {
-        impl_->rollback_score_checkpoint(loia::move(*checkpoint), saved_revision);
-    } catch (const std::exception &rollback_error) {
-        impl_->poisoned = true;
-        error.poisoned = true;
-        error.message += "; rollback failed: ";
-        error.message += rollback_error.what();
-        return loia::Unexpected(loia::move(error));
-    } catch (...) {
-        impl_->poisoned = true;
-        error.poisoned = true;
-        error.message += "; rollback failed: unknown exception";
-        return loia::Unexpected(loia::move(error));
-    }
+    auto error = loia::move(result.error());
+    impl_->rollback_score_checkpoint(loia::move(*checkpoint), saved_revision);
     error.poisoned = false;
     error.applied_ops.clear();
     if (!error.op_index) return loia::Unexpected(loia::move(error));
@@ -636,72 +614,61 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
         master.cmd_state().clear_error();
         return !failure;
     };
-    std::exception_ptr outer_unknown;
-    try {
-        session->begin();
-        for (loia::usize i = 0; i < steps.size(); ++i) {
-            context_.op_ = i;
-            if (!defer_note_entry_ || master.need_update_ticks_and_time_sig_map()) {
-                context_.prepare_semantics();
-                defer_note_entry_ = false;
-            }
-            const auto marking = master.cmd_state().mutation_count;
-            std::exception_ptr unknown;
-            try {
-                if (context_.scope_) {
-                    auto selected = in_field(context_.score(*context_.scope_), "scope");
-                    if (!selected)
-                        failure = loia::move(selected.error());
-                    else
-                        context_.scoped_score_ = *selected;
-                }
-                if (!failure) {
-                    if (auto applied = steps[i](context_); !applied) failure = loia::move(applied.error());
-                }
-                if (failure) {
-                    failure->op_index = i;
-                }
-            } catch (const std::exception &error) {
-                failure = Error{ErrorCode::EDIT_REJECTED, loia::format("the engine failed: {}", error.what()), i};
-            } catch (...) {
-                if (mode == EditMode::Prefix) {
-                    unknown = std::current_exception();
-                } else {
-                    failure = Error{ErrorCode::EDIT_REJECTED, "the engine threw an unknown exception", i};
-                }
-            }
-            if (unknown) std::rethrow_exception(unknown);
-            if (!failure) check_engine(i);
-            if (failure) {
-                if (mode == EditMode::Prefix && master.cmd_state().mutation_count == marking) {
-                    result.rejection = BatchRejection{i, loia::move(*failure)};
-                    failure.reset();
-                    master.cmd_state().clear_error();
-                }
-                break;
-            }
-            applied_ops.push_back(i);
-            ++context_.epoch_;
+    session->begin();
+    for (loia::usize i = 0; i < steps.size(); ++i) {
+        context_.op_ = i;
+        if (!defer_note_entry_ || master.need_update_ticks_and_time_sig_map()) {
+            context_.prepare_semantics();
+            defer_note_entry_ = false;
+        }
+        const auto marking = master.cmd_state().mutation_count;
+        if (context_.scope_) {
+            auto selected = in_field(context_.score(*context_.scope_), "scope");
+            if (!selected)
+                failure = loia::move(selected.error());
+            else
+                context_.scoped_score_ = *selected;
         }
         if (!failure) {
-            context_.op_ = steps.size();
-            session->prepare_commit();
-            if (check_engine({})) {
-                assign_missing_ids(master);
-                warn_mismatched_ties(master, context_.repitched_, result.diagnostics);
-                auto diff = batch_id_diff(master);
-                result.created = loia::move(diff.created);
-                result.removed = loia::move(diff.removed);
-                result.replaced = loia::move(diff.replaced);
-                for (loia::usize i = 0; i < steps.size(); ++i)
-                    for (auto handle : context_.created_[i]) {
-                        const auto *object = master.eid_register()->live_item(handle);
-                        result.ops[i].created.push_back(object && takes_id(*object) && object->eid().is_valid() ?
-                                                            loia::Optional<ElementId>(from_engine(object->eid())) :
-                                                            loia::nullopt);
-                    }
-                const bool changed = master.cmd_state().mutation_count != 0;
-                session->commit_prepared();
+            if (auto applied = steps[i](context_); !applied) failure = loia::move(applied.error());
+        }
+        if (failure) {
+            failure->op_index = i;
+        }
+        if (!failure) check_engine(i);
+        if (failure) {
+            if (mode == EditMode::Prefix && master.cmd_state().mutation_count == marking) {
+                result.rejection = BatchRejection{i, loia::move(*failure)};
+                failure.reset();
+                master.cmd_state().clear_error();
+            }
+            break;
+        }
+        applied_ops.push_back(i);
+        ++context_.epoch_;
+    }
+    if (!failure) {
+        context_.op_ = steps.size();
+        if (auto prepared = session->prepare_commit(); !prepared) {
+            failure = Error{ErrorCode::EDIT_REJECTED, loia::format("the engine failed: {}", prepared.error())};
+        } else if (check_engine({})) {
+            assign_missing_ids(master);
+            warn_mismatched_ties(master, context_.repitched_, result.diagnostics);
+            auto diff = batch_id_diff(master);
+            result.created = loia::move(diff.created);
+            result.removed = loia::move(diff.removed);
+            result.replaced = loia::move(diff.replaced);
+            for (loia::usize i = 0; i < steps.size(); ++i)
+                for (auto handle : context_.created_[i]) {
+                    const auto *object = master.eid_register()->live_item(handle);
+                    result.ops[i].created.push_back(object && takes_id(*object) && object->eid().is_valid() ?
+                                                        loia::Optional<ElementId>(from_engine(object->eid())) :
+                                                        loia::nullopt);
+                }
+            const bool changed = master.cmd_state().mutation_count != 0;
+            if (auto committed = session->commit_prepared(); !committed) {
+                failure = Error{ErrorCode::EDIT_REJECTED, loia::format("the engine failed: {}", committed.error())};
+            } else {
                 if (changed) ++document.revision;
                 result.applied = applied_ops.size();
                 result.ops.resize(result.applied);
@@ -709,18 +676,7 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
                 return result;
             }
         }
-    } catch (const std::exception &error) {
-        close_failed_batch();
-        return report_failure({ErrorCode::EDIT_REJECTED, loia::format("the engine failed: {}", error.what()),
-                               context_.op_ < steps.size() ? loia::Optional<loia::usize>(context_.op_) : loia::nullopt});
-    } catch (...) {
-        close_failed_batch();
-        if (mode == EditMode::Atomic)
-            return report_failure({ErrorCode::EDIT_REJECTED, "the engine threw an unknown exception",
-                                   context_.op_ < steps.size() ? loia::Optional<loia::usize>(context_.op_) : loia::nullopt});
-        outer_unknown = std::current_exception();
     }
-    if (outer_unknown) std::rethrow_exception(outer_unknown);
     close_failed_batch();
     return report_failure(loia::move(*failure));
 }

@@ -23,6 +23,7 @@
 #pragma once
 
 #include <loia/arc.h>
+#include <loia/expected.h>
 #include <loia/flat_set.h>
 #include <loia/fn.h>
 #include <loia/hash_map.h>
@@ -60,26 +61,27 @@ struct PlaybackContext {
 
     loia::FlatMap<muse::mpe::timestamp_t, muse::mpe::SoundPresetChangeEventList>
     sound_presets(const track_idx_t track_from, const track_idx_t track_to,
-                  loia::Optional<loia::FnRef<void()>> checkpoint = loia::nullopt) const;
+                  loia::Optional<loia::FnRef<bool()>> checkpoint = loia::nullopt) const;
     muse::mpe::SoundPresetChangeEventList sound_presets(const track_idx_t track_idx, const int nominal_position_tick) const;
 
     loia::FlatMap<muse::mpe::timestamp_t, muse::mpe::TextArticulationEventList>
     text_articulations(const track_idx_t track_from, const track_idx_t track_to,
-                       loia::Optional<loia::FnRef<void()>> checkpoint = loia::nullopt) const;
+                       loia::Optional<loia::FnRef<bool()>> checkpoint = loia::nullopt) const;
     muse::mpe::TextArticulationEvent text_articulation(const track_idx_t track_idx, const int nominal_position_tick) const;
 
     loia::FlatMap<muse::mpe::timestamp_t, muse::mpe::SyllableEventList>
     syllables(const track_idx_t track_from, const track_idx_t track_to,
-              loia::Optional<loia::FnRef<void()>> checkpoint = loia::nullopt) const;
+              loia::Optional<loia::FnRef<bool()>> checkpoint = loia::nullopt) const;
     muse::mpe::SyllableEvent syllable(const track_idx_t track_idx, const int nominal_position_tick) const;
 
     muse::mpe::DynamicAutomationLayers dynamic_level_layers(const track_idx_t track_from, const track_idx_t track_to,
-                                                            loia::Optional<loia::FnRef<void()>> checkpoint = loia::nullopt) const;
+                                                            loia::Optional<loia::FnRef<bool()>> checkpoint = loia::nullopt) const;
 
     bool has_sound_flags(const track_idx_t track_from, const track_idx_t track_to) const;
 
-    void update(const track_idx_t track_from, const track_idx_t track_to, const int tick_from, const int tick_to,
-                bool expand_repeats = true, loia::Optional<loia::FnRef<void()>> checkpoint = loia::nullopt);
+    loia::Expected<bool, muse::StoreLimit> update(const track_idx_t track_from, const track_idx_t track_to, const int tick_from,
+                                                  const int tick_to, bool expand_repeats = true,
+                                                  loia::Optional<loia::FnRef<bool()>> checkpoint = loia::nullopt);
     void clear(const track_idx_t track_from, const track_idx_t track_to, const int tick_from, const int tick_to);
 
 private:
@@ -105,11 +107,12 @@ private:
                                                        const int segment_position_tick);
     void update_syllable_map(const TextBase *text, const int segment_position_tick);
 
-    void handle_segment_annotations(const Segment *segment, const int segment_position_tick, const track_idx_t track_from,
-                                    const track_idx_t track_to);
-    void handle_segment_elements(const RepeatSegment *repeat, const Segment *segment, const int segment_position_tick,
-                                 const track_idx_t track_from, const track_idx_t track_to,
-                                 loia::Vec<const MeasureRepeat *> &found_measure_repeats);
+    loia::Expected<void, muse::StoreLimit> handle_segment_annotations(const Segment *segment, const int segment_position_tick,
+                                                                      const track_idx_t track_from, const track_idx_t track_to);
+    loia::Expected<void, muse::StoreLimit> handle_segment_elements(const RepeatSegment *repeat, const Segment *segment,
+                                                                   const int segment_position_tick, const track_idx_t track_from,
+                                                                   const track_idx_t track_to,
+                                                                   loia::Vec<const MeasureRepeat *> &found_measure_repeats);
     void handle_measure_repeats(const loia::Vec<const MeasureRepeat *> &measure_repeats, const int tick_position_offset);
 
     const AutomationCurve *dynamics_curve(const track_idx_t track_idx) const;

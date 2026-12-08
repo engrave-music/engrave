@@ -79,7 +79,7 @@ struct Write470Plan {
 };
 
 // Validators run after feature discovery and may capture the selected score and archive format.
-// A non-empty result refuses the owning score with that diagnostic detail. An active WriteBudget may interrupt traversal with WriteBudgetStop.
+// A non-empty result refuses the owning score with that diagnostic detail. An active WriteBudget may interrupt traversal via sticky failure.
 using Write470Validator = loia::FnRef<loia::Optional<loia::String>(const Score &, const Write470Features &) const>;
 Write470Plan build_write470_plan(const Score &selected, loia::Optional<Write470Validator> style = loia::nullopt,
                                  loia::Optional<Write470Validator> chord_list = loia::nullopt);

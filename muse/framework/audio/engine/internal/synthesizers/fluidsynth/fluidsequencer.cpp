@@ -23,13 +23,14 @@
 #include "fluidsequencer.h"
 
 #include <cstdint>
-#include <stdexcept>
 
 #include <loia/bitset.h>
 #include <loia/fmt.h>
+#include <loia/io.h>
 #include <loia/limits.h>
 #include <loia/math.h>
 #include <loia/optional.h>
+#include <loia/try.h>
 
 #include "audio/engine/internal/offlinecancellation.h"
 #include "audio/engine/internal/playbackcapture.h"
@@ -54,7 +55,7 @@ void FluidSequencer::init(const PlaybackSetupData &setup_data, const loia::Optio
 
 bool FluidSequencer::uses_dynamic_events() const { return use_dynamic_events_; }
 
-loia::Vec<FluidSequencer::ChannelExpressionLevel> FluidSequencer::current_expression_levels() const {
+loia::Expected<loia::Vec<FluidSequencer::ChannelExpressionLevel>, StoreLimit> FluidSequencer::current_expression_levels() const {
     loia::Vec<ChannelExpressionLevel> result;
 
     if (!use_dynamic_events_) {
@@ -62,7 +63,7 @@ loia::Vec<FluidSequencer::ChannelExpressionLevel> FluidSequencer::current_expres
     }
 
     for (const mpe::DynamicLayer &layer : dynamic_layers_) {
-        const loia::Span<const mpe::DynamicPoint> curve = layer_points(layer);
+        LOIA_TRY_LET(const loia::Span<const mpe::DynamicPoint> curve, layer_points(layer));
         if (curve.empty()) {
             continue;
         }
@@ -86,20 +87,48 @@ int FluidSequencer::natural_expression_level() const {
     return natural_exp_lvl;
 }
 
-void FluidSequencer::update_main_stream_events(const mpe::TrackEvents &events) {
+loia::Expected<void, StoreLimit> FluidSequencer::update_main_stream_events(const mpe::TrackEvents &events) {
     main_stream_events_.clear();
 
     if (on_main_stream_flushed_) {
         on_main_stream_flushed_();
     }
 
-    const bool ok = add_playback_events(main_stream_events_, events, true /*isMainStream*/) &&
-                    (!use_dynamic_events_ || add_dynamic_events(main_stream_events_)) && bounded_stable_sort(main_stream_events_) &&
-                    dedup_timeline(main_stream_events_);
-    if (!ok) {
+    const auto clear_and_seek = [&] {
         main_stream_events_.clear();
         seek_main_timeline();
-        return;
+    };
+
+    const auto added = add_playback_events(main_stream_events_, events, true /*isMainStream*/);
+    if (!added.has_value()) {
+        clear_and_seek();
+        return loia::Unexpected(added.error());
+    }
+    if (!*added) {
+        clear_and_seek();
+        return {};
+    }
+
+    if (use_dynamic_events_) {
+        const auto dyn = add_dynamic_events(main_stream_events_);
+        if (!dyn.has_value()) {
+            clear_and_seek();
+            return loia::Unexpected(dyn.error());
+        }
+        if (!*dyn) {
+            clear_and_seek();
+            return {};
+        }
+    }
+
+    const auto sorted = bounded_stable_sort(main_stream_events_);
+    if (!sorted.has_value()) {
+        clear_and_seek();
+        return loia::Unexpected(sorted.error());
+    }
+    if (!*sorted || !dedup_timeline(main_stream_events_)) {
+        clear_and_seek();
+        return {};
     }
 
 #ifdef ENGRAVE_PLAYBACK_HARNESS
@@ -125,6 +154,7 @@ void FluidSequencer::update_main_stream_events(const mpe::TrackEvents &events) {
     }
 #endif
     seek_main_timeline();
+    return {};
 }
 
 const ChannelMap &FluidSequencer::channels() const { return channels_; }
@@ -135,7 +165,8 @@ void FluidSequencer::set_on_channel_added(loia::UniqueFn<void(midi::channel_t, c
 
 int FluidSequencer::last_staff() const { return last_staff_; }
 
-bool FluidSequencer::add_playback_events(engine::MidiTimeline &destination, const mpe::TrackEvents &events, const bool is_main_stream) {
+loia::Expected<bool, StoreLimit> FluidSequencer::add_playback_events(engine::MidiTimeline &destination, const mpe::TrackEvents &events,
+                                                                     const bool is_main_stream) {
     OfflineCancellation::SequencerScope phase;
     SostenutoTimeAndDurations sostenuto_time_and_durations;
 
@@ -157,15 +188,26 @@ bool FluidSequencer::add_playback_events(engine::MidiTimeline &destination, cons
 
     engine::Buf<NoteOrder> order;
     if (!ascending) {
-        engine::reserve_checked(order, total);
+        if (const auto reserved = engine::try_reserve_checked(order, total); !reserved) {
+            destination.clear();
+            return loia::Unexpected(reserved.error());
+        }
         for (std::uint32_t i = 0; i < total; ++i) {
             if (i % 4096 == 4095 && OfflineCancellation::requested()) {
                 destination.clear();
                 return false;
             }
-            engine::emplace_checked(order, NoteOrder{events.notes[i].group_timestamp, i});
+            if (!engine::try_emplace_checked(order, NoteOrder{events.notes[i].group_timestamp, i})) {
+                destination.clear();
+                return loia::Unexpected(StoreLimit{});
+            }
         }
-        if (!bounded_stable_sort_by(order, [](const NoteOrder &entry) { return entry.group_timestamp; })) {
+        const auto sorted = bounded_stable_sort_by(order, [](const NoteOrder &entry) { return entry.group_timestamp; });
+        if (!sorted.has_value()) {
+            destination.clear();
+            return loia::Unexpected(sorted.error());
+        }
+        if (!*sorted) {
             destination.clear();
             return false;
         }
@@ -177,7 +219,12 @@ bool FluidSequencer::add_playback_events(engine::MidiTimeline &destination, cons
             return false;
         }
         const mpe::NoteRecord &note = events.notes[ascending ? i : order[i].index];
-        if (!add_note_event(destination, events, note, sostenuto_time_and_durations, is_main_stream)) {
+        const auto note_res = add_note_event(destination, events, note, sostenuto_time_and_durations, is_main_stream);
+        if (!note_res.has_value()) {
+            destination.clear();
+            return loia::Unexpected(note_res.error());
+        }
+        if (!*note_res) {
             destination.clear();
             return false;
         }
@@ -186,19 +233,24 @@ bool FluidSequencer::add_playback_events(engine::MidiTimeline &destination, cons
     return add_sostenuto_events(destination, sostenuto_time_and_durations);
 }
 
-bool FluidSequencer::add_dynamic_events(engine::MidiTimeline &destination) {
+loia::Expected<bool, StoreLimit> FluidSequencer::add_dynamic_events(engine::MidiTimeline &destination) {
     OfflineCancellation::SequencerScope phase;
     constexpr mpe::timestamp_t step_interval_us = 30000;
     constexpr std::uint32_t k_poll_stride = 4096;
     std::uint32_t sample_steps = 0;
     bool cancelled = false;
+    loia::Optional<StoreLimit> limit_error;
 
     for (const mpe::DynamicLayer &layer : dynamic_layers_) {
         if (OfflineCancellation::requested()) {
             destination.clear();
             return false;
         }
-        const loia::Span<const mpe::DynamicPoint> curve = layer_points(layer);
+        const auto curve = layer_points(layer);
+        if (!curve) {
+            destination.clear();
+            return loia::Unexpected(curve.error());
+        }
         auto voice_it = channels_.data().find(layer.layer);
         if (voice_it == channels_.data().cend()) {
             continue;
@@ -207,14 +259,14 @@ bool FluidSequencer::add_dynamic_events(engine::MidiTimeline &destination) {
         loia::BitSet<k_fluid_channel_count> channels;
         for (const auto &[_, mapping] : voice_it->second) {
             if (mapping.first >= k_fluid_channel_count) {
-                throw std::invalid_argument("ChannelMap channel exceeds FluidSynth channel limit");
+                loia::panic("ChannelMap channel exceeds FluidSynth channel limit");
             }
             channels.set(mapping.first);
         }
 
         loia::Optional<int> last_level;
 
-        mpe::resample_curve(curve, step_interval_us, [&](mpe::timestamp_t t, muse::real_t normalized) -> bool {
+        mpe::resample_curve(*curve, step_interval_us, [&](mpe::timestamp_t t, muse::real_t normalized) -> bool {
             if (++sample_steps >= k_poll_stride) {
                 sample_steps = 0;
                 if (OfflineCancellation::requested()) {
@@ -236,11 +288,18 @@ bool FluidSequencer::add_dynamic_events(engine::MidiTimeline &destination) {
                 event.set_channel(channel_idx);
                 event.set_index(midi::expression_controller);
                 event.set_data(level);
-                engine::emplace_checked(destination.events, engine::TimedMidiEvent{t, event});
+                if (!engine::try_emplace_checked(destination.events, engine::TimedMidiEvent{t, event})) {
+                    limit_error = StoreLimit{};
+                    return false;
+                }
             }
             return true;
         });
 
+        if (limit_error) {
+            destination.clear();
+            return loia::Unexpected(*limit_error);
+        }
         if (cancelled) {
             destination.clear();
             return false;
@@ -250,13 +309,16 @@ bool FluidSequencer::add_dynamic_events(engine::MidiTimeline &destination) {
     return true;
 }
 
-bool FluidSequencer::add_note_event(engine::MidiTimeline &destination, const mpe::TrackEvents &events, const mpe::NoteRecord &note,
-                                    SostenutoTimeAndDurations &sostenuto_time_and_durations, const bool is_main_stream) {
-    const loia::Span<const mpe::ArticulationRecord> articulations = events.note_articulations(note);
-    const loia::Span<const mpe::CurvePoint> pitch_curve = events.pitch_curve(note);
+loia::Expected<bool, StoreLimit> FluidSequencer::add_note_event(engine::MidiTimeline &destination, const mpe::TrackEvents &events,
+                                                                const mpe::NoteRecord &note,
+                                                                SostenutoTimeAndDurations &sostenuto_time_and_durations,
+                                                                const bool is_main_stream) {
+    LOIA_TRY_LET(const loia::Span<const mpe::ArticulationRecord> articulations, events.note_articulations(note));
+    LOIA_TRY_LET(const loia::Span<const mpe::CurvePoint> pitch_curve, events.pitch_curve(note));
+    LOIA_TRY_LET(const loia::Span<const mpe::CurvePoint> expression_curve, events.expression_curve(note));
     const channel_t channel_idx = channels_.resolve_channel_for_event(note, articulations);
     const note_idx_t note_idx = note_index(note.nominal_pitch_level);
-    const velocity_t velocity = note_velocity(note, events.expression_curve(note));
+    const velocity_t velocity = note_velocity(note, expression_curve);
     const tuning_t tuning = note_tuning(note.nominal_pitch_level, note_idx);
 
     // Assumption: 1:1 mapping between staff and instrument and FluidSynth and FluidSequencer instances.
@@ -272,7 +334,9 @@ bool FluidSequencer::add_note_event(engine::MidiTimeline &destination, const mpe
             expression_event.set_channel(channel_idx);
             expression_event.set_index(midi::expression_controller);
             expression_event.set_data(expression_level(note.nominal_dynamic_level));
-            engine::emplace_checked(destination.events, engine::TimedMidiEvent{note.actual_timestamp, expression_event});
+            if (!engine::try_emplace_checked(destination.events, engine::TimedMidiEvent{note.actual_timestamp, expression_event})) {
+                return loia::Unexpected(StoreLimit{});
+            }
         }
 
         midi::Event note_on(Event::Opcode::NOTE_ON, Event::MessageType::CHANNEL_VOICE20);
@@ -281,7 +345,9 @@ bool FluidSequencer::add_note_event(engine::MidiTimeline &destination, const mpe
         note_on.set_velocity16(velocity);
         note_on.set_pitch_note(note_idx, tuning);
 
-        engine::emplace_checked(destination.events, engine::TimedMidiEvent{note.actual_timestamp, note_on});
+        if (!engine::try_emplace_checked(destination.events, engine::TimedMidiEvent{note.actual_timestamp, note_on})) {
+            return loia::Unexpected(StoreLimit{});
+        }
     }
 
     if (has_end) {
@@ -291,7 +357,9 @@ bool FluidSequencer::add_note_event(engine::MidiTimeline &destination, const mpe
         note_off.set_pitch_note(note_idx, tuning);
 
         const timestamp_t timestamp_to = note.actual_timestamp + note.actual_duration;
-        engine::emplace_checked(destination.events, engine::TimedMidiEvent{timestamp_to, note_off});
+        if (!engine::try_emplace_checked(destination.events, engine::TimedMidiEvent{timestamp_to, note_off})) {
+            return loia::Unexpected(StoreLimit{});
+        }
     }
 
     // The emitter validates the articulation key against its type.
@@ -301,24 +369,28 @@ bool FluidSequencer::add_note_event(engine::MidiTimeline &destination, const mpe
         }
 
         if (!pitch_curve.empty() && muse::contains(::muse::audio::synth::bend_supported_types, meta.type)) {
-            if (!add_pitch_curve(destination, note, pitch_curve, meta, channel_idx)) {
+            LOIA_TRY_LET(const bool pitch_ok, add_pitch_curve(destination, note, pitch_curve, meta, channel_idx));
+            if (!pitch_ok) {
                 return false;
             }
             continue;
         }
 
         if (muse::contains(::muse::audio::synth::sustain_pedal_cc_supported_types, meta.type)) {
-            add_pedal_event(destination, meta, channel_idx);
+            LOIA_TRY_VOID(add_pedal_event(destination, meta, channel_idx));
             continue;
         }
 
         if (muse::contains(::muse::audio::synth::sostenuto_pedal_cc_supported_types, meta.type)) {
             if (channel_idx >= k_fluid_channel_count) {
-                throw std::invalid_argument("ChannelMap channel exceeds FluidSynth channel limit");
+                loia::panic("ChannelMap channel exceeds FluidSynth channel limit");
             }
             const mpe::timestamp_t timestamp =
                 note.actual_timestamp + note.actual_duration * 0.1; // add offset for Sostenuto to take effect
-            engine::emplace_checked(sostenuto_time_and_durations[channel_idx], TimestampAndDuration{timestamp, meta.overall_duration});
+            if (!engine::try_emplace_checked(sostenuto_time_and_durations[channel_idx],
+                                             TimestampAndDuration{timestamp, meta.overall_duration})) {
+                return loia::Unexpected(StoreLimit{});
+            }
             continue;
         }
     }
@@ -326,42 +398,50 @@ bool FluidSequencer::add_note_event(engine::MidiTimeline &destination, const mpe
     return true;
 }
 
-void FluidSequencer::add_pedal_event(engine::MidiTimeline &destination, const mpe::ArticulationRecord &meta, const channel_t channel_idx) {
+loia::Expected<void, StoreLimit> FluidSequencer::add_pedal_event(engine::MidiTimeline &destination, const mpe::ArticulationRecord &meta,
+                                                                 const channel_t channel_idx) {
     //! NOTE: Endless pedals are not currently supported by SND instrument
     //! Otherwise, we will get infinite sustain
     if (use_dynamic_events_ && meta.has_start() && !meta.has_end()) {
-        return;
+        return {};
     }
 
     if (meta.has_start()) {
-        add_control_change(destination, meta.timestamp, midi::sustain_pedal_controller, channel_idx, ::ctrl_on);
+        LOIA_TRY_VOID(add_control_change(destination, meta.timestamp, midi::sustain_pedal_controller, channel_idx, ::ctrl_on));
     }
 
     if (meta.has_end()) {
-        add_control_change(destination, meta.timestamp + meta.overall_duration, midi::sustain_pedal_controller, channel_idx, ::ctrl_off);
+        LOIA_TRY_VOID(add_control_change(destination, meta.timestamp + meta.overall_duration, midi::sustain_pedal_controller, channel_idx,
+                                         ::ctrl_off));
     }
+
+    return {};
 }
 
-void FluidSequencer::add_control_change(engine::MidiTimeline &destination, const mpe::timestamp_t timestamp, const int midi_control_idx,
-                                        const channel_t channel_idx, const uint32_t value) {
+loia::Expected<void, StoreLimit> FluidSequencer::add_control_change(engine::MidiTimeline &destination, const mpe::timestamp_t timestamp,
+                                                                    const int midi_control_idx, const channel_t channel_idx,
+                                                                    const uint32_t value) {
     midi::Event cc(Event::Opcode::CONTROL_CHANGE, Event::MessageType::CHANNEL_VOICE10);
     cc.set_index(midi_control_idx);
     cc.set_channel(channel_idx);
     cc.set_data(value);
 
-    engine::emplace_checked(destination.events, engine::TimedMidiEvent{timestamp, cc});
+    if (!engine::try_emplace_checked(destination.events, engine::TimedMidiEvent{timestamp, cc})) {
+        return loia::Unexpected(StoreLimit{});
+    }
+    return {};
 }
 
-bool FluidSequencer::add_pitch_curve(engine::MidiTimeline &destination, const mpe::NoteRecord &note,
-                                     const loia::Span<const mpe::CurvePoint> pitch_curve, const mpe::ArticulationRecord &art_meta,
-                                     const channel_t channel_idx) {
+loia::Expected<bool, StoreLimit> FluidSequencer::add_pitch_curve(engine::MidiTimeline &destination, const mpe::NoteRecord &note,
+                                                                 const loia::Span<const mpe::CurvePoint> pitch_curve,
+                                                                 const mpe::ArticulationRecord &art_meta, const channel_t channel_idx) {
     constexpr std::uint32_t k_poll_stride = 4096;
     std::uint32_t work = 0;
 
     const timestamp_t note_timestamp_to = note.actual_timestamp + note.actual_duration;
     const timestamp_t pitch_bend_timestamp_to = loia::min(art_meta.timestamp + art_meta.overall_duration, note_timestamp_to);
 
-    add_pitch_bend(destination, pitch_bend_timestamp_to, channel_idx, 8192);
+    LOIA_TRY_VOID(add_pitch_bend(destination, pitch_bend_timestamp_to, channel_idx, 8192));
 
     auto curr_it = pitch_curve.begin();
     auto next_it = curr_it + 1;
@@ -399,7 +479,7 @@ bool FluidSequencer::add_pitch_curve(engine::MidiTimeline &destination, const mp
             const int bend_value = static_cast<int>(loia::round(point.y));
 
             if (time < pitch_bend_timestamp_to && bend_value != prev_bend_value) {
-                add_pitch_bend(destination, time, channel_idx, bend_value);
+                LOIA_TRY_VOID(add_pitch_bend(destination, time, channel_idx, bend_value));
             }
 
             prev_bend_value = bend_value;
@@ -409,16 +489,19 @@ bool FluidSequencer::add_pitch_curve(engine::MidiTimeline &destination, const mp
     return true;
 }
 
-void FluidSequencer::add_pitch_bend(engine::MidiTimeline &destination, const mpe::timestamp_t timestamp, const midi::channel_t channel_idx,
-                                    const uint32_t value) {
+loia::Expected<void, StoreLimit> FluidSequencer::add_pitch_bend(engine::MidiTimeline &destination, const mpe::timestamp_t timestamp,
+                                                                const midi::channel_t channel_idx, const uint32_t value) {
     midi::Event event(Event::Opcode::PITCH_BEND, Event::MessageType::CHANNEL_VOICE10);
     event.set_channel(channel_idx);
     event.set_data(value);
-    engine::emplace_checked(destination.events, engine::TimedMidiEvent{timestamp, event});
+    if (!engine::try_emplace_checked(destination.events, engine::TimedMidiEvent{timestamp, event})) {
+        return loia::Unexpected(StoreLimit{});
+    }
+    return {};
 }
 
-bool FluidSequencer::add_sostenuto_events(engine::MidiTimeline &destination,
-                                          const SostenutoTimeAndDurations &sostenuto_time_and_durations) {
+loia::Expected<bool, StoreLimit> FluidSequencer::add_sostenuto_events(engine::MidiTimeline &destination,
+                                                                      const SostenutoTimeAndDurations &sostenuto_time_and_durations) {
     constexpr std::uint32_t k_poll_stride = 4096;
     std::uint32_t work = 0;
 
@@ -442,16 +525,17 @@ bool FluidSequencer::add_sostenuto_events(engine::MidiTimeline &destination,
             const TimestampAndDuration &current_tn_d = channel_events[i];
             const timestamp_t timestamp_to = current_tn_d.timestamp + current_tn_d.duration;
 
-            add_control_change(destination, current_tn_d.timestamp, midi::sostenuto_pedal_controller, channel_idx, ::ctrl_on);
+            LOIA_TRY_VOID(
+                add_control_change(destination, current_tn_d.timestamp, midi::sostenuto_pedal_controller, channel_idx, ::ctrl_on));
 
             if (i == channel_events.size() - 1) {
-                add_control_change(destination, timestamp_to, midi::sostenuto_pedal_controller, channel_idx, ::ctrl_off);
+                LOIA_TRY_VOID(add_control_change(destination, timestamp_to, midi::sostenuto_pedal_controller, channel_idx, ::ctrl_off));
                 continue;
             }
 
             const TimestampAndDuration &next_tn_d = channel_events[i + 1];
             if (timestamp_to <= next_tn_d.timestamp) { // handle potential overlap
-                add_control_change(destination, timestamp_to, midi::sostenuto_pedal_controller, channel_idx, ::ctrl_off);
+                LOIA_TRY_VOID(add_control_change(destination, timestamp_to, midi::sostenuto_pedal_controller, channel_idx, ::ctrl_off));
             }
         }
     }

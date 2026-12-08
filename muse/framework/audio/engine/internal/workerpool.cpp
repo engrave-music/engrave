@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "workerpool.h"
 
-#include <stdexcept>
-
 #include <loia/algo.h>
+#include <loia/io.h>
 #include <loia/utility.h>
 
 using namespace muse::audio::engine;
@@ -51,15 +50,10 @@ void WorkerPool::loop(const std::size_t index) {
         while (state->next < state->count && !stop_.load(loia::MemoryOrder::Relaxed)) {
             const std::size_t task = state->next++;
             state.unlock();
-            std::exception_ptr error;
-            try {
-                task_fn(task);
-            } catch (...) {
-                error = std::current_exception();
-            }
+            loia::Expected<void, loia::String> res = task_fn(task);
             state = state_.lock();
-            if (error) {
-                if (!state->error) state->error = loia::move(error);
+            if (!res) {
+                if (!state->error) state->error = loia::move(res.error());
                 stop_.store(true, loia::MemoryOrder::Relaxed);
             }
         }
@@ -67,9 +61,9 @@ void WorkerPool::loop(const std::size_t index) {
     }
 }
 
-bool WorkerPool::start(std::size_t workers, const std::size_t count, const loia::FnRef<void(std::size_t) const> task) {
+bool WorkerPool::start(std::size_t workers, const std::size_t count, const TaskFn task) {
     auto state = state_.lock();
-    if (in_flight_) throw std::logic_error("WorkerPool::start called while a block is already in flight");
+    if (in_flight_) loia::panic("WorkerPool::start called while a block is already in flight");
     stop_.store(false, loia::MemoryOrder::Relaxed);
     if (count > 0) {
         workers = loia::clamp<std::size_t>(loia::min(workers, count), 1, k_max_workers);
@@ -81,7 +75,7 @@ bool WorkerPool::start(std::size_t workers, const std::size_t count, const loia:
     state->count = count;
     state->next = 0;
     state->running = state->participants;
-    state->error = nullptr;
+    state->error.reset();
     ++state->generation;
     in_flight_ = true;
     state.unlock();
@@ -89,46 +83,34 @@ bool WorkerPool::start(std::size_t workers, const std::size_t count, const loia:
     return true;
 }
 
-std::exception_ptr WorkerPool::end_block_locked(State &state) {
+loia::Optional<loia::String> WorkerPool::end_block_locked(State &state) {
     state.task.reset();
     state.participants = 0;
     in_flight_ = false;
-    return loia::exchange(state.error, nullptr);
+    return state.error.take();
 }
 
-bool WorkerPool::finish(const loia::FnRef<bool() const> poll) {
+WorkerPoolResult WorkerPool::finish(const loia::FnRef<bool() const> poll) {
     bool stopped = false;
-    std::exception_ptr poll_error;
     auto state = state_.lock();
     while (state->running != 0) {
         drained_.wait(state_, state, [](const State &s) { return s.running == 0; });
         if (state->running == 0 || stopped) continue;
         state.unlock();
-        try {
-            stopped = poll();
-        } catch (...) {
-            poll_error = std::current_exception();
-            stopped = true;
-        }
+        stopped = poll();
         if (stopped) stop_.store(true, loia::MemoryOrder::Relaxed);
         state = state_.lock();
     }
-    std::exception_ptr error = end_block_locked(*state);
+    loia::Optional<loia::String> error = end_block_locked(*state);
     state.unlock();
-    // Prioritize cancellation and poll exceptions over concurrent worker errors,
+    // Prioritize cancellation over concurrent worker errors,
     // including when a worker failed before the first poll tick elapsed.
     if (!stopped && error) {
-        try {
-            stopped = poll();
-        } catch (...) {
-            poll_error = std::current_exception();
-            stopped = true;
-        }
+        stopped = poll();
     }
-    if (poll_error) std::rethrow_exception(poll_error);
-    if (stopped) return false;
-    if (error) std::rethrow_exception(error);
-    return true;
+    if (stopped) return {WorkerPoolResult::Status::Cancelled, {}};
+    if (error) return {WorkerPoolResult::Status::Error, loia::move(*error)};
+    return {WorkerPoolResult::Status::Completed, {}};
 }
 
 void WorkerPool::abandon() noexcept {
@@ -138,18 +120,21 @@ void WorkerPool::abandon() noexcept {
     while (state->running != 0) {
         drained_.wait(state_, state, [](const State &s) { return s.running == 0; });
     }
-    end_block_locked(*state);
+    loia::ignore = end_block_locked(*state);
 }
 
-bool WorkerPool::run(std::size_t workers, const std::size_t count, const loia::FnRef<void(std::size_t) const> task,
-                     const loia::FnRef<bool() const> poll) {
+WorkerPoolResult WorkerPool::run(std::size_t workers, const std::size_t count, const TaskFn task, const loia::FnRef<bool() const> poll) {
     if (start(workers, count, task)) return finish(poll);
     for (std::size_t i = 0; i < count; ++i) {
         if (poll()) {
             stop_.store(true, loia::MemoryOrder::Relaxed);
-            return false;
+            return {WorkerPoolResult::Status::Cancelled, {}};
         }
-        task(i);
+        if (auto res = task(i); !res) {
+            stop_.store(true, loia::MemoryOrder::Relaxed);
+            if (poll()) return {WorkerPoolResult::Status::Cancelled, {}};
+            return {WorkerPoolResult::Status::Error, loia::move(res.error())};
+        }
     }
-    return true;
+    return {WorkerPoolResult::Status::Completed, {}};
 }

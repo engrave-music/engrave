@@ -70,7 +70,7 @@ PlaybackContextPtr make_context(const Score *score, bool update_first_part = fal
     PlaybackContextPtr ctx = loia::make_arc<PlaybackContext>(score);
     if (update_first_part) {
         const TrackRange range = score->parts().front()->track_range();
-        (*ctx)->update(range.start_track, range.end_track, 0, score->end_tick().ticks());
+        EXPECT_TRUE((*ctx)->update(range.start_track, range.end_track, 0, score->end_tick().ticks()).has_value());
     }
     return ctx;
 }
@@ -96,7 +96,7 @@ struct TimelineSequencer : FluidSequencer {
 
 void load_sequencer(TimelineSequencer &sequencer, const TrackEvents &track, const bool use_dynamic_events) {
     sequencer.init(track.setup, loia::nullopt, use_dynamic_events, k_fluid_channel_count);
-    sequencer.load(track);
+    EXPECT_TRUE(sequencer.load(track).has_value());
 }
 
 std::vector<const midi::Event *> midi_events_at(const TimelineSequencer &sequencer, const timestamp_t timestamp,
@@ -184,16 +184,16 @@ void verify_mixed_before_group(const Score *score, const Chord *chord, const Mix
     EXPECT_EQ(p.nominal_timestamp, exp.principal_start);
     EXPECT_EQ(p.nominal_duration, exp.principal_duration);
     EXPECT_EQ(p.actual_timestamp, p.nominal_timestamp);
-    EXPECT_FALSE(contains_articulation(result.note_articulations(p), ArticulationType::PRE_APPOGGIATURA));
-    EXPECT_FALSE(contains_articulation(result.note_articulations(p), ArticulationType::ACCIACCATURA));
+    EXPECT_FALSE(contains_articulation(result.note_articulations(p).value(), ArticulationType::PRE_APPOGGIATURA));
+    EXPECT_FALSE(contains_articulation(result.note_articulations(p).value(), ArticulationType::ACCIACCATURA));
     if (exp.with_after) {
-        EXPECT_FALSE(contains_articulation(result.note_articulations(p), ArticulationType::POST_APPOGGIATURA));
+        EXPECT_FALSE(contains_articulation(result.note_articulations(p).value(), ArticulationType::POST_APPOGGIATURA));
     }
 
     duration_t nominal_sum = 0;
     for (const NoteRecord *note : before) {
         const bool is_acciaccatura = note->nominal_pitch_level == exp.acciaccatura_pitch;
-        const auto arts = result.note_articulations(*note);
+        const auto arts = result.note_articulations(*note).value();
         EXPECT_TRUE(contains_articulation(arts, is_acciaccatura ? ArticulationType::ACCIACCATURA : ArticulationType::PRE_APPOGGIATURA));
         EXPECT_FALSE(contains_articulation(arts, is_acciaccatura ? ArticulationType::PRE_APPOGGIATURA : ArticulationType::ACCIACCATURA));
         if (exp.with_after) {
@@ -208,7 +208,7 @@ void verify_mixed_before_group(const Score *score, const Chord *chord, const Mix
     }
 
     for (const NoteRecord *note : after) {
-        const auto arts = result.note_articulations(*note);
+        const auto arts = result.note_articulations(*note).value();
         EXPECT_TRUE(contains_articulation(arts, ArticulationType::POST_APPOGGIATURA));
         EXPECT_FALSE(contains_articulation(arts, ArticulationType::PRE_APPOGGIATURA));
         EXPECT_FALSE(contains_articulation(arts, ArticulationType::ACCIACCATURA));
@@ -357,7 +357,7 @@ TEST(EngravingArticulationPrecedenceTests, GraceBeforeAndAfterInMultibend) {
              {0, 0}, {1600, 100}, {3300, 0}, {5000, 100}, {5800, 200}, {8700, 100}, {9500, 200}, {9700, 100}}) {
         expected_pitch_curve.emplace(at, val);
     }
-    EXPECT_TRUE(tests::curve_matches(events.pitch_curve(events.notes.front()), expected_pitch_curve));
+    EXPECT_TRUE(tests::curve_matches(events.pitch_curve(events.notes.front()).value(), expected_pitch_curve));
 }
 
 // Program choice: technique wins over timbre, channel allocation order, and STANDARD / override bypasses.
@@ -375,7 +375,7 @@ TEST(EngravingArticulationPrecedenceTests, ProgramChoice) {
     };
     const auto resolve = [](ChannelMap &channels, const TrackEvents &track) {
         const auto &note = track.notes.front();
-        return channels.resolve_channel_for_event(note, track.note_articulations(note));
+        return channels.resolve_channel_for_event(note, track.note_articulations(note).value());
     };
     auto subs = [](auto... items) {
         const SoundSubCategory arr[] = {items...};
@@ -410,7 +410,7 @@ TEST(EngravingArticulationPrecedenceTests, ProgramChoice) {
         ASSERT_EQ(channels.channel_count(), 1u);
 
         const TrackEvents both = make_typed_track({c.timbre, c.technique});
-        const auto articulations = both.note_articulations(both.notes.front());
+        const auto articulations = both.note_articulations(both.notes.front()).value();
         ASSERT_EQ(articulations.size(), 2u);
         EXPECT_EQ(channels.select_program_articulation(articulations), c.technique);
 
@@ -461,11 +461,11 @@ TEST(EngravingArticulationPrecedenceTests, NaturalFallback) {
         FreezeProgress progress;
         emit_note(track, 0, note, articulations, {}, progress);
         ASSERT_EQ(track.notes.size(), 1u);
-        ASSERT_EQ(track.note_articulations(track.notes.front()).size(), 2u);
+        ASSERT_EQ(track.note_articulations(track.notes.front()).value().size(), 2u);
 
         EXPECT_EQ(articulations.average_dynamic_offset_map().empty(), c.expect_empty);
         EXPECT_EQ(articulations.average_max_amplitude_level(), c.expect_empty ? 0 : dynamic_level_from_type(mpe::DynamicType::NATURAL));
-        EXPECT_EQ(track.expression_curve(track.notes.front()).empty(), c.expect_empty);
+        EXPECT_EQ(track.expression_curve(track.notes.front()).value().empty(), c.expect_empty);
 
         for (const bool single_note_dynamics : {true, false}) {
             track.setup = PlaybackSetupData(SoundId::PIANO, SoundCategory::KEYBOARDS, {}, single_note_dynamics);
@@ -708,7 +708,7 @@ TEST(EngravingArticulationPrecedenceTests, MultibendInheritedGraceMarker) {
         const TrackEvents result = render_chord(first, profile, playback_ctx);
         const NoteRecord *bend = nullptr;
         for (const NoteRecord &note : result.notes) {
-            if (contains_articulation(result.note_articulations(note), ArticulationType::MULTIBEND)) {
+            if (contains_articulation(result.note_articulations(note).value(), ArticulationType::MULTIBEND)) {
                 bend = &note;
             }
         }
@@ -720,7 +720,7 @@ TEST(EngravingArticulationPrecedenceTests, MultibendInheritedGraceMarker) {
         } else {
             // G4 is delayed by its own acciaccatura (31.25 ms), arriving at 531,250 us (53%) of the 1 s bend.
             EXPECT_EQ(bend->actual_timestamp + bend->actual_duration, 1000000);
-            const auto curve = result.pitch_curve(*bend);
+            const auto curve = result.pitch_curve(*bend).value();
             const auto point = loia::find_if(curve.begin(), curve.end(), [](const CurvePoint &p) noexcept { return p.at == 5300; });
             ASSERT_NE(point, curve.end());
             EXPECT_EQ(point->value, 150);

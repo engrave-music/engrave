@@ -22,8 +22,6 @@
 
 #include "edittimesig.h"
 
-#include <stdexcept>
-
 #include <loia/algo.h>
 #include <loia/hash_map.h>
 #include <loia/utility.h>
@@ -203,6 +201,7 @@ bool EditTimeSig::rewrite_measures(Score *score, Measure *start_measure, Measure
             for (size_t si = 0; si < score->nstaves(); ++si) {
                 if (score->staff(si)->time_stretch(m->tick()) != Fraction(1, 1)) {
                     // we cannot change a staff with a local time signature
+                    if (auto *master = score->master_score()) master->cmd_state().set_error(MsError::DEST_LOCAL_TIME_SIGNATURE);
                     return false;
                 }
                 if (m == end_measure) {
@@ -473,7 +472,7 @@ bool EditTimeSig::rewrite_measures(Score *score, Measure *fm, const Fraction &ns
 //    to gui command (drop timesig on measure or timesig)
 //---------------------------------------------------------
 
-void EditTimeSig::add_time_sig(Score *score, Measure *fm, staff_idx_t staff_idx, TimeSig *ts, bool local) {
+bool EditTimeSig::add_time_sig(Score *score, Measure *fm, staff_idx_t staff_idx, TimeSig *ts, bool local) {
     OwnedPtr<TimeSig> owned_signature(ts);
 
     if (fm->is_mm_rest()) {
@@ -503,7 +502,7 @@ void EditTimeSig::add_time_sig(Score *score, Measure *fm, staff_idx_t staff_idx,
         //  ignore if there is already a timesig
         //  with same values
         //
-        return;
+        return true;
     }
 
     if (!local && !(ots && ots->sig() == ns && ots->stretch() == ts->stretch()) &&
@@ -514,7 +513,7 @@ void EditTimeSig::add_time_sig(Score *score, Measure *fm, staff_idx_t staff_idx,
             first = first->next_measure();
             if (first->find_segment(SegmentType::TIME_SIG, first->tick())) first = nullptr;
         }
-        if (first && !tuplets_fit_rewrite(master, first, ns)) return;
+        if (first && !tuplets_fit_rewrite(master, first, ns)) return false;
     }
 
     seg = fm->ensure_segment(SegmentType::TIME_SIG, tick);
@@ -595,7 +594,10 @@ void EditTimeSig::add_time_sig(Score *score, Measure *fm, staff_idx_t staff_idx,
                 for (size_t i = 0; i < score->nstaves(); ++i) {
                     if (score->staff(i)->time_sig(tick) && score->staff(i)->time_sig(tick)->is_local()) {
                         if (!rewrite_measures(m_score, mf, ns, i)) {
-                            throw std::runtime_error("the engine could not rewrite measures");
+                            if (auto *master = score->master_score(); master && master->cmd_state().error == MsError::MS_NO_ERROR) {
+                                master->cmd_state().set_error(MsError::CORRUPTED_MEASURE);
+                            }
+                            return false;
                         }
                     }
                 }
@@ -610,7 +612,10 @@ void EditTimeSig::add_time_sig(Score *score, Measure *fm, staff_idx_t staff_idx,
             auto staff_idx_range_on_master = get_staff_idx_range(m_score);
             if (staff_idx_range_on_master.second != staff_idx_range_on_master.first &&
                 !rewrite_measures(m_score, mf, ns, local ? staff_idx_range_on_master.first : muse::nidx)) {
-                throw std::runtime_error("the engine could not rewrite measures");
+                if (auto *master = score->master_score(); master && master->cmd_state().error == MsError::MS_NO_ERROR) {
+                    master->cmd_state().set_error(MsError::CORRUPTED_MEASURE);
+                }
+                return false;
             }
         }
         // add the time signatures
@@ -657,13 +662,14 @@ void EditTimeSig::add_time_sig(Score *score, Measure *fm, staff_idx_t staff_idx,
             }
         }
     }
+    return true;
 }
 
 //---------------------------------------------------------
 //   removeTimeSig
 //---------------------------------------------------------
 
-void EditTimeSig::remove_time_sig(Score *score, TimeSig *ts) {
+bool EditTimeSig::remove_time_sig(Score *score, TimeSig *ts) {
     Measure *m = ts->measure();
     Segment *s = ts->segment();
 
@@ -671,7 +677,7 @@ void EditTimeSig::remove_time_sig(Score *score, TimeSig *ts) {
     // we cannot remove a courtesy time signature
     //
     if (s->is_courtesy_segment()) {
-        return;
+        return false;
     }
     Fraction tick = m->tick();
 
@@ -687,7 +693,7 @@ void EditTimeSig::remove_time_sig(Score *score, TimeSig *ts) {
     Segment *rs = rm->find_segment(SegmentType::TIME_SIG, s->tick());
     Measure *pm = m->prev_measure();
     Fraction ns(pm ? pm->timesig() : Fraction(4, 4));
-    if (!tuplets_fit_rewrite(r_score, rm, ns, rs)) return;
+    if (!tuplets_fit_rewrite(r_score, rm, ns, rs)) return false;
     if (rs) {
         r_score->remove_element_linked(rs);
     }
@@ -700,31 +706,34 @@ void EditTimeSig::remove_time_sig(Score *score, TimeSig *ts) {
     }
 
     if (!rewrite_measures(r_score, rm, ns, muse::nidx)) {
-        throw std::runtime_error("the engine could not rewrite measures while removing the time signature");
-    } else {
-        m = score->tick2measure(tick); // old m may have been replaced
-        // hack: fix measure rest durations for staves with local time signatures
-        // if a time signature was deleted to reveal a previous local one,
-        // then rewriteMeasures() got the measure rest durations wrong
-        // (if we fixed it to work for delete, it would fail for add)
-        // so we will fix measure rest durations here
-        // TODO: fix rewriteMeasures() to get this right
-        for (size_t i = 0; i < score->nstaves(); ++i) {
-            TimeSig *tsig = score->staff(i)->time_sig(tick);
-            if (tsig && tsig->is_local()) {
-                for (Measure *nm = m; nm; nm = nm->next_measure()) {
-                    // stop when time signature changes
-                    if (score->staff(i)->time_sig(nm->tick()) != tsig) {
-                        break;
-                    }
-                    // fix measure rest duration
-                    ChordRest *cr = nm->find_chord_rest(nm->tick(), i * ::mu::engraving::voices);
-                    if (cr && cr->is_rest() && cr->duration_type() == DurationType::V_MEASURE) {
-                        cr->change_property(Pid::DURATION, nm->stretched_len(score->staff(i)));
-                    }
-                    //cr->setTicks(nm->stretchedLen(staff(i)));
+        if (auto *master = score->master_score(); master && master->cmd_state().error == MsError::MS_NO_ERROR) {
+            master->cmd_state().set_error(MsError::CORRUPTED_MEASURE);
+        }
+        return false;
+    }
+    m = score->tick2measure(tick); // old m may have been replaced
+    // hack: fix measure rest durations for staves with local time signatures
+    // if a time signature was deleted to reveal a previous local one,
+    // then rewriteMeasures() got the measure rest durations wrong
+    // (if we fixed it to work for delete, it would fail for add)
+    // so we will fix measure rest durations here
+    // TODO: fix rewriteMeasures() to get this right
+    for (size_t i = 0; i < score->nstaves(); ++i) {
+        TimeSig *tsig = score->staff(i)->time_sig(tick);
+        if (tsig && tsig->is_local()) {
+            for (Measure *nm = m; nm; nm = nm->next_measure()) {
+                // stop when time signature changes
+                if (score->staff(i)->time_sig(nm->tick()) != tsig) {
+                    break;
                 }
+                // fix measure rest duration
+                ChordRest *cr = nm->find_chord_rest(nm->tick(), i * ::mu::engraving::voices);
+                if (cr && cr->is_rest() && cr->duration_type() == DurationType::V_MEASURE) {
+                    cr->change_property(Pid::DURATION, nm->stretched_len(score->staff(i)));
+                }
+                //cr->setTicks(nm->stretchedLen(staff(i)));
             }
         }
     }
+    return true;
 }

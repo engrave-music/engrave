@@ -2,10 +2,10 @@
 #include "playback_dump.h"
 
 #include <array>
-#include <stdexcept>
 #include <string>
 
 #include <loia/fmt.h>
+#include <loia/io.h>
 #include <loia/span.h>
 
 int main() {
@@ -32,6 +32,8 @@ int main() {
                         "event 4\ntext 0 0 0:\nevent 1\narrangement 20 20 1000 1000 0 0 f64:4000000000000000\n"
                         "pitch 6000\n curve 0\nexpression 5000 0\n curve 0\narticulations 0\n"
                         "averages 10000 0 0 0 0\n curve 0\n curve 0\n")) {
-        throw std::runtime_error(std::string(value.data(), value.size()));
+        loia::eprintln("{}", value);
+        return 1;
     }
+    return 0;
 }

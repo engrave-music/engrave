@@ -24,10 +24,10 @@
 
 #include <cassert>
 #include <complex>
-#include <new>
 
 #include <loia/algo.h>
 #include <loia/math.h>
+#include <loia/try.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -263,7 +263,7 @@ ReverbProcessor::ReverbProcessor(const AudioFxParams &params) : params_(params) 
     set_parameter(Params::FEEDBACK_TOP, get_parameter(Params::FEEDBACK_TOP));
 }
 
-void ReverbProcessor::init(const OutputSpec &spec) { set_output_spec(spec); }
+loia::Expected<void, loia::String> ReverbProcessor::init(const OutputSpec &spec) { return set_output_spec(spec); }
 
 ReverbProcessor::~ReverbProcessor() {
     simd::aligned_delete(d);
@@ -276,10 +276,10 @@ loia::String ReverbProcessor::name() const { return "Muse/Reverb"; }
 
 const AudioFxParams &ReverbProcessor::params() const { return params_; }
 
-void ReverbProcessor::set_output_spec(const OutputSpec &spec) {
-    IF_ASSERT_FAILED(spec.is_valid()) { return; }
+loia::Expected<void, loia::String> ReverbProcessor::set_output_spec(const OutputSpec &spec) {
+    IF_ASSERT_FAILED(spec.is_valid()) { return loia::err(loia::String("invalid reverb output spec")); }
 
-    set_format(spec.audio_channel_count, spec.sample_rate, spec.samples_per_channel);
+    return set_format(spec.audio_channel_count, spec.sample_rate, spec.samples_per_channel);
 }
 
 bool ReverbProcessor::active() const { return params_.active; }
@@ -290,34 +290,36 @@ void ReverbProcessor::set_mode(const ProcessMode) {}
 
 bool ReverbProcessor::should_process_during_silence() const { return false; }
 
-void ReverbProcessor::process(float *buffer, samples_t sample_count, samples_t) {
+loia::Expected<void, loia::String> ReverbProcessor::process(float *buffer, samples_t sample_count, samples_t) {
     // A failed earlier resize leaves no signal buffers; retry the allocation.
-    if (processor_.block_size != static_cast<int>(sample_count) || !signal_buffers_) {
-        set_format(processor_.audio_channels_count_value, processor_.sample_rate_value, sample_count);
+    if (processor_.block_size != static_cast<int>(sample_count) || signal_ptrs_.empty()) {
+        LOIA_TRY_VOID(set_format(processor_.audio_channels_count_value, processor_.sample_rate_value, sample_count));
     }
 
     for (samples_t sample_index = 0; sample_index < sample_count; ++sample_index) {
         size_t offset = sample_index * processor_.audio_channels_count_value;
 
         for (audioch_t audio_channel_index = 0; audio_channel_index < processor_.audio_channels_count_value; ++audio_channel_index) {
-            signal_buffers_[audio_channel_index][sample_index] = buffer[offset + audio_channel_index];
+            signal_ptrs_[audio_channel_index][sample_index] = buffer[offset + audio_channel_index];
         }
     }
 
     switch (delays_) {
-        case 24: process_lines<24>(signal_buffers_, static_cast<int32_t>(sample_count)); break;
-        case 16: process_lines<16>(signal_buffers_, static_cast<int32_t>(sample_count)); break;
-        case 12: process_lines<12>(signal_buffers_, static_cast<int32_t>(sample_count)); break;
-        default: process_lines<8>(signal_buffers_, static_cast<int32_t>(sample_count)); break;
+        case 24: process_lines<24>(signal_ptrs_.data(), static_cast<int32_t>(sample_count)); break;
+        case 16: process_lines<16>(signal_ptrs_.data(), static_cast<int32_t>(sample_count)); break;
+        case 12: process_lines<12>(signal_ptrs_.data(), static_cast<int32_t>(sample_count)); break;
+        default: process_lines<8>(signal_ptrs_.data(), static_cast<int32_t>(sample_count)); break;
     }
 
     for (samples_t sample_index = 0; sample_index < sample_count; ++sample_index) {
         size_t offset = sample_index * processor_.audio_channels_count_value;
 
         for (audioch_t audio_channel_index = 0; audio_channel_index < processor_.audio_channels_count_value; ++audio_channel_index) {
-            buffer[offset + audio_channel_index] = signal_buffers_[audio_channel_index][sample_index];
+            buffer[offset + audio_channel_index] = signal_ptrs_[audio_channel_index][sample_index];
         }
     }
+
+    return {};
 }
 
 void ReverbProcessor::get_parameter_info(int32_t index, ParameterInfo &info) {
@@ -474,10 +476,13 @@ void ReverbProcessor::set_parameter(int32_t index, float new_value) {
 thread_local int ReverbProcessor::fail_signal_allocation = -1;
 #endif
 
-bool ReverbProcessor::set_format(audioch_t audio_channels_count, double sample_rate, int32_t maximum_block_size) {
-    IF_ASSERT_FAILED(audio_channels_count > 0 && audio_channels_count <= 2) { return false; }
+loia::Expected<void, loia::String> ReverbProcessor::set_format(audioch_t audio_channels_count, double sample_rate,
+                                                               int32_t maximum_block_size) {
+    IF_ASSERT_FAILED(audio_channels_count > 0 && audio_channels_count <= 2) {
+        return loia::err(loia::String("invalid reverb channel count"));
+    }
 
-    if (signal_buffers_) {
+    if (!signal_ptrs_.empty()) {
         if (audio_channels_count > processor_.audio_channels_count_value || maximum_block_size > processor_.block_size) {
             delete_signal_buffers();
         }
@@ -486,33 +491,41 @@ bool ReverbProcessor::set_format(audioch_t audio_channels_count, double sample_r
     // Store base information
     processor_.set_format(audio_channels_count, sample_rate, maximum_block_size);
 
-    if (!signal_buffers_) {
-        // Publish only complete storage. Sample arrays retain default (uninitialized)
-        // allocation, preserving the DSP's existing initialization and contents.
-        const auto checkpoint = [](int allocation) {
+    if (signal_ptrs_.empty()) {
+        // Publish only complete storage.
+        const auto checkpoint = [](int allocation) -> bool {
 #ifdef ENGRAVE_PLAYBACK_HARNESS
-            if (fail_signal_allocation == allocation) throw std::bad_alloc();
+            if (fail_signal_allocation == allocation) return false;
 #else
             loia::ignore = allocation;
 #endif
+            return true;
         };
-        checkpoint(0);
-        float **pointers = new float *[processor_.audio_channels_count_value]();
-        audioch_t allocated = 0;
-        auto cleanup = loia::make_defer([&]() noexcept {
-            for (audioch_t i = 0; i < allocated; ++i) {
-                delete[] pointers[i];
-            }
-            delete[] pointers;
-        });
-        for (audioch_t i = 0; i < processor_.audio_channels_count_value; ++i) {
-            checkpoint(i + 1);
-            pointers[i] = new float[maximum_block_size];
-            allocated = static_cast<audioch_t>(i + 1);
+        if (!checkpoint(0)) {
+            return loia::err(loia::String("injected allocation failure"));
         }
-        cleanup.dismiss();
-        signal_buffer_channels_ = processor_.audio_channels_count_value;
-        signal_buffers_ = pointers;
+        loia::Vec<loia::Vec<float>> storage;
+        loia::Vec<float *> ptrs;
+        if (!storage.try_reserve(processor_.audio_channels_count_value) || !ptrs.try_reserve(processor_.audio_channels_count_value)) {
+            return loia::err(loia::String("reverb signal buffer allocation failed"));
+        }
+        for (audioch_t i = 0; i < processor_.audio_channels_count_value; ++i) {
+            if (!checkpoint(i + 1)) {
+                return loia::err(loia::String("injected allocation failure"));
+            }
+            loia::Vec<float> channel;
+            if (!channel.try_reserve(static_cast<loia::usize>(maximum_block_size))) {
+                return loia::err(loia::String("reverb signal buffer allocation failed"));
+            }
+            channel.resize(static_cast<loia::usize>(maximum_block_size));
+            ptrs.push_back(channel.data());
+            storage.push_back(loia::move(channel));
+        }
+        for (audioch_t i = 0; i < processor_.audio_channels_count_value; ++i) {
+            ptrs[i] = storage[i].data();
+        }
+        signal_storage_ = loia::move(storage);
+        signal_ptrs_ = loia::move(ptrs);
     }
 
     d->work_buffer.set_size(2, maximum_block_size);
@@ -562,17 +575,12 @@ bool ReverbProcessor::set_format(audioch_t audio_channels_count, double sample_r
     set_parameter(Params::HIGH_CUT_FREQ, get_parameter(Params::HIGH_CUT_FREQ));
     set_parameter(Params::QUALITY, get_parameter(Params::QUALITY));
 
-    return true;
+    return {};
 }
 
 void ReverbProcessor::delete_signal_buffers() {
-    for (audioch_t i = 0; i < signal_buffer_channels_; ++i) {
-        delete[] signal_buffers_[i];
-    }
-
-    delete[] signal_buffers_;
-    signal_buffers_ = nullptr;
-    signal_buffer_channels_ = 0;
+    signal_ptrs_.clear();
+    signal_storage_.clear();
 }
 
 void ReverbProcessor::reset() {

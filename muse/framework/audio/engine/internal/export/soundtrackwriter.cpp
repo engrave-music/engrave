@@ -23,7 +23,6 @@
 #include "soundtrackwriter.h"
 
 #include <cstdint>
-#include <exception>
 
 #include <loia/algo.h>
 #include <loia/array.h>
@@ -191,8 +190,6 @@ struct SoundTrackWriter::AsyncEncoder {
     Outcome outcome() const { return outcome_; }
 
     const loia::Expected<void, loia::String> &end_ret() const { return end_ret_; }
-
-    std::exception_ptr error() const { return error_; }
 private:
     using State = AsyncEncoderState;
 
@@ -232,19 +229,12 @@ private:
         const auto stopping = [this] { return stop_.load(loia::MemoryOrder::Relaxed); };
         OfflineCancellation cancellation(stopping);
         OfflineCancellation::EncodingScope phase;
-        Outcome outcome = Outcome::ABORTED;
         loia::Expected<void, loia::String> end_ret;
-        std::exception_ptr error;
-        try {
-            outcome = encode_all(end_ret);
-        } catch (...) {
-            error = std::current_exception();
-        }
+        const Outcome outcome = encode_all(end_ret);
         {
             auto state = state_.lock();
             outcome_ = outcome;
             end_ret_ = loia::move(end_ret);
-            error_ = loia::move(error);
             encode_seconds_ = OfflineTiming::current().encode;
             flush_seconds_ = OfflineTiming::current().flush;
             state->done = true;
@@ -273,24 +263,6 @@ private:
                 slot = &slots_[state->consumed % k_slots];
             }
             const float *input = slot->silent ? writer_.interm_buffer_.data() : slot->samples.data();
-            // As on the calling thread, a failed or throwing stream is still ended unless cancelled;
-            // keep the primary encode failure or exception if finalization itself throws.
-            const auto end_failed_stream = [&] {
-                if (stop_.load(loia::MemoryOrder::Relaxed)) return;
-                try {
-                    OfflineTimer timer(timing.encode);
-                    loia::ignore = (*encoder)->end();
-                } catch (...) {}
-            };
-
-            struct FailedStreamGuard {
-                const decltype(end_failed_stream) &fn;
-                bool ok = false;
-
-                ~FailedStreamGuard() noexcept {
-                    if (!ok) fn();
-                }
-            } guard{end_failed_stream};
 
             size_t encoded = 0;
             {
@@ -298,9 +270,13 @@ private:
                 encoded = (*encoder)->encode(slot->frames, input);
             }
             if (encoded == 0) {
+                // As on the calling thread, a failed stream is still ended unless cancelled.
+                if (!stop_.load(loia::MemoryOrder::Relaxed)) {
+                    OfflineTimer timer(timing.encode);
+                    loia::ignore = (*encoder)->end();
+                }
                 return Outcome::ENCODE_FAILED;
             }
-            guard.ok = true;
             {
                 auto state = state_.lock();
                 ++state->consumed;
@@ -323,7 +299,6 @@ private:
     // Written once by the encoder thread before setting done, read after thread_.join().
     Outcome outcome_ = Outcome::ABORTED;
     loia::Expected<void, loia::String> end_ret_;
-    std::exception_ptr error_;
     double encode_seconds_ = 0, flush_seconds_ = 0;
     // Calling thread only.
     std::uint64_t next_produce_ = 0;
@@ -402,12 +377,9 @@ loia::Expected<void, loia::String> SoundTrackWriter::write() {
     bool finalized = false;
     const auto finish_offline = loia::make_defer([&] {
         source_->cancel_prefetch();
-        // Keep cleanup on an exception without terminating if finalization throws.
         if (!is_aborted_ && !finalized) {
-            try {
-                OfflineTimer timer(OfflineTiming::current().encode);
-                loia::ignore = (*encoder_ptr_)->end();
-            } catch (...) {}
+            OfflineTimer timer(OfflineTiming::current().encode);
+            loia::ignore = (*encoder_ptr_)->end();
         }
 
         is_aborted_ = false;
@@ -420,16 +392,7 @@ loia::Expected<void, loia::String> SoundTrackWriter::write() {
         finalized = true;
         OfflineTimer timer(OfflineTiming::current().encode);
         OfflineTimer flush_timer(OfflineTiming::current().flush);
-        loia::Expected<void, loia::String> final_ret;
-        if (!ret) {
-            try {
-                final_ret = (*encoder_ptr_)->end();
-            } catch (...) {
-                // Encoding already failed; preserve that first error.
-            }
-        } else {
-            final_ret = (*encoder_ptr_)->end();
-        }
+        const loia::Expected<void, loia::String> final_ret = (*encoder_ptr_)->end();
         if (poll_cancellation()) return loia::Unexpected(loia::String("cancelled"));
         // Encoding may already have failed; preserve that first error.
         if (ret && !final_ret) return final_ret;
@@ -443,7 +406,7 @@ loia::Optional<loia::Expected<void, loia::String>> SoundTrackWriter::write_async
     if (!encoder.start()) return loia::nullopt;
 
     source_->set_mode(ProcessMode::PLAYING_OFFLINE);
-    // Declared after the encoder, so unwinding drains prefetched synthesis before the encoder joins.
+    // Declared after the encoder, so cleanup drains prefetched synthesis before the encoder joins.
     const auto finish_offline = loia::make_defer([&] {
         source_->cancel_prefetch();
         is_aborted_ = false;
@@ -452,7 +415,6 @@ loia::Optional<loia::Expected<void, loia::String>> SoundTrackWriter::write_async
     WriteResult ret = write_streaming(encoder);
     encoder.finish(static_cast<bool>(ret));
     if (poll_cancellation()) return WriteResult(loia::Unexpected(loia::String("cancelled")));
-    if (const std::exception_ptr error = encoder.error()) std::rethrow_exception(error);
     switch (encoder.outcome()) {
         case AsyncEncoder::Outcome::NO_ENCODER: return WriteResult(loia::Unexpected(loia::String("failed to create encoder")));
         case AsyncEncoder::Outcome::ENCODE_FAILED: return WriteResult(loia::Unexpected(loia::String("audio encoding failed")));
@@ -507,7 +469,9 @@ loia::Expected<void, loia::String> SoundTrackWriter::write_streaming(Sink &sink)
                 const samples_t next_start = frames_written + chunk;
                 const samples_t next = next_start < audio_end ? loia::min<samples_t>(render_step_, audio_end - next_start) : 0;
                 OfflineTimer timer(OfflineTiming::current().render);
-                source_->process(buffer, chunk, next);
+                if (auto processed = source_->process(buffer, chunk, next); !processed) {
+                    return loia::Unexpected(loia::move(processed.error()));
+                }
             }
 
             if (poll_cancellation()) return loia::Unexpected(loia::String("cancelled"));

@@ -63,6 +63,8 @@ struct XmlStreamWriter {
 
     void set_device(io::IODevice *dev);
     void flush();
+    bool has_error() const noexcept;
+    void set_error() noexcept;
 
     void start_document();
     void write_doctype(loia::StrView type);

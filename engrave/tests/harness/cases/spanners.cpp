@@ -2,13 +2,13 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include <loia/arc.h>
 #include <loia/flat_set.h>
+#include <loia/io.h>
 
 #include "engrave/src/api/handles.h"
 #include "engrave/src/api/pid_support.h"
@@ -57,7 +57,7 @@ std::pair<ChordRest *, ChordRest *> neighbours(Document &document) {
     for (const auto &rests : tracks(document))
         for (std::size_t i = 1; i < rests.size(); ++i)
             if (rests[i - 1]->tick() + rests[i - 1]->ticks() == rests[i]->tick()) return {rests[i - 1], rests[i]};
-    throw std::invalid_argument("the fixture has no two neighbouring chord rests to span");
+    loia::panic("the fixture has no two neighbouring chord rests to span");
 }
 
 Note *tiable_note(Document &document) {
@@ -69,7 +69,7 @@ Note *tiable_note(Document &document) {
                 if (!note->tie_for() && !note->tie_back() && end && !end->tie_back()) return note;
             }
         }
-    throw std::invalid_argument("the fixture has no note that a tie can follow");
+    loia::panic("the fixture has no note that a tie can follow");
 }
 
 bool tuplet_fits(const ChordRest &rest, int actual, int normal) {
@@ -94,7 +94,7 @@ std::vector<ChordRest *> tuplet_rests(Document &document, std::size_t count, int
             if (fits) return {rests.begin() + static_cast<std::ptrdiff_t>(i), rests.begin() + static_cast<std::ptrdiff_t>(i + count)};
         }
     }
-    throw std::invalid_argument("the fixture has no chord rest a tuplet divides");
+    loia::panic("the fixture has no chord rest a tuplet divides");
 }
 
 OpCase spanner_case(std::string name, std::string fixture, std::string type, bool exact_end,

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include <loia/fmt.h>
+#include <loia/io.h>
 #include <loia/limits.h>
 #include <loia/math.h>
 #include <loia/optional.h>
@@ -42,7 +43,7 @@ std::string to_std(loia::StrView text) { return std::string(text.data(), text.si
 std::string jianpu_source_with(std::string_view before_first_chord) {
     auto xml = read_text(jianpu_fixture());
     const auto at = xml.find("<Chord>");
-    if (at == std::string::npos) throw std::runtime_error("jianpu fixture has no chord");
+    if (at == std::string::npos) loia::panic("jianpu fixture has no chord");
     xml.insert(at, before_first_chord);
     return xml;
 }
@@ -51,7 +52,7 @@ std::string jianpu_score(loia::StrView measures) {
     auto xml = read_text(jianpu_fixture());
     const auto first = xml.find("<Measure>");
     const auto end = xml.find("</Staff>", first);
-    if (first == std::string::npos || end == std::string::npos) throw std::runtime_error("jianpu fixture has no measures");
+    if (first == std::string::npos || end == std::string::npos) loia::panic("jianpu fixture has no measures");
     return xml.replace(first, end - first, measures.data(), measures.size());
 }
 
@@ -70,7 +71,7 @@ std::string rest(loia::StrView duration, loia::StrView tags = "") {
 ChordRest *chord_rest_at(Score &score, Fraction tick, track_idx_t track = 0) {
     Segment *segment = score.tick2segment(tick, true, SegmentType::CHORD_REST);
     EngravingItem *item = segment ? segment->element(track) : nullptr;
-    if (!item || !item->is_chord_rest()) throw std::runtime_error(loia::format("no chord rest at {}", tick.ticks()).c_str());
+    if (!item || !item->is_chord_rest()) loia::panic(loia::format("no chord rest at {}", tick.ticks()));
     return to_chord_rest(item);
 }
 

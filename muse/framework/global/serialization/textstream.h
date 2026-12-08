@@ -31,10 +31,11 @@
 namespace muse {
 namespace io {
 struct IODevice;
+struct WriteBudget;
 } // namespace io
 
 struct TextStream {
-    TextStream() = default;
+    TextStream();
     explicit TextStream(io::IODevice *device);
     ~TextStream();
 
@@ -45,7 +46,11 @@ struct TextStream {
     bool round_trip_doubles() const { return round_trip_doubles_; }
 
     void flush();
-    void require_entry_space(loia::usize bytes) const;
+    bool require_entry_space(loia::usize bytes);
+
+    bool has_error() const noexcept;
+
+    void set_error() noexcept { failed_ = true; }
 
     TextStream &operator<<(char ch);
     TextStream &operator<<(int32_t);
@@ -61,7 +66,9 @@ struct TextStream {
 private:
     void write(const char *ch, loia::usize len);
     io::IODevice *device_ = nullptr;
+    io::WriteBudget *budget_ = nullptr;
     loia::Vec<uint8_t> buf_;
     bool round_trip_doubles_ = false;
+    bool failed_ = false;
 };
 } // namespace muse

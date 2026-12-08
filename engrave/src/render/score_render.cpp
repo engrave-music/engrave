@@ -1,8 +1,5 @@
 #include "score_render.h"
 
-#include <exception>
-#include <stdexcept>
-
 #include <cairo/cairo-pdf.h>
 #include <cairo/cairo-svg.h>
 #include <cairo/cairo.h>
@@ -23,12 +20,6 @@
 
 namespace music {
 namespace {
-struct PaintCancelled {
-    std::exception_ptr callback_error;
-};
-
-struct PaintLimitExceeded {};
-
 struct BoundedStream {
     loia::String bytes;
     loia::Optional<loia::u64> max_bytes;
@@ -59,16 +50,31 @@ cairo_status_t append_bytes(void *context, const unsigned char *bytes, unsigned 
             return CAIRO_STATUS_WRITE_ERROR;
         }
     }
-    try {
-        stream.bytes.append(reinterpret_cast<const char *>(bytes), length);
-        return CAIRO_STATUS_SUCCESS;
-    } catch (...) {
+    if (length > loia::String::max_size() - stream.bytes.size() || !stream.bytes.try_reserve(stream.bytes.size() + length)) {
         return CAIRO_STATUS_WRITE_ERROR;
     }
+    stream.bytes.append(reinterpret_cast<const char *>(bytes), length);
+    return CAIRO_STATUS_SUCCESS;
 }
 
-void check(cairo_status_t status) {
-    if (status != CAIRO_STATUS_SUCCESS) throw std::runtime_error(cairo_status_to_string(status));
+engrave::Error cairo_error(cairo_status_t status) {
+    return engrave::Error{engrave::ErrorCode::ENGINE_FAILURE, loia::String(cairo_status_to_string(status))};
+}
+
+engrave::Error painter_error_to_engrave(const muse::draw::PainterError &err) {
+    switch (err.kind) {
+        case muse::draw::PainterError::Kind::InvalidArgument: return engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, err.message};
+        case muse::draw::PainterError::Kind::Cancelled:
+            return engrave::Error{engrave::ErrorCode::CANCELLED, err.message.empty() ? loia::String("render cancelled") : err.message};
+        case muse::draw::PainterError::Kind::Limit:
+            return engrave::Error{engrave::ErrorCode::RESOURCE_LIMIT,
+                                  err.message.empty() ? loia::String("render exceeds output byte limit") : err.message};
+        case muse::draw::PainterError::Kind::Runtime:
+        case muse::draw::PainterError::Kind::None:
+            return engrave::Error{engrave::ErrorCode::ENGINE_FAILURE,
+                                  err.message.empty() ? loia::String("Painter did not finish") : err.message};
+    }
+    return engrave::Error{engrave::ErrorCode::ENGINE_FAILURE, err.message};
 }
 
 // ENGRAVE_RENDER_TIMING splits a successful export into drawing (surface setup
@@ -127,7 +133,7 @@ engrave::Result<loia::String> render_impl(const EngineContext &engine, mu::engra
     if (format == "pdf" && (first_page_value < 0 || last_page_value < first_page_value || last_page_value >= npages))
         return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "Page range out of range"});
     const auto &renderer = score->renderer();
-    if (!renderer) throw std::runtime_error("Score renderer unavailable");
+    if (!renderer) return loia::Unexpected(engrave::Error{engrave::ErrorCode::ENGINE_FAILURE, "Score renderer unavailable"});
     const auto inches = renderer->page_size_inch(score);
     int dpi = 72;
     if (format == "png") {
@@ -159,12 +165,16 @@ engrave::Result<loia::String> render_impl(const EngineContext &engine, mu::engra
         if (poll()) return loia::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"});
         return loia::Unexpected(engrave::Error{engrave::ErrorCode::RESOURCE_LIMIT, "render exceeds output byte limit"});
     }
-    check(cairo_surface_status(surface));
+    if (const cairo_status_t status = cairo_surface_status(surface); status != CAIRO_STATUS_SUCCESS) {
+        return loia::Unexpected(cairo_error(status));
+    }
     cairo_t *context = cairo_create(surface);
     auto context_guard = loia::make_defer([context] {
         if (context) cairo_destroy(context);
     });
-    check(cairo_status(context));
+    if (const cairo_status_t status = cairo_status(context); status != CAIRO_STATUS_SUCCESS) {
+        return loia::Unexpected(cairo_error(status));
+    }
     // Vector surfaces start with an unbounded clip, which Cairo cannot enumerate.
     cairo_rectangle(context, 0, 0, loia::ceil(width), loia::ceil(height));
     cairo_clip(context);
@@ -173,56 +183,82 @@ engrave::Result<loia::String> render_impl(const EngineContext &engine, mu::engra
         cairo_set_source_rgb(context, 1.0, 1.0, 1.0);
         cairo_paint(context);
         cairo_restore(context);
-        check(cairo_status(context));
+        if (const cairo_status_t status = cairo_status(context); status != CAIRO_STATUS_SUCCESS) {
+            return loia::Unexpected(cairo_error(status));
+        }
     }
     {
         muse::draw::Painter painter(context, engine.assets().cairo_fonts(), dpi);
+        if (painter.has_error()) {
+            return loia::Unexpected(painter_error_to_engrave(painter.error()));
+        }
         rendering::score::ScoreRenderer::ScorePaintOptions paint_options;
         paint_options.device_dpi = dpi;
         paint_options.from_page = format == "pdf" ? first_page_value : options.page;
         paint_options.to_page = format == "pdf" ? last_page_value : options.page;
-        const auto poll_page = [&] {
-            bool cancelled = false;
-            std::exception_ptr caught;
-            try {
-                cancelled = poll();
-            } catch (...) {
-                caught = std::current_exception();
+        bool page_cancelled = false;
+        bool page_limit_exceeded = false;
+        loia::Optional<engrave::Error> page_error;
+        paint_options.on_new_page = [&]() -> bool {
+            if (poll()) {
+                page_cancelled = true;
+                return false; // previous page drawn, before encoding it
             }
-            if (caught) throw PaintCancelled{caught};
-            if (cancelled) throw PaintCancelled{};
-        };
-        paint_options.on_new_page = [&] {
-            poll_page(); // previous page drawn, before encoding it
             const auto encode_start = timing.begin_encode();
             cairo_show_page(context);
             timing.end_encode(encode_start);
-            if (stream.limit_exceeded) throw PaintLimitExceeded{};
-            check(cairo_status(context));
-            poll_page(); // before drawing the next page
+            if (stream.limit_exceeded) {
+                page_limit_exceeded = true;
+                return false;
+            }
+            if (const cairo_status_t status = cairo_status(context); status != CAIRO_STATUS_SUCCESS) {
+                page_error = cairo_error(status);
+                return false;
+            }
+            if (poll()) {
+                page_cancelled = true;
+                return false; // before drawing the next page
+            }
+            return true;
         };
         paint_options.print_page_background = format == "pdf" ? true : options.draw_page_background;
-        try {
-            renderer->paint_score(&painter, score, paint_options);
-        } catch (const PaintCancelled &stop) {
-            if (stop.callback_error) std::rethrow_exception(stop.callback_error);
+        renderer->paint_score(&painter, score, paint_options);
+        if (page_cancelled) {
             return loia::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"});
-        } catch (const PaintLimitExceeded &) {
+        }
+        if (page_limit_exceeded || stream.limit_exceeded) {
             if (poll()) return loia::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"});
             return loia::Unexpected(engrave::Error{engrave::ErrorCode::RESOURCE_LIMIT, "render exceeds output byte limit"});
-        } catch (const std::invalid_argument &error) {
-            return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, error.what()});
         }
-        if (!painter.end_draw()) throw std::runtime_error("Painter did not finish");
+        if (page_error) {
+            return loia::Unexpected(loia::move(*page_error));
+        }
+        if (painter.has_error()) {
+            return loia::Unexpected(painter_error_to_engrave(painter.error()));
+        }
+        if (!painter.end_draw()) {
+            if (stream.limit_exceeded) {
+                if (poll()) return loia::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"});
+                return loia::Unexpected(engrave::Error{engrave::ErrorCode::RESOURCE_LIMIT, "render exceeds output byte limit"});
+            }
+            if (painter.has_error()) {
+                return loia::Unexpected(painter_error_to_engrave(painter.error()));
+            }
+            return loia::Unexpected(engrave::Error{engrave::ErrorCode::ENGINE_FAILURE, "Painter did not finish"});
+        }
     }
     if (poll())
         return loia::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"}); // final page drawn, before encoding
     if (stream.limit_exceeded)
         return loia::Unexpected(engrave::Error{engrave::ErrorCode::RESOURCE_LIMIT, "render exceeds output byte limit"});
-    check(cairo_status(context));
+    if (const cairo_status_t status = cairo_status(context); status != CAIRO_STATUS_SUCCESS) {
+        return loia::Unexpected(cairo_error(status));
+    }
     if (raster) {
         cairo_surface_flush(surface);
-        check(cairo_surface_status(surface));
+        if (const cairo_status_t status = cairo_surface_status(surface); status != CAIRO_STATUS_SUCCESS) {
+            return loia::Unexpected(cairo_error(status));
+        }
         // The extra reference outlives this function's context and surface owners.
         raster->surface = cairo_surface_reference(surface);
         raster->dpi = dpi;
@@ -241,8 +277,12 @@ engrave::Result<loia::String> render_impl(const EngineContext &engine, mu::engra
         if (poll()) return loia::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"});
         return loia::Unexpected(engrave::Error{engrave::ErrorCode::RESOURCE_LIMIT, "render exceeds output byte limit"});
     }
-    check(write_status);
-    check(cairo_surface_status(surface));
+    if (write_status != CAIRO_STATUS_SUCCESS) {
+        return loia::Unexpected(cairo_error(write_status));
+    }
+    if (const cairo_status_t status = cairo_surface_status(surface); status != CAIRO_STATUS_SUCCESS) {
+        return loia::Unexpected(cairo_error(status));
+    }
     const int report_first = format == "pdf" ? first_page_value : options.page;
     const int report_last = format == "pdf" ? last_page_value : options.page;
     timing.report(format, report_first, report_last, dpi, stream.bytes.size());
@@ -300,13 +340,13 @@ loia::usize PngRaster::bytes() const noexcept {
            static_cast<loia::usize>(cairo_image_surface_get_height(surface_));
 }
 
-PngRaster::EncodedPage PngRaster::encode(loia::Optional<loia::u64> max_bytes, loia::Atomic<loia::u64> *shared_bytes,
-                                         const loia::Atomic<bool> *shared_stop) {
+engrave::Result<PngRaster::EncodedPage> PngRaster::encode(loia::Optional<loia::u64> max_bytes, loia::Atomic<loia::u64> *shared_bytes,
+                                                          const loia::Atomic<bool> *shared_stop) {
     cairo_surface_t *surface = loia::exchange(surface_, nullptr);
     auto surface_guard = loia::make_defer([surface] {
         if (surface) cairo_surface_destroy(surface);
     });
-    if (!surface) throw std::runtime_error("PNG page has no surface");
+    if (!surface) return loia::Unexpected(engrave::Error{engrave::ErrorCode::ENGINE_FAILURE, "PNG page has no surface"});
     const auto start = RenderTiming::enabled() ? loia::SteadyClock::now() : loia::TimePoint{};
     BoundedStream stream;
     stream.max_bytes = max_bytes;
@@ -315,11 +355,13 @@ PngRaster::EncodedPage PngRaster::encode(loia::Optional<loia::u64> max_bytes, lo
     const cairo_status_t write_status = cairo_surface_write_to_png_stream(surface, append_bytes, &stream);
     cairo_surface_finish(surface);
     if (RenderTiming::enabled()) encode_seconds = (loia::SteadyClock::now() - start).as_s_f64();
-    if (stream.limit_exceeded) return {EncodeStatus::LIMIT_EXCEEDED, {}};
-    if (stream.stopped) return {EncodeStatus::STOPPED, {}};
-    check(write_status);
-    check(cairo_surface_status(surface));
-    return {EncodeStatus::OK, loia::move(stream.bytes)};
+    if (stream.limit_exceeded) return EncodedPage{EncodeStatus::LIMIT_EXCEEDED, {}};
+    if (stream.stopped) return EncodedPage{EncodeStatus::STOPPED, {}};
+    if (write_status != CAIRO_STATUS_SUCCESS) return loia::Unexpected(cairo_error(write_status));
+    if (const cairo_status_t status = cairo_surface_status(surface); status != CAIRO_STATUS_SUCCESS) {
+        return loia::Unexpected(cairo_error(status));
+    }
+    return EncodedPage{EncodeStatus::OK, loia::move(stream.bytes)};
 }
 
 bool render_timing_enabled() { return RenderTiming::enabled(); }

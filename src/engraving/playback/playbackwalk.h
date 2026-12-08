@@ -52,33 +52,28 @@ inline bool is_playback_chord_symbols_track(const InstrumentTrackId &track_id) {
 
 //! One part's context, applied to each of the part's tracks
 struct PlaybackPartData {
-    explicit PlaybackPartData(loia::Optional<loia::FnRef<void()>> checkpoint = loia::nullopt) : checkpoint_(checkpoint) {}
+    explicit PlaybackPartData(loia::Optional<loia::FnRef<bool()>> checkpoint = loia::nullopt) : checkpoint_(checkpoint) {}
 
     template <class F>
-        requires(!loia::is_lvalue_reference_v<F> && !loia::SameAs<loia::remove_cvref_t<F>, loia::Optional<loia::FnRef<void()>>> &&
-                 !loia::SameAs<loia::remove_cvref_t<F>, loia::FnRef<void()>> && !loia::SameAs<loia::remove_cvref_t<F>, loia::NullOptT>)
+        requires(!loia::is_lvalue_reference_v<F> && !loia::SameAs<loia::remove_cvref_t<F>, loia::Optional<loia::FnRef<bool()>>> &&
+                 !loia::SameAs<loia::remove_cvref_t<F>, loia::FnRef<bool()>> && !loia::SameAs<loia::remove_cvref_t<F>, loia::NullOptT>)
     explicit PlaybackPartData(F &&) = delete;
 
     PlaybackPartData(const PlaybackPartData &) = delete;
     PlaybackPartData &operator=(const PlaybackPartData &) = delete;
 
-    ~PlaybackPartData() {
-        // Normal exit calls release explicitly so cancellation propagates. Unwinding must preserve its original exception.
-        try {
-            release();
-        } catch (...) {}
-    }
+    ~PlaybackPartData() { loia::ignore = release(); }
 
-    void release() {
-        if (sound_presets.empty() && text_articulations.empty() && syllables.empty()) return;
-        release_playback_polled(checkpoint_, [&](const auto &step) {
+    bool release() {
+        if (sound_presets.empty() && text_articulations.empty() && syllables.empty()) return true;
+        return release_playback_polled(checkpoint_, [&](const auto &step) {
             drain_playback_back(sound_presets, step);
             drain_playback_back(text_articulations, step);
             drain_playback_back(syllables, step);
         });
     }
 
-    loia::Optional<loia::FnRef<void()>> checkpoint_ = loia::nullopt;
+    loia::Optional<loia::FnRef<bool()>> checkpoint_ = loia::nullopt;
     muse::mpe::DynamicAutomationLayers dynamics;
     loia::FlatMap<muse::mpe::timestamp_t, muse::mpe::SoundPresetChangeEventList> sound_presets;
     loia::FlatMap<muse::mpe::timestamp_t, muse::mpe::TextArticulationEventList> text_articulations;
@@ -94,21 +89,30 @@ struct PlaybackWalk {
     const PlaybackEventsRenderer &renderer;
     const PlaybackSetupDataResolver &setup_resolver;
     const Profiles *profiles_repository = nullptr;
-    loia::Optional<loia::FnRef<void()>> checkpoint_callback = loia::nullopt;
+    loia::Optional<loia::FnRef<bool()>> checkpoint_callback = loia::nullopt;
     bool expand_repeats = true;
     bool metronome_enabled = true;
     Store &store;
+    mutable bool cancelled = false;
+    loia::Optional<muse::StoreLimit> limit_error;
 
-    void checkpoint() const {
-        if (checkpoint_callback) (*checkpoint_callback)();
+    bool checkpoint() const {
+        if (cancelled || limit_error.has_value() || store.stopped()) {
+            return true;
+        }
+        if (checkpoint_callback && (*checkpoint_callback)()) {
+            cancelled = true;
+            return true;
+        }
+        return false;
     }
 
-    void update(const int tick_from, const int tick_to, const track_idx_t track_from, const track_idx_t track_to,
+    bool update(const int tick_from, const int tick_to, const track_idx_t track_from, const track_idx_t track_to,
                 ChangedTrackIdSet *track_changes = nullptr) {
         score->master_score()->set_expand_repeats(expand_repeats);
-        update_setup_data();
-        update_context(track_from, track_to, tick_from, tick_to);
-        update_events(tick_from, tick_to, track_from, track_to, track_changes);
+        if (!update_setup_data()) return false;
+        if (!update_context(track_from, track_to, tick_from, tick_to)) return false;
+        return update_events(tick_from, tick_to, track_from, track_to, track_changes);
     }
 
     const RepeatList &repeat_list() const {
@@ -130,7 +134,7 @@ struct PlaybackWalk {
         return profiles_repository->default_profile(setup_data->category);
     }
 
-    void update_setup_data() {
+    bool update_setup_data() {
         EID score_eid = score->eid();
         if (!score_eid.is_valid()) {
             score_eid = score->assign_new_eid();
@@ -141,9 +145,9 @@ struct PlaybackWalk {
         loia::String score_id(score_id_buf.data(), static_cast<loia::usize>(score_id_end - score_id_buf.data()));
 
         for (const Part *part : score->parts()) {
-            checkpoint();
+            if (checkpoint()) return false;
             for (const auto &pair : part->instruments()) {
-                checkpoint();
+                if (checkpoint()) return false;
                 InstrumentTrackId track_id{part->id(), pair.second->id()};
                 if (!track_id.is_valid() || store.contains(track_id)) {
                     continue;
@@ -153,6 +157,7 @@ struct PlaybackWalk {
                     setup_resolver.resolve_setup_data(pair.second, setup_data);
                     setup_data.score_id = score_id;
                 });
+                if (store.stopped()) return false;
             }
 
             if (part->has_chord_symbol()) {
@@ -161,6 +166,7 @@ struct PlaybackWalk {
                     setup_resolver.resolve_chord_symbols_setup_data(part->instrument(), setup_data);
                     setup_data.score_id = score_id;
                 });
+                if (store.stopped()) return false;
             }
         }
 
@@ -168,13 +174,21 @@ struct PlaybackWalk {
             setup_resolver.resolve_metronome_setup_data(setup_data);
             setup_data.score_id = score_id;
         });
+        return !store.stopped();
     }
 
-    void update_context(const track_idx_t track_from, const track_idx_t track_to, const int tick_from, const int tick_to) {
-        (*playback_ctx)->update(track_from, track_to, tick_from, tick_to, expand_repeats, checkpoint_callback);
+    bool update_context(const track_idx_t track_from, const track_idx_t track_to, const int tick_from, const int tick_to) {
+        const auto poll = [this] { return checkpoint(); };
+        const loia::FnRef<bool()> poll_ref(poll);
+        const auto updated = (*playback_ctx)->update(track_from, track_to, tick_from, tick_to, expand_repeats, poll_ref);
+        if (!updated.has_value()) {
+            limit_error = updated.error();
+            return false;
+        }
+        if (!*updated || checkpoint()) return false;
 
         for (const Part *part : score->parts()) {
-            checkpoint();
+            if (checkpoint()) return false;
             const TrackRange track_range = part->track_range();
             if (track_to <= track_range.start_track || track_from >= track_range.end_track) {
                 continue;
@@ -189,27 +203,35 @@ struct PlaybackWalk {
                 continue;
             }
 
-            PlaybackPartData data(checkpoint_callback);
-            data.dynamics = (*playback_ctx)->dynamic_level_layers(track_range.start_track, track_range.end_track, checkpoint_callback);
-            data.sound_presets = (*playback_ctx)->sound_presets(track_range.start_track, track_range.end_track, checkpoint_callback);
-            data.text_articulations =
-                (*playback_ctx)->text_articulations(track_range.start_track, track_range.end_track, checkpoint_callback);
-            data.syllables = (*playback_ctx)->syllables(track_range.start_track, track_range.end_track, checkpoint_callback);
+            PlaybackPartData data(poll_ref);
+            data.dynamics = (*playback_ctx)->dynamic_level_layers(track_range.start_track, track_range.end_track, poll_ref);
+            if (checkpoint()) return false;
+            data.sound_presets = (*playback_ctx)->sound_presets(track_range.start_track, track_range.end_track, poll_ref);
+            if (checkpoint()) return false;
+            data.text_articulations = (*playback_ctx)->text_articulations(track_range.start_track, track_range.end_track, poll_ref);
+            if (checkpoint()) return false;
+            data.syllables = (*playback_ctx)->syllables(track_range.start_track, track_range.end_track, poll_ref);
+            if (checkpoint()) return false;
 
             for (auto it = track_ids.cbegin(); it != track_ids.cend(); ++it) {
-                checkpoint();
+                if (checkpoint()) return false;
                 auto next_it = it;
                 ++next_it;
                 store.apply_context(*it, data, *this, next_it == track_ids.cend());
+                if (checkpoint()) return false;
             }
-            data.release();
+            if (!data.release()) {
+                cancelled = true;
+                return false;
+            }
         }
+        return true;
     }
 
-    void process_segment(const int tick_position_offset, const Segment *segment, const loia::FlatSet<staff_idx_t> &staff_idx_set,
+    bool process_segment(const int tick_position_offset, const Segment *segment, const loia::FlatSet<staff_idx_t> &staff_idx_set,
                          bool is_first_chord_rest_segment_of_measure, ChangedTrackIdSet *track_changes) {
         for (const EngravingItem *item : segment->annotations()) {
-            checkpoint();
+            if (checkpoint()) return false;
             if (!item || !item->part()) {
                 continue;
             }
@@ -236,17 +258,18 @@ struct PlaybackWalk {
                 store.emit(track_id, [&](auto &track, auto &progress) {
                     renderer.render_chord_symbol(chord_symbol, tick_position_offset, profile, playback_ctx, track, progress);
                 });
+                if (store.stopped()) return false;
             }
 
             collect_changes_tracks(track_id, track_changes);
         }
 
         if (segment->is_time_tick_type()) {
-            return; // optimization: search only for annotations
+            return true; // optimization: search only for annotations
         }
 
         for (const EngravingItem *item : segment->elist()) {
-            checkpoint();
+            if (checkpoint()) return false;
             if (!item || !item->is_chord_rest() || !item->part()) {
                 continue;
             }
@@ -267,7 +290,9 @@ struct PlaybackWalk {
                     const MeasureRepeat *measure_repeat = to_measure_repeat(item);
                     const Measure *current_measure = measure_repeat->measure();
 
-                    process_measure_repeat(tick_position_offset, measure_repeat, current_measure, staff_idx, track_changes);
+                    if (!process_measure_repeat(tick_position_offset, measure_repeat, current_measure, staff_idx, track_changes)) {
+                        return false;
+                    }
 
                     continue;
                 } else if (item->voice() == 0) {
@@ -276,7 +301,9 @@ struct PlaybackWalk {
                     if (current_measure->measure_repeat_count(staff_idx) > 0) {
                         const MeasureRepeat *measure_repeat = current_measure->measure_repeat_element(staff_idx);
 
-                        process_measure_repeat(tick_position_offset, measure_repeat, current_measure, staff_idx, track_changes);
+                        if (!process_measure_repeat(tick_position_offset, measure_repeat, current_measure, staff_idx, track_changes)) {
+                            return false;
+                        }
                         continue;
                     }
                 }
@@ -295,23 +322,25 @@ struct PlaybackWalk {
             store.emit(track_id, [&](auto &track, auto &progress) {
                 renderer.render(item, tick_position_offset, profile, playback_ctx, track, progress);
             });
+            if (store.stopped()) return false;
 
             collect_changes_tracks(track_id, track_changes);
         }
+        return true;
     }
 
-    void process_measure_repeat(const int tick_position_offset, const MeasureRepeat *measure_repeat, const Measure *current_measure,
+    bool process_measure_repeat(const int tick_position_offset, const MeasureRepeat *measure_repeat, const Measure *current_measure,
                                 const staff_idx_t staff_idx, ChangedTrackIdSet *track_changes) {
         if (!measure_repeat || !current_measure) {
-            return;
+            return true;
         }
 
         const Measure *referring_measure = measure_repeat->referring_measure(current_measure);
         if (!referring_measure) {
-            return;
+            return true;
         }
 
-        IF_ASSERT_FAILED(referring_measure != current_measure) { return; }
+        IF_ASSERT_FAILED(referring_measure != current_measure) { return true; }
 
         int current_measure_tick = current_measure->tick().ticks();
         int referring_measure_tick = referring_measure->tick().ticks();
@@ -323,7 +352,7 @@ struct PlaybackWalk {
         int chord_rest_segment_num = -1;
 
         for (const Segment *seg = referring_measure->first(); seg; seg = seg->next()) {
-            checkpoint();
+            if (checkpoint()) return false;
             if (!seg->is_chord_rest_type() && !seg->is_time_tick_type()) {
                 continue;
             }
@@ -332,25 +361,32 @@ struct PlaybackWalk {
                 chord_rest_segment_num++;
             }
 
-            process_segment(tick_from, seg, staff_to_process_idx_set, chord_rest_segment_num == 0, track_changes);
+            if (!process_segment(tick_from, seg, staff_to_process_idx_set, chord_rest_segment_num == 0, track_changes)) {
+                return false;
+            }
         }
+        return true;
     }
 
-    void update_events(const int tick_from, const int tick_to, const track_idx_t track_from, const track_idx_t track_to,
+    bool update_events(const int tick_from, const int tick_to, const track_idx_t track_from, const track_idx_t track_to,
                        ChangedTrackIdSet *track_changes = nullptr) {
 
         const auto dom_staves = score->staff_idx_set_from_range(track_from, track_to, [](const Staff &staff) {
             return staff.is_primary_staff(); // skip linked staves
         });
-        loia::ignore = muse::checked_grow<staff_idx_t>(0, dom_staves.size());
+        if (const auto grown = muse::try_checked_grow<staff_idx_t>(0, dom_staves.size()); !grown) {
+            limit_error = grown.error();
+            return false;
+        }
         loia::FlatSet<staff_idx_t> staff_to_process_idx_set(dom_staves.begin(), dom_staves.end());
 
         const muse::mpe::ArticulationsProfilePtr metronome_profile = default_articulation_profile(playback_metronome_track_id());
         // Keep an empty metronome track even when metronome rendering is disabled.
         store.touch(playback_metronome_track_id());
+        if (store.stopped()) return false;
 
         for (const RepeatSegment *repeat_segment : repeat_list()) {
-            checkpoint();
+            if (checkpoint()) return false;
             int tick_position_offset = repeat_segment->utick - repeat_segment->tick;
             int repeat_start_tick = repeat_segment->tick;
             int repeat_end_tick = repeat_segment->end_tick();
@@ -360,7 +396,7 @@ struct PlaybackWalk {
             }
 
             for (const Measure *measure : repeat_segment->measure_list()) {
-                checkpoint();
+                if (checkpoint()) return false;
                 int measure_start_tick = measure->tick().ticks();
                 int measure_end_tick = measure->end_tick().ticks();
 
@@ -371,7 +407,7 @@ struct PlaybackWalk {
                 int chord_rest_segment_num = -1;
 
                 for (const Segment *segment = measure->first(); segment; segment = segment->next()) {
-                    checkpoint();
+                    if (checkpoint()) return false;
                     if (!segment->is_chord_rest_type() && !segment->is_time_tick_type()) {
                         continue;
                     }
@@ -398,17 +434,22 @@ struct PlaybackWalk {
                         chord_rest_segment_num++;
                     }
 
-                    process_segment(tick_position_offset, segment, staff_to_process_idx_set, chord_rest_segment_num == 0, track_changes);
+                    if (!process_segment(tick_position_offset, segment, staff_to_process_idx_set, chord_rest_segment_num == 0,
+                                         track_changes)) {
+                        return false;
+                    }
                 }
 
                 if (metronome_enabled) {
                     store.emit(playback_metronome_track_id(), [&](auto &track, auto &progress) {
                         renderer.render_metronome(score, measure, tick_position_offset, metronome_profile, track, progress);
                     });
+                    if (store.stopped()) return false;
                     collect_changes_tracks(playback_metronome_track_id(), track_changes);
                 }
             }
         }
+        return true;
     }
 
     InstrumentTrackId id_key(const EngravingItem *item) const {

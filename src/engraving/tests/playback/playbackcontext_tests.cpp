@@ -57,7 +57,7 @@ struct LoadedContext {
         if (clear_first) {
             ctx.clear(range.start_track, range.end_track, 0, last_tick);
         }
-        ctx.update(range.start_track, range.end_track, 0, last_tick);
+        EXPECT_TRUE(ctx.update(range.start_track, range.end_track, 0, last_tick).has_value());
         return range;
     }
 

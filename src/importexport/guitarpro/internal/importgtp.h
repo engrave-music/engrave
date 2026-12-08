@@ -24,7 +24,9 @@
 
 #include <loia/array.h>
 #include <loia/box.h>
+#include <loia/expected.h>
 #include <loia/hash_map.h>
+#include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/types.h>
@@ -264,7 +266,9 @@ protected:
     int slide = 0;
     int volta_sequence = 0;
     loia::Vec<mu::engraving::Slur *> slurs;
+    loia::Optional<loia::String> read_error_;
 
+    void set_read_error(loia::StrView msg);
     void skip(int64_t len);
     void read(void *p, int64_t len);
     uint8_t read_u_int8();
@@ -339,6 +343,10 @@ public:
     virtual ~GuitarPro() {}
 
     virtual bool read(muse::io::IODevice *) = 0;
+
+    bool has_read_error() const { return read_error_.has_value(); }
+
+    const loia::Optional<loia::String> &read_error() const { return read_error_; }
 
     loia::String error(GuitarProError n) const { return muse::text_ops::from_utf8(errmsg[int(n)]); }
 };
@@ -448,17 +456,18 @@ private:
     int position = 0;
     // a constant storing the amount of bits per byte
     const int bits_in_byte = 8;
+    bool gpx_eof_ = false;
 
-    void parse_file(loia::StrView filename, loia::Vec<loia::u8> *data);
+    loia::Expected<void, loia::String> parse_file(loia::StrView filename, loia::Vec<loia::u8> *data);
 
-    int read_bit(loia::Vec<loia::u8> *buffer);
-    loia::Vec<loia::u8> get_bytes(loia::Vec<loia::u8> *buffer, int offset, int length);
-    void read_gpx(loia::Vec<loia::u8> *buffer);
-    void read_gpx(loia::Vec<loia::u8> *buffer, int depth);
-    int read_integer(loia::Vec<loia::u8> *buffer, int offset);
-    loia::Vec<loia::u8> read_string(loia::Vec<loia::u8> *buffer, int offset, int length);
-    int read_bits(loia::Vec<loia::u8> *buffer, int bits_to_read);
-    int read_bits_reversed(loia::Vec<loia::u8> *buffer, int bits_to_read);
+    loia::Optional<int> try_read_bit(loia::Vec<loia::u8> *buffer);
+    loia::Expected<loia::Vec<loia::u8>, loia::String> get_bytes(loia::Vec<loia::u8> *buffer, int offset, int length);
+    loia::Expected<void, loia::String> read_gpx(loia::Vec<loia::u8> *buffer);
+    loia::Expected<void, loia::String> read_gpx(loia::Vec<loia::u8> *buffer, int depth);
+    loia::Expected<int, loia::String> read_integer(loia::Vec<loia::u8> *buffer, int offset);
+    loia::Expected<loia::Vec<loia::u8>, loia::String> read_string(loia::Vec<loia::u8> *buffer, int offset, int length);
+    loia::Optional<int> try_read_bits(loia::Vec<loia::u8> *buffer, int bits_to_read);
+    loia::Optional<int> try_read_bits_reversed(loia::Vec<loia::u8> *buffer, int bits_to_read);
     void read_drum_note(Note *note, int element, int variation);
     void make_tie(Note *note);
 

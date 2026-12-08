@@ -1,8 +1,5 @@
 #include <engrave/engine.h>
 
-#include <exception>
-#include <stdexcept>
-
 #include <loia/algo.h>
 #include <loia/arc.h>
 #include <loia/atomic.h>
@@ -16,6 +13,7 @@
 #include <loia/string.h>
 #include <loia/sync.h>
 #include <loia/traits.h>
+#include <loia/try.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -131,38 +129,31 @@ Result<loia::Box<Engine>> Engine::create(const EngineOptions &options) {
     if (!active->expired()) return fail(ErrorCode::UNSUPPORTED, "an Engine or one of its Documents is still active");
 
     auto state = loia::make_arc<EngineState>();
-    std::exception_ptr oom;
-    try {
-        state->resources = *resources;
-        if (options.cache_dir.empty()) {
-            state->cache_dir = fs::temp_directory_path().value_or(loia::String{});
-        } else {
-            auto abs_cache = fs::absolute(options.cache_dir);
-            if (!abs_cache) return fail(ErrorCode::INVALID_INPUT, loia::move(abs_cache.error().message));
-            state->cache_dir = loia::move(*abs_cache);
-        }
-        for (const auto &soundfont : options.soundfonts) {
-            auto abs_sf = fs::absolute(soundfont);
-            if (!abs_sf) return fail(ErrorCode::INVALID_INPUT, loia::move(abs_sf.error().message));
-            state->soundfonts.push_back(loia::move(*abs_sf));
-        }
-        state->audio_sample_rate = options.audio_sample_rate;
-        state->audio_threads = options.audio_threads;
-        state->context = loia::make_box<music::EngineContext>(state->resources.view(),
-                                                              options.cache_dir.empty() ? loia::StrView{} : state->cache_dir.view());
-        mu::engraving::MScore::test_mode = options.deterministic_ids;
-        for (const auto &font : options.fonts) {
-            auto abs_font = fs::absolute(font);
-            if (!abs_font) return fail(ErrorCode::INVALID_INPUT, loia::move(abs_font.error().message));
-            if (auto added = (*state->context)->assets().add_font(*abs_font); !added)
-                return fail(ErrorCode::INVALID_INPUT, loia::move(added.error()));
-        }
-    } catch (const std::bad_alloc &) {
-        oom = std::current_exception();
-    } catch (const std::exception &error) {
-        return fail(ErrorCode::INVALID_INPUT, error.what());
+    state->resources = *resources;
+    if (options.cache_dir.empty()) {
+        state->cache_dir = fs::temp_directory_path().value_or(loia::String{});
+    } else {
+        auto abs_cache = fs::absolute(options.cache_dir);
+        if (!abs_cache) return fail(ErrorCode::INVALID_INPUT, loia::move(abs_cache.error().message));
+        state->cache_dir = loia::move(*abs_cache);
     }
-    if (oom) std::rethrow_exception(oom);
+    for (const auto &soundfont : options.soundfonts) {
+        auto abs_sf = fs::absolute(soundfont);
+        if (!abs_sf) return fail(ErrorCode::INVALID_INPUT, loia::move(abs_sf.error().message));
+        state->soundfonts.push_back(loia::move(*abs_sf));
+    }
+    state->audio_sample_rate = options.audio_sample_rate;
+    state->audio_threads = options.audio_threads;
+    LOIA_TRY_LET(auto context, music::EngineContext::create(state->resources.view(),
+                                                            options.cache_dir.empty() ? loia::StrView{} : state->cache_dir.view()));
+    state->context = loia::move(context);
+    mu::engraving::MScore::test_mode = options.deterministic_ids;
+    for (const auto &font : options.fonts) {
+        auto abs_font = fs::absolute(font);
+        if (!abs_font) return fail(ErrorCode::INVALID_INPUT, loia::move(abs_font.error().message));
+        if (auto added = (*state->context)->assets().add_font(*abs_font); !added)
+            return fail(ErrorCode::INVALID_INPUT, loia::move(added.error()));
+    }
     auto impl = loia::make_box<Impl>(state);
     auto engine = loia::make_box<Engine>(PrivateTag{}, loia::move(impl));
     *active = state;
@@ -218,25 +209,26 @@ loia::Vec<TemplateInfo> Engine::templates() const {
     auto text = fs::read_file_string(fs::join(root, "categories.json"));
     if (!text) return {};
     const auto parsed = music::parse_json_expected(*text);
-    if (!parsed) {
-        const loia::String formatted = loia::format_json_error(parsed.error(), *text);
-        throw std::runtime_error(loia::format("templates/categories.json: {}", formatted).c_str());
-    }
+    if (!parsed) return {};
     const auto *categories = parsed->try_array();
-    if (!categories) throw std::runtime_error("templates/categories.json: expected a JSON array");
+    if (!categories) return {};
     loia::Vec<TemplateInfo> result;
     for (const auto &category : *categories) {
-        const auto *files = music::json_at(category, "files").try_array();
-        if (!files) throw std::runtime_error("templates/categories.json: expected category files array");
-        const loia::StrView category_title = music::json_as<loia::StrView>(music::json_at(category, "title"));
+        const auto *files_val = category.find("files");
+        const auto *files = files_val ? files_val->try_array() : nullptr;
+        const auto *title_val = category.find("title");
+        const auto category_title = title_val ? title_val->try_str() : loia::Optional<loia::StrView>{};
+        if (!files || !category_title) continue;
         for (const auto &entry : *files) {
-            const loia::String mscx = fs::join(root, music::json_as<loia::StrView>(entry));
+            const auto file_rel = entry.try_str();
+            if (!file_rel) continue;
+            const loia::String mscx = fs::join(root, *file_rel);
             loia::String id = template_id(mscx);
             loia::String title = id;
             for (char &c : title) {
                 if (c == '_') c = ' ';
             }
-            result.push_back({loia::move(id), loia::move(title), loia::String(category_title), mscx});
+            result.push_back({loia::move(id), loia::move(title), loia::String(*category_title), mscx});
         }
     }
     return result;
@@ -292,27 +284,19 @@ Result<loia::Box<Document>> Engine::Impl::open_input(loia::StrView bytes, const 
     if (bytes.size() > max_input_bytes && !uncompressed_xml(format))
         return fail(ErrorCode::RESOURCE_LIMIT, loia::format("the input exceeds {} bytes", max_input_bytes));
     loia::Optional<music::ScoreProject> project;
-    std::exception_ptr oom;
-    try {
-        if (*format == Format::MNX) {
-            auto opened = open_mnx(**state->context, bytes);
-            if (!opened) return fail(ErrorCode::INVALID_INPUT, loia::format("cannot read the data as MNX: {}", opened.error()));
-            project = loia::move(*opened);
-        } else {
-            auto loaded = music::load_native_score(**state->context, bytes, backend_name(*format));
-            if (!loaded) {
-                if (loaded.error().code == ErrorCode::UNSUPPORTED) return loia::Unexpected(loia::move(loaded.error()));
-                return fail(ErrorCode::INVALID_INPUT,
-                            loia::format("cannot read the data as {}: {}", to_string(*format), loaded.error().message));
-            }
-            project = loia::move(*loaded);
+    if (*format == Format::MNX) {
+        auto opened = open_mnx(**state->context, bytes);
+        if (!opened) return fail(ErrorCode::INVALID_INPUT, loia::format("cannot read the data as MNX: {}", opened.error()));
+        project = loia::move(*opened);
+    } else {
+        auto loaded = music::load_native_score(**state->context, bytes, backend_name(*format));
+        if (!loaded) {
+            if (loaded.error().code == ErrorCode::UNSUPPORTED) return loia::Unexpected(loia::move(loaded.error()));
+            return fail(ErrorCode::INVALID_INPUT,
+                        loia::format("cannot read the data as {}: {}", to_string(*format), loaded.error().message));
         }
-    } catch (const std::bad_alloc &) {
-        oom = std::current_exception();
-    } catch (const std::exception &error) {
-        return fail(ErrorCode::INVALID_INPUT, loia::format("cannot read the data as {}: {}", to_string(*format), error.what()));
+        project = loia::move(*loaded);
     }
-    if (oom) std::rethrow_exception(oom);
     // An MSCZ can carry the project's default mixer settings. Read them from the
     // input, before the DOM exists and before anything can rewrite the archive.
     music::ScoreAudioMixDefaults audio_defaults;
@@ -371,23 +355,14 @@ Result<loia::Box<Document>> Engine::create_document(const CreateOptions &options
     auto abs_mscx = fs::absolute(mscx);
     if (!abs_mscx) return fail(ErrorCode::INVALID_INPUT, loia::format("cannot read the template '{}': {}", mscx, abs_mscx.error().message));
 
-    loia::Optional<music::ScoreProject> project;
-    std::exception_ptr oom;
-    try {
-        auto loaded = music::load_native_score_dir(**impl_->state->context, *abs_mscx);
-        if (!loaded) {
-            if (loaded.error().code == ErrorCode::UNSUPPORTED) return loia::Unexpected(loia::move(loaded.error()));
-            return fail(ErrorCode::INVALID_INPUT, loia::format("cannot read the template '{}': {}", mscx, loaded.error().message));
-        }
-        project = loia::move(*loaded);
-    } catch (const std::bad_alloc &) {
-        oom = std::current_exception();
-    } catch (const std::exception &error) {
-        return fail(ErrorCode::INVALID_INPUT, loia::format("cannot read the template '{}': {}", mscx, error.what()));
+    auto loaded = music::load_native_score_dir(**impl_->state->context, *abs_mscx);
+    if (!loaded) {
+        if (loaded.error().code == ErrorCode::UNSUPPORTED) return loia::Unexpected(loia::move(loaded.error()));
+        return fail(ErrorCode::INVALID_INPUT, loia::format("cannot read the template '{}': {}", mscx, loaded.error().message));
     }
-    if (oom) std::rethrow_exception(oom);
-    apply_metadata((*project)->master_score(), options);
-    return Document::Impl::make(impl_->state, loia::move(*project), {}, {});
+    music::ScoreProject project = loia::move(*loaded);
+    apply_metadata(project->master_score(), options);
+    return Document::Impl::make(impl_->state, loia::move(project), {}, {});
 }
 
 } // namespace engrave

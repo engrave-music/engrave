@@ -4,7 +4,9 @@ load("@rules_cc//cc:action_names.bzl", "ACTION_NAMES")
 load("@rules_cc//cc:defs.bzl", "CcInfo", "cc_common", "cc_library")
 load("@rules_cc//cc:find_cc_toolchain.bzl", "find_cc_toolchain", "use_cc_toolchain")
 
-ENGINE_PLATFORM_DEFINES = select({
+ENGINE_PLATFORM_DEFINES = [
+    "PUGIXML_NO_EXCEPTIONS",
+] + select({
     "@platforms//os:windows": [
         "WIN32",
         "WIN32_LEAN_AND_MEAN",
@@ -21,6 +23,7 @@ ENGINE_PLATFORM_DEFINES = select({
 })
 
 ENGINE_COPTS = [
+    "-fno-exceptions",
     "-Wno-deprecated-declarations",
     "-Wno-unused-parameter",
     "-Wno-unused-variable",

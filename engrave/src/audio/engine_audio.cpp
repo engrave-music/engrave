@@ -5,8 +5,6 @@
 #include "engine_audio.h"
 
 #include <cstdlib>
-#include <exception>
-#include <stdexcept>
 
 #include <loia/atomic.h>
 #include <loia/expected.h>
@@ -15,6 +13,7 @@
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/thread.h>
+#include <loia/try.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -468,24 +467,15 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
     if (!render->acquire_lane()) return fail(AudioRenderResult::Failure::RESOURCE_LIMIT, "another audio render is already active");
 
     bool cancelled = false;
-    std::exception_ptr callback_error;
     const auto poll = [&] {
         if (!cancelled && request.cancelled) {
             const ScopedDenormalGuard::Suspend suspend(denormal_guard);
-            try {
-                cancelled = request.cancelled();
-            } catch (...) {
-                callback_error = std::current_exception();
-                cancelled = true;
-            }
+            cancelled = request.cancelled();
         }
         return cancelled;
     };
     OfflineCancellation cancellation_scope(poll);
-    const auto abort_setup = [&]() {
-        if (callback_error) std::rethrow_exception(callback_error);
-        return fail(AudioRenderResult::Failure::CANCELLED, "audio render cancelled during setup");
-    };
+    const auto abort_setup = [&]() { return fail(AudioRenderResult::Failure::CANCELLED, "audio render cancelled during setup"); };
     if (poll()) return abort_setup();
 
     loia::Optional<OfflineTimer> setup_timer(loia::in_place, OfflineTiming::current().setup);
@@ -525,41 +515,34 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
     // The export's flat MPE store, one track per walk track in id order. Sources borrow it only while
     // loading their MIDI sequences; it is released after the track loop (design 4.4).
     PlaybackScore playback;
-    const auto release_playback = loia::make_defer([&] { playback.release(); });
+    const auto release_playback = loia::make_defer([&] { loia::ignore = playback.release(); });
 
-    // Only this private sentinel unwinds construction; callback exceptions
-    // remain latched by poll() and are rethrown by abortSetup().
-    struct CancelledModel {};
-
-    const auto checkpoint = [&] {
-        if (poll()) throw CancelledModel{};
-    };
+    const auto checkpoint = [&]() -> bool { return poll(); };
     {
         OfflineTimer timer(OfflineTiming::current().model);
 
         OfflineCancellation::ModelScope phase;
-        try {
-            muse::mpe::ArticulationProfileBundle profiles;
-            profiles.repository = &state.profiles;
-            PlaybackScoreBuilder builder{loia::move(profiles)};
-            builder.play_repeats = request.use_repeats;
-            builder.metronome_enabled = false;
+        muse::mpe::ArticulationProfileBundle profiles;
+        profiles.repository = &state.profiles;
+        PlaybackScoreBuilder builder{loia::move(profiles)};
+        builder.play_repeats = request.use_repeats;
+        builder.metronome_enabled = false;
 #ifdef ENGRAVE_PLAYBACK_HARNESS
-            if (FlatPlaybackCapture::dump_note) {
-                builder.dump_note = [](const muse::mpe::TrackEvents &track, const muse::mpe::NoteRecord &note,
-                                       const muse::mpe::ArticulationMap &articulations) {
-                    return FlatPlaybackCapture::dump_note(track, note, articulations);
-                };
-            }
-#endif
-            playback = builder.build(master_score, checkpoint);
-        } catch (const CancelledModel &) {
-            return abort_setup();
-        } catch (const engine::StoreLimit &limit) {
-            // A flat buffer would leave the uint32 offset format
-            if (callback_error) std::rethrow_exception(callback_error);
-            return fail(AudioRenderResult::Failure::RESOURCE_LIMIT, loia::String(loia::StrView(limit.message)));
+        if (FlatPlaybackCapture::dump_note) {
+            builder.dump_note = [](const muse::mpe::TrackEvents &track, const muse::mpe::NoteRecord &note,
+                                   const muse::mpe::ArticulationMap &articulations) {
+                return FlatPlaybackCapture::dump_note(track, note, articulations);
+            };
         }
+#endif
+        auto built = builder.build(master_score, loia::FnRef<bool()>(checkpoint));
+        if (!built) {
+            if (built.error().kind == PlaybackBuildError::Kind::Cancelled) {
+                return abort_setup();
+            }
+            return fail(AudioRenderResult::Failure::RESOURCE_LIMIT, loia::String(loia::StrView(built.error().message)));
+        }
+        playback = loia::move(*built);
     }
     if (poll()) return abort_setup();
 
@@ -624,7 +607,11 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
     // score_audio_tracks reports. Keep the list for the selected excerpt: for
     // a part export it contains only the excerpt's parts, while master tracks
     // outside it keep neutral values and are muted below.
-    const loia::Vec<EngineAudioTrackInfo> mix_tracks = engine_audio_tracks(master_score, request.excerpt_id);
+    auto mix_tracks_res = engine_audio_tracks(master_score, request.excerpt_id);
+    if (!mix_tracks_res) {
+        return fail(AudioRenderResult::Failure::ENGINE_FAILURE, loia::move(mix_tracks_res.error().message));
+    }
+    const loia::Vec<EngineAudioTrackInfo> &mix_tracks = *mix_tracks_res;
     loia::FlatMap<InstrumentTrackId, loia::usize> mix_index;
     for (loia::usize index = 0; index < mix_tracks.size(); ++index) {
         mix_index.emplace(mix_tracks[index].id, index);
@@ -727,15 +714,12 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
         params.aux_sends = loia::Vec<AuxSendParams>::of(AuxSendParams{static_cast<gain_t>(send), true}, AuxSendParams{0.0f, true});
 
         const loia::String name = track_name(master_score, track_id);
-        loia::Expected<void, loia::String> added;
-        try {
-            added = session->add_track(name, events, params);
-        } catch (const engine::StoreLimit &limit) {
-            if (callback_error) std::rethrow_exception(callback_error);
-            return fail(AudioRenderResult::Failure::RESOURCE_LIMIT, loia::String(loia::StrView(limit.message)));
-        }
+        const loia::Expected<void, loia::String> added = session->add_track(name, events, params);
         if (poll()) return abort_setup();
         if (!added) {
+            if (const auto &limit = session->store_limit()) {
+                return fail(AudioRenderResult::Failure::RESOURCE_LIMIT, loia::String(loia::StrView(limit->message)));
+            }
             return fail(AudioRenderResult::Failure::ENGINE_FAILURE, loia::format("addTrack failed: {}", added.error()));
         }
     }
@@ -746,12 +730,9 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
         // then free the flat buffers. From here on the render holds no reference to the score.
         OfflineCancellation::EventReleaseScope phase;
         if (poll()) return abort_setup();
-        try {
-            playback.release(checkpoint);
-        } catch (const CancelledModel &) {
+        if (!playback.release(loia::FnRef<bool()>(checkpoint)) || poll()) {
             return abort_setup();
         }
-        if (poll()) return abort_setup();
     }
 
     // Aux 0 is the Muse Reverb send target; aux 1 is empty (desktop adds
@@ -761,8 +742,12 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
     loia::Optional<OfflineTimer> aux_timer(loia::in_place, OfflineTiming::current().aux);
     TrackParams reverb_params;
     reverb_params.fx_chain = make_reverb_fx_chain();
-    session->add_aux_track(::music::k_reverb_track_name, reverb_params);
-    session->add_aux_track(::music::k_aux_track_name, TrackParams());
+    if (const auto aux = session->add_aux_track(::music::k_reverb_track_name, reverb_params); !aux) {
+        return fail(AudioRenderResult::Failure::ENGINE_FAILURE, loia::format("addAuxTrack failed: {}", aux.error()));
+    }
+    if (const auto aux = session->add_aux_track(::music::k_aux_track_name, TrackParams()); !aux) {
+        return fail(AudioRenderResult::Failure::ENGINE_FAILURE, loia::format("addAuxTrack failed: {}", aux.error()));
+    }
 
     aux_timer.reset();
     if (poll()) return abort_setup();
@@ -808,18 +793,10 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrVie
     loia::Box<engine::OfflineRenderSession> session = *render.session.take();
 
     bool cancelled = false;
-    std::exception_ptr callback_error;
     const auto poll = [&] {
-        // Encoder file writes may originate in C codec callbacks. Unwind only
-        // after leaving the codec, closing the file and idling the graph.
         if (!cancelled && cancel) {
             const ScopedDenormalGuard::Suspend suspend(denormal_guard);
-            try {
-                cancelled = cancel();
-            } catch (...) {
-                callback_error = std::current_exception();
-                cancelled = true;
-            }
+            cancelled = cancel();
         }
         return cancelled;
     };
@@ -856,29 +833,13 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrVie
     // renders in 4096-frame chunks, encodes them (on its encoder thread when
     // async) and reports the completed frame count after each one.
     loia::Expected<void, loia::String> write_ret;
-    std::exception_ptr write_error;
-    try {
+    {
         const ScopedDenormalGuard::RenderModePin render_fp_pin(denormal_guard);
         soundtrack::SoundTrackWriter writer(
             device, render.soundtrack_format, render.render_secs, session.get(),
             [&state](loia::u64 frames) { state.midi_out_port.rendered_frames = frames; }, encoder_factory, poll,
             render.async_encode ? &encoder_stop : nullptr);
         write_ret = writer.write();
-    } catch (const engine::StoreLimit &limit) {
-        device.close();
-        session->set_mode(ProcessMode::IDLE);
-        cleanup.dismiss();
-        if (const auto remove_error = remove_output()) {
-            return fail(AudioRenderResult::Failure::IO,
-                        loia::format("cannot remove over-budget audio output: '{}': {}", output_path, *remove_error));
-        }
-        if (poll()) {
-            if (callback_error) std::rethrow_exception(callback_error);
-            return fail(AudioRenderResult::Failure::CANCELLED, "audio render cancelled");
-        }
-        return fail(AudioRenderResult::Failure::RESOURCE_LIMIT, loia::String(loia::StrView(limit.message)));
-    } catch (...) {
-        write_error = std::current_exception();
     }
 
     // Flush before the FileSystem size check below.
@@ -892,8 +853,16 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrVie
         cleanup.dismiss();
         if (const auto remove_error = remove_output())
             return fail(AudioRenderResult::Failure::IO, loia::format("cannot remove cancelled audio output: {}", *remove_error));
-        if (callback_error) std::rethrow_exception(callback_error);
         return fail(AudioRenderResult::Failure::CANCELLED, "audio render cancelled");
+    }
+
+    if (const auto &limit = session->store_limit()) {
+        cleanup.dismiss();
+        if (const auto remove_error = remove_output()) {
+            return fail(AudioRenderResult::Failure::IO,
+                        loia::format("cannot remove over-budget audio output: '{}': {}", output_path, *remove_error));
+        }
+        return fail(AudioRenderResult::Failure::RESOURCE_LIMIT, loia::String(loia::StrView(limit->message)));
     }
 
     if (device.limit_exceeded()) {
@@ -903,15 +872,6 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrVie
                         loia::format("cannot remove over-budget audio output: '{}': {}", output_path, *remove_error));
         }
         return fail(AudioRenderResult::Failure::RESOURCE_LIMIT, "audio intermediate byte limit exceeded");
-    }
-
-    if (write_error) {
-        cleanup.dismiss();
-        if (const auto remove_error = remove_output()) {
-            return fail(AudioRenderResult::Failure::IO,
-                        loia::format("cannot remove failed audio output: '{}': {}", output_path, *remove_error));
-        }
-        std::rethrow_exception(write_error);
     }
 
     if (!write_ret || device.has_error()) {
@@ -982,20 +942,12 @@ AudioRenderResult export_score_audio(EngineAudio &audio, MasterScore *master, co
                               /*remove_on_encoder_failure=*/false);
 }
 
-loia::Vec<EngineAudioTrackInfo> engine_audio_tracks(MasterScore *master, int excerpt_id) {
+engrave::Result<loia::Vec<EngineAudioTrackInfo>> engine_audio_tracks(MasterScore *master, int excerpt_id) {
     if (!master) {
-        throw std::invalid_argument("engine_audio_tracks: master score is null");
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "engine_audio_tracks: master score is null"});
     }
 
-    auto selected_res = select_score(master, excerpt_id);
-    if (!selected_res) {
-        if (selected_res.error().code == engrave::ErrorCode::INVALID_ARGUMENT ||
-            selected_res.error().code == engrave::ErrorCode::NOT_FOUND) {
-            throw std::invalid_argument(selected_res.error().message.c_str());
-        }
-        throw std::runtime_error(selected_res.error().message.c_str());
-    }
-    mu::engraving::Score *selected = *selected_res;
+    LOIA_TRY_LET(mu::engraving::Score * selected, select_score(master, excerpt_id));
 
     loia::Vec<EngineAudioTrackInfo> result;
     for (const ScoreAudioTrackInfo &description : score_audio_track_info(selected)) {

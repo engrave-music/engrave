@@ -328,18 +328,16 @@ TEST(ExportMidi, WriteBudgetRejectsDuringPlaybackScoreConstruction) {
     MasterScore *master = engrave::DocumentAccess::master_score(doc);
     ASSERT_NE(master, nullptr);
 
-    struct BudgetHit {};
-
     std::uint64_t first_charge = 0;
     int charge_calls = 0;
     PlaybackScoreBuilder builder;
-    EXPECT_THROW(loia::ignore = builder.build(master, {},
-                                              [&](std::uint64_t bytes) {
-                                                  ++charge_calls;
-                                                  first_charge = bytes;
-                                                  throw BudgetHit{};
-                                              }),
-                 BudgetHit);
+    const auto built = builder.build(master, {}, [&](std::uint64_t bytes) -> bool {
+        ++charge_calls;
+        first_charge = bytes;
+        return false;
+    });
+    ASSERT_FALSE(built);
+    EXPECT_EQ(built.error().kind, PlaybackBuildError::Kind::BudgetLimit);
     EXPECT_EQ(charge_calls, 1);
     EXPECT_GT(first_charge, 0u);
 }

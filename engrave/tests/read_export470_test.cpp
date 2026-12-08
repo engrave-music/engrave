@@ -9,6 +9,7 @@
 #include "global/containers.h"
 #include "global/io/writebudget.h"
 #include "read_test_fixture.h"
+#include "test_json.h"
 
 using namespace read_test;
 
@@ -159,7 +160,8 @@ TEST(Export470Plan, PlansBothTieReceiversAndPollsBeforePublishing) {
     });
     {
         muse::io::WriteBudgetScope scope(budget);
-        EXPECT_THROW(build_write470_plan(score), muse::io::WriteBudgetStop);
+        loia::ignore = build_write470_plan(score);
+        EXPECT_EQ(budget.failure, muse::io::WriteBudget::Failure::CANCELLED);
     }
     EXPECT_EQ(engrave::testing::write470_progress().stage, Progress::Stage::NONE);
     const auto plan = build_write470_plan(score);

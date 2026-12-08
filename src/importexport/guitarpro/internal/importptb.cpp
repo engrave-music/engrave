@@ -21,9 +21,8 @@
  */
 #include "importptb.h"
 
-#include <stdexcept>
-
 #include <loia/algo.h>
+#include <loia/diag.h>
 #include <loia/fmt.h>
 #include <loia/math.h>
 #include <loia/utf8.h>
@@ -58,41 +57,66 @@
 using namespace mu::engraving;
 
 namespace mu::iex::guitarpro {
+namespace {
+bool ptb_has_error() noexcept { return loia::has_diag<loia::String>(); }
+
+void ptb_set_error(loia::StrView msg) { loia::emit_diag(loia::String(msg)); }
+} // namespace
+
 bool PowerTab::read_boolean() { return read_u_int8() != 0; }
 
 uint8_t PowerTab::read_u_int8() {
-    uint8_t byte;
+    if (ptb_has_error()) {
+        return 0;
+    }
+    uint8_t byte = 0;
     if (file->read((uint8_t *) &byte, 1) != 1) {
-        throw std::runtime_error("Unexpected end of PowerTab file");
+        ptb_set_error("Unexpected end of PowerTab file");
+        return 0;
     }
     return byte;
 }
 
 unsigned short PowerTab::read_short() {
-    uint16_t val;
+    if (ptb_has_error()) {
+        return 0;
+    }
+    uint16_t val = 0;
     if (file->read((uint8_t *) &val, 2) != 2) {
-        throw std::runtime_error("Unexpected end of PowerTab file");
+        ptb_set_error("Unexpected end of PowerTab file");
+        return 0;
     }
     return val;
 }
 
 char PowerTab::read_char() {
-    char byte;
+    if (ptb_has_error()) {
+        return 0;
+    }
+    char byte = 0;
     if (file->read((uint8_t *) &byte, 1) != 1) {
-        throw std::runtime_error("Unexpected end of PowerTab file");
+        ptb_set_error("Unexpected end of PowerTab file");
+        return 0;
     }
     return byte;
 }
 
 int PowerTab::read_int() {
-    int32_t val;
+    if (ptb_has_error()) {
+        return 0;
+    }
+    int32_t val = 0;
     if (file->read((uint8_t *) &val, 4) != 4) {
-        throw std::runtime_error("Unexpected end of PowerTab file");
+        ptb_set_error("Unexpected end of PowerTab file");
+        return 0;
     }
     return val;
 }
 
 loia::String PowerTab::read_string(int length) {
+    if (ptb_has_error()) {
+        return loia::String();
+    }
     if (length == 0) {
         LOGE() << "reading string of length zero";
         return loia::String();
@@ -100,29 +124,40 @@ loia::String PowerTab::read_string(int length) {
 
     if (length == -1) {
         length = read_u_int8();
+        if (ptb_has_error()) {
+            return loia::String();
+        }
         if (length == 0xFF) {
             length = read_short();
+            if (ptb_has_error()) {
+                return loia::String();
+            }
         }
     }
     if (length < 0 || static_cast<size_t>(length) > file->size() - file->pos()) {
-        throw std::runtime_error("Invalid PowerTab string length");
+        ptb_set_error("Invalid PowerTab string length");
+        return loia::String();
     }
 
     loia::String s = loia::String::repeated('\0', static_cast<loia::usize>(length));
     if (length > 0 && file->read((uint8_t *) s.data(), static_cast<size_t>(length)) != static_cast<size_t>(length)) {
-        throw std::runtime_error("Unexpected end of PowerTab file");
+        ptb_set_error("Unexpected end of PowerTab file");
+        return loia::String();
     }
     return s;
 }
 
 bool PowerTab::read_version() {
     loia::String version = read_string(4);
+    if (ptb_has_error()) {
+        return false;
+    }
     version += loia::format("-{}", read_short());
-    return version == "ptab-4";
+    return !ptb_has_error() && version == "ptab-4";
 }
 
 void PowerTab::skip(int len /* = 1 */) {
-    for (int i = 0; i < len; ++i) {
+    for (int i = 0; i < len && !ptb_has_error(); ++i) {
         read_char();
     }
 }
@@ -161,7 +196,7 @@ void PowerTab::read_song_info(PtSongInfo &info) {
             case 3: {
                 break;
             }
-            default: throw std::runtime_error("Invalid PowerTab release type");
+            default: ptb_set_error("Invalid PowerTab release type"); return;
         }
 
         if (read_char() == 0) {
@@ -1011,7 +1046,7 @@ void PowerTab::read_section(PtSection &sec) {
     read_bar_line(sec);
 
     int item_count = read_header_items();
-    for (int i = 0; i < item_count; ++i) {
+    for (int i = 0; i < item_count && !ptb_has_error(); ++i) {
         read_direction(sec);
         if (i < item_count - 1) {
             read_short();
@@ -1019,7 +1054,7 @@ void PowerTab::read_section(PtSection &sec) {
     }
     //ChordText section
     item_count = read_header_items();
-    for (int i = 0; i < item_count; ++i) {
+    for (int i = 0; i < item_count && !ptb_has_error(); ++i) {
         read_chord_text(sec);
         if (i < item_count - 1) {
             read_short();
@@ -1027,7 +1062,7 @@ void PowerTab::read_section(PtSection &sec) {
     }
     //RhytmSlash
     item_count = read_header_items();
-    for (int i = 0; i < item_count; ++i) {
+    for (int i = 0; i < item_count && !ptb_has_error(); ++i) {
         read_rhytm_slash(sec);
         if (i < item_count - 1) {
             read_short();
@@ -1035,18 +1070,24 @@ void PowerTab::read_section(PtSection &sec) {
     }
     // Staff
     sec.staves = read_header_items();
+    if (ptb_has_error()) {
+        return;
+    }
     sec.staff_map = get_staff_map(sec);
-    for (int i = 0; i < sec.staves; ++i) {
+    for (int i = 0; i < sec.staves && !ptb_has_error(); ++i) {
         int staff = sec.staff_map[i];
         read_staff(staff, sec);
         if (i < sec.staves - 1) {
             read_short();
         }
     }
+    if (ptb_has_error()) {
+        return;
+    }
     sec.copy_tracks(cur_track);
     // MusicBar section
     item_count = read_header_items();
-    for (int i = 0; i < item_count; ++i) {
+    for (int i = 0; i < item_count && !ptb_has_error(); ++i) {
         read_bar_line(sec);
         if (i < item_count - 1) {
             read_short();
@@ -1071,7 +1112,7 @@ void PowerTab::read_data_instruments(PtTrack &info) {
     cur_track = &info;
     //Guitar section
     auto item_count = read_header_items();
-    for (int i = 0; i < item_count; ++i) {
+    for (int i = 0; i < item_count && !ptb_has_error(); ++i) {
         read_track_info(info);
         if (i < item_count - 1) {
             read_short();
@@ -1079,7 +1120,7 @@ void PowerTab::read_data_instruments(PtTrack &info) {
     }
     // Chord Diagram Section
     item_count = read_header_items();
-    for (int i = 0; i < item_count; ++i) {
+    for (int i = 0; i < item_count && !ptb_has_error(); ++i) {
         read_chord(info);
         if (i < item_count - 1) {
             read_short();
@@ -1087,7 +1128,7 @@ void PowerTab::read_data_instruments(PtTrack &info) {
     }
     //Floating Text section
     item_count = read_header_items();
-    for (int i = 0; i < item_count; ++i) {
+    for (int i = 0; i < item_count && !ptb_has_error(); ++i) {
         read_floating_text();
         if (i < item_count - 1) {
             read_short();
@@ -1095,7 +1136,7 @@ void PowerTab::read_data_instruments(PtTrack &info) {
     }
     // GuitarIn section
     item_count = read_header_items();
-    for (int i = 0; i < item_count; ++i) {
+    for (int i = 0; i < item_count && !ptb_has_error(); ++i) {
         read_guitar_in(info);
         if (i < item_count - 1) {
             read_short();
@@ -1103,7 +1144,7 @@ void PowerTab::read_data_instruments(PtTrack &info) {
     }
     // Tempo marker
     item_count = read_header_items();
-    for (int i = 0; i < item_count; ++i) {
+    for (int i = 0; i < item_count && !ptb_has_error(); ++i) {
         read_tempo_marker(info);
         if (i < item_count - 1) {
             read_short();
@@ -1111,7 +1152,7 @@ void PowerTab::read_data_instruments(PtTrack &info) {
     }
     //Dynamic section
     item_count = read_header_items();
-    for (int i = 0; i < item_count; ++i) {
+    for (int i = 0; i < item_count && !ptb_has_error(); ++i) {
         read_dynamic();
         if (i < item_count - 1) {
             read_short();
@@ -1119,7 +1160,7 @@ void PowerTab::read_data_instruments(PtTrack &info) {
     }
     //Symbol section
     item_count = read_header_items();
-    for (int i = 0; i < item_count; ++i) {
+    for (int i = 0; i < item_count && !ptb_has_error(); ++i) {
         read_section_symbol(info);
         if (i < item_count - 1) {
             read_short();
@@ -1127,7 +1168,7 @@ void PowerTab::read_data_instruments(PtTrack &info) {
     }
     //Section section
     item_count = read_header_items();
-    for (int i = 0; i < item_count; ++i) {
+    for (int i = 0; i < item_count && !ptb_has_error(); ++i) {
         read_section(info.get_section(i));
         if (i < item_count - 1) {
             read_short();
@@ -1176,77 +1217,92 @@ PowerTab::PtSection::PtSection(int num) { number = num; }
 //---------------------------------------------------------
 
 Err PowerTab::read() {
-    try {
-        if (!read_version()) {
-            return Err::FILE_BAD_FORMAT;
+    loia::DiagScope<loia::String> ptb_diag;
+    auto fail_if_error = [&]() -> bool {
+        if (const auto *err = ptb_diag.get_if()) {
+            LOGE() << "PowerTab import failed: " << *err;
+            ptb_diag.propagate();
+            return true;
         }
-        PtSong song;
+        return false;
+    };
 
-        read_song_info(song.info);
-        read_data_instruments(song.track1);
-        staff_inc = int(song.track1.infos.size());
-        last_staff_map.clear();
-        read_data_instruments(song.track1);
+    if (!read_version()) {
+        fail_if_error();
+        return Err::FILE_BAD_FORMAT;
+    }
+    PtSong song;
 
-        staves = int(song.track1.infos.size());
+    read_song_info(song.info);
+    if (fail_if_error()) {
+        return Err::FILE_BAD_FORMAT;
+    }
+    read_data_instruments(song.track1);
+    if (fail_if_error()) {
+        return Err::FILE_BAD_FORMAT;
+    }
+    staff_inc = int(song.track1.infos.size());
+    last_staff_map.clear();
+    read_data_instruments(song.track1);
+    if (fail_if_error()) {
+        return Err::FILE_BAD_FORMAT;
+    }
 
-        loia::Vec<tBeatList> parts(staves);
-        for (int i = staff_inc; i < staves; ++i) {
-            for (auto &sec : song.track1.sections) {
-                while (int(sec.beats.size()) < staves) {
-                    sec.beats.push_back({});
-                }
+    staves = int(song.track1.infos.size());
+
+    loia::Vec<tBeatList> parts(staves);
+    for (int i = staff_inc; i < staves; ++i) {
+        for (auto &sec : song.track1.sections) {
+            while (int(sec.beats.size()) < staves) {
+                sec.beats.push_back({});
+            }
+            for (auto &beat : sec.beats[i]) {
+                parts[i].push_back(loia::move(beat));
+            }
+            sec.beats[i].clear();
+        }
+    }
+
+    for (auto &sec : song.track1.sections) {
+        for (int i = 0; i < staves; ++i) {
+            if (!parts[i].empty()) {
                 for (auto &beat : sec.beats[i]) {
                     parts[i].push_back(loia::move(beat));
                 }
-                sec.beats[i].clear();
+                sec.beats[i] = loia::move(parts[i]);
+                parts[i].clear();
             }
         }
-
-        for (auto &sec : song.track1.sections) {
-            for (int i = 0; i < staves; ++i) {
-                if (!parts[i].empty()) {
-                    for (auto &beat : sec.beats[i]) {
-                        parts[i].push_back(loia::move(beat));
-                    }
-                    sec.beats[i] = loia::move(parts[i]);
-                    parts[i].clear();
-                }
-            }
-            add_to_score(sec);
-            for (int i = 0; i < staves; ++i) {
-                parts[i] = loia::move(sec.beats[i]);
-            }
+        add_to_score(sec);
+        for (int i = 0; i < staves; ++i) {
+            parts[i] = loia::move(sec.beats[i]);
         }
-
-        MeasureBase *m;
-        if (!score->measures()->first()) {
-            m = Factory::create_title_v_box(score);
-            score->measures()->append(m);
-        } else {
-            m = score->measures()->first();
-            if (!m->is_v_box()) {
-                MeasureBase *mb = Factory::create_title_v_box(score);
-                score->add_measure(mb, m);
-                m = mb;
-            }
-        }
-        // create title
-        loia::String name = song.info.name;
-        if (!name.empty()) {
-            Text *s = Factory::create_text(m, TextStyleType::TITLE);
-            s->set_plain_text(muse::text_ops::from_utf8(name));
-            m->add(s);
-        }
-        for (Part *part : score->parts()) {
-            for (const auto &pair : part->instruments()) {
-                pair.second->update_instrument_id();
-            }
-        }
-        return Err::NO_ERROR;
-    } catch (const std::exception &e) {
-        LOGE() << "PowerTab import failed: " << e.what();
-        return Err::FILE_BAD_FORMAT;
     }
+
+    MeasureBase *m;
+    if (!score->measures()->first()) {
+        m = Factory::create_title_v_box(score);
+        score->measures()->append(m);
+    } else {
+        m = score->measures()->first();
+        if (!m->is_v_box()) {
+            MeasureBase *mb = Factory::create_title_v_box(score);
+            score->add_measure(mb, m);
+            m = mb;
+        }
+    }
+    // create title
+    loia::String name = song.info.name;
+    if (!name.empty()) {
+        Text *s = Factory::create_text(m, TextStyleType::TITLE);
+        s->set_plain_text(muse::text_ops::from_utf8(name));
+        m->add(s);
+    }
+    for (Part *part : score->parts()) {
+        for (const auto &pair : part->instruments()) {
+            pair.second->update_instrument_id();
+        }
+    }
+    return Err::NO_ERROR;
 }
 } // namespace mu::iex::guitarpro

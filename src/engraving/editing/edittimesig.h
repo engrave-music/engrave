@@ -31,8 +31,8 @@ struct Score;
 struct TimeSig;
 
 struct EditTimeSig {
-    static void add_time_sig(Score *score, Measure *fm, staff_idx_t staff_idx, TimeSig *ts, bool local);
-    static void remove_time_sig(Score *score, TimeSig *ts);
+    static bool add_time_sig(Score *score, Measure *fm, staff_idx_t staff_idx, TimeSig *ts, bool local);
+    static bool remove_time_sig(Score *score, TimeSig *ts);
 
     static bool rewrite_measures(Score *score, Measure *start_measure, Measure *end_measure, const Fraction &new_time_sig,
                                  staff_idx_t staff_idx);

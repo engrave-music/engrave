@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include <iostream>
-#include <stdexcept>
 #include <string>
 
 #include <loia/fmt.h>
+#include <loia/io.h>
 #include <loia/span.h>
 #include <loia/types.h>
 #include <loia/vec.h>
@@ -37,11 +37,12 @@
 #include "global/types/text_ops.h"
 #include "importexport/midi/internal/midiexport/exportmidi.h"
 #include "importexport/musicxml/internal/export/exportmusicxml.h"
+#include "test_json.h"
 #include <engrave/fs.h>
 
 namespace {
 void expect(bool value, const char *message) {
-    if (!value) throw std::runtime_error(message);
+    if (!value) loia::panic(message);
 }
 
 void save(loia::StrView path, loia::StrView bytes) {
@@ -86,7 +87,7 @@ mu::engraving::ChordLine *check_chordline_playback(mu::engraving::Score *score, 
     using namespace mu::engraving;
     using namespace muse::mpe;
     const auto check = [=](bool value, const char *message) {
-        if (!value) throw std::runtime_error(std::string(enabled ? "Enabled " : "Disabled ") + stage + ": " + message);
+        if (!value) loia::panic(loia::format("{} {}: {}", enabled ? "Enabled" : "Disabled", stage, message));
     };
     check(score && score->first_measure(), "Missing measure");
     auto *chord = score->first_measure()->find_chord(Fraction(0, 1), 0);
@@ -206,112 +207,112 @@ void test_instrument_lifetimes(const music::EngineContext &context) {
 }
 
 void expect_invalid_metadata(mu::engraving::Score *score, loia::Span<const music::MetadataTrack> tracks, const char *message) {
-    bool rejected = false;
-    try {
-        music::score_metadata(score, tracks);
-    } catch (const std::invalid_argument &) {
-        rejected = true;
-    }
-    expect(rejected, message);
+    const auto res = music::score_metadata(score, tracks);
+    expect(!res && res.error().code == engrave::ErrorCode::INVALID_ARGUMENT, message);
 }
 
 } // namespace
 
 int main(int argc, char **argv) {
-    try {
-        if (argc != 3) throw std::invalid_argument("Usage: excerpts_test ASSETS OUTPUT_DIRECTORY");
-        const auto abs_out = engrave::fs::absolute(argv[2]);
-        expect(bool(abs_out), "Cannot resolve output directory");
-        const loia::String out = *abs_out;
-        expect(engrave::fs::create_directories(out).is_ok(), "Cannot create output directory");
-        music::EngineContext context(argv[1]);
-        test_instrument_lifetimes(context);
-        test_chordline_playback(context, false);
-        test_chordline_playback(context, true);
-        test_unopened_excerpt_follows_master_edit(context);
-
-        // Emit CLI-contract artifacts inspected by tests/integration/test_excerpts.py.
-        auto project = music::load_native_score(context, fixture, "musicxml").value();
-        auto *master = project->master_score();
-        expect(music::generate_score_excerpts(master).value(), "No excerpts generated");
-        for (int i = 0; i < 2; ++i) {
-            auto *selected = music::select_score(master, i).value();
-            selected->ensure_layout();
-            save(engrave::fs::join(out, loia::format("part{}.musicxml", i)), export_selection(context, selected, false));
-            save(engrave::fs::join(out, loia::format("part{}.mid", i)), export_selection(context, selected, true));
-            save(engrave::fs::join(out, loia::format("part{}.svg", i)), music::render_score(context, selected, "svg", 0).value());
-        }
-        const auto archive = finalized_native_export(context, project);
-        save(engrave::fs::join(out, "with-excerpts.mscz"), archive);
-        auto reopened = music::load_native_score(context, archive, "mscz").value();
-        for (int i = 0; i < 2; ++i) {
-            auto *selected = music::select_score(reopened->master_score(), i).value();
-            selected->ensure_layout();
-            save(engrave::fs::join(out, loia::format("reopened-part{}.musicxml", i)), export_selection(context, selected, false));
-        }
-
-        // Unicode filename-safe title and track metadata validation.
-        master->set_meta_tag("workTitle", muse::text_ops::from_utf8("\xE4\xB8\xAD\xE6\x96\x87 /\xC2\xA0\xE3\x80\x80"
-                                                                    "A.B\xEF\xBB\xBF"
-                                                                    "C"));
-        expect(music::score_title_filename_safe(master) == "\xE4\xB8\xAD\xE6\x96\x87"
-                                                           "_A_B_C",
-               "Unicode filename-safe title mismatch");
-        music::MetadataTrack binding;
-        binding.part_id = master->parts()[0]->id().to_string();
-        binding.instrument_id = master->parts()[0]->instrument_id();
-        binding.type = "fluid_soundfont";
-        binding.name = "Test preset";
-        binding.sound_id = "test-resource-id";
-        binding.vendor = "must be omitted for Fluid";
-        const music::MetadataTrack single_binding[] = {binding};
-        const auto metadata = music::score_metadata(master, single_binding);
-        const auto &metadata_tracks = music::json_at(metadata, "tracks");
-        expect(metadata_tracks.size() == 1 && !metadata_tracks[0].contains("vendor"), "Track metadata incorrect");
-        const music::MetadataTrack dup_bindings[] = {binding, binding};
-        expect_invalid_metadata(master, dup_bindings, "Duplicate metadata track accepted");
-        save(engrave::fs::join(out, "metadata.json"), music::dump_json(metadata, 2));
-
-        auto track_project = music::load_native_score(context, fixture, "musicxml").value();
-        auto *tracks_score = track_project->master_score();
-        tracks_score->parts()[0]->set_id(muse::ID(uint64_t(10)));
-        tracks_score->parts()[1]->set_id(muse::ID(uint64_t(2)));
-        music::MetadataTrack upper = binding, lower = binding;
-        upper.part_id = "10";
-        upper.instrument_id = tracks_score->parts()[0]->instrument_id();
-        lower.part_id = "2";
-        lower.instrument_id = tracks_score->parts()[1]->instrument_id();
-        lower.type = "vst_plugin";
-        lower.vendor = "Actual test vendor";
-        lower.sound_id = lower.name;
-        lower.category = lower.name;
-        const music::MetadataTrack two_tracks[] = {upper, lower};
-        const auto sorted_metadata = music::score_metadata(tracks_score, two_tracks);
-        const auto &sorted = music::json_at(sorted_metadata, "tracks");
-        expect(music::json_as<loia::String>(music::json_at(sorted[0], "partId")) == "2" &&
-                   music::json_as<loia::String>(music::json_at(sorted[1], "partId")) == "10",
-               "Metadata track order is not numeric");
-        expect(music::json_as<loia::String>(music::json_at(sorted[0], "vendor")) == "Actual test vendor" &&
-                   !sorted[0].contains("soundId") && !sorted[0].contains("category"),
-               "Metadata optional resource fields mismatch");
-        for (const auto &bad_part : {"99999", "18446744073709551616", "not-an-id"}) {
-            auto bad = lower;
-            bad.part_id = bad_part;
-            const music::MetadataTrack bad_tracks[] = {bad};
-            expect_invalid_metadata(tracks_score, bad_tracks, "Invalid metadata part accepted");
-        }
-        lower.instrument_id = "not-an-instrument";
-        const music::MetadataTrack bad_inst[] = {lower};
-        expect_invalid_metadata(tracks_score, bad_inst, "Invalid metadata instrument accepted");
-        tracks_score->set_meta_tag("workTitle", muse::text_ops::from_utf8("A\xC2\x85\xE1\xA0\x8E"
-                                                                          "B\xE2\x80\xA8"
-                                                                          "C"));
-        expect(music::score_title_filename_safe(tracks_score) == "A\xC2\x85\xE1\xA0\x8E"
-                                                                 "B_C",
-               "Non-JS whitespace was replaced");
-        std::cout << "Excerpt playback/lifetime/CLI-export and Unicode title/track metadata passed\n";
-    } catch (const std::exception &e) {
-        std::cerr << e.what() << '\n';
+    if (argc != 3) {
+        loia::eprintln("Usage: excerpts_test ASSETS OUTPUT_DIRECTORY");
         return 1;
     }
+    const auto abs_out = engrave::fs::absolute(argv[2]);
+    expect(bool(abs_out), "Cannot resolve output directory");
+    const loia::String out = *abs_out;
+    expect(engrave::fs::create_directories(out).is_ok(), "Cannot create output directory");
+    auto context_res = music::EngineContext::create(argv[1]);
+    expect(bool(context_res), "Cannot create EngineContext");
+    music::EngineContext &context = **context_res;
+    test_instrument_lifetimes(context);
+    test_chordline_playback(context, false);
+    test_chordline_playback(context, true);
+    test_unopened_excerpt_follows_master_edit(context);
+
+    // Emit CLI-contract artifacts inspected by tests/integration/test_excerpts.py.
+    auto project = music::load_native_score(context, fixture, "musicxml").value();
+    auto *master = project->master_score();
+    expect(music::generate_score_excerpts(master).value(), "No excerpts generated");
+    for (int i = 0; i < 2; ++i) {
+        auto *selected = music::select_score(master, i).value();
+        selected->ensure_layout();
+        save(engrave::fs::join(out, loia::format("part{}.musicxml", i)), export_selection(context, selected, false));
+        save(engrave::fs::join(out, loia::format("part{}.mid", i)), export_selection(context, selected, true));
+        save(engrave::fs::join(out, loia::format("part{}.svg", i)), music::render_score(context, selected, "svg", 0).value());
+    }
+    const auto archive = finalized_native_export(context, project);
+    save(engrave::fs::join(out, "with-excerpts.mscz"), archive);
+    auto reopened = music::load_native_score(context, archive, "mscz").value();
+    for (int i = 0; i < 2; ++i) {
+        auto *selected = music::select_score(reopened->master_score(), i).value();
+        selected->ensure_layout();
+        save(engrave::fs::join(out, loia::format("reopened-part{}.musicxml", i)), export_selection(context, selected, false));
+    }
+
+    // Unicode filename-safe title and track metadata validation.
+    master->set_meta_tag("workTitle", muse::text_ops::from_utf8("\xE4\xB8\xAD\xE6\x96\x87 /\xC2\xA0\xE3\x80\x80"
+                                                                "A.B\xEF\xBB\xBF"
+                                                                "C"));
+    expect(music::score_title_filename_safe(master) == "\xE4\xB8\xAD\xE6\x96\x87"
+                                                       "_A_B_C",
+           "Unicode filename-safe title mismatch");
+    music::MetadataTrack binding;
+    binding.part_id = master->parts()[0]->id().to_string();
+    binding.instrument_id = master->parts()[0]->instrument_id();
+    binding.type = "fluid_soundfont";
+    binding.name = "Test preset";
+    binding.sound_id = "test-resource-id";
+    binding.vendor = "must be omitted for Fluid";
+    const music::MetadataTrack single_binding[] = {binding};
+    const auto metadata_res = music::score_metadata(master, single_binding);
+    expect(bool(metadata_res), "Single binding score_metadata failed");
+    const auto &metadata = *metadata_res;
+    const auto &metadata_tracks = music::json_at(metadata, "tracks");
+    expect(metadata_tracks.size() == 1 && !metadata_tracks[0].contains("vendor"), "Track metadata incorrect");
+    const music::MetadataTrack dup_bindings[] = {binding, binding};
+    expect_invalid_metadata(master, dup_bindings, "Duplicate metadata track accepted");
+    save(engrave::fs::join(out, "metadata.json"), music::dump_json(metadata, 2));
+
+    auto track_project = music::load_native_score(context, fixture, "musicxml").value();
+    auto *tracks_score = track_project->master_score();
+    tracks_score->parts()[0]->set_id(muse::ID(uint64_t(10)));
+    tracks_score->parts()[1]->set_id(muse::ID(uint64_t(2)));
+    music::MetadataTrack upper = binding, lower = binding;
+    upper.part_id = "10";
+    upper.instrument_id = tracks_score->parts()[0]->instrument_id();
+    lower.part_id = "2";
+    lower.instrument_id = tracks_score->parts()[1]->instrument_id();
+    lower.type = "vst_plugin";
+    lower.vendor = "Actual test vendor";
+    lower.sound_id = lower.name;
+    lower.category = lower.name;
+    const music::MetadataTrack two_tracks[] = {upper, lower};
+    const auto sorted_metadata_res = music::score_metadata(tracks_score, two_tracks);
+    expect(bool(sorted_metadata_res), "Sorted score_metadata failed");
+    const auto &sorted_metadata = *sorted_metadata_res;
+    const auto &sorted = music::json_at(sorted_metadata, "tracks");
+    expect(music::json_as<loia::String>(music::json_at(sorted[0], "partId")) == "2" &&
+               music::json_as<loia::String>(music::json_at(sorted[1], "partId")) == "10",
+           "Metadata track order is not numeric");
+    expect(music::json_as<loia::String>(music::json_at(sorted[0], "vendor")) == "Actual test vendor" && !sorted[0].contains("soundId") &&
+               !sorted[0].contains("category"),
+           "Metadata optional resource fields mismatch");
+    for (const auto &bad_part : {"99999", "18446744073709551616", "not-an-id"}) {
+        auto bad = lower;
+        bad.part_id = bad_part;
+        const music::MetadataTrack bad_tracks[] = {bad};
+        expect_invalid_metadata(tracks_score, bad_tracks, "Invalid metadata part accepted");
+    }
+    lower.instrument_id = "not-an-instrument";
+    const music::MetadataTrack bad_inst[] = {lower};
+    expect_invalid_metadata(tracks_score, bad_inst, "Invalid metadata instrument accepted");
+    tracks_score->set_meta_tag("workTitle", muse::text_ops::from_utf8("A\xC2\x85\xE1\xA0\x8E"
+                                                                      "B\xE2\x80\xA8"
+                                                                      "C"));
+    expect(music::score_title_filename_safe(tracks_score) == "A\xC2\x85\xE1\xA0\x8E"
+                                                             "B_C",
+           "Non-JS whitespace was replaced");
+    std::cout << "Excerpt playback/lifetime/CLI-export and Unicode title/track metadata passed\n";
+    return 0;
 }

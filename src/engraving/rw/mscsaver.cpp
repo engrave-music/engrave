@@ -21,6 +21,7 @@
  */
 #include "mscsaver.h"
 
+#include <loia/diag.h>
 #include <loia/types.h>
 #include <loia/vec.h>
 
@@ -59,14 +60,21 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
 
     const bool transaction_snapshot = ctx && ctx->transaction_snapshot();
 
+    const auto budget_failed = []() noexcept { return active_write_budget && active_write_budget->failed(); };
+
     // Write style of MasterScore
     {
         //! NOTE The style is writing to a separate file only for the master score.
         //! At the moment, the style for the parts is still writing to the score file.
         loia::Vec<loia::u8> style_data;
         EntryBuffer style_buf(IODevice::WRITE_ONLY, style_data);
-        score->style().write(&style_buf, transaction_snapshot);
+        if (!score->style().write(&style_buf, transaction_snapshot) || budget_failed()) {
+            return false;
+        }
         msc_writer.write_style_file(style_data);
+        if (msc_writer.has_error() || budget_failed()) {
+            return false;
+        }
     }
 
     WriteInOutData master_write_out_data(score);
@@ -80,9 +88,14 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
         loia::Vec<loia::u8> score_data;
         EntryBuffer score_buf(IODevice::READ_WRITE, score_data);
 
-        write::Writer().write_score(score, &score_buf, &master_write_out_data);
+        if (!write::Writer().write_score(score, &score_buf, &master_write_out_data) || budget_failed()) {
+            return false;
+        }
 
         msc_writer.write_score_file(score_data);
+        if (msc_writer.has_error() || budget_failed()) {
+            return false;
+        }
     }
 
     // Write Excerpts
@@ -94,10 +107,11 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
                 loia::String file_name;
                 loia::Vec<loia::u8> style_data;
                 loia::Vec<loia::u8> score_data;
+                bool ok = false;
             };
 
-            auto serialize_excerpt = [master_write_out_data, score, transaction_snapshot](Excerpt *excerpt,
-                                                                                          size_t excerpt_index) -> ExcerptData {
+            auto serialize_excerpt = [master_write_out_data, score, transaction_snapshot,
+                                      &budget_failed](Excerpt *excerpt, size_t excerpt_index) -> ExcerptData {
                 Score *part_score = excerpt->excerpt_score();
                 IF_ASSERT_FAILED(part_score && part_score != score) { return ExcerptData(); }
 
@@ -105,21 +119,35 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
                 data.file_name = muse::text_ops::arg("%1_%2", muse::text_ops::number(excerpt_index), escape_file_name(excerpt->name()));
 
                 EntryBuffer style_buf(IODevice::WRITE_ONLY, data.style_data);
-                part_score->style().write(&style_buf, transaction_snapshot);
+                if (!part_score->style().write(&style_buf, transaction_snapshot) || budget_failed()) {
+                    return data;
+                }
 
                 WriteInOutData write_out_data = master_write_out_data;
                 EntryBuffer score_buf(IODevice::READ_WRITE, data.score_data);
-                write::Writer().write_score(part_score, &score_buf, &write_out_data);
+                if (!write::Writer().write_score(part_score, &score_buf, &write_out_data) || budget_failed()) {
+                    return data;
+                }
 
+                data.ok = true;
                 return data;
             };
 
             for (size_t excerpt_index = 0; excerpt_index < excerpts.size(); ++excerpt_index) {
+                if (budget_failed()) {
+                    return false;
+                }
                 Excerpt *excerpt = excerpts[excerpt_index];
 
                 ExcerptData data = serialize_excerpt(excerpt, excerpt_index);
+                if (!data.ok || budget_failed()) {
+                    return false;
+                }
                 msc_writer.add_excerpt_style_file(data.file_name, data.style_data);
                 msc_writer.add_excerpt_file(data.file_name, data.score_data);
+                if (msc_writer.has_error() || budget_failed()) {
+                    return false;
+                }
             }
         }
     }
@@ -130,30 +158,48 @@ bool MscSaver::write_mscz(MasterScore *score, MscWriter &msc_writer, const write
         if (chord_list->custom_chord_list() && !chord_list->empty()) {
             loia::Vec<loia::u8> chl_data;
             EntryBuffer chl_buf(IODevice::WRITE_ONLY, chl_data);
-            chord_list->write(&chl_buf, transaction_snapshot);
+            if (!chord_list->write(&chl_buf, transaction_snapshot) || budget_failed()) {
+                return false;
+            }
             msc_writer.write_chord_list_file(chl_data);
+            if (msc_writer.has_error() || budget_failed()) {
+                return false;
+            }
         }
     }
 
     // Write images
     {
         for (ImageStoreItem *ip : image_store()) {
+            if (budget_failed()) {
+                return false;
+            }
             if (!ip->is_used(score)) {
                 continue;
             }
             msc_writer.add_image_file(loia::String(ip->hash_name()), ip->buffer());
+            if (msc_writer.has_error() || budget_failed()) {
+                return false;
+            }
         }
     }
 
     // Write automation
     {
         if (score->automation_data()) {
-            loia::Vec<loia::u8> data = AutomationRW::write(**score->automation_data(), false /*writeGenerated*/);
-            if (!data.empty()) {
-                msc_writer.write_automation_json_file(data);
+            auto data = AutomationRW::write(**score->automation_data(), false /*writeGenerated*/);
+            if (!data) {
+                loia::emplace_diag<loia::String>(data.error());
+                return false;
+            }
+            if (!data->empty()) {
+                msc_writer.write_automation_json_file(*data);
+                if (msc_writer.has_error() || budget_failed()) {
+                    return false;
+                }
             }
         }
     }
 
-    return true;
+    return !msc_writer.has_error() && !budget_failed();
 }

@@ -1,11 +1,10 @@
 #include "score_io.h"
 
-#include <stdexcept>
-
 #include <loia/algo.h>
 #include <loia/fmt.h>
 #include <loia/span.h>
 #include <loia/string.h>
+#include <loia/try.h>
 #include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -100,8 +99,15 @@ struct Write470SerializeScope {
     ~Write470SerializeScope() { engrave::testing::progress = saved; }
 };
 
-void check(const engraving::EngravingResult<> &result) {
-    if (!result) throw std::runtime_error(result.error().message.c_str());
+loia::Unexpected<engrave::Error> budget_error(const io::WriteBudget &budget) {
+    if (budget.failure == io::WriteBudget::Failure::CANCELLED) {
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "score export cancelled"});
+    }
+    return loia::Unexpected(engrave::Error{engrave::ErrorCode::RESOURCE_LIMIT, "score export byte limit exceeded"});
+}
+
+loia::Unexpected<engrave::Error> engine_failure(loia::String message) {
+    return loia::Unexpected(engrave::Error{engrave::ErrorCode::ENGINE_FAILURE, loia::move(message)});
 }
 
 loia::String bytes(loia::Span<const loia::u8> data) { return loia::String(reinterpret_cast<const char *>(data.data()), data.size()); }
@@ -144,7 +150,7 @@ engrave::Result<void> check_zip(ZipReader &zip) {
     return {};
 }
 
-void finish_load(engraving::EngravingProject &project) {
+engrave::Result<void> finish_load(engraving::EngravingProject &project) {
     auto *score = project.master_score();
     score->connect_ties();
     // 5.0 moved the post-load MIDI wiring out of EngravingProject::setupMasterScore
@@ -157,7 +163,9 @@ void finish_load(engraving::EngravingProject &project) {
     for (auto *part : score->parts()) part->update_harmony_channels(false);
     score->rebuild_midi_mapping();
     score->update_channel();
-    check(project.setup_master_score(true));
+    if (auto setup = project.setup_master_score(true); !setup) {
+        return engine_failure(setup.error().message);
+    }
     // MusicXML import can call Part::setMidiProgram after the MIDI mapping was
     // built, leaving playback channels on the template program until an MSCZ
     // reload rebuilds them. Sync now so playback is stable across reloads.
@@ -175,6 +183,7 @@ void finish_load(engraving::EngravingProject &project) {
     engraving::normalize_document(*score, {.mode = engraving::NormalizeMode::LOAD});
     score->update();
     score->init_automation();
+    return {};
 }
 } // namespace
 
@@ -193,7 +202,7 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, lo
     if (format == "mid" || format == "midi" || format == "kar") {
         if (mu::iex::midi::import_midi_from_buffer(project->master_score(), input) != engraving::Err::NO_ERROR)
             return invalid_input("MIDI import failed");
-        finish_load(*project);
+        LOIA_TRY_VOID(finish_load(*project));
         return project;
     }
     loia::Vec<loia::u8> data = byte_vec(input);
@@ -260,7 +269,7 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, lo
             return loia::Unexpected(loia::move(imported.error()));
     } else
         return invalid_input("Unsupported score input format");
-    finish_load(*project);
+    LOIA_TRY_VOID(finish_load(*project));
     return project;
 }
 
@@ -275,7 +284,7 @@ engrave::Result<ScoreProject> load_native_score_dir(const EngineContext &context
     if (auto opened = reader.open(); !opened) return invalid_input(opened.error().message);
     engraving::rw::ReadInOutData inout;
     if (auto loaded = project->load_mscz(reader, &inout, false); !loaded) return load_error(loaded.error());
-    finish_load(*project);
+    LOIA_TRY_VOID(finish_load(*project));
     return project;
 }
 
@@ -300,8 +309,10 @@ engrave::Result<loia::String> export_native_score(const EngineContext &context, 
         score->ensure_layout();
     }
     if (format == "metadata") return music::dump_json(score_metadata(score));
-    if (format == "measurePositions" || format == "segmentPositions")
-        return music::dump_json(score_positions(score, format == "segmentPositions"));
+    if (format == "measurePositions" || format == "segmentPositions") {
+        LOIA_TRY_LET(const auto pos, score_positions(score, format == "segmentPositions"));
+        return music::dump_json(pos);
+    }
     if (format == "svg" || format == "png" || format == "pdf") return render_score(context, score, format, options);
 
     loia::Vec<loia::u8> data;
@@ -328,7 +339,10 @@ engrave::Result<loia::String> export_native_score(const EngineContext &context, 
         params.main_file_name = "score.mscx";
         params.compress = options.compress;
         engraving::MscWriter writer(params);
-        check(writer.open());
+        if (auto opened = writer.open(); !opened) {
+            if (auto *budget = io::active_write_budget; budget && budget->failed()) return budget_error(*budget);
+            return engine_failure(opened.error().message);
+        }
         if (options.excerpt_id == -1) {
             engraving::write::WriteContext write_ctx(project->master_score());
             write_ctx.set_transaction_snapshot(options.transaction_snapshot);
@@ -351,12 +365,13 @@ engrave::Result<loia::String> export_native_score(const EngineContext &context, 
     } else
         return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "Unsupported export format"});
     buffer.close();
-    if (!success || data.empty()) throw std::runtime_error("Score export failed");
+    if (auto *budget = io::active_write_budget; budget && budget->failed()) return budget_error(*budget);
+    if (!success || data.empty()) return engine_failure("Score export failed");
     if (auto *budget = io::active_write_budget; options.transaction_snapshot && budget && budget->cancelled) {
         loia::String result;
         result.reserve(data.size());
         for (loia::usize offset = 0; offset < data.size();) {
-            if (!budget->poll()) throw io::WriteBudgetStop{};
+            if (!budget->poll()) return budget_error(*budget);
             const auto count = loia::min<loia::usize>(4096, data.size() - offset);
             result.append(reinterpret_cast<const char *>(data.data()) + offset, count);
             offset += count;
@@ -374,13 +389,14 @@ engrave::Result<engrave::ExportOutput> export_native_score_470(engraving::Score 
     const engraving::ChordList470Validator chord_validator{&selected, archive};
     auto plan = engraving::write::build_write470_plan(selected, engraving::write::Write470Validator(style_validator),
                                                       engraving::write::Write470Validator(chord_validator));
+    auto *budget = io::active_write_budget;
+    if (budget && budget->failed()) return budget_error(*budget);
     if (plan.refusal) {
         engrave::Error error{plan.refusal->code, loia::move(plan.refusal->message)};
         error.export_warnings = loia::move(plan.warnings);
         return loia::Unexpected(loia::move(error));
     }
 
-    auto *budget = io::active_write_budget;
     Write470SerializeScope serialize_scope;
 
     loia::Vec<loia::u8> xml_data;
@@ -391,12 +407,12 @@ engrave::Result<engrave::ExportOutput> export_native_score_470(engraving::Score 
     const bool ok = engraving::write::Writer().write_score_470(&selected, &xml_device, plan, !archive);
     xml_device.close();
     xml_buffer.close();
-    if (budget && budget->failure != io::WriteBudget::Failure::NONE) throw io::WriteBudgetStop{};
-    if (!ok) throw std::runtime_error("could not write 4.70 score");
+    if (budget && budget->failed()) return budget_error(*budget);
+    if (!ok) return engine_failure("could not write 4.70 score");
 
     loia::Vec<loia::u8> data;
     if (!archive) {
-        if (budget && !budget->output_size(xml_data.size())) throw io::WriteBudgetStop{};
+        if (budget && !budget->output_size(xml_data.size())) return budget_error(*budget);
         data = loia::move(xml_data);
     } else {
         CaptureOutputBuffer output(&data, true);
@@ -405,8 +421,12 @@ engrave::Result<engrave::ExportOutput> export_native_score_470(engraving::Score 
         params.device = &output;
         params.main_file_name = "score.mscx";
         engraving::MscWriter msc_writer(params);
-        if (!msc_writer.open()) throw std::runtime_error("could not open 4.70 archive writer");
+        if (!msc_writer.open()) {
+            if (budget && budget->failed()) return budget_error(*budget);
+            return engine_failure("could not open 4.70 archive writer");
+        }
         msc_writer.write_score_file(xml_data);
+        if (budget && budget->failed()) return budget_error(*budget);
         if (const auto *cl = selected.chord_list(); cl && cl->has_470_content()) {
             loia::Vec<loia::u8> chord_data;
             CaptureOutputBuffer chord_buffer(&chord_data, false);
@@ -415,17 +435,24 @@ engrave::Result<engrave::ExportOutput> export_native_score_470(engraving::Score 
             chord_device.open(io::IODevice::WRITE_ONLY);
             {
                 engraving::XmlWriter chord_xml(&chord_device);
-                if (!cl->write_470(chord_xml, false)) throw std::runtime_error("could not write 4.70 chord list");
+                if (!cl->write_470(chord_xml, false)) {
+                    if (budget && budget->failed()) return budget_error(*budget);
+                    return engine_failure("could not write 4.70 chord list");
+                }
                 chord_xml.flush();
+                if (chord_xml.has_error()) {
+                    if (budget && budget->failed()) return budget_error(*budget);
+                    return engine_failure("could not write 4.70 chord list");
+                }
             }
             chord_device.close();
             chord_buffer.close();
-            if (budget && budget->failure != io::WriteBudget::Failure::NONE) throw io::WriteBudgetStop{};
+            if (budget && budget->failed()) return budget_error(*budget);
             msc_writer.write_chord_list_file(chord_data);
         }
         msc_writer.close();
-        if (budget && budget->failure != io::WriteBudget::Failure::NONE) throw io::WriteBudgetStop{};
-        if (msc_writer.has_error()) throw std::runtime_error("could not write 4.70 archive");
+        if (budget && budget->failed()) return budget_error(*budget);
+        if (msc_writer.has_error()) return engine_failure("could not write 4.70 archive");
         output.close();
     }
     return engrave::ExportOutput{loia::move(data), loia::move(plan.warnings)};

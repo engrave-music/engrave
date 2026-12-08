@@ -25,6 +25,8 @@
 #include <cstdint>
 
 #include <loia/btree.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
 #include <loia/vec.h>
 
 #include "io/iodevice.h"
@@ -92,7 +94,10 @@ private:
     //! Set when a low-level write() fails. The per-event helpers cannot return
     //! a status, so the top-level write() surfaces the error instead.
     bool write_error = false;
+    bool bad_format_ = false;
+    loia::String error_;
 
+    void set_read_error(loia::StrView msg);
     void write_event(const MidiEvent &event);
 
 protected:
@@ -136,6 +141,10 @@ public:
     bool is_division_in_tps() const { return is_division_in_tps_value; }
 
     void set_division(int val) { division_value = val; }
+
+    bool has_read_error() const { return bad_format_; }
+
+    const loia::String &read_error() const { return error_; }
 
     void separate_channel();
 };

@@ -29,8 +29,8 @@
 #include <cmath>
 #include <algorithm>
 #include <optional>
-#include <stdexcept>
-#include <string>
+
+#include <loia/io.h>
 
 /*
 This header-only library has no dependencies and can be shared into any other library merely
@@ -287,7 +287,7 @@ public:
     {
         if (keyMap) {
             if (keyMap.value().size() != STANDARD_DIATONIC_STEPS) {
-                throw std::invalid_argument("The Transposer class only supports key map arrays of " + std::to_string(STANDARD_DIATONIC_STEPS) + " elements");
+                loia::panic("The Transposer class only supports key map arrays of 7 elements");
             }
             m_keyMap = keyMap.value();
         } else if (isMinor) {

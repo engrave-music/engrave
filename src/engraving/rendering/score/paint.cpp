@@ -55,7 +55,7 @@ using namespace mu::engraving;
 using namespace mu::engraving::rendering::score;
 
 void Paint::paint_score(Painter *painter, Score *score, const ScoreRenderer::ScorePaintOptions &opt) {
-    if (!score) {
+    if (!painter || !score || painter->has_error()) {
         return;
     }
 
@@ -76,12 +76,18 @@ void Paint::paint_score(Painter *painter, Score *score, const ScoreRenderer::Sco
     painter->set_antialiasing(true);
     painter->set_viewport(RectF(0.0, 0.0, loia::lrint(page_size.width() * device_dpi), loia::lrint(page_size.height() * device_dpi)));
     painter->set_window(RectF(0.0, 0.0, loia::lrint(page_size.width() * engraving::dpi), loia::lrint(page_size.height() * engraving::dpi)));
+    if (painter->has_error()) {
+        return;
+    }
 
     int from_page = opt.from_page >= 0 ? opt.from_page : 0;
     int to_page = (opt.to_page >= 0 && opt.to_page < int(pages.size())) ? opt.to_page : (int(pages.size()) - 1);
 
     bool first_page = true;
     for (int pi = from_page; pi <= to_page; ++pi) {
+        if (painter->has_error()) {
+            break;
+        }
         Page *page = pages[pi];
 
         PointF page_pos = page->pos();
@@ -89,9 +95,14 @@ void Paint::paint_score(Painter *painter, Score *score, const ScoreRenderer::Sco
         RectF page_abs_rect = page_rect.translated(page_pos);
 
         if (!first_page && opt.on_new_page) {
-            opt.on_new_page();
+            if (!opt.on_new_page()) {
+                break;
+            }
         }
         first_page = false;
+        if (painter->has_error()) {
+            break;
+        }
 
         painter->begin_object(loia::format("page_{}", pi));
 
@@ -771,6 +782,9 @@ void Paint::paint_items(Painter &painter, loia::Vec<PaintSortEntry> &entries) {
     loia::stable_sort(entries.begin(), entries.end(), paint_entry_less);
 
     for (const PaintSortEntry &entry : entries) {
+        if (painter.has_error()) [[unlikely]] {
+            break;
+        }
         painter.translate(entry.page_pos);
         if (entry.kind == entry.item->type()) {
             TDraw::draw_item(entry.item, &painter);

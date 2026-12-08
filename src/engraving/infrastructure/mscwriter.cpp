@@ -21,8 +21,6 @@
  */
 #include "mscwriter.h"
 
-#include <exception>
-
 #include <loia/algo.h>
 #include <loia/utility.h>
 
@@ -48,7 +46,7 @@ void MscWriter::set_params(const Params &params) {
     IF_ASSERT_FAILED(!is_opened()) { return; }
 
     if (writer_) {
-        had_error_ = writer_->has_error();
+        had_error_ = had_error_ || writer_->has_error();
         delete writer_;
         writer_ = nullptr;
     }
@@ -63,16 +61,13 @@ EngravingResult<void> MscWriter::open() { return writer()->open(params_.device, 
 void MscWriter::close() {
     if (writer_) {
         if (writer_->is_opened()) {
-            // A failed bounded write may unwind through this destructor. Do
-            // not build archive metadata while an exception or budget failure
-            // is already in flight: its text writer can interrupt as well.
-            if (std::uncaught_exceptions() == 0 && (!active_write_budget || active_write_budget->failure == WriteBudget::Failure::NONE)) {
+            if (!had_error_ && !writer_->has_error() && (!active_write_budget || active_write_budget->ok())) {
                 write_meta();
             }
             writer_->close();
         }
 
-        had_error_ = writer_->has_error();
+        had_error_ = had_error_ || writer_->has_error();
         delete writer_;
         writer_ = nullptr;
     }
@@ -80,7 +75,7 @@ void MscWriter::close() {
 
 bool MscWriter::is_opened() const { return writer_ ? writer_->is_opened() : false; }
 
-bool MscWriter::has_error() const { return writer_ ? writer_->has_error() : had_error_; }
+bool MscWriter::has_error() const noexcept { return had_error_ || (writer_ && writer_->has_error()); }
 
 MscWriter::Writer *MscWriter::writer() const {
     if (!writer_) {
@@ -96,9 +91,14 @@ MscWriter::Writer *MscWriter::writer() const {
 }
 
 bool MscWriter::add_file_data(const loia::String &file_name, loia::Span<const loia::u8> data) {
-    if (active_write_budget && !active_write_budget->entry_size(data.size())) throw WriteBudgetStop{};
+    if (had_error_) return false;
+    if (active_write_budget && (!active_write_budget->poll() || !active_write_budget->entry_size(data.size()))) {
+        had_error_ = true;
+        return false;
+    }
     if (!writer()->add_file_data(file_name, data)) {
         LOGE() << "failed write file: " << file_name;
+        had_error_ = true;
         return false;
     }
 
@@ -166,12 +166,20 @@ void MscWriter::write_container(const loia::Vec<loia::String> &paths) {
     xml.start_element("rootfiles");
 
     for (const loia::String &f : paths) {
+        if (xml.has_error()) {
+            had_error_ = true;
+            return;
+        }
         xml.element("rootfile", {{"full-path", f}});
     }
 
     xml.end_element();
     xml.end_element();
     xml.flush();
+    if (xml.has_error()) {
+        had_error_ = true;
+        return;
+    }
 
     add_file_data("META-INF/container.xml", data);
 }
@@ -319,7 +327,9 @@ void MscWriter::XmlFileWriter::close() {
 
 bool MscWriter::XmlFileWriter::is_opened() const { return device_ ? device_->is_open() : false; }
 
-bool MscWriter::XmlFileWriter::has_error() const { return device_ ? device_->has_error() : false; }
+bool MscWriter::XmlFileWriter::has_error() const {
+    return (device_ ? device_->has_error() : false) || (stream_ ? stream_->has_error() : false);
+}
 
 bool MscWriter::XmlFileWriter::add_file_data(const loia::String &file_name, loia::Span<const loia::u8> data) {
     if (!stream_) {
@@ -339,5 +349,5 @@ bool MscWriter::XmlFileWriter::add_file_data(const loia::String &file_name, loia
     ts << "]]>\n";
     ts << "</file>\n";
 
-    return true;
+    return !ts.has_error();
 }

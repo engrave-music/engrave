@@ -581,7 +581,9 @@ TEST_F(EngineLifecycle, CairoContextKeepsItsFontUsableAfterEngineTeardown) {
         cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 200, 80), cairo_surface_destroy);
     auto cr = std::unique_ptr<cairo_t, decltype(&cairo_destroy)>(cairo_create(surface.get()), cairo_destroy);
     {
-        const music::EngineContext context(std::string(g_resources.data(), g_resources.size()));
+        auto context_res = music::EngineContext::create(g_resources);
+        ASSERT_TRUE(context_res) << context_res.error().message.c_str();
+        const music::EngineContext &context = **context_res;
         Painter painter(cr.get(), context.assets().cairo_fonts(), 72);
         Font font("Edwin", Font::Type::TEXT);
         font.set_point_size_f(16);

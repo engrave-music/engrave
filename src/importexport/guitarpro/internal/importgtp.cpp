@@ -23,10 +23,10 @@
 #include "importgtp.h"
 
 #include <cstdint>
-#include <stdexcept>
 
 #include <loia/algo.h>
 #include <loia/array.h>
+#include <loia/diag.h>
 #include <loia/hash_map.h>
 #include <loia/math.h>
 #include <loia/str_view.h>
@@ -118,20 +118,32 @@ GuitarPro::GuitarPro(MasterScore *s, int v) {
     tempo = -1;
 }
 
+void GuitarPro::set_read_error(loia::StrView msg) {
+    if (!read_error_) {
+        read_error_ = loia::String(msg);
+        loia::emit_diag(loia::String(msg));
+    }
+}
+
 //---------------------------------------------------------
 //   skip
 //---------------------------------------------------------
 
 void GuitarPro::skip(int64_t len) {
+    if (read_error_) {
+        return;
+    }
     if (len < 0) {
-        throw std::runtime_error("Invalid negative skip in Guitar Pro file");
+        set_read_error("Invalid negative skip in Guitar Pro file");
+        return;
     }
     const size_t pos = f->pos();
     if (static_cast<uint64_t>(len) > f->size() - pos) {
-        throw std::runtime_error("Unexpected end of Guitar Pro file");
+        set_read_error("Unexpected end of Guitar Pro file");
+        return;
     }
     if (!f->seek(pos + static_cast<size_t>(len))) {
-        throw std::runtime_error("Failed to skip Guitar Pro data");
+        set_read_error("Failed to skip Guitar Pro data");
     }
 }
 
@@ -175,8 +187,16 @@ bool GuitarPro::create_tuning_string(int strings, int tuning[]) {
 }
 
 void GuitarPro::init_dynamics(size_t staves_num) {
+    if (read_error_) {
+        staves = 0;
+        measures = 0;
+        return;
+    }
     if (staves_num == 0 || staves_num > ::mu::iex::guitarpro::gp_max_track_number * 2) {
-        throw std::runtime_error("Invalid Guitar Pro staff count");
+        set_read_error("Invalid Guitar Pro staff count");
+        staves = 0;
+        measures = 0;
+        return;
     }
     previous_dynamic_by_track.resize(staves_num * mu::engraving::voices);
     loia::fill(previous_dynamic_by_track.begin(), previous_dynamic_by_track.end(), ::mu::iex::guitarpro::GuitarPro::invalid_dynamic);
@@ -191,11 +211,18 @@ void GuitarPro::read(void *p, int64_t len) {
         return;
     }
     if (len < 0) {
-        throw std::runtime_error("Invalid negative read length in Guitar Pro file");
+        set_read_error("Invalid negative read length in Guitar Pro file");
+        return;
+    }
+    if (read_error_) {
+        loia::mem_set(p, 0, static_cast<size_t>(len));
+        return;
     }
     int64_t rv = static_cast<int64_t>(f->read((uint8_t *) p, static_cast<size_t>(len)));
     if (rv != len) {
-        throw std::runtime_error("Unexpected end of Guitar Pro file");
+        set_read_error("Unexpected end of Guitar Pro file");
+        loia::mem_set(p, 0, static_cast<size_t>(len));
+        return;
     }
     cur_pos += len;
 }
@@ -238,15 +265,28 @@ loia::String decode_latin1(loia::StrView bytes) {
 //---------------------------------------------------------
 
 loia::String GuitarPro::read_pascal_string(int n) {
+    if (read_error_) {
+        return {};
+    }
     uint8_t l = read_u_int8();
+    if (read_error_) {
+        return {};
+    }
     if (static_cast<size_t>(l) > f->size() - f->pos()) {
-        throw std::runtime_error("Unexpected end of Guitar Pro string");
+        set_read_error("Unexpected end of Guitar Pro string");
+        return {};
     }
     loia::Vec<char> s(static_cast<size_t>(l) + 1);
     read(&s[0], l);
+    if (read_error_) {
+        return {};
+    }
     s[l] = 0;
     if (n - l > 0) {
         skip(n - l);
+        if (read_error_) {
+            return {};
+        }
     }
     loia::StrView sw(&s[0], l);
     if (loia::utf8::is_valid(sw)) {
@@ -260,12 +300,22 @@ loia::String GuitarPro::read_pascal_string(int n) {
 //---------------------------------------------------------
 
 loia::String GuitarPro::read_word_pascal_string() {
+    if (read_error_) {
+        return {};
+    }
     int l = read_int();
+    if (read_error_) {
+        return {};
+    }
     if (l < 0 || static_cast<size_t>(l) > f->size() - f->pos()) {
-        throw std::runtime_error("Invalid Guitar Pro string length");
+        set_read_error("Invalid Guitar Pro string length");
+        return {};
     }
     loia::Vec<char> c(static_cast<size_t>(l) + 1);
     read(&c[0], l);
+    if (read_error_) {
+        return {};
+    }
     c[l] = 0;
     loia::StrView sw(&c[0], l);
     if (loia::utf8::is_valid(sw)) {
@@ -279,12 +329,22 @@ loia::String GuitarPro::read_word_pascal_string() {
 //---------------------------------------------------------
 
 loia::String GuitarPro::read_byte_pascal_string() {
+    if (read_error_) {
+        return {};
+    }
     int l = read_u_int8();
+    if (read_error_) {
+        return {};
+    }
     if (static_cast<size_t>(l) > f->size() - f->pos()) {
-        throw std::runtime_error("Unexpected end of Guitar Pro string");
+        set_read_error("Unexpected end of Guitar Pro string");
+        return {};
     }
     loia::Vec<char> c(static_cast<size_t>(l) + 1);
     read(&c[0], l);
+    if (read_error_) {
+        return {};
+    }
     c[l] = 0;
     loia::StrView sw(&c[0], l);
     if (loia::utf8::is_valid(sw)) {
@@ -298,19 +358,30 @@ loia::String GuitarPro::read_byte_pascal_string() {
 //---------------------------------------------------------
 
 loia::String GuitarPro::read_delphi_string() {
+    if (read_error_) {
+        return {};
+    }
     int maxl = read_int();
     int l = read_u_int8();
+    if (read_error_) {
+        return {};
+    }
     if (maxl < 0) {
-        throw std::runtime_error("Invalid Guitar Pro string length");
+        set_read_error("Invalid Guitar Pro string length");
+        return {};
     }
     if (maxl != l + 1 && maxl > 255) {
         l = maxl - 1;
     }
     if (l < 0 || static_cast<size_t>(l) > f->size() - f->pos()) {
-        throw std::runtime_error("Invalid Guitar Pro string length");
+        set_read_error("Invalid Guitar Pro string length");
+        return {};
     }
     loia::Vec<char> c(static_cast<size_t>(l) + 1);
     read(&c[0], l);
+    if (read_error_) {
+        return {};
+    }
     c[l] = 0;
     return decode_latin1(loia::StrView(&c[0]));
 }
@@ -1052,7 +1123,7 @@ bool GuitarPro1::read(IODevice *io) {
     }
 
     measures = read_int();
-    if (measures == 0 || measures > 100000) {
+    if (read_error_ || measures == 0 || measures > 100000) {
         return false;
     }
 
@@ -1084,6 +1155,9 @@ bool GuitarPro1::read(IODevice *io) {
     Measure *measure = score->first_measure();
     bool mix_change = false;
     for (size_t bar = 0; bar < measures; ++bar, measure = measure->next_measure()) {
+        if (read_error_) {
+            return false;
+        }
         const GpBar &gpbar = bars[bar];
 
         if (!gpbar.marker.empty()) {
@@ -1218,7 +1292,7 @@ bool GuitarPro1::read(IODevice *io) {
 
     (*continious_elements_builder_)->add_elements_to_score();
     add_tunings();
-    return true;
+    return !read_error_;
 }
 
 //---------------------------------------------------------
@@ -1369,7 +1443,7 @@ bool GuitarPro2::read(IODevice *io) {
     read_delphi_string(); // transcriber
     read_delphi_string(); // instructions
     int n = read_int();
-    for (int i = 0; i < n; ++i) {
+    for (int i = 0; i < n && !read_error_; ++i) {
         comments.push_back(read_delphi_string());
     }
 
@@ -1393,10 +1467,13 @@ bool GuitarPro2::read(IODevice *io) {
     }
     measures = read_int();
     staves = read_int();
-    if (measures == 0 || measures > 100000) {
+    if (read_error_ || measures == 0 || measures > 100000) {
         return false;
     }
     init_dynamics(staves);
+    if (read_error_) {
+        return false;
+    }
 
     int tnumerator = 4;
     int tdenominator = 4;
@@ -1588,6 +1665,9 @@ bool GuitarPro2::read(IODevice *io) {
     Measure *measure = score->first_measure();
     bool mix_change = false;
     for (size_t bar = 0; bar < measures; ++bar, measure = measure->next_measure()) {
+        if (read_error_) {
+            return false;
+        }
         const GpBar &gpbar = bars[bar];
 
         if (!gpbar.marker.empty()) {
@@ -1725,7 +1805,7 @@ bool GuitarPro2::read(IODevice *io) {
 
     (*continious_elements_builder_)->add_elements_to_score();
     add_tunings();
-    return true;
+    return !read_error_;
 }
 
 //---------------------------------------------------------
@@ -2074,7 +2154,7 @@ bool GuitarPro3::read(IODevice *io) {
 
     read_delphi_string(); // transcriber
     read_delphi_string(); // instructions
-    for (int i = 0, n = read_int(); i < n; ++i) {
+    for (int i = 0, n = read_int(); i < n && !read_error_; ++i) {
         comments.push_back(read_delphi_string());
     }
 
@@ -2098,10 +2178,13 @@ bool GuitarPro3::read(IODevice *io) {
     }
     measures = read_int();
     staves = read_int();
-    if (measures == 0 || measures > 100000) {
+    if (read_error_ || measures == 0 || measures > 100000) {
         return false;
     }
     init_dynamics(staves);
+    if (read_error_) {
+        return false;
+    }
 
     slurs.resize(staves, nullptr);
 
@@ -2327,6 +2410,9 @@ bool GuitarPro3::read(IODevice *io) {
     Measure *measure = score->first_measure();
     bool mix_change = false;
     for (size_t bar = 0; bar < measures; ++bar, measure = measure->next_measure()) {
+        if (read_error_) {
+            return false;
+        }
         const GpBar &gpbar = bars[bar];
 
         if (!gpbar.marker.empty()) {
@@ -2628,7 +2714,7 @@ bool GuitarPro3::read(IODevice *io) {
     (*guitar_bend_importer_)->add_elements_to_score();
     add_tunings();
 
-    return true;
+    return !read_error_;
 }
 
 //---------------------------------------------------------
@@ -2840,8 +2926,12 @@ Err import_gtp(MasterScore *score, muse::io::IODevice *io, bool experimental) {
     }
 
     auto finish = [&](GuitarPro &gp, bool is_version_above6) -> Err {
-        if (!gp.read(io)) {
-            LOGD("guitar pro import error====");
+        if (!gp.read(io) || gp.has_read_error()) {
+            if (const auto &err = gp.read_error()) {
+                LOGD("guitar pro import failed: %s", err->c_str());
+            } else {
+                LOGD("guitar pro import error====");
+            }
             return Err::FILE_BAD_FORMAT;
         }
         gp.set_tempo(0, 0);
@@ -2880,72 +2970,67 @@ Err import_gtp(MasterScore *score, muse::io::IODevice *io, bool experimental) {
         return Err::NO_ERROR;
     };
 
-    try {
-        // check to see if we are dealing with a GP file via the extension
-        if (loia::StrView(header) == "PK\x3\x4") {
-            GuitarPro7 gp(score);
-            return finish(gp, true);
-        }
-        // check to see if we are dealing with a GPX file via the extension
-        if (loia::StrView(header) == "BCFZ") {
-            GuitarPro6 gp(score);
-            drumset::init_guitar_pro_drumset();
-            return finish(gp, true);
-        }
-        // otherwise it's an older version - check the header
-        if (loia::StrView(&header[1]) == "FIC") {
-            uint8_t l = 0;
-            if (io->read((uint8_t *) &l, 1) != 1) {
-                return Err::FILE_BAD_FORMAT;
-            }
-            char ss[31] = {};
-            if (io->read((uint8_t *) (ss), 30) != 30) {
-                return Err::FILE_BAD_FORMAT;
-            }
-            if (l >= sizeof(ss)) {
-                LOGD("invalid gtp version string length %u", static_cast<unsigned>(l));
-                return Err::FILE_BAD_FORMAT;
-            }
-            ss[l] = 0;
-            loia::String s = muse::text_ops::from_utf8(ss);
-            if (s.starts_with("FICHIER GUITAR PRO ")) {
-                s = loia::String(muse::text_ops::mid(s, 20));
-            } else if (s.starts_with("FICHIER GUITARE PRO ")) {
-                s = loia::String(muse::text_ops::mid(s, 21));
-            } else {
-                LOGD("unknown gtp format <%s>", ss);
-                return Err::FILE_BAD_FORMAT;
-            }
-            int a = muse::text_ops::to_int(muse::text_ops::left(s, 1));
-            int b = muse::text_ops::to_int(muse::text_ops::mid(s, 2));
-            int version = a * 100 + b;
-            if (a == 1) {
-                GuitarPro1 gp(score, version);
-                return finish(gp, false);
-            }
-            if (a == 2) {
-                GuitarPro2 gp(score, version);
-                return finish(gp, false);
-            }
-            if (a == 3) {
-                GuitarPro3 gp(score, version);
-                return finish(gp, false);
-            }
-            if (a == 4) {
-                GuitarPro4 gp(score, version);
-                return finish(gp, false);
-            }
-            if (a == 5) {
-                GuitarPro5 gp(score, version);
-                return finish(gp, false);
-            }
-            LOGD("unknown gtp format %d", version);
+    // check to see if we are dealing with a GP file via the extension
+    if (loia::StrView(header) == "PK\x3\x4") {
+        GuitarPro7 gp(score);
+        return finish(gp, true);
+    }
+    // check to see if we are dealing with a GPX file via the extension
+    if (loia::StrView(header) == "BCFZ") {
+        GuitarPro6 gp(score);
+        drumset::init_guitar_pro_drumset();
+        return finish(gp, true);
+    }
+    // otherwise it's an older version - check the header
+    if (loia::StrView(&header[1]) == "FIC") {
+        uint8_t l = 0;
+        if (io->read((uint8_t *) &l, 1) != 1) {
             return Err::FILE_BAD_FORMAT;
         }
-        return Err::FILE_BAD_FORMAT;
-    } catch (const std::exception &e) {
-        LOGD("guitar pro import failed: %s", e.what());
+        char ss[31] = {};
+        if (io->read((uint8_t *) (ss), 30) != 30) {
+            return Err::FILE_BAD_FORMAT;
+        }
+        if (l >= sizeof(ss)) {
+            LOGD("invalid gtp version string length %u", static_cast<unsigned>(l));
+            return Err::FILE_BAD_FORMAT;
+        }
+        ss[l] = 0;
+        loia::String s = muse::text_ops::from_utf8(ss);
+        if (s.starts_with("FICHIER GUITAR PRO ")) {
+            s = loia::String(muse::text_ops::mid(s, 20));
+        } else if (s.starts_with("FICHIER GUITARE PRO ")) {
+            s = loia::String(muse::text_ops::mid(s, 21));
+        } else {
+            LOGD("unknown gtp format <%s>", ss);
+            return Err::FILE_BAD_FORMAT;
+        }
+        int a = muse::text_ops::to_int(muse::text_ops::left(s, 1));
+        int b = muse::text_ops::to_int(muse::text_ops::mid(s, 2));
+        int version = a * 100 + b;
+        if (a == 1) {
+            GuitarPro1 gp(score, version);
+            return finish(gp, false);
+        }
+        if (a == 2) {
+            GuitarPro2 gp(score, version);
+            return finish(gp, false);
+        }
+        if (a == 3) {
+            GuitarPro3 gp(score, version);
+            return finish(gp, false);
+        }
+        if (a == 4) {
+            GuitarPro4 gp(score, version);
+            return finish(gp, false);
+        }
+        if (a == 5) {
+            GuitarPro5 gp(score, version);
+            return finish(gp, false);
+        }
+        LOGD("unknown gtp format %d", version);
         return Err::FILE_BAD_FORMAT;
     }
+    return Err::FILE_BAD_FORMAT;
 }
 } // namespace mu::iex::guitarpro

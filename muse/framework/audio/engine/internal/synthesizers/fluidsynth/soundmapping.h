@@ -24,10 +24,10 @@
 #define MUSE_AUDIO_SOUNDMAPPING_H
 
 #include <initializer_list>
-#include <stdexcept>
 
 #include <loia/array.h>
 #include <loia/flat_set.h>
+#include <loia/io.h>
 #include <loia/optional.h>
 #include <loia/span.h>
 #include <loia/traits.h>
@@ -1096,7 +1096,7 @@ inline constexpr midi::channel_t k_fluid_channel_count = 16;
 
 inline void check_fluid_channel_limit(const midi::channel_t max_channels) {
     if (max_channels > k_fluid_channel_count) {
-        throw std::invalid_argument("ChannelMap exceeds FluidSynth channel limit");
+        loia::panic("ChannelMap exceeds FluidSynth channel limit");
     }
 }
 
