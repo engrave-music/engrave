@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_DRAW_TRANSFORM_H
-#define MUSE_DRAW_TRANSFORM_H
+#pragma once
 
 #include "geometry.h"
 #include "global/realfn.h"
@@ -155,5 +154,3 @@ inline Transform operator/(const Transform &a, double n) noexcept {
     return t;
 }
 } // namespace muse::draw
-
-#endif // MUSE_DRAW_TRANSFORM_H

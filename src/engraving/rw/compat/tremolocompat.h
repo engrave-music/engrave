@@ -1,5 +1,4 @@
-#ifndef MU_ENGRAVING_TREMOLOCOMPAT_H
-#define MU_ENGRAVING_TREMOLOCOMPAT_H
+#pragma once
 
 #include "../../dom/engravingobject.h"
 
@@ -16,5 +15,3 @@ struct TremoloCompat {
     TremoloTwoChord *two = nullptr;
 };
 } // namespace mu::engraving::compat
-
-#endif // MU_ENGRAVING_TREMOLOCOMPAT_H

@@ -1,5 +1,4 @@
-#ifndef MU_IMPORTEXPORT_GPVOICE_H
-#define MU_IMPORTEXPORT_GPVOICE_H
+#pragma once
 
 #include <loia/arc.h>
 #include <loia/vec.h>
@@ -26,5 +25,3 @@ private:
     loia::Vec<loia::Arc<GPBeat>> beats_value;
 };
 } // namespace mu::iex::guitarpro
-
-#endif // MU_IMPORTEXPORT_GPVOICE_H

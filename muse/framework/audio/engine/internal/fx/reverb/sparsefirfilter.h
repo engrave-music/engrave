@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_AUDIO_SPARSEFIRFILTER_H
-#define MUSE_AUDIO_SPARSEFIRFILTER_H
+#pragma once
 
 #include <assert.h>
 
@@ -90,5 +89,3 @@ private:
     CircularSampleBuffer<float> buffer_;
 };
 } // namespace muse::audio::fx
-
-#endif // MUSE_AUDIO_SPARSEFIRFILTER_H

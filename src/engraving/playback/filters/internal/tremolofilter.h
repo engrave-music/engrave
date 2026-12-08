@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_TREMOLOFILTER_H
-#define MU_ENGRAVING_TREMOLOFILTER_H
+#pragma once
 
 #include "playback/filters/filterbase.h"
 
@@ -32,5 +31,3 @@ protected:
     static bool is_playable(const EngravingItem *item, const RenderingContext &ctx);
 };
 } // namespace mu::engraving
-
-#endif // MU_ENGRAVING_TREMOLOFILTER_H

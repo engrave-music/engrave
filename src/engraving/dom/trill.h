@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_TRILL_H
-#define MU_ENGRAVING_TRILL_H
+#pragma once
 
 #include <loia/fn.h>
 #include <loia/types.h>
@@ -107,5 +106,3 @@ private:
     OrnamentId ornament_{};
 };
 } // namespace mu::engraving
-
-#endif

@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MU_ENGRAVING_GROUPNODE_H
-#define MU_ENGRAVING_GROUPNODE_H
+#pragma once
 
 #include <loia/vec.h>
 
@@ -39,5 +38,3 @@ struct GroupNode {
 
 using GroupNodes = loia::Vec<GroupNode>;
 } // namespace mu::engraving
-
-#endif // MU_ENGRAVING_GROUPNODE_H

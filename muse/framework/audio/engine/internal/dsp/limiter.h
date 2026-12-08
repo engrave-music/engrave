@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_AUDIO_LIMITER_H
-#define MUSE_AUDIO_LIMITER_H
+#pragma once
 
 #include <loia/box.h>
 
@@ -49,5 +48,3 @@ private:
 
 using LimiterPtr = loia::Box<Limiter>;
 } // namespace muse::audio::dsp
-
-#endif // MUSE_AUDIO_LIMITER_H

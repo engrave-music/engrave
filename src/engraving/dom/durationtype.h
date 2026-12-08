@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_DURATIONTYPE_H
-#define MU_ENGRAVING_DURATIONTYPE_H
+#pragma once
 
 #include <loia/compare.h>
 #include <loia/vec.h>
@@ -125,5 +124,3 @@ void populate_rhythmic_list(loia::Vec<TDuration> *d_list, const Fraction &l, boo
 void split_compound_beats_for_list(loia::Vec<TDuration> *d_list, const Fraction &l, bool is_rest, const Fraction &rtick_start,
                                    const TimeSigFrac &nominal, int max_dots);
 } // namespace mu::engraving
-
-#endif

@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef IMPORTMIDI_FRACTION_H
-#define IMPORTMIDI_FRACTION_H
+#pragma once
 
 #include <loia/compare.h>
 #include <loia/math.h>
@@ -82,5 +81,3 @@ private:
 
 ReducedFraction to_muse_score_ticks(int tick, int old_division, bool is_division_in_tps);
 } // namespace mu::iex::midi
-
-#endif // IMPORTMIDI_FRACTION_H

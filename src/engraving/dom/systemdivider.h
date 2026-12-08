@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_SYSTEMDIVIDER_H
-#define MU_ENGRAVING_SYSTEMDIVIDER_H
+#pragma once
 
 #include <loia/optional.h>
 
@@ -72,5 +71,3 @@ private:
     loia::Optional<SymId> authored_sym_;
 };
 } // namespace mu::engraving
-
-#endif

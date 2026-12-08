@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_ARTICULATION_H
-#define MU_ENGRAVING_ARTICULATION_H
+#pragma once
 
 #include <loia/flat_set.h>
 #include <loia/string.h>
@@ -234,5 +233,3 @@ private:
     loia::Pair<Sid, Sid> show_on_tab_styles_ = {Sid::NOSTYLE, Sid::NOSTYLE};
 };
 } // namespace mu::engraving
-
-#endif

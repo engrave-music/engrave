@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_PITCHVALUE_H
-#define MU_ENGRAVING_PITCHVALUE_H
+#pragma once
 
 #include <loia/vec.h>
 
@@ -51,5 +50,3 @@ struct PitchValue {
 using PitchValues = loia::Vec<PitchValue>;
 
 } // namespace mu::engraving
-
-#endif // MU_ENGRAVING_PITCHVALUE_H

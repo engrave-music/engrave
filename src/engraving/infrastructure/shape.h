@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_SHAPE_H
-#define MU_ENGRAVING_SHAPE_H
+#pragma once
 
 #include <loia/flat_set.h>
 #include <loia/fn.h>
@@ -226,5 +225,3 @@ inline static bool intersects(double a, double b, double c, double d, double min
     return (b + min_clearance > c) && (a < d + min_clearance);
 }
 } // namespace mu::engraving
-
-#endif

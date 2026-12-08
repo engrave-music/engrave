@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_PLAYINGTECHNIQUEANNOTATION_H
-#define MU_ENGRAVING_PLAYINGTECHNIQUEANNOTATION_H
+#pragma once
 
 #include "../types/types.h"
 #include "stafftextbase.h"
@@ -53,5 +52,3 @@ private:
     bool play_play_tech_annotation_ = true;
 };
 } // namespace mu::engraving
-
-#endif // MU_ENGRAVING_PLAYINGTECHNIQUEANNOTATION_H

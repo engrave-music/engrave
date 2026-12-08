@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MU_ENGRAVING_LD_ACCESS_DEV_H
-#define MU_ENGRAVING_LD_ACCESS_DEV_H
+#pragma once
 
 #include <loia/traits.h>
 #include <loia/utility.h>
@@ -146,5 +145,3 @@ private:
 template <typename T>
 using ld_field = LdField<T>;
 } // namespace mu::engraving
-
-#endif // MU_ENGRAVING_LD_ACCESS_DEV_H

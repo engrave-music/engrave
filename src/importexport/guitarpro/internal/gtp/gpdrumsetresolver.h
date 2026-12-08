@@ -1,5 +1,4 @@
-#ifndef MU_IMPORTEXPORT_GPDRUMSETRESOLVER_H
-#define MU_IMPORTEXPORT_GPDRUMSETRESOLVER_H
+#pragma once
 
 #include <loia/hash_map.h>
 #include <loia/string.h>
@@ -35,4 +34,3 @@ private:
     loia::HashMap<loia::String, loia::Vec<GPDrum>> drum_value;
 };
 } // namespace mu::iex::guitarpro
-#endif // MU_IMPORTEXPORT_GPDRUMSETRESOLVER_H

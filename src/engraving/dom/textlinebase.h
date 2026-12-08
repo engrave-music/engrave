@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_TEXTLINEBASE_H
-#define MU_ENGRAVING_TEXTLINEBASE_H
+#pragma once
 
 #include <loia/array.h>
 #include <loia/optional.h>
@@ -145,5 +144,3 @@ public:
 
 inline bool is_system_text_line(const EngravingItem *element) { return element && element->is_text_line_base() && element->system_flag(); }
 } // namespace mu::engraving
-
-#endif

@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_PLAYBACKSETUPDATARESOLVER_H
-#define MU_ENGRAVING_PLAYBACKSETUPDATARESOLVER_H
+#pragma once
 
 #include "mpe/playbacksetupdata.h"
 
@@ -34,5 +33,3 @@ struct PlaybackSetupDataResolver {
     void resolve_metronome_setup_data(muse::mpe::PlaybackSetupData &result) const;
 };
 } // namespace mu::engraving
-
-#endif // MU_ENGRAVING_PLAYBACKSETUPDATARESOLVER_H

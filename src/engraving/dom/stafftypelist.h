@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_STAFFTYPELIST_H
-#define MU_ENGRAVING_STAFFTYPELIST_H
+#pragma once
 
 #include <loia/box.h>
 #include <loia/flat_set.h>
@@ -63,5 +62,3 @@ private:
     loia::FlatMap<int, loia::Box<StaffType>> staff_type_changes_;
 };
 } // namespace mu::engraving
-
-#endif

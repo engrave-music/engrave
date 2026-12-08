@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_AUDIO_SAMPLEDELAY_H
-#define MUSE_AUDIO_SAMPLEDELAY_H
+#pragma once
 
 #include <assert.h>
 
@@ -90,5 +89,3 @@ private:
     int delay_samples_ = 0;
 };
 } // namespace muse::audio::fx
-
-#endif // MUSE_AUDIO_SAMPLEDELAY_H

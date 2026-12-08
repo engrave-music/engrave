@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_IMPORTEXPORT_CONTINIOUSELEMENTSBUILDER_H
-#define MU_IMPORTEXPORT_CONTINIOUSELEMENTSBUILDER_H
+#pragma once
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
@@ -129,4 +128,3 @@ private:
     mu::engraving::Score *score_ = nullptr;
 };
 } // namespace mu::iex::guitarpro
-#endif // MU_IMPORTEXPORT_CONTINIOUSELEMENTSBUILDER_H

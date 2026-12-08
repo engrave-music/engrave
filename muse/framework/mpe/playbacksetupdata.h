@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_MPE_PLAYBACKSETUPDATA_H
-#define MUSE_MPE_PLAYBACKSETUPDATA_H
+#pragma once
 
 #include <loia/algo.h>
 #include <loia/initializer_list.h>
@@ -174,5 +173,3 @@ inline const PlaybackSetupData &generic_setup_data() {
 
 inline const loia::String generic_setup_data_string("last.last.last");
 } // namespace muse::mpe
-
-#endif // MUSE_MPE_PLAYBACKSETUPDATA_H

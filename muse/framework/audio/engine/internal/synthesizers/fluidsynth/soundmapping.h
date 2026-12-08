@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_AUDIO_SOUNDMAPPING_H
-#define MUSE_AUDIO_SOUNDMAPPING_H
+#pragma once
 
 #include <loia/array.h>
 #include <loia/flat_set.h>
@@ -1254,5 +1253,3 @@ private:
     ArticulationMapping articulation_mapping_;
 };
 } // namespace muse::audio::synth
-
-#endif // MUSE_AUDIO_SOUNDMAPPING_H

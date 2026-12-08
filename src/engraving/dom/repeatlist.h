@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_REPEATLIST_H
-#define MU_ENGRAVING_REPEATLIST_H
+#pragma once
 
 #include <loia/box.h>
 #include <loia/btree.h>
@@ -130,4 +129,3 @@ private:
     loia::Vec<RepeatListElementList> rl_elements_;              // all elements of the score that influence the RepeatList
 };
 } // namespace mu::engraving
-#endif

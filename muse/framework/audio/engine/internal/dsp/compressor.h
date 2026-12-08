@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_AUDIO_COMPRESSOR_H
-#define MUSE_AUDIO_COMPRESSOR_H
+#pragma once
 
 #include <loia/box.h>
 
@@ -56,5 +55,3 @@ private:
 
 using CompressorPtr = loia::Box<Compressor>;
 } // namespace muse::audio::dsp
-
-#endif // MUSE_AUDIO_COMPRESSOR_H

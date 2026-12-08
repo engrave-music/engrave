@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_PEDAL_H
-#define MU_ENGRAVING_PEDAL_H
+#pragma once
 
 #include <loia/string.h>
 
@@ -52,4 +51,3 @@ public:
     friend struct PedalLine;
 };
 } // namespace mu::engraving
-#endif

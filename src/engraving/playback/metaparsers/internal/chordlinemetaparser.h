@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_CHORDLINEMETAPARSER_H
-#define MU_ENGRAVING_CHORDLINEMETAPARSER_H
+#pragma once
 
 #include "playback/metaparsers/metaparserbase.h"
 
@@ -35,5 +34,3 @@ protected:
     static muse::mpe::ArticulationType chord_line_articulation_type(const ChordLineType chord_line_type);
 };
 } // namespace mu::engraving
-
-#endif // MU_ENGRAVING_CHORDLINEMETAPARSER_H

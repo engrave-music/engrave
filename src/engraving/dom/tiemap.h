@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_TIEMAP_H
-#define MU_ENGRAVING_TIEMAP_H
+#pragma once
 
 #include "elementmap.h"
 
@@ -41,4 +40,3 @@ public:
     void add(Tie *input_o, Tie *n) { ElementMap::add((EngravingItem *) input_o, (EngravingItem *) n); }
 };
 } // namespace mu::engraving
-#endif

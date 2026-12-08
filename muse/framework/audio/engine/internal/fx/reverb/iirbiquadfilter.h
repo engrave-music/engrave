@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_AUDIO_IIRBIQUADFILTER_H
-#define MUSE_AUDIO_IIRBIQUADFILTER_H
+#pragma once
 
 #include <assert.h>
 
@@ -436,5 +435,3 @@ inline void create3_band_tone_control4_p(T xover_freq_lm, T xover_freq_mh, T gai
     cf2.b2 *= gain_l;
 }
 }} // namespace muse::audio::fx::IirBiquadFilter
-
-#endif // MUSE_AUDIO_IIRBIQUADFILTER_H

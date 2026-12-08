@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef IMPORTMIDI_VOICE_H
-#define IMPORTMIDI_VOICE_H
+#pragma once
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
@@ -58,5 +57,3 @@ bool are_voices_same(const MidiTimeline<MidiChord> &chords, const MidiTimeline<M
 #endif
 } // namespace MidiVoice
 } // namespace mu::iex::midi
-
-#endif // IMPORTMIDI_VOICE_H

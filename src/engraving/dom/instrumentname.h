@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_INSTRUMENTNAME_H
-#define MU_ENGRAVING_INSTRUMENTNAME_H
+#pragma once
 
 #include "textbase.h"
 
@@ -86,4 +85,3 @@ private:
     SysStaff *sys_staff_ = nullptr;
 };
 } // namespace mu::engraving
-#endif

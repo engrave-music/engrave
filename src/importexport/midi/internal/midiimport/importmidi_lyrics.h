@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef IMPORTMIDI_LYRICS_H
-#define IMPORTMIDI_LYRICS_H
+#pragma once
 
 #include <loia/string.h>
 #include <loia/vec.h>
@@ -35,5 +34,3 @@ void set_lyrics_to_score(loia::Vec<MTrack> &tracks);
 loia::Vec<loia::String> make_lyrics_list_for_ui();
 } // namespace MidiLyrics
 } // namespace mu::iex::midi
-
-#endif // IMPORTMIDI_LYRICS_H

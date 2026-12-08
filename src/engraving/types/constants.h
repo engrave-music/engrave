@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_CONSTANTS_H
-#define MU_ENGRAVING_CONSTANTS_H
+#pragma once
 
 #include "bps.h"
 
@@ -109,5 +108,3 @@ struct Constants {
     constexpr static int tempo_precision = 6;
 };
 } // namespace mu::engraving
-
-#endif // MU_ENGRAVING_CONSTANTS_H

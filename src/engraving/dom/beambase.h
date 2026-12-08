@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MU_ENGRAVING_BEAMBASE_H
-#define MU_ENGRAVING_BEAMBASE_H
+#pragma once
 
 #include <loia/compare.h>
 #include <loia/optional.h>
@@ -186,5 +185,3 @@ private:
     DirectionV direction_ = DirectionV::AUTO;
 };
 } // namespace mu::engraving
-
-#endif // MU_ENGRAVING_BEAMBASE_H

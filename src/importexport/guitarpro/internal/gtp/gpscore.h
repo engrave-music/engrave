@@ -1,5 +1,4 @@
-#ifndef MU_IMPORTEXPORT_GPSCORE_H
-#define MU_IMPORTEXPORT_GPSCORE_H
+#pragma once
 
 #include <loia/string.h>
 
@@ -44,5 +43,3 @@ private:
     bool multi_voice_value = false;
 };
 } // namespace mu::iex::guitarpro
-
-#endif // MU_IMPORTEXPORT_GPSCORE_H

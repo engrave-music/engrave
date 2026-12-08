@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MU_ENGRAVING_MODIFYDOM_DEV_H
-#define MU_ENGRAVING_MODIFYDOM_DEV_H
+#pragma once
 
 #include "layoutcontext.h"
 
@@ -36,5 +35,3 @@ struct ModifyDom {
     static void sort_measure_segments(Measure *measure, LayoutContext &ctx);
 };
 } // namespace mu::engraving::rendering::score
-
-#endif // MU_ENGRAVING_MODIFYDOM_DEV_H

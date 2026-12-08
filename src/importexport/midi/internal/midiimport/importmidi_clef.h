@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef IMPORTMIDI_CLEF_H
-#define IMPORTMIDI_CLEF_H
+#pragma once
 
 #include "engraving/types/types.h"
 
@@ -34,5 +33,3 @@ bool has_g_fclefs(const engraving::InstrumentTemplate *templ);
 void create_clefs(engraving::Staff *staff, int index_of_operation, bool is_drum_track);
 engraving::ClefType clef_type_from_average_pitch(int average_pitch);
 }} // namespace mu::iex::midi::MidiClef
-
-#endif // IMPORTMIDI_CLEF_H

@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_DRAW_BEZIER_H
-#define MUSE_DRAW_BEZIER_H
+#pragma once
 
 #include "geometry.h"
 
@@ -52,5 +51,3 @@ private:
     double x1_, y1_, x2_, y2_, x3_, y3_, x4_, y4_;
 };
 } // namespace muse::draw
-
-#endif // MUSE_DRAW_BEZIER_H

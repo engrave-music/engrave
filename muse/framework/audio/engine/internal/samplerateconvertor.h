@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MUSE_AUDIO_SAMPLERATECONVERTOR_H
-#define MUSE_AUDIO_SAMPLERATECONVERTOR_H
+#pragma once
 
 #include <loia/vec.h>
 
@@ -72,5 +71,3 @@ private:
     Method method_ = FIR;
 };
 } // namespace muse::audio::engine
-
-#endif // MUSE_AUDIO_SAMPLERATECONVERTOR_H

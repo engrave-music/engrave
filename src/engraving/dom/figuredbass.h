@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_FIGUREDBASS_H
-#define MU_ENGRAVING_FIGUREDBASS_H
+#pragma once
 
 #include <loia/string.h>
 #include <loia/types.h>
@@ -313,5 +312,3 @@ private:
                           // under the same note)
 };
 } // namespace mu::engraving
-
-#endif

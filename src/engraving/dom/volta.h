@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_VOLTA_H
-#define MU_ENGRAVING_VOLTA_H
+#pragma once
 
 #include <loia/string.h>
 #include <loia/vec.h>
@@ -71,5 +70,3 @@ private:
     loia::Vec<int> endings_;
 };
 } // namespace mu::engraving
-
-#endif

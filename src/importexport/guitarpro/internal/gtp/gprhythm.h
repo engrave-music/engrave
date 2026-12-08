@@ -1,5 +1,4 @@
-#ifndef MU_IMPORTEXPORT_GPRHYTHM_H
-#define MU_IMPORTEXPORT_GPRHYTHM_H
+#pragma once
 
 #include <loia/utility.h>
 
@@ -32,4 +31,3 @@ private:
     int dot_count_value{0};
 };
 } // namespace mu::iex::guitarpro
-#endif // MU_IMPORTEXPORT_GPRHYTHM_H

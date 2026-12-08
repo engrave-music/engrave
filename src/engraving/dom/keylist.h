@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_KEYLIST_H
-#define MU_ENGRAVING_KEYLIST_H
+#pragma once
 
 #include <loia/btree.h>
 
@@ -45,5 +44,3 @@ public:
     int current_key_tick(int tick) const;
 };
 } // namespace mu::engraving
-
-#endif

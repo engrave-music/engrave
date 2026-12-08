@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_AUDIO_REVERBFILTERS_H
-#define MUSE_AUDIO_REVERBFILTERS_H
+#pragma once
 
 #include <loia/algo.h>
 #include <loia/math.h>
@@ -115,5 +114,3 @@ private:
     T y1_ = T(0), x1 = T(0);
 };
 } // namespace muse::audio::fx::reverbfilters
-
-#endif // MUSE_AUDIO_REVERBFILTERS_H

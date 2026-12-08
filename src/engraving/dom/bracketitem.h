@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_BRACKET_ITEM_H
-#define MU_ENGRAVING_BRACKET_ITEM_H
+#pragma once
 
 #include <loia/string.h>
 #include <loia/types.h>
@@ -94,4 +93,3 @@ private:
     bool show_bracket_ = true;
 };
 } // namespace mu::engraving
-#endif

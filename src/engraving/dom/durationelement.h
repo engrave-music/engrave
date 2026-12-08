@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_DURATION_H
-#define MU_ENGRAVING_DURATION_H
+#pragma once
 
 #include "durationtype.h"
 #include "engravingitem.h"
@@ -106,5 +105,3 @@ private:
     TupletId tuplet_{};
 };
 } // namespace mu::engraving
-
-#endif

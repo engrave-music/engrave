@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_DRAW_MATRIX_H
-#define MUSE_DRAW_MATRIX_H
+#pragma once
 
 #include "global/realfn.h"
 
@@ -80,5 +79,3 @@ private:
     double dy_ = 0;
 };
 } // namespace muse::draw
-
-#endif // MUSE_DRAW_MATRIX_H

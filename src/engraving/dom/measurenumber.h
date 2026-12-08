@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_MEASURENUMBER_H
-#define MU_ENGRAVING_MEASURENUMBER_H
+#pragma once
 
 #include "measurenumberbase.h"
 
@@ -41,5 +40,3 @@ public:
     bool is_system_object_below_bottom_staff_impl() const;
 };
 } // namespace mu::engraving
-
-#endif

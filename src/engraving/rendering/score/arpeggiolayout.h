@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MU_ENGRAVING_ARPEGGIOLAYOUT_DEV_H
-#define MU_ENGRAVING_ARPEGGIOLAYOUT_DEV_H
+#pragma once
 
 #include <loia/limits.h>
 #include <loia/vec.h>
@@ -49,5 +48,3 @@ public:
     static double calc_bottom(const Arpeggio *item, double arpeggio_height, const LayoutConfiguration &conf);
 };
 } // namespace mu::engraving::rendering::score
-
-#endif // MU_ENGRAVING_ARPEGGIOLAYOUT_DEV_H

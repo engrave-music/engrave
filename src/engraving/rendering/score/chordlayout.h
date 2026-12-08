@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MU_ENGRAVING_LAYOUTCHORDS_DEV_H
-#define MU_ENGRAVING_LAYOUTCHORDS_DEV_H
+#pragma once
 
 #include <loia/array.h>
 #include <loia/btree.h>
@@ -179,5 +178,3 @@ private:
                                     OffsetInfo &offset_info, const ChordPosInfo &pos_info, LayoutContext &ctx);
 };
 } // namespace mu::engraving::rendering::score
-
-#endif // MU_ENGRAVING_LAYOUTCHORDS_DEV_H

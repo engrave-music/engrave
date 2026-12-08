@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MUSE_DRAW_PEN_H
-#define MUSE_DRAW_PEN_H
+#pragma once
 
 #include <loia/initializer_list.h>
 #include <loia/span.h>
@@ -110,5 +109,3 @@ private:
     loia::Vec<double> dash_pattern_;
 };
 } // namespace muse::draw
-
-#endif // MUSE_DRAW_PEN_H

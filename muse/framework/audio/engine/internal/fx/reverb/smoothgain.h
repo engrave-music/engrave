@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_AUDIO_SMOOTHGAIN_H
-#define MUSE_AUDIO_SMOOTHGAIN_H
+#pragma once
 
 #include "audio/engine/internal/dsp/smoothlinearvalue.h"
 #include "vectorops.h"
@@ -43,5 +42,3 @@ inline void apply_smooth_gain(dsp::SmoothLinearValue<float> &smooth_value, float
     }
 }
 } // namespace muse::audio::fx
-
-#endif // MUSE_AUDIO_SMOOTHGAIN_H

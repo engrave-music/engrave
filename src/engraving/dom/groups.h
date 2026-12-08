@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_GROUPS_H
-#define MU_ENGRAVING_GROUPS_H
+#pragma once
 
 #include <loia/hash_map.h>
 
@@ -76,5 +75,3 @@ private:
     GroupNodes nodes_;
 };
 } // namespace mu::engraving
-
-#endif

@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_VIBRATO_H
-#define MU_ENGRAVING_VIBRATO_H
+#pragma once
 
 #include <loia/types.h>
 
@@ -62,5 +61,3 @@ private:
     VibratoType vibrato_type_ = VibratoType::GUITAR_VIBRATO;
 };
 } // namespace mu::engraving
-
-#endif

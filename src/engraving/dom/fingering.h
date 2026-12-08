@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_FINGERING_H
-#define MU_ENGRAVING_FINGERING_H
+#pragma once
 
 #include <loia/optional.h>
 
@@ -63,4 +62,3 @@ public:
     bool is_on_cross_beam_side() const;
 };
 } // namespace mu::engraving
-#endif

@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef IMPORTMIDI_QUANT_H
-#define IMPORTMIDI_QUANT_H
+#pragma once
 
 #include <loia/btree.h>
 #include <loia/utility.h>
@@ -95,5 +94,3 @@ void quantize_chords(MidiTimeline<MidiChord> &chords, const MidiTimeline<MidiTup
                      const engraving::TimeSigMap *sigmap, const ReducedFraction &basic_quant);
 } // namespace Quantize
 } // namespace mu::iex::midi
-
-#endif // IMPORTMIDI_QUANT_H

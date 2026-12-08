@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MU_ENGRAVING_SCOREPAGEVIEWLAYOUT_DEV_H
-#define MU_ENGRAVING_SCOREPAGEVIEWLAYOUT_DEV_H
+#pragma once
 
 #include "layoutcontext.h"
 
@@ -42,5 +41,3 @@ private:
     static void layout_finished(Score *score, LayoutContext &ctx);
 };
 } // namespace mu::engraving::rendering::score
-
-#endif // MU_ENGRAVING_SCOREPAGEVIEWLAYOUT_DEV_H

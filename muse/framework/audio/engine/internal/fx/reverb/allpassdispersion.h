@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_AUDIO_ALLPASSDISPERSION_H
-#define MUSE_AUDIO_ALLPASSDISPERSION_H
+#pragma once
 
 #include <loia/array.h>
 
@@ -64,5 +63,3 @@ private:
     loia::Array<IirBiquadFilter::DF1Processor<double>, 2> processor_;
 };
 } // namespace muse::audio::fx
-
-#endif // MUSE_AUDIO_ALLPASSDISPERSION_H

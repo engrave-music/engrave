@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_AUDIO_SMOOTHLINEARVALUE_H
-#define MUSE_AUDIO_SMOOTHLINEARVALUE_H
+#pragma once
 
 #include <loia/algo.h>
 #include <loia/traits.h>
@@ -148,5 +147,3 @@ protected:
     StepT current_steps_;
 };
 } // namespace muse::audio::dsp
-
-#endif // MUSE_AUDIO_SMOOTHLINEARVALUE_H

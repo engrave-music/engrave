@@ -24,7 +24,8 @@
 
 #include <stdlib.h>
 
-#include "FLAC++/encoder.h"
+#include <FLAC/metadata.h>
+#include <FLAC/stream_encoder.h>
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/types.h>
@@ -55,41 +56,51 @@ struct FlacMetadataGuard {
     ~FlacMetadataGuard() noexcept { clear(); }
 };
 
+struct FlacEncoderGuard {
+    FLAC__StreamEncoder *handle = nullptr;
+
+    FlacEncoderGuard() : handle(FLAC__stream_encoder_new()) {}
+
+    FlacEncoderGuard(const FlacEncoderGuard &) = delete;
+    FlacEncoderGuard &operator=(const FlacEncoderGuard &) = delete;
+
+    ~FlacEncoderGuard() noexcept {
+        if (handle) {
+            FLAC__stream_encoder_delete(handle);
+        }
+    }
+};
+
 struct FlacHandler final {
-    struct Stream final : FLAC::Encoder::Stream {
-        explicit Stream(io::IODevice &out_dev) : out_dev_{&out_dev} { DO_ASSERT(out_dev_); }
-
-    protected:
-        FLAC__StreamEncoderWriteStatus write_callback(const FLAC__byte buffer[], const loia::usize bytes, loia::u32, loia::u32) override {
-            if (out_dev_->write(buffer, bytes) != bytes) {
-                return FLAC__STREAM_ENCODER_WRITE_STATUS_FATAL_ERROR;
-            }
-
-            return FLAC__STREAM_ENCODER_WRITE_STATUS_OK;
+    static FLAC__StreamEncoderWriteStatus write_callback(const FLAC__StreamEncoder *, const FLAC__byte buffer[], loia::usize bytes,
+                                                         loia::u32, loia::u32, void *client_data) {
+        auto *out_dev = static_cast<io::IODevice *>(client_data);
+        if (out_dev->write(buffer, bytes) != bytes) {
+            return FLAC__STREAM_ENCODER_WRITE_STATUS_FATAL_ERROR;
         }
+        return FLAC__STREAM_ENCODER_WRITE_STATUS_OK;
+    }
 
-        FLAC__StreamEncoderSeekStatus seek_callback(const FLAC__uint64 absolute_byte_offset) override {
-            if (!out_dev_->seek(absolute_byte_offset)) {
-                return FLAC__STREAM_ENCODER_SEEK_STATUS_ERROR;
-            }
-
-            return FLAC__STREAM_ENCODER_SEEK_STATUS_OK;
+    static FLAC__StreamEncoderSeekStatus seek_callback(const FLAC__StreamEncoder *, FLAC__uint64 absolute_byte_offset, void *client_data) {
+        auto *out_dev = static_cast<io::IODevice *>(client_data);
+        if (!out_dev->seek(absolute_byte_offset)) {
+            return FLAC__STREAM_ENCODER_SEEK_STATUS_ERROR;
         }
+        return FLAC__STREAM_ENCODER_SEEK_STATUS_OK;
+    }
 
-        FLAC__StreamEncoderTellStatus tell_callback(FLAC__uint64 *absolute_byte_offset) override {
-            *absolute_byte_offset = out_dev_->pos();
-            return FLAC__STREAM_ENCODER_TELL_STATUS_OK;
-        }
+    static FLAC__StreamEncoderTellStatus tell_callback(const FLAC__StreamEncoder *, FLAC__uint64 *absolute_byte_offset, void *client_data) {
+        auto *out_dev = static_cast<io::IODevice *>(client_data);
+        *absolute_byte_offset = out_dev->pos();
+        return FLAC__STREAM_ENCODER_TELL_STATUS_OK;
+    }
 
-    private:
-        io::IODevice *out_dev_;
-    };
+    explicit FlacHandler(io::IODevice &out_dev) : out_dev(&out_dev) { DO_ASSERT(this->out_dev); }
 
-    explicit FlacHandler(io::IODevice &out_dev) : stream(out_dev) {}
-
-    // Declared before stream so libFLAC finishes tearing down before metadata blocks are freed.
+    io::IODevice *out_dev = nullptr;
+    // Declared before encoder so libFLAC finishes tearing down before metadata blocks are freed.
     FlacMetadataGuard metadata;
-    Stream stream;
+    FlacEncoderGuard encoder;
 };
 
 FlacEncoder::FlacEncoder(const SoundTrackFormat &format, io::IODevice &dst_device)
@@ -105,10 +116,13 @@ bool FlacEncoder::begin(const samples_t total_samples_number) {
         default: return false;
     }
 
-    auto &stream = flac_->stream;
-    if (!stream.set_verify(true) || !stream.set_compression_level(0) || !stream.set_channels(format_.output_spec.audio_channel_count) ||
-        !stream.set_sample_rate(format_.output_spec.sample_rate) || !stream.set_bits_per_sample(bits_per_sample) ||
-        !stream.set_total_samples_estimate(total_samples_number)) {
+    FLAC__StreamEncoder *enc = flac_->encoder.handle;
+    if (!enc) return false;
+    if (!FLAC__stream_encoder_set_verify(enc, true) || !FLAC__stream_encoder_set_compression_level(enc, 0) ||
+        !FLAC__stream_encoder_set_channels(enc, format_.output_spec.audio_channel_count) ||
+        !FLAC__stream_encoder_set_sample_rate(enc, format_.output_spec.sample_rate) ||
+        !FLAC__stream_encoder_set_bits_per_sample(enc, static_cast<loia::u32>(bits_per_sample)) ||
+        !FLAC__stream_encoder_set_total_samples_estimate(enc, total_samples_number)) {
         return false;
     }
 
@@ -138,12 +152,13 @@ bool FlacEncoder::begin(const samples_t total_samples_number) {
     }
 
     metadata[1]->length = 1234; /* set the padding length */
-    if (!stream.set_metadata(metadata.data(), static_cast<loia::u32>(metadata.size()))) {
+    if (!FLAC__stream_encoder_set_metadata(enc, metadata.data(), static_cast<loia::u32>(metadata.size()))) {
         flac_->metadata.clear();
         return false;
     }
 
-    if (stream.init() != FLAC__STREAM_ENCODER_INIT_STATUS_OK) {
+    if (FLAC__stream_encoder_init_stream(enc, FlacHandler::write_callback, FlacHandler::seek_callback, FlacHandler::tell_callback, nullptr,
+                                         flac_->out_dev) != FLAC__STREAM_ENCODER_INIT_STATUS_OK) {
         flac_->metadata.clear();
         return false;
     }
@@ -159,8 +174,9 @@ loia::usize FlacEncoder::encode(const samples_t samples_per_channel, const float
         default: return 0;
     }
 
+    FLAC__StreamEncoder *enc = flac_->encoder.handle;
     const auto channels = format_.output_spec.audio_channel_count;
-    if (channels == 0 || samples_per_channel == 0) {
+    if (!enc || channels == 0 || samples_per_channel == 0) {
         return 0;
     }
 
@@ -179,7 +195,7 @@ loia::usize FlacEncoder::encode(const samples_t samples_per_channel, const float
             }
         }
 
-        if (!flac_->stream.process_interleaved(block_buffer.data(), frames_count)) {
+        if (!FLAC__stream_encoder_process_interleaved(enc, block_buffer.data(), frames_count)) {
             return 0;
         }
 
@@ -190,7 +206,8 @@ loia::usize FlacEncoder::encode(const samples_t samples_per_channel, const float
 }
 
 loia::Expected<void, loia::String> FlacEncoder::end() {
-    if (!flac_->stream.finish()) return loia::Unexpected(loia::String("FLAC finalization failed"));
+    FLAC__StreamEncoder *enc = flac_->encoder.handle;
+    if (!enc || !FLAC__stream_encoder_finish(enc)) return loia::Unexpected(loia::String("FLAC finalization failed"));
     return {};
 }
 } // namespace muse::audio::encode

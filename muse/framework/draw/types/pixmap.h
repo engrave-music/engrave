@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MUSE_DRAW_PIXMAP_H
-#define MUSE_DRAW_PIXMAP_H
+#pragma once
 
 #include <loia/types.h>
 #include <loia/utility.h>
@@ -69,5 +68,3 @@ private:
     unsigned int key_ = 0;
 };
 } // namespace muse::draw
-
-#endif // MUSE_DRAW_PIXMAP_H

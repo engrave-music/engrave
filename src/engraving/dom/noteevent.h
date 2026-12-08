@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_NOTEEVENT_H
-#define MU_ENGRAVING_NOTEEVENT_H
+#pragma once
 
 #include <loia/types.h>
 #include <loia/vec.h>
@@ -104,4 +103,3 @@ public:
     }
 };
 } // namespace mu::engraving
-#endif

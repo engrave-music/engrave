@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef IMPORTMIDI_SIMPLIFY_H
-#define IMPORTMIDI_SIMPLIFY_H
+#pragma once
 
 #include <loia/btree.h>
 
@@ -36,5 +35,3 @@ void simplify_durations_for_drums(loia::BTreeMultiMap<int, MTrack> &tracks, cons
 void simplify_durations_not_drums(loia::BTreeMultiMap<int, MTrack> &tracks, const engraving::TimeSigMap *sigmap);
 } // namespace Simplify
 } // namespace mu::iex::midi
-
-#endif // IMPORTMIDI_SIMPLIFY_H

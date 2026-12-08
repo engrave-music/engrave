@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_TEXT_H
-#define MU_ENGRAVING_TEXT_H
+#pragma once
 
 #include <loia/string.h>
 
@@ -53,5 +52,3 @@ public:
     bool collect_for_drawing_impl() const;
 };
 } // namespace mu::engraving
-
-#endif

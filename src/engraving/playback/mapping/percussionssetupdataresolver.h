@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_PERCUSSIONSSETUPDATARESOLVER_H
-#define MU_ENGRAVING_PERCUSSIONSSETUPDATARESOLVER_H
+#pragma once
 
 #include "setupresolverbase.h"
 
@@ -30,5 +29,3 @@ struct PercussionsSetupDataResolver : SetupDataResolverBase<PercussionsSetupData
     static muse::mpe::PlaybackSetupData do_resolve(const Instrument *instrument);
 };
 } // namespace mu::engraving
-
-#endif // PERCUSSIONSSETUPDATARESOLVER_H

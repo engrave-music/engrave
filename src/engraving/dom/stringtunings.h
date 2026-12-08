@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_STRING_TUNINGS_H
-#define MU_ENGRAVING_STRING_TUNINGS_H
+#pragma once
 
 #include <loia/optional.h>
 #include <loia/string.h>
@@ -69,5 +68,3 @@ private:
     loia::Optional<int> strings_number_;
 };
 } // namespace mu::engraving
-
-#endif // MU_ENGRAVING_STRING_TUNINGS_H

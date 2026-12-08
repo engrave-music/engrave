@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_BAGPEMBELL_H
-#define MU_ENGRAVING_BAGPEMBELL_H
+#pragma once
 
 #include <loia/flat_set.h>
 #include <loia/str_view.h>
@@ -107,5 +106,3 @@ private:
     EmbellishmentType embel_type_;
 };
 } // namespace mu::engraving
-
-#endif

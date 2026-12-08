@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_PARSERBASE_H
-#define MU_ENGRAVING_PARSERBASE_H
+#pragma once
 
 #include <loia/utility.h>
 
@@ -47,5 +46,3 @@ protected:
     }
 };
 } // namespace mu::engraving
-
-#endif // MU_ENGRAVING_PARSERBASE_H

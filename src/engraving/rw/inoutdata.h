@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_INOUTDATA_H
-#define MU_ENGRAVING_INOUTDATA_H
+#pragma once
 
 #include <loia/btree.h>
 #include <loia/optional.h>
@@ -54,5 +53,3 @@ struct WriteInOutData {
     WriteInOutData(const Score *s) : ctx(s) {}
 };
 } // namespace mu::engraving::rw
-
-#endif // MU_ENGRAVING_INOUTDATA_H

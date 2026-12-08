@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef IMPORTMIDI_BEAT_H
-#define IMPORTMIDI_BEAT_H
+#pragma once
 
 #include <loia/btree.h>
 
@@ -43,5 +42,3 @@ void adjust_chords_to_beats(loia::BTreeMultiMap<int, MTrack> &tracks);
 void set_time_signature(engraving::TimeSigMap *sigmap);
 } // namespace MidiBeat
 } // namespace mu::iex::midi
-
-#endif // IMPORTMIDI_BEAT_H

@@ -1,5 +1,4 @@
-#ifndef MU_IMPORTEXPORT_GPBAR_H
-#define MU_IMPORTEXPORT_GPBAR_H
+#pragma once
 
 #include <loia/box.h>
 #include <loia/vec.h>
@@ -45,5 +44,3 @@ private:
     SimileMark simile_mark_value{SimileMark::NONE};
 };
 } // namespace mu::iex::guitarpro
-
-#endif // MU_IMPORTEXPORT_GPBAR_H

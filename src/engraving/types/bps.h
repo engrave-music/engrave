@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MU_ENGRAVING_BPS_H
-#define MU_ENGRAVING_BPS_H
+#pragma once
 
 #include "realfn.h"
 
@@ -69,5 +68,3 @@ struct BeatsPerSecond // beats per second
     static BeatsPerSecond from_bpm(const BeatsPerMinute &bmp) { return BeatsPerSecond(bmp.val / 60.0); }
 };
 } // namespace mu::engraving
-
-#endif // MU_ENGRAVING_BPS_H

@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_AUDIO_SIMDTYPES_NEON_H
-#define MUSE_AUDIO_SIMDTYPES_NEON_H
+#pragma once
 
 #include <arm_neon.h>
 #define __finl inline __attribute__((always_inline))
@@ -80,5 +79,3 @@ __finl FloatX4 __vecc operator-(FloatX4 a, FloatX4 b) { return vsubq_f32(a.s, b.
 
 __finl FloatX4 __vecc operator*(FloatX4 a, FloatX4 b) { return vmulq_f32(a.s, b.s); }
 } // namespace muse::audio::fx::simd
-
-#endif // MUSE_AUDIO_SIMDTYPES_NEON_H

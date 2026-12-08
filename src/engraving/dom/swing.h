@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_SWING_H
-#define MU_ENGRAVING_SWING_H
+#pragma once
 
 namespace mu::engraving {
 struct Chord;
@@ -39,5 +38,3 @@ struct Swing {
     static void swing_adjust_params(const Chord *chord, const SwingParameters &params, int &on_time, int &gate_time);
 };
 } // namespace mu::engraving
-
-#endif // MU_ENGRAVING_SWING_H

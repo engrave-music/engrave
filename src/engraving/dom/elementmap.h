@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_ELEMENTMAP_H
-#define MU_ENGRAVING_ELEMENTMAP_H
+#pragma once
 
 #include <loia/hash_map.h>
 
@@ -40,4 +39,3 @@ public:
     void add(EngravingItem *o, EngravingItem *n);
 };
 } // namespace mu::engraving
-#endif

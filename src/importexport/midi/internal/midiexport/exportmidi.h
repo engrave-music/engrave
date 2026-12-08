@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef EXPORTMIDI_H
-#define EXPORTMIDI_H
+#pragma once
 
 #include <loia/str_view.h>
 
@@ -49,4 +48,3 @@ private:
     const muse::mpe::ArticulationProfilesRepository *profiles_ = nullptr;
 };
 } // namespace mu::iex::midi
-#endif // EXPORTMIDI_H

@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_RASGUEADO_H
-#define MU_ENGRAVING_RASGUEADO_H
+#pragma once
 
 #include "chordtextlinebase.h"
 
@@ -37,4 +36,3 @@ public:
     Sid get_property_style_impl(Pid) const;
 };
 } // namespace mu::engraving
-#endif

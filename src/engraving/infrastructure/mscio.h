@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MU_ENGRAVING_MSCIO_H
-#define MU_ENGRAVING_MSCIO_H
+#pragma once
 
 #include <loia/fs.h>
 #include <loia/path.h>
@@ -83,5 +82,3 @@ inline loia::String container_path(loia::StrView path) {
     return loia::String(loia::path::parent(loia::path::lexically_normal(*absolute)));
 }
 } // namespace mu::engraving
-
-#endif // MU_ENGRAVING_MSCIO_H

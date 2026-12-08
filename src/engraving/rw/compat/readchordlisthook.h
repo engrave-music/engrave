@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MU_ENGRAVING_READCHORDLISTHOOK_H
-#define MU_ENGRAVING_READCHORDLISTHOOK_H
+#pragma once
 
 #include <loia/string.h>
 
@@ -42,5 +41,3 @@ private:
     loia::String old_chord_description_file_;
 };
 } // namespace mu::engraving::compat
-
-#endif // MU_ENGRAVING_READCHORDLISTHOOK_H

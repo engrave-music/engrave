@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_GRADUALTEMPOCHANGE_H
-#define MU_ENGRAVING_GRADUALTEMPOCHANGE_H
+#pragma once
 
 #include <loia/optional.h>
 
@@ -69,5 +68,3 @@ private:
     bool align_right_of_rehearsal_mark_ = true;
 };
 } // namespace mu::engraving
-
-#endif // MU_ENGRAVING_GRADUALTEMPOCHANGE_H

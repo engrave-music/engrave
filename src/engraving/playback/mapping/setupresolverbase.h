@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_SETUPRESOLVERBASE_H
-#define MU_ENGRAVING_SETUPRESOLVERBASE_H
+#pragma once
 
 #include <assert.h>
 
@@ -47,5 +46,3 @@ struct SetupDataResolverBase {
     }
 };
 } // namespace mu::engraving
-
-#endif // MU_ENGRAVING_SETUPRESOLVERBASE_H

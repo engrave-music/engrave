@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_FILTERBASE_H
-#define MU_ENGRAVING_FILTERBASE_H
+#pragma once
 
 #include "global/asserts.h"
 #include "playback/renderingcontext.h"
@@ -36,5 +35,3 @@ struct FilterBase {
     }
 };
 } // namespace mu::engraving
-
-#endif // MU_ENGRAVING_FILTERBASE_H

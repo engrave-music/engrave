@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_JUMP_H
-#define MU_ENGRAVING_JUMP_H
+#pragma once
 
 #include <loia/str_view.h>
 #include <loia/string.h>
@@ -89,5 +88,3 @@ struct JumpTypeTableItem {
 
 extern const loia::Vec<JumpTypeTableItem> jump_type_table;
 } // namespace mu::engraving
-
-#endif

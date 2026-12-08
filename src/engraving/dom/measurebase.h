@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_MEASUREBASE_H
-#define MU_ENGRAVING_MEASUREBASE_H
+#pragma once
 
 /**
  \file
@@ -257,4 +256,3 @@ private:
     loia::Vec<int> ticks_;
 };
 } // namespace mu::engraving
-#endif

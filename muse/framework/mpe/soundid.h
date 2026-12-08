@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_MPE_SOUNDID_H
-#define MUSE_MPE_SOUNDID_H
+#pragma once
 
 #include <loia/flat_set.h>
 #include <loia/str_view.h>
@@ -463,5 +462,3 @@ SoundCategory sound_category_from_string(loia::StrView str);
 const loia::String &sound_sub_category_to_string(const SoundSubCategory &sub_category);
 SoundSubCategory sound_sub_category_from_string(loia::StrView str);
 } // namespace muse::mpe
-
-#endif // MUSE_MPE_SOUNDID_H

@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MU_ENGRAVING_LYRICSLAYOUT_DEV_H
-#define MU_ENGRAVING_LYRICSLAYOUT_DEV_H
+#pragma once
 
 #include <loia/btree.h>
 #include <loia/optional.h>
@@ -101,4 +100,3 @@ private:
     static void adjust_lyrics_line_y_offset(const LyricsLine *line, LyricsLineSegmentData &seg, const Lyrics *end_lyrics = nullptr);
 };
 } // namespace mu::engraving::rendering::score
-#endif // MU_ENGRAVING_LYRICSLAYOUT_DEV_H

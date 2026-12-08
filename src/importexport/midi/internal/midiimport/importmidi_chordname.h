@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef IMPORTMIDI_CHORDNAME_H
-#define IMPORTMIDI_CHORDNAME_H
+#pragma once
 
 #include <loia/btree.h>
 #include <loia/vec.h>
@@ -33,5 +32,3 @@ void find_chord_names(const loia::BTreeMultiMap<int, MTrack> &tracks);
 void set_chord_names(loia::Vec<MTrack> &tracks);
 } // namespace MidiChordName
 } // namespace mu::iex::midi
-
-#endif // IMPORTMIDI_CHORDNAME_H

@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_CONNECTOR_H
-#define MU_ENGRAVING_CONNECTOR_H
+#pragma once
 
 #include <loia/limits.h>
 
@@ -110,4 +109,3 @@ private:
     const Score *score_ = nullptr;
 };
 } // namespace mu::engraving
-#endif

@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_CLEFLIST_H
-#define MU_ENGRAVING_CLEFLIST_H
+#pragma once
 
 #include <loia/flat_set.h>
 
@@ -42,4 +41,3 @@ public:
     int current_clef_tick(int tick) const;
 };
 } // namespace mu::engraving
-#endif

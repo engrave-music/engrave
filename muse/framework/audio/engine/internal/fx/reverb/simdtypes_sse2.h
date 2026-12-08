@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_AUDIO_SIMDTYPES_SSE2_H
-#define MUSE_AUDIO_SIMDTYPES_SSE2_H
+#pragma once
 
 #define __finl inline __attribute__((always_inline))
 #define __vecc
@@ -84,5 +83,3 @@ __finl FloatX4 __vecc operator-(FloatX4 a, FloatX4 b) { return _mm_sub_ps(a.s, b
 
 __finl FloatX4 __vecc operator*(FloatX4 a, FloatX4 b) { return _mm_mul_ps(a.s, b.s); }
 } // namespace muse::audio::fx::simd
-
-#endif // MUSE_AUDIO_SIMDTYPES_SSE2_H

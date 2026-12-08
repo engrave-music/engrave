@@ -1,5 +1,4 @@
-#ifndef MU_IMPORTEXPORT_GP67DOMBUILDER_H
-#define MU_IMPORTEXPORT_GP67DOMBUILDER_H
+#pragma once
 
 #include <loia/arc.h>
 #include <loia/box.h>
@@ -133,4 +132,3 @@ protected:
     loia::Box<GPDomModel> gp_dom;
 };
 } // namespace mu::iex::guitarpro
-#endif // MU_IMPORTEXPORT_GP67DOMBUILDER_H

@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_HARMONICMARK_H
-#define MU_ENGRAVING_HARMONICMARK_H
+#pragma once
 
 #include "chordtextlinebase.h"
 
@@ -42,4 +41,3 @@ private:
     loia::String text_;
 };
 } // namespace mu::engraving
-#endif

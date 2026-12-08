@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_MEASUREREPEAT_H
-#define MU_ENGRAVING_MEASUREREPEAT_H
+#pragma once
 
 #include <loia/string.h>
 
@@ -92,4 +91,3 @@ private:
     Spatium number_offset_ = 0.0_sp; // vertical offset of number relative to its style position
 };
 } // namespace mu::engraving
-#endif

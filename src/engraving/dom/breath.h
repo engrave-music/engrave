@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_BREATH_H
-#define MU_ENGRAVING_BREATH_H
+#pragma once
 
 #include <loia/vec.h>
 
@@ -73,4 +72,3 @@ private:
     SymId sym_id_ = SymId::BREATH_MARK_COMMA;
 };
 } // namespace mu::engraving
-#endif

@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_FERMATA_H
-#define MU_ENGRAVING_FERMATA_H
+#pragma once
 
 #include "../types/types.h"
 #include "engravingitem.h"
@@ -90,4 +89,3 @@ private:
     bool play_ = true;
 };
 } // namespace mu::engraving
-#endif

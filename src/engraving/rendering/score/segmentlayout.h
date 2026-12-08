@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MU_ENGRAVING_SEGMENTLAYOUT_DEV_H
-#define MU_ENGRAVING_SEGMENTLAYOUT_DEV_H
+#pragma once
 
 #include "dom/segment.h"
 #include "layoutcontext.h"
@@ -40,5 +39,3 @@ struct SegmentLayout {
     static void layout_chords_stem(const Segment &segment, track_idx_t start_track, track_idx_t end_track, const LayoutContext &ctx);
 };
 } // namespace mu::engraving::rendering::score
-
-#endif // MU_ENGRAVING_SEGMENTLAYOUT_DEV_H

@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_PALM_MUTE_H
-#define MU_ENGRAVING_PALM_MUTE_H
+#pragma once
 
 #include "chordtextlinebase.h"
 
@@ -41,4 +40,3 @@ protected:
     friend struct PalmMuteLine;
 };
 } // namespace mu::engraving
-#endif

@@ -1,5 +1,4 @@
-#ifndef MU_IMPORTEXPORT_GPMASTERTRACKS_H
-#define MU_IMPORTEXPORT_GPMASTERTRACKS_H
+#pragma once
 
 #include <loia/string.h>
 #include <loia/types.h>
@@ -40,5 +39,3 @@ private:
     loia::usize tracks_count_value;
 };
 } // namespace mu::iex::guitarpro
-
-#endif // MU_IMPORTEXPORT_GPMASTERTRACKS_H

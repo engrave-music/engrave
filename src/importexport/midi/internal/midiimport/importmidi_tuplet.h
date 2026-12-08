@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef IMPORTMIDI_TUPLET_H
-#define IMPORTMIDI_TUPLET_H
+#pragma once
 
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -117,5 +116,3 @@ bool are_all_tuplets_different(const MidiTimeline<TupletData> &tuplets);
 #endif
 } // namespace MidiTuplet
 } // namespace mu::iex::midi
-
-#endif // IMPORTMIDI_TUPLET_H

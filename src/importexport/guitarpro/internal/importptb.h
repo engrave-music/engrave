@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MU_IMPORTEXPORT_IMPORTPTB_H
-#define MU_IMPORTEXPORT_IMPORTPTB_H
+#pragma once
 
 #include <loia/btree.h>
 #include <loia/compare.h>
@@ -298,5 +297,3 @@ public:
     mu::engraving::Err read();
 };
 } // namespace mu::iex::guitarpro
-
-#endif // MU_IMPORTEXPORT_IMPORTPTB_H

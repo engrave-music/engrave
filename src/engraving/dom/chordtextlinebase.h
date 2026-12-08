@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_CHORDTEXTLINEBASE_H
-#define MU_ENGRAVING_CHORDTEXTLINEBASE_H
+#pragma once
 
 #include "textlinebase.h"
 
@@ -37,5 +36,3 @@ public:
     void do_compute_end_element_impl();
 };
 } // namespace mu::engraving
-
-#endif

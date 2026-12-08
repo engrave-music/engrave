@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_KEYBOARDSSETUPDATARESOLVER_H
-#define MU_ENGRAVING_KEYBOARDSSETUPDATARESOLVER_H
+#pragma once
 
 #include "setupresolverbase.h"
 
@@ -30,5 +29,3 @@ struct KeyboardsSetupDataResolver : SetupDataResolverBase<KeyboardsSetupDataReso
     static muse::mpe::PlaybackSetupData do_resolve(const Instrument *instrument);
 };
 } // namespace mu::engraving
-
-#endif // MU_ENGRAVING_KEYBOARDSSETUPDATARESOLVER_H

@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_AUDIO_SIMDTYPES_H
-#define MUSE_AUDIO_SIMDTYPES_H
+#pragma once
 
 #include <loia/alloc.h>
 #include <loia/types.h>
@@ -100,5 +99,3 @@ inline void aligned_delete(cls *obj) {
     }
 }
 } // namespace muse::audio::fx::simd
-
-#endif // MUSE_AUDIO_SIMDTYPES_H

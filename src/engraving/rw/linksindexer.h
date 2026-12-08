@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_LINKSINDEXER_H
-#define MU_ENGRAVING_LINKSINDEXER_H
+#pragma once
 
 #include "../dom/location.h"
 
@@ -48,5 +47,3 @@ private:
     Location last_linked_element_loc = Location::absolute();
 };
 } // namespace mu::engraving
-
-#endif // MU_ENGRAVING_LINKSINDEXER_H

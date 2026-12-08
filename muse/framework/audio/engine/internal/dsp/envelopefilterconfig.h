@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_AUDIO_DSP_ENVELOPEFILTERCONFIG_H
-#define MUSE_AUDIO_DSP_ENVELOPEFILTERCONFIG_H
+#pragma once
 
 #include "audio/common/audiotypes.h"
 #include "audiomathutils.h"
@@ -101,5 +100,3 @@ private:
     volume_db_t make_up_gain_ = 0.f;
 };
 } // namespace muse::audio::dsp
-
-#endif // MUSE_AUDIO_DSP_ABSTRACTENVELOPEFILTER_H

@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef IMPORTMIDI_METER_H
-#define IMPORTMIDI_METER_H
+#pragma once
 
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -77,5 +76,3 @@ to_duration_list(const ReducedFraction &start_tick_in_bar, const ReducedFraction
                  bool print_rest_remains = true);
 } // namespace Meter
 } // namespace mu::iex::midi
-
-#endif // IMPORTMIDI_METER_H

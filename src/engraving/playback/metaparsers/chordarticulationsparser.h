@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef CHORDARTICULATIONSPARSER_H
-#define CHORDARTICULATIONSPARSER_H
+#pragma once
 
 #include "metaparserbase.h"
 
@@ -48,5 +47,3 @@ private:
     static void parse_breath(const Chord *chord, const RenderingContext &ctx, muse::mpe::ArticulationMap &result);
 };
 } // namespace mu::engraving
-
-#endif // CHORDARTICULATIONSPARSER_H

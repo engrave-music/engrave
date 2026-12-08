@@ -1,5 +1,4 @@
-#ifndef MU_IMPORTEXPORT_GPTRACK_H
-#define MU_IMPORTEXPORT_GPTRACK_H
+#pragma once
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
@@ -169,4 +168,3 @@ protected:
     int line_count_value{5}; // for percussion lines
 };
 } // namespace mu::iex::guitarpro
-#endif // MU_IMPORTEXPORT_GPTRACK_H

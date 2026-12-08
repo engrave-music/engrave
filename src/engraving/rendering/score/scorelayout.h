@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MU_ENGRAVING_SCORELAYOUT_DEV_H
-#define MU_ENGRAVING_SCORELAYOUT_DEV_H
+#pragma once
 
 #include "../types/fraction.h"
 
@@ -34,5 +33,3 @@ struct ScoreLayout {
     static void layout_range(Score *score, const Fraction &st, const Fraction &et);
 };
 } // namespace mu::engraving::rendering::score
-
-#endif // MU_ENGRAVING_SCORELAYOUT_DEV_H

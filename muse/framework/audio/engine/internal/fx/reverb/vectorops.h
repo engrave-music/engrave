@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_AUDIO_VECTOROPS_H
-#define MUSE_AUDIO_VECTOROPS_H
+#pragma once
 
 #include <loia/algo.h>
 #include <loia/types.h>
@@ -74,5 +73,3 @@ void set_to_zero(T *dst, loia::i32 n) {
     loia::fill(dst, dst + n, 0.f);
 }
 }} // namespace muse::audio::fx::vo
-
-#endif // MUSE_AUDIO_VECTOROPS_H

@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MIDISHARED_MIDIEVENT_H
-#define MIDISHARED_MIDIEVENT_H
+#pragma once
 
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -53,5 +52,3 @@ public:
     void set_meta_type(int v) { meta_type_value = v; }
 };
 } // namespace mu::iex::midi
-
-#endif

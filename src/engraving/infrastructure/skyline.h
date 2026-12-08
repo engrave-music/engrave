@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_SKYLINE_H
-#define MU_ENGRAVING_SKYLINE_H
+#pragma once
 
 #include <loia/btree.h>
 #include <loia/fn.h>
@@ -135,5 +134,3 @@ public:
     const SkylineLine &south() const { return south_value; }
 };
 } // namespace mu::engraving
-
-#endif

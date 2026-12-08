@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_INSTRCHANGE_H
-#define MU_ENGRAVING_INSTRCHANGE_H
+#pragma once
 
 #include <loia/vec.h>
 
@@ -68,4 +67,3 @@ private:
     bool init_ = false;                // Set if the instrument has been set by the user, as there is no other way to tell.
 };
 } // namespace mu::engraving
-#endif

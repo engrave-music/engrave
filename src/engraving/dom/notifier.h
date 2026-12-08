@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_NOTIFIER_H
-#define MU_ENGRAVING_NOTIFIER_H
+#pragma once
 
 #include <loia/vec.h>
 
@@ -178,4 +177,3 @@ void swap(Listener<Data> &l1, Listener<Data> &l2) {
     l2.set_notifier(n1);
 }
 } // namespace mu::engraving
-#endif

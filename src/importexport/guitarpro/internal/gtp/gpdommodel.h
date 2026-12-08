@@ -1,5 +1,4 @@
-#ifndef MU_IMPORTEXPORT_GPDOMMODEL_H
-#define MU_IMPORTEXPORT_GPDOMMODEL_H
+#pragma once
 
 #include <loia/box.h>
 #include <loia/btree.h>
@@ -48,4 +47,3 @@ private:
     loia::Vec<loia::Box<GPMasterBar>> master_bars_value;
 };
 } // namespace mu::iex::guitarpro
-#endif // MU_IMPORTEXPORT_GPDOMMODEL_H

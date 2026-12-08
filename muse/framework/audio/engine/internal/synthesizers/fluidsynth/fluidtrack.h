@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_AUDIO_FLUIDTRACK_H
-#define MUSE_AUDIO_FLUIDTRACK_H
+#pragma once
 
 #include <loia/box.h>
 #include <loia/expected.h>
@@ -146,5 +145,3 @@ private:
 };
 
 } // namespace muse::audio::synth
-
-#endif //MUSE_AUDIO_FLUIDTRACK_H

@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_STAFFSTATE_H
-#define MU_ENGRAVING_STAFFSTATE_H
+#pragma once
 
 #include <loia/string.h>
 
@@ -79,4 +78,3 @@ private:
     Instrument *instrument_ = nullptr;
 };
 } // namespace mu::engraving
-#endif

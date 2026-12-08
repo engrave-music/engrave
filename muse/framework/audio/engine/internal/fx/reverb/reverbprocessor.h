@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_AUDIO_REVERBPROCESSOR_H
-#define MUSE_AUDIO_REVERBPROCESSOR_H
+#pragma once
 
 #include <loia/expected.h>
 #include <loia/str_view.h>
@@ -157,5 +156,3 @@ private:
     loia::Vec<float *> signal_ptrs_;
 };
 } // namespace muse::audio::fx
-
-#endif // MUSE_AUDIO_REVERBPROCESSOR_H

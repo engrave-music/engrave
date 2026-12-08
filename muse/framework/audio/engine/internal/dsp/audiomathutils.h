@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_AUDIO_AUDIOMATHUTILS_H
-#define MUSE_AUDIO_AUDIOMATHUTILS_H
+#pragma once
 
 #include <loia/algo.h>
 #include <loia/math.h>
@@ -62,5 +61,3 @@ constexpr T convert_float_samples(const float value, const int bits) {
     return static_cast<T>(loia::round(scaled_value));
 }
 } // namespace muse::audio::dsp
-
-#endif // MUSE_AUDIO_AUDIOMATHUTILS_H

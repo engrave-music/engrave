@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_AUDIO_REVERBMATRICES_H
-#define MUSE_AUDIO_REVERBMATRICES_H
+#pragma once
 
 #include <loia/math.h>
 
@@ -164,5 +163,3 @@ inline void hadamard<24>(const float i[24], float o[24]) {
     o[23] = fact * (-c[0] - d[3] - e[4] - f[4] - g[3] + h[0]);
 }
 }} // namespace muse::audio::fx::reverb_matrices
-
-#endif // MUSE_AUDIO_REVERBMATRICES_H

@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_MEASURENUMBERBASE_H
-#define MU_ENGRAVING_MEASURENUMBERBASE_H
+#pragma once
 
 #include "textbase.h"
 
@@ -40,5 +39,3 @@ public:
     Measure *measure() const { return to_measure(ownership_parent()); }
 };
 } // namespace mu::engraving
-
-#endif

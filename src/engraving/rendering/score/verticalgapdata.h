@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MU_ENGRAVING_VERTICALGAPDATALIST_DEV_H
-#define MU_ENGRAVING_VERTICALGAPDATALIST_DEV_H
+#pragma once
 
 #include <loia/vec.h>
 
@@ -87,5 +86,3 @@ struct VerticalGapDataList : loia::Vec<VerticalGapData *> {
     double smallest(double limit = -1.0) const;
 };
 } // namespace mu::engraving::rendering::score
-
-#endif // MU_ENGRAVING_VERTICALGAPDATALIST_DEV_H

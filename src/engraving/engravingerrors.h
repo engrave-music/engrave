@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_ENGRAVINGERRORS_H
-#define MU_ENGRAVING_ENGRAVINGERRORS_H
+#pragma once
 
 #include <loia/expected.h>
 #include <loia/fmt.h>
@@ -97,5 +96,3 @@ inline loia::Unexpected<EngravingError> make_error(Err err, loia::StrView file_p
     return make_error(err, loia::move(text));
 }
 } // namespace mu::engraving
-
-#endif // MU_ENGRAVING_ENGRAVINGERRORS_H

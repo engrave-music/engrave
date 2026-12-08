@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef IMPORTMIDI_TIE_H
-#define IMPORTMIDI_TIE_H
+#pragma once
 
 #include <loia/flat_set.h>
 
@@ -52,5 +51,3 @@ private:
 bool are_ties_consistent(const engraving::Staff *staff);
 #endif
 }} // namespace mu::iex::midi::MidiTie
-
-#endif // IMPORTMIDI_TIE_H

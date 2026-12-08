@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_AUDIO_FLUIDSOUNDFONTPARSER_H
-#define MUSE_AUDIO_FLUIDSOUNDFONTPARSER_H
+#pragma once
 
 #include <loia/expected.h>
 #include <loia/str_view.h>
@@ -34,5 +33,3 @@ struct FluidSoundFontParser {
     static loia::Expected<SoundFontMeta, loia::String> parse_sound_font(loia::StrView path);
 };
 } // namespace muse::audio::synth
-
-#endif // MUSE_AUDIO_FLUIDSOUNDFONTPARSER_H

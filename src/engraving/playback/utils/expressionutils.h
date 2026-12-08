@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_DYNAMICUTILS_H
-#define MU_ENGRAVING_DYNAMICUTILS_H
+#pragma once
 
 #include <loia/array.h>
 
@@ -189,5 +188,3 @@ inline void update_articulation_boundaries(const muse::mpe::ArticulationType typ
                                         muse::mpe::occupied_percentage(articulation_occupied_to, articulation_data.meta.overall_duration));
 }
 } // namespace mu::engraving
-
-#endif // MU_ENGRAVING_DYNAMICUTILS_H

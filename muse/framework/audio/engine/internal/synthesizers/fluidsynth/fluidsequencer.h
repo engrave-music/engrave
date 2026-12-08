@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_AUDIO_FLUIDSEQUENCER_H
-#define MUSE_AUDIO_FLUIDSEQUENCER_H
+#pragma once
 
 #include <loia/algo.h>
 #include <loia/array.h>
@@ -459,5 +458,3 @@ private:
     int last_staff_ = -1;
 };
 } // namespace muse::audio::synth
-
-#endif // MUSE_AUDIO_FLUIDSEQUENCER_H

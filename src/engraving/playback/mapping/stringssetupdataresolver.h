@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_STRINGSSETUPDATARESOLVER_H
-#define MU_ENGRAVING_STRINGSSETUPDATARESOLVER_H
+#pragma once
 
 #include "setupresolverbase.h"
 
@@ -30,5 +29,3 @@ struct StringsSetupDataResolver : SetupDataResolverBase<StringsSetupDataResolver
     static muse::mpe::PlaybackSetupData do_resolve(const Instrument *instrument);
 };
 } // namespace mu::engraving
-
-#endif // MU_ENGRAVING_STRINGSSETUPDATARESOLVER_H

@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_STAFFTEXT_H
-#define MU_ENGRAVING_STAFFTEXT_H
+#pragma once
 
 #include <loia/fn.h>
 
@@ -65,4 +64,3 @@ private:
     SoundFlagId sound_flag_{};
 };
 } // namespace mu::engraving
-#endif // MU_ENGRAVING_STAFFTEXT_H

@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_STAFFTYPECHANGE_H
-#define MU_ENGRAVING_STAFFTYPECHANGE_H
+#pragma once
 
 #include "engravingitem.h"
 
@@ -76,5 +75,3 @@ private:
     double lw_ = 0.0;
 };
 } // namespace mu::engraving
-
-#endif

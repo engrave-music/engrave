@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_AUDIO_IMPROVEDVELVETNOISEDECORRELATION_H
-#define MUSE_AUDIO_IMPROVEDVELVETNOISEDECORRELATION_H
+#pragma once
 
 #include <assert.h>
 
@@ -56,5 +55,3 @@ private:
     SparseFirFilter filter_;
 };
 } // namespace muse::audio::fx
-
-#endif // MUSE_AUDIO_IMPROVEDVELVETNOISEDECORRELATION_H

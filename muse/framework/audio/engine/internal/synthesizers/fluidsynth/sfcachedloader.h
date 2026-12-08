@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_AUDIO_SFCACHEDLOADER_H
-#define MUSE_AUDIO_SFCACHEDLOADER_H
+#pragma once
 
 #include <stdio.h>
 
@@ -153,5 +152,3 @@ inline fluid_sfont_t *load_sound_font(fluid_sfloader_t *loader, const char *file
     return result;
 }
 } // namespace muse::audio::synth
-
-#endif // MUSE_AUDIO_SFCACHEDLOADER_H

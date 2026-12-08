@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_REHEARSALMARK_H
-#define MU_ENGRAVING_REHEARSALMARK_H
+#pragma once
 
 #include "textbase.h"
 
@@ -55,4 +54,3 @@ private:
     Type type_ = Type::MAIN;
 };
 } // namespace mu::engraving
-#endif

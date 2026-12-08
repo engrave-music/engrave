@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef IMPORTMIDI_SWING_H
-#define IMPORTMIDI_SWING_H
+#pragma once
 
 #include "importmidi_operation.h"
 
@@ -31,5 +30,3 @@ struct Staff;
 namespace mu::iex::midi { namespace Swing {
 void detect_swing(engraving::Staff *staff, MidiOperations::Swing swing_type);
 }} // namespace mu::iex::midi::Swing
-
-#endif // IMPORTMIDI_SWING_H

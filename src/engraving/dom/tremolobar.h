@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_TREMOLOBAR_H
-#define MU_ENGRAVING_TREMOLOBAR_H
+#pragma once
 
 #include "engravingitem.h"
 
@@ -84,4 +83,3 @@ private:
     PitchValues points_;
 };
 } // namespace mu::engraving
-#endif

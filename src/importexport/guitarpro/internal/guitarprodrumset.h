@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_IMPORTEXPORT_GUITARPRODRUMSET_H
-#define MU_IMPORTEXPORT_GUITARPRODRUMSET_H
+#pragma once
 
 #include <loia/hash_map.h>
 #include <loia/str_view.h>
@@ -119,4 +118,3 @@ void init_guitar_pro_drumset();
 void init_guitar_pro_percussion_set(const GpDrumSet &ds);
 void set_instrument_drumset(mu::engraving::Instrument *instrument, const GpDrumSet &ds);
 } // namespace mu::iex::guitarpro::drumset
-#endif

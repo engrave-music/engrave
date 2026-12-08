@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_OTTAVA_H
-#define MU_ENGRAVING_OTTAVA_H
+#pragma once
 
 #include "property.h"
 #include "textlinebase.h"
@@ -88,5 +87,3 @@ private:
     bool numbers_only_ = false;
 };
 } // namespace mu::engraving
-
-#endif

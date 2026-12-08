@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_TREMOLOMETAPARSER_H
-#define MU_ENGRAVING_TREMOLOMETAPARSER_H
+#pragma once
 
 #include "playback/metaparsers/metaparserbase.h"
 
@@ -40,5 +39,3 @@ protected:
     static void do_parse(const EngravingItem *item, const RenderingContext &ctx, muse::mpe::ArticulationMap &result);
 };
 } // namespace mu::engraving
-
-#endif // MU_ENGRAVING_TREMOLOMETAPARSER_H

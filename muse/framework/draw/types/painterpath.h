@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_DRAW_PAINTERPATH_H
-#define MUSE_DRAW_PAINTERPATH_H
+#pragma once
 
 #include <loia/math.h>
 #include <loia/string.h>
@@ -174,5 +173,3 @@ inline loia::String dump(const PainterPath &p) {
     return out;
 }
 } // namespace muse::draw
-
-#endif // MUSE_DRAW_PAINTERPATH_H

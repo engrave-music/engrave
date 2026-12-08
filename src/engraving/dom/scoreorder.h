@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MU_ENGRAVING_SCOREORDER_H
-#define MU_ENGRAVING_SCOREORDER_H
+#pragma once
 
 #include <loia/btree.h>
 #include <loia/string.h>
@@ -99,5 +98,3 @@ struct ScoreOrder {
     void update_instruments(const Score *score);
 };
 } // namespace mu::engraving
-
-#endif

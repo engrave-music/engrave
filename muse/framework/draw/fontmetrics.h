@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MUSE_DRAW_FONTMETRICS_H
-#define MUSE_DRAW_FONTMETRICS_H
+#pragma once
 
 #include <loia/str_view.h>
 
@@ -74,5 +73,3 @@ private:
     Font font_;
 };
 } // namespace muse::draw
-
-#endif // MUSE_DRAW_FONTMETRICS_H

@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_SYSTEMTEXT_H
-#define MU_ENGRAVING_SYSTEMTEXT_H
+#pragma once
 
 #include "stafftextbase.h"
 
@@ -48,4 +47,3 @@ protected:
     PropertyValue property_default_impl(Pid id) const;
 };
 } // namespace mu::engraving
-#endif

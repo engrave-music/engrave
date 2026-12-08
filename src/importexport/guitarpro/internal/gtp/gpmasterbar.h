@@ -1,5 +1,4 @@
-#ifndef MU_IMPORTEXPORT_GPMASTERBAR_H
-#define MU_IMPORTEXPORT_GPMASTERBAR_H
+#pragma once
 
 #include <loia/box.h>
 #include <loia/string.h>
@@ -135,5 +134,3 @@ private:
     Direction direction;
 };
 } // namespace mu::iex::guitarpro
-
-#endif // MU_IMPORTEXPORT_GPMASTERBAR_H

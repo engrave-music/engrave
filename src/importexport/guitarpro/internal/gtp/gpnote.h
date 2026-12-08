@@ -1,5 +1,4 @@
-#ifndef MU_IMPORTEXPORT_GPNOTE_H
-#define MU_IMPORTEXPORT_GPNOTE_H
+#pragma once
 
 #include <loia/bitset.h>
 #include <loia/box.h>
@@ -211,5 +210,3 @@ private:
     bool show_string_number_ = false;
 };
 } // namespace mu::iex::guitarpro
-
-#endif // MU_IMPORTEXPORT_GPNOTE_H

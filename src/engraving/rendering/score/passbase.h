@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MU_ENGRAVING_PASSBASE_DEV_H
-#define MU_ENGRAVING_PASSBASE_DEV_H
+#pragma once
 
 namespace mu::engraving {
 struct Score;
@@ -39,5 +38,3 @@ private:
     virtual void do_run(Score *score, LayoutContext &ctx) = 0;
 };
 } // namespace mu::engraving::rendering::score
-
-#endif // MU_ENGRAVING_PASSBASE_DEV_H

@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef IMPORTMIDI_KEY_H
-#define IMPORTMIDI_KEY_H
+#pragma once
 
 #include <loia/vec.h>
 
@@ -37,5 +36,3 @@ void assign_key_list_to_staff(const engraving::KeyList &kl, engraving::Staff *st
 void recognize_main_key_sig(loia::Vec<MTrack> &tracks);
 } // namespace MidiKey
 } // namespace mu::iex::midi
-
-#endif // IMPORTMIDI_KEY_H

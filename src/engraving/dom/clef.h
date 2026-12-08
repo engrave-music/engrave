@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_CLEF_H
-#define MU_ENGRAVING_CLEF_H
+#pragma once
 
 /**
  \file
@@ -167,4 +166,3 @@ private:
     ClefTypeList clef_types_ = ClefType::INVALID;
 };
 } // namespace mu::engraving
-#endif

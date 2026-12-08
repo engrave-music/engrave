@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_SYMBOLSMETAPARSER_H
-#define MU_ENGRAVING_SYMBOLSMETAPARSER_H
+#pragma once
 
 #include "playback/metaparsers/metaparserbase.h"
 
@@ -35,5 +34,3 @@ private:
     static void do_parse(const EngravingItem *item, const RenderingContext &ctx, muse::mpe::ArticulationMap &result);
 };
 } // namespace mu::engraving
-
-#endif // MU_ENGRAVING_SYMBOLSMETAPARSER_H

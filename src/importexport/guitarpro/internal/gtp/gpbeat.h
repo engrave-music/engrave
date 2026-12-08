@@ -1,5 +1,4 @@
-#ifndef MU_IMPORTEXPORT_GPBEAT_H
-#define MU_IMPORTEXPORT_GPBEAT_H
+#pragma once
 
 #include <loia/arc.h>
 #include <loia/hash_map.h>
@@ -327,5 +326,3 @@ private:
     BeamMode beam_mode_ = BeamMode::AUTO;
 };
 } // namespace mu::iex::guitarpro
-
-#endif // MU_IMPORTEXPORT_GPBEAT_H

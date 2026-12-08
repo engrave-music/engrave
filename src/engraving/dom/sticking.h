@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_STICKING_H
-#define MU_ENGRAVING_STICKING_H
+#pragma once
 
 #include "textbase.h"
 
@@ -46,4 +45,3 @@ public:
     Measure *measure() const { return (Measure *) ownership_parent()->ownership_parent(); }
 };
 } // namespace mu::engraving
-#endif

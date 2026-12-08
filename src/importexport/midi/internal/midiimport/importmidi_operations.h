@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef IMPORTMIDI_OPERATIONS_H
-#define IMPORTMIDI_OPERATIONS_H
+#pragma once
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>
@@ -285,5 +284,3 @@ private:
 
 extern MidiOperations::Data midi_import_operations;
 } // namespace mu::iex::midi
-
-#endif // IMPORTMIDI_OPERATIONS_H

@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef IMPORTMIDI_TUPLET_FILTER_H
-#define IMPORTMIDI_TUPLET_FILTER_H
+#pragma once
 
 #include <loia/vec.h>
 
@@ -36,5 +35,3 @@ struct TupletInfo;
 void filter_tuplets(loia::Vec<TupletInfo> &tuplets, const MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant);
 } // namespace MidiTuplet
 } // namespace mu::iex::midi
-
-#endif // IMPORTMIDI_TUPLET_FILTER_H

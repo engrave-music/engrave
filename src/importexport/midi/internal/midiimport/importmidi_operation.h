@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef IMPORTMIDI_OPERATION_H
-#define IMPORTMIDI_OPERATION_H
+#pragma once
 
 #include "importmidi_fraction.h"
 
@@ -40,5 +39,3 @@ enum class TimeSigNumerator { TWO = 0, THREE, FOUR, FIVE, SIX, SEVEN, NINE, TWEL
 enum class TimeSigDenominator { TWO = 0, FOUR, EIGHT, SIXTEEN, THIRTY_TWO };
 } // namespace MidiOperations
 } // namespace mu::iex::midi
-
-#endif // IMPORTMIDI_OPERATION_H

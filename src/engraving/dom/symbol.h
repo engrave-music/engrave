@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_SYMBOL_H
-#define MU_ENGRAVING_SYMBOL_H
+#pragma once
 
 #include <loia/str_view.h>
 #include <loia/string.h>
@@ -121,4 +120,3 @@ private:
     char32_t code_ = 0; // character code point (Unicode)
 };
 } // namespace mu::engraving
-#endif

@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef IMPORTMIDI_TUPLET_DETECT_H
-#define IMPORTMIDI_TUPLET_DETECT_H
+#pragma once
 
 #include <loia/vec.h>
 
@@ -38,5 +37,3 @@ loia::Vec<TupletInfo> detect_tuplets(MidiEventId start_bar_chord_id, MidiEventId
                                      const ReducedFraction &basic_quant, int bar_index);
 } // namespace MidiTuplet
 } // namespace mu::iex::midi
-
-#endif // IMPORTMIDI_TUPLET_DETECT_H

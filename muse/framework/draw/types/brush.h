@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MUSE_DRAW_BRUSH_H
-#define MUSE_DRAW_BRUSH_H
+#pragma once
 
 #include <loia/algo.h>
 #include <loia/vec.h>
@@ -119,5 +118,3 @@ private:
     LinearGradient linear_gradient_;
 };
 } // namespace muse::draw
-
-#endif // MUSE_DRAW_BRUSH_H

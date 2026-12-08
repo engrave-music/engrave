@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_TEXTLINE_H
-#define MU_ENGRAVING_TEXTLINE_H
+#pragma once
 
 #include "textlinebase.h"
 
@@ -49,4 +48,3 @@ public:
     PropertyValue get_property_impl(Pid id) const;
 };
 } // namespace mu::engraving
-#endif

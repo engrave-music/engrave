@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_DEADSLAPPED_H
-#define MU_ENGRAVING_DEADSLAPPED_H
+#pragma once
 
 #include "engravingitem.h"
 
@@ -52,4 +51,3 @@ private:
     DeadSlapped(Rest *parent);
 };
 } // namespace mu::engraving
-#endif

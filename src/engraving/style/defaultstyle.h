@@ -19,8 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#ifndef MU_ENGRAVING_DEFAULTSTYLE_H
-#define MU_ENGRAVING_DEFAULTSTYLE_H
+#pragma once
 
 #include <loia/box.h>
 #include <loia/optional.h>
@@ -61,5 +60,3 @@ private:
     LegacyStyleCache legacy_v1_;
 };
 } // namespace mu::engraving
-
-#endif // MU_ENGRAVING_DEFAULTSTYLE_H

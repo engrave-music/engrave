@@ -20,8 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MU_ENGRAVING_SPANNERFILTER_H
-#define MU_ENGRAVING_SPANNERFILTER_H
+#pragma once
 
 #include "filterbase.h"
 
@@ -37,5 +36,3 @@ protected:
     static bool is_playable(const EngravingItem *item, const RenderingContext &ctx);
 };
 } // namespace mu::engraving
-
-#endif // MU_ENGRAVING_SPANNERFILTER_H
