@@ -22,8 +22,7 @@
 
 #include "reverbprocessor.h"
 
-#include <cassert>
-#include <complex>
+#include <assert.h>
 
 #include <loia/algo.h>
 #include <loia/math.h>
@@ -123,6 +122,11 @@ private:
     }
 };
 
+struct LfoRotation {
+    float real = 0.f;
+    float imag = 0.f;
+};
+
 struct MultiPhaseSinLfo {
     void setup(int num_taps, float freq, float amplitude, double sample_rate) {
         phase = 0.f;
@@ -146,14 +150,14 @@ struct MultiPhaseSinLfo {
         return main_val_sin;
     }
 
-    float get_tap_value(int n) const { return main_val_cos * rotations[n].imag() + main_val_sin * rotations[n].real(); }
+    float get_tap_value(int n) const { return main_val_cos * rotations[n].imag + main_val_sin * rotations[n].real; }
 
 private:
     float phase = 0.f;
     float phase_inc = 0.1f;
     float main_val_sin = 0.f, main_val_cos = 1.f;
     float amplitude_value = 1.f;
-    loia::Vec<std::complex<float>> rotations;
+    loia::Vec<LfoRotation> rotations;
 };
 
 static inline const int *delay_times_for_n(int n) {

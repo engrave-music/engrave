@@ -1,8 +1,8 @@
 #pragma once
 
-#include <cassert>
-#include <cstddef>
-#include <cstdint>
+#include <assert.h>
+#include <stddef.h>
+#include <stdint.h>
 
 #include <loia/array.h>
 #include <loia/box.h>

@@ -80,19 +80,18 @@ struct FlatStore {
     }
 };
 
-std::uint64_t track_working_bytes(const muse::mpe::TrackEvents &track) {
-    return static_cast<std::uint64_t>(track.notes.capacity()) * sizeof(muse::mpe::NoteRecord) +
-           static_cast<std::uint64_t>(track.articulations.capacity()) * sizeof(muse::mpe::ArticulationRecord) +
-           static_cast<std::uint64_t>(track.curve_points.capacity()) * sizeof(muse::mpe::CurvePoint) +
-           static_cast<std::uint64_t>(track.dynamic_layers.capacity()) * sizeof(muse::mpe::DynamicLayer) +
-           static_cast<std::uint64_t>(track.dynamic_points.capacity()) * sizeof(muse::mpe::DynamicPoint) +
-           static_cast<std::uint64_t>(track.empty_groups.capacity()) * sizeof(muse::mpe::EmptyGroup) +
-           static_cast<std::uint64_t>(track.cold.capacity()) * sizeof(muse::mpe::ColdEvent);
+uint64_t track_working_bytes(const muse::mpe::TrackEvents &track) {
+    return static_cast<uint64_t>(track.notes.capacity()) * sizeof(muse::mpe::NoteRecord) +
+           static_cast<uint64_t>(track.articulations.capacity()) * sizeof(muse::mpe::ArticulationRecord) +
+           static_cast<uint64_t>(track.curve_points.capacity()) * sizeof(muse::mpe::CurvePoint) +
+           static_cast<uint64_t>(track.dynamic_layers.capacity()) * sizeof(muse::mpe::DynamicLayer) +
+           static_cast<uint64_t>(track.dynamic_points.capacity()) * sizeof(muse::mpe::DynamicPoint) +
+           static_cast<uint64_t>(track.empty_groups.capacity()) * sizeof(muse::mpe::EmptyGroup) +
+           static_cast<uint64_t>(track.cold.capacity()) * sizeof(muse::mpe::ColdEvent);
 }
 
-std::uint64_t score_working_bytes(const PlaybackScore &score) {
-    std::uint64_t total =
-        static_cast<std::uint64_t>(score.tracks.capacity()) * sizeof(loia::Pair<InstrumentTrackId, muse::mpe::TrackEvents>);
+uint64_t score_working_bytes(const PlaybackScore &score) {
+    uint64_t total = static_cast<uint64_t>(score.tracks.capacity()) * sizeof(loia::Pair<InstrumentTrackId, muse::mpe::TrackEvents>);
     for (const auto &[id, events] : score.tracks) {
         total += track_working_bytes(events);
     }
@@ -115,7 +114,7 @@ const muse::mpe::TrackEvents *PlaybackScore::find(const InstrumentTrackId &id) c
 
 bool PlaybackScore::release(loia::Optional<loia::FnRef<bool()>> checkpoint) {
     bool cancelled = false;
-    std::size_t remaining = 4096;
+    size_t remaining = 4096;
     const auto poll = [&] {
         if (checkpoint && !cancelled && (*checkpoint)()) {
             cancelled = true;
@@ -143,19 +142,19 @@ bool PlaybackScore::release(loia::Optional<loia::FnRef<bool()>> checkpoint) {
 
 loia::Expected<PlaybackScore, PlaybackBuildError>
 PlaybackScoreBuilder::build(Score *score, loia::Optional<loia::FnRef<bool()>> checkpoint,
-                            loia::Optional<loia::FnRef<bool(std::uint64_t)>> charge_bytes) const {
+                            loia::Optional<loia::FnRef<bool(uint64_t)>> charge_bytes) const {
     PlaybackScore result;
     if (!score) return result;
 
-    std::uint64_t charged_bytes = 0;
+    uint64_t charged_bytes = 0;
     bool cancelled = false;
     bool budget_exceeded = false;
     const auto charge_growth = [&]() -> bool {
         if (budget_exceeded) return false;
         if (!charge_bytes) return true;
-        const std::uint64_t current = score_working_bytes(result);
+        const uint64_t current = score_working_bytes(result);
         if (current > charged_bytes) {
-            const std::uint64_t delta = current - charged_bytes;
+            const uint64_t delta = current - charged_bytes;
             charged_bytes = current;
             if (!(*charge_bytes)(delta)) {
                 budget_exceeded = true;

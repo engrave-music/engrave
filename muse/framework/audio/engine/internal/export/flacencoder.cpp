@@ -22,7 +22,7 @@
 
 #include "flacencoder.h"
 
-#include <cstdlib>
+#include <stdlib.h>
 
 #include "FLAC++/encoder.h"
 #include <loia/algo.h>
@@ -126,7 +126,7 @@ bool FlacEncoder::begin(const samples_t total_samples_number) {
             return false;
         }
         if (!FLAC__metadata_object_vorbiscomment_append_comment(metadata[0], entry, /*copy=*/false)) {
-            std::free(entry.entry);
+            free(entry.entry);
             return false;
         }
         return true;

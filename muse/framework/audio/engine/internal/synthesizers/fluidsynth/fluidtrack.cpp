@@ -418,7 +418,7 @@ loia::Expected<samples_t, engine::StoreLimit> FluidTrack::process(float *buffer,
 #endif
     samples_t sample_offset = 0;
 
-    for (std::uint32_t i = 0; i < plan.size(); ++i) {
+    for (uint32_t i = 0; i < plan.size(); ++i) {
         if (OfflineCancellation::requested()) return samples_t(0);
         const engine::ChunkSlice &slice = plan[i];
         LOIA_TRY_LET(const loia::Span<const engine::TimedMidiEvent> events, sequencer_.slice_events(slice));

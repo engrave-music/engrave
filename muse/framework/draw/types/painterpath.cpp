@@ -22,7 +22,7 @@
 
 #include "painterpath.h"
 
-#include <cassert>
+#include <assert.h>
 
 #include <loia/algo.h>
 #include <loia/math.h>

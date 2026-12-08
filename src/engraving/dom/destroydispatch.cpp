@@ -2,8 +2,7 @@
 
 #include "destroydispatch.h"
 
-#include <cassert>
-#include <new>
+#include <assert.h>
 
 #include <loia/array.h>
 #include <loia/traits.h>

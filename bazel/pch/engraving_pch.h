@@ -1,9 +1,9 @@
 #pragma once
 
 #ifdef __cplusplus
-#include <cassert>
-#include <cstddef>
-#include <cstdint>
+#include <assert.h>
+#include <stddef.h>
+#include <stdint.h>
 
 #include <loia/algo.h>
 #include <loia/array.h>

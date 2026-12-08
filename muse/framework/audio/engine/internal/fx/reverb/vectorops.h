@@ -23,7 +23,7 @@
 #ifndef MUSE_AUDIO_VECTOROPS_H
 #define MUSE_AUDIO_VECTOROPS_H
 
-#include <cstdint>
+#include <stdint.h>
 #include <stdlib.h>
 
 #include <loia/algo.h>

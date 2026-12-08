@@ -22,7 +22,7 @@
 
 #include "spannermap.h"
 
-#include <cassert>
+#include <assert.h>
 
 #include <loia/btree.h>
 #include <loia/utility.h>

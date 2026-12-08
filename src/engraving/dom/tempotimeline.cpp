@@ -22,7 +22,7 @@
 
 #include "tempotimeline.h"
 
-#include <cstdint>
+#include <stdint.h>
 
 #include <loia/algo.h>
 #include <loia/limits.h>
@@ -36,10 +36,10 @@
 
 using namespace mu::engraving;
 
-static constexpr std::int64_t min_tempo_resample_steps = 8;
-static constexpr std::int64_t max_tempo_resample_steps = 100'000;
+static constexpr int64_t min_tempo_resample_steps = 8;
+static constexpr int64_t max_tempo_resample_steps = 100'000;
 
-static double tick_delta(int to, int from) { return static_cast<double>(static_cast<std::int64_t>(to) - static_cast<std::int64_t>(from)); }
+static double tick_delta(int to, int from) { return static_cast<double>(static_cast<int64_t>(to) - static_cast<int64_t>(from)); }
 
 static TempoValues resample_tempo_values(const AutomationCurve &tempo_curve) {
 
@@ -93,10 +93,10 @@ static TempoValues resample_tempo_values(const AutomationCurve &tempo_curve) {
             continue;
         }
 
-        const std::int64_t segment_ticks = static_cast<std::int64_t>(it->first) - static_cast<std::int64_t>(anchor_u_tick);
-        const std::int64_t steps = loia::clamp(segment_ticks / Constants::division, ::min_tempo_resample_steps, ::max_tempo_resample_steps);
-        for (std::int64_t s = 1; s < steps; ++s) {
-            const int utick = static_cast<int>(static_cast<std::int64_t>(anchor_u_tick) + (segment_ticks * s) / steps);
+        const int64_t segment_ticks = static_cast<int64_t>(it->first) - static_cast<int64_t>(anchor_u_tick);
+        const int64_t steps = loia::clamp(segment_ticks / Constants::division, ::min_tempo_resample_steps, ::max_tempo_resample_steps);
+        for (int64_t s = 1; s < steps; ++s) {
+            const int utick = static_cast<int>(static_cast<int64_t>(anchor_u_tick) + (segment_ticks * s) / steps);
 
             while (authored_hint != authored.end() && authored_hint->first < utick) {
                 ++authored_hint;

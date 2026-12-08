@@ -23,8 +23,8 @@
 #ifndef MUSE_AUDIO_SPARSEFIRFILTER_H
 #define MUSE_AUDIO_SPARSEFIRFILTER_H
 
-#include <cassert>
-#include <cstddef>
+#include <assert.h>
+#include <stddef.h>
 
 #include <loia/vec.h>
 

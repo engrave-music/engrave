@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include <cstddef>
+#include <stddef.h>
 
 #include <loia/box.h>
 #include <loia/span.h>

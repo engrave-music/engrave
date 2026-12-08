@@ -21,7 +21,7 @@
  */
 #include "importmidi_chord.h"
 
-#include <cstddef>
+#include <stddef.h>
 
 #include <loia/algo.h>
 #include <loia/array.h>
@@ -183,7 +183,7 @@ void remove_overlapping_notes(loia::Vec<MidiNote> &notes) {
                 if (notes[j].off_time > notes[i].off_time) { // set max len before erase
                     notes[i].off_time = notes[j].off_time;
                 }
-                notes.erase(notes.begin() + static_cast<std::ptrdiff_t>(j));
+                notes.erase(notes.begin() + static_cast<ptrdiff_t>(j));
                 LOGD() << "MIDI import: removeOverlappingNotes: note was removed";
                 continue;
             }

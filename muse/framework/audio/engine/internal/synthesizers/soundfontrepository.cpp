@@ -21,7 +21,7 @@
  */
 #include "soundfontrepository.h"
 
-#include <cstdio>
+#include <stdio.h>
 
 #include <loia/expected.h>
 #include <loia/path.h>
@@ -80,14 +80,14 @@ void SoundFontRepository::add_sound_font_data(const SoundFontUri &uri, loia::Spa
     const loia::String file_name = file_name_from_uri(uri);
 
     {
-        FILE *file = std::fopen(file_name.c_str(), "wb");
+        FILE *file = fopen(file_name.c_str(), "wb");
         IF_ASSERT_FAILED(file) { return; }
-        size_t wsize = std::fwrite(data.data(), sizeof(loia::u8), data.size(), file);
+        size_t wsize = fwrite(data.data(), sizeof(loia::u8), data.size(), file);
         IF_ASSERT_FAILED(wsize == data.size()) {
-            std::fclose(file);
+            fclose(file);
             return;
         }
-        std::fclose(file);
+        fclose(file);
     }
 
     loia::Expected<SoundFontMeta, loia::String> meta = FluidSoundFontParser::parse_sound_font(file_name);

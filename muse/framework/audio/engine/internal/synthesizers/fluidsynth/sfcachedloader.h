@@ -23,7 +23,7 @@
 #ifndef MUSE_AUDIO_SFCACHEDLOADER_H
 #define MUSE_AUDIO_SFCACHEDLOADER_H
 
-#include <cstdio>
+#include <stdio.h>
 
 #include <fluidsynth.h>
 #include <loia/flat_set.h>
@@ -35,7 +35,7 @@
 namespace muse::audio::synth {
 struct SoundFontData {
     fluid_sfont_t *sound_font_ptr = nullptr;
-    std::FILE *file_stream = nullptr;
+    FILE *file_stream = nullptr;
 };
 
 struct SoundFontCache : loia::FlatMap<loia::String, SoundFontData> {
@@ -52,7 +52,7 @@ struct SoundFontCache : loia::FlatMap<loia::String, SoundFontData> {
                 }
                 delete_fluid_sfont(data.sound_font_ptr);
             }
-            if (data.file_stream) std::fclose(data.file_stream);
+            if (data.file_stream) fclose(data.file_stream);
             it = erase(it);
         }
     }
@@ -76,7 +76,7 @@ inline void *open_sound_font(const char *filename) {
         return search->second.file_stream;
     }
 
-    std::FILE *stream = std::fopen(filename, "rb");
+    FILE *stream = fopen(filename, "rb");
 
     SoundFontData sf_data;
     sf_data.file_stream = stream;
@@ -87,11 +87,11 @@ inline void *open_sound_font(const char *filename) {
 }
 
 inline int read_sound_font(void *buf, fluid_long_long_t count, void *handle) {
-    return static_cast<int>(std::fread(buf, count, 1, static_cast<std::FILE *>(handle)));
+    return static_cast<int>(fread(buf, count, 1, static_cast<FILE *>(handle)));
 }
 
 inline int seek_sound_font(void *handle, fluid_long_long_t offset, int origin) {
-    return std::fseek(static_cast<std::FILE *>(handle), offset, origin);
+    return fseek(static_cast<FILE *>(handle), offset, origin);
 }
 
 inline int close_sound_font(void * /*handle*/) {
@@ -102,7 +102,7 @@ inline int close_sound_font(void * /*handle*/) {
     return FLUID_OK;
 }
 
-inline fluid_long_long_t tell_sound_font(void *handle) { return std::ftell(static_cast<std::FILE *>(handle)); }
+inline fluid_long_long_t tell_sound_font(void *handle) { return ftell(static_cast<FILE *>(handle)); }
 
 inline int delete_sound_font(fluid_sfont_t * /*sfont*/) {
     //!Note Prevent removal of sound-fonts by Fluid instances,

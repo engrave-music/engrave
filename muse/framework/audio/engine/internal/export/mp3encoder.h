@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include <cstdint>
+#include <stdint.h>
 
 #include <loia/box.h>
 #include <loia/vec.h>
@@ -49,7 +49,7 @@ struct Mp3Encoder {
 
 private:
     SoundTrackFormat format_;
-    loia::Vec<std::uint8_t> output_buffer_;
+    loia::Vec<uint8_t> output_buffer_;
     loia::Box<LameHandler> handler_;
     io::IODevice *dst_device_ = nullptr;
 };

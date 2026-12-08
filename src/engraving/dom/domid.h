@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #pragma once
 
-#include <cassert>
+#include <assert.h>
 
 #include <loia/hash.h>
 #include <loia/span.h>

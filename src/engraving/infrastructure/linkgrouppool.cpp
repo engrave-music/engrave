@@ -2,7 +2,7 @@
 
 #include "linkgrouppool.h"
 
-#include <cassert>
+#include <assert.h>
 
 #include <loia/io.h>
 #include <loia/limits.h>

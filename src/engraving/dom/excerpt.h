@@ -23,7 +23,7 @@
 #ifndef MU_ENGRAVING_EXCERPT_H
 #define MU_ENGRAVING_EXCERPT_H
 
-#include <cstdint>
+#include <stdint.h>
 
 #include <loia/string.h>
 #include <loia/vec.h>

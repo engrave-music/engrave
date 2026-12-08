@@ -22,7 +22,7 @@
 
 #include "painter.h"
 
-#include <cstdint>
+#include <stdint.h>
 
 #include <cairo/cairo-ft.h>
 #include <cairo/cairo.h>

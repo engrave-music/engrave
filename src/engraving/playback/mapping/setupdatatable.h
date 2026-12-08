@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <cstddef>
 #include <initializer_list>
+#include <stddef.h>
 
 #include <loia/algo.h>
 #include <loia/array.h>
@@ -42,10 +42,10 @@ struct SetupDataEntry {
     } data;
 };
 
-template <std::size_t N>
+template <size_t N>
 consteval auto sorted_setup_data(const SetupDataEntry (&entries)[N]) {
-    loia::Array<std::size_t, N> order{};
-    for (std::size_t i = 0; i < N; ++i) {
+    loia::Array<size_t, N> order{};
+    for (size_t i = 0; i < N; ++i) {
         order[i] = i;
     }
     loia::sort(order.begin(), order.end(), [&entries](auto a, auto b) noexcept {
@@ -55,7 +55,7 @@ consteval auto sorted_setup_data(const SetupDataEntry (&entries)[N]) {
     });
 
     loia::Array<SetupDataEntry, N> sorted{};
-    for (std::size_t i = 0; i < N; ++i) {
+    for (size_t i = 0; i < N; ++i) {
         sorted[i] = entries[order[i]];
     }
     return sorted;

@@ -22,7 +22,7 @@
 
 #include "importgtp.h"
 
-#include <cstdint>
+#include <stdint.h>
 
 #include <loia/algo.h>
 #include <loia/array.h>

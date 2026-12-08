@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "rendering/score/layoutdatastore.h"
 
-#include <cassert>
+#include <assert.h>
 
 #include <loia/algo.h>
 #include <loia/box.h>

@@ -21,7 +21,7 @@
  */
 #include "importmidi_instrument.h"
 
-#include <cstdint>
+#include <stdint.h>
 
 #include <loia/algo.h>
 #include <loia/array.h>
@@ -190,7 +190,7 @@ constexpr loia::Array g_m1_sound_data{
 static_assert(::mu::iex::midi::MidiInstr::g_m1_sound_data.size() == 128);
 
 const InstrumentTemplate *get_preferred_instrument(const GM1Program sound) {
-    const loia::StrView id = ::mu::iex::midi::MidiInstr::g_m1_sound_data[static_cast<std::uint8_t>(sound)].preferred_instrument_id;
+    const loia::StrView id = ::mu::iex::midi::MidiInstr::g_m1_sound_data[static_cast<uint8_t>(sound)].preferred_instrument_id;
     InstrumentIndex idx = search_template_index_for_id(loia::String(id));
     if (idx.group_index == -1) {
         return nullptr;

@@ -1,4 +1,4 @@
-#include <cstdlib>
+#include <stdlib.h>
 
 #include <loia/io.h>
 #include <loia/str_view.h>
@@ -14,7 +14,7 @@ void check(bool condition, loia::StrView message) noexcept {
     if (condition) [[likely]]
         return;
     loia::eprintln("engrave: contract violation: {}", message);
-    std::abort();
+    abort();
 }
 
 loia::StrView to_string(ErrorCode code) noexcept {

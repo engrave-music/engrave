@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include <cstdint>
+#include <stdint.h>
 
 #include <loia/array.h>
 #include <loia/optional.h>

@@ -118,9 +118,9 @@ void OfflineRenderSession::cancel_prefetch() noexcept {
     prefetched_frames_ = 0;
 }
 
-void OfflineRenderSession::set_parallelism(WorkerPool *pool, std::size_t threads) {
+void OfflineRenderSession::set_parallelism(WorkerPool *pool, size_t threads) {
     pool_ = pool;
-    threads_ = loia::max<std::size_t>(threads, 1);
+    threads_ = loia::max<size_t>(threads, 1);
     granted_workers_.reset();
 }
 
@@ -134,15 +134,14 @@ bool OfflineRenderSession::serial_only() {
 #endif
 }
 
-std::size_t OfflineRenderSession::active_tracks() const {
-    return static_cast<std::size_t>(
-        loia::count_if(tracks_.begin(), tracks_.end(), [](const Track &track) { return !track.control.muted(); }));
+size_t OfflineRenderSession::active_tracks() const {
+    return static_cast<size_t>(loia::count_if(tracks_.begin(), tracks_.end(), [](const Track &track) { return !track.control.muted(); }));
 }
 
-std::size_t OfflineRenderSession::synthesis_threads() const {
-    const std::size_t active = active_tracks();
+size_t OfflineRenderSession::synthesis_threads() const {
+    const size_t active = active_tracks();
     if (!pool_ || threads_ <= 1 || active <= 1 || serial_only()) return 1;
-    std::size_t effective = loia::min(threads_, active);
+    size_t effective = loia::min(threads_, active);
     if (granted_workers_) {
         if (*granted_workers_ == 0) return 1;
         effective = loia::min(effective, *granted_workers_);
@@ -193,7 +192,7 @@ loia::Expected<void, loia::String> OfflineRenderSession::render_track(Track &tra
     return {};
 }
 
-loia::Expected<void, loia::String> OfflineRenderSession::BlockTask::operator()(std::size_t index) const {
+loia::Expected<void, loia::String> OfflineRenderSession::BlockTask::operator()(size_t index) const {
     const ScopedDenormalGuard::WorkerScope fp_guard(self->block_fp_mode_);
     const auto stopping = [pool = self->pool_] { return pool->stopping(); };
     OfflineCancellation cancellation(stopping);
@@ -201,7 +200,7 @@ loia::Expected<void, loia::String> OfflineRenderSession::BlockTask::operator()(s
 }
 
 loia::Expected<bool, loia::String> OfflineRenderSession::synthesize(samples_t frames, int slot, bool async) {
-    std::size_t threads = synthesis_threads();
+    size_t threads = synthesis_threads();
     // If the OS grants fewer workers than requested (or none), record the actual
     // count; 0 falls back to the ordinary serial loop so the caller's live
     // cancellation scope stays active inside each track.
@@ -243,7 +242,7 @@ loia::Expected<bool, loia::String> OfflineRenderSession::synthesize(samples_t fr
     // on the calling thread. Order affects scheduling only: each track still renders alone.
     order_.clear();
     order_.reserve(tracks_.size());
-    for (std::size_t i = 0; i < tracks_.size(); ++i) {
+    for (size_t i = 0; i < tracks_.size(); ++i) {
         if (tracks_[i].control.muted()) {
             if (auto res = render_track(tracks_[i], frames, slot, measure); !res) {
                 collect_track_store_limits();
@@ -253,7 +252,7 @@ loia::Expected<bool, loia::String> OfflineRenderSession::synthesize(samples_t fr
             order_.push_back(i);
         }
     }
-    loia::sort(order_.begin(), order_.end(), [&](std::size_t a, std::size_t b) noexcept {
+    loia::sort(order_.begin(), order_.end(), [&](size_t a, size_t b) noexcept {
         return tracks_[a].last_seconds != tracks_[b].last_seconds ? tracks_[a].last_seconds > tracks_[b].last_seconds : a < b;
     });
     block_frames_ = frames;

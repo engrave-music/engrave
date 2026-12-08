@@ -23,7 +23,7 @@
 #ifndef MUSE_AUDIO_REVERBPROCESSOR_H
 #define MUSE_AUDIO_REVERBPROCESSOR_H
 
-#include <cstdint>
+#include <stdint.h>
 
 #include <loia/expected.h>
 #include <loia/str_view.h>

@@ -22,7 +22,7 @@
 
 #include "bend.h"
 
-#include <cstdint>
+#include <stdint.h>
 
 #include <loia/fmt.h>
 #include <loia/string.h>
@@ -42,21 +42,21 @@ using namespace mu::engraving;
 const char *Bend::label[13] = {"", "1/4", "1/2", "3/4", "full", "1 1/4", "1 1/2", "1 3/4", "2", "2 1/4", "2 1/2", "2 3/4", "3"};
 
 loia::String Bend::pitch_label(int pitch) {
-    const std::int64_t p = pitch;
+    const int64_t p = pitch;
     if (p >= 0) {
-        const std::int64_t idx = (p + 12) / 25;
-        if (idx < static_cast<std::int64_t>(sizeof(label) / sizeof(label[0]))) {
+        const int64_t idx = (p + 12) / 25;
+        if (idx < static_cast<int64_t>(sizeof(label) / sizeof(label[0]))) {
             return loia::String(label[idx]);
         }
     }
     const bool negative = p < 0;
-    const std::int64_t mag = negative ? -p : p;
-    const std::int64_t quarter_tones = (mag + 12) / 25;
+    const int64_t mag = negative ? -p : p;
+    const int64_t quarter_tones = (mag + 12) / 25;
     if (quarter_tones == 0) {
         return loia::String();
     }
-    const std::int64_t whole = quarter_tones / 4;
-    const std::int64_t rem = quarter_tones % 4;
+    const int64_t whole = quarter_tones / 4;
+    const int64_t rem = quarter_tones % 4;
     static constexpr const char *k_fracs[4] = {"", "1/4", "1/2", "3/4"};
     loia::String text;
     if (negative) {

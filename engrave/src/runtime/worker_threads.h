@@ -1,6 +1,6 @@
 #pragma once
 
-#include <cstdlib>
+#include <stdlib.h>
 
 #include <loia/algo.h>
 #include <loia/env.h>
@@ -17,7 +17,7 @@ inline constexpr loia::usize k_max_worker_threads = 64;
 inline loia::usize render_worker_threads(int configured) {
     if (const auto text = loia::env::get("ENGRAVE_AUDIO_THREADS")) {
         char *end = nullptr;
-        const long value = std::strtol(text->c_str(), &end, 10);
+        const long value = strtol(text->c_str(), &end, 10);
         if (end != text->c_str() && *end == '\0' && value > 0)
             configured = static_cast<int>(loia::min<long>(value, static_cast<long>(k_max_worker_threads)));
     }

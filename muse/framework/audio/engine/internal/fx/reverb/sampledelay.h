@@ -23,7 +23,7 @@
 #ifndef MUSE_AUDIO_SAMPLEDELAY_H
 #define MUSE_AUDIO_SAMPLEDELAY_H
 
-#include <cassert>
+#include <assert.h>
 
 #include "circularsamplebuffer.h"
 

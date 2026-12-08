@@ -22,7 +22,7 @@
 
 #include "wavencoder.h"
 
-#include <cstdint>
+#include <stdint.h>
 
 #include <loia/limits.h>
 #include <loia/utility.h>
@@ -40,7 +40,7 @@ bool write_tag_data(io::IODevice &out_dev, const T value, size_t offset = 0) {
     }
 
     // little endian
-    return out_dev.write(reinterpret_cast<const std::uint8_t *>(&value), sizeof(T)) == sizeof(T);
+    return out_dev.write(reinterpret_cast<const uint8_t *>(&value), sizeof(T)) == sizeof(T);
 }
 
 struct WavHeader {
@@ -157,7 +157,7 @@ size_t WavEncoder::encode(const samples_t samples_per_channel, const float *inpu
 
     if (format_.sample_format == AudioSampleFormat::FLOAT32) {
         const size_t bytes = samples * sizeof(float);
-        return dst_device_->write(reinterpret_cast<const std::uint8_t *>(input), bytes) == bytes ? samples : 0;
+        return dst_device_->write(reinterpret_cast<const uint8_t *>(input), bytes) == bytes ? samples : 0;
     }
 
     int bits_per_sample = 0;
@@ -170,7 +170,7 @@ size_t WavEncoder::encode(const samples_t samples_per_channel, const float *inpu
     // The low bytes of the host (little-endian) int32 are the PCM sample.
     const size_t bytes_per_sample = static_cast<size_t>(bits_per_sample / 8);
     pcm_.resize(samples * bytes_per_sample);
-    std::uint8_t *out = pcm_.data();
+    uint8_t *out = pcm_.data();
     for (size_t i = 0; i < samples; ++i, out += bytes_per_sample) {
         const int32_t sample_int = dsp::convert_float_samples<int32_t>(input[i], bits_per_sample);
         loia::mem_copy(out, &sample_int, bytes_per_sample);

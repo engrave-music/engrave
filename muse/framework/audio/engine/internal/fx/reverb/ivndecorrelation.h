@@ -23,7 +23,7 @@
 #ifndef MUSE_AUDIO_IMPROVEDVELVETNOISEDECORRELATION_H
 #define MUSE_AUDIO_IMPROVEDVELVETNOISEDECORRELATION_H
 
-#include <cassert>
+#include <assert.h>
 
 #include "sparsefirfilter.h"
 

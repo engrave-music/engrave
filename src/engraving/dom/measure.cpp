@@ -724,7 +724,7 @@ void Measure::rebuild_rendered_segments() {
         if (!find_segment_r(s->segment_type(), s->rtick())) insert(s);
     }
     for (size_t i = 0; i < rendered.size(); ++i) {
-        rendered[i]->mutldata()->rendered_index = static_cast<std::uint32_t>(i);
+        rendered[i]->mutldata()->rendered_index = static_cast<uint32_t>(i);
     }
 }
 

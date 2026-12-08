@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <cstddef>
+#include <stddef.h>
 
 #include <loia/algo.h>
 #include <loia/array.h>
@@ -9,12 +9,12 @@
 
 namespace mu::engraving {
 // Immutable contiguous lookup. Stable sorting preserves the first initializer for duplicate keys.
-template <class K, class V, std::size_t N>
+template <class K, class V, size_t N>
 struct SortedTable {
     loia::Array<loia::Pair<K, V>, N> entries;
 
     explicit SortedTable(loia::Pair<K, V> (&&values)[N]) {
-        for (std::size_t i = 0; i < N; ++i) {
+        for (size_t i = 0; i < N; ++i) {
             entries[i] = loia::move(values[i]);
         }
         auto comp = [](const auto &a, const auto &b) noexcept { return loia::Less{}(a.first, b.first); };
@@ -32,15 +32,15 @@ struct SortedTable {
     }
 };
 
-template <class K, class V, std::size_t N>
+template <class K, class V, size_t N>
 auto make_sorted_table(loia::Pair<K, V> (&&values)[N]) {
     return SortedTable<K, V, N>(loia::move(values));
 }
 
-template <class T, std::size_t N>
+template <class T, size_t N>
 constexpr auto sorted_values(T (&&values)[N]) {
     loia::Array<T, N> result{};
-    for (std::size_t i = 0; i < N; ++i) {
+    for (size_t i = 0; i < N; ++i) {
         result[i] = loia::move(values[i]);
     }
     loia::sort(result.begin(), result.end());

@@ -21,9 +21,9 @@
  */
 #include "zipcontainer.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <ctime>
+#include <stddef.h>
+#include <stdint.h>
+#include <time.h>
 
 #include <loia/algo.h>
 #include <loia/path.h>
@@ -88,7 +88,7 @@ static inline void copy_u_short(uint8_t *dest, const uint8_t *src) {
     dest[1] = src[1];
 }
 
-static void write_ms_dos_date(uint8_t *dest, const std::tm &dt) {
+static void write_ms_dos_date(uint8_t *dest, const tm &dt) {
     if (dt.tm_year > 0) {
         uint16_t time = (dt.tm_hour << 11)  // 5 bit hour
                         | (dt.tm_min << 5)  // 6 bit minute
@@ -219,8 +219,8 @@ enum {
 };
 } // namespace UnixFileAttributes
 
-static std::tm read_ms_dos_date(const uint8_t *src) {
-    std::tm tm;
+static tm read_ms_dos_date(const uint8_t *src) {
+    tm tm;
     uint dos_date = read_u_int(src);
     uint64_t u_date;
     u_date = (uint64_t) (dos_date >> 16);
@@ -681,8 +681,8 @@ void ZipContainer::Impl::add_entry(EntryType type, loia::StrView input_file_name
     write_u_short(header.h.version_needed, ZIP_VERSION);
     write_u_int(header.h.uncompressed_size, (uint) contents.size());
 
-    std::time_t t = std::time(0); // get time now
-    std::tm now;
+    time_t t = time(0); // get time now
+    tm now;
 #ifdef WIN32
     localtime_s(&now, &t);
 #else

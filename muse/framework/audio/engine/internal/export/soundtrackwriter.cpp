@@ -22,7 +22,7 @@
 
 #include "soundtrackwriter.h"
 
-#include <cstdint>
+#include <stdint.h>
 
 #include <loia/algo.h>
 #include <loia/array.h>
@@ -83,14 +83,14 @@ struct SoundTrackWriter::SerialSink {
 // slots, and an encoder thread that owns the encoder for its whole life. Silent blocks carry only a
 // flag; the encoder reads them from the writer's zeroed buffer.
 struct AsyncEncoderState {
-    std::uint64_t produced = 0;
-    std::uint64_t consumed = 0;
+    uint64_t produced = 0;
+    uint64_t consumed = 0;
     bool closed = false;
     bool done = false;
 };
 
 struct SoundTrackWriter::AsyncEncoder {
-    static constexpr std::size_t k_slots = 4;
+    static constexpr size_t k_slots = 4;
     enum class Outcome { ABORTED, NO_ENCODER, ENCODE_FAILED, END_FAILED, OK };
 
     struct Slot {
@@ -301,8 +301,8 @@ private:
     loia::Expected<void, loia::String> end_ret_;
     double encode_seconds_ = 0, flush_seconds_ = 0;
     // Calling thread only.
-    std::uint64_t next_produce_ = 0;
-    std::uint64_t reported_ = 0;
+    uint64_t next_produce_ = 0;
+    uint64_t reported_ = 0;
 };
 
 SoundTrackWriter::SoundTrackWriter(

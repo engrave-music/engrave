@@ -6,8 +6,8 @@
 //! key (the renderer's group timestamp) and a per-track emission ordinal shared by notes, cold
 //! events and empty groups, so a stable order by (group, seq) is the legacy map order. Owner thread only
 
-#include <cstddef>
-#include <cstdint>
+#include <stddef.h>
+#include <stdint.h>
 
 #include <loia/expected.h>
 #include <loia/fn.h>
@@ -24,8 +24,8 @@
 
 namespace muse::mpe {
 struct Span {
-    std::uint32_t first = 0;
-    std::uint32_t count = 0;
+    uint32_t first = 0;
+    uint32_t count = 0;
 };
 
 //! The records of buf that span names; a span outside the buffer returns StoreLimit
@@ -93,7 +93,7 @@ NoteTiming compute_note_timing(const NoteEmitInput &input, const ArticulationMap
 
 struct NoteRecord {
     timestamp_t group_timestamp = 0;
-    std::uint32_t seq = 0;
+    uint32_t seq = 0;
     timestamp_t nominal_timestamp = 0;
     timestamp_t actual_timestamp = 0;
     duration_t nominal_duration = 0;
@@ -122,14 +122,14 @@ struct DynamicLayer {
 //! Text, preset and syllable events, kept whole for full identity. Not trivially copyable: loia::Vec only
 struct ColdEvent {
     timestamp_t group_timestamp = 0;
-    std::uint32_t seq = 0;
+    uint32_t seq = 0;
     loia::Variant<TextArticulationEvent, SoundPresetChangeEvent, SyllableEvent> event;
 };
 
 //! A group key emitted with no event; the legacy map keeps such keys
 struct EmptyGroup {
     timestamp_t group_timestamp = 0;
-    std::uint32_t seq = 0;
+    uint32_t seq = 0;
 };
 
 static_assert(loia::is_trivially_copyable_v<Span>);
@@ -158,10 +158,10 @@ struct TrackEvents;
 //! k_stride frozen records (notes, articulations, curve points, cold events, empty groups,
 //! dynamic points), counted across calls. Returning true stops emission; the store is then discarded.
 struct FreezeProgress {
-    static constexpr std::uint32_t k_stride = 4096;
+    static constexpr uint32_t k_stride = 4096;
 
     loia::Optional<loia::FnRef<bool()>> checkpoint = loia::nullopt;
-    std::uint32_t pending = 0;
+    uint32_t pending = 0;
     bool cancelled = false;
     loia::Optional<StoreLimit> limit_error;
 #ifdef ENGRAVE_PLAYBACK_HARNESS
@@ -202,7 +202,7 @@ struct TrackEvents {
     Buf<EmptyGroup> empty_groups;
     loia::Vec<ColdEvent> cold;
     PlaybackSetupData setup; // deferred exception E3
-    std::uint32_t next_seq = 0;
+    uint32_t next_seq = 0;
 #ifdef ENGRAVE_PLAYBACK_HARNESS
     //! Test only: FreezeProgress::dump_note's text for notes[i], when set for the whole export
     loia::Vec<loia::String> note_dumps;

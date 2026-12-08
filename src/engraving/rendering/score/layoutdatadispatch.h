@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #pragma once
 
-#include <cstddef>
+#include <stddef.h>
 
 #include <loia/array.h>
 #include <loia/traits.h>
@@ -57,11 +57,11 @@
 #include "dom/vibrato.h"
 
 namespace mu::engraving::rendering::score {
-template <typename Item, std::size_t ChunkSize, ElementType... Types>
+template <typename Item, size_t ChunkSize, ElementType... Types>
 struct LayoutDataBinding {
     using Data = typename Item::LayoutData;
     static_assert(!__is_polymorphic(Data));
-    static constexpr std::size_t chunk_size = ChunkSize;
+    static constexpr size_t chunk_size = ChunkSize;
 
     template <typename Action>
     static constexpr void bind(auto &table, loia::Array<bool, 256> &seen) {

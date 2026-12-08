@@ -22,8 +22,6 @@
 
 #include "chord.h"
 
-#include <new>
-
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/flat_set.h>

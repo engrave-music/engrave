@@ -2,8 +2,8 @@
 
 #include "scorecheckpoint.h"
 
-#include <cassert>
-#include <cstdint>
+#include <assert.h>
+#include <stdint.h>
 
 #include <loia/arc.h>
 #include <loia/array.h>

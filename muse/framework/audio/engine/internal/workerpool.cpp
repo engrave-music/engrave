@@ -22,9 +22,9 @@ WorkerPool::~WorkerPool() {
     for (auto &thread : threads) thread.join();
 }
 
-std::size_t WorkerPool::started_threads() const { return state_.lock()->threads.size(); }
+size_t WorkerPool::started_threads() const { return state_.lock()->threads.size(); }
 
-void WorkerPool::grow_locked(State &state, std::size_t target) {
+void WorkerPool::grow_locked(State &state, size_t target) {
     target = loia::min(target, k_max_workers);
     while (state.threads.size() < target) {
         auto thread = loia::Thread::try_spawn([this, index = state.threads.size()] { loop(index); });
@@ -33,14 +33,14 @@ void WorkerPool::grow_locked(State &state, std::size_t target) {
     }
 }
 
-std::size_t WorkerPool::ensure_workers(const std::size_t requested) {
+size_t WorkerPool::ensure_workers(const size_t requested) {
     auto state = state_.lock();
     grow_locked(*state, requested);
     return state->threads.size();
 }
 
-void WorkerPool::loop(const std::size_t index) {
-    std::uint64_t seen = 0;
+void WorkerPool::loop(const size_t index) {
+    uint64_t seen = 0;
     auto state = state_.lock();
     for (;;) {
         work_cv_.wait(state, [&](const State &s) { return s.shutdown || (s.generation != seen && index < s.participants); });
@@ -48,7 +48,7 @@ void WorkerPool::loop(const std::size_t index) {
         seen = state->generation;
         const auto task_fn = *state->task;
         while (state->next < state->count && !stop_.load(loia::MemoryOrder::Relaxed)) {
-            const std::size_t task = state->next++;
+            const size_t task = state->next++;
             state.unlock();
             loia::Expected<void, loia::String> res = task_fn(task);
             state = state_.lock();
@@ -61,12 +61,12 @@ void WorkerPool::loop(const std::size_t index) {
     }
 }
 
-bool WorkerPool::start(std::size_t workers, const std::size_t count, const TaskFn task) {
+bool WorkerPool::start(size_t workers, const size_t count, const TaskFn task) {
     auto state = state_.lock();
     if (in_flight_) loia::panic("WorkerPool::start called while a block is already in flight");
     stop_.store(false, loia::MemoryOrder::Relaxed);
     if (count > 0) {
-        workers = loia::clamp<std::size_t>(loia::min(workers, count), 1, k_max_workers);
+        workers = loia::clamp<size_t>(loia::min(workers, count), 1, k_max_workers);
         grow_locked(*state, workers);
         if (state->threads.empty()) return false;
         state->task = task;
@@ -123,9 +123,9 @@ void WorkerPool::abandon() noexcept {
     loia::ignore = end_block_locked(*state);
 }
 
-WorkerPoolResult WorkerPool::run(std::size_t workers, const std::size_t count, const TaskFn task, const loia::FnRef<bool() const> poll) {
+WorkerPoolResult WorkerPool::run(size_t workers, const size_t count, const TaskFn task, const loia::FnRef<bool() const> poll) {
     if (start(workers, count, task)) return finish(poll);
-    for (std::size_t i = 0; i < count; ++i) {
+    for (size_t i = 0; i < count; ++i) {
         if (poll()) {
             stop_.store(true, loia::MemoryOrder::Relaxed);
             return {WorkerPoolResult::Status::Cancelled, {}};

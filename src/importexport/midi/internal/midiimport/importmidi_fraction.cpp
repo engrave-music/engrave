@@ -21,7 +21,7 @@
  */
 #include "importmidi_fraction.h"
 
-#include <cassert>
+#include <assert.h>
 
 #include <loia/algo.h>
 #include <loia/limits.h>

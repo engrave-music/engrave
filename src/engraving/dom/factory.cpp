@@ -22,7 +22,7 @@
 
 #include "factory.h"
 
-#include <cassert>
+#include <assert.h>
 #include <new>
 
 #include "../infrastructure/dompoolstore_impl.h"

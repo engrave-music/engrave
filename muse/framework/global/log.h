@@ -21,8 +21,8 @@
  */
 #pragma once
 
-#include <cassert> // IWYU pragma: export
-#include <cstdlib> // IWYU pragma: export
+#include <assert.h> // IWYU pragma: export
+#include <stdlib.h> // IWYU pragma: export
 
 #include "global/asserts.h" // IWYU pragma: export
 #include "logger.h"         // IWYU pragma: export

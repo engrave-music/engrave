@@ -23,7 +23,7 @@
 #ifndef MU_IMPORTEXPORT_GUITARPRODRUMSET_H
 #define MU_IMPORTEXPORT_GUITARPRODRUMSET_H
 
-#include <cstdint>
+#include <stdint.h>
 
 #include <loia/hash_map.h>
 #include <loia/str_view.h>

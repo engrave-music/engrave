@@ -23,8 +23,10 @@
 #ifndef MUSE_AUDIO_SIMDTYPES_H
 #define MUSE_AUDIO_SIMDTYPES_H
 
-#include <cassert>
-#include <cstdlib>
+#include <assert.h>
+#include <stdlib.h>
+
+#include <loia/utility.h>
 
 #define __finl inline __attribute__((always_inline))
 #define __vecc
@@ -46,7 +48,7 @@ namespace muse::audio::fx::simd {
 /// reserve aligned memory. Needs to be freed with aligned_free()
 inline void *aligned_malloc(size_t required_bytes, size_t alignment) {
     auto offset = alignment - 1 + sizeof(void *);
-    auto p1 = std::malloc(required_bytes + offset);
+    auto p1 = malloc(required_bytes + offset);
     if (p1 == nullptr) {
         return nullptr;
     }
@@ -68,7 +70,7 @@ inline void aligned_free(void *p) {
 template <typename cls>
 inline cls *aligned_new(int alignment) {
     void *mem = aligned_malloc(sizeof(cls), alignment);
-    return new (mem) cls();
+    return loia::construct_at(static_cast<cls *>(mem));
 }
 
 /** delete objects created using aligned_new */

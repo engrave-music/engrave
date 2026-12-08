@@ -148,7 +148,7 @@ decltype(auto) visit_value_line_segments(SLine *line, Fn &&fn) {
                 return fn(static_cast<TextLineBase *>(line)->mutldata()->segments);
             }
             ASSERT_X("SLine::visit_value_line_segments: unexpected type");
-            std::abort();
+            abort();
     }
 }
 
@@ -166,7 +166,7 @@ decltype(auto) visit_value_line_segments_const(const SLine *line, Fn &&fn) {
                 return fn(static_cast<const TextLineBase *>(line)->text_line_segments());
             }
             ASSERT_X("SLine::visit_value_line_segments_const: unexpected type");
-            std::abort();
+            abort();
     }
 }
 
@@ -184,7 +184,7 @@ decltype(auto) visit_raw_value_line_segments_const(const SLine *line, Fn &&fn) {
                 return fn(static_cast<const TextLineBase *>(line)->ldata()->segments);
             }
             ASSERT_X("SLine::visit_raw_value_line_segments_const: unexpected type");
-            std::abort();
+            abort();
     }
 }
 

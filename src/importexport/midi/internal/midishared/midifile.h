@@ -21,8 +21,8 @@
  */
 #pragma once
 
-#include <cstddef>
-#include <cstdint>
+#include <stddef.h>
+#include <stdint.h>
 
 #include <loia/btree.h>
 #include <loia/str_view.h>

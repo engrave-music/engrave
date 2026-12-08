@@ -23,7 +23,7 @@
 #ifndef MU_ENGRAVING_SETUPRESOLVERBASE_H
 #define MU_ENGRAVING_SETUPRESOLVERBASE_H
 
-#include <cassert>
+#include <assert.h>
 
 #include <loia/optional.h>
 

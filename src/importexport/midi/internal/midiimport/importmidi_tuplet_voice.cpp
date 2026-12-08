@@ -415,7 +415,7 @@ size_t erase_back_tied_tuplet(size_t idx, loia::Vec<TiedTuplet> &back_tied_tuple
                 if (j == idx) {
                     break;
                 }
-                back_tied_tuplets.erase(back_tied_tuplets.begin() + static_cast<std::ptrdiff_t>(j));
+                back_tied_tuplets.erase(back_tied_tuplets.begin() + static_cast<ptrdiff_t>(j));
                 if (j < idx) {
                     --idx;
                 }
@@ -424,7 +424,7 @@ size_t erase_back_tied_tuplet(size_t idx, loia::Vec<TiedTuplet> &back_tied_tuple
         }
     }
 
-    back_tied_tuplets.erase(back_tied_tuplets.begin() + static_cast<std::ptrdiff_t>(idx));
+    back_tied_tuplets.erase(back_tied_tuplets.begin() + static_cast<ptrdiff_t>(idx));
     return idx;
 }
 
@@ -446,7 +446,7 @@ void set_voices_from_prev_bars(loia::Vec<TiedTuplet> &back_tied_tuplets, loia::V
             const auto back_interval = loia::Pair{tuplet.on_time, tuplet.on_time + tuplet.len};
 
             if (have_intersection(back_interval, back_tuplet_intervals[tied_tuplet.voice])) {
-                back_tied_tuplets.erase(back_tied_tuplets.begin() + static_cast<std::ptrdiff_t>(idx));
+                back_tied_tuplets.erase(back_tied_tuplets.begin() + static_cast<ptrdiff_t>(idx));
                 continue;
             }
 

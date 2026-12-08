@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
-#include <cfenv>
-#include <cstdint>
+#include <fenv.h>
+#include <stdint.h>
 
 #include <loia/utility.h>
 
@@ -17,7 +17,7 @@ namespace muse::audio {
 // exit, so persistent workers never depend on pool history.
 struct ScopedDenormalGuard {
 #if defined(__SSE2__) || defined(_M_X64) || defined(_M_AMD64)
-    using Register = std::uint32_t;
+    using Register = uint32_t;
     static constexpr Register k_denormal_mask = (1U << 15) | (1U << 6); // FTZ and DAZ
     static constexpr Register k_round_mask = 3U << 13;                  // MXCSR RC
     static constexpr Register k_mode_mask = k_denormal_mask | k_round_mask;
@@ -26,7 +26,7 @@ struct ScopedDenormalGuard {
 
     static void write(Register state) noexcept { _mm_setcsr(state); }
 #elif defined(__aarch64__)
-    using Register = std::uint64_t;
+    using Register = uint64_t;
     static constexpr Register k_fpcr_fz = 1ULL << 24;
     static constexpr Register k_denormal_mask = k_fpcr_fz;
     static constexpr Register k_round_mask = 3ULL << 22; // FPCR RMode
@@ -50,7 +50,7 @@ struct ScopedDenormalGuard {
 
     static Mode capture_mode() noexcept {
         Mode mode;
-        mode.rounding = std::fegetround();
+        mode.rounding = fegetround();
 #if defined(__SSE2__) || defined(_M_X64) || defined(_M_AMD64) || defined(__aarch64__)
         mode.hw_mode = read() & k_mode_mask;
 #endif
@@ -58,7 +58,7 @@ struct ScopedDenormalGuard {
     }
 
     static void apply_mode(const Mode &target, bool force_denormals) noexcept {
-        if (target.rounding >= 0 && std::fegetround() != target.rounding) std::fesetround(target.rounding);
+        if (target.rounding >= 0 && fegetround() != target.rounding) fesetround(target.rounding);
 #if defined(__SSE2__) || defined(_M_X64) || defined(_M_AMD64) || defined(__aarch64__)
         const Register desired = force_denormals ? (target.hw_mode | k_denormal_mask) : target.hw_mode;
         const Register current = read();

@@ -2170,10 +2170,10 @@ void ChordList::write(XmlWriter &xml) const {
     loia::Vec<SymbolBucket> symbols_by_font(fonts.size());
     for (const auto &[name, symbol] : symbols_) {
         if (budget && !budget->charge(2 * sizeof(const ChordSymbol *))) return;
-        const auto font_idx = static_cast<std::size_t>(symbol.font_idx);
+        const auto font_idx = static_cast<size_t>(symbol.font_idx);
         if (font_idx < fonts.size()) symbols_by_font[font_idx].push_back(&symbol);
     }
-    for (std::size_t font_idx = 0; font_idx < fonts.size(); ++font_idx) {
+    for (size_t font_idx = 0; font_idx < fonts.size(); ++font_idx) {
         if (xml.has_error() || (budget && !budget->poll())) return;
         const auto &f = fonts[font_idx];
         xml.start_element("font", {{"id", font_idx}, {"family", f.family}});
@@ -2310,7 +2310,7 @@ bool poll_write_budget() {
     return !budget || budget->poll();
 }
 
-bool charge_write_budget(std::uint64_t bytes) {
+bool charge_write_budget(uint64_t bytes) {
     auto *budget = active_write_budget;
     return !budget || budget->charge(bytes);
 }
@@ -2407,14 +2407,14 @@ bool ChordList::has_470_content() const {
 bool ChordList::plan_470(Plan470 &plan, bool inline_preset_diff, const Score *embedded_excerpt) const {
     if (!legacy_chord_list(*this)) return false;
 
-    if (!charge_write_budget(static_cast<std::uint64_t>(fonts.size()) * sizeof(Font470) +
-                             static_cast<std::uint64_t>(chord_token_list.size()) * sizeof(const ChordToken *))) {
+    if (!charge_write_budget(static_cast<uint64_t>(fonts.size()) * sizeof(Font470) +
+                             static_cast<uint64_t>(chord_token_list.size()) * sizeof(const ChordToken *))) {
         return false;
     }
     plan.fonts.resize(fonts.size());
     for (const auto &[name, symbol] : symbols_) {
         if (!charge_write_budget(2 * sizeof(const ChordSymbol *))) return false;
-        const auto font_idx = static_cast<std::size_t>(symbol.font_idx);
+        const auto font_idx = static_cast<size_t>(symbol.font_idx);
         if (font_idx < fonts.size()) plan.fonts[font_idx].symbols.push_back(&symbol);
     }
     plan.tokens.reserve(chord_token_list.size());
@@ -2437,21 +2437,21 @@ bool ChordList::subtract_470_preset(Plan470 &plan, const Score *embedded_excerpt
     // A symbol whose font index is out of range is never written, on either side.
     const auto preset_symbol = [&preset](const loia::String &name) -> const ChordSymbol * {
         const auto found = preset.symbols_.find(name);
-        if (found == preset.symbols_.end() || static_cast<std::size_t>(found->second.font_idx) >= preset.fonts.size()) return nullptr;
+        if (found == preset.symbols_.end() || static_cast<size_t>(found->second.font_idx) >= preset.fonts.size()) return nullptr;
         return &found->second;
     };
-    std::size_t missing_symbols = 0;
+    size_t missing_symbols = 0;
     for (const auto &[name, symbol] : preset.symbols_) {
         if (!poll_write_budget()) return false;
-        if (static_cast<std::size_t>(symbol.font_idx) < preset.fonts.size()) ++missing_symbols;
+        if (static_cast<size_t>(symbol.font_idx) < preset.fonts.size()) ++missing_symbols;
     }
 
     auto unclaimed_fonts = loia::Vec<bool>::filled(preset.fonts.size(), true);
-    std::size_t missing_fonts = preset.fonts.size();
-    for (std::size_t font_idx = 0; font_idx < fonts.size(); ++font_idx) {
+    size_t missing_fonts = preset.fonts.size();
+    for (size_t font_idx = 0; font_idx < fonts.size(); ++font_idx) {
         const ChordFont &font = fonts[font_idx];
         auto &entry = plan.fonts[font_idx];
-        std::size_t added_symbols = 0;
+        size_t added_symbols = 0;
         for (const ChordSymbol *symbol : entry.symbols) {
             if (!poll_write_budget()) return false;
             const ChordSymbol *stock = preset_symbol(symbol->name);
@@ -2465,7 +2465,7 @@ bool ChordList::subtract_470_preset(Plan470 &plan, const Score *embedded_excerpt
         entry.symbols.resize(added_symbols);
 
         // The reader appends every inline font, so each preset font can stand in for one identical font only.
-        std::size_t inherited = 0;
+        size_t inherited = 0;
         while (inherited < preset.fonts.size() && !(unclaimed_fonts[inherited] && same_written_font(font, preset.fonts[inherited]))) {
             if (!poll_write_budget()) return false;
             ++inherited;
@@ -2483,13 +2483,13 @@ bool ChordList::subtract_470_preset(Plan470 &plan, const Score *embedded_excerpt
     }
 
     auto unclaimed_tokens = loia::Vec<bool>::filled(preset.chord_token_list.size(), true);
-    std::size_t missing_tokens = preset.chord_token_list.size();
-    std::size_t added_tokens = 0;
+    size_t missing_tokens = preset.chord_token_list.size();
+    size_t added_tokens = 0;
     for (const ChordToken *token : plan.tokens) {
         bool inherited = false;
         for (const loia::String &name : token->names) {
             bool shadowed = false;
-            for (std::size_t stock_idx = 0; stock_idx < preset.chord_token_list.size(); ++stock_idx) {
+            for (size_t stock_idx = 0; stock_idx < preset.chord_token_list.size(); ++stock_idx) {
                 if (!poll_write_budget()) return false;
                 const ChordToken &stock = preset.chord_token_list[stock_idx];
                 if (!muse::contains(stock.names, name)) continue;
@@ -2554,7 +2554,7 @@ bool ChordList::write_470(XmlWriter &xml, bool inline_preset_diff, const Score *
         xml.start_document();
         xml.start_element("museScore", {{"version", "4.70"}});
     }
-    for (std::size_t font_idx = 0; font_idx < fonts.size(); ++font_idx) {
+    for (size_t font_idx = 0; font_idx < fonts.size(); ++font_idx) {
         if (xml.has_error() || !poll_write_budget()) return false;
         const auto &entry = plan.fonts[font_idx];
         if (!entry.written) continue;

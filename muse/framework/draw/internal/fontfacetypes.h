@@ -21,7 +21,7 @@
  */
 #pragma once
 
-#include <cstdint>
+#include <stdint.h>
 
 #include "draw/types/fontstypes.h"
 

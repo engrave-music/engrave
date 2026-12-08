@@ -60,7 +60,7 @@ bool OggEncoder::begin(const samples_t) {
                                          auto *dst_device = static_cast<io::IODevice *>(user_data);
                                          IF_ASSERT_FAILED(dst_device) { return 1; }
 
-                                         const auto num_bytes_to_write = static_cast<std::size_t>(len);
+                                         const auto num_bytes_to_write = static_cast<size_t>(len);
                                          if (dst_device->write(ptr, num_bytes_to_write) != num_bytes_to_write) {
                                              return 1;
                                          }

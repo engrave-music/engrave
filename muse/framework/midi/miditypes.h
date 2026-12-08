@@ -21,8 +21,8 @@
  */
 #pragma once
 
-#include <cstdint>
 #include <initializer_list>
+#include <stdint.h>
 
 #include <loia/btree.h>
 #include <loia/vec.h>

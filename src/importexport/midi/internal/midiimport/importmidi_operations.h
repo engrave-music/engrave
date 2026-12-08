@@ -22,7 +22,7 @@
 #ifndef IMPORTMIDI_OPERATIONS_H
 #define IMPORTMIDI_OPERATIONS_H
 
-#include <cstdint>
+#include <stdint.h>
 
 #include <loia/btree.h>
 #include <loia/hash_map.h>

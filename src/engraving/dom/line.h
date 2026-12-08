@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include <cstdint>
+#include <stdint.h>
 
 #include "../infrastructure/shape.h"
 #include "draw/types/color.h"

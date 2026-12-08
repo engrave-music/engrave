@@ -21,7 +21,7 @@
  */
 #include "engravingconfiguration.h"
 
-#include <cstdlib>
+#include <stdlib.h>
 
 #include <loia/str_view.h>
 

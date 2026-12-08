@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include <cassert>
+#include <assert.h>
 
 #include <loia/flat_set.h>
 #include <loia/string.h>

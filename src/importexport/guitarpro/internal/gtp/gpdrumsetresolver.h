@@ -1,7 +1,7 @@
 #ifndef MU_IMPORTEXPORT_GPDRUMSETRESOLVER_H
 #define MU_IMPORTEXPORT_GPDRUMSETRESOLVER_H
 
-#include <cstdint>
+#include <stdint.h>
 
 #include <loia/hash_map.h>
 #include <loia/string.h>

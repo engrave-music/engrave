@@ -21,9 +21,9 @@
  */
 #include "datetime.h"
 
-#include <cassert>
-#include <cstdio>
-#include <ctime>
+#include <assert.h>
+#include <stdio.h>
+#include <time.h>
 
 #include <loia/algo.h>
 #include <loia/str_view.h>
@@ -59,8 +59,8 @@ bool consume_char(loia::StrView &sv, char expected) {
 } // namespace
 
 Date Date::current_date() {
-    const std::time_t sec = static_cast<std::time_t>(loia::SystemClock::now().since_unix_epoch().as_ns() / 1'000'000'000LL);
-    std::tm tm{};
+    const time_t sec = static_cast<time_t>(loia::SystemClock::now().since_unix_epoch().as_ns() / 1'000'000'000LL);
+    tm tm{};
 #ifdef _WIN32
     const bool ok = localtime_s(&tm, &sec) == 0;
 #else
@@ -75,7 +75,7 @@ Date Date::current_date() {
 
 loia::String Date::to_string(DateFormat) const {
     char buf[48];
-    const int n = std::snprintf(buf, sizeof(buf), "%04d-%02d-%02d", loia::max(year_, 1900), loia::max(month_, 1), loia::max(day_, 1));
+    const int n = snprintf(buf, sizeof(buf), "%04d-%02d-%02d", loia::max(year_, 1900), loia::max(month_, 1), loia::max(day_, 1));
     return n > 0 && static_cast<size_t>(n) < sizeof(buf) ? text_ops::from_ascii(buf, static_cast<size_t>(n)) : loia::String();
 }
 

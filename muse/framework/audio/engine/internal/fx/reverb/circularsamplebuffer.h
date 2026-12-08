@@ -22,8 +22,8 @@
 
 #pragma once
 
-#include <cassert>
-#include <cstdlib>
+#include <assert.h>
+#include <stdlib.h>
 
 #include <loia/algo.h>
 #include <loia/utility.h>
@@ -61,7 +61,7 @@ struct CircularSampleBuffer {
 
             allocated_size_ = find_larger_power_of_two(n);
             buffer_size_mask_ = allocated_size_ - 1;
-            buffer_ = (SampleT *) std::realloc(buffer_, allocated_size_ * sizeof(SampleT));
+            buffer_ = (SampleT *) realloc(buffer_, allocated_size_ * sizeof(SampleT));
 
             // Reset the new memory region
             assert(buffer_);

@@ -1,6 +1,6 @@
 #include "color.h"
 
-#include <cstddef>
+#include <stddef.h>
 
 #include <loia/algo.h>
 

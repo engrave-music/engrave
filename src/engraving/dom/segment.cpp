@@ -199,7 +199,7 @@ void Segment::remove_generated(EngravingItem *item) {
 Segment *Segment::rendered_next() const {
     const auto &items = measure()->ldata()->rendered;
     if (items.empty()) return next();
-    const std::uint32_t idx = ldata()->rendered_index;
+    const uint32_t idx = ldata()->rendered_index;
     if (idx < items.size() && items[idx] == this) {
         return idx + 1 < items.size() ? items[idx + 1] : nullptr;
     }
@@ -210,7 +210,7 @@ Segment *Segment::rendered_next() const {
 Segment *Segment::rendered_prev() const {
     const auto &items = measure()->ldata()->rendered;
     if (items.empty()) return prev();
-    const std::uint32_t idx = ldata()->rendered_index;
+    const uint32_t idx = ldata()->rendered_index;
     if (idx < items.size() && items[idx] == this) {
         return idx > 0 ? items[idx - 1] : nullptr;
     }

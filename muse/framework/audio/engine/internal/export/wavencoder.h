@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include <cstdint>
+#include <stdint.h>
 
 #include <loia/vec.h>
 
@@ -50,6 +50,6 @@ private:
     muse::io::IODevice *dst_device_ = nullptr;
     bool header_written_ = false;
     size_t pcm_start_pos_ = 0;
-    loia::Vec<std::uint8_t> pcm_;
+    loia::Vec<uint8_t> pcm_;
 };
 } // namespace muse::audio::encode

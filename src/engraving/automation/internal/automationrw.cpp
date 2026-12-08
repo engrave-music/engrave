@@ -22,7 +22,7 @@
 
 #include "automationrw.h"
 
-#include <cstdint>
+#include <stdint.h>
 
 #include <loia/charconv.h>
 #include <loia/json.h>
@@ -240,8 +240,8 @@ loia::Expected<loia::Vec<loia::u8>, loia::String> AutomationRW::write(const Auto
     };
     // Each point can materialize four fixed decimals of up to 320 bytes,
     // plus the formatted JSON representation.
-    constexpr std::uint64_t curve_workspace = 512;
-    constexpr std::uint64_t point_workspace = 8 * 320 + 256;
+    constexpr uint64_t curve_workspace = 512;
+    constexpr uint64_t point_workspace = 8 * 320 + 256;
 
     loia::JsonWriter writer(muse::json::k_pretty_archive_opts);
     writer.begin_array();

@@ -4,7 +4,7 @@
 
 #include "engine_audio.h"
 
-#include <cstdlib>
+#include <stdlib.h>
 
 #include <loia/atomic.h>
 #include <loia/expected.h>

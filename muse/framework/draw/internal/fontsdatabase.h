@@ -21,7 +21,7 @@
  */
 #pragma once
 
-#include <cstdint>
+#include <stdint.h>
 
 #include <loia/arc.h>
 #include <loia/hash_map.h>

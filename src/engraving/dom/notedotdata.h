@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #pragma once
 
-#include <cstdint>
+#include <stdint.h>
 
 #include "../types/types.h"
 #include "draw/types/color.h"

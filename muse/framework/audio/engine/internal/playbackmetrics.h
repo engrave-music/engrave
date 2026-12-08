@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #ifdef ENGRAVE_PLAYBACK_HARNESS
-#include <cstdint>
-#include <cstdlib>
+#include <stdint.h>
+#include <stdlib.h>
 
 #include <loia/atomic.h>
 
@@ -15,12 +15,12 @@ struct AllocationMetrics {
                                                               "create", "fonts", "flush",  "model",  "tracks", "aux"};
     inline static loia::Atomic<unsigned> phase{0};
     inline static loia::Atomic<bool> enabled{false};
-    inline static loia::Atomic<std::uint64_t> counts[phase_count][OP_COUNT]{};
+    inline static loia::Atomic<uint64_t> counts[phase_count][OP_COUNT]{};
 
     static void count(Operation op) noexcept {
         if (enabled.load(loia::MemoryOrder::Relaxed)) {
             const unsigned index = phase.load(loia::MemoryOrder::Relaxed);
-            if (index >= phase_count) std::abort();
+            if (index >= phase_count) abort();
             counts[index][op].fetch_add(1, loia::MemoryOrder::Relaxed);
         }
     }

@@ -21,7 +21,7 @@
  */
 #pragma once
 
-#include <cstdint>
+#include <stdint.h>
 
 #include <loia/span.h>
 #include <loia/str_view.h>

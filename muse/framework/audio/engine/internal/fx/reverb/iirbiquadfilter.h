@@ -23,7 +23,7 @@
 #ifndef MUSE_AUDIO_IIRBIQUADFILTER_H
 #define MUSE_AUDIO_IIRBIQUADFILTER_H
 
-#include <cassert>
+#include <assert.h>
 
 #include <loia/algo.h>
 #include <loia/array.h>

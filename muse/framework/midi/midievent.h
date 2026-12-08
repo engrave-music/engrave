@@ -21,9 +21,9 @@
  */
 #pragma once
 
-#include <cassert>
-#include <cstdint>
+#include <assert.h>
 #include <initializer_list>
+#include <stdint.h>
 
 #include <loia/algo.h>
 #include <loia/array.h>

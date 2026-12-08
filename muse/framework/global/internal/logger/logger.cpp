@@ -23,8 +23,8 @@ SOFTWARE.
 */
 #include "global/logger.h"
 
-#include <cstdarg>
-#include <cstdio>
+#include <stdarg.h>
+#include <stdio.h>
 
 #include <loia/atomic.h>
 #include <loia/fmt.h>
@@ -60,14 +60,14 @@ LogInput::LogInput(loia::StrView type) : type_(type) {}
 
 LogInput::~LogInput() {
     const auto lock = sink_mutex.lock();
-    std::fprintf(stderr, "%.*s: %s\n", int(type_.size()), type_.data(), stream_.str().c_str());
+    fprintf(stderr, "%.*s: %s\n", int(type_.size()), type_.data(), stream_.str().c_str());
 }
 
 Stream &LogInput::stream(const char *format, ...) {
     char buffer[2048]{};
     va_list args;
     va_start(args, format);
-    std::vsnprintf(buffer, sizeof(buffer), format, args);
+    vsnprintf(buffer, sizeof(buffer), format, args);
     va_end(args);
     return stream_ << buffer;
 }
@@ -124,6 +124,6 @@ void assertion_failure(loia::StrView msg, const char *file, int line) {
     if (!assertion_diagnostics_enabled()) {
         return;
     }
-    std::fprintf(stderr, "ASSERT FAILED: %.*s    %s:%d\n", int(msg.size()), msg.data(), file, line);
+    fprintf(stderr, "ASSERT FAILED: %.*s    %s:%d\n", int(msg.size()), msg.data(), file, line);
 }
 } // namespace muse::diagnostics

@@ -21,7 +21,7 @@
  */
 #pragma once
 
-#include <cassert>
+#include <assert.h>
 
 #include <loia/box.h>
 #include <loia/optional.h>
