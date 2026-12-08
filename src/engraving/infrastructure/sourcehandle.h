@@ -1,5 +1,6 @@
 #pragma once
 
+#include <loia/compare.h>
 #include <loia/hash.h>
 #include <loia/types.h>
 
@@ -21,18 +22,7 @@ struct SourceHandle {
 
     explicit constexpr operator bool() const noexcept { return is_valid(); }
 
-    friend constexpr bool operator==(const SourceHandle &, const SourceHandle &) noexcept = default;
-    friend constexpr bool operator!=(const SourceHandle &, const SourceHandle &) noexcept = default;
-
-    friend constexpr bool operator<(const SourceHandle &a, const SourceHandle &b) noexcept {
-        return a.document != b.document ? a.document < b.document : a.id < b.id;
-    }
-
-    friend constexpr bool operator<=(const SourceHandle &a, const SourceHandle &b) noexcept { return !(b < a); }
-
-    friend constexpr bool operator>(const SourceHandle &a, const SourceHandle &b) noexcept { return b < a; }
-
-    friend constexpr bool operator>=(const SourceHandle &a, const SourceHandle &b) noexcept { return !(a < b); }
+    friend constexpr auto operator<=>(const SourceHandle &, const SourceHandle &) noexcept = default;
 };
 
 static_assert(sizeof(SourceHandle) == 16 && alignof(SourceHandle) == 8);

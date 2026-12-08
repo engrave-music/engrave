@@ -22,6 +22,7 @@
 #ifndef MU_ENGRAVING_BEAMBASE_H
 #define MU_ENGRAVING_BEAMBASE_H
 
+#include <loia/compare.h>
 #include <loia/optional.h>
 #include <loia/vec.h>
 
@@ -130,19 +131,12 @@ public:
 
         NotePosition() : line(0), staff(0) {}
 
-        inline bool operator<(const NotePosition &other) const noexcept {
-            return staff < other.staff || (staff == other.staff && line < other.line);
+        bool operator==(const NotePosition &) const noexcept = default;
+
+        loia::StrongOrdering operator<=>(const NotePosition &other) const noexcept {
+            if (auto c = staff <=> other.staff; c != 0) return c;
+            return line <=> other.line;
         }
-
-        inline bool operator>(const NotePosition &other) const noexcept { return other < *this; }
-
-        inline bool operator<=(const NotePosition &other) const noexcept { return !(other < *this); }
-
-        inline bool operator>=(const NotePosition &other) const noexcept { return !(*this < other); }
-
-        inline bool operator==(const NotePosition &other) const noexcept { return line == other.line && staff == other.staff; }
-
-        inline bool operator!=(const NotePosition &other) const noexcept { return line != other.line || staff != other.staff; }
     };
 
     enum class CrossStaffBeamPosition : signed char { INVALID, BETWEEN, ABOVE, BELOW };

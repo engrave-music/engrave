@@ -257,34 +257,14 @@ ReducedFraction &ReducedFraction::operator/=(int val) {
     return *this;
 }
 
-bool ReducedFraction::operator<(const ReducedFraction &val) const noexcept {
-    const int v = lcm(denominator_, val.denominator_);
-    return fraction_part(v, numerator_, denominator_) < fraction_part(v, val.numerator_, val.denominator_);
-}
-
-bool ReducedFraction::operator<=(const ReducedFraction &val) const noexcept {
-    const int v = lcm(denominator_, val.denominator_);
-    return fraction_part(v, numerator_, denominator_) <= fraction_part(v, val.numerator_, val.denominator_);
-}
-
-bool ReducedFraction::operator>(const ReducedFraction &val) const noexcept {
-    const int v = lcm(denominator_, val.denominator_);
-    return fraction_part(v, numerator_, denominator_) > fraction_part(v, val.numerator_, val.denominator_);
-}
-
-bool ReducedFraction::operator>=(const ReducedFraction &val) const noexcept {
-    const int v = lcm(denominator_, val.denominator_);
-    return fraction_part(v, numerator_, denominator_) >= fraction_part(v, val.numerator_, val.denominator_);
-}
-
 bool ReducedFraction::operator==(const ReducedFraction &val) const noexcept {
     const int v = lcm(denominator_, val.denominator_);
     return fraction_part(v, numerator_, denominator_) == fraction_part(v, val.numerator_, val.denominator_);
 }
 
-bool ReducedFraction::operator!=(const ReducedFraction &val) const noexcept {
+loia::StrongOrdering ReducedFraction::operator<=>(const ReducedFraction &val) const noexcept {
     const int v = lcm(denominator_, val.denominator_);
-    return fraction_part(v, numerator_, denominator_) != fraction_part(v, val.numerator_, val.denominator_);
+    return fraction_part(v, numerator_, denominator_) <=> fraction_part(v, val.numerator_, val.denominator_);
 }
 
 //-------------------------------------------------------------------------

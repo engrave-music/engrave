@@ -22,6 +22,7 @@
 #pragma once
 
 #include <loia/array.h>
+#include <loia/compare.h>
 #include <loia/hash_map.h>
 #include <loia/span.h>
 #include <loia/types.h>
@@ -53,20 +54,7 @@ struct IdPlacement {
     int tick = -1;
     int track = -1;
 
-    friend constexpr bool operator==(const IdPlacement &, const IdPlacement &) noexcept = default;
-    friend constexpr bool operator!=(const IdPlacement &, const IdPlacement &) noexcept = default;
-
-    friend constexpr bool operator<(const IdPlacement &a, const IdPlacement &b) noexcept {
-        if (a.score != b.score) return a.score < b.score;
-        if (a.tick != b.tick) return a.tick < b.tick;
-        return a.track < b.track;
-    }
-
-    friend constexpr bool operator<=(const IdPlacement &a, const IdPlacement &b) noexcept { return !(b < a); }
-
-    friend constexpr bool operator>(const IdPlacement &a, const IdPlacement &b) noexcept { return b < a; }
-
-    friend constexpr bool operator>=(const IdPlacement &a, const IdPlacement &b) noexcept { return !(a < b); }
+    friend constexpr auto operator<=>(const IdPlacement &, const IdPlacement &) noexcept = default;
 };
 
 struct TouchedSlot {

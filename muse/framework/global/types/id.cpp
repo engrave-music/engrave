@@ -46,16 +46,6 @@ ID ID::operator+(const ID &id) const { return ID(id_ + id.id_); }
 
 ID ID::operator^(const ID &id) const { return ID(id_ ^ id.id_); }
 
-bool ID::operator==(const ID &id) const noexcept { return id_ == id.id_; }
-
-bool ID::operator==(loia::u64 id) const noexcept { return id_ == id; }
-
-bool ID::operator!=(const ID &id) const noexcept { return id_ != id.id_; }
-
-bool ID::operator<(const ID &id) const noexcept { return id_ < id.id_; }
-
-bool ID::operator>(const ID &id) const noexcept { return id_ > id.id_; }
-
 loia::u64 ID::to_uint64() const { return id_; }
 
 loia::String ID::to_string() const { return loia::format("{}", id_); }

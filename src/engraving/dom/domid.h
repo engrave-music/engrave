@@ -3,6 +3,7 @@
 
 #include <assert.h>
 
+#include <loia/compare.h>
 #include <loia/hash.h>
 #include <loia/span.h>
 #include <loia/traits.h>
@@ -101,18 +102,7 @@ struct DomId {
         };
     }
 
-    constexpr bool operator==(const DomId &) const noexcept = default;
-    constexpr bool operator!=(const DomId &) const noexcept = default;
-
-    constexpr bool operator<(const DomId &other) const noexcept {
-        return slot != other.slot ? slot < other.slot : gen_type < other.gen_type;
-    }
-
-    constexpr bool operator<=(const DomId &other) const noexcept { return !(other < *this); }
-
-    constexpr bool operator>(const DomId &other) const noexcept { return other < *this; }
-
-    constexpr bool operator>=(const DomId &other) const noexcept { return !(*this < other); }
+    constexpr auto operator<=>(const DomId &) const noexcept = default;
 };
 
 static_assert(sizeof(DomId) == 8 && alignof(DomId) == 4);
@@ -146,16 +136,7 @@ struct DomHandle {
 
     constexpr ElementType type() const noexcept { return id.type(); }
 
-    constexpr bool operator==(const DomHandle &) const noexcept = default;
-    constexpr bool operator!=(const DomHandle &) const noexcept = default;
-
-    constexpr bool operator<(const DomHandle &other) const noexcept { return id < other.id; }
-
-    constexpr bool operator<=(const DomHandle &other) const noexcept { return id <= other.id; }
-
-    constexpr bool operator>(const DomHandle &other) const noexcept { return id > other.id; }
-
-    constexpr bool operator>=(const DomHandle &other) const noexcept { return id >= other.id; }
+    constexpr auto operator<=>(const DomHandle &) const noexcept = default;
 };
 
 using ObjectId = DomHandle<EngravingObject>;
@@ -272,15 +253,7 @@ struct DomHandleRange {
 
         friend constexpr bool operator==(const Iterator &a, const Iterator &b) noexcept { return a.ptr_ == b.ptr_; }
 
-        friend constexpr bool operator!=(const Iterator &a, const Iterator &b) noexcept { return a.ptr_ != b.ptr_; }
-
-        friend constexpr bool operator<(const Iterator &a, const Iterator &b) noexcept { return a.ptr_ < b.ptr_; }
-
-        friend constexpr bool operator<=(const Iterator &a, const Iterator &b) noexcept { return a.ptr_ <= b.ptr_; }
-
-        friend constexpr bool operator>(const Iterator &a, const Iterator &b) noexcept { return a.ptr_ > b.ptr_; }
-
-        friend constexpr bool operator>=(const Iterator &a, const Iterator &b) noexcept { return a.ptr_ >= b.ptr_; }
+        friend constexpr loia::StrongOrdering operator<=>(const Iterator &a, const Iterator &b) noexcept { return a.ptr_ <=> b.ptr_; }
 
     private:
         const Score *score_ = nullptr;

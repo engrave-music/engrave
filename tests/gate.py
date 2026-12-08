@@ -333,6 +333,7 @@ def main():
     allowed_system_includes = frozenset(
         {
             "loia/box.h",
+            "loia/compare.h",
             "loia/expected.h",
             "loia/fn.h",
             "loia/fs.h",

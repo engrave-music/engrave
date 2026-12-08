@@ -23,6 +23,7 @@
 #ifndef MU_ENGRAVING_DURATIONTYPE_H
 #define MU_ENGRAVING_DURATIONTYPE_H
 
+#include <loia/compare.h>
 #include <loia/vec.h>
 
 #include "../types/types.h"
@@ -60,16 +61,15 @@ struct TDuration {
 
     Fraction ticks() const;
 
-    bool operator==(const TDuration &t) const noexcept { return t.val_ == val_ && t.dots_ == dots_; }
+    bool operator==(const TDuration &t) const noexcept = default;
 
     bool operator==(const DurationType &t) const noexcept { return t == val_; }
 
-    bool operator!=(const TDuration &t) const noexcept { return t.val_ != val_ || t.dots_ != dots_; }
+    loia::StrongOrdering operator<=>(const TDuration &t) const noexcept {
+        if (auto c = t.val_ <=> val_; c != 0) return c;
+        return dots_ <=> t.dots_;
+    }
 
-    bool operator<(const TDuration &t) const noexcept;
-    bool operator>(const TDuration &t) const noexcept;
-    bool operator>=(const TDuration &t) const noexcept;
-    bool operator<=(const TDuration &t) const noexcept;
     TDuration &operator-=(const TDuration &t);
 
     TDuration operator-(const TDuration &t) const { return TDuration(*this) -= t; }

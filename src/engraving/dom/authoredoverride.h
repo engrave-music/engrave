@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #pragma once
 
+#include <loia/compare.h>
 #include <loia/optional.h>
 #include <loia/types.h>
 #include <loia/vec.h>
@@ -59,20 +60,13 @@ struct AuthoredChildKey {
         : role(role), direction(direction), ordinal(ordinal), subordinal(subordinal) {}
 
     bool operator==(const AuthoredChildKey &) const noexcept = default;
-    bool operator!=(const AuthoredChildKey &) const noexcept = default;
 
-    bool operator<(const AuthoredChildKey &other) const noexcept {
-        if (role != other.role) return role < other.role;
-        if (ordinal != other.ordinal) return ordinal < other.ordinal;
-        if (subordinal != other.subordinal) return subordinal < other.subordinal;
-        return direction < other.direction;
+    loia::StrongOrdering operator<=>(const AuthoredChildKey &other) const noexcept {
+        if (auto c = role <=> other.role; c != 0) return c;
+        if (auto c = ordinal <=> other.ordinal; c != 0) return c;
+        if (auto c = subordinal <=> other.subordinal; c != 0) return c;
+        return direction <=> other.direction;
     }
-
-    bool operator<=(const AuthoredChildKey &other) const noexcept { return !(other < *this); }
-
-    bool operator>(const AuthoredChildKey &other) const noexcept { return other < *this; }
-
-    bool operator>=(const AuthoredChildKey &other) const noexcept { return !(*this < other); }
 };
 
 enum class AuthoredOverrideUnit : loia::u8 { NATIVE, SPATIUM, MILLIMETRE };

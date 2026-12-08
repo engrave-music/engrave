@@ -23,6 +23,7 @@
 #define MU_IMPORTEXPORT_IMPORTPTB_H
 
 #include <loia/btree.h>
+#include <loia/compare.h>
 #include <loia/ring.h>
 #include <loia/string.h>
 #include <loia/vec.h>
@@ -228,27 +229,7 @@ private:
     struct ChordData {
         int a[3];
 
-        bool operator>(const ChordData &other) const noexcept {
-            if (a[0] == other.a[0]) {
-                if (a[1] == other.a[1]) {
-                    return a[2] > other.a[2];
-                }
-                return a[1] > other.a[1];
-            }
-            return a[0] > other.a[0];
-        }
-
-        bool operator<(const ChordData &other) const noexcept {
-            if (a[0] == other.a[0]) {
-                if (a[1] == other.a[1]) {
-                    return a[2] < other.a[2];
-                }
-                return a[1] < other.a[1];
-            }
-            return a[0] < other.a[0];
-        }
-
-        bool operator==(const ChordData &other) const noexcept { return a[0] == other.a[0] && a[1] == other.a[1] && a[2] == other.a[2]; }
+        auto operator<=>(const ChordData &) const noexcept = default;
     };
 
     struct PtTrack {

@@ -22,6 +22,7 @@
 #pragma once
 
 #include <loia/algo.h>
+#include <loia/compare.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/types.h>
@@ -47,11 +48,10 @@ struct ID {
     ID operator+(const ID &id) const;
     ID operator^(const ID &id) const;
 
-    bool operator==(const ID &id) const noexcept;
-    bool operator==(loia::u64 id) const noexcept;
-    bool operator!=(const ID &id) const noexcept;
-    bool operator<(const ID &id) const noexcept;
-    bool operator>(const ID &id) const noexcept;
+    constexpr bool operator==(const ID &id) const noexcept = default;
+    constexpr auto operator<=>(const ID &id) const noexcept = default;
+
+    constexpr bool operator==(loia::u64 id) const noexcept { return id_ == id; }
 
     loia::u64 to_uint64() const;
     loia::String to_string() const;

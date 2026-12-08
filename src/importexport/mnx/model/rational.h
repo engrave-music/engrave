@@ -3,6 +3,7 @@
 #pragma once
 
 #include <loia/algo.h>
+#include <loia/compare.h>
 #include <loia/types.h>
 
 #include "mnx_model.h"
@@ -54,15 +55,10 @@ struct Rational {
     constexpr Rational &operator-=(const Rational &rhs) { return *this = *this - rhs; }
 
     constexpr bool operator==(const Rational &) const noexcept = default;
-    constexpr bool operator!=(const Rational &) const noexcept = default;
 
-    constexpr bool operator<(const Rational &rhs) const noexcept { return numerator * rhs.denominator < rhs.numerator * denominator; }
-
-    constexpr bool operator<=(const Rational &rhs) const noexcept { return !(rhs < *this); }
-
-    constexpr bool operator>(const Rational &rhs) const noexcept { return rhs < *this; }
-
-    constexpr bool operator>=(const Rational &rhs) const noexcept { return !(*this < rhs); }
+    constexpr loia::StrongOrdering operator<=>(const Rational &rhs) const noexcept {
+        return (numerator * rhs.denominator) <=> (rhs.numerator * denominator);
+    }
 
     constexpr double to_double() const { return double(numerator) / double(denominator); }
 

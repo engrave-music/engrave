@@ -22,6 +22,7 @@
 #pragma once
 
 #include <loia/algo.h>
+#include <loia/compare.h>
 #include <loia/limits.h>
 #include <loia/math.h>
 #include <loia/str_view.h>
@@ -121,17 +122,11 @@ public:
 
     // comparison
 
-    constexpr bool operator<(const Fraction &val) const noexcept { return numerator_ * val.denominator_ < val.numerator_ * denominator_; }
-
-    constexpr bool operator<=(const Fraction &val) const noexcept { return numerator_ * val.denominator_ <= val.numerator_ * denominator_; }
-
-    constexpr bool operator>=(const Fraction &val) const noexcept { return numerator_ * val.denominator_ >= val.numerator_ * denominator_; }
-
-    constexpr bool operator>(const Fraction &val) const noexcept { return numerator_ * val.denominator_ > val.numerator_ * denominator_; }
-
     constexpr bool operator==(const Fraction &val) const noexcept { return numerator_ * val.denominator_ == val.numerator_ * denominator_; }
 
-    constexpr bool operator!=(const Fraction &val) const noexcept { return numerator_ * val.denominator_ != val.numerator_ * denominator_; }
+    constexpr loia::StrongOrdering operator<=>(const Fraction &val) const noexcept {
+        return (numerator_ * val.denominator_) <=> (val.numerator_ * denominator_);
+    }
 
     // arithmetic
 

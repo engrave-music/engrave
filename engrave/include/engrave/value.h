@@ -1,5 +1,6 @@
 #pragma once
 
+#include <loia/compare.h>
 #include <loia/string.h>
 #include <loia/types.h>
 #include <loia/variant.h>
@@ -76,24 +77,17 @@ struct Fraction {
         return detail::compare_fraction(num, den, other.num, other.den) == 0;
     }
 
-    constexpr bool operator!=(const Fraction &other) const noexcept { return !(*this == other); }
-
-    constexpr bool operator<(const Fraction &other) const noexcept {
+    constexpr loia::StrongOrdering operator<=>(const Fraction &other) const noexcept {
         // Invalid denominators are outside the API contract. Keep them safely
         // ordered by their stored terms, before valid fractions.
         if (den <= 0 || other.den <= 0) {
-            if (den > 0) return false;
-            if (other.den > 0) return true;
-            return num != other.num ? num < other.num : den < other.den;
+            if (den > 0) return loia::StrongOrdering::greater;
+            if (other.den > 0) return loia::StrongOrdering::less;
+            if (auto c = num <=> other.num; c != 0) return c;
+            return den <=> other.den;
         }
-        return detail::compare_fraction(num, den, other.num, other.den) < 0;
+        return detail::compare_fraction(num, den, other.num, other.den) <=> 0;
     }
-
-    constexpr bool operator<=(const Fraction &other) const noexcept { return !(other < *this); }
-
-    constexpr bool operator>(const Fraction &other) const noexcept { return other < *this; }
-
-    constexpr bool operator>=(const Fraction &other) const noexcept { return !(*this < other); }
 };
 
 struct Point {

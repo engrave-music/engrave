@@ -1,5 +1,6 @@
 #pragma once
 
+#include <loia/compare.h>
 #include <loia/optional.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
@@ -18,16 +19,7 @@ struct ElementId {
     loia::u64 hi = 0;
     loia::u64 lo = 0;
 
-    constexpr bool operator==(const ElementId &) const noexcept = default;
-    constexpr bool operator!=(const ElementId &) const noexcept = default;
-
-    constexpr bool operator<(const ElementId &other) const noexcept { return hi != other.hi ? hi < other.hi : lo < other.lo; }
-
-    constexpr bool operator<=(const ElementId &other) const noexcept { return !(other < *this); }
-
-    constexpr bool operator>(const ElementId &other) const noexcept { return other < *this; }
-
-    constexpr bool operator>=(const ElementId &other) const noexcept { return !(*this < other); }
+    constexpr auto operator<=>(const ElementId &) const noexcept = default;
 };
 
 // The id's MSCX text, e.g. "Zt3Ql7kQ0f_BCAEMZTgx3K", so a value can be looked up

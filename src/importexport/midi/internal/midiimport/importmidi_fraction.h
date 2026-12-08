@@ -22,6 +22,7 @@
 #ifndef IMPORTMIDI_FRACTION_H
 #define IMPORTMIDI_FRACTION_H
 
+#include <loia/compare.h>
 #include <loia/math.h>
 
 #include "engraving/types/fraction.h"
@@ -69,12 +70,8 @@ struct ReducedFraction {
 
     ReducedFraction operator/(int v) const { return ReducedFraction(*this) /= v; }
 
-    bool operator<(const ReducedFraction &) const noexcept;
-    bool operator<=(const ReducedFraction &) const noexcept;
-    bool operator>=(const ReducedFraction &) const noexcept;
-    bool operator>(const ReducedFraction &) const noexcept;
     bool operator==(const ReducedFraction &) const noexcept;
-    bool operator!=(const ReducedFraction &) const noexcept;
+    loia::StrongOrdering operator<=>(const ReducedFraction &) const noexcept;
 
 private:
     void prevent_overflow();
