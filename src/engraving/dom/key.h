@@ -65,8 +65,6 @@ struct KeySigEvent {
 
     bool operator==(const KeySigEvent &e) const;
 
-    bool operator!=(const KeySigEvent &e) const { return !(*this == e); }
-
     void set_concert_key(Key v);
     void set_key(Key v);
     void set_custom(bool val);

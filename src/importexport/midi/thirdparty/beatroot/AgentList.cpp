@@ -16,8 +16,8 @@
 #include "AgentList.h"
 #include "Agent.h"
 
-#include <algorithm>
-#include <cmath>
+#include <loia/algo.h>
+#include <loia/math.h>
 
 bool AgentList::useAverageSalience = false;
 const double AgentList::DEFAULT_BI = 0.02;
@@ -30,13 +30,13 @@ void AgentList::add(Agent *newAgent, bool sort) {
 
 void AgentList::sort() {
     struct {
-        bool operator()(const Agent *a, const Agent *b) {
+        bool operator()(const Agent *a, const Agent *b) const noexcept {
             if (a->beatInterval == b->beatInterval) return a->idNumber < b->idNumber; // ensure stable ordering
             return a->beatInterval < b->beatInterval;
         }
     } agentComparator;
 
-    std::sort(list.begin(), list.end(), agentComparator);
+    loia::sort(list.begin(), list.end(), agentComparator);
 }
 
 void AgentList::remove(const AgentList::iterator &itr) { list.erase(itr); }
@@ -49,7 +49,7 @@ void AgentList::removeDuplicates() {
         iterator itr2 = itr;
         for (++itr2; itr2 != end(); ++itr2) {
             if ((*itr2)->beatInterval - (*itr)->beatInterval > DEFAULT_BI) break;
-            if (std::fabs((*itr)->beatTime - (*itr2)->beatTime) > DEFAULT_BT) continue;
+            if (loia::fabs((*itr)->beatTime - (*itr2)->beatTime) > DEFAULT_BT) continue;
             if ((*itr)->phaseScore < (*itr2)->phaseScore) {
                 (*itr)->phaseScore = -1.0; // flag for deletion
                 break;
@@ -59,14 +59,13 @@ void AgentList::removeDuplicates() {
         }
     }
 
-    auto last = std::remove_if(begin(), end(), [](const Agent *agent) {
+    list.erase_if([](const Agent *agent) noexcept {
         if (agent->phaseScore < 0.0) {
             delete agent;
             return true;
         }
         return false;
     });
-    list.erase(last, list.end());
 }
 
 void AgentList::beatTrack(const EventList &el, const AgentParameters &params, double stop) {

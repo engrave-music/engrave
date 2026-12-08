@@ -74,7 +74,6 @@ struct ScoreOrder {
 
     ScoreOrder clone() const;
     bool operator==(const ScoreOrder &order) const;
-    bool operator!=(const ScoreOrder &order) const;
 
     bool read_bool_attribute(XmlReader &reader, const char *name, bool def_value);
     void read_instrument(XmlReader &reader);

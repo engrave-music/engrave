@@ -77,8 +77,6 @@ struct PointX {
 
     inline bool operator==(const PointX<T> &p) const noexcept { return p.x_ == x_ && p.y_ == y_; }
 
-    inline bool operator!=(const PointX<T> &p) const noexcept { return !this->operator==(p); }
-
     inline PointX<T> operator-() const noexcept { return PointX<T>(-x_, -y_); }
 
     inline PointX<T> operator-(const PointX<T> &p) const noexcept { return PointX<T>(x_ - p.x_, y_ - p.y_); }
@@ -232,8 +230,6 @@ struct LineX {
 
     inline bool operator==(const LineX<T> &l) const noexcept { return p1_ == l.p1_ && p2_ == l.p2_; }
 
-    inline bool operator!=(const LineX<T> &l) const noexcept { return !this->operator==(l); }
-
     inline PointX<T> point_at(T t) const noexcept {
         return PointX<T>(p1_.x() + (p2_.x() - p1_.x()) * t, p1_.y() + (p2_.y() - p1_.y()) * t);
     }
@@ -274,8 +270,6 @@ struct SizeX {
     inline void set_height(T h) noexcept { h_ = h; }
 
     inline bool operator==(const SizeX<T> &s) const noexcept { return s.w_ == w_ && s.h_ == h_; }
-
-    inline bool operator!=(const SizeX<T> &s) const noexcept { return !this->operator==(s); }
 
     inline SizeX<T> transposed() const noexcept { return SizeX<T>(h_, w_); }
 
@@ -423,8 +417,6 @@ struct RectX {
     }
 
     inline bool operator==(const RectX<T> &r) const noexcept { return r.x_ == x_ && r.y_ == y_ && r.w_ == w_ && r.h_ == h_; }
-
-    inline bool operator!=(const RectX<T> &r) const noexcept { return !this->operator==(r); }
 
     inline void move_to(double ax, double ay) noexcept {
         x_ = ax;

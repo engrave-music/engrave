@@ -16,7 +16,7 @@
 #ifndef _EVENT_H_
 #define _EVENT_H_
 
-#include <list>
+#include <loia/vec.h>
 
 struct Event {
     double time;
@@ -26,9 +26,9 @@ struct Event {
 
     Event(double t, double s) : time(t), salience(s) {}
 
-    bool operator!=(const Event &e) { return time != e.time || salience != e.salience; }
+    bool operator!=(const Event &e) const noexcept { return time != e.time || salience != e.salience; }
 };
 
-typedef std::list<Event> EventList;
+typedef loia::Vec<Event> EventList;
 
 #endif

@@ -44,8 +44,6 @@ struct Pen {
                join_style_ == o.join_style_ && real_is_equal(miter_limit_, o.miter_limit_) && real_is_equal(dash_pattern_, o.dash_pattern_);
     }
 
-    inline bool operator!=(const Pen &o) const noexcept { return !this->operator==(o); }
-
     PenStyle style() const { return style_; }
 
     void set_style(PenStyle style) {

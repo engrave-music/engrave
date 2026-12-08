@@ -121,8 +121,6 @@ struct SegmentList {
 
         constexpr bool operator==(const Iterator &i) const noexcept { return p_ == i.p_; }
 
-        constexpr bool operator!=(const Iterator &i) const noexcept { return p_ != i.p_; }
-
         Segment &operator*() const noexcept;
         Segment *operator->() const noexcept;
     };
@@ -148,8 +146,6 @@ struct SegmentList {
         }
 
         constexpr bool operator==(const ConstIterator &i) const noexcept { return p_ == i.p_; }
-
-        constexpr bool operator!=(const ConstIterator &i) const noexcept { return p_ != i.p_; }
 
         const Segment &operator*() const noexcept;
         const Segment *operator->() const noexcept;

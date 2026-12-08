@@ -22,16 +22,14 @@
 #include "datetime.h"
 
 #include <assert.h>
-#include <stdio.h>
 #include <time.h>
 
 #include <loia/algo.h>
+#include <loia/fmt.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/time.h>
 #include <loia/types.h>
-
-#include "text_ops.h"
 
 namespace muse {
 namespace {
@@ -75,9 +73,7 @@ Date Date::current_date() {
 }
 
 loia::String Date::to_string(DateFormat) const {
-    char buf[48];
-    const int n = snprintf(buf, sizeof(buf), "%04d-%02d-%02d", loia::max(year_, 1900), loia::max(month_, 1), loia::max(day_, 1));
-    return n > 0 && static_cast<loia::usize>(n) < sizeof(buf) ? text_ops::from_ascii(buf, static_cast<loia::usize>(n)) : loia::String();
+    return loia::format("{:04d}-{:02d}-{:02d}", loia::max(year_, 1900), loia::max(month_, 1), loia::max(day_, 1));
 }
 
 Date Date::from_string_iso_format(loia::StrView sv) {

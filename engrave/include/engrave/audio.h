@@ -100,8 +100,8 @@ struct AudioOptions {
     // bitrate, packet/container overhead and the encoder's final flush.
     loia::Optional<loia::u64> max_bytes;
     loia::Optional<loia::u64> max_write_bytes;
-    // Same callback contract as CaptureOptions: owner thread, no reentry;
-    // exceptions propagate. Polled during setup, then per synthesis block (and
+    // Same callback contract as CaptureOptions: owner thread, no reentry.
+    // Polled during setup, then per synthesis block (and
     // about every millisecond while tracks synthesize in parallel) and
     // encoded-file write, including finalization. No sink is called when
     // cancellation is observed. prepare_audio polls it during setup only;
@@ -110,7 +110,7 @@ struct AudioOptions {
 };
 
 // Receives the finished encoded stream in chunks after the intermediate file has
-// been finalized. An exception thrown by the sink reaches the caller.
+// been finalized.
 using ByteSink = FnRef<void(loia::Span<const loia::u8> chunk)>;
 
 struct AudioRenderResult {
@@ -140,11 +140,11 @@ struct PreparedAudio {
     // directory must exist: IO otherwise. A render runs once; InvalidArgument
     // for a second call, a moved-from object or an empty path. Cancelled,
     // ResourceLimit (a byte limit of the AudioOptions) and IO as render_audio
-    // reports them; throws std::runtime_error if the engine's audio graph or
-    // encoder fails. Cancellation, a byte limit or an exception removes
+    // reports them; returns ENGINE_FAILURE if the engine's audio graph or
+    // encoder fails. Cancellation, a byte limit or any render failure removes
     // output_path. `cancelled` is polled only on this thread (worker and encoder
     // threads see only stop flags) and must not reenter the Engine or any
-    // Document; its exceptions propagate after cleanup.
+    // Document.
     Result<AudioRenderResult> run(loia::StrView output_path, loia::Optional<FnRef<bool()>> cancelled = loia::nullopt);
 
     // Document::revision() when prepare_audio ran.

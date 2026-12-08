@@ -11,9 +11,9 @@
 
 namespace engrave {
 
-// Failures the immediate caller can act on are returned as Result<T>. Engine
-// exceptions during an edit become EditRejected and report whether source was
-// partially written; allocation, callbacks and output failures can throw.
+// Failures are returned as Result<T> (no C++ exceptions). Engine failures
+// during an edit become EDIT_REJECTED and report whether source was partially
+// written; internal writer/renderer/codec failures return ENGINE_FAILURE.
 // Calls on an Engine or Document from another thread abort.
 enum struct ErrorCode {
     INVALID_ARGUMENT,   // an option the caller passed is invalid

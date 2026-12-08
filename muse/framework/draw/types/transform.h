@@ -48,8 +48,6 @@ struct Transform {
                real_is_equal(m33_, other.m33_);
     }
 
-    bool operator!=(const Transform &other) const noexcept { return !this->operator==(other); }
-
     double m11() const noexcept { return affine_.m11_; }
 
     double m12() const noexcept { return affine_.m12_; }

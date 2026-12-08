@@ -93,9 +93,7 @@ struct Event {
 
     bool operator==(const Event &other) const noexcept { return data_ == other.data_; }
 
-    bool operator!=(const Event &other) const noexcept { return !operator==(other); }
-
-    operator bool() const { return operator!=(noop()) && is_valid(); }
+    operator bool() const { return *this != noop() && is_valid(); }
 
     bool operator<(const Event &other) const noexcept { return data_ < other.data_; }
 

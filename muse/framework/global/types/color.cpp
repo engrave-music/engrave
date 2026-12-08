@@ -25,8 +25,6 @@ Color &Color::operator=(const Color &other) noexcept {
 
 bool Color::operator==(const Color &other) const noexcept { return rgba_ == other.rgba_ && is_valid_ == other.is_valid_; }
 
-bool Color::operator!=(const Color &other) const noexcept { return !operator==(other); }
-
 bool Color::operator<(const Color &other) const noexcept { return rgba_ < other.rgba_; }
 
 loia::String Color::to_string() const { return rgb2hex(rgba_); }

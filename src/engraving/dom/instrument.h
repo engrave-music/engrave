@@ -152,8 +152,6 @@ struct InstrChannel {
 
     bool operator==(const InstrChannel &c) const noexcept { return (name_ == c.name_) && (channel_ == c.channel_); }
 
-    bool operator!=(const InstrChannel &c) const noexcept { return !(*this == c); }
-
     void add_listener(ChannelListener *l);
     void remove_listener(ChannelListener *l);
 
@@ -286,7 +284,6 @@ struct Instrument {
 
     void operator=(const Instrument &);
     bool operator==(const Instrument &) const;
-    bool operator!=(const Instrument &) const;
 
     bool is_different_instrument(const Instrument &i) const;
 

@@ -18,7 +18,7 @@
 
 #include "Event.h"
 
-#include <vector>
+#include <loia/vec.h>
 
 class AgentParameters;
 
@@ -29,15 +29,15 @@ namespace BeatTracker {
        *  @param beats The initial beats which are given, if any
        *  @return The list of beats, or an empty list if beat tracking fails
        */
-std::vector<double> beatTrack(const AgentParameters &params, const EventList &events, const EventList &beats);
+loia::Vec<double> beatTrack(const AgentParameters &params, const EventList &events, const EventList &beats);
 
 /** Perform beat tracking.
        *  @param events The onsets or peaks in a feature list
        *  @return The list of beats, or an empty list if beat tracking fails
        */
-std::vector<double> beatTrack(const AgentParameters &params, const EventList &events);
+loia::Vec<double> beatTrack(const AgentParameters &params, const EventList &events);
 
-std::vector<double> beatTrack(const EventList &events);
+loia::Vec<double> beatTrack(const EventList &events);
 
 } // namespace BeatTracker
 

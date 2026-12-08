@@ -360,7 +360,7 @@ Result<AudioRenderResult> Document::render_audio(const AudioOptions &options, By
             false,
         });
 
-        // run_prepared_audio removes the file on any post-open failure/exception,
+        // run_prepared_audio removes the file on any post-open failure,
         // so arm TempFile cleanup only after run() succeeds to avoid double removal.
         rendered.emplace(prepared->run(file->path, options.cancelled));
         if (*rendered) file->armed = true;

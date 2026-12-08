@@ -94,8 +94,6 @@ struct OutputSpec {
                audio_channel_count == other.audio_channel_count;
     }
 
-    inline bool operator!=(const OutputSpec &other) const { return !this->operator==(other); }
-
     loia::String dump() const {
         return loia::format("sampleRate: {}, samplesPerChannel: {}, audioChannelCount: {}", sample_rate, samples_per_channel,
                             audio_channel_count);
@@ -184,8 +182,6 @@ struct AudioResourceMeta {
     bool operator==(const AudioResourceMeta &other) const noexcept {
         return id == other.id && vendor == other.vendor && type == other.type && attributes == other.attributes;
     }
-
-    bool operator!=(const AudioResourceMeta &other) const noexcept { return !(*this == other); }
 
     bool operator<(const AudioResourceMeta &other) const noexcept {
         if (id != other.id) {
@@ -361,8 +357,6 @@ struct AudioFxParams {
                categories == other.categories && configuration == other.configuration;
     }
 
-    bool operator!=(const AudioFxParams &other) const noexcept { return !(*this == other); }
-
     bool operator<(const AudioFxParams &other) const noexcept {
         return resource_meta < other.resource_meta && chain_order < other.chain_order;
     }
@@ -394,8 +388,6 @@ struct ControlParams {
     bool muted = false;
 
     bool operator==(const ControlParams &other) const { return muted == other.muted && volume == other.volume && balance == other.balance; }
-
-    bool operator!=(const ControlParams &other) const { return !this->operator==(other); }
 };
 
 enum class AudioSourceType { UNDEFINED = -1, FLUID, VSTI, MUSE_SAMPLER };
@@ -423,8 +415,6 @@ struct AudioSourceParams {
     bool operator==(const AudioSourceParams &other) const {
         return type() == other.type() && resource_meta == other.resource_meta && configuration == other.configuration;
     }
-
-    bool operator!=(const AudioSourceParams &other) const { return !this->operator==(other); }
 };
 
 using AudioInputParams = AudioSourceParams;

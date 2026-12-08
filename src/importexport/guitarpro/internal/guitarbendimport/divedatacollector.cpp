@@ -24,8 +24,8 @@
 #include <loia/utility.h>
 
 #include "diveinfoconverter.h"
-#include <engraving/dom/chord.h>
-#include <engraving/dom/note.h>
+#include "engraving/dom/chord.h"
+#include "engraving/dom/note.h"
 
 using namespace mu::engraving;
 

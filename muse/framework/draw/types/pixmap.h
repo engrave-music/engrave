@@ -53,8 +53,6 @@ struct Pixmap {
 
     bool operator==(const Pixmap &o) const { return size_ == o.size_ && key_ == o.key_ && data_ == o.data_; }
 
-    bool operator!=(const Pixmap &o) const { return !this->operator==(o); }
-
 
 private:
 

@@ -704,15 +704,13 @@ bool Instrument::operator==(const Instrument &i) const {
     return equal;
 }
 
-bool Instrument::operator!=(const Instrument &i) const { return !(*this == i); }
-
 //---------------------------------------------------------
 //   isDifferentInstrument
 ///   Checks if the passed instrument is a different instrument.
 ///   Does not compare channels.
 //---------------------------------------------------------
 
-bool Instrument::is_different_instrument(const Instrument &i) const { return this->operator!=(i); }
+bool Instrument::is_different_instrument(const Instrument &i) const { return *this != i; }
 
 loia::String Instrument::family() const {
     static const loia::String no_family = "-";

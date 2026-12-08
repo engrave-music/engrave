@@ -92,8 +92,6 @@ struct Location {
 
     bool operator==(const Location &other) const;
 
-    bool operator!=(const Location &other) const { return !(*this == other); }
-
 private:
 
     static int track(const EngravingItem *e);

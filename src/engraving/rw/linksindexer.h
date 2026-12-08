@@ -32,8 +32,6 @@ struct LinksIndexer {
         return last_local_index == i.last_local_index && last_linked_element_loc == i.last_linked_element_loc;
     }
 
-    inline bool operator!=(const LinksIndexer &i) const { return !this->operator==(i); }
-
     int assign_local_index(const Location &main_element_location) {
         if (last_linked_element_loc == main_element_location) {
             return ++last_local_index;

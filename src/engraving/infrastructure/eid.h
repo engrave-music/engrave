@@ -39,8 +39,6 @@ struct EID {
 
     inline bool operator==(const EID &other) const noexcept { return first_ == other.first_ && second_ == other.second_; }
 
-    inline bool operator!=(const EID &other) const noexcept { return first_ != other.first_ || second_ != other.second_; }
-
     // The two values the text form encodes; 0xFFFFFFFFFFFFFFFF is INVALID.
     loia::u64 first() const { return first_; }
 

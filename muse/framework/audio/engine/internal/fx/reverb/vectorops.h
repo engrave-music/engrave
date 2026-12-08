@@ -23,8 +23,6 @@
 #ifndef MUSE_AUDIO_VECTOROPS_H
 #define MUSE_AUDIO_VECTOROPS_H
 
-#include <stdlib.h>
-
 #include <loia/algo.h>
 #include <loia/types.h>
 #include <loia/utility.h>
@@ -38,10 +36,6 @@
 //
 
 namespace muse::audio::fx { namespace vo {
-inline void *allocate(loia::i32 bytes) { return ::malloc(bytes); }
-
-inline void free(void *ptr) { return ::free(ptr); }
-
 template <class T>
 void copy(const T *src, T *dst, loia::i32 n) {
     loia::mem_copy(dst, src, static_cast<loia::usize>(n) * sizeof(T));

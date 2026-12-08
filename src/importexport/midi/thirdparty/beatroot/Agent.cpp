@@ -17,7 +17,9 @@
 #include "BeatTracker.h"
 #include "AgentList.h"
 
-#include <cmath>
+#include <loia/math.h>
+#include <loia/types.h>
+#include <loia/utility.h>
 
 const double AgentParameters::DEFAULT_POST_MARGIN_FACTOR = 0.3;
 const double AgentParameters::DEFAULT_PRE_MARGIN_FACTOR = 0.15;
@@ -44,7 +46,7 @@ Agent *Agent::clone() const {
 void Agent::accept(const Event &e, double err, int beats) {
     beatTime = e.time;
     events.push_back(e);
-    if (std::fabs(initialBeatInterval - beatInterval - err / correctionFactor) < maxChange * initialBeatInterval) {
+    if (loia::fabs(initialBeatInterval - beatInterval - err / correctionFactor) < maxChange * initialBeatInterval) {
         beatInterval += err / correctionFactor; // Adjust tempo
     }
     beatCount += beats;
@@ -63,10 +65,10 @@ bool Agent::considerAsBeat(const Event &e, AgentList &a) {
             phaseScore = -1.0; // flag agent to be deleted
             return false;
         }
-        double beats = nearbyint((e.time - beatTime) / beatInterval);
+        double beats = loia::nearbyint((e.time - beatTime) / beatInterval);
         double err = e.time - beatTime - beats * beatInterval;
         if ((beats > 0) && (-preMargin <= err) && (err <= postMargin)) {
-            if (std::fabs(err) > innerMargin) {
+            if (loia::fabs(err) > innerMargin) {
                 // Create new agent that skips this event (avoids
                 // large phase jump)
                 a.add(clone());
@@ -79,17 +81,22 @@ bool Agent::considerAsBeat(const Event &e, AgentList &a) {
 }
 
 void Agent::fillBeats(double start) {
-    EventList::iterator it = events.begin();
-    if (it == events.end()) return;
-    double prevBeat = it->time;
-    for (++it; it != events.end(); ++it) {
-        double nextBeat = it->time;
-        double beats = nearbyint((nextBeat - prevBeat) / beatInterval - 0.01); // prefer slow
+    if (events.empty()) return;
+    EventList filled;
+    filled.reserve(events.size());
+    filled.push_back(events[0]);
+    double prevBeat = events[0].time;
+    for (loia::usize i = 1; i < events.size(); ++i) {
+        const Event &ev = events[i];
+        double nextBeat = ev.time;
+        double beats = loia::nearbyint((nextBeat - prevBeat) / beatInterval - 0.01); // prefer slow
         double currentInterval = (nextBeat - prevBeat) / beats;
         for (; (nextBeat > start) && (beats > 1.5); --beats) {
             prevBeat += currentInterval;
-            events.insert(it, Event(prevBeat, 0));
+            filled.push_back(Event(prevBeat, 0));
         }
+        filled.push_back(ev);
         prevBeat = nextBeat;
     }
+    events = loia::move(filled);
 }

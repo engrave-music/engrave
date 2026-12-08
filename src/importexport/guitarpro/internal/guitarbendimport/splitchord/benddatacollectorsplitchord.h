@@ -27,8 +27,8 @@
 #include <loia/vec.h>
 
 #include "benddatacontextsplitchord.h"
-#include <engraving/types/pitchvalue.h>
-#include <engraving/types/types.h>
+#include "engraving/types/pitchvalue.h"
+#include "engraving/types/types.h"
 
 namespace mu::engraving {
 struct Note;

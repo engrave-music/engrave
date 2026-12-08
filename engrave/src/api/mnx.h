@@ -9,6 +9,6 @@
 
 namespace engrave {
 // Imports an MNX document. Malformed input (invalid JSON, a schema violation or a semantic
-// error) comes back as the error message; it does not throw.
+// error) is returned as an unexpected error message.
 loia::Expected<music::ScoreProject, loia::String> open_mnx(music::EngineContext &context, loia::StrView bytes);
 } // namespace engrave

@@ -51,8 +51,6 @@ struct FontDataKey {
 
     inline bool operator==(const FontDataKey &o) const noexcept { return bold_ == o.bold_ && italic_ == o.italic_ && family_ == o.family_; }
 
-    inline bool operator!=(const FontDataKey &o) const noexcept { return !this->operator==(o); }
-
     inline bool operator<(const FontDataKey &o) const noexcept {
         if (bold_ != o.bold_) {
             return bold_ < o.bold_;
@@ -103,8 +101,6 @@ struct FaceKey {
     inline bool operator==(const FaceKey &o) const noexcept {
         return type == o.type && data_key == o.data_key && pixel_size == o.pixel_size;
     }
-
-    inline bool operator!=(const FaceKey &o) const noexcept { return !this->operator==(o); }
 
     inline bool operator<(const FaceKey &o) const noexcept {
         if (type != o.type) {

@@ -23,8 +23,8 @@
 
 #include <loia/hash_map.h>
 
+#include "engraving/types/pitchvalue.h"
 #include "guitarbendimporttypes.h"
-#include <engraving/types/pitchvalue.h>
 
 namespace mu::engraving {
 struct Chord;

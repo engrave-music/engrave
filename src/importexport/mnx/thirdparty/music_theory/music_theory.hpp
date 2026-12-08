@@ -24,13 +24,12 @@
 #ifndef MUSIC_THEORY_HPP
 #define MUSIC_THEORY_HPP
 
-#include <array>
-#include <vector>
-#include <cmath>
-#include <algorithm>
-#include <optional>
-
+#include <loia/array.h>
 #include <loia/io.h>
+#include <loia/math.h>
+#include <loia/optional.h>
+#include <loia/traits.h>
+#include <loia/vec.h>
 
 /*
 This header-only library has no dependencies and can be shared into any other library merely
@@ -45,13 +44,13 @@ constexpr int STANDARD_NUMBER_OF_STAFFLINES = 5; ///< The standard number of lin
 constexpr int STANDARD_DIATONIC_STEPS = 7; ///< currently this is the only supported number of diatonic steps.
 constexpr int STANDARD_12EDO_STEPS = 12;   ///< this can be overriden when constructing a @ref Transposer instance.
 
-constexpr std::array<int, STANDARD_DIATONIC_STEPS> MAJOR_KEYMAP = { 0, 2, 4, 5, 7, 9, 11 };     ///< keymap for 12-EDO major keys
-constexpr std::array<int, STANDARD_DIATONIC_STEPS> MINOR_KEYMAP = { 0, 2, 3, 5, 7, 8, 10 };     ///< keymap for 12-EDO minor keys
+constexpr loia::Array<int, STANDARD_DIATONIC_STEPS> MAJOR_KEYMAP = { 0, 2, 4, 5, 7, 9, 11 };     ///< keymap for 12-EDO major keys
+constexpr loia::Array<int, STANDARD_DIATONIC_STEPS> MINOR_KEYMAP = { 0, 2, 3, 5, 7, 8, 10 };     ///< keymap for 12-EDO minor keys
 
 /// @brief Array of chromatic intervals. Each member array contains
 ///     - the number of fifths to add, which is also the key signature adjustment for the interval
 ///     - the number of octaves to subtract
-constexpr std::array<std::array<int, 2>, STANDARD_DIATONIC_STEPS> DIATONIC_INTERVAL_ADJUSTMENTS = { {
+constexpr loia::Array<loia::Array<int, 2>, STANDARD_DIATONIC_STEPS> DIATONIC_INTERVAL_ADJUSTMENTS = { {
     { 0,  0 },  // unison
     { 2, -1 },  // second
     { 4, -2 },  // third
@@ -98,7 +97,7 @@ struct Pitch
     int alteration{};    ///< The alteration relative to the natural note name, in EDO divisions.
 };
 
-static constexpr std::array<music_theory::NoteName, music_theory::STANDARD_DIATONIC_STEPS> noteNames = {
+static constexpr loia::Array<music_theory::NoteName, music_theory::STANDARD_DIATONIC_STEPS> noteNames = {
     NoteName::C, NoteName::D, NoteName::E, NoteName::F, NoteName::G, NoteName::A, NoteName::B
 };
 
@@ -148,7 +147,7 @@ constexpr int calcDisplacement(const Pitch& pitch)
 template <typename T>
 constexpr T sign(T n)
 {
-    static_assert(std::is_arithmetic_v<T>, "sign requires a numeric type");
+    static_assert(loia::is_arithmetic_v<T>, "sign requires a numeric type");
     return n < T(0) ? T(-1) : T(1);
 }
 
@@ -160,8 +159,8 @@ constexpr T sign(T n)
 template <typename T>
 constexpr T signedModulus(T n, T d)
 {
-    static_assert(std::is_integral_v<T>, "signedModulus requires an integer type");
-    return sign(n) * (std::abs(n) % d);
+    static_assert(loia::is_integral_v<T>, "signedModulus requires an integer type");
+    return sign(n) * (loia::abs(n) % d);
 }
 
 /// @brief Calculates a positive modulus in the range [0, d-1], even for negative dividends.
@@ -173,7 +172,7 @@ constexpr T signedModulus(T n, T d)
 template <typename T>
 constexpr T positiveModulus(T n, T d, T* q = nullptr)
 {
-    static_assert(std::is_integral_v<T>, "positiveModulus requires an integer type");
+    static_assert(loia::is_integral_v<T>, "positiveModulus requires an integer type");
     if (q) *q = n / d;
     T result = signedModulus(n, d);
     if (result < 0) {
@@ -215,7 +214,7 @@ constexpr int calcAlterationFromKeySigChange(int interval, int keySigChange)
     int diatonic = positiveModulus(interval, STANDARD_DIATONIC_STEPS);
     int expectedKeyChange = DIATONIC_INTERVAL_ADJUSTMENTS[diatonic][0];
     if (interval < 0) {
-        if (std::abs(expectedKeyChange) > 1) { // imperfect intervals
+        if (loia::abs(expectedKeyChange) > 1) { // imperfect intervals
             expectedKeyChange -= STANDARD_DIATONIC_STEPS;
         }
     }
@@ -234,7 +233,7 @@ constexpr int calcKeySigChangeFromInterval(int interval, int chromaticAlteration
     const int diatonic = positiveModulus(interval, STANDARD_DIATONIC_STEPS);
     int expectedKeyChange = DIATONIC_INTERVAL_ADJUSTMENTS[diatonic][0];
     if (interval < 0) {
-        if (std::abs(expectedKeyChange) > 1) { // imperfect intervals
+        if (loia::abs(expectedKeyChange) > 1) { // imperfect intervals
             expectedKeyChange -= STANDARD_DIATONIC_STEPS;
         }
     }
@@ -262,7 +261,7 @@ private:
     int m_displacement;
     int m_alteration;               // alteration from key signature
     int m_numberOfEdoDivisions;     // number of divisions in the EDO (default 12)
-    std::vector<int> m_keyMap;      // step map for the EDO
+    loia::Vec<int> m_keyMap;        // step map for the EDO
 
 public:
     /// @brief Constructs a 12-EDO major-scale transposer for a spelled pitch.
@@ -274,7 +273,7 @@ public:
 
     /// @brief Constructor function
     /// @param displacement     the scale step displacement value. 0 signifies the tonic in the C4 (middle-C) octave.
-    /// With the default values @p isMinor = `false` and @p keyMap = `std::nullopt`, 0 is C4.
+    /// With the default values @p isMinor = `false` and @p keyMap = `loia::nullopt`, 0 is C4.
     /// @param alteration       the number of EDO divisions by which the pitch is altered. This corresponds to the accidental on a note.
     /// 0 signifies that the note has no accidental in the key signature.
     /// @param isMinor          true if you wish to use the default keymap for minor mode. (Ignored if @p keyMap is provided.)
@@ -282,7 +281,7 @@ public:
     /// @param keyMap           a 7-element map specifying the starting EDO division of each diatonic step. 12-EDO Major (the default) is { 0, 2, 4, 5, 7, 9, 11 }.
     Transposer(int displacement, int alteration,
         bool isMinor = false, int numberOfEdoDivisions = STANDARD_12EDO_STEPS,
-        const std::optional <std::vector<int>>& keyMap = std::nullopt)
+        const loia::Optional<loia::Vec<int>>& keyMap = loia::nullopt)
         : m_displacement(displacement), m_alteration(alteration), m_numberOfEdoDivisions(numberOfEdoDivisions)
     {
         if (keyMap) {
@@ -315,7 +314,7 @@ public:
     void enharmonicTranspose(int diatonicSteps)
     {
         const int stepSign = sign(diatonicSteps);
-        for (int i = 0; i < std::abs(diatonicSteps); ++i) {
+        for (int i = 0; i < loia::abs(diatonicSteps); ++i) {
             const int keyStepEnharmonic = calcStepsBetweenScaleDegrees(m_displacement, m_displacement + stepSign);
             diatonicTranspose(stepSign);
             m_alteration -= stepSign * keyStepEnharmonic;
@@ -364,11 +363,11 @@ public:
      */
     void simplifySpelling()
     {
-        while (std::abs(m_alteration) > 0) {
+        while (loia::abs(m_alteration) > 0) {
             const int currSign = sign(m_alteration);
-            const int currAbsDisp = std::abs(m_alteration);
+            const int currAbsDisp = loia::abs(m_alteration);
             enharmonicTranspose(currSign);
-            if (std::abs(m_alteration) >= currAbsDisp) {
+            if (loia::abs(m_alteration) >= currAbsDisp) {
                 enharmonicTranspose(-currSign);
                 return;
             }
@@ -410,9 +409,9 @@ public:
 private:
     int calcFifthSteps() const
     {
-        // std::log(3.0 / 2.0) / std::log(2.0) is 0.5849625007211562.
+        // loia::log(3.0 / 2.0) / loia::log(2.0) is 0.5849625007211562.
         static constexpr double kFifthsMultiplier = 0.5849625007211562;
-        return static_cast<int>(std::floor(m_numberOfEdoDivisions * kFifthsMultiplier) + 0.5);
+        return static_cast<int>(loia::floor(m_numberOfEdoDivisions * kFifthsMultiplier) + 0.5);
     }
 
     int calcScaleDegree(int interval) const
@@ -441,7 +440,7 @@ private:
     int calcStepsInNormalizedInterval(int intervalNormalized) const
     {
         const int fifthSteps = calcFifthSteps();
-        const int index = std::abs(intervalNormalized);
+        const int index = loia::abs(intervalNormalized);
         const int plusFifths = DIATONIC_INTERVAL_ADJUSTMENTS[index][0];    // number of fifths
         const int minusOctaves = DIATONIC_INTERVAL_ADJUSTMENTS[index][1];  // number of octaves
 

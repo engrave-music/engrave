@@ -23,11 +23,10 @@
 #pragma once
 
 #include <assert.h>
-#include <stdlib.h>
 
-#include <loia/algo.h>
 #include <loia/types.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "vectorops.h"
 
@@ -40,18 +39,11 @@
 namespace muse::audio::fx {
 template <typename SampleT>
 struct CircularSampleBuffer {
-    CircularSampleBuffer() {}
-
-    ~CircularSampleBuffer() {
-        if (buffer_) {
-            free(buffer_);
-        }
-    }
+    CircularSampleBuffer() = default;
+    ~CircularSampleBuffer() = default;
 
     void set_size(int n) {
         if (n > allocated_size_) {
-            auto old_size = allocated_size_;
-
             auto find_larger_power_of_two = [](loia::i32 number) {
                 loia::i32 power_of2 = 1;
                 while (power_of2 < number) {
@@ -62,19 +54,15 @@ struct CircularSampleBuffer {
 
             allocated_size_ = find_larger_power_of_two(n);
             buffer_size_mask_ = allocated_size_ - 1;
-            buffer_ = (SampleT *) realloc(buffer_, allocated_size_ * sizeof(SampleT));
-
-            // Reset the new memory region
-            assert(buffer_);
-            loia::fill(buffer_ + old_size, buffer_ + allocated_size_, 0.f);
+            buffer_.resize(static_cast<loia::usize>(allocated_size_));
         }
     }
 
     int get_allocated_size() const { return allocated_size_; }
 
     void reset() {
-        if (buffer_ && allocated_size_ > 0) {
-            loia::mem_set(buffer_, 0, sizeof(SampleT) * allocated_size_);
+        if (!buffer_.empty()) {
+            loia::mem_set(buffer_.data(), 0, sizeof(SampleT) * buffer_.size());
         }
         position_index_ = 0;
     }
@@ -108,24 +96,24 @@ private:
 public:
     void write_block(int start_offset, int n, const SampleT *source_block) {
         split_block_offset_function(start_offset, n, [this, source_block](int buffer_off, int sample_off, int n) {
-            vo::copy(&source_block[sample_off], &buffer_[buffer_off], n);
+            vo::copy(&source_block[sample_off], buffer_.data() + buffer_off, n);
         });
     }
 
     void read_block_with_gain(int start_offset, int n, SampleT *target_block, float gain_factor) const {
         split_block_offset_function(start_offset, n, [this, target_block, gain_factor](int buffer_off, int sample_off, int n) {
-            vo::constant_multiply(&buffer_[buffer_off], gain_factor, &target_block[sample_off], n);
+            vo::constant_multiply(buffer_.data() + buffer_off, gain_factor, &target_block[sample_off], n);
         });
     }
 
     void read_add_block_with_gain(int start_offset, int n, SampleT *target_block, float gain_factor) const {
         split_block_offset_function(start_offset, n, [this, target_block, gain_factor](int buffer_off, int sample_off, int n) {
-            vo::constant_multiply_and_add(&buffer_[buffer_off], gain_factor, &target_block[sample_off], n);
+            vo::constant_multiply_and_add(buffer_.data() + buffer_off, gain_factor, &target_block[sample_off], n);
         });
     }
 
 private:
-    SampleT *buffer_ = nullptr;
+    loia::Vec<SampleT> buffer_;
 
     int position_index_ = 0;   // position of sample index 0 inside _buffer. This is where the next sample will be written to
     int allocated_size_ = 0;   // 2^n buffer size

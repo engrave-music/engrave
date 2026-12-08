@@ -68,8 +68,6 @@ public:
 
     friend bool operator==(const RepeatSegment &lhs, const RepeatSegment &rhs) noexcept;
 
-    inline friend bool operator!=(const RepeatSegment &lhs, const RepeatSegment &rhs) noexcept { return !(lhs == rhs); }
-
     friend struct RepeatList;
 private:
     loia::Vec<const Measure *> measure_list_;

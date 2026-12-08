@@ -60,7 +60,6 @@ struct Color {
     Color inverted() const noexcept;
 
     bool operator==(const Color &other) const noexcept;
-    bool operator!=(const Color &other) const noexcept;
 
     bool is_valid() const noexcept;
 

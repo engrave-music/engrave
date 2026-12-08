@@ -407,15 +407,9 @@ struct Align {
 
     inline bool operator==(const Align &a) const { return a.vertical == vertical && a.horizontal == horizontal; }
 
-    inline bool operator!=(const Align &a) const { return !operator==(a); }
-
     inline bool operator==(const AlignV &a) const { return a == vertical; }
 
-    inline bool operator!=(const AlignV &a) const { return !operator==(a); }
-
     inline bool operator==(const AlignH &a) const { return a == horizontal; }
-
-    inline bool operator!=(const AlignH &a) const { return !operator==(a); }
 };
 
 // P_TYPE::PLACEMENT_V
@@ -762,8 +756,6 @@ struct OrnamentInterval {
 
     inline bool operator==(const OrnamentInterval &interval) const { return step == interval.step && type == interval.type; }
 
-    inline bool operator!=(const OrnamentInterval &interval) const { return !operator==(interval); }
-
     static bool is_perfect_step(IntervalStep step) {
         static constexpr IntervalStep vals[] = {IntervalStep::UNISON, IntervalStep::FOURTH, IntervalStep::FIFTH, IntervalStep::OCTAVE};
         static const loia::HashSet<IntervalStep> perfect_steps = loia::HashSet<IntervalStep>::from_span(vals);
@@ -1050,8 +1042,6 @@ struct InstrumentTrackId {
         return part_id == other.part_id && instrument_id == other.instrument_id;
     }
 
-    bool operator!=(const InstrumentTrackId &other) const noexcept { return !operator==(other); }
-
     bool operator<(const InstrumentTrackId &other) const noexcept {
         if (part_id != other.part_id) return part_id < other.part_id;
         return instrument_id < other.instrument_id;
@@ -1255,8 +1245,6 @@ static inline bool operator>(Key a, int b) { return static_cast<int>(a) > b; }
 static inline bool operator<(Key a, int b) { return static_cast<int>(a) < b; }
 
 static inline bool operator==(const Key a, const Key b) { return int(a) == int(b); }
-
-static inline bool operator!=(const Key a, const Key b) { return static_cast<int>(a) != static_cast<int>(b); }
 
 static inline Key operator+=(Key &a, const Key &b) { return a = Key(static_cast<int>(a) + static_cast<int>(b)); }
 

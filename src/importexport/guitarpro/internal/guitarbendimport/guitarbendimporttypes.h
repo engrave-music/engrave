@@ -26,8 +26,8 @@
 #include <loia/hash_map.h>
 #include <loia/vec.h>
 
-#include <engraving/types/fraction.h>
-#include <engraving/types/types.h>
+#include "engraving/types/fraction.h"
+#include "engraving/types/types.h"
 
 namespace mu::engraving {
 struct Note;

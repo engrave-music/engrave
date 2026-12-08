@@ -126,7 +126,7 @@ struct ScoreAudioMixDefaults {
     }
 };
 
-// Reads audiosettings.json from MSCZ bytes. Never throws: invalid archives,
+// Reads audiosettings.json from MSCZ bytes. Always succeeds: invalid archives,
 // absent files and malformed JSON all produce neutral defaults. Values outside
 // the supported range are ignored field by field.
 ScoreAudioMixDefaults score_audio_mix_defaults(loia::StrView mscz_bytes);

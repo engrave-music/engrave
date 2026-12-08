@@ -118,8 +118,6 @@ struct WriteContext {
                metadata_override == c.metadata_override && range_value == c.range_value;
     }
 
-    inline bool operator!=(const WriteContext &c) const { return !this->operator==(c); }
-
 private:
 
     const Score *score_ = nullptr;

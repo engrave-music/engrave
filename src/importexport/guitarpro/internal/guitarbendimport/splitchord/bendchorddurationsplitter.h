@@ -24,7 +24,7 @@
 
 #include <loia/vec.h>
 
-#include <engraving/types/fraction.h>
+#include "engraving/types/fraction.h"
 
 namespace mu::iex::guitarpro {
 struct BendChordDurationSplitter {

@@ -27,6 +27,7 @@
 #include <loia/path.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/time.h>
 #include <loia/types.h>
 #include <loia/utility.h>
 #include <zlib.h>
@@ -217,21 +218,6 @@ enum {
     PERM_MASK = 0777
 };
 } // namespace UnixFileAttributes
-
-static tm read_ms_dos_date(const loia::u8 *src) {
-    tm tm;
-    uint dos_date = read_u_int(src);
-    loia::u64 u_date;
-    u_date = (loia::u64) (dos_date >> 16);
-    tm.tm_mday = (u_date & 0x1f);
-    tm.tm_mon = ((u_date & 0x1E0) >> 5) - 1;
-    tm.tm_year = (((u_date & 0x0FE00) >> 9) + 1980 - 1900);
-    tm.tm_hour = ((dos_date & 0xF800) >> 11);
-    tm.tm_min = ((dos_date & 0x7E0) >> 5);
-    tm.tm_sec = ((dos_date & 0x1f) << 1);
-
-    return tm;
-}
 
 // for details, see http://www.pkware.com/documents/casestudies/APPNOTE.TXT
 
@@ -639,7 +625,6 @@ ZipContainer::FileInfo ZipContainer::Impl::fill_file_info(loia::usize index) con
     file_info.file_path = fix_file_path(header.file_name);
     file_info.crc = read_u_int(header.h.crc_32);
     file_info.size = read_u_int(header.h.uncompressed_size);
-    file_info.last_modified = read_ms_dos_date(header.h.last_mod_file);
 
     return file_info;
 }
@@ -680,14 +665,14 @@ void ZipContainer::Impl::add_entry(EntryType type, loia::StrView input_file_name
     write_u_short(header.h.version_needed, ZIP_VERSION);
     write_u_int(header.h.uncompressed_size, (uint) contents.size());
 
-    time_t t = time(0); // get time now
-    tm now;
-#ifdef WIN32
-    localtime_s(&now, &t);
+    const time_t t = static_cast<time_t>(loia::SystemClock::now().since_unix_epoch().as_s());
+    tm now{};
+#ifdef _WIN32
+    const bool have_time = localtime_s(&now, &t) == 0;
 #else
-    localtime_r(&t, &now);
+    const bool have_time = localtime_r(&t, &now) != nullptr;
 #endif
-    write_ms_dos_date(header.h.last_mod_file, now);
+    write_ms_dos_date(header.h.last_mod_file, have_time ? now : tm{});
     loia::Vec<loia::u8> data;
     if (compression == ZipContainer::ALWAYS_COMPRESS) {
         write_u_short(header.h.compression_method, COMPRESSION_METHOD_DEFLATED);

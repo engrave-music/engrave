@@ -27,12 +27,12 @@
 
 #include "../bendinfoconverter.h"
 #include "bendchorddurationsplitter.h"
+#include "engraving/dom/chord.h"
+#include "engraving/dom/note.h"
+#include "engraving/dom/score.h"
+#include "engraving/dom/tie.h"
+#include "engraving/dom/tuplet.h"
 #include "log.h"
-#include <engraving/dom/chord.h>
-#include <engraving/dom/note.h>
-#include <engraving/dom/score.h>
-#include <engraving/dom/tie.h>
-#include <engraving/dom/tuplet.h>
 
 using namespace mu::engraving;
 

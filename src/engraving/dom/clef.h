@@ -47,7 +47,6 @@ struct ClefTypeList {
     ClefTypeList(ClefType a) : concert_clef(a), transposing_clef(a) {}
 
     bool operator==(const ClefTypeList &t) const noexcept;
-    bool operator!=(const ClefTypeList &t) const noexcept;
 };
 
 ///   Info about a clef.

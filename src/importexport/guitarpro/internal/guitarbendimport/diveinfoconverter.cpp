@@ -24,7 +24,7 @@
 #include <loia/math.h>
 #include <loia/utility.h>
 
-#include <engraving/dom/note.h>
+#include "engraving/dom/note.h"
 
 using namespace mu::engraving;
 

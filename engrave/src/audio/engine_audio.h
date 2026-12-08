@@ -239,7 +239,7 @@ struct AudioRenderResult {
 // (engine_audio_tracks); tracks outside the excerpt keep neutral values and
 // are skipped as muted.
 //
-// Never throws; inspect AudioRenderResult.
+// Inspect AudioRenderResult for failure details.
 // prepare_score_audio() followed by run_prepared_audio() on the same thread.
 AudioRenderResult export_score_audio(EngineAudio &audio, mu::engraving::MasterScore *master, const AudioRenderRequest &request);
 

@@ -17,8 +17,8 @@
 #include "Agent.h"
 #include "AgentList.h"
 
-#include <vector>
-#include <cmath>
+#include <loia/math.h>
+#include <loia/vec.h>
 
 double Induction::clusterWidth = 0.025;
 double Induction::minIOI = 0.070;
@@ -31,17 +31,17 @@ AgentList Induction::beatInduction(const AgentParameters &params, const EventLis
     int i, j, b, bestCount;
     bool submult;
     int intervals = 0;      // number of interval clusters
-    std::vector<int> bestn; // count of high-scoring clusters
+    loia::Vec<int> bestn; // count of high-scoring clusters
     bestn.resize(topN);
 
     double ratio, err;
     int degree;
-    int maxClusterCount = (int) ceil((maxIOI - minIOI) / clusterWidth);
-    std::vector<double> clusterMean;
+    int maxClusterCount = (int) loia::ceil((maxIOI - minIOI) / clusterWidth);
+    loia::Vec<double> clusterMean;
     clusterMean.resize(maxClusterCount);
-    std::vector<int> clusterSize;
+    loia::Vec<int> clusterSize;
     clusterSize.resize(maxClusterCount);
-    std::vector<int> clusterScore;
+    loia::Vec<int> clusterScore;
     clusterScore.resize(maxClusterCount);
 
     EventList::const_iterator ptr1, ptr2;
@@ -67,8 +67,8 @@ AgentList Induction::beatInduction(const AgentParameters &params, const EventLis
             if (ioi > maxIOI) // ioi too long
                 break;
             for (b = 0; b < intervals; b++) // assign to nearest cluster
-                if (std::fabs(clusterMean[b] - ioi) < clusterWidth) {
-                    if ((b < intervals - 1) && (std::fabs(clusterMean[b + 1] - ioi) < std::fabs(clusterMean[b] - ioi))) {
+                if (loia::fabs(clusterMean[b] - ioi) < clusterWidth) {
+                    if ((b < intervals - 1) && (loia::fabs(clusterMean[b + 1] - ioi) < loia::fabs(clusterMean[b] - ioi))) {
                         b++; // next cluster is closer
                     }
                     clusterMean[b] = (clusterMean[b] * clusterSize[b] + ioi) / (clusterSize[b] + 1);
@@ -94,7 +94,7 @@ AgentList Induction::beatInduction(const AgentParameters &params, const EventLis
                                     // TODO: they are now in order, so don't need the 2nd loop
                                     // TODO: check BOTH sides before averaging or upper gps don't work
         for (i = b + 1; i < intervals; i++)
-            if (std::fabs(clusterMean[b] - clusterMean[i]) < clusterWidth) {
+            if (loia::fabs(clusterMean[b] - clusterMean[i]) < clusterWidth) {
                 clusterMean[b] = (clusterMean[b] * clusterSize[b] + clusterMean[i] * clusterSize[i]) / (clusterSize[b] + clusterSize[i]);
                 clusterSize[b] = clusterSize[b] + clusterSize[i];
                 --intervals;
@@ -123,14 +123,14 @@ AgentList Induction::beatInduction(const AgentParameters &params, const EventLis
             ratio = clusterMean[b] / clusterMean[i];
             submult = ratio < 1;
             if (submult)
-                degree = (int) nearbyint(1 / ratio);
+                degree = (int) loia::nearbyint(1 / ratio);
             else
-                degree = (int) nearbyint(ratio);
+                degree = (int) loia::nearbyint(ratio);
             if ((degree >= 2) && (degree <= 8)) {
                 if (submult)
-                    err = std::fabs(clusterMean[b] * degree - clusterMean[i]);
+                    err = loia::fabs(clusterMean[b] * degree - clusterMean[i]);
                 else
-                    err = std::fabs(clusterMean[b] - clusterMean[i] * degree);
+                    err = loia::fabs(clusterMean[b] - clusterMean[i] * degree);
                 if (err < (submult ? clusterWidth : clusterWidth * degree)) {
                     if (degree >= 5)
                         degree = 1;
@@ -154,18 +154,18 @@ AgentList Induction::beatInduction(const AgentParameters &params, const EventLis
             if (i == b) continue;
             ratio = clusterMean[b] / clusterMean[i];
             if (ratio < 1) {
-                degree = (int) nearbyint(1 / ratio);
+                degree = (int) loia::nearbyint(1 / ratio);
                 if ((degree >= 2) && (degree <= 8)) {
-                    err = std::fabs(clusterMean[b] * degree - clusterMean[i]);
+                    err = loia::fabs(clusterMean[b] * degree - clusterMean[i]);
                     if (err < clusterWidth) {
                         newSum += clusterMean[i] / degree * clusterScore[i];
                         newWeight += clusterScore[i];
                     }
                 }
             } else {
-                degree = (int) nearbyint(ratio);
+                degree = (int) loia::nearbyint(ratio);
                 if ((degree >= 2) && (degree <= 8)) {
-                    err = std::fabs(clusterMean[b] - degree * clusterMean[i]);
+                    err = loia::fabs(clusterMean[b] - degree * clusterMean[i]);
                     if (err < clusterWidth * degree) {
                         newSum += clusterMean[i] * degree * clusterScore[i];
                         newWeight += clusterScore[i];

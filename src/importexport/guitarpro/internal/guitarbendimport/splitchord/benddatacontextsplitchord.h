@@ -25,7 +25,7 @@
 #include <loia/btree.h>
 
 #include "../guitarbendimporttypes.h"
-#include <engraving/types/types.h>
+#include "engraving/types/types.h"
 
 namespace mu::iex::guitarpro {
 struct BendDataContextSplitChord {

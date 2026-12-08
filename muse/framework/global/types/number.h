@@ -102,11 +102,7 @@ struct NumberT {
 
     inline bool operator==(const NumberT<T> &n) const noexcept { return muse::is_equal(val_, n.val_); }
 
-    inline bool operator!=(const NumberT<T> &n) const noexcept { return !muse::is_equal(val_, n.val_); }
-
     inline bool operator==(T n) const noexcept { return muse::is_equal(val_, n); }
-
-    inline bool operator!=(T n) const noexcept { return !muse::is_equal(val_, n); }
 
     inline bool operator>(const NumberT<T> &n) const noexcept { return val_ > n.val_; }
 

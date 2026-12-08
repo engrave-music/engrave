@@ -13,7 +13,7 @@
 // score.pdf, all with the export defaults (144 dpi, transparent PNG, no page
 // background); --png-dpi=N changes the PNG resolution. It prints one JSON object on stdout. The exit status is 0 on
 // success, 2 for a returned error (printed as "error: Code: message") and 3 for
-// an exception.
+// an internal/I/O failure (printed as "exception: message").
 
 #include <algorithm>
 #include <cstdlib>

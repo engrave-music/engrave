@@ -56,15 +56,11 @@ struct PainterPath {
         operator PointF() const { return PointF(x, y); }
 
         bool operator==(const Element &e) const noexcept { return real_is_equal(x, e.x) && real_is_equal(y, e.y) && type == e.type; }
-
-        inline bool operator!=(const Element &e) const noexcept { return !operator==(e); }
     };
 
     PainterPath() = default;
 
     bool operator==(const PainterPath &other) const noexcept { return other.elements_ == elements_; }
-
-    bool operator!=(const PainterPath &other) const noexcept { return !operator==(other); }
 
     void move_to(const PointF &p);
 

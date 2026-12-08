@@ -23,9 +23,7 @@
 #ifndef MUSE_AUDIO_SIMDTYPES_H
 #define MUSE_AUDIO_SIMDTYPES_H
 
-#include <assert.h>
-#include <stdlib.h>
-
+#include <loia/alloc.h>
 #include <loia/types.h>
 #include <loia/utility.h>
 
@@ -46,31 +44,50 @@
  */
 
 namespace muse::audio::fx::simd {
+struct AlignedAllocHeader {
+    void *base;
+    loia::usize total_bytes;
+    loia::usize alloc_align;
+};
+
 /// reserve aligned memory. Needs to be freed with aligned_free()
 inline void *aligned_malloc(loia::usize required_bytes, loia::usize alignment) {
-    auto offset = alignment - 1 + sizeof(void *);
-    auto p1 = malloc(required_bytes + offset);
-    if (p1 == nullptr) {
+    if (alignment == 0 || (alignment & (alignment - 1)) != 0) {
         return nullptr;
     }
-    // figure out aligned position
-    void *p2 = (void *) (((loia::usize) (p1) + offset) & ~(alignment - 1));
-    // write malloced pointer in front of aligned data
-    ((void **) p2)[-1] = p1;
-    return p2;
+    const loia::usize alloc_align = alignment > alignof(AlignedAllocHeader) ? alignment : alignof(AlignedAllocHeader);
+    const loia::usize header_space =
+        alloc_align >= sizeof(AlignedAllocHeader) ? alloc_align : ((sizeof(AlignedAllocHeader) + alloc_align - 1) & ~(alloc_align - 1));
+    if (required_bytes > (~loia::usize(0)) - header_space) {
+        return nullptr;
+    }
+    const loia::usize total_bytes = header_space + required_bytes;
+    void *base = loia::alloc_bytes(total_bytes, alloc_align);
+    if (base == nullptr) {
+        return nullptr;
+    }
+    auto *user = static_cast<loia::u8 *>(base) + header_space;
+    const AlignedAllocHeader header{base, total_bytes, alloc_align};
+    loia::mem_copy(user - sizeof(AlignedAllocHeader), &header, sizeof(AlignedAllocHeader));
+    return user;
 }
 
 /// free memory allocated with aligned_malloc
 inline void aligned_free(void *p) {
     if (p) {
-        free(((void **) p)[-1]);
+        AlignedAllocHeader header{};
+        loia::mem_copy(&header, static_cast<const loia::u8 *>(p) - sizeof(AlignedAllocHeader), sizeof(AlignedAllocHeader));
+        loia::free_bytes(header.base, header.total_bytes, header.alloc_align);
     }
 }
 
 /// create a c++ class at an memory-aligned spot that needs to be deleted using aligned_delete
 template <typename cls>
 inline cls *aligned_new(int alignment) {
-    void *mem = aligned_malloc(sizeof(cls), alignment);
+    void *mem = alignment > 0 ? aligned_malloc(sizeof(cls), static_cast<loia::usize>(alignment)) : nullptr;
+    if (mem == nullptr) {
+        loia::oom_abort();
+    }
     return loia::construct_at(static_cast<cls *>(mem));
 }
 

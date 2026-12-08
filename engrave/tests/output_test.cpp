@@ -384,7 +384,7 @@ TEST(Output, ParallelPngEncodeMatchesSerialPages) {
 
 TEST(Output, CancellationAndCallbackExceptionsStopRenderAndRecover) {
     if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
-    // Serial: poll boundaries for PDF (5) and SVG/PNG (6) on a two-page score, plus PDF exception propagation.
+    // Serial: poll boundaries for PDF (5) and SVG/PNG (6) on a two-page score.
     {
         auto opened = music::test::open("slurs.mscz");
         ASSERT_TRUE(opened);

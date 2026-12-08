@@ -41,8 +41,6 @@ struct TimePosition {
 
     inline bool operator==(const TimePosition &other) const { return samples_ == other.samples_ && sample_rate_ == other.sample_rate_; }
 
-    inline bool operator!=(const TimePosition &other) const { return !this->operator==(other); }
-
     inline bool is_valid() const { return sample_rate_ > 0; }
 
     inline void forward(samples_t delta) {

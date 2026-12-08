@@ -152,8 +152,6 @@ struct Drumset {
         return percussion_panel_columns_ == other.percussion_panel_columns_;
     }
 
-    bool operator!=(const Drumset &other) const { return !(*this == other); }
-
 private:
     DrumInstrument drums_[::mu::engraving::drum_instruments];
     loia::usize percussion_panel_columns_ = 8;

@@ -952,7 +952,7 @@ TEST(AudioInternal, CancellationAcrossAllPhasesAndPublicationRecovers) {
         }
     }
 
-    // 3. Public API: pre-publication cancel, mid-publication cancel, callback throw, and cache cleanup.
+    // 3. Public API: pre-publication cancel, mid-publication cancel, and cache cleanup.
     const auto &state = *engrave::DocumentAccess::impl(document).engine;
     const auto check_cache_removed = [&] {
         const auto intermediate =

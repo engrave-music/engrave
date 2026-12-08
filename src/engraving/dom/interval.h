@@ -41,8 +41,6 @@ struct Interval {
     Interval reduced();
     bool is_zero() const;
 
-    bool operator!=(const Interval &a) const { return diatonic != a.diatonic || chromatic != a.chromatic; }
-
     bool operator==(const Interval &a) const { return diatonic == a.diatonic && chromatic == a.chromatic; }
 
     static Interval from_ornament_interval(OrnamentInterval orn_int);

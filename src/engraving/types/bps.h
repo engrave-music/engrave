@@ -34,8 +34,6 @@ struct BeatsPerMinute // beats per minute
 
     inline bool operator==(const BeatsPerMinute &other) const { return muse::real_is_equal(val, other.val); }
 
-    inline bool operator!=(const BeatsPerMinute &other) const { return !operator==(other); }
-
     inline bool operator>(const BeatsPerMinute &other) const { return val > other.val; }
 
     inline BeatsPerMinute operator*(const BeatsPerMinute &v) const { return BeatsPerMinute(val * v.val); }
@@ -55,8 +53,6 @@ struct BeatsPerSecond // beats per second
     constexpr BeatsPerSecond(double v) : val(v) {}
 
     inline bool operator==(const BeatsPerSecond &other) const { return muse::real_is_equal(val, other.val); }
-
-    inline bool operator!=(const BeatsPerSecond &other) const { return !operator==(other); }
 
     inline bool operator>(const BeatsPerSecond &other) const { return val > other.val; }
 

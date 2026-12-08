@@ -439,8 +439,6 @@ struct PropertyValue {
 
     bool operator==(const PropertyValue &v) const noexcept;
 
-    inline bool operator!=(const PropertyValue &v) const noexcept { return !this->operator==(v); }
-
     template <typename T>
     static PropertyValue from_value(const T &v) {
         return PropertyValue(v);

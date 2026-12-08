@@ -62,7 +62,7 @@ struct Document {
     // internals, and temporary strings used by the writer, so it is not a
     // total-process memory bound. Cancellation is polled in the writer and
     // during MIDI playback-store construction, but cannot interrupt layout or
-    // an in-progress deflate call. Throws std::runtime_error if the engine's
+    // an in-progress deflate call. Returns ENGINE_FAILURE if the engine's
     // writer fails. The restricted 4.70 writer also charges 64 times its
     // intermediate score and style XML sizes before parsing; this can reject
     // a capture whose final bytes would fit. Parsing itself cannot be
@@ -98,7 +98,7 @@ struct Document {
     // Draws pages of the selected score. InvalidArgument for an unknown format, a
     // page range outside the score, a PNG dpi outside 36..1200 or a non-default
     // dpi for PDF/SVG; ResourceLimit for a page the renderer's size limit rejects.
-    // Throws std::runtime_error if the engine's renderer fails.
+    // Returns ENGINE_FAILURE if the engine's renderer fails.
     Result<RenderOutput> render(const RenderOptions &options);
 
     // The score's playback tracks and the document's default mix, in the same
@@ -111,7 +111,7 @@ struct Document {
     // unknown SoundFont name or path; InvalidArgument for an invalid SoundFont
     // index, encoder setting, mix value or track; ResourceLimit when the projected
     // output exceeds the 1 GiB cap or a caller-supplied audio byte limit.
-    // Throws std::runtime_error if the engine's
+    // Returns ENGINE_FAILURE if the engine's
     // audio graph or encoder fails.
     // ResourceLimit while a PreparedAudio of this Engine holds a render.
     Result<AudioRenderResult> render_audio(const AudioOptions &options, ByteSink sink);

@@ -18,8 +18,8 @@
 
 #include "Event.h"
 
-#include <cstddef>
-#include <vector>
+#include <loia/types.h>
+#include <loia/vec.h>
 
 class Agent;
 class AgentParameters;
@@ -28,7 +28,7 @@ class AgentParameters;
        */
 class AgentList {
 public:
-    typedef std::vector<Agent *> Container;
+    typedef loia::Vec<Agent *> Container;
     typedef Container::iterator iterator;
 
     bool empty() const { return list.empty(); }
@@ -37,7 +37,7 @@ public:
 
     Container::iterator end() { return list.end(); }
 
-    size_t size() { return list.size(); }
+    loia::usize size() const { return list.size(); }
 
     void push_back(Agent *a) { list.push_back(a); }
 

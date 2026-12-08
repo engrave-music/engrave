@@ -500,7 +500,7 @@ TEST(EditAtomic, PublicRollbackSmokeCancellationAndCommitThrow) {
         EXPECT_EQ((*document)->outline()->measures.size(), measures);
     }
 
-    // 3. Commit-phase throw (exhausted source_revision) rolls back without poisoning.
+    // 3. Commit-phase rejection (exhausted source_revision) rolls back without poisoning.
     {
         auto document = open_golden(kFixture);
         ASSERT_TRUE(document);

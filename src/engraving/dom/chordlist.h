@@ -111,8 +111,6 @@ struct HChord {
 
     bool operator==(const HChord &o) const noexcept { return keys_ == o.keys_; }
 
-    bool operator!=(const HChord &o) const noexcept { return keys_ != o.keys_; }
-
     int get_keys() const { return keys_; }
 
     void print() const;
@@ -397,8 +395,6 @@ struct ParsedChord {
     operator loia::String() const { return handle_; }
 
     bool operator==(const ParsedChord &c) const noexcept { return this->handle_ == c.handle_; }
-
-    bool operator!=(const ParsedChord &c) const noexcept { return !(*this == c); }
 
 private:
     void configure(const ChordList *);

@@ -105,8 +105,6 @@ struct Font {
 
     bool operator==(const Font &other) const;
 
-    bool operator!=(const Font &other) const { return !this->operator==(other); }
-
 private:
 
     FontFamily family_;

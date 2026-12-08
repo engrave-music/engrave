@@ -78,8 +78,6 @@ ScoreOrder ScoreOrder::clone() const {
 
 bool ScoreOrder::operator==(const ScoreOrder &order) const { return id == order.id; }
 
-bool ScoreOrder::operator!=(const ScoreOrder &order) const { return !(*this == order); }
-
 bool ScoreOrder::read_bool_attribute(XmlReader &reader, const char *attr_name, bool defvalue) {
     if (!reader.has_attribute(attr_name)) {
         return defvalue;

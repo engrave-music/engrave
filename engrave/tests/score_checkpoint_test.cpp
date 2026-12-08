@@ -1261,7 +1261,7 @@ TEST(ScoreCheckpointTest, ComplexMultiOpStaveSharingBendsExcerptsAndMidBatchExce
         verify_atomic_rollback(**doc, loia::move(batch), "TabGracePrebendRollback", true);
     }
 
-    // E. Mid-batch engine std::runtime_error (SetTimeSig non-representable 1/5 throws std::runtime_error mid-rewrite).
+    // E. Mid-batch engine failure (SetTimeSig non-representable 1/5 fails mid-rewrite).
     {
         auto doc = open_golden("hairpins_and_repeats.mscx");
         ASSERT_TRUE(doc);

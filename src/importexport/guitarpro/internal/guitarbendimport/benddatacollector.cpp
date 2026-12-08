@@ -27,10 +27,10 @@
 
 #include "../utils.h"
 #include "bendinfoconverter.h"
+#include "engraving/dom/chord.h"
+#include "engraving/dom/note.h"
+#include "engraving/dom/score.h"
 #include "log.h"
-#include <engraving/dom/chord.h>
-#include <engraving/dom/note.h>
-#include <engraving/dom/score.h>
 
 using namespace mu::engraving;
 

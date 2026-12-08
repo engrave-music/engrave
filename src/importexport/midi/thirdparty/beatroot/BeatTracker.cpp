@@ -20,7 +20,7 @@
 
 namespace BeatTracker {
 
-std::vector<double> beatTrack(const AgentParameters &params, const EventList &events, const EventList &beats) {
+loia::Vec<double> beatTrack(const AgentParameters &params, const EventList &events, const EventList &beats) {
     AgentList agents;
     int count = 0;
     double beatTime = -1;
@@ -46,7 +46,7 @@ std::vector<double> beatTrack(const AgentParameters &params, const EventList &ev
     agents.beatTrack(events, params, -1);
 
     Agent *best = agents.bestAgent();
-    std::vector<double> resultBeatTimes;
+    loia::Vec<double> resultBeatTimes;
 
     if (best) {
         best->fillBeats(beatTime);
@@ -61,8 +61,8 @@ std::vector<double> beatTrack(const AgentParameters &params, const EventList &ev
     return resultBeatTimes;
 }
 
-std::vector<double> beatTrack(const AgentParameters &params, const EventList &events) { return beatTrack(params, events, EventList()); }
+loia::Vec<double> beatTrack(const AgentParameters &params, const EventList &events) { return beatTrack(params, events, EventList()); }
 
-std::vector<double> beatTrack(const EventList &events) { return beatTrack(AgentParameters(), events); }
+loia::Vec<double> beatTrack(const EventList &events) { return beatTrack(AgentParameters(), events); }
 
 } // namespace BeatTracker

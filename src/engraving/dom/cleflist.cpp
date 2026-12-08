@@ -34,14 +34,6 @@ bool ClefTypeList::operator==(const ClefTypeList &t) const noexcept {
 }
 
 //---------------------------------------------------------
-//   ClefTypeList::operator!=
-//---------------------------------------------------------
-
-bool ClefTypeList::operator!=(const ClefTypeList &t) const noexcept {
-    return t.concert_clef != concert_clef || t.transposing_clef != transposing_clef;
-}
-
-//---------------------------------------------------------
 //   clef
 //---------------------------------------------------------
 

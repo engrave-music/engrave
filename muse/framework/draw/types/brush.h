@@ -37,8 +37,6 @@ struct LinearGradient {
         Color color = Color::black;
 
         inline bool operator==(const ColorStop &o) const noexcept { return real_is_equal(position, o.position) && color == o.color; }
-
-        inline bool operator!=(const ColorStop &o) const noexcept { return !this->operator==(o); }
     };
 
     LinearGradient() = default;
@@ -72,8 +70,6 @@ struct LinearGradient {
         return start_ == o.start_ && final_stop_ == o.final_stop_ && color_stops_ == o.color_stops_;
     }
 
-    inline bool operator!=(const LinearGradient &o) const noexcept { return !this->operator==(o); }
-
 private:
     PointF start_;
     PointF final_stop_;
@@ -100,8 +96,6 @@ struct Brush {
 
         return color_ == o.color_;
     }
-
-    inline bool operator!=(const Brush &o) const { return !this->operator==(o); }
 
     inline BrushStyle style() const { return style_; }
 

@@ -26,10 +26,10 @@
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 
+#include "engraving/types/pitchvalue.h"
+#include "engraving/types/types.h"
 #include "guitarbendimporttypes.h"
 #include "splitchord/benddatacollectorsplitchord.h"
-#include <engraving/types/pitchvalue.h>
-#include <engraving/types/types.h>
 
 namespace mu::engraving {
 struct Note;

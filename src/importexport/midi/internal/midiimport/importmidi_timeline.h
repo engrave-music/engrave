@@ -245,8 +245,6 @@ public:
         }
 
         [[nodiscard]] bool operator==(EntrySentinel) const noexcept { return slot == stop || slot == nullptr; }
-
-        [[nodiscard]] bool operator!=(EntrySentinel) const noexcept { return slot != stop && slot != nullptr; }
     };
 
     // Read-only or in-place-mutating forward range view over live slots.

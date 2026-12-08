@@ -38,7 +38,6 @@ inline constexpr loia::u64 default_score_capture_working_bytes(loia::u64 max_byt
 // element/event payload of Positions; an empty optional imposes no limit.
 // The callback returns true to stop and is called on the document's thread;
 // its target must outlive the call and must not call back into the engine.
-// Exceptions from it reach the caller.
 struct CaptureOptions {
     loia::Optional<loia::u64> max_bytes;
     loia::Optional<FnRef<bool()>> cancelled = loia::nullopt;

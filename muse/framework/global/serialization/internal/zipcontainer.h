@@ -21,8 +21,6 @@
  */
 #pragma once
 
-#include <time.h>
-
 #include <loia/box.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
@@ -51,7 +49,6 @@ struct ZipContainer {
         bool is_sym_link = false;
         unsigned int crc = 0;
         loia::i64 size = 0;
-        tm last_modified;
 
         bool is_valid() const { return is_dir || is_file || is_sym_link; }
     };

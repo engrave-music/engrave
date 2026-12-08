@@ -120,6 +120,237 @@ def _stage_bep_outputs(bep_path: Path, out_dir: Path) -> None:
         os.chmod(dst, 0o755)
 
 
+_PRODUCTION_SOURCE_EXTENSIONS = frozenset(
+    {
+        ".h",
+        ".hh",
+        ".hpp",
+        ".hxx",
+        ".inl",
+        ".c",
+        ".cc",
+        ".cpp",
+        ".cxx",
+        ".m",
+        ".mm",
+        ".ixx",
+        ".cppm",
+    }
+)
+_PRODUCTION_HEADER_EXTENSIONS = frozenset({".h", ".hh", ".hpp", ".hxx", ".inl"})
+_PRODUCTION_INCLUDE_DIRECTIVE = re.compile(r'^\s*#\s*include\s*(?:<([^>]+)>|"([^"]+)")')
+
+# C++ STL headers, <c*> C-wrapper headers, and banned C integer/limit headers
+# (replaced by @loia headers in engine production code).
+_FORBIDDEN_PRODUCTION_STD_HEADERS = frozenset(
+    {
+        "algorithm",
+        "any",
+        "array",
+        "atomic",
+        "barrier",
+        "bit",
+        "bitset",
+        "cassert",
+        "ccomplex",
+        "cctype",
+        "cerrno",
+        "cfenv",
+        "cfloat",
+        "charconv",
+        "chrono",
+        "cinttypes",
+        "ciso646",
+        "climits",
+        "clocale",
+        "cmath",
+        "codecvt",
+        "compare",
+        "complex",
+        "concepts",
+        "condition_variable",
+        "coroutine",
+        "csetjmp",
+        "csignal",
+        "cstdalign",
+        "cstdarg",
+        "cstdbool",
+        "cstddef",
+        "cstdint",
+        "cstdio",
+        "cstdlib",
+        "cstring",
+        "ctgmath",
+        "ctime",
+        "cuchar",
+        "cwchar",
+        "cwctype",
+        "deque",
+        "exception",
+        "execution",
+        "expected",
+        "filesystem",
+        "flat_map",
+        "flat_set",
+        "float.h",
+        "format",
+        "forward_list",
+        "fstream",
+        "functional",
+        "future",
+        "generator",
+        "hazard_pointer",
+        "initializer_list",
+        "inplace_vector",
+        "inttypes.h",
+        "iomanip",
+        "ios",
+        "iosfwd",
+        "iostream",
+        "istream",
+        "iterator",
+        "latch",
+        "limits",
+        "limits.h",
+        "linalg",
+        "list",
+        "locale",
+        "map",
+        "mdspan",
+        "memory",
+        "memory_resource",
+        "mutex",
+        "new",
+        "numbers",
+        "numeric",
+        "optional",
+        "ostream",
+        "print",
+        "queue",
+        "random",
+        "ranges",
+        "ratio",
+        "rcu",
+        "regex",
+        "scoped_allocator",
+        "semaphore",
+        "set",
+        "shared_mutex",
+        "source_location",
+        "span",
+        "spanstream",
+        "sstream",
+        "stack",
+        "stacktrace",
+        "stddef.h",
+        "stdexcept",
+        "stdfloat",
+        "stdint.h",
+        "stop_token",
+        "streambuf",
+        "string",
+        "string_view",
+        "strstream",
+        "syncstream",
+        "system_error",
+        "text_encoding",
+        "thread",
+        "tuple",
+        "type_traits",
+        "typeindex",
+        "typeinfo",
+        "unordered_map",
+        "unordered_set",
+        "utility",
+        "valarray",
+        "variant",
+        "vector",
+        "version",
+    }
+)
+
+# OS/platform headers forbidden in production headers (.h/.hh/.hpp/.hxx/.inl);
+# compared case-insensitively so <Windows.h> and <windows.h> are both caught.
+_FORBIDDEN_HEADER_OS_HEADERS = frozenset(
+    {
+        "aclapi.h",
+        "combaseapi.h",
+        "direct.h",
+        "dirent.h",
+        "dlfcn.h",
+        "fcntl.h",
+        "io.h",
+        "netdb.h",
+        "objbase.h",
+        "poll.h",
+        "process.h",
+        "pthread.h",
+        "sddl.h",
+        "shellapi.h",
+        "shlobj.h",
+        "spawn.h",
+        "termios.h",
+        "unistd.h",
+        "winbase.h",
+        "windows.h",
+        "winnt.h",
+        "winsock2.h",
+        "ws2tcpip.h",
+    }
+)
+_FORBIDDEN_HEADER_OS_PREFIXES = ("sys/", "linux/", "netinet/", "arpa/")
+
+# Minimal per-file allowlist for legitimate placement-new sites.
+_ALLOWED_PRODUCTION_FORBIDDEN_INCLUDES: dict[str, frozenset[str]] = {
+    "src/engraving/dom/clonedispatch.cpp": frozenset({"new"}),
+    "src/engraving/dom/engravingobject.h": frozenset({"new"}),
+    "src/engraving/dom/factory.cpp": frozenset({"new"}),
+}
+
+
+def audit_production_includes(engine_source: Path) -> list[str]:
+    """Audit production C/C++ files under engrave/, muse/, src/, and bazel/pch/engraving_pch.h."""
+    root = engine_source.resolve()
+    files: list[Path] = []
+    for top in ("engrave", "muse", "src"):
+        base = root / top
+        if not base.is_dir():
+            continue
+        for path in sorted(base.rglob("*")):
+            if not path.is_file() or path.suffix.lower() not in _PRODUCTION_SOURCE_EXTENSIONS:
+                continue
+            rel_parts = path.relative_to(root).parts
+            if "tests" in rel_parts or "thirdparty" in rel_parts:
+                continue
+            files.append(path)
+
+    pch = root / "bazel/pch/engraving_pch.h"
+    if pch.is_file():
+        files.append(pch)
+
+    errors: list[str] = []
+    for source in files:
+        rel_path = source.relative_to(root).as_posix()
+        file_allowed = _ALLOWED_PRODUCTION_FORBIDDEN_INCLUDES.get(rel_path, frozenset())
+        is_header = source.suffix.lower() in _PRODUCTION_HEADER_EXTENSIONS
+        for lineno, line in enumerate(source.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            match = _PRODUCTION_INCLUDE_DIRECTIVE.match(line)
+            if not match:
+                continue
+            target = match.group(1) or match.group(2)
+            if target in file_allowed:
+                continue
+            if target in _FORBIDDEN_PRODUCTION_STD_HEADERS:
+                errors.append(f"{rel_path}:{lineno}: forbidden std/C header {target!r}")
+                continue
+            lower_target = target.casefold()
+            if is_header and (
+                lower_target in _FORBIDDEN_HEADER_OS_HEADERS or lower_target.startswith(_FORBIDDEN_HEADER_OS_PREFIXES)
+            ):
+                errors.append(f"{rel_path}:{lineno}: OS/platform header {target!r} must not be included from a header")
+    return errors
+
+
 def main():
     validate_dependencies()
     p = argparse.ArgumentParser(description=__doc__)
@@ -364,6 +595,9 @@ def main():
                     raise RuntimeError(
                         f"public header leak in {header}: forbidden include {inc_match.group(0).strip()}"
                     )
+        production_errors = audit_production_includes(a.engine_source)
+        if production_errors:
+            raise RuntimeError("production include hygiene violations:\n" + "\n".join(production_errors))
 
     run_check("header_scan", check_headers)
     asset = "--assets=" + str(a.assets)

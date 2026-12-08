@@ -350,8 +350,6 @@ struct RecursiveVec {
         return true;
     }
 
-    friend bool operator!=(const RecursiveVec &lhs, const RecursiveVec &rhs) noexcept { return !(lhs == rhs); }
-
 private:
     void destroy_nonempty() noexcept {
         static_assert(loia::NothrowRelocatable<T>, "RecursiveVec requires nothrow-relocatable element types");

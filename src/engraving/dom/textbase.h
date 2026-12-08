@@ -62,8 +62,6 @@ struct CharFormat {
 
     bool operator==(const CharFormat &cf) const;
 
-    bool operator!=(const CharFormat &cf) const { return !(*this == cf); }
-
     FontStyle style() const { return style_; }
 
     void set_style(FontStyle s) { style_ = s; }
@@ -144,8 +142,6 @@ struct TextBlock {
     TextBlock() = default;
 
     bool operator==(const TextBlock &x) const noexcept { return fragments_ == x.fragments_; }
-
-    bool operator!=(const TextBlock &x) const noexcept { return fragments_ != x.fragments_; }
 
     const TextFragments &fragments() const { return fragments_; }
 
