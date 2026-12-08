@@ -81,7 +81,7 @@ Capabilities can be queried programmatically via `Engine::capabilities()`.
 
 ## Building
 
-`engrave` uses [Bazel](https://bazel.build/) (pinned in `.bazelversion`) with a hermetic Clang 23 / `libc++` (`xclang`) C++23 toolchain across Windows and Linux (targeting the MSVC ABI on Windows via `@xclang//platforms:x86_64-pc-windows-msvc`). `bazel/engrave.bazelrc` resolves `xclang` and third-party Bzlmod modules from `https://raw.githubusercontent.com/engrave-music/bazel-registry/main` ahead of the Bazel Central Registry (`https://bcr.bazel.build/`).
+`engrave` uses [Bazel](https://bazel.build/) (pinned in `.bazelversion`) with a hermetic Clang 23 / `libc++` (`xclang`) C++23 `-fno-exceptions` toolchain across Windows and Linux (targeting the Itanium ABI on Windows via `@xclang//platforms:x86_64-w64-mingw32`, UCRT). `bazel/engrave.bazelrc` resolves `xclang` and third-party Bzlmod modules from `https://raw.githubusercontent.com/engrave-music/bazel-registry/main` ahead of the Bazel Central Registry (`https://bcr.bazel.build/`).
 
 ### Prerequisites
 

@@ -59,11 +59,11 @@ from MuseScore core and consumed by `engrave-mcp` as `vendor/engrave`.
 ## Build, Toolchain & Validation
 
 - **Toolchain**: Bazel + hermetic `xclang` (Clang 23 + bundled `libc++` +
-  `compiler-rt` + `lld`, C++23) targeting the MSVC ABI on Windows
-  (`x86_64-pc-windows-msvc`) and glibc on Linux (`x86_64-unknown-linux-gnu`).
-  Neither MSVC STL nor GCC `libstdc++` is used anywhere — never analyze, probe,
-  or compile-check against host MSVC STL or `libstdc++` headers. Validate on
-  both native Windows and native Linux; never use WSL.
+  `compiler-rt` + `lld`, C++23, `-fno-exceptions`) targeting the Itanium ABI on
+  both Windows (`x86_64-w64-mingw32`, UCRT) and Linux (`x86_64-unknown-linux-gnu`,
+  glibc). Neither MSVC STL nor GCC `libstdc++` is used anywhere — never analyze,
+  probe, or compile-check against host MSVC STL or `libstdc++` headers. Validate
+  on both native Windows and native Linux; never use WSL.
 - **Tiered parity & gates**:
   - **Pure structural/container/ownership refactors**: Must preserve all 251
     golden artifacts identically (`tests/gate.py` — `--quick` per step, full

@@ -23,13 +23,8 @@
 #ifndef MUSE_AUDIO_SIMDTYPES_SSE2_H
 #define MUSE_AUDIO_SIMDTYPES_SSE2_H
 
-#if _MSC_VER
-#define __finl __forceinline
-#define __vecc __vectorcall
-#else
 #define __finl inline __attribute__((always_inline))
 #define __vecc
-#endif
 
 #include <emmintrin.h>
 
@@ -57,7 +52,6 @@ struct FloatX4 {
     /// enables assignments like: float_x4 a = {1.f, 2.f, 3.f, 4.f};
     __finl FloatX4(float v0, float v1, float v2, float v3) { s = _mm_setr_ps(v0, v1, v2, v3); }
 
-#if defined(__clang__) || defined(__GNUC__)
 private:
     // this helper class allows writing to the single registers for clang
     // __mm128 is a built-in type -> we can't return a float& reference.
@@ -82,14 +76,6 @@ public:
     }
 
     __finl float operator[](int n) const { return s[n]; }
-
-#elif defined(_MSC_VER)
-    // on msvc returning a ref to a sub-register is possible
-    __finl float &operator[](int n) { return s.m128_f32[n]; }
-
-    __finl const float operator[](int n) const { return s.m128_f32[n]; }
-
-#endif
 };
 
 __finl FloatX4 __vecc operator+(FloatX4 a, FloatX4 b) { return _mm_add_ps(a.s, b.s); }

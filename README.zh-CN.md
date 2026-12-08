@@ -81,7 +81,7 @@
 
 ## 构建
 
-`engrave` 在 Windows 与 Linux 上均使用 [Bazel](https://bazel.build/)（版本固定于 `.bazelversion`）及隔离的 Clang 23 / `libc++`（`xclang`）C++23 工具链构建（Windows 经 `@xclang//platforms:x86_64-pc-windows-msvc` 面向 MSVC ABI）。`bazel/engrave.bazelrc` 配置优先从 `https://raw.githubusercontent.com/engrave-music/bazel-registry/main` 解析 `xclang` 与第三方 Bzlmod 模块，然后再回退到 Bazel Central Registry（`https://bcr.bazel.build/`）。
+`engrave` 在 Windows 与 Linux 上均使用 [Bazel](https://bazel.build/)（版本固定于 `.bazelversion`）及隔离的 Clang 23 / `libc++`（`xclang`）C++23 `-fno-exceptions` 工具链构建（Windows 经 `@xclang//platforms:x86_64-w64-mingw32` 面向 Itanium ABI 与 UCRT）。`bazel/engrave.bazelrc` 配置优先从 `https://raw.githubusercontent.com/engrave-music/bazel-registry/main` 解析 `xclang` 与第三方 Bzlmod 模块，然后再回退到 Bazel Central Registry（`https://bcr.bazel.build/`）。
 
 ### 环境要求
 

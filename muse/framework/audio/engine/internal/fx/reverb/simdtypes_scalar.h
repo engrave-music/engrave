@@ -23,13 +23,8 @@
 #ifndef MUSE_AUDIO_SIMDTYPES_SCALAR_H
 #define MUSE_AUDIO_SIMDTYPES_SCALAR_H
 
-#if _MSC_VER
-#define __finl __forceinline
-#define __vecc __vectorcall
-#else
 #define __finl inline __attribute__((always_inline))
 #define __vecc
-#endif
 
 namespace muse::audio::fx::simd {
 struct FloatX4 {

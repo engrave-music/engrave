@@ -232,10 +232,6 @@ inline T divide(const T &dividend, const T &divisor) {
     return dividend / divisor;
 }
 
-#if (defined(_MSCVER) || defined(_MSC_VER))
-#pragma warning(push)
-#pragma warning(disable : 4723) // potential divide by 0
-#endif
 template <typename T>
 inline T divide(const T &dividend, const T &divisor, const T &def) {
     if (is_zero(divisor)) {
@@ -243,10 +239,6 @@ inline T divide(const T &dividend, const T &divisor, const T &def) {
     }
     return dividend / divisor;
 }
-
-#if (defined(_MSCVER) || defined(_MSC_VER))
-#pragma warning(pop)
-#endif
 
 template <typename T>
 inline NumberT<T> divide(const NumberT<T> &dividend, const NumberT<T> &divisor, const NumberT<T> &def) {

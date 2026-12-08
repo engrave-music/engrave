@@ -26,17 +26,12 @@
 #include <cassert>
 #include <cstdlib>
 
-#if _MSC_VER
-#define __finl __forceinline
-#define __vecc __vectorcall
-#else
 #define __finl inline __attribute__((always_inline))
 #define __vecc
-#endif
 
-#if defined(__SSE2__) || (defined(_M_AMD64) || defined(_M_X64))
+#if defined(__SSE2__)
 #include "simdtypes_sse2.h"
-#elif defined(__arm64__) || defined(__aarch64__) || defined(_M_ARM64)
+#elif defined(__arm64__) || defined(__aarch64__)
 #include "simdtypes_neon.h"
 #else
 #include "simdtypes_scalar.h"

@@ -23,15 +23,9 @@
 #ifndef MUSE_AUDIO_SIMDTYPES_NEON_H
 #define MUSE_AUDIO_SIMDTYPES_NEON_H
 
-#if defined(_MSC_VER) && !defined(__clang__)
-#include <arm64_neon.h>
-#define __finl __forceinline
-#define __vecc __vectorcall
-#else
 #include <arm_neon.h>
 #define __finl inline __attribute__((always_inline))
 #define __vecc
-#endif
 
 /*
   Neon version of SIMD types.
@@ -50,20 +44,10 @@ struct FloatX4 {
 
     /// enables assignments like: float_x4 a = {1.f, 2.f, 3.f, 4.f};
     __finl FloatX4(float v0, float v1, float v2, float v3) {
-#if defined(_MSC_VER) && !defined(__clang__) // aggregate initializer won't work unless we have {.n128_f32 = ..} in c++20
-        s.n128_f32[0] = v0;
-        s.n128_f32[1] = v1;
-        s.n128_f32[2] = v2;
-        s.n128_f32[3] = v3;
-#elif defined(__GNUC__) // gcc (12.2.0) doesn't seem to allow initializer list.
         const float init[4] = {v0, v1, v2, v3};
         s = vld1q_f32(init);
-#else
-        s = {v0, v1, v2, v3};
-#endif
     }
 
-#if defined(__clang__) || defined(__GNUC__)
 private:
     // this helper class allows writing to the single registers for clang
     // __mm128 is a built-in type -> we can't return a float& reference.
@@ -88,14 +72,6 @@ public:
     }
 
     __finl float operator[](int n) const { return s[n]; }
-
-#elif _MSC_VER
-    // on msvc returning a ref to a sub-register is possible
-    __finl float &operator[](int n) { return s.n128_f32[n]; }
-
-    __finl const float operator[](int n) const { return s.n128_f32[n]; }
-
-#endif
 };
 
 __finl FloatX4 __vecc operator+(FloatX4 a, FloatX4 b) { return vaddq_f32(a.s, b.s); }

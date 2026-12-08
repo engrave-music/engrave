@@ -33,11 +33,7 @@ void report_bad_cast(const char *from, const char *to, const char *file, int lin
 
 template <typename T>
 constexpr const char *type_name() noexcept {
-#if defined(_MSC_VER) && !defined(__clang__)
-    return __FUNCSIG__;
-#else
     return __PRETTY_FUNCTION__;
-#endif
 }
 
 #define DECLARE_CLASSOF(Type)                                                     \

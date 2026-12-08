@@ -101,10 +101,6 @@ const char *const GuitarPro::errmsg[] = {
     "bad number of strings",
 };
 
-#ifdef _MSC_VER
-#pragma optimize("", off)
-#endif
-
 //---------------------------------------------------------
 //   GuitarPro
 //---------------------------------------------------------
@@ -1075,10 +1071,6 @@ void GuitarPro::apply_beat_effects(Chord *chord, int beat_effect, bool &has_vibr
         has_vibrato_w_trem_bar = true;
     }
 }
-
-#ifdef _MSC_VER
-#pragma optimize("", on)
-#endif
 
 //---------------------------------------------------------
 //   read
