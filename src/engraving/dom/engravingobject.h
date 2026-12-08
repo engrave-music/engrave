@@ -415,7 +415,14 @@ struct EngravingObject {
 
     static void operator delete(void *ptr) noexcept { ::operator delete(ptr); }
 
-    static void operator delete(void *ptr, loia::usize sz) noexcept { ::operator delete(ptr, sz); }
+    static void operator delete(void *ptr, loia::usize sz) noexcept {
+#if defined(__cpp_sized_deallocation) && __cpp_sized_deallocation >= 201309L
+        ::operator delete(ptr, sz);
+#else
+        (void) sz;
+        ::operator delete(ptr);
+#endif
+    }
 
     static void operator delete(void *ptr, void *place) noexcept { ::operator delete(ptr, place); }
 

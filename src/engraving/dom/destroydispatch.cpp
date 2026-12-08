@@ -151,7 +151,11 @@ struct DestroyDispatch::Impl {
             }
         }
         p->~T();
+#if defined(__cpp_sized_deallocation) && __cpp_sized_deallocation >= 201309L
         ::operator delete(p, sizeof(T));
+#else
+        ::operator delete(p);
+#endif
     }
 
     static void destroy_score(EngravingObject *o) noexcept {

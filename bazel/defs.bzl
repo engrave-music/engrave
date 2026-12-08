@@ -31,18 +31,9 @@ ENGINE_COPTS = [
     "-Wno-overloaded-virtual",
     "-Wno-switch",
 ] + select({
-    "//bazel:windows_msvc": [
-        "-fstrict-aliasing",
-        "-fno-wrapv",
-    ],
-    "//conditions:default": [],
-}) + select({
-    # ASan's dynamic stack alloca disables Win64 reserved call frames, causing LLVM to emit
-    # dynamic `subq $0x20, %rsp` before calls inside WinEH catch$ funclets and corrupting
-    # RtlVirtualUnwind establisher frame lookup on rethrow.
-    "//bazel:asan_msvc": [
-        "-mllvm",
-        "-asan-stack-dynamic-alloca=0",
+    "//bazel:windows_pdb": [
+        "-gcodeview",
+        "-gno-codeview-command-line",
     ],
     "//conditions:default": [],
 }) + select({
@@ -54,15 +45,21 @@ ENGINE_COPTS = [
 })
 
 ENGINE_LINKOPTS = select({
-    "//bazel:windows_msvc": ["-Wl,/STACK:16777216"],
+    "@platforms//os:windows": ["-Wl,--stack,16777216"],
     "//conditions:default": [
         "-pthread",
         "-ldl",
         "-lm",
     ],
 }) + select({
-    "//bazel:opt_msvc_gc": ["-Wl,/OPT:SAFEICF"],
-    "//bazel:opt_linux_gc": ["-Wl,--icf=safe"],
+    "//bazel:opt_gc": ["-Wl,--icf=safe"],
+    "//conditions:default": [],
+}) + select({
+    "//bazel:windows_pdb": [
+        "-Wl,--pdb=",
+        "-Wl,--Xlink=/pdbaltpath:%_PDB%",
+        "-Wl,--Xlink=/pdbsourcepath:.",
+    ],
     "//conditions:default": [],
 })
 

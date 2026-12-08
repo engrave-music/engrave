@@ -546,7 +546,7 @@ cc_binary(
     srcs = ["engrave/tests/engine_audio_probe.cpp"],
     copts = ENGINE_COPTS,
     linkopts = select({
-        "//bazel:windows_msvc": ["-Wl,psapi.lib"],
+        "@platforms//os:windows": ["-lpsapi"],
         "//conditions:default": [],
     }),
     deps = [
@@ -695,7 +695,7 @@ cc_binary(
     srcs = ["engrave/tests/playback_probe.cpp"],
     copts = ENGINE_COPTS,
     linkopts = select({
-        "//bazel:windows_msvc": ["-Wl,psapi.lib"],
+        "@platforms//os:windows": ["-lpsapi"],
         "//conditions:default": [],
     }),
     local_defines = [
@@ -721,7 +721,7 @@ cc_binary(
     ],
     copts = ENGINE_COPTS,
     linkopts = select({
-        "//bazel:windows_msvc": ["-Wl,psapi.lib"],
+        "@platforms//os:windows": ["-lpsapi"],
         "//conditions:default": [],
     }),
     local_defines = [

@@ -9,10 +9,7 @@ build --experimental_disk_cache_gc_max_size=20G
 build --@harfbuzz//:freetype=@freetype
 
 build -c opt
-build:windows --platforms=@xclang//platforms:x86_64-pc-windows-msvc
-# xclang's GNU driver targeting MSVC links the multithreaded hybrid CRT without
-# predefining _MT, which causes GTest/CRT headers to assume single-threaded builds.
-build:windows --copt=-D_MT
+build:windows --platforms=@xclang//platforms:x86_64-w64-mingw32
 build:release -c opt --features=gc_sections
 build:dist --config=release --copt=-flto=thin --linkopt=-flto=thin --features=thinlto_cache
 build:releasedbg -c opt --copt=-g --features=generate_pdb_file

@@ -14,20 +14,7 @@ config_setting(
 )
 
 config_setting(
-    name = "windows_msvc",
-    constraint_values = [
-        "@platforms//os:windows",
-        "@xclang//platforms/libc:msvc",
-    ],
-    visibility = ["//visibility:public"],
-)
-
-config_setting(
-    name = "opt_msvc_gc",
-    constraint_values = [
-        "@platforms//os:windows",
-        "@xclang//platforms/libc:msvc",
-    ],
+    name = "opt_gc",
     values = {
         "compilation_mode": "opt",
         "features": "gc_sections",
@@ -36,32 +23,9 @@ config_setting(
 )
 
 config_setting(
-    name = "opt_linux_gc",
-    constraint_values = ["@platforms//os:linux"],
-    values = {
-        "compilation_mode": "opt",
-        "features": "gc_sections",
-    },
-    visibility = ["//visibility:public"],
-)
-
-config_setting(
-    name = "asan_msvc",
-    constraint_values = [
-        "@platforms//os:windows",
-        "@xclang//platforms/libc:msvc",
-    ],
-    values = {"features": "asan"},
-    visibility = ["//visibility:public"],
-)
-
-config_setting(
-    name = "ubsan_msvc",
-    constraint_values = [
-        "@platforms//os:windows",
-        "@xclang//platforms/libc:msvc",
-    ],
-    values = {"features": "ubsan"},
+    name = "windows_pdb",
+    constraint_values = ["@platforms//os:windows"],
+    values = {"features": "generate_pdb_file"},
     visibility = ["//visibility:public"],
 )
 
