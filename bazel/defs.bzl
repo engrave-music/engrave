@@ -24,6 +24,7 @@ ENGINE_PLATFORM_DEFINES = [
 
 ENGINE_COPTS = [
     "-fno-exceptions",
+    "-fno-rtti",
     "-Wno-deprecated-declarations",
     "-Wno-unused-parameter",
     "-Wno-unused-variable",

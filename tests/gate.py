@@ -303,6 +303,95 @@ _FORBIDDEN_HEADER_OS_HEADERS = frozenset(
     }
 )
 _FORBIDDEN_HEADER_OS_PREFIXES = ("sys/", "linux/", "netinet/", "arpa/")
+_FORBIDDEN_PRODUCTION_RTTI_RE = re.compile(r"\b(dynamic_cast|typeid)\b")
+
+
+def _strip_cpp_comments_and_strings(text: str) -> str:
+    """Replace C/C++ comments and string/char literals with spaces while preserving line numbers."""
+    out: list[str] = []
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        nxt = text[i + 1] if i + 1 < n else ""
+
+        if ch == "/" and nxt == "/":
+            i += 2
+            while i < n and text[i] != "\n":
+                i += 1
+            continue
+
+        if ch == "/" and nxt == "*":
+            out.append("  ")
+            i += 2
+            while i < n:
+                if text[i] == "*" and i + 1 < n and text[i + 1] == "/":
+                    out.append("  ")
+                    i += 2
+                    break
+                out.append("\n" if text[i] == "\n" else " ")
+                i += 1
+            continue
+
+        raw_start = None
+        if ch == "R" and nxt == '"':
+            raw_start = i + 2
+        elif ch in ("u", "U", "L"):
+            if text[i : i + 3] in ('uR"', 'UR"', 'LR"'):
+                raw_start = i + 3
+            elif text[i : i + 4] == 'u8R"':
+                raw_start = i + 4
+        if raw_start is not None:
+            paren = text.find("(", raw_start)
+            if paren != -1 and "\n" not in text[raw_start:paren] and paren - raw_start <= 16:
+                delim = text[raw_start:paren]
+                end_seq = f'){delim}"'
+                end_idx = text.find(end_seq, paren + 1)
+                if end_idx != -1:
+                    end_pos = end_idx + len(end_seq)
+                    for c in text[i:end_pos]:
+                        out.append("\n" if c == "\n" else " ")
+                    i = end_pos
+                    continue
+
+        if ch == '"':
+            out.append(" ")
+            i += 1
+            while i < n:
+                c = text[i]
+                if c == "\\" and i + 1 < n:
+                    out.append("\n" if text[i + 1] == "\n" else " ")
+                    i += 2
+                    continue
+                out.append("\n" if c == "\n" else " ")
+                i += 1
+                if c == '"':
+                    break
+            continue
+
+        if ch == "'":
+            prev = text[i - 1] if i > 0 else ""
+            if prev.isalnum() or prev == "_":
+                out.append(ch)
+                i += 1
+                continue
+            out.append(" ")
+            i += 1
+            while i < n:
+                c = text[i]
+                if c == "\\" and i + 1 < n:
+                    out.append(" ")
+                    i += 2
+                    continue
+                out.append("\n" if c == "\n" else " ")
+                i += 1
+                if c == "'":
+                    break
+            continue
+
+        out.append(ch)
+        i += 1
+    return "".join(out)
 
 
 def audit_production_includes(engine_source: Path) -> list[str]:
@@ -329,7 +418,8 @@ def audit_production_includes(engine_source: Path) -> list[str]:
     for source in files:
         rel_path = source.relative_to(root).as_posix()
         is_header = source.suffix.lower() in _PRODUCTION_HEADER_EXTENSIONS
-        for lineno, line in enumerate(source.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        text = source.read_text(encoding="utf-8", errors="replace")
+        for lineno, line in enumerate(text.splitlines(), 1):
             match = _PRODUCTION_INCLUDE_DIRECTIVE.match(line)
             if not match:
                 continue
@@ -342,6 +432,11 @@ def audit_production_includes(engine_source: Path) -> list[str]:
                 lower_target in _FORBIDDEN_HEADER_OS_HEADERS or lower_target.startswith(_FORBIDDEN_HEADER_OS_PREFIXES)
             ):
                 errors.append(f"{rel_path}:{lineno}: OS/platform header {target!r} must not be included from a header")
+        if "dynamic_cast" in text or "typeid" in text:
+            stripped = _strip_cpp_comments_and_strings(text)
+            for rtti_match in _FORBIDDEN_PRODUCTION_RTTI_RE.finditer(stripped):
+                lineno = stripped.count("\n", 0, rtti_match.start()) + 1
+                errors.append(f"{rel_path}:{lineno}: forbidden RTTI construct {rtti_match.group(0)!r} (-fno-rtti)")
     return errors
 
 

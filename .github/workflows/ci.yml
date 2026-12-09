@@ -347,7 +347,7 @@ jobs:
           for shard in 0 1 2 3; do
             work="$RUNNER_TEMP/suites/core-$shard"
             mkdir -p "$work/tmp"
-            (cd "$work" && TMPDIR="$work/tmp" GTEST_TOTAL_SHARDS=4 GTEST_SHARD_INDEX="$shard" \
+            (cd "$work" && TMPDIR="$work/tmp" TEST_TOTAL_SHARDS=4 TEST_SHARD_INDEX="$shard" \
               "$build/engrave_core_tests" --assets="$assets" --golden-corpus="$data/golden" \
               --inputs-corpus="$data" --mnx-out="$RUNNER_TEMP/mnx-export") &
             pids+=($!)
@@ -357,7 +357,7 @@ jobs:
           for shard in 0 1; do
             work="$RUNNER_TEMP/suites/output-$shard"
             mkdir -p "$work/tmp"
-            (cd "$work" && TMPDIR="$work/tmp" GTEST_TOTAL_SHARDS=2 GTEST_SHARD_INDEX="$shard" \
+            (cd "$work" && TMPDIR="$work/tmp" TEST_TOTAL_SHARDS=2 TEST_SHARD_INDEX="$shard" \
               "$build/engrave_output_test" --assets="$assets" --corpus="$data/golden" \
               --corpus="$data/audio" --soundfont="$sine" --soundfont="$sine_alt" --native-fonts="$fonts") &
             pids+=($!)
@@ -490,8 +490,8 @@ jobs:
           for shard in 0 1; do
             work="$RUNNER_TEMP/suites/tsan-output-$shard"
             mkdir -p "$work/tmp"
-            (cd "$work" && TMPDIR="$work/tmp" GTEST_TOTAL_SHARDS=2 GTEST_SHARD_INDEX="$shard" \
-              "$build/engrave_output_test" --gtest_filter="AudioInternal.*:Output.ParallelPng*:RuntimeAssets.*" \
+            (cd "$work" && TMPDIR="$work/tmp" TEST_TOTAL_SHARDS=2 TEST_SHARD_INDEX="$shard" \
+              "$build/engrave_output_test" --filter="AudioInternal/*" --filter="Output/ParallelPng*" --filter="RuntimeAssets/*" \
               --assets="$assets" --corpus="$data/golden" \
               --corpus="$data/audio" --soundfont="$sine" --soundfont="$sine_alt" --native-fonts="$fonts") &
             pids+=($!)
