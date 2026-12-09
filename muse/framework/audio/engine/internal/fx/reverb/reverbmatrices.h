@@ -31,7 +31,7 @@ template <int n>
 inline void hadamard([[maybe_unused]] const float i[n], [[maybe_unused]] float o[n]) {
 
     // Hadamard matrix not defined for this size
-    assert(false);
+    LOIA_DEBUG_ASSERT(false);
 }
 
 template <>

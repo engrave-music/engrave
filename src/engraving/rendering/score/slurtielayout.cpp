@@ -1670,7 +1670,7 @@ double SlurTieLayout::note_optical_center_for_tie(const Note *note, bool up) {
 void SlurTieLayout::create_slur_segments(Slur *item, LayoutContext &ctx) {
     const ChordRest *start_cr = item->start_cr();
     const ChordRest *end_cr = item->end_cr();
-    assert(start_cr && end_cr);
+    LOIA_DEBUG_ASSERT(start_cr && end_cr);
 
     const System *start_sys = start_cr->measure()->system();
     const System *end_sys = end_cr->measure()->system();

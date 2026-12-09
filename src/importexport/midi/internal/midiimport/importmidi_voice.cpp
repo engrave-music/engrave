@@ -60,7 +60,7 @@ int voice_limit() {
     const int current_track = midi_import_operations.current_track();
     const loia::usize allowed_voice_count = to_int_voice_count(opers.max_voice_count.value(current_track));
 
-    assert(allowed_voice_count <= ::mu::engraving::voices);
+    LOIA_DEBUG_ASSERT(allowed_voice_count <= ::mu::engraving::voices);
 
     return static_cast<int>(allowed_voice_count);
 }
@@ -125,7 +125,7 @@ int find_duration_count_in_group(const ReducedFraction &chord_on_time, const loi
                                  const loia::Vec<int> &group_of_indexes, const TimeSigMap *sigmap,
                                  const MidiTimeline<MidiTuplet::TupletData> &tuplets) {
 #ifndef NDEBUG
-    assert(are_notes_sorted_by_off_time_in_asc_order(notes, group_of_indexes));
+    LOIA_DEBUG_ASSERT(are_notes_sorted_by_off_time_in_asc_order(notes, group_of_indexes));
 #endif
     const auto &opers = midi_import_operations.data()->track_opers;
     const int current_track = midi_import_operations.current_track();
@@ -201,8 +201,8 @@ int find_optimal_split_point(MidiEventId chord_id, const TimeSigMap *sigmap, con
     const auto &notes = chord.notes;
 
 #ifndef NDEBUG
-    assert(!notes.empty());
-    assert(are_notes_sorted_by_off_time_in_asc_order(notes));
+    LOIA_DEBUG_ASSERT(!notes.empty());
+    LOIA_DEBUG_ASSERT(are_notes_sorted_by_off_time_in_asc_order(notes));
 #endif
     int opt_split = -1;
 
@@ -221,7 +221,7 @@ int find_optimal_split_point(MidiEventId chord_id, const TimeSigMap *sigmap, con
             }
         }
 
-        assert(opt_split != -1);
+        LOIA_DEBUG_ASSERT(opt_split != -1);
     } else {
         const auto off_time = notes.front().off_time;
         for (const auto entry : chords.entries(chords.next(chord_id))) {
@@ -467,7 +467,7 @@ VoiceSplit find_best_split(MidiEventId chord_id, const MidiTimeline<MidiChord> &
         }
     }
 
-    assert(best_split != -1);
+    LOIA_DEBUG_ASSERT(best_split != -1);
 
     return possible_splits[best_split];
 }
@@ -477,7 +477,7 @@ void insert_new_tuplet(MidiEventId &tuplet_id, const ReducedFraction &tuplet_on_
     MidiTuplet::TupletData new_tuplet = tuplets.event(tuplet_id);
     new_tuplet.voice = new_voice;
 #ifndef NDEBUG
-    assert(!does_tuplet_already_exist(new_tuplet.on_time, new_voice, tuplets));
+    LOIA_DEBUG_ASSERT(!does_tuplet_already_exist(new_tuplet.on_time, new_voice, tuplets));
 #endif
     tuplet_id = tuplets.insert(tuplet_on_time, loia::move(new_tuplet));
     inserted_tuplets.emplace(tuplet_on_time, tuplet_id);
@@ -522,7 +522,7 @@ void split_tuplet(MidiEventId &tuplet_id, int new_voice, const ReducedFraction &
                   bool &is_in_tuplet, loia::BTreeMultiMap<ReducedFraction, MidiEventId> &inserted_tuplets, MidiTimeline<MidiChord> &chords,
                   MidiTimeline<MidiTuplet::TupletData> &tuplets, const ReducedFraction &max_chord_length, bool allow_parallel_tuplets,
                   loia::Vec<MidiEventId> &tuplets_to_remove) {
-    assert(is_in_tuplet);
+    LOIA_DEBUG_ASSERT(is_in_tuplet);
 
     const MidiEventId old_tuplet = tuplet_id;
     const auto tuplet_on_time = tuplets.tick(tuplet_id);
@@ -565,7 +565,7 @@ void split_tuplet(MidiEventId &tuplet_id, int new_voice, const ReducedFraction &
         }
     }
 
-    assert(allow_parallel_tuplets || !need_insert_tuplet || need_delete_old_tuplet);
+    LOIA_DEBUG_ASSERT(allow_parallel_tuplets || !need_insert_tuplet || need_delete_old_tuplet);
 }
 
 bool update_chord_tuplets(MidiChord &chord, const ReducedFraction &on_time,
@@ -657,7 +657,7 @@ bool split_chord_to_voice(MidiEventId &chord_id, const loia::HashSet<int> &notes
     MidiChord &chord = chords.event(chord_id);
     auto &notes = chord.notes;
 #ifndef NDEBUG
-    assert(MidiTuplet::is_tuplet_range_ok(on_time, chord, tuplets));
+    LOIA_DEBUG_ASSERT(MidiTuplet::is_tuplet_range_ok(on_time, chord, tuplets));
 #endif
     if (notes_to_move.size() == notes.size()) {
         // don't split chord, just move it to another voice
@@ -692,8 +692,8 @@ bool split_chord_to_voice(MidiEventId &chord_id, const loia::HashSet<int> &notes
         const bool success =
             update_chord_tuplets(new_chord, on_time, inserted_tuplets, chords, tuplets, max_chord_length, allow_parallel_tuplets);
         if (success) {
-            assert(!notes.empty());
-            assert(!new_chord.notes.empty());
+            LOIA_DEBUG_ASSERT(!notes.empty());
+            LOIA_DEBUG_ASSERT(!new_chord.notes.empty());
 
             chord_id = chords.insert(on_time, loia::move(new_chord));
         } else {
@@ -702,7 +702,7 @@ bool split_chord_to_voice(MidiEventId &chord_id, const loia::HashSet<int> &notes
         }
     }
 #ifndef NDEBUG
-    assert(MidiTuplet::is_tuplet_range_ok(chords.tick(chord_id), chords.event(chord_id), tuplets));
+    LOIA_DEBUG_ASSERT(MidiTuplet::is_tuplet_range_ok(chords.tick(chord_id), chords.event(chord_id), tuplets));
 #endif
     return split_done;
 }
@@ -733,7 +733,7 @@ loia::HashSet<int> find_notes_to_move(const loia::Vec<MidiNote> &notes, int spli
 
 bool do_voice_separation(MidiTimeline<MidiChord> &chords, const TimeSigMap *sigmap, MidiTimeline<MidiTuplet::TupletData> &tuplets) {
 #ifndef NDEBUG
-    assert(MidiTuplet::are_tuplet_ranges_ok(chords, tuplets));
+    LOIA_DEBUG_ASSERT(MidiTuplet::are_tuplet_ranges_ok(chords, tuplets));
 #endif
     MChord::sort_notes_by_length(chords);
     loia::BTreeMultiMap<ReducedFraction, MidiEventId> inserted_tuplets;
@@ -773,7 +773,7 @@ bool do_voice_separation(MidiTimeline<MidiChord> &chords, const TimeSigMap *sigm
         }
     }
 #ifndef NDEBUG
-    assert(MidiTuplet::are_tuplet_ranges_ok(chords, tuplets));
+    LOIA_DEBUG_ASSERT(MidiTuplet::are_tuplet_ranges_ok(chords, tuplets));
 #endif
     return changed;
 }
@@ -831,7 +831,7 @@ void sort_voices_by_pitch(const loia::BTreeMap<int, loia::Vec<MidiEventId>> &voi
         }
         const auto it = voice_chords.find(old_voice);
 
-        assert(it != voice_chords.end());
+        LOIA_DEBUG_ASSERT(it != voice_chords.end());
 
         for (const MidiEventId chord_id : it->second) {
             MidiChord &c = chords.event(chord_id);
@@ -860,14 +860,14 @@ void sort_voices(MidiTimeline<MidiChord> &chords, MidiTimeline<MidiTuplet::Tuple
         // then this tuplet belongs to the same bar as the chord off time;
         // same is for chord on time
 
-        assert(chord.bar_index != -1);
+        LOIA_DEBUG_ASSERT(chord.bar_index != -1);
 
         if (!voice_chords.empty() && chord.bar_index > max_bar_index) {
             sort_voices_by_pitch(voice_chords, chords, tuplets);
             voice_chords.clear();
         }
 
-        assert((!voice_chords.empty()) ? chord.bar_index <= max_bar_index : true);
+        LOIA_DEBUG_ASSERT((!voice_chords.empty()) ? chord.bar_index <= max_bar_index : true);
 
         voice_chords[chord.voice].push_back(entry.id);
         const int bar_index = find_bar_index_for_off_time(MChord::max_note_off_time(chord.notes), sigmap);
@@ -900,20 +900,20 @@ bool separate_voices(loia::BTreeMultiMap<int, MTrack> &tracks, const TimeSigMap 
 
         if (user_voice_count > 1 && static_cast<int>(user_voice_count) <= voice_limit()) {
 #ifndef NDEBUG
-            assert(MidiTuplet::are_all_tuplets_referenced(mtrack.chords, mtrack.tuplets));
-            assert(are_voices_same(mtrack.chords, mtrack.tuplets));
+            LOIA_DEBUG_ASSERT(MidiTuplet::are_all_tuplets_referenced(mtrack.chords, mtrack.tuplets));
+            LOIA_DEBUG_ASSERT(are_voices_same(mtrack.chords, mtrack.tuplets));
 #endif
             if (do_voice_separation(mtrack.chords, sigmap, mtrack.tuplets)) {
                 changed = true;
             }
 #ifndef NDEBUG
-            assert(MidiTuplet::are_all_tuplets_referenced(mtrack.chords, mtrack.tuplets));
-            assert(are_voices_same(mtrack.chords, mtrack.tuplets));
+            LOIA_DEBUG_ASSERT(MidiTuplet::are_all_tuplets_referenced(mtrack.chords, mtrack.tuplets));
+            LOIA_DEBUG_ASSERT(are_voices_same(mtrack.chords, mtrack.tuplets));
 #endif
             sort_voices(mtrack.chords, mtrack.tuplets, sigmap);
 #ifndef NDEBUG
-            assert(MidiTuplet::are_all_tuplets_referenced(mtrack.chords, mtrack.tuplets));
-            assert(are_voices_same(mtrack.chords, mtrack.tuplets));
+            LOIA_DEBUG_ASSERT(MidiTuplet::are_all_tuplets_referenced(mtrack.chords, mtrack.tuplets));
+            LOIA_DEBUG_ASSERT(are_voices_same(mtrack.chords, mtrack.tuplets));
 #endif
         }
     }

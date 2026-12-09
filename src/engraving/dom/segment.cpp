@@ -118,13 +118,13 @@ void Segment::add_display_copy(const EngravingItem &source) {
 }
 
 void Segment::add_display_item(EngravingItem *item) {
-    assert(item && item->is_layout_owned());
+    LOIA_DEBUG_ASSERT(item && item->is_layout_owned());
     item->set_layout_copy(true);
     item->set_ownership_parent(this);
     if (segment_type(item->type()) == segment_type()) {
         auto &copies = mutldata()->display_copies;
         copies.resize(score()->ntracks());
-        assert(!copies[item->track()]);
+        LOIA_DEBUG_ASSERT(!copies[item->track()]);
         copies[item->track()] = item;
         auto &suppressed = mutldata()->suppressed_source_tracks;
         suppressed.resize(score()->ntracks());
@@ -181,8 +181,8 @@ void Segment::add_generated(EngravingItem *item) {
     auto &generated = mutldata()->generated;
     generated.resize(loia::max(generated.size(), score()->ntracks()));
     const auto track = item->track();
-    assert(!generated[track] || generated[track] == item);
-    assert(item && item->is_layout_owned());
+    LOIA_DEBUG_ASSERT(!generated[track] || generated[track] == item);
+    LOIA_DEBUG_ASSERT(item && item->is_layout_owned());
     item->set_ownership_parent(this);
     generated[track] = item;
 }
@@ -193,7 +193,7 @@ bool Segment::owns_generated(const EngravingItem *item) const {
 }
 
 void Segment::remove_generated(EngravingItem *item) {
-    assert(owns_generated(item));
+    LOIA_DEBUG_ASSERT(owns_generated(item));
     mutldata()->generated[item->track()] = nullptr;
 }
 
@@ -204,7 +204,7 @@ Segment *Segment::rendered_next() const {
     if (idx < items.size() && items[idx] == this) {
         return idx + 1 < items.size() ? items[idx + 1] : nullptr;
     }
-    assert(loia::find(items.begin(), items.end(), this) == items.end());
+    LOIA_DEBUG_ASSERT(loia::find(items.begin(), items.end(), this) == items.end());
     return nullptr;
 }
 
@@ -215,7 +215,7 @@ Segment *Segment::rendered_prev() const {
     if (idx < items.size() && items[idx] == this) {
         return idx > 0 ? items[idx - 1] : nullptr;
     }
-    assert(loia::find(items.begin(), items.end(), this) == items.end());
+    LOIA_DEBUG_ASSERT(loia::find(items.begin(), items.end(), this) == items.end());
     return nullptr;
 }
 
@@ -373,7 +373,7 @@ void Segment::store_element(track_idx_t track, EngravingItem *el) {
     const loia::usize rank = element_rank(track);
     const bool present = (elist_mask_[word] & bit) != 0;
     if (el) {
-        assert(!el->dom_id().is_null());
+        LOIA_DEBUG_ASSERT(!el->dom_id().is_null());
         const ItemId id = EngravingObject::dom_handle(el);
         if (present) {
             elist_[rank] = id;
@@ -457,7 +457,7 @@ Segment::Segment(const Segment &s) : EngravingItem(s) {
     for (EngravingItem *e : s.elist()) {
         EngravingItem *ne = e->clone();
         ne->set_ownership_parent(this);
-        assert(!ne->dom_id().is_null());
+        LOIA_DEBUG_ASSERT(!ne->dom_id().is_null());
         elist_.push_back(EngravingObject::dom_handle(ne));
     }
 
@@ -474,7 +474,7 @@ Segment::Segment(const Segment &s) : EngravingItem(s) {
 void Segment::set_ownership_parent(DummyParentOr<Measure> parent) { EngravingItem::set_ownership_parent(parent); }
 
 void Segment::set_rtick(const Fraction &v) {
-    assert(v >= Fraction(0, 1));
+    LOIA_DEBUG_ASSERT(v >= Fraction(0, 1));
     if (tick_ != v) touch_source_subtree(*this);
     tick_ = v;
     if (seg_index_ != invalid_seg_index) {
@@ -485,7 +485,7 @@ void Segment::set_rtick(const Fraction &v) {
 }
 
 void Segment::set_segment_type(SegmentType t) {
-    assert(segment_type_ != SegmentType::CLEF || t != SegmentType::CHORD_REST);
+    LOIA_DEBUG_ASSERT(segment_type_ != SegmentType::CLEF || t != SegmentType::CHORD_REST);
     if (segment_type_ != t) touch_source_subtree(*this);
     segment_type_ = t;
     if (seg_index_ != invalid_seg_index) {
@@ -548,7 +548,7 @@ Segment::~Segment() {
 void Segment::init() {
     loia::usize staves = score()->nstaves();
     loia::usize tracks = staves * ::mu::engraving::voices;
-    assert(tracks <= loia::max_value<loia::i32>());
+    LOIA_DEBUG_ASSERT(tracks <= loia::max_value<loia::i32>());
     ntracks_ = static_cast<loia::u32>(tracks);
     elist_mask_ = loia::SmallVec<loia::u64, 1>::filled(mask_words_for(tracks), 0);
     elist_.clear();
@@ -874,9 +874,9 @@ void Segment::insert_staff(staff_idx_t staff) {
     static_assert(::mu::engraving::voices == 4);
     const track_idx_t track = staff * ::mu::engraving::voices;
     const loia::usize old_ntracks = ntracks_;
-    assert(track <= old_ntracks);
+    LOIA_DEBUG_ASSERT(track <= old_ntracks);
     const loia::usize new_ntracks = old_ntracks + ::mu::engraving::voices;
-    assert(new_ntracks <= loia::max_value<loia::i32>());
+    LOIA_DEBUG_ASSERT(new_ntracks <= loia::max_value<loia::i32>());
     const loia::usize new_words = mask_words_for(new_ntracks);
     elist_mask_.resize(new_words, 0);
 
@@ -909,7 +909,7 @@ void Segment::insert_staff(staff_idx_t staff) {
 void Segment::remove_staff(staff_idx_t staff) {
     static_assert(::mu::engraving::voices == 4);
     const track_idx_t track = staff * ::mu::engraving::voices;
-    assert(track + ::mu::engraving::voices <= ntracks_);
+    LOIA_DEBUG_ASSERT(track + ::mu::engraving::voices <= ntracks_);
     for (track_idx_t t = track; t < track + ::mu::engraving::voices; ++t) {
         if (EngravingItem *item = element(t)) {
             store_element(t, nullptr);
@@ -973,13 +973,13 @@ void Segment::check_element(EngravingItem *el, track_idx_t track) {
 }
 
 void Segment::add_layout_annotation(EngravingItem *item) {
-    assert(item && item->is_layout_copy() && !item->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(item && item->is_layout_copy() && !item->dom_id().is_null());
     item->set_ownership_parent(this);
     annotations_.push_back(EngravingObject::dom_handle(item));
 }
 
 void Segment::remove_layout_copy(EngravingItem *item) {
-    assert(item && item->is_layout_copy());
+    LOIA_DEBUG_ASSERT(item && item->is_layout_copy());
     if (!item->dom_id().is_null()) {
         muse::remove(annotations_, EngravingObject::dom_handle(item));
     }
@@ -996,11 +996,11 @@ void Segment::add_impl(EngravingItem *el) {
     }
 
     track_idx_t track = el->track();
-    assert(track != muse::nidx);
-    assert(track < score()->ntracks());
-    assert(el->score() == score());
-    assert(score()->nstaves() * ::mu::engraving::voices == ntracks_);
-    assert(!el->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(track != muse::nidx);
+    LOIA_DEBUG_ASSERT(track < score()->ntracks());
+    LOIA_DEBUG_ASSERT(el->score() == score());
+    LOIA_DEBUG_ASSERT(score()->nstaves() * ::mu::engraving::voices == ntracks_);
+    LOIA_DEBUG_ASSERT(!el->dom_id().is_null());
 
     bool inserted = true;
     switch (el->type()) {
@@ -1041,7 +1041,7 @@ void Segment::add_impl(EngravingItem *el) {
         }
 
         case ElementType::PLAY_COUNT_TEXT:
-            assert(is_type(SegmentType::BAR_LINE_TYPES));
+            LOIA_DEBUG_ASSERT(is_type(SegmentType::BAR_LINE_TYPES));
             if (!find_annotation(ElementType::PLAY_COUNT_TEXT, el->track(), el->track())) {
                 annotations_.push_back(EngravingObject::dom_handle(el));
             } else {
@@ -1082,7 +1082,7 @@ void Segment::add_impl(EngravingItem *el) {
             break;
 
         case ElementType::CLEF:
-            assert(segment_type_ & SegmentType::CLEF_TYPES);
+            LOIA_DEBUG_ASSERT(segment_type_ & SegmentType::CLEF_TYPES);
             check_element(el, track);
             store_element(track, el);
             if (!el->generated()) {
@@ -1092,7 +1092,7 @@ void Segment::add_impl(EngravingItem *el) {
             break;
 
         case ElementType::TIMESIG:
-            assert(segment_type() & SegmentType::TIME_SIG_TYPES);
+            LOIA_DEBUG_ASSERT(segment_type() & SegmentType::TIME_SIG_TYPES);
             check_element(el, track);
             store_element(track, el);
             el->staff()->add_time_sig(to_time_sig(el));
@@ -1103,7 +1103,7 @@ void Segment::add_impl(EngravingItem *el) {
             break;
 
         case ElementType::KEYSIG:
-            assert(segment_type_ & SegmentType::KEY_SIG_TYPES);
+            LOIA_DEBUG_ASSERT(segment_type_ & SegmentType::KEY_SIG_TYPES);
             check_element(el, track);
             store_element(track, el);
             if (segment_type_ & SegmentType::COURTESY_KEY_SIG_TYPES) {
@@ -1118,7 +1118,7 @@ void Segment::add_impl(EngravingItem *el) {
         case ElementType::CHORD:
         case ElementType::REST:
         case ElementType::MMREST:
-            assert(segment_type_ == SegmentType::CHORD_REST);
+            LOIA_DEBUG_ASSERT(segment_type_ == SegmentType::CHORD_REST);
             {
                 if (track % ::mu::engraving::voices) {
                     bool v;
@@ -1155,14 +1155,14 @@ void Segment::add_impl(EngravingItem *el) {
             break;
 
         case ElementType::AMBITUS:
-            assert(segment_type_ == SegmentType::AMBITUS);
+            LOIA_DEBUG_ASSERT(segment_type_ == SegmentType::AMBITUS);
             check_element(el, track);
             store_element(track, el);
             set_empty(false);
             break;
 
         case ElementType::TIME_TICK_ANCHOR:
-            assert(segment_type_ == SegmentType::TIME_TICK);
+            LOIA_DEBUG_ASSERT(segment_type_ == SegmentType::TIME_TICK);
             store_element(track, el);
             set_empty(false);
             break;
@@ -1323,7 +1323,7 @@ SegmentType Segment::segment_type(ElementType type) {
 
 void Segment::sort_staves(loia::Vec<staff_idx_t> &dst) {
     const loia::usize new_ntracks = dst.size() * ::mu::engraving::voices;
-    assert(new_ntracks <= loia::max_value<loia::i32>());
+    LOIA_DEBUG_ASSERT(new_ntracks <= loia::max_value<loia::i32>());
     auto new_mask = loia::SmallVec<loia::u64, 1>::filled(mask_words_for(new_ntracks), 0);
     loia::SmallVec<ItemId, 4> new_elist;
     new_elist.reserve(elist_.size());
@@ -1389,7 +1389,7 @@ void Segment::fix_staff_idx() {
             bits &= bits - 1;
         }
     }
-    assert(rank == elist_.size());
+    LOIA_DEBUG_ASSERT(rank == elist_.size());
 }
 
 void Segment::check_empty() const { set_empty(annotations_.empty() && elist_.empty()); }
@@ -2136,7 +2136,7 @@ Fraction Segment::shortest_chord_rest() const {
             continue;
         }
         cur = to_chord_rest(elem)->actual_ticks();
-        assert(cur.is_not_zero());
+        LOIA_DEBUG_ASSERT(cur.is_not_zero());
         if (cur < shortest) {
             shortest = cur;
         }

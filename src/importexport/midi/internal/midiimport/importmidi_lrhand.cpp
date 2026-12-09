@@ -100,7 +100,7 @@ int find_last_split_point(const loia::Vec<ChordSplitData> &splits) {
         }
     }
 
-    assert(split_point != -1);
+    LOIA_DEBUG_ASSERT(split_point != -1);
 
     return split_point;
 }
@@ -108,7 +108,7 @@ int find_last_split_point(const loia::Vec<ChordSplitData> &splits) {
 // backward dynamic programming step - collect optimal voice separations
 
 void split_chords(const loia::Vec<ChordSplitData> &splits, MidiTimeline<MidiChord> &left_hand_chords, MidiTimeline<MidiChord> &chords) {
-    assert(splits.size() == chords.size());
+    LOIA_DEBUG_ASSERT(splits.size() == chords.size());
 
     int split_point = find_last_split_point(splits);
 
@@ -175,7 +175,7 @@ int find_pitch_width_penalty(const loia::Vec<MidiNote> &notes, int split_point) 
 }
 
 bool is_octave(const loia::Vec<MidiNote> &notes, int beg, int end) {
-    assert(end > 0 && beg >= 0 && end > beg);
+    LOIA_DEBUG_ASSERT(end > 0 && beg >= 0 && end > beg);
 
     const int octave = 12;
     return end - beg == 2 && notes[end - 1].pitch - notes[beg].pitch == octave;
@@ -217,7 +217,7 @@ int find_similarity_penalty(const loia::Vec<MidiNote> &notes, const loia::Vec<Mi
 }
 
 bool are_off_times_equal(const loia::Vec<MidiNote> &notes, int beg, int end) {
-    assert(end > 0 && beg >= 0 && end > beg);
+    LOIA_DEBUG_ASSERT(end > 0 && beg >= 0 && end > beg);
 
     bool are_equal = true;
     const ReducedFraction first_off_time = notes[beg].off_time;
@@ -307,8 +307,8 @@ loia::Vec<ChordSplitData> find_splits(MidiTimeline<MidiChord> &chords) {
         const auto &on_time = entry.tick;
         const auto &notes = entry.event.notes;
 #ifndef NDEBUG
-        assert(!notes.empty());
-        assert(are_notes_sorted_by_pitch_in_asc_order(notes));
+        LOIA_DEBUG_ASSERT(!notes.empty());
+        LOIA_DEBUG_ASSERT(are_notes_sorted_by_pitch_in_asc_order(notes));
 #endif
         const auto len = MChord::max_note_off_time(notes) - on_time;
         if (len > max_chord_len) {
@@ -340,7 +340,7 @@ loia::Vec<ChordSplitData> find_splits(MidiTimeline<MidiChord> &chords) {
                     }
                 }
 
-                assert(best_prev_split_point != -1);
+                LOIA_DEBUG_ASSERT(best_prev_split_point != -1);
 
                 split_try.penalty += min_penalty;
                 split_try.prev_split_point = best_prev_split_point;
@@ -365,7 +365,7 @@ loia::Optional<MTrack> split_staff(MTrack &track) {
     MChord::sort_notes_by_pitch(chords);
     loia::Vec<ChordSplitData> splits = find_splits(chords);
 
-    assert(!splits.empty());
+    LOIA_DEBUG_ASSERT(!splits.empty());
 
     MidiTimeline<MidiChord> left_hand_chords;
     split_chords(splits, left_hand_chords, chords);

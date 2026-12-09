@@ -348,7 +348,7 @@ System *SystemLayout::collect_system(LayoutContext &ctx) {
         }
     }
 
-    assert(ctx.state().prev_measure());
+    LOIA_DEBUG_ASSERT(ctx.state().prev_measure());
 
     if (ctx.state().end_tick() < ctx.state().prev_measure()->tick()) {
         // we've processed the entire range

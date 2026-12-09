@@ -2376,7 +2376,7 @@ void TDraw::draw(const Tapping *item, muse::draw::Painter *painter) {
         draw_text_base(text, painter);
         painter->translate(-text->pos());
     } else {
-        assert(false && "Drawing Tapping item without text or symbol");
+        LOIA_DEBUG_ASSERT(false && "Drawing Tapping item without text or symbol");
     }
 }
 

@@ -63,7 +63,7 @@ int step2tpc(int step, AccidentalVal alter) {
 
     constexpr int spellings_count = static_cast<int>(sizeof(spellings) / sizeof(*spellings));
     int i = (step * ::mu::engraving::tpcs_per_step) + (int(alter) - int(AccidentalVal::MIN));
-    assert(step >= 0 && step < ::mu::engraving::step_delta_octave && i >= 0 && i < spellings_count);
+    LOIA_DEBUG_ASSERT(step >= 0 && step < ::mu::engraving::step_delta_octave && i >= 0 && i < spellings_count);
     if (step < 0 || step >= ::mu::engraving::step_delta_octave || i < 0 || i >= spellings_count) {
         return Tpc::TPC_INVALID;
     }
@@ -182,7 +182,7 @@ int step2delta_pitch_by_key(int step, Key key) {
 //---------------------------------------------------------
 
 int tpc2pitch(int tpc) {
-    assert(tpc_is_valid(tpc));
+    LOIA_DEBUG_ASSERT(tpc_is_valid(tpc));
 
     static int pitches[] = {
         //step: F   C   G   D   A   E   B
@@ -608,7 +608,7 @@ int tpc2degree(int tpc, Key key) {
 //---------------------------------------------------------
 
 int tpc_interval(int start_tpc, int interval, int alter) {
-    assert(interval > 0);
+    LOIA_DEBUG_ASSERT(interval > 0);
     static const int intervals[7] = {//          1  2  3   4  5  6  7
                                      0, 2, 4, -1, 1, 3, 5};
 
@@ -628,7 +628,7 @@ int tpc_interval(int start_tpc, int interval, int alter) {
 //---------------------------------------------------------
 
 int step2pitch_interval(int step, int alter) {
-    assert(step > 0);
+    LOIA_DEBUG_ASSERT(step > 0);
     static const int intervals[7] = {//          1  2  3  4  5  6  7
                                      0, 2, 4, 5, 7, 9, 11};
 
@@ -642,7 +642,7 @@ void tpc2_function(int tpc, Key key, loia::String &acc_name, loia::String &step_
     }
     int step = tpc2degree(tpc, key);
     static constexpr loia::StrView step_names = "1234567";
-    assert(step < (int) step_names.size());
+    LOIA_DEBUG_ASSERT(step < (int) step_names.size());
     step_name = loia::String::repeated(step_names.get(static_cast<loia::usize>(step)).value_or('\0'), 1);
 
     int alter = tpc2alter_by_key(tpc, key);

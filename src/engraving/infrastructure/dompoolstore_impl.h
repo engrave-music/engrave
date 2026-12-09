@@ -1,8 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #pragma once
 
-#include <assert.h>
-
+#include <loia/assert.h>
 #include <loia/types.h>
 #include <loia/utility.h>
 
@@ -121,7 +120,7 @@ struct CheckpointAccess {
         } else if constexpr (requires { ::new (mem) T(src); }) {
             return ::new (mem) T(src);
         } else {
-            assert(false && "TypedDomPool type is not checkpoint-copyable");
+            LOIA_DEBUG_ASSERT(false && "TypedDomPool type is not checkpoint-copyable");
             __builtin_trap();
         }
     }
@@ -175,10 +174,10 @@ T *DomPoolStore::alloc_with(ConstructFn &&construct_fn) {
         EngravingObject::ScopedPendingPoolIdentity pending(mem, pending_id, pool_kind_);
         return construct_fn(mem);
     });
-    assert(ptr->dom_id() == id && ptr->pool_kind() == pool_kind_);
-    assert(id.is_layout_pool() == is_layout_pool());
-    assert(is_layout_pool() == ptr->is_layout_owned());
-    assert(static_cast<const void *>(static_cast<const EngravingObject *>(ptr)) == static_cast<const void *>(ptr));
+    LOIA_DEBUG_ASSERT(ptr->dom_id() == id && ptr->pool_kind() == pool_kind_);
+    LOIA_DEBUG_ASSERT(id.is_layout_pool() == is_layout_pool());
+    LOIA_DEBUG_ASSERT(is_layout_pool() == ptr->is_layout_owned());
+    LOIA_DEBUG_ASSERT(static_cast<const void *>(static_cast<const EngravingObject *>(ptr)) == static_cast<const void *>(ptr));
     return ptr;
 }
 
@@ -190,9 +189,9 @@ T *DomPoolStore::alloc(Args &&...args) {
 template <typename T>
 void DomPoolStore::destroy(T *ptr, loia::u32 slot_index) noexcept {
     static_assert(DomPoolTypeTraits<T>::is_pooled, "Type is not registered in DomPoolStore");
-    assert(ptr != nullptr);
-    assert(ptr->dom_id().is_layout_pool() == is_layout_pool());
-    assert(ptr->dom_id().index() == slot_index);
+    LOIA_DEBUG_ASSERT(ptr != nullptr);
+    LOIA_DEBUG_ASSERT(ptr->dom_id().is_layout_pool() == is_layout_pool());
+    LOIA_DEBUG_ASSERT(ptr->dom_id().index() == slot_index);
     pools_->typed<T>().destroy(ptr, slot_index);
 }
 

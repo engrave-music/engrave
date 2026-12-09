@@ -52,7 +52,7 @@ const StaffType &StaffTypeList::staff_type(const Fraction &tick) const {
 //---------------------------------------------------------
 
 StaffType &StaffTypeList::staff_type(const Fraction &tick) {
-    assert(!tick.negative());
+    LOIA_DEBUG_ASSERT(!tick.negative());
 
     if (staff_type_changes_.empty()) {
         return first_staff_type_;
@@ -70,7 +70,7 @@ StaffType &StaffTypeList::staff_type(const Fraction &tick) {
 //---------------------------------------------------------
 
 StaffType *StaffTypeList::set_staff_type(const Fraction &tick, const StaffType &st) {
-    assert(!tick.negative());
+    LOIA_DEBUG_ASSERT(!tick.negative());
 
     if (tick.is_zero()) {
         first_staff_type_ = st;
@@ -94,7 +94,7 @@ StaffType *StaffTypeList::set_staff_type(const Fraction &tick, const StaffType &
 //---------------------------------------------------------
 
 bool StaffTypeList::remove_staff_type(const Fraction &tick) {
-    assert(!tick.negative());
+    LOIA_DEBUG_ASSERT(!tick.negative());
     if (tick.is_zero()) {
         first_staff_type_ = StaffType();
         return true;

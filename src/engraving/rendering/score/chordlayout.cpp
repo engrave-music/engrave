@@ -1650,7 +1650,7 @@ bool ChordLayout::compute_up_tremolo_case(const Chord *item, TremoloTwoChord *tr
 void ChordLayout::compute_up(const Chord *item, ChordRest::LayoutData *ldata, const LayoutContext &ctx) {
     LAYOUT_CALL() << LAYOUT_ITEM_INFO(item);
 
-    assert(!item->notes().empty());
+    LOIA_DEBUG_ASSERT(!item->notes().empty());
 
     // Beams with one chord will be removed later, ignore
     const bool has_beam = item->beam() && item->beam()->rendered_elements().size() > 1;
@@ -3961,7 +3961,7 @@ void ChordLayout::fill_shape(const MeasureRepeat *item, MeasureRepeat::LayoutDat
 }
 
 void ChordLayout::add_line_attach_points(Spanner *spanner) {
-    assert(spanner->anchor() == Spanner::Anchor::NOTE);
+    LOIA_DEBUG_ASSERT(spanner->anchor() == Spanner::Anchor::NOTE);
 
     Note *start_note = nullptr;
     Note *end_note = nullptr;

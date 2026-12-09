@@ -1,7 +1,6 @@
 #pragma once
 
-#include <assert.h>
-
+#include <loia/assert.h>
 #include <loia/expected.h>
 #include <loia/fn.h>
 #include <loia/span.h>
@@ -113,7 +112,7 @@ struct ScopedDeferCleanupDetached {
 
     ~ScopedDeferCleanupDetached() noexcept {
         if (session_) {
-            assert(session_->defer_cleanup_depth_ > 0);
+            LOIA_DEBUG_ASSERT(session_->defer_cleanup_depth_ > 0);
             --session_->defer_cleanup_depth_;
         }
     }

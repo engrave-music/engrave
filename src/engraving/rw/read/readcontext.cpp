@@ -140,7 +140,7 @@ void ReadContext::set_location(const Location &l) {
     set_track(l.track() - track_offset_value);
     set_tick(l.frac() - tick_offset_value);
     if (!paste_mode()) {
-        assert(l.measure() == current_measure_index());
+        LOIA_DEBUG_ASSERT(l.measure() == current_measure_index());
         inc_tick(current_measure()->tick());
     }
 }

@@ -246,6 +246,41 @@ cc_library(
 )
 
 cc_library(
+    name = "fluid_defsfont_shim",
+    srcs = ["muse/framework/audio/engine/internal/synthesizers/fluidsynth/fluid_defsfont_shim.c"],
+    hdrs = ["muse/framework/audio/engine/internal/synthesizers/fluidsynth/fluid_defsfont_shim.h"],
+    copts = [
+        "-std=c11",
+        "-Wall",
+        "-Wextra",
+    ] + select({
+        "//bazel:windows_pdb": [
+            "-gcodeview",
+            "-gno-codeview-command-line",
+        ],
+        "//conditions:default": [],
+    }) + select({
+        "@platforms//os:windows": [],
+        "//conditions:default": [
+            "-fPIC",
+            "-pthread",
+        ],
+    }),
+    local_defines = select({
+        "@platforms//os:windows": [
+            "WIN32",
+            "WIN32_LEAN_AND_MEAN",
+            "NOGDI",
+            "NOMINMAX",
+            "_USE_MATH_DEFINES",
+        ],
+        "//conditions:default": [],
+    }),
+    visibility = ["//visibility:private"],
+    deps = ["@fluidsynth"],
+)
+
+cc_library(
     name = "muse_audio_headers",
     hdrs = glob(
         [
@@ -255,6 +290,7 @@ cc_library(
             "muse/framework/midi/**/*.hpp",
         ],
         allow_empty = True,
+        exclude = ["muse/framework/audio/engine/internal/synthesizers/fluidsynth/fluid_defsfont_shim.h"],
     ),
     defines = AUDIO_ENGINE_DEFINES,
     includes = [
@@ -292,9 +328,10 @@ cc_library(
         "@libflac",
         "@libopus",
         "@libopusenc",
-        "@stb_vorbis//:stb_vorbis_textual",
+        "@stb_vorbis//:stb_vorbis",
     ],
     deps = [
+        ":fluid_defsfont_shim",
         ":muse_audio_headers",
         ":muse_midi_sequencer",
     ],

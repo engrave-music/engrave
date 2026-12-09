@@ -21,9 +21,8 @@
  */
 #include "importmidi_fraction.h"
 
-#include <assert.h>
-
 #include <loia/algo.h>
+#include <loia/assert.h>
 #include <loia/limits.h>
 
 #include "engraving/dom/mscore.h"
@@ -101,8 +100,8 @@ static unsigned lcm(int a, int b) {
     const int g = loia::gcd(a, b);
 
 #ifndef NDEBUG
-    assert(!is_division_overflow(a, g));
-    assert(!is_multiplication_overflow(a / g, b));
+    LOIA_DEBUG_ASSERT(!is_division_overflow(a, g));
+    LOIA_DEBUG_ASSERT(!is_multiplication_overflow(a / g, b));
 #endif
 
     const int l = (a / g) * b; // Divide first to minimize overflow risk
@@ -125,8 +124,8 @@ ReducedFraction ReducedFraction::reduced() const {
     const int tmp = loia::gcd(numerator_, denominator_);
 
 #ifndef NDEBUG
-    assert(!is_division_overflow(numerator_, tmp));
-    assert(!is_division_overflow(denominator_, tmp));
+    LOIA_DEBUG_ASSERT(!is_division_overflow(numerator_, tmp));
+    LOIA_DEBUG_ASSERT(!is_division_overflow(denominator_, tmp));
 #endif
 
     return ReducedFraction(numerator_ / tmp, denominator_ / tmp);
@@ -138,16 +137,16 @@ int ReducedFraction::ticks() const {
     int division = engraving::Constants::division * 4;
 
 #ifndef NDEBUG
-    assert(!is_multiplication_overflow(new_numerator, division));
-    assert(!is_addition_overflow(new_numerator * division, denominator_ / 2));
+    LOIA_DEBUG_ASSERT(!is_multiplication_overflow(new_numerator, division));
+    LOIA_DEBUG_ASSERT(!is_addition_overflow(new_numerator * division, denominator_ / 2));
 #endif
 
     const int tmp = new_numerator * division + denominator_ / 2;
 
 #ifndef NDEBUG
-    assert(!is_division_overflow(tmp, denominator_));
-    assert(!is_multiplication_overflow(integral, division));
-    assert(!is_addition_overflow(tmp / denominator_, integral * division));
+    LOIA_DEBUG_ASSERT(!is_division_overflow(tmp, denominator_));
+    LOIA_DEBUG_ASSERT(!is_multiplication_overflow(integral, division));
+    LOIA_DEBUG_ASSERT(!is_addition_overflow(tmp / denominator_, integral * division));
 #endif
 
     return tmp / denominator_ + integral * division;
@@ -161,8 +160,8 @@ void ReducedFraction::reduce() {
     const int tmp = loia::gcd(numerator_, denominator_);
 
 #ifndef NDEBUG
-    assert(!is_division_overflow(numerator_, tmp));
-    assert(!is_division_overflow(denominator_, tmp));
+    LOIA_DEBUG_ASSERT(!is_division_overflow(numerator_, tmp));
+    LOIA_DEBUG_ASSERT(!is_division_overflow(denominator_, tmp));
 #endif
 
     numerator_ /= tmp;
@@ -180,12 +179,12 @@ void ReducedFraction::prevent_overflow() {
 
 int fraction_part(int lcm_part, int numerator, int denominator) {
 #ifndef NDEBUG
-    assert(!is_division_overflow(lcm_part, denominator));
+    LOIA_DEBUG_ASSERT(!is_division_overflow(lcm_part, denominator));
 #endif
     const int part = lcm_part / denominator;
 
 #ifndef NDEBUG
-    assert(!is_multiplication_overflow(numerator, part));
+    LOIA_DEBUG_ASSERT(!is_multiplication_overflow(numerator, part));
 #endif
     return numerator * part;
 }
@@ -218,8 +217,8 @@ ReducedFraction &ReducedFraction::operator*=(const ReducedFraction &val) {
     value.prevent_overflow();
 
 #ifndef NDEBUG
-    assert(!is_multiplication_overflow(numerator_, val.numerator_));
-    assert(!is_multiplication_overflow(denominator_, val.denominator_));
+    LOIA_DEBUG_ASSERT(!is_multiplication_overflow(numerator_, val.numerator_));
+    LOIA_DEBUG_ASSERT(!is_multiplication_overflow(denominator_, val.denominator_));
 #endif
     numerator_ *= val.numerator_;
     denominator_ *= val.denominator_;
@@ -229,7 +228,7 @@ ReducedFraction &ReducedFraction::operator*=(const ReducedFraction &val) {
 ReducedFraction &ReducedFraction::operator*=(int val) {
     prevent_overflow();
 #ifndef NDEBUG
-    assert(!is_multiplication_overflow(numerator_, val));
+    LOIA_DEBUG_ASSERT(!is_multiplication_overflow(numerator_, val));
 #endif
     numerator_ *= val;
     return *this;
@@ -240,8 +239,8 @@ ReducedFraction &ReducedFraction::operator/=(const ReducedFraction &val) {
     ReducedFraction value = val;
     value.prevent_overflow();
 #ifndef NDEBUG
-    assert(!is_multiplication_overflow(numerator_, val.denominator_));
-    assert(!is_multiplication_overflow(denominator_, val.numerator_));
+    LOIA_DEBUG_ASSERT(!is_multiplication_overflow(numerator_, val.denominator_));
+    LOIA_DEBUG_ASSERT(!is_multiplication_overflow(denominator_, val.numerator_));
 #endif
     numerator_ *= val.denominator_;
     denominator_ *= val.numerator_;
@@ -251,7 +250,7 @@ ReducedFraction &ReducedFraction::operator/=(const ReducedFraction &val) {
 ReducedFraction &ReducedFraction::operator/=(int val) {
     prevent_overflow();
 #ifndef NDEBUG
-    assert(!is_multiplication_overflow(denominator_, val));
+    LOIA_DEBUG_ASSERT(!is_multiplication_overflow(denominator_, val));
 #endif
     denominator_ *= val;
     return *this;
@@ -274,20 +273,20 @@ ReducedFraction to_muse_score_ticks(int tick, int old_division, bool is_division
         return ReducedFraction::from_ticks(tick);
     }
 #ifndef NDEBUG
-    assert(!is_division_overflow(tick, old_division));
-    assert(!is_remainder_overflow(tick, old_division));
+    LOIA_DEBUG_ASSERT(!is_division_overflow(tick, old_division));
+    LOIA_DEBUG_ASSERT(!is_remainder_overflow(tick, old_division));
 #endif
     const int integral = tick / old_division;
     const int remainder = tick % old_division;
 #ifndef NDEBUG
-    assert(!is_multiplication_overflow(remainder, engraving::Constants::division));
-    assert(!is_addition_overflow(remainder * engraving::Constants::division, old_division / 2));
+    LOIA_DEBUG_ASSERT(!is_multiplication_overflow(remainder, engraving::Constants::division));
+    LOIA_DEBUG_ASSERT(!is_addition_overflow(remainder * engraving::Constants::division, old_division / 2));
 #endif
     const int tmp = remainder * engraving::Constants::division + old_division / 2;
 #ifndef NDEBUG
-    assert(!is_division_overflow(tmp, old_division));
-    assert(!is_multiplication_overflow(integral, engraving::Constants::division));
-    assert(!is_addition_overflow(tmp / old_division, integral * engraving::Constants::division));
+    LOIA_DEBUG_ASSERT(!is_division_overflow(tmp, old_division));
+    LOIA_DEBUG_ASSERT(!is_multiplication_overflow(integral, engraving::Constants::division));
+    LOIA_DEBUG_ASSERT(!is_addition_overflow(tmp / old_division, integral * engraving::Constants::division));
 #endif
     return ReducedFraction::from_ticks(tmp / old_division + integral * engraving::Constants::division);
 }

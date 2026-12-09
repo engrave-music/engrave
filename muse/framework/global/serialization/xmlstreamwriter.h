@@ -23,9 +23,10 @@
 #pragma once
 
 #include <loia/box.h>
-#include <loia/initializer_list.h>
+#include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/variant.h>
 #include <loia/vec.h>
@@ -57,7 +58,14 @@ struct XmlStreamWriter {
         using loia::Vec<Attribute>::Vec;
         Attributes() noexcept = default;
 
-        Attributes(loia::InitList<Attribute> init) : loia::Vec<Attribute>(init.begin(), init.end()) {}
+        template <loia::usize N>
+        Attributes(const Attribute (&init)[N]) : loia::Vec<Attribute>(init, init + N) {}
+
+        template <loia::usize N>
+        Attributes &operator=(const Attribute (&init)[N]) {
+            this->assign(loia::Span<const Attribute>(init, N));
+            return *this;
+        }
     };
 
     void set_device(io::IODevice *dev);
@@ -68,15 +76,36 @@ struct XmlStreamWriter {
     void start_document();
     void write_doctype(loia::StrView type);
 
-    void start_element(loia::StrView name, const Attributes &attrs = {});
+    void start_element(loia::StrView name, loia::Span<const Attribute> attrs = {});
 
-    void start_element(const char *name, const Attributes &attrs = {}) { start_element(loia::StrView(name), attrs); }
+    template <loia::usize N>
+    void start_element(loia::StrView name, const Attribute (&attrs)[N]) {
+        start_element(name, loia::Span<const Attribute>(attrs, N));
+    }
+
+    void start_element(const char *name, loia::Span<const Attribute> attrs = {}) { start_element(loia::StrView(name), attrs); }
+
+    template <loia::usize N>
+    void start_element(const char *name, const Attribute (&attrs)[N]) {
+        start_element(loia::StrView(name), loia::Span<const Attribute>(attrs, N));
+    }
 
     void end_element();
 
-    void element(loia::StrView name, const Attributes &attrs = {});               // <element attr="value" />
-    void element(loia::StrView name, const Value &body);                          // <element>body</element>
-    void element(loia::StrView name, const Attributes &attrs, const Value &body); // <element attr="value" >body</element>
+    void element(loia::StrView name, loia::Span<const Attribute> attrs = {}); // <element attr="value" />
+
+    template <loia::usize N>
+    void element(loia::StrView name, const Attribute (&attrs)[N]) {
+        element(name, loia::Span<const Attribute>(attrs, N));
+    }
+
+    void element(loia::StrView name, const Value &body);                                    // <element>body</element>
+    void element(loia::StrView name, loia::Span<const Attribute> attrs, const Value &body); // <element attr="value" >body</element>
+
+    template <loia::usize N>
+    void element(loia::StrView name, const Attribute (&attrs)[N], const Value &body) {
+        element(name, loia::Span<const Attribute>(attrs, N), body);
+    }
 
     void comment(loia::StrView text);
 

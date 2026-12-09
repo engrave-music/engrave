@@ -22,8 +22,7 @@
 
 #include "factory.h"
 
-#include <assert.h>
-
+#include <loia/assert.h>
 #include <loia/new.h>
 #include <loia/types.h>
 
@@ -490,7 +489,7 @@ CREATE_ITEM_IMPL(SystemDivider, DummyParentOr<System>, create_system_divider)
 CREATE_ITEM_IMPL(InstrumentName, DummyParentOr<System>, create_instrument_name)
 
 SystemText *Factory::create_system_text(DummyParentOr<Segment> parent, TextStyleType text_style_type, ElementType type) {
-    assert(type == ElementType::SYSTEM_TEXT);
+    LOIA_DEBUG_ASSERT(type == ElementType::SYSTEM_TEXT);
     return alloc_for_parent<SystemText>(parent, text_style_type, type);
 }
 

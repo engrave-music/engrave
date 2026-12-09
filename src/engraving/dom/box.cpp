@@ -443,7 +443,7 @@ void FBox::add_at_idx(FretDiagram *fret_diagram, loia::usize idx) {
     harmony->set_track(muse::nidx);
     harmony->set_flag(ElementFlag::ON_STAFF, false);
 
-    assert(!fret_diagram->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!fret_diagram->dom_id().is_null());
     const ItemId item_id = EngravingObject::dom_handle(fret_diagram);
     if (idx < el_.size()) {
         el_.insert(el_.begin() + idx, item_id);
@@ -588,7 +588,7 @@ void TBox::add_impl(EngravingItem *e) {
             delete old;
         }
         Text *t = to_text(e);
-        assert(!t->dom_id().is_null());
+        LOIA_DEBUG_ASSERT(!t->dom_id().is_null());
         text_ = EngravingObject::dom_handle(t);
         t->set_layout_to_parent_width(true);
         e->set_ownership_parent(this);

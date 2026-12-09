@@ -38,8 +38,8 @@ DummyParent::~DummyParent() {
 
 void DummyParent::add_owned(EngravingObject *o) {
     IF_ASSERT_FAILED(o != this) { return; }
-    assert(!o->is_layout_owned());
-    assert(!o->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!o->is_layout_owned());
+    LOIA_DEBUG_ASSERT(!o->dom_id().is_null());
     owned_.push_back(o->dom_handle());
 }
 

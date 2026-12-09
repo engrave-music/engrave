@@ -27,9 +27,10 @@
 #include <fluidsynth.h>
 #include <loia/flat_set.h>
 #include <loia/string.h>
+#include <loia/sync.h>
 #include <loia/utility.h>
-#include <sfloader/fluid_defsfont.h>
-#include <sfloader/fluid_sfont.h>
+
+#include "fluid_defsfont_shim.h"
 
 namespace muse::audio::synth {
 struct SoundFontData {
@@ -45,7 +46,7 @@ struct SoundFontCache : loia::FlatMap<loia::String, SoundFontData> {
             SoundFontData &data = it->second;
             if (data.sound_font_ptr) {
                 auto *defs_font = static_cast<fluid_defsfont_t *>(fluid_sfont_get_data(data.sound_font_ptr));
-                if (delete_fluid_defsfont(defs_font) != FLUID_OK) {
+                if (fluid_defsfont_shim_delete(defs_font) != FLUID_OK) {
                     ++it;
                     continue;
                 }
@@ -111,7 +112,15 @@ inline int delete_sound_font(fluid_sfont_t * /*sfont*/) {
     return FLUID_OK;
 }
 
-inline fluid_file_callbacks_t file_callbacks{open_sound_font, read_sound_font, seek_sound_font, close_sound_font, tell_sound_font};
+inline const fluid_file_callbacks_t *cached_file_callbacks() {
+    static loia::OnceFlag once;
+    static const fluid_file_callbacks_t *callbacks = nullptr;
+    loia::call_once(once, [] {
+        callbacks =
+            fluid_defsfont_shim_init_file_callbacks(open_sound_font, read_sound_font, seek_sound_font, close_sound_font, tell_sound_font);
+    });
+    return callbacks;
+}
 
 inline fluid_sfont_t *load_sound_font(fluid_sfloader_t *loader, const char *filename) {
     auto &data = *static_cast<FluidLoaderData *>(fluid_sfloader_get_data(loader));
@@ -121,28 +130,24 @@ inline fluid_sfont_t *load_sound_font(fluid_sfloader_t *loader, const char *file
         return search->second.sound_font_ptr;
     }
 
-    fluid_defsfont_t *defsfont = nullptr;
-    fluid_sfont_t *result = nullptr;
-
-    defsfont = new_fluid_defsfont(data.settings);
+    fluid_defsfont_t *defsfont = fluid_defsfont_shim_new(data.settings);
 
     if (!defsfont) {
         return nullptr;
     }
 
-    result = new_fluid_sfont(fluid_defsfont_sfont_get_name, fluid_defsfont_sfont_get_preset, fluid_defsfont_sfont_iteration_start,
-                             fluid_defsfont_sfont_iteration_next, delete_sound_font);
+    fluid_sfont_t *result = fluid_defsfont_shim_new_sfont(delete_sound_font);
 
     if (!result) {
         return result;
     }
 
+    const fluid_file_callbacks_t *fcbs = cached_file_callbacks();
     fluid_sfont_set_data(result, defsfont);
-    defsfont->sfont = result;
-    defsfont->fcbs = &file_callbacks;
+    fluid_defsfont_shim_bind(defsfont, result, fcbs);
 
-    if (fluid_defsfont_load(defsfont, &file_callbacks, filename) == FLUID_FAILED) {
-        fluid_defsfont_sfont_delete(result);
+    if (fluid_defsfont_shim_load(defsfont, fcbs, filename) == FLUID_FAILED) {
+        fluid_defsfont_shim_sfont_delete(result);
         return nullptr;
     }
 

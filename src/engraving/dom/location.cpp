@@ -99,7 +99,7 @@ void Location::to_relative(const Location &ref) {
 //---------------------------------------------------------
 
 void Location::fill_position_for_element(const EngravingItem *e, bool absfrac) {
-    assert(is_absolute());
+    LOIA_DEBUG_ASSERT(is_absolute());
     if (!e) {
         LOGW("Location::fillPositionForElement: element is nullptr");
         return;
@@ -123,7 +123,7 @@ void Location::fill_position_for_element(const EngravingItem *e, bool absfrac) {
 //---------------------------------------------------------
 
 void Location::fill_for_element(const EngravingItem *e, bool absfrac) {
-    assert(is_absolute());
+    LOIA_DEBUG_ASSERT(is_absolute());
     if (!e) {
         LOGW("Location::fillForElement: element is nullptr");
         return;

@@ -164,7 +164,7 @@ void set_tempo(const loia::BTreeMultiMap<int, MTrack> &tracks, Score *score) {
             MidiBeat::remove_every2nd_beat(beats);
         }
 
-        assert(beats.size() > 1);
+        LOIA_DEBUG_ASSERT(beats.size() > 1);
 
         double average_tempo_factor = 0.0;
         int counter = 0;
@@ -175,7 +175,7 @@ void set_tempo(const loia::BTreeMultiMap<int, MTrack> &tracks, Score *score) {
         for (++it; it != beats.end(); ++it) {
             const auto &beat_end = *it;
 
-            assert(beat_end > beat_start);
+            LOIA_DEBUG_ASSERT(beat_end > beat_start);
 
             average_tempo_factor += (new_beat_len / (beat_end - beat_start)).to_double();
             ++counter;

@@ -22,9 +22,8 @@
 
 #include "painterpath.h"
 
-#include <assert.h>
-
 #include <loia/algo.h>
+#include <loia/assert.h>
 #include <loia/math.h>
 #include <loia/types.h>
 
@@ -46,7 +45,7 @@ void PainterPath::move_to(const PointF &p) {
     }
     ensure_data();
     set_dirty();
-    assert(!elements_.empty());
+    LOIA_DEBUG_ASSERT(!elements_.empty());
     require_move_to_ = false;
     if (elements_.back().type == ElementType::MOVE_TO_ELEMENT) {
         elements_.back().x = p.x();
@@ -64,7 +63,7 @@ void PainterPath::line_to(const PointF &p) {
     ensure_data();
     set_dirty();
 
-    assert(!elements_.empty());
+    LOIA_DEBUG_ASSERT(!elements_.empty());
     maybe_move_to();
     if (p == PointF(elements_.back())) {
         return;
@@ -81,7 +80,7 @@ void PainterPath::cubic_to(const PointF &ctrl_pt1, const PointF &ctrl_pt2, const
     ensure_data();
     set_dirty();
 
-    assert(!elements_.empty());
+    LOIA_DEBUG_ASSERT(!elements_.empty());
     // Abort on empty curve as a stroker cannot handle this and the
     // curve is irrelevant anyway.
 
@@ -106,7 +105,7 @@ void PainterPath::translate(double dx, double dy) {
 
     set_dirty();
     PainterPath::Element *element = elements_.data();
-    assert(element);
+    LOIA_DEBUG_ASSERT(element);
     while (elements_left--) {
         element->x += dx;
         element->y += dy;
@@ -125,7 +124,7 @@ bool PainterPath::is_empty() const {
 loia::usize PainterPath::element_count() const { return elements_.size(); }
 
 PainterPath::Element PainterPath::element_at(loia::usize i) const {
-    assert(i < element_count());
+    LOIA_DEBUG_ASSERT(i < element_count());
     return elements_[i];
 }
 
@@ -378,8 +377,8 @@ static void find_ellipse_coords(const RectF &r, double angle, double length, Poi
 }
 
 static PointF curves_for_arc(const RectF &rect, double start_angle, double sweep_length, PointF *curves, int *point_count) {
-    assert(point_count);
-    assert(curves);
+    LOIA_DEBUG_ASSERT(point_count);
+    LOIA_DEBUG_ASSERT(curves);
     *point_count = 0;
     if (loia::is_nan(rect.x()) || loia::is_nan(rect.y()) || loia::is_nan(rect.width()) || loia::is_nan(rect.height()) ||
         loia::is_nan(start_angle) || loia::is_nan(sweep_length)) {
@@ -485,7 +484,7 @@ static PointF curves_for_arc(const RectF &rect, double start_angle, double sweep
         curves[(*point_count)++] = b.pt3();
         curves[(*point_count)++] = b.pt4();
     }
-    assert(*point_count > 0);
+    LOIA_DEBUG_ASSERT(*point_count > 0);
     curves[*(point_count) -1] = end_point;
     return start_point;
 }

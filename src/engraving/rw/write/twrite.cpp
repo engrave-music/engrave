@@ -3000,12 +3000,12 @@ void TWrite::write(const BracketItem *item, XmlWriter &xml, WriteContext &ctx) {
             case BracketType::LINE: type = 3; break;
             default: return;
         }
-        XmlWriter::Attributes attrs{
+        XmlWriter::Attributes attrs({
             {"type", type},
             {"span", static_cast<int>(item->bracket_span())},
             {"col", static_cast<int>(item->column())},
             {"visible", item->visible() ? 1 : 0},
-        };
+        });
         if (const auto *sp = score_plan_470(item->score(), ctx)) {
             if (const auto it = sp->bracket_colors.find(item); it != sp->bracket_colors.end()) {
                 attrs.push_back({"color", loia::String(it->second.view())});

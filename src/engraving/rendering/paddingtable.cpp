@@ -267,7 +267,7 @@ void PaddingTable::update(const MStyle &style) {
 }
 
 double ParenPaddingTable::padding(ElementType type1, ElementType type2) const {
-    assert(type1 == ElementType::PARENTHESIS || type2 == ElementType::PARENTHESIS);
+    LOIA_DEBUG_ASSERT(type1 == ElementType::PARENTHESIS || type2 == ElementType::PARENTHESIS);
     const PaddingVector<double> &row = type1 == ElementType::PARENTHESIS ? paren_after_ : paren_before_;
     const ElementType &other_type = type1 == ElementType::PARENTHESIS ? type2 : type1;
 

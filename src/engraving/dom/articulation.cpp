@@ -427,7 +427,7 @@ Sid Articulation::get_property_style_impl(Pid id) const {
                 case AnchorGroup::OTHER: return Sid::ARTICULATION_ANCHOR_OTHER;
             }
         }
-            assert(false); // should never be reached
+            LOIA_DEBUG_ASSERT(false); // should never be reached
         // fallthrough
         default: return Sid::NOSTYLE;
     }

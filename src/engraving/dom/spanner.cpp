@@ -565,7 +565,7 @@ Chord *Spanner::end_chord() {
 }
 
 ChordRest *Spanner::start_cr() {
-    assert(anchor() == Anchor::SEGMENT || anchor() == Anchor::CHORDREST);
+    LOIA_DEBUG_ASSERT(anchor() == Anchor::SEGMENT || anchor() == Anchor::CHORDREST);
     EngravingItem *se = start_element();
     if (!se || se->score() != score()) {
         // TODO: This is a bit weird and prevents this method from being const...
@@ -576,7 +576,7 @@ ChordRest *Spanner::start_cr() {
 }
 
 ChordRest *Spanner::end_cr() {
-    assert(anchor() == Anchor::SEGMENT || anchor() == Anchor::CHORDREST);
+    LOIA_DEBUG_ASSERT(anchor() == Anchor::SEGMENT || anchor() == Anchor::CHORDREST);
     EngravingItem *ee = end_element();
     if ((!ee || ee->score() != score())) {
         // TODO: This is a bit weird and prevents this method from being const...
@@ -587,13 +587,13 @@ ChordRest *Spanner::end_cr() {
 }
 
 Chord *Spanner::find_start_chord() const {
-    assert(anchor() == Anchor::CHORDREST);
+    LOIA_DEBUG_ASSERT(anchor() == Anchor::CHORDREST);
     ChordRest *cr = score()->find_cr(tick(), track());
     return cr && cr->is_chord() ? to_chord(cr) : nullptr;
 }
 
 Chord *Spanner::find_end_chord() const {
-    assert(anchor() == Anchor::CHORDREST);
+    LOIA_DEBUG_ASSERT(anchor() == Anchor::CHORDREST);
     Segment *s = score()->tick2segment_mm(tick2(), false, SegmentType::CHORD_REST);
     ChordRest *end_cr = s ? to_chord_rest(s->element(track2())) : nullptr;
     if (end_cr && !end_cr->is_chord()) {
@@ -603,7 +603,7 @@ Chord *Spanner::find_end_chord() const {
 }
 
 ChordRest *Spanner::find_start_cr() const {
-    assert(anchor() == Anchor::SEGMENT || anchor() == Anchor::CHORDREST);
+    LOIA_DEBUG_ASSERT(anchor() == Anchor::SEGMENT || anchor() == Anchor::CHORDREST);
     if (is_layout_copy()) {
         auto *segment = score()->find_rendered_left_segment(tick(), true);
         return segment ? to_chord_rest(segment->effective_element(track())) : nullptr;
@@ -612,7 +612,7 @@ ChordRest *Spanner::find_start_cr() const {
 }
 
 ChordRest *Spanner::find_end_cr() const {
-    assert(anchor() == Anchor::SEGMENT || anchor() == Anchor::CHORDREST);
+    LOIA_DEBUG_ASSERT(anchor() == Anchor::SEGMENT || anchor() == Anchor::CHORDREST);
     Segment *s = is_layout_copy() ? score()->find_rendered_segment(tick2(), false, SegmentType::CHORD_REST, true) :
                                     score()->tick2segment(tick2(), false, SegmentType::CHORD_REST, !score()->normalize_state.running);
     const track_idx_t tr2 = effective_track2();
@@ -621,7 +621,7 @@ ChordRest *Spanner::find_end_cr() const {
 }
 
 Segment *Spanner::start_segment() const {
-    assert(score() != nullptr);
+    LOIA_DEBUG_ASSERT(score() != nullptr);
 
     // Normalization resolves real source anchors without preparing their geometry.
     const bool source_only = score()->normalize_state.running;
@@ -660,7 +660,7 @@ Segment *Spanner::start_segment() const {
 }
 
 Segment *Spanner::end_segment() const {
-    assert(score() != nullptr);
+    LOIA_DEBUG_ASSERT(score() != nullptr);
 
     // Normalization resolves real source anchors without preparing their geometry.
     const bool source_only = score()->normalize_state.running;
@@ -710,7 +710,7 @@ bool Spanner::element_applies_to_track_impl(const track_idx_t ref_track) const {
 Measure *Spanner::start_measure() const { return to_measure(start_element()); }
 
 Measure *Spanner::end_measure() const {
-    assert(anchor() == Spanner::Anchor::MEASURE);
+    LOIA_DEBUG_ASSERT(anchor() == Spanner::Anchor::MEASURE);
     return to_measure(end_element());
 }
 
@@ -803,9 +803,9 @@ void Spanner::set_z_impl(int val) {
 void Spanner::set_start_element(EngravingItem *e) {
 #ifndef NDEBUG
     if (anchor() == Anchor::NOTE) {
-        assert(!e || e->is_note());
+        LOIA_DEBUG_ASSERT(!e || e->is_note());
     }
-    assert(!e || !e->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!e || !e->dom_id().is_null());
 #endif
     start_element_ = dom_handle(e);
 }
@@ -821,9 +821,9 @@ void Spanner::set_end_element(EngravingItem *e) {
 void Spanner::set_end_element_impl(EngravingItem *e) {
 #ifndef NDEBUG
     if (anchor() == Anchor::NOTE) {
-        assert(!e || e->is_note());
+        LOIA_DEBUG_ASSERT(!e || e->is_note());
     }
-    assert(!e || !e->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!e || !e->dom_id().is_null());
 #endif
     end_element_ = dom_handle(e);
 }

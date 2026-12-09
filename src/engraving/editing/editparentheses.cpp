@@ -77,7 +77,7 @@ static loia::BTreeMap<Chord *, loia::BTreeSet<Note *, NoteComparator>> get_notes
         auto first_note_it = loia::find(chord_notes.begin(), chord_notes.end(), first_note);
         auto second_note_it = loia::find(chord_notes.begin(), chord_notes.end(), second_note);
 
-        assert(first_note_it != chord_notes.end() && second_note_it != chord_notes.end());
+        LOIA_DEBUG_ASSERT(first_note_it != chord_notes.end() && second_note_it != chord_notes.end());
 
         auto end_note_it = second_note_it;
         ++end_note_it;

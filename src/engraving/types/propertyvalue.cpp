@@ -52,12 +52,12 @@ bool PropertyValue::operator==(const PropertyValue &v) const noexcept {
 
     //! HACK Temporary hack for Fraction comparisons
     if (v.type_ == PType::FRACTION) {
-        assert(type_ == PType::FRACTION);
+        LOIA_DEBUG_ASSERT(type_ == PType::FRACTION);
         return v.value<Fraction>().identical(value<Fraction>());
     }
 
     if (v.type_ == PType::REAL) {
-        assert(type_ == PType::REAL);
+        LOIA_DEBUG_ASSERT(type_ == PType::REAL);
         return muse::real_is_equal(v.value<double>(), value<double>());
     }
 

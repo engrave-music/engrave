@@ -23,6 +23,7 @@
 #include "xmlwriter.h"
 
 #include <loia/diag.h>
+#include <loia/span.h>
 #include <loia/types.h>
 #include <loia/utf8.h>
 #include <loia/utility.h>
@@ -47,11 +48,11 @@ XmlWriter::~XmlWriter() {}
 
 void XmlWriter::start_element_raw(const loia::String &s) { XmlStreamWriter::start_element_raw(s); }
 
-void XmlWriter::start_element(loia::StrView name, const Attributes &attrs) { XmlStreamWriter::start_element(name, attrs); }
+void XmlWriter::start_element(loia::StrView name, loia::Span<const Attribute> attrs) { XmlStreamWriter::start_element(name, attrs); }
 
-void XmlWriter::start_element(const EngravingObject *se, const Attributes &attrs) { start_element(se->type_name(), se, attrs); }
+void XmlWriter::start_element(const EngravingObject *se, loia::Span<const Attribute> attrs) { start_element(se->type_name(), se, attrs); }
 
-void XmlWriter::start_element(loia::StrView name, const EngravingObject *se, const Attributes &attrs) {
+void XmlWriter::start_element(loia::StrView name, const EngravingObject *se, loia::Span<const Attribute> attrs) {
     if (has_error()) [[unlikely]]
         return;
     XmlStreamWriter::start_element(name, attrs);
@@ -61,7 +62,7 @@ void XmlWriter::start_element(loia::StrView name, const EngravingObject *se, con
     }
 }
 
-void XmlWriter::tag(loia::StrView name, const Attributes &attrs) { XmlStreamWriter::element(name, attrs); }
+void XmlWriter::tag(loia::StrView name, loia::Span<const Attribute> attrs) { XmlStreamWriter::element(name, attrs); }
 
 void XmlWriter::tag(loia::StrView name, const Value &body) { XmlStreamWriter::element(name, body); }
 
@@ -72,7 +73,9 @@ void XmlWriter::tag(loia::StrView name, const Value &val, const Value &def) {
     tag(name, val);
 }
 
-void XmlWriter::tag(loia::StrView name, const Attributes &attrs, const Value &body) { XmlStreamWriter::element(name, attrs, body); }
+void XmlWriter::tag(loia::StrView name, loia::Span<const Attribute> attrs, const Value &body) {
+    XmlStreamWriter::element(name, attrs, body);
+}
 
 void XmlWriter::tag_raw(const loia::String &element_with_attrs, const Value &body) {
     XmlStreamWriter::element_raw(element_with_attrs, body);
@@ -329,7 +332,7 @@ loia::String sanitize_xml_text(const loia::String &text, bool line_breaks) {
     return s;
 }
 
-loia::String format_element_with_attrs(const loia::String &name, const XmlWriter::Attributes &attrs, bool compact,
+loia::String format_element_with_attrs(const loia::String &name, loia::Span<const XmlWriter::Attribute> attrs, bool compact,
                                        bool round_trip_doubles) {
     if (attrs.empty()) return name;
     loia::Vec<loia::u8> data;
@@ -390,7 +393,7 @@ void XmlWriter::write_xml(const loia::String &name, const loia::String &text, bo
     element_string_raw(name, sanitize_xml_text(text, line_breaks));
 }
 
-void XmlWriter::write_xml(const loia::String &name, const Attributes &attrs, const loia::String &text, bool line_breaks) {
+void XmlWriter::write_xml(const loia::String &name, loia::Span<const Attribute> attrs, const loia::String &text, bool line_breaks) {
     if (has_error()) [[unlikely]]
         return;
     if (attrs.empty()) {

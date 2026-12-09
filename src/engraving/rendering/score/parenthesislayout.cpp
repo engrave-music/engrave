@@ -156,7 +156,7 @@ void ParenthesisLayout::layout_parentheses(Parenthesis *left_paren, Parenthesis 
     }
 
     // 2 parentheses
-    assert(left_paren && right_paren);
+    LOIA_DEBUG_ASSERT(left_paren && right_paren);
 
     if (!item_add_to_skyline) {
         return;
@@ -514,7 +514,7 @@ void ParenthesisLayout::set_chord_values(const Chord *chord, const NoteParenthes
     Shape notes_shape;
     const auto notes = info.notes();
 
-    assert(!notes.empty());
+    LOIA_DEBUG_ASSERT(!notes.empty());
 
     for (const Note *note : notes) {
         notes_shape.add(get_note_shape(note).translated(note->pos()));

@@ -2,8 +2,7 @@
 
 #include "linkgrouppool.h"
 
-#include <assert.h>
-
+#include <loia/assert.h>
 #include <loia/io.h>
 #include <loia/limits.h>
 #include <loia/types.h>
@@ -22,10 +21,10 @@ LinkGroupPool::LinkGroupPool(const DomPoolStore *dom_pool) : dom_pool_(dom_pool)
     groups_.emplace_back(); // slot 0 is reserved for unlinked
 }
 
-LinkGroupPool::~LinkGroupPool() noexcept { assert(live_group_count_ == 0); }
+LinkGroupPool::~LinkGroupPool() noexcept { LOIA_DEBUG_ASSERT(live_group_count_ == 0); }
 
 EngravingObject *LinkGroupPool::resolve(DomId id) const noexcept {
-    assert(id.is_null() || !id.is_layout_pool());
+    LOIA_DEBUG_ASSERT(id.is_null() || !id.is_layout_pool());
     return dom_pool_ ? dom_pool_->get_object(id) : nullptr;
 }
 
@@ -47,8 +46,8 @@ loia::u32 LinkGroupPool::allocate_group() {
 }
 
 void LinkGroupPool::free_group(loia::u32 group_id) noexcept {
-    assert(group_id != 0 && group_id < groups_.size());
-    assert(live_group_count_ > 0);
+    LOIA_DEBUG_ASSERT(group_id != 0 && group_id < groups_.size());
+    LOIA_DEBUG_ASSERT(live_group_count_ > 0);
     groups_[group_id].members.clear();
     groups_[group_id].next_free = free_head_;
     free_head_ = group_id;
@@ -56,8 +55,8 @@ void LinkGroupPool::free_group(loia::u32 group_id) noexcept {
 }
 
 loia::u32 LinkGroupPool::create_group(DomId first, DomId second) {
-    assert(!first.is_null() && !second.is_null() && first != second);
-    assert(!first.is_layout_pool() && !second.is_layout_pool());
+    LOIA_DEBUG_ASSERT(!first.is_null() && !second.is_null() && first != second);
+    LOIA_DEBUG_ASSERT(!first.is_layout_pool() && !second.is_layout_pool());
     const loia::u32 gid = allocate_group();
     auto &m = groups_[gid].members;
     m.push_back(first);
@@ -66,9 +65,9 @@ loia::u32 LinkGroupPool::create_group(DomId first, DomId second) {
 }
 
 void LinkGroupPool::add_member(loia::u32 group_id, DomId member) {
-    assert(group_id != 0 && group_id < groups_.size());
-    assert(!member.is_null() && !member.is_layout_pool());
-    assert(!contains(group_id, member));
+    LOIA_DEBUG_ASSERT(group_id != 0 && group_id < groups_.size());
+    LOIA_DEBUG_ASSERT(!member.is_null() && !member.is_layout_pool());
+    LOIA_DEBUG_ASSERT(!contains(group_id, member));
     groups_[group_id].members.push_back(member);
 }
 
@@ -105,7 +104,7 @@ void LinkGroupPool::remove_member(loia::u32 group_id, DomId member) noexcept {
 loia::u32 LinkGroupPool::merge_groups(loia::u32 dst_group_id, loia::u32 src_group_id) {
     if (dst_group_id == 0) return src_group_id;
     if (src_group_id == 0 || dst_group_id == src_group_id) return dst_group_id;
-    assert(dst_group_id < groups_.size() && src_group_id < groups_.size());
+    LOIA_DEBUG_ASSERT(dst_group_id < groups_.size() && src_group_id < groups_.size());
     LinkGroup &dst = groups_[dst_group_id];
     LinkGroup &src = groups_[src_group_id];
     for (DomId id : src.members) {

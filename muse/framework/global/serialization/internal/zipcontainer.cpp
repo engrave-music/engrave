@@ -805,7 +805,7 @@ loia::String ZipContainer::Impl::fix_file_path(loia::Span<const loia::u8> path) 
     return loia::String(fixed);
 }
 
-ZipContainer::ZipContainer(IODevice *device) : p(loia::make_box<Impl>(device)) { assert(device); }
+ZipContainer::ZipContainer(IODevice *device) : p(loia::make_box<Impl>(device)) { LOIA_DEBUG_ASSERT(device); }
 
 ZipContainer::~ZipContainer() { close(); }
 

@@ -1,8 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #pragma once
 
-#include <assert.h>
-
+#include <loia/assert.h>
 #include <loia/box.h>
 #include <loia/io.h>
 #include <loia/traits.h>
@@ -40,13 +39,13 @@ struct SlabPool {
                 }
             }
         }
-        assert(in_flight_count_ == 0);
+        LOIA_DEBUG_ASSERT(in_flight_count_ == 0);
         release_all_chunks();
     }
 
     template <typename... Args>
     loia::Pair<loia::u32, T *> emplace(Owner *owner, Args &&...args) {
-        assert(owner);
+        LOIA_DEBUG_ASSERT(owner);
         const auto slot = acquire_slot();
         auto &chunk = *chunks_[slot / ChunkSize];
         const auto local = slot % ChunkSize;
@@ -79,10 +78,10 @@ struct SlabPool {
     }
 
     T *detach(loia::u32 slot) noexcept {
-        assert(slot < next_fresh_);
+        LOIA_DEBUG_ASSERT(slot < next_fresh_);
         auto &chunk = *chunks_[slot / ChunkSize];
         const auto local = slot % ChunkSize;
-        assert(chunk.live_mask & bit(local));
+        LOIA_DEBUG_ASSERT(chunk.live_mask & bit(local));
         chunk.live_mask &= ~bit(local);
         chunk.meta[local].owner = nullptr;
         --live_count_;
@@ -93,9 +92,9 @@ struct SlabPool {
     void finish_destroy(loia::u32 slot, T *ptr) noexcept {
         auto &chunk = *chunks_[slot / ChunkSize];
         const auto local = slot % ChunkSize;
-        assert(!(chunk.live_mask & bit(local)) && ptr == payload(chunk, local));
+        LOIA_DEBUG_ASSERT(!(chunk.live_mask & bit(local)) && ptr == payload(chunk, local));
         loia::destroy_at(ptr);
-        assert(in_flight_count_ > 0);
+        LOIA_DEBUG_ASSERT(in_flight_count_ > 0);
         --in_flight_count_;
         auto &storage = chunk.storage[local];
         poison(&storage, sizeof(storage));

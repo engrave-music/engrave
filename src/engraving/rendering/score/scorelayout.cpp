@@ -60,7 +60,7 @@ void ScoreLayout::layout_range(Score *score, const Fraction &st, const Fraction 
 
     Fraction stick(st);
     Fraction etick(et);
-    assert(!(stick == Fraction(-1, 1) && etick == Fraction(-1, 1)));
+    LOIA_DEBUG_ASSERT(!(stick == Fraction(-1, 1) && etick == Fraction(-1, 1)));
 
     // Check empty score
     if (!score->last()) {

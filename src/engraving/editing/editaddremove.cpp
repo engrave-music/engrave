@@ -280,7 +280,7 @@ void Score::insert_part_tracked(Part *part, loia::usize target_part_index) { mut
 
 void Score::remove_staff_tracked(Staff *staff) {
     const staff_idx_t staff_index = staff->idx();
-    assert(staff_index != muse::nidx);
+    LOIA_DEBUG_ASSERT(staff_index != muse::nidx);
 
     loia::Vec<Spanner *> spanners_to_remove;
 
@@ -971,7 +971,7 @@ void Score::add_element_linked(EngravingItem *element, bool add_to_linked_staves
 }
 
 void Score::add_cr(ChordRest *cr, Measure *measure, const Fraction &tick) {
-    assert(!cr->is_chord() || !(to_chord(cr)->notes()).empty());
+    LOIA_DEBUG_ASSERT(!cr->is_chord() || !(to_chord(cr)->notes()).empty());
     if (!cr->lyrics().empty()) {
         // Add chordrest and lyrics separately for correct
         // handling of adding lyrics to linked staves.
@@ -1008,7 +1008,7 @@ void Score::add_cr(ChordRest *cr, Measure *measure, const Fraction &tick) {
         }
         Segment *seg = m->ensure_segment(segment_type, tick);
 
-        assert(seg->segment_type() == segment_type);
+        LOIA_DEBUG_ASSERT(seg->segment_type() == segment_type);
 
         ChordRest *newcr = (staff == ostaff) ? cr : to_chord_rest(cr->linked_clone());
         newcr->set_score(score);
@@ -1022,7 +1022,7 @@ void Score::add_cr(ChordRest *cr, Measure *measure, const Fraction &tick) {
             for (Note *note : chord->notes()) {
                 // if (note->tpc() == Tpc::TPC_INVALID)
                 //      note->setTpcFromPitch();
-                assert(note->tpc() != Tpc::TPC_INVALID);
+                LOIA_DEBUG_ASSERT(note->tpc() != Tpc::TPC_INVALID);
             }
         }
         // Climb up the (possibly nested) tuplets from this chordRest

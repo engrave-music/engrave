@@ -22,8 +22,7 @@
 
 #pragma once
 
-#include <assert.h>
-
+#include <loia/assert.h>
 #include <loia/optional.h>
 
 #include "dom/instrument.h"
@@ -33,7 +32,7 @@ namespace mu::engraving {
 template <class T>
 struct SetupDataResolverBase {
     static bool resolve(const Instrument *instrument, muse::mpe::PlaybackSetupData &result) {
-        assert(instrument);
+        LOIA_DEBUG_ASSERT(instrument);
         if (!instrument) {
             return false;
         }

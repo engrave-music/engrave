@@ -22,9 +22,8 @@
 
 #pragma once
 
-#include <assert.h>
-
 #include <loia/array.h>
+#include <loia/assert.h>
 #include <loia/fn.h>
 #include <loia/io.h>
 #include <loia/types.h>

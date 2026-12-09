@@ -21,8 +21,7 @@
  */
 #pragma once
 
-#include <assert.h>
-
+#include <loia/assert.h>
 #include <loia/btree.h>
 #include <loia/str_view.h>
 #include <loia/string.h>

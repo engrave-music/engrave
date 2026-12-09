@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include <assert.h>
+#include <loia/assert.h>
 
 #include "sparsefirfilter.h"
 
@@ -36,7 +36,7 @@ extern const float ivn15_ms[64][15];
 
 struct ImprovedVelvetNoiseDecorrelation {
     void configure(int sequence_number, double samplerate, int max_block_size) {
-        assert(sequence_number >= 0 && sequence_number < 64);
+        LOIA_DEBUG_ASSERT(sequence_number >= 0 && sequence_number < 64);
 
         filter_.set_format(max_block_size, int(samplerate * 0.03));
         filter_.clear_impulses();

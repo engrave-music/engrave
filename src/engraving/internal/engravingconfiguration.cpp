@@ -21,9 +21,7 @@
  */
 #include "engravingconfiguration.h"
 
-#include <stdlib.h>
-
-#include <loia/str_view.h>
+#include <loia/env.h>
 
 #include "draw/types/color.h"
 
@@ -42,9 +40,8 @@ loia::String EngravingConfiguration::part_style_file_path() const { return {}; }
 
 static bool default_page_size_is_letter() {
     // try PAPERSIZE environment variable
-    const char *papersize = getenv("PAPERSIZE");
-    if (papersize) {
-        return loia::StrView(papersize) == "letter";
+    if (const auto papersize = loia::env::get("PAPERSIZE")) {
+        return *papersize == "letter";
     }
     return false;
 }

@@ -22,8 +22,7 @@
 
 #pragma once
 
-#include <assert.h>
-
+#include <loia/assert.h>
 #include <loia/flat_set.h>
 #include <loia/string.h>
 
@@ -81,7 +80,7 @@ public:
     bool is_triple() const { return beats_per_measure() % 3 == 0; }
 
     bool is_duple() const {
-        assert(!is_triple());
+        LOIA_DEBUG_ASSERT(!is_triple());
         return beats_per_measure() % 2 == 0;
     } // note: always test isTriple() first
 

@@ -22,8 +22,7 @@
 
 #include "spannermap.h"
 
-#include <assert.h>
-
+#include <loia/assert.h>
 #include <loia/btree.h>
 #include <loia/utility.h>
 
@@ -156,7 +155,7 @@ void SpannerMap::collect_intervals(IdIntervalList &regular_intervals, IdInterval
 //---------------------------------------------------------
 
 void SpannerMap::add_spanner(Spanner *s) {
-    assert(s != nullptr && !s->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(s != nullptr && !s->dom_id().is_null());
     if (!score_) {
         score_ = s->score();
     }

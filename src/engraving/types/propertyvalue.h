@@ -21,8 +21,7 @@
  */
 #pragma once
 
-#include <assert.h>
-
+#include <loia/assert.h>
 #include <loia/box.h>
 #include <loia/optional.h>
 #include <loia/string.h>
@@ -395,7 +394,7 @@ struct PropertyValue {
             if constexpr (loia::is_same_v<T, Spatium>) {
                 if (PType::REAL == type_) {
                     const double *srv = get<double>();
-                    assert(srv);
+                    LOIA_DEBUG_ASSERT(srv);
                     return srv ? Spatium(*srv) : Spatium();
                 }
             }
@@ -422,7 +421,7 @@ struct PropertyValue {
             }
         }
 
-        assert(at);
+        LOIA_DEBUG_ASSERT(at);
         if (!at) {
             return T();
         }

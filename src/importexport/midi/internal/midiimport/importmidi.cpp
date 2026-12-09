@@ -161,7 +161,7 @@ loia::Vec<MidiTimeline<MidiChord>> separate_drum_chords_to2_voices(const MidiTim
     for (const auto entry : chords.entries()) {
         const MidiChord &c = entry.event;
 
-        assert(c.voice == 0 || c.voice == 1);
+        LOIA_DEBUG_ASSERT(c.voice == 0 || c.voice == 1);
 
         separated_chords[c.voice].insert(entry.tick, c);
     }
@@ -193,7 +193,7 @@ void find_all_tuplets_for_drums(MTrack &mtrack, TimeSigMap *sigmap, const Reduce
     for (const auto entry : mtrack.chords.entries()) {
         const MidiChord &c = entry.event;
 
-        assert(c.voice == 0 || c.voice == 1);
+        LOIA_DEBUG_ASSERT(c.voice == 0 || c.voice == 1);
 
         chords[c.voice].insert(entry.tick, c);
     }
@@ -216,7 +216,7 @@ void find_all_tuplets_for_drums(MTrack &mtrack, TimeSigMap *sigmap, const Reduce
     for (auto entry : mtrack.chords.entries()) {
         MidiChord &chord = entry.event;
         const auto voice = static_cast<loia::usize>(chord.voice);
-        assert(voice < drum_voice_count);
+        LOIA_DEBUG_ASSERT(voice < drum_voice_count);
         if (chord.is_in_tuplet) {
             mtrack.update_tuplet(chord.tuplet, tuplets[voice]);
         }
@@ -249,7 +249,7 @@ void quantize_all_tracks(loia::BTreeMultiMap<int, MTrack> &tracks, TimeSigMap *s
         }
         const auto basic_quant = Quantize::quant_value_to_fraction(opers.data()->track_opers.quant_value.value(mtrack.index_of_operation));
 #ifndef NDEBUG
-        assert(MChord::is_last_tick_valid(last_tick, mtrack.chords));
+        LOIA_DEBUG_ASSERT(MChord::is_last_tick_valid(last_tick, mtrack.chords));
 #endif
         MChord::set_bar_indexes(mtrack.chords, basic_quant, last_tick, sigmap);
 
@@ -259,7 +259,7 @@ void quantize_all_tracks(loia::BTreeMultiMap<int, MTrack> &tracks, TimeSigMap *s
             MidiTuplet::find_all_tuplets(mtrack.tuplets, mtrack.chords, sigmap, basic_quant);
         }
 #ifndef NDEBUG
-        assert(!do_notes_overlap(track.second));
+        LOIA_DEBUG_ASSERT(!do_notes_overlap(track.second));
 #endif
         // (4/3 of the smallest duration) tol is less sensitive
         // to on time inaccuracies than 1/2 earlier
@@ -267,7 +267,7 @@ void quantize_all_tracks(loia::BTreeMultiMap<int, MTrack> &tracks, TimeSigMap *s
         Quantize::quantize_chords(mtrack.chords, mtrack.tuplets, sigmap, basic_quant);
         MidiTuplet::remove_empty_tuplets(mtrack);
 #ifndef NDEBUG
-        assert(MidiTuplet::are_tuplet_ranges_ok(mtrack.chords, mtrack.tuplets));
+        LOIA_DEBUG_ASSERT(MidiTuplet::are_tuplet_ranges_ok(mtrack.chords, mtrack.tuplets));
 #endif
     }
 }
@@ -963,9 +963,9 @@ void apply_swing(loia::Vec<MTrack> &tracks) {
         const auto swing_type = opers.swing.value(mt.index_of_operation);
         Swing::detect_swing(mt.staff, swing_type);
 #ifndef NDEBUG
-        assert(MidiTie::are_ties_consistent(mt.staff));
+        LOIA_DEBUG_ASSERT(MidiTie::are_ties_consistent(mt.staff));
 
-        assert(MidiTuplet::have_tuplets_enough_elements(mt.staff));
+        LOIA_DEBUG_ASSERT(MidiTuplet::have_tuplets_enough_elements(mt.staff));
 #endif
     }
 }
@@ -1009,7 +1009,7 @@ ReducedFraction find_first_chord_tick(const loia::Vec<MTrack> &tracks) {
         }
         const auto &chord_tick = track.chords.tick(track.chords.first());
 
-        assert(chord_tick >= ReducedFraction(0, 1));
+        LOIA_DEBUG_ASSERT(chord_tick >= ReducedFraction(0, 1));
 
         if (first_tick == ReducedFraction(0, 1) || chord_tick < first_tick) {
             first_tick = chord_tick;
@@ -1060,10 +1060,11 @@ loia::Vec<MTrack> convert_midi(Score *score, const MidiFile *mf) {
         MidiBeat::set_time_signature(sigmap);
     }
 
-    assert((opers.data()->track_opers.is_human_performance.value()) ?
-               Meter::user_time_sig_to_fraction(opers.data()->track_opers.time_sig_numerator.value(),
-                                                opers.data()->track_opers.time_sig_denominator.value()) != ReducedFraction(0, 1) :
-               true);
+    LOIA_DEBUG_ASSERT((opers.data()->track_opers.is_human_performance.value()) ?
+                          Meter::user_time_sig_to_fraction(opers.data()->track_opers.time_sig_numerator.value(),
+                                                           opers.data()->track_opers.time_sig_denominator.value()) !=
+                              ReducedFraction(0, 1) :
+                          true);
 
     MChord::collect_chords(tracks, {2, 1}, {1, 2});
     MidiBeat::adjust_chords_to_beats(tracks);
@@ -1076,7 +1077,7 @@ loia::Vec<MTrack> convert_midi(Score *score, const MidiFile *mf) {
 
     MChord::remove_overlapping_notes(tracks);
 #ifndef NDEBUG
-    assert(!do_notes_overlap(tracks));
+    LOIA_DEBUG_ASSERT(!do_notes_overlap(tracks));
 #endif
     LRHand::split_into_left_right_hands(tracks);
     MidiDrum::split_drum_voices(tracks);
@@ -1085,8 +1086,8 @@ loia::Vec<MTrack> convert_midi(Score *score, const MidiFile *mf) {
     quantize_all_tracks(tracks, sigmap, last_tick);
     MChord::remove_overlapping_notes(tracks);
 #ifndef NDEBUG
-    assert(!do_notes_overlap(tracks));
-    assert(no_too_short_notes(tracks));
+    LOIA_DEBUG_ASSERT(!do_notes_overlap(tracks));
+    LOIA_DEBUG_ASSERT(no_too_short_notes(tracks));
 #endif
     MChord::merge_chords_with_equal_on_time_and_voice(tracks);
     Simplify::simplify_durations_not_drums(tracks, sigmap);

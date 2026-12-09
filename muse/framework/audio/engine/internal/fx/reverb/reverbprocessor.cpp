@@ -22,10 +22,9 @@
 
 #include "reverbprocessor.h"
 
-#include <assert.h>
-
 #include <loia/algo.h>
 #include <loia/aligned.h>
+#include <loia/assert.h>
 #include <loia/math.h>
 #include <loia/try.h>
 #include <loia/types.h>
@@ -62,28 +61,28 @@ struct SamplesFloat {
     float **get_ptrs() { return ptrs.data(); }
 
     float *get_ptr(loia::i32 channel) {
-        assert(channel < num_channels);
-        assert(ptrs[channel]);
+        LOIA_DEBUG_ASSERT(channel < num_channels);
+        LOIA_DEBUG_ASSERT(ptrs[channel]);
         return loia::assume_aligned<64>(ptrs[channel]);
     }
 
     const float *get_ptr(loia::i32 channel) const {
-        assert(channel < num_channels);
-        assert(ptrs[channel]);
+        LOIA_DEBUG_ASSERT(channel < num_channels);
+        LOIA_DEBUG_ASSERT(ptrs[channel]);
         return loia::assume_aligned<64>(ptrs[channel]);
     }
 
     void assign_samples(loia::i32 channel, const float *input) {
-        assert(channel < num_channels);
-        assert(ptrs[channel]);
+        LOIA_DEBUG_ASSERT(channel < num_channels);
+        LOIA_DEBUG_ASSERT(ptrs[channel]);
         vo::copy(input, ptrs[channel], num_samples);
     }
 
     void assign_samples(const SamplesFloat &rhs) {
-        assert(num_channels == rhs.num_channels);
-        assert(num_samples == rhs.num_samples);
+        LOIA_DEBUG_ASSERT(num_channels == rhs.num_channels);
+        LOIA_DEBUG_ASSERT(num_samples == rhs.num_samples);
         for (int ch = 0; ch < num_channels; ch++) {
-            assert(ptrs[ch]);
+            LOIA_DEBUG_ASSERT(ptrs[ch]);
             vo::copy(rhs.get_ptr(ch), get_ptr(ch), num_samples);
         }
     }
@@ -302,13 +301,13 @@ loia::Expected<void, loia::String> ReverbProcessor::process(float *buffer, sampl
 }
 
 void ReverbProcessor::get_parameter_info(loia::i32 index, ParameterInfo &info) {
-    assert(index < NUM_PARAMS);
+    LOIA_DEBUG_ASSERT(index < NUM_PARAMS);
     info.name = processor_.param[index].name;
     info.range = processor_.param[index].value_range;
 }
 
 float ReverbProcessor::get_parameter(loia::i32 index) {
-    assert(index < NUM_PARAMS);
+    LOIA_DEBUG_ASSERT(index < NUM_PARAMS);
     return processor_.param[index].current_value;
 }
 
@@ -379,7 +378,7 @@ void ReverbProcessor::calculate_mod_params() {
 
 void ReverbProcessor::set_parameter(loia::i32 index, float new_value) {
     // Store
-    assert(index >= 0 && index <= static_cast<loia::i32>(processor_.param.size()));
+    LOIA_DEBUG_ASSERT(index >= 0 && index <= static_cast<loia::i32>(processor_.param.size()));
     auto clamped_value =
         loia::min(processor_.param[index].value_range.second, loia::max(processor_.param[index].value_range.first, new_value));
     processor_.param[index].current_value = clamped_value;
@@ -772,7 +771,7 @@ void ReverbProcessor::Processor::setup_parameter(int index, loia::StrView name, 
 }
 
 bool ReverbProcessor::Processor::set_format(audioch_t audio_channels_count, double sample_rate, loia::i32 maximum_block_size) {
-    assert(sample_rate > 0.0);
+    LOIA_DEBUG_ASSERT(sample_rate > 0.0);
     sample_rate_value = sample_rate;
     sample_t = 1.0 / sample_rate_value;
     audio_channels_count_value = audio_channels_count;

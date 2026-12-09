@@ -56,7 +56,7 @@ EIDRegister::EIDRegister(const DomPoolStore *dom_pool) : dom_pool_(dom_pool) {
 bool EIDRegister::uses_dom_pool(const EngravingObject *item) const noexcept {
     if (!item || !dom_pool_) return false;
     if (item->pool_kind() != EngravingObject::PoolKind::AuthoredPool || item->dom_id().is_null()) return false;
-    assert(!item->dom_id().is_layout_pool());
+    LOIA_DEBUG_ASSERT(!item->dom_id().is_layout_pool());
     const Score *sc = item->score();
     return sc && sc->dom_pool() == dom_pool_;
 }
@@ -242,7 +242,7 @@ SourceHandle EIDRegister::enroll(EngravingObject &item) {
     if (const auto handle = handle_of(&item); handle.is_valid()) return handle;
     if (uses_dom_pool(&item)) {
         const DomId id = item.dom_id();
-        assert(!id.is_layout_pool());
+        LOIA_DEBUG_ASSERT(!id.is_layout_pool());
         auto &vec = pool_slots_[static_cast<unsigned char>(id.type())];
         const loia::u32 idx = id.index();
         if (idx >= vec.size()) vec.resize(idx + 1u, PoolSlotMeta{});

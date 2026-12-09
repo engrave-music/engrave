@@ -22,8 +22,9 @@
 #pragma once
 
 #include <loia/btree.h>
-#include <loia/initializer_list.h>
+#include <loia/traits.h>
 #include <loia/types.h>
+#include <loia/utility.h>
 #include <loia/vec.h>
 
 #include "midievent.h"
@@ -70,7 +71,12 @@ struct Programs : loia::Vec<midi::Program> {
     using loia::Vec<midi::Program>::Vec;
     Programs() noexcept = default;
 
-    Programs(loia::InitList<midi::Program> init) : loia::Vec<midi::Program>(init.begin(), init.end()) {}
+    template <class... Ps>
+        requires(sizeof...(Ps) > 0 && (loia::SameAs<loia::remove_cvref_t<Ps>, midi::Program> && ...))
+    Programs(Ps &&...programs) {
+        this->reserve_exact(sizeof...(Ps));
+        (this->push_back(loia::forward<Ps>(programs)), ...);
+    }
 };
 
 struct MidiMapping {

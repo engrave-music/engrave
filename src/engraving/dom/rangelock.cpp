@@ -31,7 +31,7 @@ namespace mu::engraving {
 RangeLock::RangeLock(MeasureBase *start, MeasureBase *end) {
     MeasureBase *s = start->is_measure() && to_measure(start)->is_mm_rest() ? to_measure(start)->mm_rest_first() : start;
     MeasureBase *e = end->is_measure() && to_measure(end)->is_mm_rest() ? to_measure(end)->mm_rest_last() : end;
-    assert(s && e && s->is_before_or_equal(e));
+    LOIA_DEBUG_ASSERT(s && e && s->is_before_or_equal(e));
     score_ = s->score();
     start_mb_ = EngravingObject::dom_handle(s);
     end_mb_ = EngravingObject::dom_handle(e);

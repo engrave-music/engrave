@@ -32,7 +32,7 @@ namespace mu::engraving {
 XmlReader::~XmlReader() {}
 
 PointF XmlReader::read_point() {
-    assert(token_type() == XmlStreamReader::START_ELEMENT);
+    LOIA_DEBUG_ASSERT(token_type() == XmlStreamReader::START_ELEMENT);
 #ifndef NDEBUG
     if (!has_attribute("x")) {
         LOGD() << "XmlReader::readPoint: x attribute missing: " << name();
@@ -54,7 +54,7 @@ PointF XmlReader::read_point() {
 //---------------------------------------------------------
 
 Color XmlReader::read_color() {
-    assert(token_type() == XmlStreamReader::START_ELEMENT);
+    LOIA_DEBUG_ASSERT(token_type() == XmlStreamReader::START_ELEMENT);
     Color c;
     c.set_red(int_attribute("r"));
     c.set_green(int_attribute("g"));
@@ -69,7 +69,7 @@ Color XmlReader::read_color() {
 //---------------------------------------------------------
 
 SizeF XmlReader::read_size() {
-    assert(token_type() == XmlStreamReader::START_ELEMENT);
+    LOIA_DEBUG_ASSERT(token_type() == XmlStreamReader::START_ELEMENT);
     SizeF p;
     p.set_width(double_attribute("w", 0.0));
     p.set_height(double_attribute("h", 0.0));
@@ -78,7 +78,7 @@ SizeF XmlReader::read_size() {
 }
 
 ScaleF XmlReader::read_scale() {
-    assert(token_type() == XmlStreamReader::START_ELEMENT);
+    LOIA_DEBUG_ASSERT(token_type() == XmlStreamReader::START_ELEMENT);
     ScaleF p;
     p.set_width(double_attribute("w", 0.0));
     p.set_height(double_attribute("h", 0.0));
@@ -91,7 +91,7 @@ ScaleF XmlReader::read_scale() {
 //---------------------------------------------------------
 
 RectF XmlReader::read_rect() {
-    assert(token_type() == XmlStreamReader::START_ELEMENT);
+    LOIA_DEBUG_ASSERT(token_type() == XmlStreamReader::START_ELEMENT);
     RectF p;
     p.set_left(double_attribute("x", 0.0));
     p.set_top(double_attribute("y", 0.0));
@@ -109,7 +109,7 @@ RectF XmlReader::read_rect() {
 //---------------------------------------------------------
 
 Fraction XmlReader::read_fraction() {
-    assert(token_type() == XmlStreamReader::START_ELEMENT);
+    LOIA_DEBUG_ASSERT(token_type() == XmlStreamReader::START_ELEMENT);
     int z = int_attribute("z", 0);
     int n = int_attribute("n", 1);
     loia::StrView s = read_ascii_text();

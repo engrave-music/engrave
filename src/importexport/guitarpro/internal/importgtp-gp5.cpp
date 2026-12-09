@@ -790,7 +790,7 @@ void GuitarPro5::read_measures(int /*startingTempo*/) {
         do {
             if (beg->segment_type() == SegmentType::CHORD_REST && beg->cr(gp_lyrics.lyric_track)) {
                 ChordRest *cr = beg->cr(gp_lyrics.lyric_track);
-                assert(cr);
+                LOIA_DEBUG_ASSERT(cr);
                 ++counter;
                 if (!cr->is_chord()) {
                     continue;

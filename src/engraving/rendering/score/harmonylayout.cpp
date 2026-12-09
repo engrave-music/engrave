@@ -446,7 +446,7 @@ void HarmonyLayout::render(Harmony *item, Harmony::LayoutData *ldata, const Layo
             break;
         }
 
-        assert(!muse::real_is_equal(top_cap_height, loia::max_value<double>()));
+        LOIA_DEBUG_ASSERT(!muse::real_is_equal(top_cap_height, loia::max_value<double>()));
 
         harmony_ctx.setx(0);
         harmony_ctx.sety(top_cap_height);

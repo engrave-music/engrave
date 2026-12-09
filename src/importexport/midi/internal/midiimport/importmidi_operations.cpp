@@ -262,7 +262,7 @@ void Data::exclude_midi_file(const loia::String &file_name) { data_value.erase(f
 bool Data::has_midi_file(const loia::String &file_name) { return data_value.find(file_name) != data_value.end(); }
 
 int Data::current_track() const {
-    assert(current_track_value >= 0);
+    LOIA_DEBUG_ASSERT(current_track_value >= 0);
 
     return current_track_value;
 }

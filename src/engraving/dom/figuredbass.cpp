@@ -504,7 +504,7 @@ FiguredBass::FiguredBass(const FiguredBass &fb) : TextBase(fb) {
     for (FiguredBassItem *i : fb.items()) { // deep copy is needed
         FiguredBassItem *fbi = i->clone();
         fbi->set_ownership_parent(this);
-        assert(!fbi->dom_id().is_null());
+        LOIA_DEBUG_ASSERT(!fbi->dom_id().is_null());
         items_.push_back(EngravingObject::dom_handle(fbi));
     }
     //      items = fb.items;
@@ -682,7 +682,7 @@ void FiguredBass::add_item_to_linked(FiguredBassItem *item) {
         if (linked_object == this) {
             item->set_track(track());
             item->set_ownership_parent(this);
-            assert(!item->dom_id().is_null());
+            LOIA_DEBUG_ASSERT(!item->dom_id().is_null());
             items_.push_back(EngravingObject::dom_handle(item));
             score()->add_element_tracked(item);
         } else {

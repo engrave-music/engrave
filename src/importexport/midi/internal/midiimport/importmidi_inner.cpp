@@ -136,7 +136,7 @@ MidiOperations::TimeSigNumerator fraction_numerator_to_user_value(int n) {
     } else if (n == 21) {
         numerator = MidiOperations::TimeSigNumerator::TWENTY_ONE;
     } else {
-        assert(false);
+        LOIA_DEBUG_ASSERT(false);
     }
 
     return numerator;
@@ -156,7 +156,7 @@ MidiOperations::TimeSigDenominator fraction_denominator_to_user_value(int z) {
     } else if (z == 32) {
         denominator = MidiOperations::TimeSigDenominator::THIRTY_TWO;
     } else {
-        assert(false);
+        LOIA_DEBUG_ASSERT(false);
     }
 
     return denominator;

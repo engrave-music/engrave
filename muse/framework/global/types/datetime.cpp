@@ -21,10 +21,10 @@
  */
 #include "datetime.h"
 
-#include <assert.h>
 #include <time.h>
 
 #include <loia/algo.h>
+#include <loia/assert.h>
 #include <loia/fmt.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
@@ -65,7 +65,7 @@ Date Date::current_date() {
 #else
     const bool ok = localtime_r(&sec, &tm) != nullptr;
 #endif
-    assert(ok);
+    LOIA_DEBUG_ASSERT(ok);
     if (!ok) {
         return {};
     }

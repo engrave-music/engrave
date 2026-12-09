@@ -1,11 +1,9 @@
 #pragma once
 
 #ifdef __cplusplus
-#include <assert.h>
-
-#include <loia/types.h>
 #include <loia/algo.h>
 #include <loia/array.h>
+#include <loia/assert.h>
 #include <loia/atomic.h>
 #include <loia/bit.h>
 #include <loia/box.h>
@@ -23,6 +21,7 @@
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/variant.h>
 #include <loia/vec.h>
 

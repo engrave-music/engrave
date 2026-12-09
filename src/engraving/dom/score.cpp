@@ -206,7 +206,7 @@ const loia::Vec<Page *> &Score::pages() const {
 }
 
 loia::Vec<Page *> &Score::pages() {
-    assert(layout_data_store_);
+    LOIA_DEBUG_ASSERT(layout_data_store_);
     return layout_data_store_->score_output().pages;
 }
 
@@ -216,7 +216,7 @@ const loia::Vec<System *> &Score::systems() const {
 }
 
 loia::Vec<System *> &Score::systems() {
-    assert(layout_data_store_);
+    LOIA_DEBUG_ASSERT(layout_data_store_);
     return layout_data_store_->score_output().systems;
 }
 
@@ -345,8 +345,8 @@ Score::~Score() {
 
 void Score::add_owned_child(EngravingObject *o) {
     IF_ASSERT_FAILED(o != this) { return; }
-    assert(!o->is_layout_owned());
-    assert(!o->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!o->is_layout_owned());
+    LOIA_DEBUG_ASSERT(!o->dom_id().is_null());
     owned_children_.push_back(o->dom_handle());
 }
 
@@ -748,7 +748,7 @@ void Score::remove_element(EngravingItem *element) {
 #ifndef NDEBUG
             // vertical boxes are not shown in continuous view so no system
             const bool no_system_mode = line_mode() && element->is_v_box_base();
-            assert(no_system_mode || !is_open());
+            LOIA_DEBUG_ASSERT(no_system_mode || !is_open());
 #endif
             return;
         }
@@ -1090,7 +1090,7 @@ void Score::split_staff(staff_idx_t staff_idx, int split_point) {
                         continue;
                     } else {
                         Chord *chord = to_chord(s->element(dtrack + voice));
-                        assert(!chord || (chord->is_chord()));
+                        LOIA_DEBUG_ASSERT(!chord || (chord->is_chord()));
                         if (!chord) {
                             chord = Factory::copy_chord(*c);
                             chord->delete_all_notes();
@@ -1194,7 +1194,7 @@ void Score::insert_part(Part *part, loia::usize target_part_idx) {
         return;
     }
 
-    assert(!part->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!part->dom_id().is_null());
     part->set_score(this);
     assign_id_if_need(*part);
 
@@ -1216,7 +1216,7 @@ void Score::append_part(Part *part) {
         return;
     }
 
-    assert(!part->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!part->dom_id().is_null());
     part->set_score(this);
     assign_id_if_need(*part);
     parts_.push_back(EngravingObject::dom_handle(part));
@@ -1287,7 +1287,7 @@ void Score::insert_staff(Staff *staff, staff_idx_t ridx) {
         return;
     }
 
-    assert(!staff->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!staff->dom_id().is_null());
     assign_id_if_need(*staff);
     staff->part()->insert_staff(staff, ridx);
 
@@ -1342,7 +1342,7 @@ void Score::append_staff(Staff *staff) {
         return;
     }
 
-    assert(!staff->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!staff->dom_id().is_null());
     assign_id_if_need(*staff);
     staff->part()->append_staff(staff);
     staves_.push_back(EngravingObject::dom_handle(staff));
@@ -1728,7 +1728,7 @@ void Score::cmd_concert_pitch_changed(bool flag) {
                     }
                 }
                 //realized harmony should be invalid after a transpose command
-                assert(!h->realized_harmony().valid());
+                LOIA_DEBUG_ASSERT(!h->realized_harmony().valid());
             }
         }
     }
@@ -2034,7 +2034,7 @@ loia::Vec<Spanner *> Score::unmanaged_spanners() const {
 
 void Score::add_unmanaged_spanner(Spanner *s) {
     if (!s) return;
-    assert(!s->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!s->dom_id().is_null());
     const SpannerId id{s->dom_id()};
     if (!muse::contains(unmanaged_spanner_, id)) {
         unmanaged_spanner_.push_back(id);
@@ -3049,7 +3049,7 @@ void Score::add_system_divider(loia::usize system_idx, OwnedPtr<SystemDivider> d
         slot = {};
         delete old;
     }
-    assert(!divider->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!divider->dom_id().is_null());
     slot = EngravingObject::dom_handle(divider.release());
 }
 

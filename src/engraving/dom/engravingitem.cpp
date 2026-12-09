@@ -1502,7 +1502,7 @@ PlacementV EngravingItem::placement_based_on_voice_assignment(DirectionV styled_
 }
 
 void EngravingItem::relink_properties_to_master(PropertyGroup prop_group) {
-    assert(!score()->is_master());
+    LOIA_DEBUG_ASSERT(!score()->is_master());
 
     const auto linked_elements = link_list_for_property_propagation();
     EngravingObject *master_element = nullptr;
@@ -1534,7 +1534,7 @@ void EngravingItem::relink_properties_to_master(PropertyGroup prop_group) {
 }
 
 void EngravingItem::relink_property_to_master(Pid property_id) {
-    assert(!score()->is_master());
+    LOIA_DEBUG_ASSERT(!score()->is_master());
 
     const auto linked_elements = link_list_for_property_propagation();
     EngravingObject *master_element = nullptr;
@@ -1554,7 +1554,7 @@ void EngravingItem::relink_property_to_master(Pid property_id) {
 }
 
 PropertyPropagation EngravingItem::property_propagation(const EngravingItem *destination_item, Pid property_id) const {
-    assert(destination_item != this);
+    LOIA_DEBUG_ASSERT(destination_item != this);
 
     if (property_link(property_id)) {
         return PropertyPropagation::PROPAGATE; // These properties are always linked, no matter what
@@ -1942,7 +1942,7 @@ void EngravingItem::set_has_left_parenthesis(bool v, bool add_to_linked, bool ge
         }
     } else {
         score()->remove_element_linked(lp, add_to_linked);
-        assert(!left_paren());
+        LOIA_DEBUG_ASSERT(!left_paren());
     }
 }
 
@@ -1971,7 +1971,7 @@ void EngravingItem::set_has_right_parenthesis(bool v, bool add_to_linked, bool g
         }
     } else {
         score()->remove_element_linked(rp, add_to_linked);
-        assert(!right_paren());
+        LOIA_DEBUG_ASSERT(!right_paren());
     }
 }
 
@@ -2118,7 +2118,7 @@ const EngravingItem::LayoutData *EngravingItem::ldata() const {
 }
 
 EngravingItem::LayoutData *EngravingItem::mutldata() {
-    assert(!is_checkpoint_copy_active() && "checkpoint copy must never allocate LayoutData");
+    LOIA_DEBUG_ASSERT(!is_checkpoint_copy_active() && "checkpoint copy must never allocate LayoutData");
     if (layout_data_) return layout_data_;
     return score()->renderer()->layout_data_store(*score()).mut_data(*this);
 }

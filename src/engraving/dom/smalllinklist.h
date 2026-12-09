@@ -21,10 +21,9 @@
  */
 #pragma once
 
-#include <assert.h>
-
 #include <loia/algo.h>
 #include <loia/array.h>
+#include <loia/assert.h>
 #include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -104,32 +103,32 @@ struct SmallLinkList {
     bool empty() const noexcept { return size_ == 0; }
 
     EngravingObject *&front() noexcept {
-        assert(size_ > 0);
+        LOIA_DEBUG_ASSERT(size_ > 0);
         return data()[0];
     }
 
     EngravingObject *front() const noexcept {
-        assert(size_ > 0);
+        LOIA_DEBUG_ASSERT(size_ > 0);
         return data()[0];
     }
 
     EngravingObject *&back() noexcept {
-        assert(size_ > 0);
+        LOIA_DEBUG_ASSERT(size_ > 0);
         return data()[size_ - 1];
     }
 
     EngravingObject *back() const noexcept {
-        assert(size_ > 0);
+        LOIA_DEBUG_ASSERT(size_ > 0);
         return data()[size_ - 1];
     }
 
     EngravingObject *&operator[](loia::usize index) noexcept {
-        assert(index < size_);
+        LOIA_DEBUG_ASSERT(index < size_);
         return data()[index];
     }
 
     EngravingObject *operator[](loia::usize index) const noexcept {
-        assert(index < size_);
+        LOIA_DEBUG_ASSERT(index < size_);
         return data()[index];
     }
 

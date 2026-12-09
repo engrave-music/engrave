@@ -2568,7 +2568,7 @@ void TLayout::do_layout_gradual_tempo_change_segment(GradualTempoChange *gtc, lo
                 padding = gtc->spatium() * font_size_scale_factor;
             }
         } else {
-            assert(false);
+            LOIA_DEBUG_ASSERT(false);
             return;
         }
 

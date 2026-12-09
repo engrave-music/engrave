@@ -1,9 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #pragma once
 
-#include <assert.h>
-
 #include <loia/alloc.h>
+#include <loia/assert.h>
 #include <loia/box.h>
 #include <loia/io.h>
 #include <loia/traits.h>
@@ -48,14 +47,14 @@ struct TypedDomPool {
     TypedDomPool &operator=(const TypedDomPool &) = delete;
 
     ~TypedDomPool() noexcept {
-        assert(live_count_ == 0 && in_flight_count_ == 0);
+        LOIA_DEBUG_ASSERT(live_count_ == 0 && in_flight_count_ == 0);
         if (lookup_view_) {
             lookup_view_->chunks = nullptr;
             lookup_view_->next_fresh = 0;
         }
         for (Chunk *chunk : chunks_) {
-            assert((chunk->live_mask & ~chunk->destroying_mask) == 0);
-            assert(chunk->live_mask == 0 && chunk->destroying_mask == 0);
+            LOIA_DEBUG_ASSERT((chunk->live_mask & ~chunk->destroying_mask) == 0);
+            LOIA_DEBUG_ASSERT(chunk->live_mask == 0 && chunk->destroying_mask == 0);
             free_chunk(chunk);
         }
     }
@@ -117,14 +116,14 @@ struct TypedDomPool {
                 return construct_fn(static_cast<void *>(storage.bytes));
             }
         }();
-        assert(ptr == reinterpret_cast<T *>(storage.bytes));
+        LOIA_DEBUG_ASSERT(ptr == reinterpret_cast<T *>(storage.bytes));
         guard.constructed = true;
 
         ElementType tag = type_tag_;
         if constexpr (requires(const T &obj) { obj.type(); }) {
             if constexpr (loia::is_same_v<decltype(ptr->type()), ElementType>) {
                 tag = ptr->type();
-                assert(type_tag_ == ElementType::INVALID || tag == type_tag_);
+                LOIA_DEBUG_ASSERT(type_tag_ == ElementType::INVALID || tag == type_tag_);
             }
         }
         const DomId id = DomId::make(slot + 1u, chunk.gen[local], tag, layout_pool_);
@@ -149,19 +148,19 @@ struct TypedDomPool {
     }
 
     void destroy(T *ptr, loia::u32 slot_index) noexcept {
-        assert(slot_index < next_fresh_);
+        LOIA_DEBUG_ASSERT(slot_index < next_fresh_);
         auto &chunk = *chunks_[slot_index / ChunkSize];
         const loia::usize local = slot_index % ChunkSize;
-        assert((chunk.live_mask & bit(local)) != 0);
-        assert((chunk.destroying_mask & bit(local)) == 0);
-        assert(ptr == payload(chunk, local));
+        LOIA_DEBUG_ASSERT((chunk.live_mask & bit(local)) != 0);
+        LOIA_DEBUG_ASSERT((chunk.destroying_mask & bit(local)) == 0);
+        LOIA_DEBUG_ASSERT(ptr == payload(chunk, local));
 
         // Keep live_mask set while ~T() runs so children tearing down inside ~T()
         // still resolve parent() while the parent's base subobject is alive.
         chunk.destroying_mask |= bit(local);
         ++in_flight_count_;
         loia::destroy_at(ptr);
-        assert(in_flight_count_ > 0);
+        LOIA_DEBUG_ASSERT(in_flight_count_ > 0);
         --in_flight_count_;
         chunk.destroying_mask &= ~bit(local);
         chunk.live_mask &= ~bit(local);
@@ -326,7 +325,7 @@ struct TypedDomPool {
     };
 
     PoolSnapshot capture_snapshot() const {
-        assert(in_flight_count_ == 0);
+        LOIA_DEBUG_ASSERT(in_flight_count_ == 0);
         PoolSnapshot snap;
         snap.live_count = live_count_;
         snap.next_fresh = next_fresh_;
@@ -337,7 +336,7 @@ struct TypedDomPool {
         snap.chunks.reserve(chunks_.size());
         for (const auto &chunk_box : chunks_) {
             const Chunk &chunk = *chunk_box;
-            assert(chunk.destroying_mask == 0);
+            LOIA_DEBUG_ASSERT(chunk.destroying_mask == 0);
             ChunkMeta meta{};
             meta.live_mask = chunk.live_mask;
             for (loia::usize i = 0; i < ChunkSize; ++i) {
@@ -367,19 +366,19 @@ struct TypedDomPool {
                 ++snap.constructed;
             }
         }
-        assert(snap.constructed == live_count_);
+        LOIA_DEBUG_ASSERT(snap.constructed == live_count_);
         return snap;
     }
 
     void restore_snapshot(PoolSnapshot &&snap) {
-        assert(in_flight_count_ == 0);
+        LOIA_DEBUG_ASSERT(in_flight_count_ == 0);
 
         const bool popped_extra_chunks = chunks_.size() > snap.chunks.size();
 
         // Tear down any chunks added beyond the snapshot's chunk count.
         for (loia::usize c = snap.chunks.size(); c < chunks_.size(); ++c) {
             Chunk &chunk = *chunks_[c];
-            assert(chunk.destroying_mask == 0);
+            LOIA_DEBUG_ASSERT(chunk.destroying_mask == 0);
             for (loia::u64 live = chunk.live_mask; live != 0; live &= live - 1) {
                 const loia::usize local = ctz64(live);
                 T *ptr = payload(chunk, local);
@@ -389,7 +388,7 @@ struct TypedDomPool {
                 loia::destroy_at(ptr);
                 bump_gen(chunk, local);
             }
-            assert(chunk.live_mask == 0);
+            LOIA_DEBUG_ASSERT(chunk.live_mask == 0);
         }
         while (chunks_.size() > snap.chunks.size()) {
             free_chunk(chunks_.back());
@@ -415,7 +414,7 @@ struct TypedDomPool {
         loia::usize snap_cursor = 0;
         for (loia::usize c = 0; c < snap.chunks.size(); ++c) {
             Chunk &chunk = *chunks_[c];
-            assert(chunk.destroying_mask == 0);
+            LOIA_DEBUG_ASSERT(chunk.destroying_mask == 0);
             const ChunkMeta &meta = snap.chunks[c];
             const loia::u64 cur_mask = chunk.live_mask;
             const loia::u64 snap_mask = meta.live_mask;
@@ -435,8 +434,8 @@ struct TypedDomPool {
             // Cases C (live -> live) and D (dead -> live). Case A (dead -> dead) remains poisoned.
             for (loia::u64 live = snap_mask; live != 0; live &= live - 1) {
                 const loia::usize local = ctz64(live);
-                assert(snap_cursor < snap.constructed);
-                assert(snap.entries[snap_cursor].slot_idx == static_cast<loia::u32>(c * ChunkSize + local));
+                LOIA_DEBUG_ASSERT(snap_cursor < snap.constructed);
+                LOIA_DEBUG_ASSERT(snap.entries[snap_cursor].slot_idx == static_cast<loia::u32>(c * ChunkSize + local));
                 if ((cur_mask & bit(local)) != 0) {
                     T *ptr = payload(chunk, local);
                     chunk.live_mask &= ~bit(local);
@@ -465,7 +464,7 @@ struct TypedDomPool {
                 ++snap_cursor;
             }
 
-            assert(chunk.live_mask == snap_mask);
+            LOIA_DEBUG_ASSERT(chunk.live_mask == snap_mask);
             chunk.destroying_mask = 0;
             for (loia::usize i = 0; i < ChunkSize; ++i) {
                 if ((snap_mask & bit(i)) != 0) {
@@ -479,8 +478,8 @@ struct TypedDomPool {
                 chunk.next_free[i] = meta.next_free[i];
             }
         }
-        assert(snap_cursor == snap.constructed);
-        assert(live_count_ == snap.live_count);
+        LOIA_DEBUG_ASSERT(snap_cursor == snap.constructed);
+        LOIA_DEBUG_ASSERT(live_count_ == snap.live_count);
 
         next_fresh_ = snap.next_fresh;
         free_head_ = snap.free_head;
@@ -499,8 +498,8 @@ struct TypedDomPool {
     }
 
     void set_generation_for_test(loia::u32 slot_index, loia::u32 gen) noexcept {
-        assert(slot_index < next_fresh_);
-        assert(gen >= 1u && gen <= DomId::max_generation);
+        LOIA_DEBUG_ASSERT(slot_index < next_fresh_);
+        LOIA_DEBUG_ASSERT(gen >= 1u && gen <= DomId::max_generation);
         chunks_[slot_index / ChunkSize]->gen[slot_index % ChunkSize] = gen;
         if (gen > max_gen_) {
             max_gen_ = gen;

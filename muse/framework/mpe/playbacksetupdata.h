@@ -23,9 +23,9 @@
 #pragma once
 
 #include <loia/algo.h>
-#include <loia/initializer_list.h>
 #include <loia/optional.h>
 #include <loia/string.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -53,8 +53,9 @@ struct PlaybackSetupData {
         }
     }
 
-    PlaybackSetupData(SoundId id, SoundCategory category, loia::InitList<SoundSubCategory> sound_sub_categories, bool supports_snd = false)
-        : PlaybackSetupData(id, category, SoundSubCategories(sound_sub_categories.begin(), sound_sub_categories.end()), supports_snd) {}
+    template <loia::usize N>
+    PlaybackSetupData(SoundId id, SoundCategory category, const SoundSubCategory (&sound_sub_categories)[N], bool supports_snd = false)
+        : PlaybackSetupData(id, category, SoundSubCategories::from_span(sound_sub_categories), supports_snd) {}
 
     PlaybackSetupData(loia::String id, SoundCategory category, loia::Vec<loia::String> &&sub_categories = {})
         : id(loia::move(id)), sub_categories(loia::move(sub_categories)), category(category) {}

@@ -55,7 +55,7 @@ BSymbol::BSymbol(ElementType type, const BSymbol &s) : EngravingItem(type, s) {
     for (EngravingItem *e : s.leafs()) {
         EngravingItem *ee = e->clone();
         ee->set_ownership_parent(this);
-        assert(!ee->dom_id().is_null());
+        LOIA_DEBUG_ASSERT(!ee->dom_id().is_null());
         leafs_.push_back(EngravingObject::dom_handle(ee));
     }
 }
@@ -76,7 +76,7 @@ void BSymbol::add_impl(EngravingItem *e) {
     if (e->is_symbol() || e->is_image()) {
         e->set_ownership_parent(this);
         e->set_track(track());
-        assert(!e->dom_id().is_null());
+        LOIA_DEBUG_ASSERT(!e->dom_id().is_null());
         leafs_.push_back(EngravingObject::dom_handle(e));
         to_b_symbol(e)->set_z(z() - 1); // draw on top of parent
         source_child_added(*this, e);

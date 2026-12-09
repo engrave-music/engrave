@@ -1,8 +1,7 @@
 #pragma once
 
-#include <assert.h>
-
 #include <loia/algo.h>
+#include <loia/assert.h>
 #include <loia/limits.h>
 #include <loia/math.h>
 
@@ -48,7 +47,7 @@ inline T check_valid(T v, T def = T()) noexcept {
     } else {
         bool valid = !loia::is_nan(v) && !loia::is_inf(v);
         if (!valid) {
-            assert(!loia::is_nan(v) && !loia::is_inf(v));
+            LOIA_DEBUG_ASSERT(!loia::is_nan(v) && !loia::is_inf(v));
             return def;
         }
         return v;
@@ -222,7 +221,7 @@ const T &max(const T &a, const NumberT<T> &b) {
 template <typename T>
 inline T divide(const T &dividend, const T &divisor) {
     if (is_zero(divisor)) {
-        assert(!is_zero(divisor));
+        LOIA_DEBUG_ASSERT(!is_zero(divisor));
         return T();
     }
     return dividend / divisor;

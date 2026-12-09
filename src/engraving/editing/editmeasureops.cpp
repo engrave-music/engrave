@@ -735,7 +735,7 @@ void Score::insert_time_linked(const Fraction &tick, const Fraction &len) {
 }
 
 void Score::remove_measures(Measure *m1, Measure *m2, bool preserve_ties, bool move_staff_type_changes) {
-    assert(m1 && m2);
+    LOIA_DEBUG_ASSERT(m1 && m2);
 
     const Fraction start_tick = m1->tick();
     const Fraction end_tick = m2->end_tick();

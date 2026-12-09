@@ -134,7 +134,7 @@ BeamMode Groups::base_beam_mode(const ChordRest *cr, const ChordRest *prev, TDur
     if (cr->is_grace() || cr->beam_mode() != BeamMode::AUTO) {
         return cr->beam_mode();
     }
-    assert(cr->staff());
+    LOIA_DEBUG_ASSERT(cr->staff());
 
     // we need to figure out the longest note value beat upon which cr falls in the measure
     Fraction max_tick_len = loia::max(cr->ticks(), prev ? prev->ticks() : Fraction());

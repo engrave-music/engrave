@@ -2,10 +2,9 @@
 
 #include "scorecheckpoint.h"
 
-#include <assert.h>
-
 #include <loia/arc.h>
 #include <loia/array.h>
+#include <loia/assert.h>
 #include <loia/box.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
@@ -729,7 +728,7 @@ struct CheckpointAccess::Impl {
                     reg.side_slots_[i].generation = prev_side_gens[i];
                 }
             }
-            assert(reg.non_score_side_count_ == 0);
+            LOIA_DEBUG_ASSERT(reg.non_score_side_count_ == 0);
         }
 
         restore_score_core(master, data.master_score);
@@ -867,7 +866,7 @@ ScoreCheckpoint ScoreCheckpoint::capture(MasterScore &master) {
 }
 
 void ScoreCheckpoint::rollback(MasterScore &master) && {
-    assert(data_.has_value());
+    LOIA_DEBUG_ASSERT(data_.has_value());
     loia::Box<Data> owned = loia::move(*data_);
     data_.reset();
     CheckpointAccess::Impl::rollback(master, loia::move(owned->state));

@@ -45,7 +45,7 @@ int tuplet_voice_limit() {
     const int current_track = midi_import_operations.current_track();
     const loia::usize allowed_voices = MidiVoice::to_int_voice_count(opers.max_voice_count.value(current_track));
 
-    assert(allowed_voices <= engraving::voices);
+    LOIA_DEBUG_ASSERT(allowed_voices <= engraving::voices);
 
     // for multiple voices: one voice is reserved for non-tuplet chords
     return (allowed_voices == 1) ? 1 : static_cast<int>(allowed_voices) - 1;
@@ -64,7 +64,7 @@ loia::Pair<ReducedFraction, ReducedFraction> chord_interval(MidiEventId chord_id
         off_time += Quantize::quant_for_len(MChord::min_note_len(chord_tick, chord), basic_quant);
     }
 
-    assert(off_time > on_time);
+    LOIA_DEBUG_ASSERT(off_time > on_time);
 
     return loia::Pair{on_time, off_time};
 }
@@ -186,7 +186,7 @@ void set_non_tuplet_voices(const loia::Vec<MidiEventId> &non_tuplets, loia::Hash
             }
         }
 
-        assert(best_voice >= 0);
+        LOIA_DEBUG_ASSERT(best_voice >= 0);
 
         chord.voice = best_voice;
         pending_non_tuplets.erase(chord_id);
@@ -360,7 +360,7 @@ bool exclude_extra_voice_tuplets(loia::Vec<TupletInfo> &tuplets, loia::Vec<MidiE
         check_end = non_tuplets.size();
     }
 #ifndef NDEBUG
-    assert(are_all_elements_unique(non_tuplets));
+    LOIA_DEBUG_ASSERT(are_all_elements_unique(non_tuplets));
 #endif
     bool excluded = (sz != tuplets.size());
     tuplets.resize(sz);
@@ -471,7 +471,7 @@ void set_voices_from_prev_bars(loia::Vec<TiedTuplet> &back_tied_tuplets, loia::V
             tuplet_intervals[tied_tuplet.voice].push_back(chord_interval(tied_tuplet.chord, chords, basic_quant, bar_start));
             pending_tuplets.erase(tied_tuplet.tuplet_id);
 
-            assert(pending_non_tuplets.find(tied_tuplet.chord) == pending_non_tuplets.end());
+            LOIA_DEBUG_ASSERT(pending_non_tuplets.find(tied_tuplet.chord) == pending_non_tuplets.end());
 
             ++idx;
         }
@@ -499,7 +499,7 @@ void set_tied_chord_voice(loia::Vec<TiedTuplet> &back_tied_tuplets, loia::Vec<Tu
         // tuplet tied
         const int i = find_tuplet_with_chord(tied_tuplet.chord, tuplets);
 
-        assert(i != -1);
+        LOIA_DEBUG_ASSERT(i != -1);
 
         loia::usize j = back_tied_idx + 1;
         for (; j < back_tied_tuplets.size(); ++j) {
@@ -704,7 +704,7 @@ loia::Vec<TiedTuplet> find_back_tied_tuplets(const MidiTimeline<MidiChord> &chor
     const auto tuplet_chords = find_mapped_tuplet_chords(tuplets);
 
     for (loia::usize i = 0; i != tuplets.size(); ++i) {
-        assert(!tuplets[i].chords.empty());
+        LOIA_DEBUG_ASSERT(!tuplets[i].chords.empty());
 
         MidiEventId chord_id = tuplets[i].chords.begin()->second;
         while (chord_id != chords.first() && chords.tick(chord_id) >= prev_bar_start) {
@@ -757,7 +757,7 @@ loia::Vec<TiedTuplet> find_back_tied_tuplets(const MidiTimeline<MidiChord> &chor
 void assign_voices(loia::Vec<TupletInfo> &tuplets, loia::Vec<MidiEventId> &non_tuplets, loia::Vec<TiedTuplet> &back_tied_tuplets,
                    MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant, const ReducedFraction &bar_start, int bar_index) {
 #ifndef NDEBUG
-    assert(!have_tuplets_empty_chords(tuplets));
+    LOIA_DEBUG_ASSERT(!have_tuplets_empty_chords(tuplets));
 #endif
     auto pending_tuplets = find_pending_tuplets(tuplets);
     auto pending_non_tuplets = find_pending_non_tuplets(non_tuplets);
@@ -783,11 +783,11 @@ void assign_voices(loia::Vec<TupletInfo> &tuplets, loia::Vec<MidiEventId> &non_t
 
     set_non_tuplet_voices(non_tuplets, pending_non_tuplets, tuplet_intervals, tuplets, chords, basic_quant, bar_start);
 #ifndef NDEBUG
-    assert(pending_non_tuplets.empty());
-    assert(!have_tuplets_empty_chords(tuplets));
-    assert(do_tuplet_chords_have_same_voice(tuplets, chords));
-    assert(!have_overlapping_voices(non_tuplets, tuplets, back_tied_tuplets, chords, basic_quant, bar_start));
-    assert(!voice_dont_exceed_limit(non_tuplets, tuplets, chords));
+    LOIA_DEBUG_ASSERT(pending_non_tuplets.empty());
+    LOIA_DEBUG_ASSERT(!have_tuplets_empty_chords(tuplets));
+    LOIA_DEBUG_ASSERT(do_tuplet_chords_have_same_voice(tuplets, chords));
+    LOIA_DEBUG_ASSERT(!have_overlapping_voices(non_tuplets, tuplets, back_tied_tuplets, chords, basic_quant, bar_start));
+    LOIA_DEBUG_ASSERT(!voice_dont_exceed_limit(non_tuplets, tuplets, chords));
 #endif
 }
 }} // namespace mu::iex::midi::MidiTuplet

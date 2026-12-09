@@ -78,7 +78,7 @@ void RealizedHarmony::set_literal(bool literal) {
 ///   returns the list of notes
 //---------------------------------------------------
 const RealizedHarmony::PitchMap &RealizedHarmony::notes() const {
-    assert(!dirty_);
+    LOIA_DEBUG_ASSERT(!dirty_);
     //with the way that the code is currently structured, there should be no way to
     //get to this function with dirty flag set although in the future it may be
     //better to just update if dirty here

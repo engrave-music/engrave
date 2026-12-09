@@ -208,7 +208,7 @@ void LyricsLayout::layout(LyricsLine *item) {
 }
 
 void LyricsLayout::layout(LyricsLine *line, LyricsLineSegmentData &seg, [[maybe_unused]] LayoutContext &ctx) {
-    assert(line->is_partial_lyrics_line() || line->lyrics());
+    LOIA_DEBUG_ASSERT(line->is_partial_lyrics_line() || line->lyrics());
 
     seg.dashes.clear();
 

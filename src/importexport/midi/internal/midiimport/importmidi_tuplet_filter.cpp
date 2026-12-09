@@ -215,7 +215,7 @@ bool is_in_common_indexes(int index_to_check, const loia::Vec<int> &selected_tup
     for (loia::usize i = 0; i != selected_tuplets.size(); ++i) {
         const int tuplet_index = selected_tuplets[i];
 
-        assert(index_to_check != tuplet_index);
+        LOIA_DEBUG_ASSERT(index_to_check != tuplet_index);
 
         if (index_to_check > tuplet_index) {
             const auto &indexes = tuplet_commons[tuplet_index].common_indexes;
@@ -506,14 +506,14 @@ void find_next_tuplet(loia::Vec<int> &selected_tuplets, ValidTuplets &valid_tupl
             selected_tuplets.push_back(int(index));
         }
 #ifndef NDEBUG
-        assert(validate_selected_tuplets(selected_tuplets.begin(), selected_tuplets.end(), tuplets, chords));
+        LOIA_DEBUG_ASSERT(validate_selected_tuplets(selected_tuplets.begin(), selected_tuplets.end(), tuplets, chords));
 #endif
 
         const auto voice_intervals = prepare_voice_intervals(selected_tuplets, tuplet_intervals);
         const auto used_first_chords = prepare_used_first_chords(selected_tuplets, tuplets);
 #ifndef NDEBUG
-        assert(are_commons_different(selected_tuplets));
-        assert(are_commons_uncommon(selected_tuplets, tuplet_commons));
+        LOIA_DEBUG_ASSERT(are_commons_different(selected_tuplets));
+        LOIA_DEBUG_ASSERT(are_commons_uncommon(selected_tuplets, tuplet_commons));
 #endif
 
         if (is_common_group_begins) {
@@ -587,7 +587,7 @@ void move_uncommon_tuplets_to_end(loia::Vec<TupletInfo> &tuplets, loia::BTreeSet
         }
     }
 
-    assert(uncommons.empty());
+    LOIA_DEBUG_ASSERT(uncommons.empty());
 }
 
 loia::Vec<int> find_best_tuplets(const loia::Vec<TupletCommon> &tuplet_commons, const loia::Vec<TupletInfo> &tuplets,
@@ -641,14 +641,14 @@ void filter_tuplets(loia::Vec<TupletInfo> &tuplets, const MidiTimeline<MidiChord
         return;
     }
 #ifndef NDEBUG
-    assert(!are_tuplet_chords_empty(tuplets));
+    LOIA_DEBUG_ASSERT(!are_tuplet_chords_empty(tuplets));
 #endif
     remove_useless_tuplets(tuplets);
     remove_extra_tuplets(tuplets);
 
     loia::BTreeSet<int> uncommons = find_longest_uncommon_group(tuplets, chords, basic_quant);
 #ifndef NDEBUG
-    assert(validate_selected_tuplets(uncommons.begin(), uncommons.end(), tuplets, chords));
+    LOIA_DEBUG_ASSERT(validate_selected_tuplets(uncommons.begin(), uncommons.end(), tuplets, chords));
 #endif
     loia::usize commons_size = tuplets.size();
     if (uncommons.size() > 1) {
@@ -659,7 +659,7 @@ void filter_tuplets(loia::Vec<TupletInfo> &tuplets, const MidiTimeline<MidiChord
 
     const loia::Vec<int> best_indexes = find_best_tuplets(tuplet_commons, tuplets, chords, commons_size, basic_quant);
 #ifndef NDEBUG
-    assert(validate_selected_tuplets(best_indexes.begin(), best_indexes.end(), tuplets, chords));
+    LOIA_DEBUG_ASSERT(validate_selected_tuplets(best_indexes.begin(), best_indexes.end(), tuplets, chords));
 #endif
     loia::Vec<TupletInfo> new_tuplets;
     for (int i : best_indexes) {

@@ -1,8 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #pragma once
 
-#include <assert.h>
-
+#include <loia/assert.h>
 #include <loia/compare.h>
 #include <loia/hash.h>
 #include <loia/span.h>
@@ -85,7 +84,7 @@ struct DomId {
     constexpr bool is_layout_pool() const noexcept { return (slot & layout_pool_bit) != 0; }
 
     constexpr loia::u32 index() const noexcept {
-        assert(!is_null());
+        LOIA_DEBUG_ASSERT(!is_null());
         return (slot & slot_mask) - 1u;
     }
 
@@ -94,8 +93,8 @@ struct DomId {
     constexpr ElementType type() const noexcept { return static_cast<ElementType>(gen_type >> type_shift); }
 
     static constexpr DomId make(loia::u32 slot1, loia::u32 gen, ElementType type, bool layout_pool = false) noexcept {
-        assert(slot1 != 0 && (slot1 & layout_pool_bit) == 0);
-        assert(gen >= 1u && gen <= max_generation);
+        LOIA_DEBUG_ASSERT(slot1 != 0 && (slot1 & layout_pool_bit) == 0);
+        LOIA_DEBUG_ASSERT(gen >= 1u && gen <= max_generation);
         return DomId{
             slot1 | (layout_pool ? layout_pool_bit : 0u),
             (static_cast<loia::u32>(static_cast<unsigned char>(type)) << type_shift) | (gen & gen_mask),

@@ -219,7 +219,7 @@ int find_pitch_penalty_for_clef(int pitch, int clef_index) {
                 return approx_pitch_penalty;
             }
             break;
-        default: assert(false); break;
+        default: LOIA_DEBUG_ASSERT(false); break;
     }
     return 0;
 }
@@ -461,7 +461,7 @@ void create_clefs(Staff *staff, int index_of_operation, bool is_drum_track) {
         create_main_clef_from_average_pitch(staff, strack);
     }
 #ifndef NDEBUG
-    assert(!does_clef_break_tie(staff));
+    LOIA_DEBUG_ASSERT(!does_clef_break_tie(staff));
 #endif
 }
 }} // namespace mu::iex::midi::MidiClef

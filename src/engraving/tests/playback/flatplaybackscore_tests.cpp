@@ -710,7 +710,8 @@ TEST("PlaybackScoreBuilderTests/FallsBackToStandardArticulationWhenUnsupported")
     const auto playback_res = PlaybackScoreBuilder{standard_only_bundle}.build(score.get());
     REQUIRE(playback_res.has_value());
     const auto &playback = *playback_res;
-    for (const Part *part : {score->parts()[0], score->parts()[1]}) {
+    const Part *const checked_parts[] = {score->parts()[0], score->parts()[1]};
+    for (const Part *part : checked_parts) {
         const loia::String instrument_id_str = part->instrument_id();
         const char *instrument_id = instrument_id_str.c_str();
         const TrackEvents *track = playback.find({part->id(), instrument_id_str});

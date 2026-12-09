@@ -2,9 +2,7 @@
 //
 //   engrave_api_test --assets=<resources> [loia::test options]
 //
-#include <barrier>
-#include <cstdlib>
-#include <memory>
+#include <stdlib.h>
 
 #include <cairo/cairo.h>
 #include <loia/algo.h>
@@ -16,6 +14,7 @@
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/sync.h>
 #include <loia/test.h>
 #include <loia/thread.h>
 #include <loia/time.h>
@@ -486,7 +485,7 @@ struct ExitProbe {
     ~ExitProbe() {
         if (!armed) return;
         loia::eprintln("global teardown complete");
-        std::_Exit(3);
+        ::_Exit(3);
     }
 };
 
@@ -496,13 +495,13 @@ constinit loia::Optional<loia::Box<engrave::Document>> document_until_exit;
 
 [[noreturn]] void store_engine_and_document_in_globals_then_exit() {
     auto engine = engrave::Engine::create({.resources = g_resources});
-    if (!engine) std::exit(EXIT_FAILURE);
+    if (!engine) ::exit(EXIT_FAILURE);
     auto document = (*engine)->create_document({.template_id = "Treble_Clef"});
-    if (!document) std::exit(EXIT_FAILURE);
+    if (!document) ::exit(EXIT_FAILURE);
     document_until_exit = loia::move(*document);
     engine_until_exit = loia::move(*engine);
     exit_probe.armed = true;
-    std::exit(EXIT_SUCCESS);
+    ::exit(EXIT_SUCCESS);
 }
 
 TEST("EngineLifecycleDeathTest/GlobalEngineAndDocumentCanBeDestroyedAtProcessExit") {
@@ -513,17 +512,33 @@ TEST("EngineLifecycleDeathTest/GlobalEngineAndDocumentCanBeDestroyedAtProcessExi
 TEST("EngineLifecycle/ConcurrentStartsHaveOneOwner") {
     const EngineLifecycle lifecycle;
     const engrave::EngineOptions options{.resources = g_resources};
-    std::barrier rendezvous(2);
+
+    struct Rendezvous {
+        loia::Mutex<int> remaining{2};
+        loia::CondVar cv;
+
+        void arrive_and_wait() {
+            auto guard = remaining.lock();
+            if (--*guard == 0) {
+                cv.notify_all();
+            } else {
+                cv.wait(guard, [](int count) { return count == 0; });
+            }
+        }
+    };
+
+    Rendezvous before_create;
+    Rendezvous after_create;
     loia::Optional<ErrorCode> worker_error;
     loia::Thread worker([&] {
-        rendezvous.arrive_and_wait();
+        before_create.arrive_and_wait();
         auto result = engrave::Engine::create(options);
         if (!result) worker_error = result.error().code;
-        rendezvous.arrive_and_wait();
+        after_create.arrive_and_wait();
     });
-    rendezvous.arrive_and_wait();
+    before_create.arrive_and_wait();
     const auto result = engrave::Engine::create(options);
-    rendezvous.arrive_and_wait();
+    after_create.arrive_and_wait();
     worker.join();
 
     CHECK(result.has_value() == worker_error.has_value());
@@ -592,22 +607,23 @@ TEST("EngineLifecycle/CairoFontsRefreshAcrossResourceDirectories") {
 TEST("EngineLifecycle/CairoContextKeepsItsFontUsableAfterEngineTeardown") {
     const EngineLifecycle lifecycle;
     using namespace muse::draw;
-    auto surface = std::unique_ptr<cairo_surface_t, decltype(&cairo_surface_destroy)>(
-        cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 200, 80), cairo_surface_destroy);
-    auto cr = std::unique_ptr<cairo_t, decltype(&cairo_destroy)>(cairo_create(surface.get()), cairo_destroy);
+    cairo_surface_t *surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 200, 80);
+    const auto destroy_surface = loia::make_defer([&]() noexcept { cairo_surface_destroy(surface); });
+    cairo_t *cr = cairo_create(surface);
+    const auto destroy_cr = loia::make_defer([&]() noexcept { cairo_destroy(cr); });
     {
         auto context_res = music::EngineContext::create(g_resources);
         REQUIRE(context_res, "{}", context_res.error().message.c_str());
         const music::EngineContext &context = **context_res;
-        Painter painter(cr.get(), context.assets().cairo_fonts(), 72);
+        Painter painter(cr, context.assets().cairo_fonts(), 72);
         Font font("Edwin", Font::Type::TEXT);
         font.set_point_size_f(16);
         painter.set_font(font);
         painter.draw_text(muse::PointF(4, 20), loia::String("A"));
     }
     cairo_text_extents_t extent{};
-    cairo_text_extents(cr.get(), "W", &extent);
-    CHECK(cairo_status(cr.get()) == CAIRO_STATUS_SUCCESS);
+    cairo_text_extents(cr, "W", &extent);
+    CHECK(cairo_status(cr) == CAIRO_STATUS_SUCCESS);
     CHECK(extent.width > 0);
 }
 

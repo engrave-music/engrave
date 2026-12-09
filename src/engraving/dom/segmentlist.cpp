@@ -144,14 +144,14 @@ void SegmentList::sync_type(loia::u32 idx, const Segment *s, SegmentType type) n
 
 #ifndef NDEBUG
 void SegmentList::check() {
-    assert(items_.size() == keys_.size());
+    LOIA_DEBUG_ASSERT(items_.size() == keys_.size());
     const loia::usize n = items_.size();
     for (loia::usize i = 0; i < n; ++i) {
         Segment *s = resolve_dom_handle(score_, items_[i]);
-        assert(s != nullptr);
-        assert(s->seg_index_ == i);
-        assert(keys_[i].rtick.identical(s->rtick()));
-        assert(keys_[i].type == s->segment_type());
+        LOIA_DEBUG_ASSERT(s != nullptr);
+        LOIA_DEBUG_ASSERT(s->seg_index_ == i);
+        LOIA_DEBUG_ASSERT(keys_[i].rtick.identical(s->rtick()));
+        LOIA_DEBUG_ASSERT(keys_[i].type == s->segment_type());
         switch (s->segment_type()) {
             case SegmentType::INVALID:
             case SegmentType::BEGIN_BAR_LINE:
@@ -190,9 +190,9 @@ void SegmentList::insert(Segment *e, Segment *el) {
         push_back(e);
         return;
     }
-    assert(e && !e->dom_id().is_null() && e->seg_index_ == Segment::invalid_seg_index);
+    LOIA_DEBUG_ASSERT(e && !e->dom_id().is_null() && e->seg_index_ == Segment::invalid_seg_index);
     if (!score_) score_ = e->score();
-    assert(el->seg_index_ < items_.size() && items_[el->seg_index_] == EngravingObject::dom_handle(el));
+    LOIA_DEBUG_ASSERT(el->seg_index_ < items_.size() && items_[el->seg_index_] == EngravingObject::dom_handle(el));
     invalidate_owner();
 
     const loia::usize idx = el->seg_index_;
@@ -208,7 +208,7 @@ void SegmentList::remove(Segment *e) {
     if (owner_) source_child_removed(*owner_, e);
     check();
     const SegmentId target = EngravingObject::dom_handle(e);
-    assert(e && e->seg_index_ < items_.size() && items_[e->seg_index_] == target);
+    LOIA_DEBUG_ASSERT(e && e->seg_index_ < items_.size() && items_[e->seg_index_] == target);
     if (!e || e->seg_index_ >= items_.size() || items_[e->seg_index_] != target) {
         return;
     }
@@ -220,7 +220,7 @@ void SegmentList::remove(Segment *e) {
 }
 
 void SegmentList::push_back(Segment *e) {
-    assert(e && !e->dom_id().is_null() && e->seg_index_ == Segment::invalid_seg_index);
+    LOIA_DEBUG_ASSERT(e && !e->dom_id().is_null() && e->seg_index_ == Segment::invalid_seg_index);
     if (!score_) score_ = e->score();
     invalidate_owner();
 
@@ -233,7 +233,7 @@ void SegmentList::push_back(Segment *e) {
 }
 
 void SegmentList::push_front(Segment *e) {
-    assert(e && !e->dom_id().is_null() && e->seg_index_ == Segment::invalid_seg_index);
+    LOIA_DEBUG_ASSERT(e && !e->dom_id().is_null() && e->seg_index_ == Segment::invalid_seg_index);
     if (!score_) score_ = e->score();
     invalidate_owner();
 

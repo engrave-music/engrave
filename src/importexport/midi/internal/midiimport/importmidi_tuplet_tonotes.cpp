@@ -47,7 +47,7 @@ void add_element_to_tuplet(int voice, const ReducedFraction &on_time, const Redu
     if (found_tuplets.size() > 1) {
         LOGD() << "Measure number (from 1):" << el->measure()->measure_number() + 1 << ", staff index (from 0):" << el->staff()->idx();
 
-        assert(false);
+        LOIA_DEBUG_ASSERT(false);
     }
 #endif
 

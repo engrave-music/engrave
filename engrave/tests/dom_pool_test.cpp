@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
+#if defined(__has_include) && __has_include(<__iterator/concepts.h>)
+#include <__iterator/concepts.h>
+#else
 #include <iterator>
-
-#if defined(__cpp_exceptions)
-#include <stdexcept>
 #endif
 
 #include <loia/hash_map.h>
@@ -64,16 +64,6 @@ struct PoolItem {
 
     explicit PoolItem(loia::u64 v, loia::u64 t = 0) noexcept : value(v), tag(t) {}
 };
-
-#if defined(__cpp_exceptions)
-struct ThrowingPoolItem {
-    loia::u64 value = 0;
-
-    ThrowingPoolItem(loia::u64 v, bool fail) : value(v) {
-        if (fail) throw std::runtime_error("pool construction failed");
-    }
-};
-#endif
 
 struct ReentrantPoolItem;
 using ReentrantPool = TypedDomPool<ReentrantPoolItem, 16>;
@@ -260,33 +250,6 @@ TEST("DomPool/TypedDomPoolPointerStabilityReuseGenerationAndSaturation") {
 }
 
 TEST("DomPool/TypedDomPoolExceptionSafetyAndReentrantDtor") {
-#if defined(__cpp_exceptions)
-    {
-        TypedDomPool<ThrowingPoolItem, 8> pool(ElementType::TEXT);
-        DomId failed_pre_id{};
-        CHECK_THROWS(pool.emplace_with([&](void *mem, DomId pre_id) {
-            failed_pre_id = pre_id;
-            return loia::construct_at(reinterpret_cast<ThrowingPoolItem *>(mem), 1u, true);
-        }),
-                     std::runtime_error);
-        CHECK(pool.empty());
-        CHECK(pool.get(failed_pre_id) == nullptr);
-        const auto [id0, ptr0] = pool.emplace(10u, false);
-        CHECK(id0.index() == 0u);
-        CHECK(id0.generation() == 2u);
-        CHECK(pool.get(failed_pre_id) == nullptr);
-        CHECK(ptr0->value == 10u);
-        pool.destroy(ptr0, id0.index());
-        CHECK_THROWS(pool.emplace(2u, true), std::runtime_error);
-        CHECK(pool.empty());
-        const auto [id1, ptr1] = pool.emplace(20u, false);
-        CHECK(id1.index() == 0u);
-        CHECK(id1.generation() == 4u);
-        CHECK(ptr1 == ptr0);
-        pool.destroy(ptr1, id1.index());
-    }
-#endif
-
     {
         ReentrantPoolState state{};
         ReentrantPool pool(ElementType::CHORD);

@@ -503,7 +503,7 @@ void RepeatList::collect_repeat_list_elements() {
                         if (marker_should_go_before || ((*insertion_it)->repeat_list_element_type == RepeatListElementType::JUMP)) {
                             // Decrease position
                             // This should always be possible as the list always starts with a REPEAT_START element
-                            assert(insertion_it != section_rl_elements.begin());
+                            LOIA_DEBUG_ASSERT(insertion_it != section_rl_elements.begin());
                             --insertion_it;
                         } else {
                             // Found location after which we should go
@@ -1002,7 +1002,7 @@ void RepeatList::unwind() {
             // Inform the last RepeatSegment that the Section Break pause property should be honored now
             auto *last_segment = this->back();
             repeat_list_element_it = section_it->end() - 1;
-            assert((*repeat_list_element_it)->repeat_list_element_type == RepeatListElementType::SECTION_BREAK);
+            LOIA_DEBUG_ASSERT((*repeat_list_element_it)->repeat_list_element_type == RepeatListElementType::SECTION_BREAK);
 
             LayoutBreak const *const layout_break = to_measure_base((*repeat_list_element_it)->element)->section_break_element();
             if (layout_break != nullptr) {

@@ -283,7 +283,7 @@ Note *Tie::start_note() const {
 }
 
 Note *Tie::start_note_impl() const {
-    assert(!start_element() || start_element()->is_note());
+    LOIA_DEBUG_ASSERT(!start_element() || start_element()->is_note());
     return to_note(start_element());
 }
 

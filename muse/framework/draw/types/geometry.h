@@ -21,9 +21,8 @@
  */
 #pragma once
 
-#include <assert.h>
-
 #include <loia/algo.h>
+#include <loia/assert.h>
 #include <loia/charconv.h>
 #include <loia/math.h>
 #include <loia/string.h>
@@ -291,7 +290,7 @@ inline SizeX<T> operator*(double c, const SizeX<T> &s) noexcept {
 
 template <typename T>
 inline SizeX<T> operator/(const SizeX<T> &s, T c) noexcept {
-    assert(!geometry_is_equal(c, T()));
+    LOIA_DEBUG_ASSERT(!geometry_is_equal(c, T()));
     return SizeX<T>(s.width() / c, s.height() / c);
 }
 

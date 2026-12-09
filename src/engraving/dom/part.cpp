@@ -211,7 +211,7 @@ loia::FlatSet<staff_idx_t> Part::stave_idx_list() const {
 }
 
 void Part::append_staff(Staff *staff) {
-    assert(staff && !staff->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(staff && !staff->dom_id().is_null());
     staves_.push_back(EngravingObject::dom_handle(staff));
     source_child_added(*this, staff);
 }
@@ -258,7 +258,7 @@ void Part::set_staves(int n) {
 //---------------------------------------------------------
 
 void Part::insert_staff(Staff *staff, staff_idx_t idx) {
-    assert(staff && !staff->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(staff && !staff->dom_id().is_null());
     if (idx >= staves_.size()) {
         idx = staves_.size();
     }
@@ -951,7 +951,7 @@ const InstrChannel *Part::harmony_channel() const {
     }
 
     const InstrChannel *chan = instr->channel(chan_idx);
-    assert(chan);
+    LOIA_DEBUG_ASSERT(chan);
     return chan;
 }
 

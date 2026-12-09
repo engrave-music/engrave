@@ -1,9 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "rendering/score/layoutdatastore.h"
 
-#include <assert.h>
-
 #include <loia/algo.h>
+#include <loia/assert.h>
 #include <loia/box.h>
 #include <loia/hash_map.h>
 #include <loia/io.h>
@@ -139,7 +138,7 @@ LayoutDataStore::~LayoutDataStore() { detach_score(); }
 
 void LayoutDataStore::register_layout_copy(const EngravingItem &source, EngravingItem &display) {
     if (&source == &display) return;
-    assert(display.is_layout_owned());
+    LOIA_DEBUG_ASSERT(display.is_layout_owned());
     const auto collect_direct_children = [](const EngravingItem &owner) {
         loia::Vec<EngravingItem *> result;
         const auto add = [&](const EngravingItem *child) {

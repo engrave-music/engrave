@@ -27,10 +27,9 @@
 
 #include "note.h"
 
-#include <assert.h>
-
 #include <loia/algo.h>
 #include <loia/array.h>
+#include <loia/assert.h>
 #include <loia/math.h>
 #include <loia/types.h>
 #include <loia/utility.h>
@@ -831,7 +830,7 @@ void Note::set_ownership_parent(DummyParentOr<Chord> ch) { EngravingItem::set_ow
 inline int Note::concert_pitch_idx() const { return concert_pitch() ? 0 : 1; }
 
 void Note::set_pitch(int val, bool notify_about_changed) {
-    assert(pitch_is_valid(val));
+    LOIA_DEBUG_ASSERT(pitch_is_valid(val));
     if (pitch_ != val) {
         pitch_ = val;
 
@@ -840,8 +839,8 @@ void Note::set_pitch(int val, bool notify_about_changed) {
 }
 
 void Note::set_pitch(int pitch, int tpc1, int tpc2) {
-    assert(tpc_is_valid(tpc1));
-    assert(tpc_is_valid(tpc2));
+    LOIA_DEBUG_ASSERT(tpc_is_valid(tpc1));
+    LOIA_DEBUG_ASSERT(tpc_is_valid(tpc2));
     tpc_[0] = tpc1;
     tpc_[1] = tpc2;
     set_pitch(pitch);
@@ -886,8 +885,8 @@ void Note::set_tpc_from_pitch(Prefer prefer /* = Prefer::NEAREST */) {
         v.flip();
         tpc_[1] = Transpose::transpose_tpc(tpc_[0], v, true);
     }
-    assert(tpc_is_valid(tpc_[0]));
-    assert(tpc_is_valid(tpc_[1]));
+    LOIA_DEBUG_ASSERT(tpc_is_valid(tpc_[0]));
+    LOIA_DEBUG_ASSERT(tpc_is_valid(tpc_[1]));
 }
 
 void Note::set_tpc(int v) {
@@ -1176,7 +1175,7 @@ loia::SmallVec<Spanner *, 4> Note::spanner_back() const {
 
 void Note::add_spanner_back(Spanner *e) {
     if (!e) return;
-    assert(!e->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!e->dom_id().is_null());
     const SpannerId id{e->dom_id()};
     if (!muse::contains(spanner_back_, id)) {
         spanner_back_.push_back(id);
@@ -1190,7 +1189,7 @@ bool Note::remove_spanner_back(Spanner *e) {
 
 void Note::add_spanner_for(Spanner *e) {
     if (!e) return;
-    assert(!e->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!e->dom_id().is_null());
     const SpannerId id{e->dom_id()};
     if (!muse::contains(spanner_for_, id)) spanner_for_.push_back(id);
     if (e->anchor() == Spanner::Anchor::NOTE) source_child_added(*this, e);
@@ -1238,7 +1237,7 @@ void Note::add_impl(EngravingItem *e) {
         case ElementType::IMAGE:
         case ElementType::TEXT:
         case ElementType::SYMBOL: {
-            assert(!e->dom_id().is_null());
+            LOIA_DEBUG_ASSERT(!e->dom_id().is_null());
             el_.push_back(EngravingObject::dom_handle(e));
         } break;
         case ElementType::LAISSEZ_VIB: {
@@ -1300,7 +1299,7 @@ void Note::remove_impl(EngravingItem *e) {
             break;
         case ElementType::PARTIAL_TIE: {
             PartialTie *pt = to_partial_tie(e);
-            assert((pt->is_outgoing() ? pt->start_note() : pt->end_note()) == this);
+            LOIA_DEBUG_ASSERT((pt->is_outgoing() ? pt->start_note() : pt->end_note()) == this);
             if (pt->is_outgoing()) {
                 set_tie_for(nullptr);
             } else {
@@ -1312,7 +1311,7 @@ void Note::remove_impl(EngravingItem *e) {
         case ElementType::LAISSEZ_VIB:
         case ElementType::TIE: {
             Tie *tie = to_tie(e);
-            assert(tie->start_note() == this);
+            LOIA_DEBUG_ASSERT(tie->start_note() == this);
             set_tie_for(nullptr);
             tie->set_jump_point(nullptr);
             if (tie->end_note()) {
@@ -1894,7 +1893,7 @@ Tie *Note::tie_for() const { return resolve(tie_for_); }
 Tie *Note::tie_back() const { return resolve(tie_back_); }
 
 void Note::set_tie_for(Tie *t) {
-    assert(!t || !t->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!t || !t->dom_id().is_null());
     Tie *old_tf = tie_for();
     if (old_tf != t) source_child_removed(*this, old_tf);
     if (!t) {
@@ -1908,7 +1907,7 @@ void Note::set_tie_for(Tie *t) {
 }
 
 void Note::set_tie_back(Tie *t) {
-    assert(!t || !t->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!t || !t->dom_id().is_null());
     Tie *old_tb = tie_back();
     if (old_tb != t && old_tb && old_tb->is_partial_tie() && !to_partial_tie(old_tb)->is_outgoing()) source_child_removed(*this, old_tb);
     if (old_tb && t && old_tb->jump_point()) {
@@ -1927,7 +1926,7 @@ void Note::set_head_scheme(NoteHeadScheme val) {
 }
 
 void Note::set_head_group(NoteHeadGroup val) {
-    assert(int(val) >= 0 && int(val) < int(NoteHeadGroup::HEAD_GROUPS));
+    LOIA_DEBUG_ASSERT(int(val) >= 0 && int(val) < int(NoteHeadGroup::HEAD_GROUPS));
     head_group_ = val;
 }
 
@@ -2029,7 +2028,7 @@ void Note::update_rel_line(int abs_line, bool undoable) {
         return;
     }
     // int idx      = staffIdx() + chord()->staffMove();
-    assert(staff_idx() == chord()->staff_idx());
+    LOIA_DEBUG_ASSERT(staff_idx() == chord()->staff_idx());
     staff_idx_t idx = chord()->v_staff_idx();
 
     const Staff *staff = score()->staff(idx);

@@ -81,7 +81,7 @@ MeasureBase::MeasureBase(ElementType type, const MeasureBase &m) : EngravingItem
         if (cloned->ownership_parent() != this) {
             cloned->set_ownership_parent(this);
         }
-        assert(!cloned->dom_id().is_null());
+        LOIA_DEBUG_ASSERT(!cloned->dom_id().is_null());
         el_.push_back(EngravingObject::dom_handle(cloned));
         source_child_added(*this, cloned);
         cloned->added();
@@ -89,7 +89,7 @@ MeasureBase::MeasureBase(ElementType type, const MeasureBase &m) : EngravingItem
 }
 
 void MeasureBase::add_layout_element(EngravingItem *e) {
-    assert(e && !e->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(e && !e->dom_id().is_null());
     el_.push_back(EngravingObject::dom_handle(e));
 }
 
@@ -220,7 +220,7 @@ void MeasureBase::add_impl(EngravingItem *e) {
         e->set_ownership_parent(this);
     }
 
-    assert(!e->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!e->dom_id().is_null());
     el_.push_back(EngravingObject::dom_handle(e));
     source_child_added(*this, e);
     if (e->is_layout_break())
@@ -764,7 +764,7 @@ loia::Vec<MeasureBase *> MeasureBaseList::take_all() {
 }
 
 void MeasureBaseList::push_front(MeasureBase *m) {
-    assert(m && !m->dom_id().is_null() && m->list_index_ == MeasureBase::invalid_list_index);
+    LOIA_DEBUG_ASSERT(m && !m->dom_id().is_null() && m->list_index_ == MeasureBase::invalid_list_index);
     if (!owner_) owner_ = m->score();
     items_.insert(items_.begin(), EngravingObject::dom_handle(m));
     ticks_.insert(ticks_.begin(), m->tick().ticks());
@@ -773,7 +773,7 @@ void MeasureBaseList::push_front(MeasureBase *m) {
 }
 
 void MeasureBaseList::append(MeasureBase *m) {
-    assert(m && !m->dom_id().is_null() && m->list_index_ == MeasureBase::invalid_list_index);
+    LOIA_DEBUG_ASSERT(m && !m->dom_id().is_null() && m->list_index_ == MeasureBase::invalid_list_index);
     if (!owner_) owner_ = m->score();
     const loia::u32 idx = static_cast<loia::u32>(items_.size());
     items_.push_back(EngravingObject::dom_handle(m));
@@ -824,7 +824,7 @@ void MeasureBaseList::insert_before(MeasureBase *before, loia::Span<MeasureBase 
     }
     for (loia::usize i = 0; i < count; ++i) {
         MeasureBase *m = chain[i];
-        assert(m && !m->dom_id().is_null() && m->list_index_ == MeasureBase::invalid_list_index);
+        LOIA_DEBUG_ASSERT(m && !m->dom_id().is_null() && m->list_index_ == MeasureBase::invalid_list_index);
         items_[idx + i] = EngravingObject::dom_handle(m);
         ticks_[idx + i] = m->tick().ticks();
     }

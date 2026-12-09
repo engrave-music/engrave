@@ -3,12 +3,13 @@
 #pragma once
 
 #include <loia/expected.h>
-#include <loia/initializer_list.h>
 #include <loia/json.h>
 #include <loia/optional.h>
+#include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/traits.h>
+#include <loia/types.h>
 #include <loia/utility.h>
 
 namespace music {
@@ -29,8 +30,10 @@ using JsonObject = loia::JsonObject;
 // Lexicographically sorted object (metadata and positions).
 [[nodiscard]] inline Json make_sorted_object() noexcept { return Json::sorted_object(); }
 
-[[nodiscard]] inline Json json_obj(loia::InitList<loia::Pair<loia::StrView, Json>> entries) {
-    if (entries.size() == 0) return Json::object();
+[[nodiscard]] inline Json json_obj() noexcept { return Json::object(); }
+
+[[nodiscard]] inline Json json_obj(loia::Span<const loia::Pair<loia::StrView, Json>> entries) {
+    if (entries.empty()) return Json::object();
     loia::JsonObject obj = loia::JsonObject::unsorted();
     obj.reserve(entries.size());
     for (const auto &[key, value] : entries) {
@@ -39,8 +42,15 @@ using JsonObject = loia::JsonObject;
     return Json(loia::move(obj));
 }
 
-[[nodiscard]] inline Json sorted_json_obj(loia::InitList<loia::Pair<loia::StrView, Json>> entries) {
-    if (entries.size() == 0) return Json::sorted_object();
+template <loia::usize N>
+[[nodiscard]] inline Json json_obj(const loia::Pair<loia::StrView, Json> (&entries)[N]) {
+    return json_obj(loia::Span<const loia::Pair<loia::StrView, Json>>(entries, N));
+}
+
+[[nodiscard]] inline Json sorted_json_obj() noexcept { return Json::sorted_object(); }
+
+[[nodiscard]] inline Json sorted_json_obj(loia::Span<const loia::Pair<loia::StrView, Json>> entries) {
+    if (entries.empty()) return Json::sorted_object();
     loia::JsonObject obj = loia::JsonObject::unsorted();
     obj.reserve(entries.size());
     for (const auto &[key, value] : entries) {
@@ -48,6 +58,11 @@ using JsonObject = loia::JsonObject;
     }
     obj.sort_keys();
     return Json(loia::move(obj));
+}
+
+template <loia::usize N>
+[[nodiscard]] inline Json sorted_json_obj(const loia::Pair<loia::StrView, Json> (&entries)[N]) {
+    return sorted_json_obj(loia::Span<const loia::Pair<loia::StrView, Json>>(entries, N));
 }
 
 template <class... V>

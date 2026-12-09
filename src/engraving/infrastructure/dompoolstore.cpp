@@ -110,7 +110,7 @@ DomPoolSnapshot &DomPoolSnapshot::operator=(DomPoolSnapshot &&) noexcept = defau
 DomPoolSnapshot::~DomPoolSnapshot() noexcept = default;
 
 DomPoolStore::DomPoolStore(DomPoolKind kind) : pools_(loia::make_box<Pools>(kind == DomPoolKind::LayoutPool)), pool_kind_(kind) {
-    assert(kind == DomPoolKind::AuthoredPool || kind == DomPoolKind::LayoutPool);
+    LOIA_DEBUG_ASSERT(kind == DomPoolKind::AuthoredPool || kind == DomPoolKind::LayoutPool);
 #define ENGRAVE_DOM_POOL_TYPE(Type, Tag, ChunkSize, IsLeaf) \
     pools_->pool_##Tag.bind_lookup_view(&views_[static_cast<unsigned char>(ElementType::Tag)]);
 #include "dompooltypes.inc"
@@ -148,7 +148,7 @@ void DomPoolStore::release_all_empty_chunks() noexcept {
 }
 
 DomPoolSnapshot DomPoolStore::capture_snapshot() const {
-    assert(!is_layout_pool());
+    LOIA_DEBUG_ASSERT(!is_layout_pool());
     auto data = loia::make_box<DomPoolSnapshot::Data>();
 #define ENGRAVE_DOM_POOL_TYPE(Type, Tag, ChunkSize, IsLeaf) data->snap_##Tag = pools_->pool_##Tag.capture_snapshot();
 #include "dompooltypes.inc"
@@ -157,8 +157,8 @@ DomPoolSnapshot DomPoolStore::capture_snapshot() const {
 }
 
 void DomPoolStore::restore_snapshot(DomPoolSnapshot &&snap) {
-    assert(!is_layout_pool());
-    assert(snap.data_.has_value());
+    LOIA_DEBUG_ASSERT(!is_layout_pool());
+    LOIA_DEBUG_ASSERT(snap.data_.has_value());
     DomPoolSnapshot::Data &data = **snap.data_;
 #define ENGRAVE_DOM_POOL_TYPE(Type, Tag, ChunkSize, IsLeaf) pools_->pool_##Tag.restore_snapshot(loia::move(data.snap_##Tag));
 #include "dompooltypes.inc"

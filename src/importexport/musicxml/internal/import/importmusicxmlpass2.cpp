@@ -1515,7 +1515,7 @@ static void add_fermata_to_chord(const Notation &notation, ChordRest *cr) {
     }
     set_element_property_flags(fermata, Pid::PLACEMENT, direction);
     if (!seg) {
-        assert(cr->is_grace());
+        LOIA_DEBUG_ASSERT(cr->is_grace());
         cr->add_fermata(fermata); // store for later move to segment
     } else {
         cr->segment()->add(fermata);
@@ -4747,7 +4747,7 @@ bool MusicXmlInferredFingering::find_and_add_to_notes(Measure *measure) {
  Add the n fingerings to the first n collected notes
  */
 void MusicXmlInferredFingering::add_to_notes(loia::Vec<Note *> &notes) const {
-    assert(notes.size() >= fingerings_.size());
+    LOIA_DEBUG_ASSERT(notes.size() >= fingerings_.size());
     for (loia::usize i = 0; i < fingerings_.size(); ++i) {
         // Fingerings in reverse order
         add_text_to_note(-1, fingerings_[fingerings_.size() - 1 - i], placement_, "", -1, "", "", true, Color::black,

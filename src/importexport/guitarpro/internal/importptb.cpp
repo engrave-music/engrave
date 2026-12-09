@@ -22,6 +22,7 @@
 #include "importptb.h"
 
 #include <loia/algo.h>
+#include <loia/assert.h>
 #include <loia/diag.h>
 #include <loia/fmt.h>
 #include <loia/math.h>
@@ -29,7 +30,6 @@
 #include <loia/utf8.h>
 #include <loia/utility.h>
 
-#include "assert.h"
 #include "engraving/dom/articulation.h"
 #include "engraving/dom/bend.h"
 #include "engraving/dom/box.h"

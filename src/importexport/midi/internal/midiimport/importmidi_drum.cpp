@@ -71,8 +71,8 @@ void split_chord(MidiEventId &chord_id, const loia::HashSet<int> &notes_to_move,
         }
         notes = updated_old_notes;
 
-        assert(!notes.empty());
-        assert(!new_chord.notes.empty());
+        LOIA_DEBUG_ASSERT(!notes.empty());
+        LOIA_DEBUG_ASSERT(!new_chord.notes.empty());
 
         chord_id = chords.insert(chords.tick(chord_id), loia::move(new_chord));
     }
@@ -93,8 +93,8 @@ void split_drum_voices(loia::BTreeMultiMap<int, MTrack> &tracks) {
         // because allowedVoices == V_1 (see MidiImportOperations)
         // also, all chords should have different onTime values
 #ifndef NDEBUG
-        assert(MChord::are_on_time_values_different(chords));
-        assert(have_non_zero_voices(chords));
+        LOIA_DEBUG_ASSERT(MChord::are_on_time_values_different(chords));
+        LOIA_DEBUG_ASSERT(have_non_zero_voices(chords));
 #endif
         for (MidiEventId chord_id = chords.first(); chord_id; chord_id = chords.next(chord_id)) {
             auto &notes = chords.event(chord_id).notes;
@@ -125,7 +125,7 @@ MTrack &get_new_track(loia::BTreeMap<int, MTrack> &new_tracks, const MTrack &dru
         new_track.chords = {};
         new_track.name = engraving::sm_drumset->name(pitch);
 
-        assert(new_track.tuplets.empty());
+        LOIA_DEBUG_ASSERT(new_track.tuplets.empty());
     }
     return new_track_it->second;
 }

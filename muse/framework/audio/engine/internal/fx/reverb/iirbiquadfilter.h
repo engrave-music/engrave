@@ -22,10 +22,9 @@
 
 #pragma once
 
-#include <assert.h>
-
 #include <loia/algo.h>
 #include <loia/array.h>
+#include <loia/assert.h>
 #include <loia/math.h>
 
 /**
@@ -183,7 +182,7 @@ struct DF1Processor {
     }
 
     void process(float **signal, int num_channels, int n) {
-        assert(num_channels <= 2);
+        LOIA_DEBUG_ASSERT(num_channels <= 2);
         int smooth_samples = loia::min(smooth_n, n);
         if (smooth_samples > 0) {
             for (int ch = 0; ch < num_channels; ++ch) {

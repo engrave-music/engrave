@@ -68,7 +68,7 @@ struct TrackOp {
     }
 
     void set_value(int track_index, T value) {
-        assert(track_index >= 0);
+        LOIA_DEBUG_ASSERT(track_index >= 0);
 
         if (value != this->value(track_index)) {
             operation[track_index] = value;
@@ -80,7 +80,7 @@ struct TrackOp {
     bool can_redefine_default_later() const { return can_redefine_default_later_value; }
 
     void set_default_value(T value, bool input_can_redefine_default_later = true) {
-        assert(can_redefine_default_later_value);
+        LOIA_DEBUG_ASSERT(can_redefine_default_later_value);
 
         if (!can_redefine_default_later_value) {
             return;
@@ -128,7 +128,7 @@ struct Op {
     bool can_redefine_default_later() const { return can_redefine_default_later_value; }
 
     void set_default_value(T value, bool input_can_redefine_default_later = true) {
-        assert(can_redefine_default_later_value);
+        LOIA_DEBUG_ASSERT(can_redefine_default_later_value);
 
         if (!can_redefine_default_later_value) {
             return;

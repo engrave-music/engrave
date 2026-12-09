@@ -294,7 +294,7 @@ const ElementStyle chord_symbol_style = ElementStyle::of(
 //---------------------------------------------------------
 
 Harmony::Harmony(EngravingObject *parent) : TextBase(ElementType::HARMONY, parent, TextStyleType::HARMONY_A, ElementFlag::ON_STAFF) {
-    assert(!parent || parent->is_segment() || parent->is_fret_diagram() || parent->is_type(ElementType::DUMMY));
+    LOIA_DEBUG_ASSERT(!parent || parent->is_segment() || parent->is_fret_diagram() || parent->is_type(ElementType::DUMMY));
 
     root_case_ = NoteCaseType::CAPITAL;
     bass_case_ = NoteCaseType::CAPITAL;

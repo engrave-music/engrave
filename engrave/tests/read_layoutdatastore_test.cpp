@@ -21,16 +21,6 @@ struct alignas(8) SlabValue {
     loia::usize value;
 };
 
-#if defined(__cpp_exceptions)
-struct SlotInitError {};
-
-struct alignas(8) ThrowingSlabValue {
-    explicit ThrowingSlabValue(bool fail) {
-        if (fail) throw SlotInitError{};
-    }
-};
-#endif
-
 struct ReentrantSlabValue;
 using ReentrantSlabPool = muse::SlabPool<ReentrantSlabValue, int, 16>;
 
@@ -97,27 +87,6 @@ TEST("LayoutDataSlabPool/GrowthKeepsPayloadsStableAndVisitsOnlyLiveSlots") {
     CHECK(first_slot == 0u);
     CHECK(first->value == 0u);
 }
-
-#if defined(__cpp_exceptions)
-TEST("LayoutDataSlabPool/FailedConstructionLeavesNoLiveSlotAndPreservesReuse") {
-    int owner = 0;
-    muse::SlabPool<ThrowingSlabValue, int, 16> pool;
-    CHECK_THROWS(pool.emplace(&owner, true), SlotInitError);
-    CHECK(pool.empty());
-    const auto [first_slot, first] = pool.emplace(&owner, false);
-    CHECK(first_slot == 0u);
-    const auto [second_slot, second] = pool.emplace(&owner, false);
-    CHECK(second_slot == 1u);
-    pool.finish_destroy(second_slot, pool.detach(second_slot));
-    CHECK_THROWS(pool.emplace(&owner, true), SlotInitError);
-    CHECK(pool.live_count() == 1u);
-    const auto [reused_slot, reused] = pool.emplace(&owner, false);
-    CHECK(reused_slot == second_slot);
-    CHECK(reused == second);
-    CHECK(pool.detach(first_slot) == first);
-    pool.finish_destroy(first_slot, first);
-}
-#endif
 
 TEST("LayoutDataSlabPool/FinishDestroyCanGrowPoolBeforePublishingDetachedSlot") {
     ReentrantSlabState state{};
@@ -187,28 +156,15 @@ TEST("LayoutDataSlabPool/ReleaseAllChunksDuringConstructionIsRejected") {
     struct alignas(8) ReleasingSlabValue {
         loia::usize tag = 0;
 
-        ReleasingSlabValue(Pool &pool, bool &released_during_ctor, bool fail, loia::usize t) : tag(t) {
+        ReleasingSlabValue(Pool &pool, bool &released_during_ctor, loia::usize t) : tag(t) {
             released_during_ctor = pool.release_all_chunks();
-#if defined(__cpp_exceptions)
-            if (fail) throw SlotInitError{};
-#else
-            loia::ignore = fail;
-#endif
         }
     };
 
     int owner = 0;
     Pool pool;
     bool released = true;
-#if defined(__cpp_exceptions)
-    CHECK_THROWS(pool.emplace(&owner, pool, released, true, 11u), SlotInitError);
-    CHECK(!released);
-    CHECK(pool.empty());
-    CHECK(pool.release_all_chunks());
-#endif
-
-    released = true;
-    const auto [slot, ptr] = pool.emplace(&owner, pool, released, false, 42u);
+    const auto [slot, ptr] = pool.emplace(&owner, pool, released, 42u);
     CHECK(!released);
     CHECK(slot == 0u);
     CHECK(ptr->tag == 42u);

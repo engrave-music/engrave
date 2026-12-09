@@ -1131,7 +1131,7 @@ void HorizontalSpacing::set_positions_and_widths(const loia::Vec<SegmentPosition
         if (next_seg == cur_seg) {
             double next_seg_width = 0.0;
             if (next_seg->has_time_sig_above_staves()) {
-                assert(i > 0);
+                LOIA_DEBUG_ASSERT(i > 0);
                 if (next_seg->make_space_for_time_sig_above_staves()) {
                     next_seg_width = next_seg->min_right();
                 }

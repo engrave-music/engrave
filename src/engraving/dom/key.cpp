@@ -319,12 +319,12 @@ void AccidentalState::init(const KeySigEvent &key_sig) {
 //---------------------------------------------------------
 
 AccidentalVal AccidentalState::accidental_val(int line) const {
-    assert(line >= ::mu::engraving::min_acc_state && line < ::mu::engraving::max_acc_state);
+    LOIA_DEBUG_ASSERT(line >= ::mu::engraving::min_acc_state && line < ::mu::engraving::max_acc_state);
     return AccidentalVal((state_[line] & 0x0f) + int(AccidentalVal::MIN));
 }
 
 bool AccidentalState::force_restate_accidental(int line) const {
-    assert(line >= ::mu::engraving::min_acc_state && line < ::mu::engraving::max_acc_state);
+    LOIA_DEBUG_ASSERT(line >= ::mu::engraving::min_acc_state && line < ::mu::engraving::max_acc_state);
     return force_restate_accidental_[line];
 }
 
@@ -333,7 +333,7 @@ bool AccidentalState::force_restate_accidental(int line) const {
 //---------------------------------------------------------
 
 bool AccidentalState::tie_context(int line) const {
-    assert(line >= ::mu::engraving::min_acc_state && line < ::mu::engraving::max_acc_state);
+    LOIA_DEBUG_ASSERT(line >= ::mu::engraving::min_acc_state && line < ::mu::engraving::max_acc_state);
     return state_[line] & ::mu::engraving::tie_context_constant;
 }
 
@@ -342,14 +342,14 @@ bool AccidentalState::tie_context(int line) const {
 //---------------------------------------------------------
 
 void AccidentalState::set_accidental_val(int line, AccidentalVal val, bool tie_context) {
-    assert(line >= ::mu::engraving::min_acc_state && line < ::mu::engraving::max_acc_state);
+    LOIA_DEBUG_ASSERT(line >= ::mu::engraving::min_acc_state && line < ::mu::engraving::max_acc_state);
     // casts needed to work around a bug in Xcode 4.2 on Mac, see #25910
-    assert(int(val) >= int(AccidentalVal::MIN) && int(val) <= int(AccidentalVal::MAX));
+    LOIA_DEBUG_ASSERT(int(val) >= int(AccidentalVal::MIN) && int(val) <= int(AccidentalVal::MAX));
     state_[line] = (int(val) - int(AccidentalVal::MIN)) | (tie_context ? ::mu::engraving::tie_context_constant : 0);
 }
 
 void AccidentalState::set_force_restate_accidental(int line, bool force_restate) {
-    assert(line >= ::mu::engraving::min_acc_state && line < ::mu::engraving::max_acc_state);
+    LOIA_DEBUG_ASSERT(line >= ::mu::engraving::min_acc_state && line < ::mu::engraving::max_acc_state);
     force_restate_accidental_[line] = force_restate;
 }
 

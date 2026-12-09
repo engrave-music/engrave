@@ -151,7 +151,7 @@ EngravingObject::EngravingObject(const ElementType &type, EngravingObject *paren
     IF_ASSERT_FAILED(this != parent) { return; }
 
     if (type != ElementType::SCORE) {
-        assert(parent);
+        LOIA_DEBUG_ASSERT(parent);
     }
 
     if (parent) {
@@ -249,10 +249,10 @@ void EngravingObject::detach_from_parent_list() {
 
 void EngravingObject::init_parent(EngravingObject *p) {
     IF_ASSERT_FAILED(p != this) { return; }
-    assert(!p || !p->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!p || !p->dom_id().is_null());
     parent_ = dom_handle(p);
-    assert(layout_owned_ || !is_inherently_layout_owned(type_, p));
-    assert(layout_owned_ || !(p && p->is_layout_owned()));
+    LOIA_DEBUG_ASSERT(layout_owned_ || !is_inherently_layout_owned(type_, p));
+    LOIA_DEBUG_ASSERT(layout_owned_ || !(p && p->is_layout_owned()));
     attach_to_parent_list(p, /*allow_measure_tuplet=*/false);
 }
 
@@ -263,12 +263,12 @@ void EngravingObject::do_set_parent(EngravingObject *p) {
     }
 
     IF_ASSERT_FAILED(p != this) { return; }
-    assert(!p || !p->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!p || !p->dom_id().is_null());
 
     detach_from_parent_list();
     parent_ = next_parent;
-    assert(layout_owned_ || !is_inherently_layout_owned(type_, p));
-    assert(layout_owned_ || !(p && p->is_layout_owned()));
+    LOIA_DEBUG_ASSERT(layout_owned_ || !is_inherently_layout_owned(type_, p));
+    LOIA_DEBUG_ASSERT(layout_owned_ || !(p && p->is_layout_owned()));
 
     // Layout-owned children borrow parent context without entering root/orphan ownership lists.
     attach_to_parent_list(p, /*allow_measure_tuplet=*/true);
@@ -280,8 +280,8 @@ void EngravingObject::do_set_score(Score *sc) {
     }
 
     // Pool-owned objects cannot migrate across Score (LayoutPool) or MasterScore (AuthoredPool) boundaries.
-    assert(!(pool_kind_ == PoolKind::LayoutPool && score_ != nullptr));
-    assert(!(pool_kind_ == PoolKind::AuthoredPool && score_ != nullptr && (!sc || sc->dom_pool() != score_->dom_pool())));
+    LOIA_DEBUG_ASSERT(!(pool_kind_ == PoolKind::LayoutPool && score_ != nullptr));
+    LOIA_DEBUG_ASSERT(!(pool_kind_ == PoolKind::AuthoredPool && score_ != nullptr && (!sc || sc->dom_pool() != score_->dom_pool())));
 
     // Initial parent/score binding also runs in this base constructor, before
     // derived fields exist. Only a subsequent score change can transfer or recurse.
@@ -664,18 +664,18 @@ void EngravingObject::reset_impl() {
 }
 
 void EngravingObject::link_to(EngravingObject *element) {
-    assert(element != this);
-    assert(link_group_id_ == 0);
-    assert(pool_kind_ == PoolKind::AuthoredPool && !dom_id_.is_null());
-    assert(element->pool_kind_ == PoolKind::AuthoredPool && !element->dom_id_.is_null());
-    assert(score_ && element->score_ && score_->link_pool() == element->score_->link_pool());
+    LOIA_DEBUG_ASSERT(element != this);
+    LOIA_DEBUG_ASSERT(link_group_id_ == 0);
+    LOIA_DEBUG_ASSERT(pool_kind_ == PoolKind::AuthoredPool && !dom_id_.is_null());
+    LOIA_DEBUG_ASSERT(element->pool_kind_ == PoolKind::AuthoredPool && !element->dom_id_.is_null());
+    LOIA_DEBUG_ASSERT(score_ && element->score_ && score_->link_pool() == element->score_->link_pool());
 
     LinkGroupPool *pool = score_->link_pool();
-    assert(pool != nullptr);
+    LOIA_DEBUG_ASSERT(pool != nullptr);
     if (element->link_group_id_ != 0) {
         link_group_id_ = element->link_group_id_;
-        assert(pool->contains(link_group_id_, element->dom_id_));
-        assert(!pool->contains(link_group_id_, dom_id_));
+        LOIA_DEBUG_ASSERT(pool->contains(link_group_id_, element->dom_id_));
+        LOIA_DEBUG_ASSERT(!pool->contains(link_group_id_, dom_id_));
         pool->add_member(link_group_id_, dom_id_);
     } else {
         const loia::u32 gid = pool->create_group(element->dom_id_, dom_id_);

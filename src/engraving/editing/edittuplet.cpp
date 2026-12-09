@@ -216,7 +216,7 @@ void Score::cmd_delete_tuplet(Tuplet *tuplet, bool replace_with_rest) {
         if (de->is_chord_rest()) {
             remove_chord_rest(to_chord_rest(de), true);
         } else {
-            assert(de->is_tuplet());
+            LOIA_DEBUG_ASSERT(de->is_tuplet());
             cmd_delete_tuplet(to_tuplet(de), false);
         }
     }

@@ -331,7 +331,7 @@ void BarLine::add_impl(EngravingItem *e) {
         case ElementType::ARTICULATION:
         case ElementType::SYMBOL:
         case ElementType::IMAGE:
-            assert(!e->dom_id().is_null());
+            LOIA_DEBUG_ASSERT(!e->dom_id().is_null());
             el_.push_back(EngravingObject::dom_handle(e));
             set_generated(false);
             source_child_added(*this, e);

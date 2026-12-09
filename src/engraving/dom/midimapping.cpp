@@ -161,7 +161,7 @@ void MasterScore::rebuild_excerpts_midi_mapping() {
                 LOGW() << "rebuildExcerptsMidiMapping: no part in master score is linked with " << p->part_name();
                 continue;
             }
-            assert(p->instruments().size() == master_part->instruments().size());
+            LOIA_DEBUG_ASSERT(p->instruments().size() == master_part->instruments().size());
             for (const auto &[tick, i_master] : master_part->instruments()) {
                 Instrument *i_local = p->instrument(Fraction::from_ticks(tick));
                 const loia::usize nchannels = i_master->channel().size();

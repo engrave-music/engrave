@@ -104,7 +104,7 @@ Tuplet::~Tuplet() {
     const TupletId self_id = dom_handle<Tuplet>();
     for (DurationElementId de_id : all_elements_) {
         if (DurationElement *de = resolve(de_id)) {
-            assert(de->tuplet_id() == self_id);
+            LOIA_DEBUG_ASSERT(de->tuplet_id() == self_id);
             de->set_tuplet(nullptr);
         }
     }
@@ -221,7 +221,7 @@ void Tuplet::add_impl(EngravingItem *e) {
         case ElementType::TUPLET: {
             DurationElement *de = to_duration_element(e);
             IF_ASSERT_FAILED(!contains(de)) { return; }
-            assert(!de->dom_id().is_null());
+            LOIA_DEBUG_ASSERT(!de->dom_id().is_null());
             de->set_tuplet(this);
 
             const DurationElementId de_id{de->dom_id()};
@@ -276,8 +276,8 @@ void Tuplet::remove_impl(EngravingItem *e) {
 }
 
 void Tuplet::add_duration_element(DurationElement *de) {
-    assert(!being_destructed_);
-    assert(de && !de->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!being_destructed_);
+    LOIA_DEBUG_ASSERT(de && !de->dom_id().is_null());
     all_elements_.insert(DurationElementId{de->dom_id()});
 }
 

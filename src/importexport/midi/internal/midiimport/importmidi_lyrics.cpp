@@ -117,7 +117,7 @@ BestTrack find_best_track(const loia::Vec<MTrack> &tracks, const loia::BTreeMult
     BestTrack best_track;
     int max_matches = 0;
 #ifndef NDEBUG
-    assert(are_equal_indexes_successive(tracks));
+    LOIA_DEBUG_ASSERT(are_equal_indexes_successive(tracks));
 #endif
     for (loia::usize i = 0; i != tracks.size(); ++i) {
         if (tracks[i].mtrack->drum_track() || used_tracks.find(static_cast<int>(i)) != used_tracks.end()) {
@@ -208,7 +208,7 @@ void add_lyrics_to_score(const loia::BTreeMultiMap<ReducedFraction, loia::String
         const ReducedFraction original_time = time_pair.second;
         const auto it = lyric_track.find(original_time);
 
-        assert(it != lyric_track.end());
+        LOIA_DEBUG_ASSERT(it != lyric_track.end());
 
         loia::String text = MidiCharset::convert_to_charset(it->second);
         if (original_time != ReducedFraction(0, 1) || !is_title_prefix(text)) { // not title

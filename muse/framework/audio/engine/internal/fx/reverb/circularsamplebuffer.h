@@ -22,8 +22,7 @@
 
 #pragma once
 
-#include <assert.h>
-
+#include <loia/assert.h>
 #include <loia/types.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
@@ -82,7 +81,7 @@ struct CircularSampleBuffer {
 private:
     template <typename fnc>
     void split_block_offset_function(int start_offset, int n, fnc f) const {
-        assert(n <= allocated_size_);
+        LOIA_DEBUG_ASSERT(n <= allocated_size_);
         int first_index = (position_index_ + start_offset) & buffer_size_mask_;
         int n_to_end = allocated_size_ - first_index;
         if (n_to_end > n) {

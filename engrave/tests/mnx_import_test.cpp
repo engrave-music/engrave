@@ -130,8 +130,11 @@ Json core_content(engrave::Document &doc) {
 
 TEST("MnxExport/SchemaAndCoreRoundtrip") {
     const auto references = engrave::fs::join(engrave::fs::parent_path(data), "mscx_reference_examples");
-    for (const char *fixture : {"hello-world", "two-bar-c-major-scale", "three-note-chord-and-half-rest", "dotted-notes", "grand-staff",
-                                "parts", "multiple-voices", "tuplets"}) {
+    constexpr const char *fixtures[] = {
+        "hello-world", "two-bar-c-major-scale", "three-note-chord-and-half-rest", "dotted-notes", "grand-staff", "parts", "multiple-voices",
+        "tuplets",
+    };
+    for (const char *fixture : fixtures) {
         INFO("{}", fixture);
         auto opened = engine->open(engrave::fs::join(references, loia::String(fixture) + "_ref.mscx"));
         REQUIRE(opened, "{}", opened.error().message.c_str());
@@ -201,8 +204,13 @@ TEST("MnxImport/UnrepresentableContentImports") {
 }
 
 TEST("MnxImport/InvalidInputAndRecovery") {
-    for (const loia::StrView input :
-         {"{", "{}", "{\"mnx\":{\"version\":27}}", "{\"mnx\":{\"version\":27},\"global\":{\"measures\":[]},\"parts\":[]}"}) {
+    constexpr loia::StrView invalid_inputs[] = {
+        "{",
+        "{}",
+        "{\"mnx\":{\"version\":27}}",
+        "{\"mnx\":{\"version\":27},\"global\":{\"measures\":[]},\"parts\":[]}",
+    };
+    for (const loia::StrView input : invalid_inputs) {
         auto opened = open_mnx(input);
         CHECK(!opened);
         if (!opened) CHECK(opened.error().code == engrave::ErrorCode::INVALID_INPUT);

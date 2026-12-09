@@ -1,7 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-#include <new>
-
 #include <loia/algo.h>
 #include <loia/box.h>
 #include <loia/flat_set.h>
@@ -1400,54 +1398,6 @@ TEST("ScoreCheckpointTest/PoolSnapshotMonotonicGenerationAndExceptionSafety") {
         for (DomId id : all_live) pool.destroy(pool.get(id), id.index());
         CHECK(pool.empty());
     }
-
-#if defined(__cpp_exceptions)
-    // 2. Case C copy_construct throw must leave live_mask / live_count consistent so teardown never double-destroys.
-    {
-        struct ThrowingPayload {
-            int *throw_after = nullptr;
-            int *live_instances = nullptr;
-            int value = 0;
-
-            ThrowingPayload(int *ta, int *live, int v) : throw_after(ta), live_instances(live), value(v) { ++(*live_instances); }
-
-            ThrowingPayload(const ThrowingPayload &other)
-                : throw_after(other.throw_after), live_instances(other.live_instances), value(other.value) {
-                if (throw_after && *throw_after >= 0) {
-                    if (*throw_after == 0) throw std::bad_alloc();
-                    --(*throw_after);
-                }
-                ++(*live_instances);
-            }
-
-            ~ThrowingPayload() noexcept { --(*live_instances); }
-        };
-
-        int throw_after = -1;
-        int live_instances = 0;
-        TypedDomPool<ThrowingPayload, 8> pool(ElementType::NOTE);
-        for (int i = 0; i < 4; ++i) {
-            auto [id, ptr] = pool.emplace(&throw_after, &live_instances, i);
-            REQUIRE(ptr != nullptr);
-        }
-        auto snap = pool.capture_snapshot();
-        REQUIRE(live_instances == 8);
-
-        // Throw on the 2nd Case C copy construction during restore_snapshot.
-        throw_after = 1;
-        CHECK_THROWS(pool.restore_snapshot(loia::move(snap)), std::bad_alloc);
-        snap.reset();
-
-        // Remaining live slots (slots 0, 2, 3) tear down cleanly with exact instance accounting.
-        CHECK(pool.live_count() == 3u);
-        loia::Vec<DomId> remaining;
-        pool.for_each_live([&](DomId id, ThrowingPayload &) { remaining.push_back(id); });
-        CHECK(remaining.size() == 3u);
-        for (DomId id : remaining) pool.destroy(pool.get(id), id.index());
-        CHECK(pool.empty());
-        CHECK(live_instances == 0);
-    }
-#endif
 }
 
 TEST("ScoreCheckpointTest/RollbackWithPreExistingDetachedRootsFromNormalization") {

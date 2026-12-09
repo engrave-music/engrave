@@ -218,7 +218,7 @@ Font TextFragment::font(const ValueTextFontParams &params) const {
     }
 
     font.set_family(family, font_type);
-    assert(m > 0.0);
+    LOIA_DEBUG_ASSERT(m > 0.0);
 
     font.set_point_size_f(m);
     return font;
@@ -249,7 +249,7 @@ double TextFragment::calculated_font_size(const ValueTextFontParams &params) con
         size *= ::mu::engraving::subscript_size;
     }
 
-    assert(size > 0.0);
+    LOIA_DEBUG_ASSERT(size > 0.0);
     return size * params.mag;
 }
 

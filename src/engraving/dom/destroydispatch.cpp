@@ -2,9 +2,8 @@
 
 #include "destroydispatch.h"
 
-#include <assert.h>
-
 #include <loia/array.h>
+#include <loia/assert.h>
 #include <loia/traits.h>
 #include <loia/types.h>
 #include <loia/utility.h>
@@ -118,7 +117,7 @@ struct DestroyDispatch::Impl {
     using Fn = void (*)(EngravingObject *) noexcept;
 
     static void invalid_destroy(EngravingObject *) noexcept {
-        assert(false && "DestroyDispatch::destroy called on invalid ElementType");
+        LOIA_DEBUG_ASSERT(false && "DestroyDispatch::destroy called on invalid ElementType");
         __builtin_trap();
     }
 
@@ -131,7 +130,7 @@ struct DestroyDispatch::Impl {
         if constexpr (!loia::is_same_v<T, Score> && !loia::is_same_v<T, MasterScore>) {
             const auto kind = o->pool_kind();
             if (kind != EngravingObject::PoolKind::Heap) {
-                assert(o->dom_id().is_layout_pool() == (kind == EngravingObject::PoolKind::LayoutPool));
+                LOIA_DEBUG_ASSERT(o->dom_id().is_layout_pool() == (kind == EngravingObject::PoolKind::LayoutPool));
                 const loia::u32 slot_idx = o->dom_id().index();
                 DomPoolStore *pool = nullptr;
                 if (kind == EngravingObject::PoolKind::AuthoredPool) {
@@ -142,7 +141,7 @@ struct DestroyDispatch::Impl {
                     auto *lds = sc ? sc->layout_data_store() : nullptr;
                     pool = lds ? &lds->dom_pool() : nullptr;
                 }
-                assert(pool != nullptr);
+                LOIA_DEBUG_ASSERT(pool != nullptr);
                 if (pool) {
                     pool->destroy<T>(p, slot_idx);
                     return;

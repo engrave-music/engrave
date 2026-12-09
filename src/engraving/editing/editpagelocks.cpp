@@ -147,7 +147,7 @@ void EditPageLocks::update_page_locks_on_create_mm_rests(Score *score, Measure *
 
     MeasureBase *start_mb = lock_on_last->start_mb();
     MeasureBase *end_mb = lock_on_last->end_mb();
-    assert(start_mb->is_after(first) && end_mb->is_after(last));
+    LOIA_DEBUG_ASSERT(start_mb->is_after(first) && end_mb->is_after(last));
 
     remove_page_lock(*lock_on_last);
     start_mb = last->next_mm();

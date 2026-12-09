@@ -21,8 +21,8 @@
  */
 #pragma once
 
-#include <loia/initializer_list.h>
 #include <loia/span.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "color.h"
@@ -75,7 +75,10 @@ struct Pen {
         }
     }
 
-    void set_dash_pattern(loia::InitList<double> pattern) { set_dash_pattern(loia::Span<const double>(pattern.begin(), pattern.size())); }
+    template <loia::usize N>
+    void set_dash_pattern(const double (&pattern)[N]) {
+        set_dash_pattern(loia::Span<const double>(pattern, N));
+    }
 
     double width_f() const { return width_; }
 

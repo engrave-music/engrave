@@ -328,7 +328,7 @@ void find_beat_locations(const MidiTimeline<MidiChord> &all_chords, engraving::T
             const auto divs_info = loia::Vec<Meter::DivisionInfo>::of(Meter::metric_divisions_of_bar(bar_fraction));
             const auto levels = Meter::metric_levels_of_bar(bar_fraction, divs_info, beat_len);
 
-            assert((int) levels.size() == beats_in_bar);
+            LOIA_DEBUG_ASSERT((int) levels.size() == beats_in_bar);
 
             // beat set - first case
             MidiOperations::HumanBeatData beat_data = prepare_human_beat_data(
@@ -361,7 +361,7 @@ void scale_off_times(loia::Vec<MidiNote> &notes, const loia::BTreeSet<ReducedFra
     for (auto &note : notes) {
         int beat_count = 0; // beat count between note on time and off time
 
-        assert(on_time_beat_end_it != beats.begin());
+        LOIA_DEBUG_ASSERT(on_time_beat_end_it != beats.begin());
 
         auto prev_it = on_time_beat_end_it;
         --prev_it;
@@ -369,7 +369,7 @@ void scale_off_times(loia::Vec<MidiNote> &notes, const loia::BTreeSet<ReducedFra
         for (auto bit = on_time_beat_end_it; bit != beats.end(); ++bit) {
             const auto &b_end = *bit;
 
-            assert(b_end > b_start);
+            LOIA_DEBUG_ASSERT(b_end > b_start);
 
             if (note.off_time >= b_start && note.off_time < b_end) {
                 const auto scale = new_beat_len / (b_end - b_start);
@@ -398,7 +398,7 @@ void adjust_chords_to_beats(loia::BTreeMultiMap<int, MTrack> &tracks) {
             remove_every2nd_beat(beats);
         }
 
-        assert(beats.size() > 1);
+        LOIA_DEBUG_ASSERT(beats.size() > 1);
 
         const auto new_beat_len = ReducedFraction::from_ticks(engraving::Constants::division);
 
@@ -417,7 +417,7 @@ void adjust_chords_to_beats(loia::BTreeMultiMap<int, MTrack> &tracks) {
             for (++it; it != beats.end(); ++it) {
                 const auto &beat_end = *it;
 
-                assert(beat_end > beat_start);
+                LOIA_DEBUG_ASSERT(beat_end > beat_start);
 
                 const auto scale = new_beat_len / (beat_end - beat_start);
 
@@ -446,7 +446,7 @@ void adjust_chords_to_beats(loia::BTreeMultiMap<int, MTrack> &tracks) {
 
             loia::swap(chords, new_chords);
 #ifndef NDEBUG
-            assert(MChord::are_notes_long_enough(chords));
+            LOIA_DEBUG_ASSERT(MChord::are_notes_long_enough(chords));
 #endif
         }
     }
@@ -454,12 +454,12 @@ void adjust_chords_to_beats(loia::BTreeMultiMap<int, MTrack> &tracks) {
 
 void update_first_last_beats(MidiOperations::HumanBeatData &beat_data, const ReducedFraction &time_sig) {
     for (int i = 0; i != beat_data.added_first_beats; ++i) {
-        assert(!beat_data.beat_set.empty());
+        LOIA_DEBUG_ASSERT(!beat_data.beat_set.empty());
 
         beat_data.beat_set.erase(beat_data.beat_set.begin());
     }
     for (int i = 0; i != beat_data.added_last_beats; ++i) {
-        assert(!beat_data.beat_set.empty());
+        LOIA_DEBUG_ASSERT(!beat_data.beat_set.empty());
 
         auto last_it = beat_data.beat_set.end();
         --last_it;

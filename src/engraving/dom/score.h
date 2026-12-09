@@ -811,7 +811,7 @@ public:
     void begin_layout_allocation() noexcept { ++layout_alloc_depth_; }
 
     void end_layout_allocation() noexcept {
-        assert(layout_alloc_depth_ > 0);
+        LOIA_DEBUG_ASSERT(layout_alloc_depth_ > 0);
         --layout_alloc_depth_;
     }
 
@@ -968,12 +968,12 @@ struct ScopedLayoutAllocation {
 };
 
 static inline Score *to_score(EngravingObject *e) {
-    assert(!e || e->is_score());
+    LOIA_DEBUG_ASSERT(!e || e->is_score());
     return static_cast<Score *>(e);
 }
 
 static inline const Score *to_score(const EngravingObject *e) {
-    assert(!e || e->is_score());
+    LOIA_DEBUG_ASSERT(!e || e->is_score());
     return static_cast<const Score *>(e);
 }
 

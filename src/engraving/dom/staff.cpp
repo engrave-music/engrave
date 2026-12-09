@@ -120,7 +120,7 @@ Staff::~Staff() {
 Part *Staff::part() const { return resolve(part_); }
 
 void Staff::set_part(Part *p) {
-    assert(!p || !p->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!p || !p->dom_id().is_null());
     part_ = EngravingObject::dom_handle(p);
 }
 
@@ -910,7 +910,7 @@ void Staff::remove_staff_type(const Fraction &tick) {
 
 void Staff::init(const InstrumentTemplate *t, const StaffType *staff_type, staff_idx_t template_staff_idx) {
     // Initialises a staff from an InstrumentTemplate and StaffType. The staff MUST be added to the score already.
-    assert(idx() != muse::nidx);
+    LOIA_DEBUG_ASSERT(idx() != muse::nidx);
     // set staff-type-independent parameters
     const StaffType *pst = staff_type ? staff_type : t->staff_type_preset;
     if (!pst) {

@@ -242,7 +242,7 @@ void Beam::remove_impl(EngravingItem *e) {
 //---------------------------------------------------------
 
 void Beam::add_chord_rest(ChordRest *a) {
-    assert(a && !a->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(a && !a->dom_id().is_null());
     source_child_added(*score(), this);
     a->set_beam(this);
     const ChordRestId a_id{a->dom_id()};
@@ -346,7 +346,7 @@ void Beam::calc_beam_breaks(const ChordRest *cr, const ChordRest *prev_cr, int l
                 break;
             default:
                 // should be unreachable
-                assert(false);
+                LOIA_DEBUG_ASSERT(false);
         }
         return;
     }

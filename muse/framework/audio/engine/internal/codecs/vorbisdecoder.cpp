@@ -22,7 +22,7 @@
 
 #include "vorbisdecoder.h"
 
-#include <stb/stb_vorbis.c>
+#include <stb/stb_vorbis.h>
 
 int muse::audio::codec::decode_vorbis_memory(const unsigned char *mem, unsigned int len, short **output, unsigned int *channels,
                                              unsigned int *sample_rate) {

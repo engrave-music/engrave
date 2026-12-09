@@ -262,7 +262,7 @@ void PageLayout::collect_page(LayoutContext &ctx, loia::Span<System *const> *fit
         }
 
         ctx.mut_state().set_prev_system(ctx.mut_state().cur_system());
-        assert(ctx.state().cur_system() != next_system);
+        LOIA_DEBUG_ASSERT(ctx.state().cur_system() != next_system);
         ctx.mut_state().set_cur_system(next_system);
 
         MeasureBase *end_mb = ctx.state().prev_system()->last();

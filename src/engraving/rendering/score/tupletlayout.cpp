@@ -235,7 +235,7 @@ void TupletLayout::compute_start_end_cr(Tuplet *item, const ChordRest **cr1, con
         }
         start_el = t->elements().front();
     }
-    assert(start_el && start_el->is_chord_rest());
+    LOIA_DEBUG_ASSERT(start_el && start_el->is_chord_rest());
 
     const DurationElement *end_el = item->elements().back();
     while (end_el->is_tuplet()) {
@@ -245,7 +245,7 @@ void TupletLayout::compute_start_end_cr(Tuplet *item, const ChordRest **cr1, con
         }
         end_el = t->elements().back();
     }
-    assert(end_el && end_el->is_chord_rest());
+    LOIA_DEBUG_ASSERT(end_el && end_el->is_chord_rest());
 
     *cr1 = to_chord_rest(start_el);
     *cr2 = to_chord_rest(end_el);

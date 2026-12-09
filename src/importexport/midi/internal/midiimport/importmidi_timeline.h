@@ -1,8 +1,7 @@
 #pragma once
 
-#include <assert.h>
-
 #include <loia/array.h>
+#include <loia/assert.h>
 #include <loia/box.h>
 #include <loia/btree.h>
 #include <loia/hash.h>
@@ -83,17 +82,17 @@ struct MidiTimeline {
     }
 
     [[nodiscard]] const ReducedFraction &tick(MidiEventId id) const {
-        assert(is_live(id));
+        LOIA_DEBUG_ASSERT(is_live(id));
         return slot_at(id.index).tick;
     }
 
     [[nodiscard]] Event &event(MidiEventId id) {
-        assert(is_live(id));
+        LOIA_DEBUG_ASSERT(is_live(id));
         return *slot_at(id.index).value;
     }
 
     [[nodiscard]] const Event &event(MidiEventId id) const {
-        assert(is_live(id));
+        LOIA_DEBUG_ASSERT(is_live(id));
         return *slot_at(id.index).value;
     }
 
@@ -105,7 +104,7 @@ struct MidiTimeline {
         if (!id.valid()) {
             return {};
         }
-        assert(is_live(id));
+        LOIA_DEBUG_ASSERT(is_live(id));
         const Slot *next_s = slot_at(id.index).next;
         return next_s ? make_id(*next_s) : MidiEventId{};
     }
@@ -114,7 +113,7 @@ struct MidiTimeline {
         if (!id.valid()) {
             return last();
         }
-        assert(is_live(id));
+        LOIA_DEBUG_ASSERT(is_live(id));
         const Slot *prev_s = slot_at(id.index).prev;
         return prev_s ? make_id(*prev_s) : MidiEventId{};
     }
@@ -142,7 +141,7 @@ struct MidiTimeline {
     MidiEventId insert(const ReducedFraction &tick, Event &&event) { return insert_impl(tick, loia::move(event)); }
 
     MidiEventId erase(MidiEventId id) {
-        assert(is_live(id));
+        LOIA_DEBUG_ASSERT(is_live(id));
         if (!is_live(id)) {
             return {};
         }
@@ -152,7 +151,7 @@ struct MidiTimeline {
         while (pos != index_.end() && pos->second != id.index) {
             ++pos;
         }
-        assert(pos != index_.end());
+        LOIA_DEBUG_ASSERT(pos != index_.end());
         if (pos != index_.end()) {
             index_.erase(pos);
         }
@@ -234,12 +233,12 @@ public:
         SlotPtr stop = nullptr;
 
         [[nodiscard]] Ref operator*() const noexcept {
-            assert(slot != nullptr && slot->value.has_value());
+            LOIA_DEBUG_ASSERT(slot != nullptr && slot->value.has_value());
             return Ref{MidiEventId{slot->self_idx, slot->generation}, slot->tick, *slot->value};
         }
 
         EntryIterator &operator++() noexcept {
-            assert(slot != nullptr);
+            LOIA_DEBUG_ASSERT(slot != nullptr);
             slot = slot->next;
             return *this;
         }
@@ -267,8 +266,8 @@ public:
     [[nodiscard]] EntryRange<true> entries() const noexcept { return EntryRange<true>{head_, nullptr}; }
 
     [[nodiscard]] EntryRange<false> entries(MidiEventId from, MidiEventId to = {}) noexcept {
-        assert(!from.valid() || is_live(from));
-        assert(!to.valid() || is_live(to));
+        LOIA_DEBUG_ASSERT(!from.valid() || is_live(from));
+        LOIA_DEBUG_ASSERT(!to.valid() || is_live(to));
         return EntryRange<false>{
             from.valid() ? &slot_at(from.index) : nullptr,
             to.valid() ? &slot_at(to.index) : nullptr,
@@ -276,8 +275,8 @@ public:
     }
 
     [[nodiscard]] EntryRange<true> entries(MidiEventId from, MidiEventId to = {}) const noexcept {
-        assert(!from.valid() || is_live(from));
-        assert(!to.valid() || is_live(to));
+        LOIA_DEBUG_ASSERT(!from.valid() || is_live(from));
+        LOIA_DEBUG_ASSERT(!to.valid() || is_live(to));
         return EntryRange<true>{
             from.valid() ? &slot_at(from.index) : nullptr,
             to.valid() ? &slot_at(to.index) : nullptr,

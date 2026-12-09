@@ -176,7 +176,7 @@ void EditStaffBrackets::set_bracket_visible(Score *score, staff_idx_t staff_idx,
 }
 
 void EditStaffBrackets::add_bracket(Score *score, staff_idx_t staff_idx, BracketItem *b) {
-    assert(b && !b->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(b && !b->dom_id().is_null());
     loia::Vec<BracketItemId> &staff_brackets = score->mut_bracket_ids(staff_idx);
     b->set_start_staff_idx(staff_idx);
     if (!staff_brackets.empty() && score->resolve(staff_brackets[0])->bracket_type() == BracketType::NO_BRACKET) {
@@ -201,7 +201,7 @@ void EditStaffBrackets::add_bracket(Score *score, staff_idx_t staff_idx, Bracket
 }
 
 void EditStaffBrackets::insert_bracket(Score *score, staff_idx_t staff_idx, BracketItem *b) {
-    assert(b && !b->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(b && !b->dom_id().is_null());
     b->set_start_staff_idx(staff_idx);
     loia::usize column = b->column();
     loia::Vec<BracketItemId> &staff_brackets = score->mut_bracket_ids(staff_idx);

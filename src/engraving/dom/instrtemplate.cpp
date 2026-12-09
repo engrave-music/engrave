@@ -886,7 +886,7 @@ const InstrumentTemplate *search_template_for_instr_name_list(const loia::Vec<lo
                     + (2 * (string_equals_name(it->instrument_name.long_name()) ? 1 : 0)) +
                     (1 * (string_equals_name(it->instrument_name.short_name()) ? 1 : 0)); // least weight to short name
                 const int perfect_match_strength = 7;
-                assert(match_strength <= perfect_match_strength);
+                LOIA_DEBUG_ASSERT(match_strength <= perfect_match_strength);
                 if (match_strength > best_match_strength) {
                     best_match = it;
                     best_match_strength = match_strength;

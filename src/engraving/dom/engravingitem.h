@@ -422,7 +422,7 @@ public:
     bool is_layout_copy() const { return flag(ElementFlag::LAYOUT_COPY); }
 
     void set_layout_copy(bool value) {
-        if (value) assert(is_layout_owned());
+        if (value) LOIA_DEBUG_ASSERT(is_layout_owned());
         set_flag(ElementFlag::LAYOUT_COPY, value);
     }
 

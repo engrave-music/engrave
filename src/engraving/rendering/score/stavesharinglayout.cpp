@@ -60,7 +60,7 @@ namespace {
 LayoutDataStore &output(EngravingItem *item) { return item->renderer()->layout_data_store(*item->score()); }
 
 void add_shared_output(EngravingItem *item) {
-    assert(item && item->is_layout_owned());
+    LOIA_DEBUG_ASSERT(item && item->is_layout_owned());
     item->set_layout_copy(true);
     // Note::clone copies an outgoing tie with no endpoint. Sharing reconnects
     // ties from their origins after all display notes are available.
@@ -92,13 +92,13 @@ void add_shared_output(EngravingItem *item) {
     } else if (parent->is_segment()) {
         to_segment(parent)->add_display_item(item);
     } else {
-        assert(parent->is_layout_copy());
+        LOIA_DEBUG_ASSERT(parent->is_layout_copy());
         parent->add(item);
     }
 }
 
 void remove_shared_output(EngravingItem *item) {
-    assert(item->is_layout_copy());
+    LOIA_DEBUG_ASSERT(item->is_layout_copy());
     auto &store = output(item);
     if (auto *measure = item->find_measure()) store.retire_measure_borrowers(*measure);
     if (!item->is_spanner()) {

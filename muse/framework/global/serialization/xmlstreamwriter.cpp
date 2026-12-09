@@ -23,6 +23,7 @@
 
 #include <loia/algo.h>
 #include <loia/limits.h>
+#include <loia/span.h>
 #include <loia/types.h>
 #include <loia/utf8.h>
 #include <loia/utility.h>
@@ -199,7 +200,7 @@ void XmlStreamWriter::write_value(const Value &v) {
     }
 }
 
-void XmlStreamWriter::start_element(loia::StrView name, const Attributes &attrs) {
+void XmlStreamWriter::start_element(loia::StrView name, loia::Span<const Attribute> attrs) {
     if (has_error()) [[unlikely]]
         return;
     IF_ASSERT_FAILED(!name.contains(' ')) {}
@@ -237,7 +238,7 @@ void XmlStreamWriter::end_element() {
 }
 
 // <element attr="value" />
-void XmlStreamWriter::element(loia::StrView name, const Attributes &attrs) {
+void XmlStreamWriter::element(loia::StrView name, loia::Span<const Attribute> attrs) {
     if (has_error()) [[unlikely]]
         return;
     IF_ASSERT_FAILED(!name.contains(' ')) {}
@@ -265,7 +266,7 @@ void XmlStreamWriter::element(loia::StrView name, const Value &body) {
     impl_->stream << "</" << name << '>' << '\n';
 }
 
-void XmlStreamWriter::element(loia::StrView name, const Attributes &attrs, const Value &body) {
+void XmlStreamWriter::element(loia::StrView name, loia::Span<const Attribute> attrs, const Value &body) {
     if (has_error()) [[unlikely]]
         return;
     IF_ASSERT_FAILED(!name.contains(' ')) {}

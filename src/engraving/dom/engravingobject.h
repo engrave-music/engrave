@@ -878,42 +878,42 @@ T *DummyParentOr<ParentTypes...>::as() const {
 //---------------------------------------------------
 
 static inline Rest *to_rest(EngravingObject *e) {
-    assert(!e || e->is_rest_family());
+    LOIA_DEBUG_ASSERT(!e || e->is_rest_family());
     return (Rest *) e;
 }
 
 static inline const Rest *to_rest(const EngravingObject *e) {
-    assert(!e || e->is_rest_family());
+    LOIA_DEBUG_ASSERT(!e || e->is_rest_family());
     return (const Rest *) e;
 }
 
 static inline Articulation *to_articulation(EngravingObject *e) {
-    assert(!e || e->is_articulation_family());
+    LOIA_DEBUG_ASSERT(!e || e->is_articulation_family());
     return (Articulation *) e;
 }
 
 static inline const Articulation *to_articulation(const EngravingObject *e) {
-    assert(!e || e->is_articulation_family());
+    LOIA_DEBUG_ASSERT(!e || e->is_articulation_family());
     return (const Articulation *) e;
 }
 
 static inline Arpeggio *to_arpeggio(EngravingObject *e) {
-    assert(!e || e->is_arpeggio() || e->is_chord_bracket());
+    LOIA_DEBUG_ASSERT(!e || e->is_arpeggio() || e->is_chord_bracket());
     return (Arpeggio *) e;
 }
 
 static inline const Arpeggio *to_arpeggio(const EngravingObject *e) {
-    assert(!e || e->is_arpeggio() || e->is_chord_bracket());
+    LOIA_DEBUG_ASSERT(!e || e->is_arpeggio() || e->is_chord_bracket());
     return (const Arpeggio *) e;
 }
 
 #define CONVERT(a, cast_name, predicate)                         \
     static inline a *cast_name(EngravingObject *e) {             \
-        assert(!e || e->predicate());                            \
+        LOIA_DEBUG_ASSERT(!e || e->predicate());                 \
         return (a *) e;                                          \
     }                                                            \
     static inline const a *cast_name(const EngravingObject *e) { \
-        assert(!e || e->predicate());                            \
+        LOIA_DEBUG_ASSERT(!e || e->predicate());                 \
         return (const a *) e;                                    \
     }
 

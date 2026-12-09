@@ -227,7 +227,7 @@ loia::String Instrument::recognize_id() const {
                 int match_strength = 0 + ((min_pitch_p() == it->min_pitch_p) ? 1 : 0) + ((min_pitch_a() == it->min_pitch_a) ? 1 : 0) +
                                      ((max_pitch_a() == it->max_pitch_a) ? 1 : 0) + ((max_pitch_p() == it->max_pitch_p) ? 1 : 0);
                 const int perfect_match_strength = 4;
-                assert(match_strength <= perfect_match_strength);
+                LOIA_DEBUG_ASSERT(match_strength <= perfect_match_strength);
                 if (fallback.empty() || match_strength > best_match_strength) {
                     // Set a fallback ID or update it because we've found a better one.
                     fallback = it->id;

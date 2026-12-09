@@ -22,7 +22,7 @@
 
 #pragma once
 
-#include <assert.h>
+#include <loia/assert.h>
 
 #include "circularsamplebuffer.h"
 
@@ -69,7 +69,7 @@ struct SampleDelay {
     }
 
     void process_block(SampleT **smp, int num_ch, int num_samples) {
-        assert(num_ch <= maxNumChannels);
+        LOIA_DEBUG_ASSERT(num_ch <= maxNumChannels);
         if (delay_samples_ == 0) {
             return;
         }

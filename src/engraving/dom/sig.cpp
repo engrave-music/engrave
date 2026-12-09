@@ -96,7 +96,7 @@ BeatType TimeSigFrac::rtick2beat_type(int rtick) const {
 //---------------------------------------------------------
 
 BeatType TimeSigFrac::strongest_beat_in_range(int rtick1, int rtick2, int *d_units_crossed, int *subbeat_tick, bool save_last) const {
-    assert(rtick2 > rtick1);
+    LOIA_DEBUG_ASSERT(rtick2 > rtick1);
 
     BeatType strongest = BeatType::SUBBEAT;
 
@@ -122,7 +122,7 @@ BeatType TimeSigFrac::strongest_beat_in_range(int rtick1, int rtick2, int *d_uni
 //---------------------------------------------------------
 
 int TimeSigFrac::subbeat_ticks(int level) const {
-    assert(level <= max_subbeat_level());
+    LOIA_DEBUG_ASSERT(level <= max_subbeat_level());
     int subbeat_ticks = d_unit_ticks();
     while (level > 0) {
         subbeat_ticks /= 2;
@@ -184,7 +184,7 @@ int TimeSigFrac::rtick2subbeat_level(int rtick) const {
 //---------------------------------------------------------
 
 int TimeSigFrac::strongest_subbeat_level_in_range(int rtick1, int rtick2, int *subbeat_tick) const {
-    assert(rtick2 > rtick1);
+    LOIA_DEBUG_ASSERT(rtick2 > rtick1);
 
     for (int level = 0, subbeat_ticks = d_unit_ticks();;) {
         int n = rtick1 / subbeat_ticks;

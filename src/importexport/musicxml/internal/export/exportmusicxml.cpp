@@ -35,10 +35,9 @@
 
 #include "exportmusicxml.h"
 
-#include <assert.h>
-
 #include <loia/algo.h>
 #include <loia/array.h>
+#include <loia/assert.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 #include <loia/math.h>
@@ -329,7 +328,7 @@ static const MusicXmlConfiguration *s_export_configuration = nullptr;
 
 struct ExportMusicXml {
     ExportMusicXml(Score *s, const MusicXmlConfiguration &configuration) : configuration_(configuration) {
-        assert(!s_export_configuration);
+        LOIA_DEBUG_ASSERT(!s_export_configuration);
         s_export_configuration = &configuration;
         sh_.set_export_layout(configuration.export_layout());
         score_ = s;
@@ -1773,7 +1772,7 @@ void ExportMusicXml::barline_left(const Measure *const m, const track_idx_t trac
         ending(xml_, volta, true);
     }
     if (rs) {
-        XmlWriter::Attributes attrs = {{"direction", "forward"}};
+        XmlWriter::Attributes attrs({{"direction", "forward"}});
         if (score_->style().style_b(Sid::REPEAT_BAR_TIPS)) {
             attrs.push_back({"winged", "curved"});
         }
@@ -2016,7 +2015,7 @@ void ExportMusicXml::barline_right(const Measure *const m, const track_idx_t str
     }
 
     if (bst == BarLineType::END_REPEAT || bst == BarLineType::END_START_REPEAT) {
-        XmlWriter::Attributes attrs = {{"direction", "backward"}};
+        XmlWriter::Attributes attrs({{"direction", "backward"}});
         if (m->repeat_count() > 2) {
             attrs.push_back({"times", m->repeat_count()});
         }
@@ -2591,7 +2590,7 @@ static void tuplet_start(const Tuplet *const t, const int number, const bool nee
 
 static void tuplet_stop(const Tuplet *const t, const int number, Notations &notations, XmlWriter &xml) {
     notations.tag(xml, t);
-    XmlWriter::Attributes tuplet_attrs = {{"type", "stop"}};
+    XmlWriter::Attributes tuplet_attrs({{"type", "stop"}});
     if (!is_simple_tuplet(t)) {
         tuplet_attrs.push_back({"number", number});
     }
@@ -2845,7 +2844,7 @@ static void tremolo_single_start_stop(Chord *chord, Notations &notations, XmlWri
 
         if (!type.empty() && ((count > 0 && type != "unmeasured") || (count == 0 && type == "unmeasured"))) {
             notations.tag(xml, tr, "ornaments");
-            XmlWriter::Attributes attrs = {{"type", type}};
+            XmlWriter::Attributes attrs({{"type", type}});
             if (type != "stop") {
                 add_color_attr(tr, attrs);
             }
@@ -8722,9 +8721,8 @@ void ExportMusicXml::harmony(Harmony const *const h, FretDiagram const *const fd
                 xml_.tag_raw(s, xml_kind);
 
                 if (tpc_is_valid(bass_tpc)) {
-                    XmlWriter::Attributes bass_attrs = {
-                        {"arrangement", score_->style().style_b(Sid::CHORD_BASS_NOTE_STAGGER) ? "diagonal" : "horizontal"}};
-                    xml_.start_element("bass", bass_attrs);
+                    xml_.start_element(
+                        "bass", {{"arrangement", score_->style().style_b(Sid::CHORD_BASS_NOTE_STAGGER) ? "diagonal" : "horizontal"}});
                     xml_.tag("bass-step", loia::String::repeated(tpc2step_name(bass_tpc), 1));
                     alter = int(tpc2alter(bass_tpc));
                     if (alter) {

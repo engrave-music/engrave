@@ -63,7 +63,7 @@ ReducedFraction quant_value_to_fraction(MidiOperations::QuantValue quant_value) 
         case MidiOperations::QuantValue::Q_256: fraction = division / 64; break;
         case MidiOperations::QuantValue::Q_512: fraction = division / 128; break;
         case MidiOperations::QuantValue::Q_1024: fraction = division / 256; break;
-        default: assert(false); break;
+        default: LOIA_DEBUG_ASSERT(false); break;
     }
 
     return fraction;
@@ -169,7 +169,7 @@ ReducedFraction quant_for_len(const ReducedFraction &note_len, const ReducedFrac
 ReducedFraction quant_for_tuplet(const ReducedFraction &tuplet_len, const ReducedFraction &tuplet_ratio) {
     const auto quant = tuplet_len / tuplet_ratio.numerator();
 
-    assert(quant >= MChord::min_allowed_duration());
+    LOIA_DEBUG_ASSERT(quant >= MChord::min_allowed_duration());
 
     if (quant >= MChord::min_allowed_duration() * 2) {
         return quant / 2;
@@ -435,7 +435,7 @@ loia::Pair<ReducedFraction, ReducedFraction> quantize_off_time_for_tuplet(const 
                                                                           const ReducedFraction &basic_quant,
                                                                           const MidiTuplet::TupletData &tuplet) {
     const auto &chord_tick = chords.tick(chord_id);
-    assert(chord_tick < note_off_time);
+    LOIA_DEBUG_ASSERT(chord_tick < note_off_time);
 
     const auto tuplet_ratio = MidiTuplet::tuplet_limits(tuplet.tuplet_number).ratio;
     const auto result = find_quantized_tuplet_note_off_time(chord_tick, note_off_time, tuplet.len, tuplet_ratio, tuplet.on_time);
@@ -461,7 +461,7 @@ loia::Pair<ReducedFraction, ReducedFraction> quantize_off_time_for_non_tuplet(co
                                                                               const MidiTimeline<MidiTuplet::TupletData> &tuplets,
                                                                               const ReducedFraction &basic_quant) {
     const auto &chord_tick = chords.tick(chord_id);
-    assert(chord_tick < note_off_time);
+    LOIA_DEBUG_ASSERT(chord_tick < note_off_time);
 
     const MidiChord &chord = chords.event(chord_id);
     const auto result = find_quantized_note_off_time(chord_tick, note_off_time, basic_quant);
@@ -564,12 +564,12 @@ bool is_tuplet_range_correct(const MidiTuplet::TupletData &tuplet, const Reduced
 
 void check_off_time(const MidiNote &note, MidiEventId chord_id, const MidiTimeline<MidiChord> &chords,
                     const MidiTimeline<MidiTuplet::TupletData> &tuplets) {
-    assert(note.off_time - chords.tick(chord_id) >= MChord::min_allowed_duration());
+    LOIA_DEBUG_ASSERT(note.off_time - chords.tick(chord_id) >= MChord::min_allowed_duration());
 
     if (note.is_in_tuplet) {
         const auto &tuplet = tuplets.event(note.tuplet);
 
-        assert(note.off_time >= tuplet.on_time && note.off_time <= tuplet.on_time + tuplet.len);
+        LOIA_DEBUG_ASSERT(note.off_time >= tuplet.on_time && note.off_time <= tuplet.on_time + tuplet.len);
     } else {
         const auto &chord = chords.event(chord_id);
 
@@ -583,7 +583,7 @@ void check_off_time(const MidiNote &note, MidiEventId chord_id, const MidiTimeli
                 continue;
             }
 
-            assert(note.off_time <= tuplet.on_time);
+            LOIA_DEBUG_ASSERT(note.off_time <= tuplet.on_time);
             break;
         }
 
@@ -601,7 +601,7 @@ void check_off_time(const MidiNote &note, MidiEventId chord_id, const MidiTimeli
             } else {
                 const auto &tuplet = tuplets.event(prev_chord.tuplet);
 
-                assert(note.off_time >= tuplet.on_time + tuplet.len);
+                LOIA_DEBUG_ASSERT(note.off_time >= tuplet.on_time + tuplet.len);
             }
             break;
         }
@@ -724,7 +724,7 @@ void find_metrical_levels(loia::Vec<QuantData> &data, const loia::Ring<MidiEvent
             if (min_level == loia::max_value<int>()) {
                 d.quant_for_len /= 2;
 
-                assert(d.quant_for_len >= MChord::min_allowed_duration());
+                LOIA_DEBUG_ASSERT(d.quant_for_len >= MChord::min_allowed_duration());
 
                 continue;
             }
@@ -742,7 +742,7 @@ void find_chord_range_ends(loia::Vec<QuantData> &data, const MidiTimeline<MidiCh
         const auto &chord_tick = chords.tick(d.chord);
         d.chord_range_end = bar_start + quantize_to_small(range_end - bar_start, d.quant);
 
-        assert(chord_tick + beat_len >= range_start);
+        LOIA_DEBUG_ASSERT(chord_tick + beat_len >= range_start);
 
         if (chord_tick + beat_len < range_end) {
             d.chord_range_end = bar_start + quantize_to_small(chord_tick + beat_len - bar_start, d.quant);
@@ -760,10 +760,10 @@ void find_chord_range_ends(loia::Vec<QuantData> &data, const MidiTimeline<MidiCh
             d.chord_range_end = d.chord_range_start;
         }
 
-        assert(d.chord_range_end < range_end);
-        assert(d.chord_range_start <= d.chord_range_end);
-        assert(((d.chord_range_end - bar_start) / d.quant).reduced().denominator() == 1);
-        assert(((d.chord_range_end - d.chord_range_start) / d.quant).reduced().denominator() == 1);
+        LOIA_DEBUG_ASSERT(d.chord_range_end < range_end);
+        LOIA_DEBUG_ASSERT(d.chord_range_start <= d.chord_range_end);
+        LOIA_DEBUG_ASSERT(((d.chord_range_end - bar_start) / d.quant).reduced().denominator() == 1);
+        LOIA_DEBUG_ASSERT(((d.chord_range_end - d.chord_range_start) / d.quant).reduced().denominator() == 1);
     }
 }
 
@@ -775,7 +775,7 @@ void find_chord_range_starts(loia::Vec<QuantData> &data, const MidiTimeline<Midi
         while (true) {
             d.chord_range_start = bar_start + quantize_to_large(range_start - bar_start, d.quant);
 
-            assert(chord_tick - beat_len <= range_end);
+            LOIA_DEBUG_ASSERT(chord_tick - beat_len <= range_end);
 
             if (chord_tick - beat_len > range_start) {
                 d.chord_range_start = bar_start + quantize_to_large(chord_tick - beat_len - bar_start, d.quant);
@@ -802,10 +802,10 @@ void find_chord_range_starts(loia::Vec<QuantData> &data, const MidiTimeline<Midi
             break;
         }
 #ifndef NDEBUG
-        assert(not_less_than_prev(it, data));
-        assert(d.chord_range_start >= range_start);
-        assert(d.chord_range_start < range_end);
-        assert(((d.chord_range_start - bar_start) / d.quant).reduced().denominator() == 1);
+        LOIA_DEBUG_ASSERT(not_less_than_prev(it, data));
+        LOIA_DEBUG_ASSERT(d.chord_range_start >= range_start);
+        LOIA_DEBUG_ASSERT(d.chord_range_start < range_end);
+        LOIA_DEBUG_ASSERT(((d.chord_range_start - bar_start) / d.quant).reduced().denominator() == 1);
 #endif
     }
 }
@@ -845,7 +845,7 @@ void find_quants(loia::Vec<QuantData> &data, const loia::Ring<MidiEventId> &chor
             d.quant_for_len = quant_for_len(loia::min(MChord::min_note_len(chord_tick, chord), range_end - range_start), max_quant);
         }
 
-        assert(d.quant <= range_end - range_start);
+        LOIA_DEBUG_ASSERT(d.quant <= range_end - range_start);
 
         data.push_back(d);
     }
@@ -868,7 +868,7 @@ loia::Vec<QuantData> find_quant_data(const loia::Ring<MidiEventId> &chord_ids, c
                                      const MidiTimeline<MidiTuplet::TupletData> &tuplets, const ReducedFraction &range_start,
                                      const ReducedFraction &range_end, const ReducedFraction &basic_quant, const ReducedFraction &bar_start,
                                      const ReducedFraction &bar_fraction) {
-    assert(!chord_ids.empty());
+    LOIA_DEBUG_ASSERT(!chord_ids.empty());
 
     loia::Vec<QuantData> data;
     const auto tuplet_quant = find_tuplet_quant(chord_ids, chords, tuplets);
@@ -899,7 +899,7 @@ int find_last_chord_position(const loia::Vec<QuantData> &quant_data) {
         }
     }
 
-    assert(pos_index != -1);
+    LOIA_DEBUG_ASSERT(pos_index != -1);
 
     return pos_index;
 }
@@ -960,7 +960,7 @@ void apply_dynamic_programming(loia::Vec<QuantData> &quant_data, const MidiTimel
                 }
             }
 
-            assert(min_pos != -1);
+            LOIA_DEBUG_ASSERT(min_pos != -1);
 
             p.penalty += min_penalty;
             p.prev_pos = min_pos;
@@ -973,17 +973,17 @@ void quantize_on_times_in_range(const loia::Ring<MidiEventId> &chord_ids, const 
                                 const ReducedFraction &range_start, const ReducedFraction &range_end, const ReducedFraction &basic_quant,
                                 const ReducedFraction &bar_start, const ReducedFraction &bar_fraction) {
 #ifndef NDEBUG
-    assert(!chord_ids.empty());
-    assert(are_all_voices_same(chord_ids, chords));
-    assert(are_chords_different(chord_ids));
-    assert(are_tuplet_chords_consistent(chord_ids, chords));
-    assert(are_chords_sorted_by_on_time(chord_ids, chords));
+    LOIA_DEBUG_ASSERT(!chord_ids.empty());
+    LOIA_DEBUG_ASSERT(are_all_voices_same(chord_ids, chords));
+    LOIA_DEBUG_ASSERT(are_chords_different(chord_ids));
+    LOIA_DEBUG_ASSERT(are_tuplet_chords_consistent(chord_ids, chords));
+    LOIA_DEBUG_ASSERT(are_chords_sorted_by_on_time(chord_ids, chords));
 
-    assert(range_start != ReducedFraction(-1, 1) && range_end != ReducedFraction(-1, 1) && range_start < range_end);
+    LOIA_DEBUG_ASSERT(range_start != ReducedFraction(-1, 1) && range_end != ReducedFraction(-1, 1) && range_start < range_end);
 
-    assert((chords.event(chord_ids.front()).is_in_tuplet) ?
-               is_tuplet_range_correct(tuplets.event(chords.event(chord_ids.front()).tuplet), range_start, range_end) :
-               true);
+    LOIA_DEBUG_ASSERT((chords.event(chord_ids.front()).is_in_tuplet) ?
+                          is_tuplet_range_correct(tuplets.event(chords.event(chord_ids.front()).tuplet), range_start, range_end) :
+                          true);
 #endif
     loia::Vec<QuantData> quant_data =
         find_quant_data(chord_ids, chords, tuplets, range_start, range_end, basic_quant, bar_start, bar_fraction);
@@ -992,7 +992,7 @@ void quantize_on_times_in_range(const loia::Ring<MidiEventId> &chord_ids, const 
     // backward dynamic programming step - collect optimal chord positions
     int pos_index = find_last_chord_position(quant_data);
 
-    assert(quant_data.size() == chord_ids.size());
+    LOIA_DEBUG_ASSERT(quant_data.size() == chord_ids.size());
 
     for (loia::usize chord_index = quant_data.size() - 1;; --chord_index) {
         const QuantPos &p = quant_data[chord_index].positions[pos_index];
@@ -1080,7 +1080,7 @@ void add_chords_from_prev_range(loia::Ring<MidiEventId> &chords_to_quant, const 
         while (it && chords.event(it).bar_index >= current_bar_index - 1) {
             const auto &c = chords.event(it);
             if (c.voice == voice && c.bar_index == current_bar_index) {
-                assert(!c.is_in_tuplet);
+                LOIA_DEBUG_ASSERT(!c.is_in_tuplet);
 
                 chords_to_quant.push_front(it);
             }
@@ -1113,7 +1113,7 @@ void quantize_on_times(const MidiTimeline<MidiChord> &chords, const MidiTimeline
 
         for (const auto entry : chords.entries()) {
             const auto &chord = entry.event;
-            assert(MChord::min_note_len(entry.tick, chord) >= MChord::min_allowed_duration());
+            LOIA_DEBUG_ASSERT(MChord::min_note_len(entry.tick, chord) >= MChord::min_allowed_duration());
 
             if (chord.voice > max_voice) {
                 max_voice = chord.voice;
@@ -1180,8 +1180,8 @@ void quantize_on_times(const MidiTimeline<MidiChord> &chords, const MidiTimeline
 void move_off_times(const ReducedFraction &old_on_time, const ReducedFraction &new_on_time, loia::Vec<MidiNote> &notes) {
     for (auto &note : notes) {
         if (new_on_time >= note.off_time) {
-            assert(new_on_time > old_on_time);
-            assert(note.off_time > old_on_time);
+            LOIA_DEBUG_ASSERT(new_on_time > old_on_time);
+            LOIA_DEBUG_ASSERT(note.off_time > old_on_time);
 
             note.off_time += new_on_time - old_on_time;
         }
@@ -1197,7 +1197,7 @@ MidiTimeline<MidiChord> find_quantized_chords(const MidiTimeline<MidiChord> &sou
             continue;
         }
         const QuantInfo &i = pos->second;
-        assert(i.chord == entry.id);
+        LOIA_DEBUG_ASSERT(i.chord == entry.id);
         const MidiChord &chord = entry.event;
         const auto &old_on_time = entry.tick;
 
@@ -1219,7 +1219,7 @@ MidiTimeline<MidiChord> find_quantized_chords(const MidiTimeline<MidiChord> &sou
                 }
 #ifndef NDEBUG
                 else {
-                    assert(fc.tuplet == chord.tuplet);
+                    LOIA_DEBUG_ASSERT(fc.tuplet == chord.tuplet);
                 }
 #endif
             }
@@ -1257,18 +1257,18 @@ void remove_useless_tuplet_references(MidiTimeline<MidiChord> &chords, const Mid
 void quantize_chords(MidiTimeline<MidiChord> &chords, const MidiTimeline<MidiTuplet::TupletData> &tuplets, const TimeSigMap *sigmap,
                      const ReducedFraction &basic_quant) {
 #ifndef NDEBUG
-    assert(MidiTuplet::are_tuplet_references_valid(chords, tuplets));
-    assert(are_on_time_values_different(chords));
-    assert(are_tuplet_chords_consistent(chords));
-    assert(MChord::are_notes_long_enough(chords));
-    assert(MChord::are_bar_indexes_successive(chords));
+    LOIA_DEBUG_ASSERT(MidiTuplet::are_tuplet_references_valid(chords, tuplets));
+    LOIA_DEBUG_ASSERT(are_on_time_values_different(chords));
+    LOIA_DEBUG_ASSERT(are_tuplet_chords_consistent(chords));
+    LOIA_DEBUG_ASSERT(MChord::are_notes_long_enough(chords));
+    LOIA_DEBUG_ASSERT(MChord::are_bar_indexes_successive(chords));
 #endif
     apply_tuplet_staccato(chords, tuplets); // apply staccato for tuplet off times
     loia::HashMap<MidiEventId, QuantInfo> found_on_times;
     quantize_on_times(chords, tuplets, found_on_times, basic_quant, sigmap);
     auto quantized_chords = find_quantized_chords(chords, found_on_times);
 #ifndef NDEBUG
-    assert(MidiTuplet::are_tuplet_references_valid(quantized_chords, tuplets));
+    LOIA_DEBUG_ASSERT(MidiTuplet::are_tuplet_references_valid(quantized_chords, tuplets));
 #endif
     quantize_off_times(quantized_chords, tuplets, basic_quant);
     loia::swap(chords, quantized_chords);

@@ -151,8 +151,13 @@ TEST("XmlBuffer/ParsesBorrowedBytesAtCurrentPositionWithoutReadAll") {
 }
 
 TEST("ZipBuffer/StoredSelfAliasingEntrySurvivesHeaderWritesAndReallocation") {
-    for (const auto policy : {muse::ZipContainer::NEVER_COMPRESS, muse::ZipContainer::AUTO_COMPRESS}) {
-        for (const auto input : {"", "input bytes"}) {
+    constexpr muse::ZipContainer::CompressionPolicy policies[] = {
+        muse::ZipContainer::NEVER_COMPRESS,
+        muse::ZipContainer::AUTO_COMPRESS,
+    };
+    constexpr const char *inputs[] = {"", "input bytes"};
+    for (const auto policy : policies) {
+        for (const auto input : inputs) {
             const loia::StrView text(input);
             loia::Vec<loia::u8> archive(reinterpret_cast<const loia::u8 *>(text.data()),
                                         reinterpret_cast<const loia::u8 *>(text.data()) + text.size());

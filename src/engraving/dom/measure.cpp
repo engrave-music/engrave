@@ -156,25 +156,25 @@ MStaff &MStaff::operator=(MStaff &&other) noexcept {
 }
 
 void MStaff::set_measure_number(MeasureNumber *t) noexcept {
-    assert(!t || !t->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!t || !t->dom_id().is_null());
     if (t && !score_) score_ = t->score();
     measure_number_ = EngravingObject::dom_handle(t);
 }
 
 void MStaff::set_mm_range_text(MMRestRange *r) noexcept {
-    assert(!r || !r->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!r || !r->dom_id().is_null());
     if (r && !score_) score_ = r->score();
     mm_range_text_ = EngravingObject::dom_handle(r);
 }
 
 void MStaff::set_vspacer_up(Spacer *s) noexcept {
-    assert(!s || !s->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!s || !s->dom_id().is_null());
     if (s && !score_) score_ = s->score();
     vspacer_up_ = EngravingObject::dom_handle(s);
 }
 
 void MStaff::set_vspacer_down(Spacer *s) noexcept {
-    assert(!s || !s->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!s || !s->dom_id().is_null());
     if (s && !score_) score_ = s->score();
     vspacer_down_ = EngravingObject::dom_handle(s);
 }
@@ -390,7 +390,7 @@ void Measure::set_mm_rest(Measure *measure) {
     }
     mutldata()->mm_rest = measure;
     if (measure) {
-        assert(measure->is_layout_owned());
+        LOIA_DEBUG_ASSERT(measure->is_layout_owned());
         measure->mutldata()->mm_rest_first = this;
     }
     delete old;
@@ -414,7 +414,7 @@ Measure::~Measure() {
 }
 
 void Measure::add_owned_tuplet(Tuplet *t) {
-    assert(t && !t->is_layout_owned() && !t->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(t && !t->is_layout_owned() && !t->dom_id().is_null());
     tuplets_.push_back(EngravingObject::dom_handle(t));
 }
 
@@ -767,7 +767,7 @@ void Measure::reconcile_output_segments() {
 }
 
 void Measure::add_output_segment(Segment *segment) {
-    assert(segment && segment->is_layout_owned());
+    LOIA_DEBUG_ASSERT(segment && segment->is_layout_owned());
     segment->set_ownership_parent(this);
     mutldata()->segments.push_back(segment);
     rebuild_rendered_segments();
@@ -993,7 +993,7 @@ void Measure::add_impl(EngravingItem *e) {
                 // "To coda" markings act like jumps
                 set_property(Pid::REPEAT_JUMP, true);
             }
-            assert(e && !e->dom_id().is_null());
+            LOIA_DEBUG_ASSERT(e && !e->dom_id().is_null());
             el_.push_back(EngravingObject::dom_handle(e));
             break;
 
@@ -1001,7 +1001,7 @@ void Measure::add_impl(EngravingItem *e) {
             if (e->staff()) {
                 e->mutldata()->set_mag(e->staff()->staff_mag(tick())); // ?!
             }
-            assert(!e->dom_id().is_null());
+            LOIA_DEBUG_ASSERT(!e->dom_id().is_null());
             el_.push_back(EngravingObject::dom_handle(e));
             break;
 
@@ -1046,8 +1046,8 @@ void Measure::add_impl(EngravingItem *e) {
 ///   Remove EngravingItem \a el from Measure.
 
 void Measure::remove_impl(EngravingItem *e) {
-    assert(e->ownership_parent() == this);
-    assert(e->score() == score());
+    LOIA_DEBUG_ASSERT(e->ownership_parent() == this);
+    LOIA_DEBUG_ASSERT(e->score() == score());
 
     switch (e->type()) {
         case ElementType::SEGMENT: {
@@ -1365,7 +1365,7 @@ void Measure::insert_m_staff(MStaff &&staff, staff_idx_t idx) {
 }
 
 MStaff Measure::remove_m_staff(staff_idx_t idx) {
-    assert(idx < mstaves_.size());
+    LOIA_DEBUG_ASSERT(idx < mstaves_.size());
     MStaff removed = loia::move(mstaves_[idx]);
     mstaves_.erase(mstaves_.begin() + idx);
     source_child_removed(*this, removed.vspacer_up());
@@ -1915,8 +1915,8 @@ Measure *Measure::clone_measure(Score *sc, const Fraction &tick, TieMap *tie_map
     m->len_ = len_;
     m->repeat_count_ = repeat_count_;
 
-    assert(sc->staves().size() >=
-           mstaves_.size()); // destination score we're cloning into must have at least as many staves as measure being cloned
+    LOIA_DEBUG_ASSERT(sc->staves().size() >=
+                      mstaves_.size()); // destination score we're cloning into must have at least as many staves as measure being cloned
 
     m->set_measure_number(measure_number());
     m->set_measure_number_offset(measure_number_offset());
@@ -2194,7 +2194,7 @@ void Measure::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags
 //    returns first measure of replaced sequence of empty measures
 
 Measure *Measure::mm_rest_first() const {
-    assert(is_mm_rest());
+    LOIA_DEBUG_ASSERT(is_mm_rest());
     return ldata()->mm_rest_first;
 }
 
@@ -2202,7 +2202,7 @@ Measure *Measure::mm_rest_first() const {
 //    returns last measure of replaced sequence of empty measures
 
 Measure *Measure::mm_rest_last() const {
-    assert(is_mm_rest());
+    LOIA_DEBUG_ASSERT(is_mm_rest());
     if (auto *last = ldata()->mm_rest_last) return last;
     auto *last = mm_rest_first();
     for (int i = 1; last && i < mm_rest_count() && last->next_measure(); ++i) last = last->next_measure();

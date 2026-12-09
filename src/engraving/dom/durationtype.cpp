@@ -292,7 +292,7 @@ TDuration::TDuration(const Fraction &l, [[maybe_unused]] bool truncate, int max_
     set_type(max_type); // use maxType to avoid testing all types if you know that l is smaller than a certain DurationType
     set_dots(max_dots);
     truncate_to_fraction(l, max_dots);
-    assert(truncate || (fraction() - l).numerator() == 0); // check for exact fit
+    LOIA_DEBUG_ASSERT(truncate || (fraction() - l).numerator() == 0); // check for exact fit
 }
 
 //---------------------------------------------------------
@@ -564,11 +564,11 @@ bool force_rhythmic_split(bool is_rest, BeatType start_beat, BeatType end_beat, 
                           const TimeSigFrac &nominal) {
     // Assumption: Notes were split at measure boundary before this function was
     // called. (Necessary because timeSig might be different in next measure.)
-    assert(strongest_beat_crossed != BeatType::DOWNBEAT);
+    LOIA_DEBUG_ASSERT(strongest_beat_crossed != BeatType::DOWNBEAT);
     // Assumption: compound notes have already been split where they enter a compound beat.
     // (Necessary because the split beat is not always the strongest beat in this case.)
-    assert(!nominal.is_compound() || strongest_beat_crossed >= BeatType::COMPOUND_SUBBEAT ||
-           (start_beat <= BeatType::COMPOUND_UNSTRESSED && end_beat <= BeatType::COMPOUND_UNSTRESSED));
+    LOIA_DEBUG_ASSERT(!nominal.is_compound() || strongest_beat_crossed >= BeatType::COMPOUND_SUBBEAT ||
+                      (start_beat <= BeatType::COMPOUND_UNSTRESSED && end_beat <= BeatType::COMPOUND_UNSTRESSED));
 
     // SPECIAL CASES
 
@@ -605,12 +605,12 @@ bool force_rhythmic_split_compound(bool is_rest, BeatType start_beat, BeatType e
     switch (strongest_beat_crossed) {
         case BeatType::COMPOUND_STRESSED:
             // Assumption: compound notes have already been split where they enter a compound beat.
-            assert(start_beat <= BeatType::COMPOUND_UNSTRESSED && end_beat <= BeatType::COMPOUND_UNSTRESSED);
+            LOIA_DEBUG_ASSERT(start_beat <= BeatType::COMPOUND_UNSTRESSED && end_beat <= BeatType::COMPOUND_UNSTRESSED);
             // Notes are guaranteed to and start on a compound beat so we can pretend we have a simple measure.
             return force_rhythmic_split_simple(is_rest, start_beat, end_beat, d_units_crossed / 3, BeatType::SIMPLE_STRESSED);
         case BeatType::COMPOUND_UNSTRESSED:
             // Same assumption as before
-            assert(start_beat <= BeatType::COMPOUND_UNSTRESSED && end_beat <= BeatType::COMPOUND_UNSTRESSED);
+            LOIA_DEBUG_ASSERT(start_beat <= BeatType::COMPOUND_UNSTRESSED && end_beat <= BeatType::COMPOUND_UNSTRESSED);
             // No further conditions since note are guaranteed to start and end on a compound beat.
             return false;
         case BeatType::COMPOUND_SUBBEAT:

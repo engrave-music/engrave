@@ -25,9 +25,8 @@
  Handling of several GUI commands.
 */
 
-#include <assert.h>
-
 #include <loia/algo.h>
+#include <loia/assert.h>
 #include <loia/flat_set.h>
 #include <loia/math.h>
 #include <loia/types.h>
@@ -480,7 +479,7 @@ GuitarBend *Score::add_guitar_bend(GuitarBendType type, Note *note, Note *end_no
 Segment *Score::set_note_rest_at(Segment *segment, track_idx_t track, NoteVal nval, Fraction sd, DirectionV stem_direction,
                                  bool force_accidental, const loia::FlatSet<SymId> &articulation_ids, bool rhythmic,
                                  EngravingItem **last_entered) {
-    assert(segment->segment_type() == SegmentType::CHORD_REST);
+    LOIA_DEBUG_ASSERT(segment->segment_type() == SegmentType::CHORD_REST);
     bool is_rest = nval.is_rest();
     Fraction tick = segment->tick();
     EngravingItem *nr = nullptr;
@@ -648,7 +647,7 @@ Segment *Score::set_note_rest_at(Segment *segment, track_idx_t track, NoteVal nv
 
 Segment *Score::set_note_rest(Segment *segment, track_idx_t track, NoteVal nval, Fraction sd, DirectionV stem_direction,
                               bool force_accidental, const loia::FlatSet<SymId> &articulation_ids, bool rhythmic) {
-    assert(segment->segment_type() == SegmentType::CHORD_REST);
+    LOIA_DEBUG_ASSERT(segment->segment_type() == SegmentType::CHORD_REST);
     return set_note_rest_at(segment, track, nval, sd, stem_direction, force_accidental, articulation_ids, rhythmic);
 }
 
@@ -665,7 +664,7 @@ Segment *Score::set_note_rest(Segment *segment, track_idx_t track, NoteVal nval,
 
 Fraction Score::make_gap(Segment *segment, track_idx_t track, const Fraction &input_sd, Tuplet *tuplet, bool keep_chord,
                          bool delete_annotations) {
-    assert(input_sd.numerator());
+    LOIA_DEBUG_ASSERT(input_sd.numerator());
 
     Staff *stf = staff(track2staff(track));
     IF_ASSERT_FAILED(stf) { return Fraction(); }

@@ -201,7 +201,7 @@ void remove_overlapping_notes(loia::BTreeMultiMap<int, MTrack> &tracks) {
             continue;
         }
 #ifndef NDEBUG
-        assert(MidiTuplet::are_tuplet_ranges_ok(chords, tuplets));
+        LOIA_DEBUG_ASSERT(MidiTuplet::are_tuplet_ranges_ok(chords, tuplets));
 #endif
         for (MidiEventId i1 = chords.first(); i1;) {
             const auto &on_time1 = chords.tick(i1);
@@ -259,7 +259,7 @@ void remove_overlapping_notes(loia::BTreeMultiMap<int, MTrack> &tracks) {
 
         MidiTuplet::remove_empty_tuplets(track.second);
 #ifndef NDEBUG
-        assert(MidiTuplet::are_tuplet_ranges_ok(chords, track.second.tuplets));
+        LOIA_DEBUG_ASSERT(MidiTuplet::are_tuplet_ranges_ok(chords, track.second.tuplets));
 #endif
     }
 }
@@ -391,7 +391,7 @@ void collect_chords(MTrack &track, const ReducedFraction &human_tol_coeff, const
         return;
     }
 #ifndef NDEBUG
-    assert(are_notes_long_enough(chords));
+    LOIA_DEBUG_ASSERT(are_notes_long_enough(chords));
 #endif
 
     const auto &opers = midi_import_operations.data()->track_opers;
@@ -422,7 +422,7 @@ void collect_chords(MTrack &track, const ReducedFraction &human_tol_coeff, const
         const auto max_note_off_time = MChord::max_note_off_time(cur_chord.notes);
         if (cur_on_time < current_chord_start + cur_thresh_time) {
             // this branch should not be executed when it == chords.first()
-            assert(it != chords.first());
+            LOIA_DEBUG_ASSERT(it != chords.first());
 
             if (cur_on_time <= max_off_time - min_allowed_dur) {
                 // add current note to the previous chord
@@ -457,7 +457,7 @@ void collect_chords(MTrack &track, const ReducedFraction &human_tol_coeff, const
         it = chords.next(it);
     }
 #ifndef NDEBUG
-    assert(are_on_time_values_different(chords));
+    LOIA_DEBUG_ASSERT(are_on_time_values_different(chords));
 #endif
 }
 
@@ -567,8 +567,8 @@ void merge_chords_with_equal_on_time_and_voice(loia::BTreeMultiMap<int, MTrack> 
 }
 
 int chord_average_pitch(const loia::Vec<MidiNote> &notes, int beg, int end) {
-    assert(!notes.empty());
-    assert(end > 0 && beg >= 0 && end > beg);
+    LOIA_DEBUG_ASSERT(!notes.empty());
+    LOIA_DEBUG_ASSERT(end > 0 && beg >= 0 && end > beg);
 
     int sum = 0;
     for (int i = beg; i != end; ++i) {
@@ -578,7 +578,7 @@ int chord_average_pitch(const loia::Vec<MidiNote> &notes, int beg, int end) {
 }
 
 int chord_average_pitch(const loia::Vec<MidiNote> &notes) {
-    assert(!notes.empty());
+    LOIA_DEBUG_ASSERT(!notes.empty());
 
     return chord_average_pitch(notes, 0, notes.size());
 }
@@ -646,7 +646,7 @@ void set_bar_indexes(MidiTimeline<MidiChord> &chords, const ReducedFraction &bas
             const auto on_time = Quantize::find_quantized_chord_on_time(tick, chord, basic_quant);
 #ifndef NDEBUG
             const auto bar_start = ReducedFraction::from_ticks(sigmap->bar2tick(bar_index, 0));
-            assert(!(tick >= bar_start && on_time < bar_start));
+            LOIA_DEBUG_ASSERT(!(tick >= bar_start && on_time < bar_start));
 #endif
             if (on_time < end_bar_tick) {
                 chord.bar_index = bar_index;
@@ -659,8 +659,8 @@ void set_bar_indexes(MidiTimeline<MidiChord> &chords, const ReducedFraction &bas
         }
     }
 #ifndef NDEBUG
-    assert(are_bar_indexes_set(chords));
-    assert(are_bar_indexes_successive(chords));
+    LOIA_DEBUG_ASSERT(are_bar_indexes_set(chords));
+    LOIA_DEBUG_ASSERT(are_bar_indexes_successive(chords));
 #endif
 }
 }} // namespace mu::iex::midi::MChord

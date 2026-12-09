@@ -557,7 +557,7 @@ bool property_link(Pid id) { return ::mu::engraving::property_list[loia::usize(i
 //---------------------------------------------------------
 
 bool property_link_same_score(Pid id) {
-    assert(id < Pid::END);
+    LOIA_DEBUG_ASSERT(id < Pid::END);
     switch (id) {
         case Pid::JIANPU_NUMBERING:
         case Pid::JIANPU_TONIC_KEY:

@@ -249,8 +249,9 @@ TEST("Output/ScorePositionsPreserveRepeatsCollapseMmRestAndRejectNull") {
     REQUIRE(repeated);
     REQUIRE((*repeated)->page_count());
     auto *score = engrave::DocumentAccess::master_score(**repeated);
-    for (const bool expanded : {false, true}) {
-        for (const bool segments : {false, true}) {
+    constexpr bool bool_cases[] = {false, true};
+    for (const bool expanded : bool_cases) {
+        for (const bool segments : bool_cases) {
             score->set_expand_repeats(expanded);
             const auto data_res = music::score_positions(score, segments);
             REQUIRE(data_res, "{}", data_res.error().message.c_str());
@@ -281,7 +282,7 @@ TEST("Output/ScorePositionsPreserveRepeatsCollapseMmRestAndRejectNull") {
     REQUIRE((mm_first && mm_first->is_mm_rest() && mm_first->mm_rest_count() == 4));
     auto *mm_next = mm_first->next_measure_mm();
     REQUIRE((mm_next && !mm_next->is_mm_rest() && !mm_next->next_measure_mm()));
-    for (const bool segments : {false, true}) {
+    for (const bool segments : bool_cases) {
         const auto pos_res = music::score_positions(mm_score, segments);
         REQUIRE(pos_res, "{}", pos_res.error().message.c_str());
         const auto &pos = *pos_res;
@@ -361,7 +362,8 @@ TEST("Output/ParallelPngEncodeMatchesSerialPages") {
         CHECK(polls == 3 * pages);
     }
     REQUIRE(serial.size() == static_cast<loia::usize>(pages));
-    for (const loia::i32 threads : {2, 4}) {
+    constexpr loia::i32 parallel_threads[] = {2, 4};
+    for (const loia::i32 threads : parallel_threads) {
         const RenderThreads parallel(document, threads);
         polls = 0;
         const auto rendered = document.render(options);
@@ -386,7 +388,8 @@ TEST("Output/CancellationAndCallbackExceptionsStopRenderAndRecover") {
         auto &document = **opened;
         const RenderThreads serial(document, 1);
         REQUIRE(*document.page_count() == 2);
-        for (const auto format : {engrave::RenderFormat::PDF, engrave::RenderFormat::SVG, engrave::RenderFormat::PNG}) {
+        constexpr engrave::RenderFormat formats[] = {engrave::RenderFormat::PDF, engrave::RenderFormat::SVG, engrave::RenderFormat::PNG};
+        for (const auto format : formats) {
             engrave::RenderOptions options;
             options.format = format;
             const int total = format == engrave::RenderFormat::PDF ? 5 : 6;
@@ -419,7 +422,8 @@ TEST("Output/CancellationAndCallbackExceptionsStopRenderAndRecover") {
     options.dpi = 72;
     const auto baseline = document.render(options);
     REQUIRE(baseline);
-    for (const int stop : {1, 2, pages, 2 * pages + 1}) {
+    const int stops[] = {1, 2, pages, 2 * pages + 1};
+    for (const int stop : stops) {
         int polls = 0;
         const auto cancel = [&] { return ++polls == stop; };
         options.cancelled = engrave::FnRef<bool()>(cancel);
@@ -450,7 +454,8 @@ TEST("Output/RenderMaxBytesStopsExcessPagesAndPreservesCancellationPrecedence") 
     loia::u64 total_bytes = 0;
     for (const auto &page : full->pages) total_bytes += page.size();
 
-    for (const loia::i32 threads : {1, 4}) {
+    constexpr loia::i32 thread_modes[] = {1, 4};
+    for (const loia::i32 threads : thread_modes) {
         INFO("{}", threads);
         const RenderThreads mode(document, threads);
         options.cancelled.reset();
@@ -663,7 +668,8 @@ TEST("RuntimeAssets/RuntimeFamilyDrawingMatchesLayoutAcrossReplacements") {
     // the resolved-face cache also has to distinguish their retained identity.
     int regular_id = 0;
     double regular_width = 0;
-    for (const bool light : {false, true, false}) {
+    constexpr bool light_steps[] = {false, true, false};
+    for (const bool light : light_steps) {
         INFO("{}", light ? "Ubuntu Light" : "Ubuntu Regular");
         REQUIRE(g_engine->add_font(engrave::fs::join(fonts, light ? "Ubuntu-L.ttf" : "Ubuntu-R.ttf")));
         const auto snapshot = g_engine->runtime_fonts();
@@ -734,7 +740,8 @@ int main(int argc, char **argv) {
     music::test::g_self = engrave::fs::absolute(argv[0]).value_or(loia::String(argv[0]));
     music::test::g_assets = assets;
     if (music::test::g_corpus.empty()) {
-        for (const char *candidate : {"fixtures/golden", "../fixtures/golden", "../../fixtures/golden"}) {
+        constexpr const char *candidates[] = {"fixtures/golden", "../fixtures/golden", "../../fixtures/golden"};
+        for (const char *candidate : candidates) {
             if (engrave::fs::is_directory(candidate)) {
                 collect(candidate);
                 break;

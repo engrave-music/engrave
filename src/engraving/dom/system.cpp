@@ -279,7 +279,7 @@ void System::remap_segment_ref(Spanner *spanner, loia::u32 old_idx, loia::u32 ne
 }
 
 void System::append_measure(MeasureBase *mb) {
-    assert(!mb->is_measure() || !(style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS) && to_measure(mb)->has_mm_rest()));
+    LOIA_DEBUG_ASSERT(!mb->is_measure() || !(style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS) && to_measure(mb)->has_mm_rest()));
     mb->set_system(this);
     ml_.push_back(mb);
 }

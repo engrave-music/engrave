@@ -22,8 +22,7 @@
 
 #pragma once
 
-#include <assert.h>
-
+#include <loia/assert.h>
 #include <loia/types.h>
 #include <loia/vec.h>
 
@@ -42,8 +41,8 @@ struct SparseFirFilter {
     }
 
     void process_block(const float *signal_in, float *signal_out, int n) {
-        assert(n <= block_size_);
-        assert(impulses_.size() > 0);
+        LOIA_DEBUG_ASSERT(n <= block_size_);
+        LOIA_DEBUG_ASSERT(impulses_.size() > 0);
 
         buffer_.write_block(0, n, signal_in);
 
@@ -70,7 +69,7 @@ struct SparseFirFilter {
     void clear_impulses() { impulses_.clear(); }
 
     void append_impulse(int offset, float value) {
-        assert(offset >= 0 && offset <= max_allowed_offset_);
+        LOIA_DEBUG_ASSERT(offset >= 0 && offset <= max_allowed_offset_);
 
         impulses_.push_back({offset, value});
         buffer_.set_size(offset + 1);

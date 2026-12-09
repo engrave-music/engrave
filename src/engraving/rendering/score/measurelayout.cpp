@@ -85,8 +85,8 @@ using namespace mu::engraving::rendering::score;
 //---------------------------------------------------------
 
 void MeasureLayout::layout2(Measure *item, LayoutContext &ctx) {
-    assert(item->system());
-    assert(ctx.dom().nstaves() == item->mstaves().size());
+    LOIA_DEBUG_ASSERT(item->system());
+    LOIA_DEBUG_ASSERT(ctx.dom().nstaves() == item->mstaves().size());
 
     for (loia::usize staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
         if (Spacer *sp = item->vspacer_down(staff_idx)) {
@@ -381,7 +381,7 @@ void MeasureLayout::update_ticks_meas_numbers_and_mm_rests(MeasureBase *current_
     }
 
     if (!current_mb->is_measure()) {
-        assert(current_mb->tick() == ctx.state().tick());
+        LOIA_DEBUG_ASSERT(current_mb->tick() == ctx.state().tick());
 
         const LayoutBreak *layout_break = current_mb->section_break_element();
         if (layout_break && layout_break->start_with_measure_one()) {

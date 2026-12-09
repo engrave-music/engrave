@@ -82,7 +82,7 @@ NoteParenthesisInfo::NoteParenthesisInfo(loia::Vec<Note *> n_list, bool generate
     notes_.reserve(n_list.size());
     for (Note *note : n_list) {
         if (!note) continue;
-        assert(!note->dom_id().is_null());
+        LOIA_DEBUG_ASSERT(!note->dom_id().is_null());
         if (!score_) score_ = note->score();
         notes_.push_back(NoteId{note->dom_id()});
     }
@@ -111,7 +111,7 @@ bool NoteParenthesisInfo::contains(const Note *note) const noexcept {
 
 void NoteParenthesisInfo::insert_note(Note *note) {
     if (!note) return;
-    assert(!note->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!note->dom_id().is_null());
     if (!score_) score_ = note->score();
     const NoteId id{note->dom_id()};
     auto pos = notes_.begin();
@@ -129,7 +129,7 @@ void NoteParenthesisInfo::remove_note(Note *note) {
 }
 
 Note *Chord::up_note() const {
-    assert(!notes_.empty());
+    LOIA_DEBUG_ASSERT(!notes_.empty());
 
     Note *result = resolve(notes_.back());
     const Staff *stf = staff();
@@ -164,7 +164,7 @@ Note *Chord::up_note() const {
 }
 
 Note *Chord::down_note() const {
-    assert(!notes_.empty());
+    LOIA_DEBUG_ASSERT(!notes_.empty());
 
     Note *result = resolve(notes_.front());
     const Staff *stf = staff();
@@ -262,7 +262,7 @@ int Chord::down_string() const {
 
 loia::Vec<int> Chord::note_distances() const {
     const StaffType *staff_type = this->staff_type();
-    assert(staff_type);
+    LOIA_DEBUG_ASSERT(staff_type);
     bool is_tab_staff = staff_type->is_tab_staff();
     int staff_middle_line = staff_type->middle_line();
 
@@ -337,7 +337,7 @@ Chord::Chord(const Chord &c, bool link) : ChordRest(c, link) {
         }
         na->set_ownership_parent(this);
         na->set_track(track());
-        assert(!na->dom_id().is_null());
+        LOIA_DEBUG_ASSERT(!na->dom_id().is_null());
         articulations_.push_back(EngravingObject::dom_handle(na));
     }
 
@@ -659,7 +659,7 @@ void Chord::add_impl(EngravingItem *e) {
     switch (e->type()) {
         case ElementType::NOTE: {
             Note *note = to_note(e);
-            assert(!note->dom_id().is_null());
+            LOIA_DEBUG_ASSERT(!note->dom_id().is_null());
             const NoteId note_id = EngravingObject::dom_handle(note);
             bool tab = staff() && staff()->is_tab_staff(tick());
             bool found = false;
@@ -703,8 +703,8 @@ void Chord::add_impl(EngravingItem *e) {
         case ElementType::CHORDLINE: add_el(e); break;
         case ElementType::CHORD: {
             Chord *gc = to_chord(e);
-            assert(gc->note_type() != NoteType::NORMAL);
-            assert(!gc->dom_id().is_null());
+            LOIA_DEBUG_ASSERT(gc->note_type() != NoteType::NORMAL);
+            LOIA_DEBUG_ASSERT(!gc->dom_id().is_null());
             // A linked chord may have fewer grace notes than the chord being edited.
             loia::usize idx = loia::min(gc->grace_index(), grace_notes_.size());
             grace_notes_.insert(grace_notes_.begin() + idx, EngravingObject::dom_handle(gc));
@@ -714,7 +714,7 @@ void Chord::add_impl(EngravingItem *e) {
         case ElementType::ORNAMENT:
         case ElementType::TAPPING: {
             Articulation *a = to_articulation(e);
-            assert(!a->dom_id().is_null());
+            LOIA_DEBUG_ASSERT(!a->dom_id().is_null());
             const ArticulationId a_id = EngravingObject::dom_handle(a);
             if (a->layout_close_to_note()) {
                 if (a->is_staccato()) {
@@ -1738,7 +1738,7 @@ void GraceNotesView::Iterator::skip_unmatched() {
     while (index < source->size()) {
         const Chord *chord = **this;
         const NoteType type = chord->note_type();
-        assert(type != NoteType::NORMAL && type != NoteType::INVALID);
+        LOIA_DEBUG_ASSERT(type != NoteType::NORMAL && type != NoteType::INVALID);
         const bool matches =
             after ?
                 bool(type & (NoteType::GRACE8_AFTER | NoteType::GRACE16_AFTER | NoteType::GRACE32_AFTER)) :
@@ -1761,7 +1761,7 @@ Chord *GraceNotesView::back() const {
     for (Chord *chord : *this) {
         last = chord;
     }
-    assert(last);
+    LOIA_DEBUG_ASSERT(last);
     return last;
 }
 
@@ -2081,7 +2081,7 @@ loia::SmallVec<Spanner *, 4> Chord::ending_spanners() const {
 
 void Chord::add_starting_spanner(Spanner *spanner) {
     if (!spanner) return;
-    assert(!spanner->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!spanner->dom_id().is_null());
     starting_spanners_.insert(SpannerId{spanner->dom_id()});
 }
 
@@ -2092,7 +2092,7 @@ void Chord::remove_starting_spanner(Spanner *spanner) {
 
 void Chord::add_ending_spanner(Spanner *spanner) {
     if (!spanner) return;
-    assert(!spanner->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!spanner->dom_id().is_null());
     ending_spanners_.insert(SpannerId{spanner->dom_id()});
 }
 

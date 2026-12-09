@@ -2561,7 +2561,7 @@ bool ChordList::write_470(XmlWriter &xml, bool inline_preset_diff, const Score *
         if (!entry.written) continue;
         const ChordFont &font = fonts[font_idx];
         // The archive loader reads its sidecar before configuring the ScoreText alias, so only inline fonts use it.
-        XmlWriter::Attributes attrs{{"id", font_idx}, {"family", entry.score_text ? loia::String("ScoreText") : font.family}};
+        XmlWriter::Attributes attrs({{"id", font_idx}, {"family", entry.score_text ? loia::String("ScoreText") : font.family}});
         if (!font.font_class.empty()) attrs.push_back({"class", font.font_class});
         xml.start_element("font", attrs);
         xml.tag("mag", font.mag);
@@ -2578,8 +2578,7 @@ bool ChordList::write_470(XmlWriter &xml, bool inline_preset_diff, const Score *
     if (auto_adjust_) {
         // The legacy reader takes the flag from the element text. It scales only fonts that follow this
         // element, and the magnifications above are already adjusted.
-        const XmlWriter::Attributes attrs{{"mag", nmag_}, {"adjust", nadjust_}};
-        xml.tag("autoAdjust", attrs, 1);
+        xml.tag("autoAdjust", {{"mag", nmag_}, {"adjust", nadjust_}}, 1);
     }
     for (const ChordToken *token : plan.tokens) {
         if (xml.has_error() || !poll_write_budget()) return false;

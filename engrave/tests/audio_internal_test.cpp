@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Failure injection for the offline writer, with recovery through the public API.
 
-#include <cfenv>
-#include <cstdlib>
-#include <latch>
+#include <fenv.h>
+#include <stdlib.h>
 
 #include <loia/algo.h>
 #include <loia/arc.h>
@@ -278,7 +277,7 @@ TEST("AudioInternal/FailedEventSourceDisarmsBorrow") {
             const int code = check();
             if (code == 0) {
                 loia::eprintln("failed event source disarmed its borrow");
-                std::_Exit(1);
+                ::_Exit(1);
             }
             loia::eprintln("failed event source step {} did not hold", code);
         },
@@ -402,8 +401,26 @@ TEST("AudioInternal/WorkerPoolRunsEachTaskOnceStopsAndReportsErrors") {
     CHECK(pool.finish(never).completed());
     CHECK(!pool.in_flight());
     check_counts();
+
     // Starting a second block while one is in flight panics.
-    std::latch entered{1}, release{1};
+    struct Countdown {
+        explicit Countdown(int initial = 1) : remaining(initial) {}
+
+        loia::Mutex<int> remaining;
+        loia::CondVar cv;
+
+        void count_down() {
+            auto guard = remaining.lock();
+            if (--*guard <= 0) cv.notify_all();
+        }
+
+        void wait() {
+            auto guard = remaining.lock();
+            cv.wait(guard, [](int count) { return count <= 0; });
+        }
+    };
+
+    Countdown entered{1}, release{1};
     loia::Atomic<int> started_gated{0}, completed{0};
     const auto gated_task = [&](loia::usize) -> loia::Expected<void, loia::String> {
         if (started_gated.fetch_add(1) == 0) entered.count_down();
@@ -423,7 +440,7 @@ TEST("AudioInternal/WorkerPoolRunsEachTaskOnceStopsAndReportsErrors") {
     // abandon() stops a started block, returns once its running tasks have, and drops task errors.
     started = 0;
     finished = 0;
-    std::latch abandon_entered{1};
+    Countdown abandon_entered{1};
     const auto until_stopped_notified = [&](loia::usize) -> loia::Expected<void, loia::String> {
         if (started.fetch_add(1) == 0) abandon_entered.count_down();
         while (!pool.stopping()) loia::this_thread::yield();
@@ -443,7 +460,7 @@ TEST("AudioInternal/WorkerPoolRunsEachTaskOnceStopsAndReportsErrors") {
     // Wait until the worker error has set stopping() before calling finish() so the race is deterministic.
     const auto always_stop = [] { return true; };
     {
-        std::latch errored{1};
+        Countdown errored{1};
         const auto fail_first = [&](loia::usize index) -> loia::Expected<void, loia::String> {
             if (index == 0) {
                 errored.count_down();
@@ -585,10 +602,10 @@ TEST("AudioInternal/ParallelSynthesisMatchesSerialAcrossRoundingModesAndSrandSee
     if (loia::env::has("ENGRAVE_AUDIO_THREADS")) SKIP("ENGRAVE_AUDIO_THREADS overrides the thread counts under test");
 
     struct RestoreRounding {
-        int saved = std::fegetround();
+        int saved = ::fegetround();
 
         ~RestoreRounding() {
-            if (saved >= 0) std::fesetround(saved);
+            if (saved >= 0) ::fesetround(saved);
         }
     } restore_rounding;
 
@@ -601,13 +618,13 @@ TEST("AudioInternal/ParallelSynthesisMatchesSerialAcrossRoundingModesAndSrandSee
 
     // Prime the persistent worker pool under FE_TONEAREST, then verify both
     // FE_TOWARDZERO and returning to FE_TONEAREST match serial output bit-for-bit.
-    REQUIRE(std::fesetround(FE_TONEAREST) == 0);
+    REQUIRE(::fesetround(FE_TONEAREST) == 0);
     set_audio_threads(document, 4);
     REQUIRE(!render_bytes(document, engrave::AudioFormat::WAV).empty());
     REQUIRE(music::engine_audio_worker_threads(engrave::DocumentAccess::context(document).audio()) >= 4u);
 
     for (const int mode : {FE_TOWARDZERO, FE_TONEAREST}) {
-        REQUIRE(std::fesetround(mode) == 0);
+        REQUIRE(::fesetround(mode) == 0);
         set_audio_threads(document, 1);
         const auto serial = render_bytes(document, engrave::AudioFormat::WAV);
         REQUIRE(!serial.empty());
@@ -622,7 +639,7 @@ TEST("AudioInternal/ParallelSynthesisMatchesSerialAcrossRoundingModesAndSrandSee
     auto *master = engrave::DocumentAccess::master_score(document);
     const auto path = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), "engrave-parallel-mid-round.wav");
     const auto render_with_mid_synthesis_flip = [&](int threads) {
-        CHECK(std::fesetround(FE_TONEAREST) == 0);
+        CHECK(::fesetround(FE_TONEAREST) == 0);
         set_audio_threads(document, threads);
         bool flipped = false;
         music::AudioRenderRequest request;
@@ -630,16 +647,16 @@ TEST("AudioInternal/ParallelSynthesisMatchesSerialAcrossRoundingModesAndSrandSee
         request.cancelled = [&]() -> bool {
             if (!flipped && muse::audio::OfflineCancellation::phase == muse::audio::OfflineCancellation::Phase::SYNTHESIS) {
                 flipped = true;
-                CHECK(std::fesetround(FE_TOWARDZERO) == 0);
+                CHECK(::fesetround(FE_TOWARDZERO) == 0);
             } else if (flipped) {
-                CHECK(std::fegetround() == FE_TOWARDZERO);
+                CHECK(::fegetround() == FE_TOWARDZERO);
             }
             return false;
         };
         const auto res = music::export_score_audio(audio, master, request);
         CHECK(res.ok, "{}", res.error.c_str());
         CHECK(flipped, "threads={}", threads);
-        CHECK(std::fegetround() == FE_TOWARDZERO, "threads={}", threads);
+        CHECK(::fegetround() == FE_TOWARDZERO, "threads={}", threads);
         const auto bytes = engrave::fs::read_file_bytes(path).value_or(loia::Vec<loia::u8>{});
         loia::ignore = engrave::fs::remove(path);
         return bytes;
@@ -648,14 +665,14 @@ TEST("AudioInternal/ParallelSynthesisMatchesSerialAcrossRoundingModesAndSrandSee
     REQUIRE(!mid_serial.empty());
     const auto mid_parallel = render_with_mid_synthesis_flip(4);
     CHECK(mid_serial == mid_parallel);
-    REQUIRE(std::fesetround(FE_TONEAREST) == 0);
+    REQUIRE(::fesetround(FE_TONEAREST) == 0);
 
     // Removing std::srand(0) must leave Opus encoding independent of process rand() state.
     set_audio_threads(document, 4);
-    std::srand(1u);
+    ::srand(1u);
     const auto opus_a = render_bytes(document, engrave::AudioFormat::OPUS);
     REQUIRE(!opus_a.empty());
-    std::srand(0x1234567u);
+    ::srand(0x1234567u);
     const auto opus_b = render_bytes(document, engrave::AudioFormat::OPUS);
     CHECK(opus_a == opus_b);
 }

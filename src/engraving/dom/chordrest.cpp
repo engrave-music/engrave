@@ -103,7 +103,7 @@ ChordRest::ChordRest(ElementType type, const ChordRest &cr, bool link) : Duratio
         }
         nl->set_ownership_parent(this);
         nl->set_track(track());
-        assert(!nl->dom_id().is_null());
+        LOIA_DEBUG_ASSERT(!nl->dom_id().is_null());
         lyrics_.push_back(EngravingObject::dom_handle(nl));
     }
 }
@@ -116,7 +116,7 @@ void ChordRest::unlink_tracked_impl() {
 }
 
 void ChordRest::add_el(EngravingItem *e) {
-    assert(e && !e->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(e && !e->dom_id().is_null());
     el_.push_back(EngravingObject::dom_handle(e));
     source_child_added(*this, e);
 }
@@ -218,7 +218,7 @@ void ChordRest::add_impl(EngravingItem *e) {
             break;
         case ElementType::LYRICS: {
             Lyrics *l = to_lyrics(e);
-            assert(!l->dom_id().is_null());
+            LOIA_DEBUG_ASSERT(!l->dom_id().is_null());
             lyrics_.push_back(EngravingObject::dom_handle(l));
             source_child_added(*this, e);
             e->added();

@@ -22,8 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 #pragma once
-#include <assert.h>
-
+#include <loia/assert.h>
 #include <loia/str_view.h>
 
 #include "logstream.h"
@@ -51,7 +50,7 @@ void assertion_failure(loia::StrView, const char *, int);
         const bool var_name = static_cast<bool>(cond); \
         if (!(var_name)) {                             \
             MUSE_ASSERT_DIAGNOSTIC(msg);               \
-            assert(var_name && #cond);                 \
+            LOIA_DEBUG_ASSERT(var_name && #cond);      \
         }                                              \
     }
 #define DO_ASSERT_X(cond, msg) DO_ASSERT_X_IMPL(cond, msg, UNIQUE_VAR_NAME(do_assert_))
@@ -67,7 +66,7 @@ void assertion_failure(loia::StrView, const char *, int);
     const bool var_name = static_cast<bool>(cond);   \
     if (!(var_name)) {                               \
         MUSE_ASSERT_DIAGNOSTIC(msg);                 \
-        assert(var_name && #cond);                   \
+        LOIA_DEBUG_ASSERT(var_name && #cond);        \
     }                                                \
     if (!(var_name))
 

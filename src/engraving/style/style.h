@@ -22,9 +22,8 @@
 
 #pragma once
 
-#include <assert.h>
-
 #include <loia/array.h>
+#include <loia/assert.h>
 #include <loia/fn.h>
 #include <loia/optional.h>
 #include <loia/string.h>
@@ -53,27 +52,27 @@ struct MStyle {
     const PropertyValue &style_v(Sid idx) const { return value(idx); }
 
     Spatium style_s(Sid idx) const {
-        assert(MStyle::value_type(idx) == PType::SPATIUM);
+        LOIA_DEBUG_ASSERT(MStyle::value_type(idx) == PType::SPATIUM);
         return value(idx).value<Spatium>();
     }
 
     double style_absolute(Sid idx) const {
-        assert(MStyle::value_type(idx) == PType::SPATIUM);
+        LOIA_DEBUG_ASSERT(MStyle::value_type(idx) == PType::SPATIUM);
         return value_absolute(idx);
     }
 
     loia::String style_st(Sid idx) const {
-        assert(MStyle::value_type(idx) == PType::STRING);
+        LOIA_DEBUG_ASSERT(MStyle::value_type(idx) == PType::STRING);
         return value(idx).value<loia::String>();
     }
 
     bool style_b(Sid idx) const {
-        assert(MStyle::value_type(idx) == PType::BOOL);
+        LOIA_DEBUG_ASSERT(MStyle::value_type(idx) == PType::BOOL);
         return value(idx).to_bool();
     }
 
     double style_d(Sid idx) const {
-        assert(MStyle::value_type(idx) == PType::REAL);
+        LOIA_DEBUG_ASSERT(MStyle::value_type(idx) == PType::REAL);
         return value(idx).to_real();
     }
 

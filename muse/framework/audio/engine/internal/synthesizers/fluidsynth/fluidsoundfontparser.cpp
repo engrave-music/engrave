@@ -26,8 +26,7 @@
 #include <loia/path.h>
 #include <loia/utility.h>
 
-#include "sfloader/fluid_defsfont.h"
-#include "sfloader/fluid_sfont.h"
+#include "fluid_defsfont_shim.h"
 
 using namespace muse;
 using namespace muse::audio::synth;
@@ -39,7 +38,7 @@ loia::Expected<SoundFontMeta, loia::String> FluidSoundFontParser::parse_sound_fo
 
     const auto release_fluid = loia::make_defer([&] {
         if (sfont) {
-            fluid_defsfont_sfont_delete(sfont);
+            fluid_defsfont_shim_sfont_delete(sfont);
         }
         if (loader) {
             delete_fluid_sfloader(loader);
@@ -62,7 +61,7 @@ loia::Expected<SoundFontMeta, loia::String> FluidSoundFontParser::parse_sound_fo
     }
 
     loia::String path_str(path);
-    sfont = fluid_defsfloader_load(loader, path_str.c_str());
+    sfont = fluid_defsfont_shim_loader_load(loader, path_str.c_str());
     if (!sfont) {
         return loia::Unexpected(loia::String("failed to load SoundFont"));
     }
@@ -72,13 +71,13 @@ loia::Expected<SoundFontMeta, loia::String> FluidSoundFontParser::parse_sound_fo
     meta.name.assign(stem.data(), stem.size());
     meta.path = loia::move(path_str);
 
-    fluid_defsfont_sfont_iteration_start(sfont);
+    fluid_defsfont_shim_sfont_iteration_start(sfont);
 
     fluid_preset_t *fluid_preset;
-    while ((fluid_preset = fluid_defsfont_sfont_iteration_next(sfont))) {
-        int bank = fluid_defpreset_preset_get_banknum(fluid_preset);
-        int program = fluid_defpreset_preset_get_num(fluid_preset);
-        const char *name = fluid_defpreset_preset_get_name(fluid_preset);
+    while ((fluid_preset = fluid_defsfont_shim_sfont_iteration_next(sfont))) {
+        int bank = fluid_defsfont_shim_preset_get_banknum(fluid_preset);
+        int program = fluid_defsfont_shim_preset_get_num(fluid_preset);
+        const char *name = fluid_defsfont_shim_preset_get_name(fluid_preset);
 
         SoundFontPreset preset;
         preset.program = midi::Program(bank, program);

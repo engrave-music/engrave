@@ -263,7 +263,7 @@ public:
     loia::usize items_count() const { return items_.size(); }
 
     void append_item(FiguredBassItem *item) {
-        assert(item && !item->dom_id().is_null());
+        LOIA_DEBUG_ASSERT(item && !item->dom_id().is_null());
         items_.push_back(EngravingObject::dom_handle(item));
     }
 

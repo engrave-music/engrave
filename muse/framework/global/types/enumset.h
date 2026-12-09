@@ -2,8 +2,8 @@
 #pragma once
 
 #include <loia/bitset.h>
-#include <loia/initializer_list.h>
 #include <loia/io.h>
+#include <loia/traits.h>
 #include <loia/types.h>
 
 namespace muse {
@@ -35,7 +35,11 @@ struct EnumSet {
 
     EnumSet() = default;
 
-    EnumSet(loia::InitList<E> values) { insert(values.begin(), values.end()); }
+    template <class... Es>
+        requires(sizeof...(Es) > 0 && (loia::SameAs<Es, E> && ...))
+    EnumSet(Es... values) {
+        (insert(values), ...);
+    }
 
     bool contains(E value) const {
         auto i = (static_cast<loia::usize>(value) + 1);

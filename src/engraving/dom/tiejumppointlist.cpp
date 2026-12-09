@@ -48,7 +48,7 @@ using namespace mu::engraving;
 TieJumpPoint::TieJumpPoint(Note *note, bool active, int idx, bool following_note)
     : note_(note ? NoteId{note->dom_id()} : NoteId{}), score_(note ? note->score() : nullptr), active_(active),
       following_note_(following_note) {
-    assert(!note || !note->dom_id().is_null());
+    LOIA_DEBUG_ASSERT(!note || !note->dom_id().is_null());
     id_ = "jumpPoint" + muse::text_ops::number(idx);
     if (active && note && note->tie_back()) {
         note->tie_back()->set_jump_point(this);

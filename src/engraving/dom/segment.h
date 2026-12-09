@@ -508,7 +508,7 @@ public:
             clear_pre_appended(track);
             return;
         }
-        assert(track < ntracks_);
+        LOIA_DEBUG_ASSERT(track < ntracks_);
         if (track >= ntracks_) {
             return;
         }

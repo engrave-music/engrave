@@ -124,8 +124,8 @@ void MeasureWrite::write_measure(const Measure *measure, XmlWriter &xml, WriteCo
         TWrite::write_item(e, xml, ctx);
     }
     if (xml.has_error()) return;
-    assert(measure->first());
-    assert(measure->last());
+    LOIA_DEBUG_ASSERT(measure->first());
+    LOIA_DEBUG_ASSERT(measure->last());
     if (measure->first() && measure->last()) {
         TWrite::write_segments(xml, ctx, strack, etrack, segments_to_write(measure), write_system_elements, force_time_sig);
     }

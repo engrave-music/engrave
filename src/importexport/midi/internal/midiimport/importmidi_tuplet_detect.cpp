@@ -355,7 +355,7 @@ loia::Vec<TupletInfo> detect_tuplets(MidiEventId start_bar_chord_id, MidiEventId
                 continue;
             }
 
-            assert(!chords.event(start_div_chord_id).is_in_tuplet);
+            LOIA_DEBUG_ASSERT(!chords.event(start_div_chord_id).is_in_tuplet);
 
             // end id points to the next (one-past-end) chord
             const MidiEventId end_div_chord_id = chords.lower_bound(end_div_time);

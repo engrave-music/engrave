@@ -71,7 +71,7 @@ public:
         : p1(input_p1), p2(input_p2), p3(input_p3), p4(input_p4) {}
 
     PointF point_at_percent(double t) const {
-        assert(t >= 0.0 && t <= 1.0);
+        LOIA_DEBUG_ASSERT(t >= 0.0 && t <= 1.0);
         const double r = 1.0 - t;
         const PointF b123 = r * (r * p1 + t * p2) + t * (r * p2 + t * p3);
         const PointF b234 = r * (r * p2 + t * p3) + t * (r * p3 + t * p4);

@@ -385,7 +385,7 @@ void GuitarBendLayout::adjust_x(GuitarBend *bend, const GuitarBendSegmentData &s
 
 void GuitarBendLayout::layout_slight_bend(GuitarBend *bend, GuitarBendSegmentData &seg, LayoutContext &) {
     Note *start_note = bend->start_note();
-    assert(start_note);
+    LOIA_DEBUG_ASSERT(start_note);
 
     Chord *start_chord = start_note->chord();
     PointF start_note_pos = start_note->pos() + start_chord->pos() + start_chord->segment()->pos() + start_chord->measure()->pos();

@@ -480,7 +480,7 @@ void Excerpt::create_excerpt(Excerpt *excerpt) {
 }
 
 void MasterScore::delete_excerpt(Excerpt *excerpt) {
-    assert(excerpt->master_score() == this);
+    LOIA_DEBUG_ASSERT(excerpt->master_score() == this);
     Score *part_score = excerpt->excerpt_score();
 
     if (!part_score) {

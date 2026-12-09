@@ -21,8 +21,7 @@
  */
 #pragma once
 
-#include <assert.h>
-
+#include <loia/assert.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
 
@@ -215,7 +214,7 @@ To item_cast(From from, CastMode mode = CastMode::CHECK) noexcept {
             if (!(casted || !from)) {
                 report_bad_cast(type_name<From>(), type_name<To>(), __FILE__, __LINE__);
             }
-            assert(casted || !from);
+            LOIA_DEBUG_ASSERT(casted || !from);
         }
         return casted;
     }

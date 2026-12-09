@@ -4,8 +4,6 @@
 
 #include "engine_audio.h"
 
-#include <stdlib.h>
-
 #include <loia/atomic.h>
 #include <loia/expected.h>
 #include <loia/flat_set.h>
