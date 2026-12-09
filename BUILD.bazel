@@ -1,5 +1,5 @@
 load("@engrave_config//:defs.bzl", "ENGRAVE_SOURCE_ROOT", "ENGRAVING_TESTS_DATA_ROOT")
-load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
 load("//bazel:defs.bzl", "ENGINE_COPTS", "ENGINE_LINKOPTS", "ENGINE_PLATFORM_DEFINES", "cc_pch", "pch_consumer_copts", "staged_binary_group", "win_manifest_library")
 
 package(default_visibility = ["//visibility:public"])
@@ -26,10 +26,24 @@ WIN_MANIFEST_DEPS = select({
 })
 
 cc_library(
+    name = "cxxabi_shim",
+    srcs = ["engrave/src/runtime/cxxabi_shim.cpp"],
+    copts = ENGINE_COPTS + ["-nostdinc++"],
+    linkopts = select({
+        "@platforms//os:windows": [],
+        "//conditions:default": ["-pthread"],
+    }),
+    visibility = ["//visibility:public"],
+)
+
+cc_library(
     name = "public_headers",
     hdrs = glob(["engrave/include/engrave/**/*.h"]),
     includes = ["engrave/include"],
-    deps = ["@loia"],
+    deps = [
+        ":cxxabi_shim",
+        "@loia",
+    ],
 )
 
 cc_library(
@@ -342,6 +356,7 @@ cc_library(
     srcs = glob(
         ["engrave/src/**/*.cpp"],
         exclude = [
+            "engrave/src/runtime/cxxabi_shim.cpp",
             "engrave/src/runtime/resource_filesystem.cpp",
             "engrave/src/audio/engine_audio.cpp",
             "engrave/src/runtime/engine_context_audio.cpp",
@@ -613,6 +628,7 @@ cc_binary(
         "engrave/tests/api_test.cpp",
         "engrave/tests/automation_json_test.cpp",
         "engrave/tests/core_tests_main.cpp",
+        "engrave/tests/cxxabi_shim_test.cpp",
         "engrave/tests/describe_test.cpp",
         "engrave/tests/diagnostics_test.cpp",
         "engrave/tests/dom_pool_test.cpp",
@@ -698,6 +714,17 @@ cc_binary(
     srcs = ["engrave/tests/example_embedder.cpp"],
     copts = ENGINE_COPTS,
     deps = [":engrave_core"],
+)
+
+cc_test(
+    name = "cxxabi_partial_override_test",
+    srcs = ["engrave/tests/cxxabi_partial_override_test.cpp"],
+    copts = ENGINE_COPTS,
+    deps = [
+        ":cxxabi_shim",
+        "@loia",
+        "@loia//:test_main",
+    ] + WIN_MANIFEST_DEPS,
 )
 
 cc_binary(
@@ -807,6 +834,7 @@ cc_binary(
         "//conditions:default": ["@platforms//:incompatible"],
     }),
     deps = [
+        ":cxxabi_shim",
         "@loia",
     ],
 )

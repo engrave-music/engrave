@@ -32,7 +32,7 @@
   </p>
 </div>
 
-`engrave` is a native, headless C++ score engine library providing core music notation, layout, engraving, rendering, import/export, and audio synthesis capabilities. It is built with [Bazel](https://bazel.build/) and a hermetic Clang 23 / `libc++` (`xclang`) toolchain (targeting the MSVC ABI on Windows).
+`engrave` is a native, headless C++ score engine library providing core music notation, layout, engraving, rendering, import/export, and audio synthesis capabilities. It is built with [Bazel](https://bazel.build/) and a hermetic Clang 23 (`xclang`) toolchain targeting the Itanium ABI across Windows (MinGW/UCRT) and Linux.
 
 The library serves as the core engraving and playback engine for the [`engrave-mcp`](https://github.com/engrave-music/engrave-mcp) Model Context Protocol (MCP) host.
 
@@ -81,7 +81,7 @@ Capabilities can be queried programmatically via `Engine::capabilities()`.
 
 ## Building
 
-`engrave` uses [Bazel](https://bazel.build/) (pinned in `.bazelversion`) with a hermetic Clang 23 / `libc++` (`xclang`) C++23 `-fno-exceptions` toolchain across Windows and Linux (targeting the Itanium ABI on Windows via `@xclang//platforms:x86_64-w64-mingw32`, UCRT). `bazel/engrave.bazelrc` resolves `xclang` and third-party Bzlmod modules from `https://raw.githubusercontent.com/engrave-music/bazel-registry/main` ahead of the Bazel Central Registry (`https://bcr.bazel.build/`).
+`engrave` uses [Bazel](https://bazel.build/) (pinned in `.bazelversion`) with a hermetic Clang 23 (`xclang`) C++23 `-fno-exceptions -fno-rtti` toolchain across Windows and Linux (targeting the Itanium ABI on Windows via `@xclang//platforms:x86_64-w64-mingw32`, UCRT). `bazel/engrave.bazelrc` resolves `xclang` and third-party Bzlmod modules from `https://raw.githubusercontent.com/engrave-music/bazel-registry/main` ahead of the Bazel Central Registry (`https://bcr.bazel.build/`).
 
 ### Prerequisites
 
@@ -90,6 +90,15 @@ Capabilities can be queried programmatically via `Engine::capabilities()`.
 - **[Pixi](https://pixi.sh/)** (optional, for running `engrave_output_test`'s runtime-font tests): pins `font-ttf-ubuntu` in `pixi.toml` / `pixi.lock`.
 
 All C/C++ third-party dependencies (Cairo, FreeType, libpng, pixman, zlib, FluidSynth, stb_vorbis, loia, HarfBuzz, libflac, LAME, libopus, libopusenc, pugixml, GoogleTest) are statically linked Bzlmod modules pinned in `MODULE.bazel` from `engrave-music/bazel-registry` / BCR. `@loia` (`<loia/json.h>`) is the engine's only JSON library.
+
+### Runtime & Link Model
+
+Non-sanitizer profiles (`release`, `dist`, `debug`, `releasedbg`) link with `-nostdlib++ --unwindlib=none` and `engrave/src/runtime/cxxabi_shim.cpp` (`//:cxxabi_shim`, propagated transitively by `//:public_headers`), resulting in zero `libc++`, `libc++abi`, or `libunwind` runtime dependencies:
+
+- **Allocation & OOM**: `cxxabi_shim` provides weak replaceable global `operator new`/`delete` overloads backed by `malloc`/`free` and `_aligned_malloc`/`posix_memalign`. Under `-fno-exceptions`, the default `operator new` traps on OOM and nothrow overloads delegate to the base overloads to preserve 1:1 allocator pairing for partial replacements (embedders needing custom nothrow OOM recovery replace the nothrow overloads as well).
+- **Thread-local exit ordering (Linux)**: PIE builds resolve glibc 2.18+ `__cxa_thread_atexit_impl` at load time, preserving TLS-before-static shutdown order. The `pthread_key_create` + `__cxa_atexit` fallback applies only to glibc 2.17 / non-PIE static executables (where main-thread TLS destructors interleave with `__cxa_atexit` statics and DSO unload is unsupported). Windows uses MinGW's `libmingw32.a(tls_atexit.o)`.
+- **Sanitizer carve-outs**: `--config=asan` links `xclang`'s prebuilt `asan/libc++.a` + `libunwind` (compiling `cxxabi_shim.cpp` out); `--config=tsan` links `libclang_rt.tsan*` + `libunwind` for TSan-aware `__cxa_guard_*` and `operator new`/`delete`.
+- **Static-link embedders**: `//:engrave` assumes `-nostdlib++` linking; embedders linking against a standard C++ runtime (`libc++`/`libstdc++`) must account for `//:cxxabi_shim`'s non-weak `__cxa_guard_*`, `__cxa_pure_virtual`, and (on Linux) `__cxa_thread_atexit` definitions.
 
 ### Build Commands (Windows and Linux)
 

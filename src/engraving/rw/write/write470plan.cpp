@@ -1519,7 +1519,7 @@ Write470Plan build_write470_plan(const Score &selected, loia::Optional<Write470V
     ProgressScope progress;
     Write470Plan result;
     if (!poll()) return Write470Plan{};
-    if (auto &fault = ::engrave::write470::warning_identity_test_fault; fault) {
+    if (auto &fault = ::engrave::write470::warning_identity_test_fault(); fault) {
         result.warnings.push_back(loia::move(*fault));
         fault.reset();
         if (auto norm = normalize_warnings(result.warnings); !norm) return invalid_plan(loia::move(norm.error()));
@@ -1635,3 +1635,10 @@ Write470Plan build_write470_plan(const Score &selected, loia::Optional<Write470V
     return result;
 }
 } // namespace mu::engraving::write
+
+namespace engrave::write470 {
+loia::Optional<ExportWarning> &warning_identity_test_fault() {
+    thread_local loia::Optional<ExportWarning> fault;
+    return fault;
+}
+} // namespace engrave::write470
