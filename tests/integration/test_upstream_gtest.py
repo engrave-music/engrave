@@ -35,6 +35,32 @@ def _first_path(env_var: str, candidates: tuple[Path, ...], check) -> Path:
 
 
 def parse_gtest_output(text: str) -> dict:
+    # Support loia::test verbose output (PASS/SKIP/FAIL lines + [loia::test] summary)
+    # as well as legacy GoogleTest output if ever encountered.
+    m_loia = re.search(
+        r"\[loia::test\]\s+(\d+)\s+passed,\s+(\d+)\s+failed(?:,\s+(\d+)\s+skipped)?",
+        text,
+    )
+    if m_loia:
+        passed = int(m_loia.group(1))
+        failed = int(m_loia.group(2))
+        skipped = int(m_loia.group(3)) if m_loia.group(3) else 0
+        passed_names = re.findall(r"^PASS\s+(\S+)", text, flags=re.MULTILINE)
+        skipped_names = re.findall(r"^SKIP\s+(\S+)", text, flags=re.MULTILINE)
+        failed_names = list(dict.fromkeys(re.findall(r"^FAIL\s+(\S+)", text, flags=re.MULTILINE)))
+        all_names = passed_names + skipped_names + failed_names
+        suites = {name.split("/", 1)[0] for name in all_names if "/" in name}
+        return {
+            "total": passed + failed + skipped,
+            "suites": len(suites),
+            "passed": passed,
+            "failed": failed,
+            "skipped": skipped,
+            "disabled": 0,
+            "failed_tests": failed_names,
+            "skipped_tests": list(dict.fromkeys(skipped_names)),
+        }
+
     def _num(pattern: str) -> int:
         m = re.search(pattern, text)
         return int(m.group(1)) if m else 0
@@ -90,9 +116,15 @@ def run_suite(
             name=suite_name, status="missing_binary", binary=str(binary_path), returncode=-1,
             error=f"Binary not found: {binary_path}", elapsed_seconds=0.0, stats={}, stdout="", stderr="",
         )
-    cmd = [str(binary_path), f"--assets={assets_dir}", f"--engraving-data={engraving_data_dir}"]
+    cmd = [
+        str(binary_path),
+        f"--assets={assets_dir}",
+        f"--engraving-data={engraving_data_dir}",
+        "--verbose",
+        "--color=never",
+    ]
     if gtest_filter:
-        cmd.append(f"--gtest_filter={gtest_filter}")
+        cmd.append(f"--filter={gtest_filter}")
     t0 = time.perf_counter()
     with tempfile.TemporaryDirectory(prefix="gtest_") as tmp_cwd:
         try:

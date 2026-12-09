@@ -1,5 +1,11 @@
 #include "read_test_fixture.h"
 
+#include <algorithm>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
 #include <loia/btree.h>
 #include <loia/flat_set.h>
 
@@ -10,7 +16,7 @@ namespace read_test {
 
 loia::String g_assets;
 
-std::vector<loia::String> g_corpus;
+loia::Vec<loia::String> g_corpus;
 
 engrave::Engine *g_engine = nullptr;
 
@@ -31,18 +37,18 @@ std::string_view as_text(loia::Span<const loia::u8> bytes) {
 
 loia::Optional<loia::Box<engrave::Document>> open_path(loia::StrView path) {
     auto document = g_engine->open(path);
-    EXPECT_TRUE(document) << to_std_view(path) << ": " << document.error().message.c_str();
-    if (document) EXPECT_TRUE((*document)->page_count());
+    CHECK(document, "{}: {}", to_std_view(path), document.error().message.c_str());
+    if (document) CHECK((*document)->page_count());
     return document ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*document)) : loia::nullopt;
 }
 
 MasterScore &master_of(engrave::Document &document) {
     MasterScore *master = engrave::DocumentAccess::master_score(document);
-    EXPECT_NE(master, nullptr);
+    CHECK(master != nullptr);
     return *master;
 }
 
-std::int64_t ticks_of(const engrave::Fraction &value) { return value.num * whole_note_ticks / value.den; }
+loia::i64 ticks_of(const engrave::Fraction &value) { return value.num * whole_note_ticks / value.den; }
 
 loia::String write470_fixture() { return engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "engrave/tests/data/write470/minimal.mscx"); }
 
@@ -78,11 +84,11 @@ const char *type_name(const music::Json &kind) {
     return "unknown";
 }
 
-Row event_row(loia::StrView type, int tick, std::size_t staff, std::size_t voice, int ticks) {
+Row event_row(loia::StrView type, int tick, loia::usize staff, loia::usize voice, int ticks) {
     return to_std_string(loia::format("{} tick={} staff={} voice={} ticks={}", type, tick, staff, voice, ticks));
 }
 
-Row note_row(int tick, std::size_t staff, std::size_t voice, int pitch) {
+Row note_row(int tick, loia::usize staff, loia::usize voice, int pitch) {
     return to_std_string(loia::format("Note tick={} staff={} voice={} pitch={}", tick, staff, voice, pitch));
 }
 
@@ -93,8 +99,8 @@ std::string value_text(const music::Json &value) {
 // The rows the semantic dump reports for one score body.
 void oracle_rows(const music::Json &body, loia::BTreeMultiSet<Row> &rows) {
     const music::Json &events = music::json_at(body, "events");
-    for (std::size_t staff = 0; staff < events.size(); ++staff) {
-        for (std::size_t voice = 0; voice < events[staff].size(); ++voice) {
+    for (loia::usize staff = 0; staff < events.size(); ++staff) {
+        for (loia::usize voice = 0; voice < events[staff].size(); ++voice) {
             for (const music::Json &item : events[staff][voice].elements()) {
                 const int tick = music::json_as<int>(music::json_at(item, "tick"));
                 const int ticks = music::json_as<int>(music::json_at(item, "ticks"));
@@ -109,7 +115,7 @@ void oracle_rows(const music::Json &body, loia::BTreeMultiSet<Row> &rows) {
     for (const music::Json &signature : music::json_at(body, "signatures").elements()) {
         const loia::String type = music::json_as<loia::String>(music::json_at(signature, "type"));
         const int tick = music::json_as<int>(music::json_at(signature, "tick"));
-        const std::size_t staff = music::json_as<std::size_t>(music::json_at(signature, "staff"));
+        const loia::usize staff = music::json_as<loia::usize>(music::json_at(signature, "staff"));
         if (type == "Clef") {
             // The clef token depends on the score's concert pitch setting; the tick and
             // the staff are what the walk has to agree on.
@@ -128,19 +134,19 @@ const PropertyRead *property(const engrave::ElementInfo &element, loia::StrView 
     return nullptr;
 }
 
-std::int64_t int_property(const engrave::ElementInfo &element, loia::StrView name) {
+loia::i64 int_property(const engrave::ElementInfo &element, loia::StrView name) {
     const PropertyRead *read = property(element, name);
-    EXPECT_NE(read, nullptr) << element.type.c_str() << " " << engrave::to_string(element.id).c_str() << " has no " << to_std_view(name);
-    if (!read || !loia::holds_alternative<std::int64_t>(read->value)) return -1;
-    return loia::get<std::int64_t>(read->value);
+    CHECK(read != nullptr, "{} {} has no {}", element.type.c_str(), engrave::to_string(element.id).c_str(), to_std_view(name));
+    if (!read || !loia::holds_alternative<loia::i64>(read->value)) return -1;
+    return loia::get<loia::i64>(read->value);
 }
 
 // The rows a query reports, in the same form as oracle_rows.
 void query_rows(loia::Span<const engrave::ElementInfo> elements, loia::BTreeMultiSet<Row> &rows) {
     for (const engrave::ElementInfo &element : elements) {
         const auto tick = static_cast<int>(ticks_of(element.tick));
-        const auto staff = static_cast<std::size_t>(element.staff);
-        const auto voice = static_cast<std::size_t>(element.voice);
+        const auto staff = static_cast<loia::usize>(element.staff);
+        const auto voice = static_cast<loia::usize>(element.voice);
         if (element.type == "Note") {
             rows.insert(note_row(tick, staff, voice, static_cast<int>(int_property(element, "pitch"))));
         } else if (element.type == "Chord" || element.type == "Rest" || element.type == "MeasureRepeat") {
@@ -151,11 +157,11 @@ void query_rows(loia::Span<const engrave::ElementInfo> elements, loia::BTreeMult
             rows.insert(to_std_string(loia::format("KeySig tick={} staff={} value={}", tick, staff, int_property(element, "concertKey"))));
         } else if (element.type == "TimeSig") {
             const PropertyRead *read = property(element, "timesig");
-            EXPECT_NE(read, nullptr) << "a TimeSig has no timesig";
+            CHECK(read != nullptr, "a TimeSig has no timesig");
             const auto &sig = loia::get<engrave::Fraction>(read->value);
             rows.insert(to_std_string(loia::format("TimeSig tick={} staff={} value={}/{}", tick, staff, sig.num, sig.den)));
         } else {
-            ADD_FAILURE() << "the comparison covers no " << element.type.c_str();
+            CHECK(false, "the comparison covers no {}", element.type.c_str());
         }
     }
 }
@@ -173,15 +179,14 @@ void expect_same_rows(const loia::BTreeMultiSet<Row> &expected, const loia::BTre
         const int mine = found == got.end() ? 0 : found->second;
         if (mine == count) continue;
         if (reported++ < 20) {
-            ADD_FAILURE() << to_std_view(what) << ": " << row << " appears " << mine << " time(s) in the query, " << count
-                          << " in the oracle";
+            CHECK(false, "{}: {} appears {} time(s) in the query, {} in the oracle", to_std_view(what), row, mine, count);
         }
     }
     for (const auto &[row, count] : got) {
         if (wanted.contains(row)) continue;
-        if (reported++ < 20) ADD_FAILURE() << to_std_view(what) << ": the query has " << row << " " << count << " time(s), the oracle none";
+        if (reported++ < 20) CHECK(false, "{}: the query has {} {} time(s), the oracle none", to_std_view(what), row, count);
     }
-    if (reported > 20) ADD_FAILURE() << to_std_view(what) << ": " << reported - 20 << " more row(s) differ";
+    if (reported > 20) CHECK(false, "{}: {} more row(s) differ", to_std_view(what), reported - 20);
 }
 
 loia::Vec<loia::String> names(loia::Span<const loia::StrView> values) {
@@ -194,20 +199,20 @@ loia::Vec<loia::String> names(loia::Span<const loia::StrView> values) {
 /// Every element of the comparison's types in one score, asked for measure window by
 /// measure window so that a large score stays under the result cap, and page by page
 /// so that paging is part of every corpus run.
-loia::Vec<engrave::ElementInfo> read_all(engrave::Document &document, const engrave::ScoreSel &score, std::size_t measures) {
+loia::Vec<engrave::ElementInfo> read_all(engrave::Document &document, const engrave::ScoreSel &score, loia::usize measures) {
     loia::Vec<engrave::ElementInfo> elements;
-    for (std::size_t first = 0; first < measures; first += engrave::max_query_measures) {
+    for (loia::usize first = 0; first < measures; first += engrave::max_query_measures) {
         engrave::Query request;
         request.score = score;
         request.types = names(compared_types);
         request.props = names(compared_props);
-        request.first_measure = static_cast<std::int32_t>(first);
-        request.measure_count = static_cast<std::int32_t>(std::min(engrave::max_query_measures, measures - first));
-        for (std::size_t cursor = 0;;) {
+        request.first_measure = static_cast<loia::i32>(first);
+        request.measure_count = static_cast<loia::i32>(loia::min(engrave::max_query_measures, measures - first));
+        for (loia::usize cursor = 0;;) {
             request.cursor = cursor;
             auto page = document.query(request);
             if (!page) {
-                ADD_FAILURE() << "query: " << page.error().message.c_str();
+                CHECK(false, "query: {}", page.error().message.c_str());
                 return elements;
             }
             for (auto &el : page->elements) elements.push_back(loia::move(el));
@@ -242,7 +247,7 @@ loia::Optional<loia::Box<engrave::Document>> open_with(loia::StrView type) {
     return loia::nullopt;
 }
 
-std::uint64_t layout_count(const mu::engraving::Score &score) { return score.layout_state.whole_count + score.layout_state.range_count; }
+loia::u64 layout_count(const mu::engraving::Score &score) { return score.layout_state.whole_count + score.layout_state.range_count; }
 
 std::string dynamics_musicxml(std::string_view direction, std::string_view notations, std::string_view note_attributes) {
     return to_std_string(loia::format(R"xml(<score-partwise version="4.0">
@@ -258,12 +263,12 @@ std::vector<mu::engraving::Dynamic *> imported_dynamics(engrave::Document &docum
     engrave::Query query;
     query.types = loia::Vec<loia::String>::of("Dynamic");
     const auto result = document.query(query);
-    EXPECT_TRUE(result);
+    CHECK(result);
     std::vector<mu::engraving::Dynamic *> dynamics;
     if (!result) return dynamics;
     for (const auto &row : result->elements) {
         const auto element = engrave::resolve(master_of(document), row.id);
-        EXPECT_TRUE(element);
+        CHECK(element);
         if (element) dynamics.push_back(static_cast<mu::engraving::Dynamic *>(element->object));
     }
     return dynamics;
@@ -274,19 +279,19 @@ std::vector<mu::engraving::Dynamic *> imported_dynamics(engrave::Document &docum
 loia::Optional<loia::Box<engrave::Document>> dynamics_native_roundtrip(engrave::Document &document, std::string_view expected_text,
                                                                        engrave::Format format) {
     const auto saved = document.export_score({.format = format});
-    EXPECT_TRUE(saved);
+    CHECK(saved);
     if (!saved) return loia::nullopt;
     if (format == engrave::Format::MSCX && !expected_text.empty()) {
         const std::string xml(reinterpret_cast<const char *>(saved->data()), saved->size());
-        EXPECT_NE(xml.find(loia::format("<text>{}</text>", expected_text).c_str()), std::string::npos);
+        CHECK(xml.find(loia::format("<text>{}</text>", expected_text).c_str()) != std::string::npos);
     }
     if (format == engrave::Format::MSCX) {
         muse::XmlStreamReader reader(*saved);
         while (!reader.at_end()) reader.read_next();
-        EXPECT_FALSE(reader.is_error()) << reader.error_string().c_str();
+        CHECK(!reader.is_error(), "{}", reader.error_string().c_str());
     }
     auto reopened = g_engine->open(*saved, {.format = format});
-    EXPECT_TRUE(reopened);
+    CHECK(reopened);
     return reopened ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*reopened)) : loia::nullopt;
 }
 
@@ -347,12 +352,12 @@ void expect_s18_breaks(mu::engraving::Measure *measure, const std::vector<mu::en
     std::vector<LayoutBreakType> actual;
     for (auto *item : measure->el())
         if (item->is_layout_break()) actual.push_back(to_layout_break(item)->layout_break_type());
-    EXPECT_EQ(actual, expected);
+    CHECK(actual == expected);
     const auto contains = [&](auto type) { return std::find(expected.begin(), expected.end(), type) != expected.end(); };
-    EXPECT_EQ(measure->line_break(), contains(LayoutBreakType::LINE));
-    EXPECT_EQ(measure->page_break(), contains(LayoutBreakType::PAGE));
-    EXPECT_EQ(measure->section_break(), contains(LayoutBreakType::SECTION));
-    EXPECT_EQ(measure->no_break(), contains(LayoutBreakType::NOBREAK));
+    CHECK(measure->line_break() == contains(LayoutBreakType::LINE));
+    CHECK(measure->page_break() == contains(LayoutBreakType::PAGE));
+    CHECK(measure->section_break() == contains(LayoutBreakType::SECTION));
+    CHECK(measure->no_break() == contains(LayoutBreakType::NOBREAK));
 }
 
 // Compare the output across an explicit ownership boundary, not only a reflow
@@ -363,14 +368,14 @@ void expect_discard_rebuild_parity(engrave::Document &document, mu::engraving::S
     const engrave::RenderOptions render{.score = selection, .format = engrave::RenderFormat::SVG};
     const engrave::ExportOptions save{.format = engrave::Format::MSCX, .score = selection};
     const auto native = document.export_score(save);
-    ASSERT_TRUE(native);
+    REQUIRE(native);
     const auto baseline = document.render(render);
-    ASSERT_TRUE(baseline);
+    REQUIRE(baseline);
     const auto positions = [&] {
         std::vector<double> values;
         for (auto kind : {engrave::PositionKind::MEASURE, engrave::PositionKind::SEGMENT}) {
             const auto result = document.positions(kind, selection);
-            EXPECT_TRUE(result);
+            CHECK(result);
             if (!result) continue;
             values.insert(values.end(), {result->page_width, result->page_height});
             for (const auto &item : result->elements)
@@ -383,7 +388,7 @@ void expect_discard_rebuild_parity(engrave::Document &document, mu::engraving::S
     const auto source = music::dump_json(music::semantic_dump(score.master_score()), 1);
     const auto revision = document.revision();
     auto *store = score.layout_data_store();
-    ASSERT_NE(store, nullptr);
+    REQUIRE(store != nullptr);
     std::vector<std::pair<const EngravingItem *, AuthoredOverrideTable>> overrides;
     const auto *registry = score.master_score()->eid_register();
     for (const auto &[eid, object] : registry->entries()) {
@@ -392,50 +397,50 @@ void expect_discard_rebuild_parity(engrave::Document &document, mu::engraving::S
         if (const auto *table = authored_override_table(item)) overrides.emplace_back(item, *table);
     }
     if (require_chord_overrides) {
-        ASSERT_TRUE(std::any_of(overrides.begin(), overrides.end(),
-                                [](const auto &entry) { return entry.first->is_chord() && !entry.second.entries.empty(); }));
+        REQUIRE(loia::any_of(overrides.begin(), overrides.end(),
+                             [](const auto &entry) { return entry.first->is_chord() && !entry.second.entries.empty(); }));
     }
     const auto check_source = [&] {
-        EXPECT_EQ(document.revision(), revision);
-        EXPECT_EQ(music::dump_json(music::semantic_dump(score.master_score()), 1), source);
+        CHECK(document.revision() == revision);
+        CHECK(music::dump_json(music::semantic_dump(score.master_score()), 1) == source);
         for (const auto &[owner, before] : overrides) {
             const auto *after = authored_override_table(owner);
-            ASSERT_NE(after, nullptr);
-            ASSERT_EQ(before.entries.size(), after->entries.size());
-            ASSERT_EQ(before.carriers.size(), after->carriers.size());
+            REQUIRE(after != nullptr);
+            REQUIRE(before.entries.size() == after->entries.size());
+            REQUIRE(before.carriers.size() == after->carriers.size());
             for (size_t i = 0; i < before.entries.size(); ++i) {
-                EXPECT_EQ(before.entries[i].child, after->entries[i].child);
-                EXPECT_EQ(before.entries[i].pid, after->entries[i].pid);
-                EXPECT_EQ(before.entries[i].value, after->entries[i].value);
-                EXPECT_EQ(before.entries[i].flags, after->entries[i].flags);
-                EXPECT_EQ(before.entries[i].unit, after->entries[i].unit);
+                CHECK(before.entries[i].child == after->entries[i].child);
+                CHECK(before.entries[i].pid == after->entries[i].pid);
+                CHECK(before.entries[i].value == after->entries[i].value);
+                CHECK(before.entries[i].flags == after->entries[i].flags);
+                CHECK(before.entries[i].unit == after->entries[i].unit);
             }
             for (size_t i = 0; i < before.carriers.size(); ++i) {
-                EXPECT_EQ(before.carriers[i].child, after->carriers[i].child);
-                EXPECT_EQ(before.carriers[i].type, after->carriers[i].type);
-                EXPECT_EQ(before.carriers[i].legacy_eid, after->carriers[i].legacy_eid);
-                EXPECT_EQ(before.carriers[i].track, after->carriers[i].track);
+                CHECK(before.carriers[i].child == after->carriers[i].child);
+                CHECK(before.carriers[i].type == after->carriers[i].type);
+                CHECK(before.carriers[i].legacy_eid == after->carriers[i].legacy_eid);
+                CHECK(before.carriers[i].track == after->carriers[i].track);
             }
         }
     };
     for (int cycle = 0; cycle < 3; ++cycle) {
-        SCOPED_TRACE(cycle);
-        ASSERT_GT(store->size(), 0u);
+        INFO("{}", cycle);
+        REQUIRE(store->size() > 0u);
         // Exercise page item queries while layout output still contains live shells.
-        for (auto *page : score.pages()) std::ignore = page->items(page->page_bounding_rect());
+        for (auto *page : score.pages()) loia::ignore = page->items(page->page_bounding_rect());
         const auto layouts = layout_count(score);
         engrave::DocumentAccess::impl(document).discard_layout_output(score);
-        EXPECT_EQ(score.layout_data_store(), store);
-        EXPECT_EQ(store->size(), 0u);
-        EXPECT_TRUE(score.layout_state.dirty);
-        EXPECT_EQ(score.layout_state.start, Fraction(0, 1));
-        EXPECT_EQ(score.layout_state.end, Fraction(-1, 1));
-        EXPECT_TRUE(score.pages().empty());
-        EXPECT_TRUE(score.systems().empty());
+        CHECK(score.layout_data_store() == store);
+        CHECK(store->size() == 0u);
+        CHECK(score.layout_state.dirty);
+        CHECK(score.layout_state.start == Fraction(0, 1));
+        CHECK(score.layout_state.end == Fraction(-1, 1));
+        CHECK(score.pages().empty());
+        CHECK(score.systems().empty());
         const auto check_segment = [](const Segment *segment) {
-            for (const auto &shape : segment->shapes()) EXPECT_TRUE(shape.empty());
-            EXPECT_EQ(segment->min_left(), 0.0);
-            EXPECT_EQ(segment->min_right(), 0.0);
+            for (const auto &shape : segment->shapes()) CHECK(shape.empty());
+            CHECK(segment->min_left() == 0.0);
+            CHECK(segment->min_right() == 0.0);
         };
         for (const MeasureBase *mb = score.first(); mb; mb = mb->next()) {
             if (!mb->is_measure()) continue;
@@ -457,22 +462,22 @@ void expect_discard_rebuild_parity(engrave::Document &document, mu::engraving::S
             for (auto *item : engrave::document_objects(*score.master_score())) {
                 if (!item->is_engraving_item() || item->score() != &score) continue;
                 const auto *view = to_engraving_item(item);
-                EXPECT_FALSE(view->has_layout_data());
-                std::ignore = view->ldata()->bbox();
-                std::ignore = view->shape();
+                CHECK(!view->has_layout_data());
+                loia::ignore = view->ldata()->bbox();
+                loia::ignore = view->shape();
             }
-            EXPECT_EQ(store->size(), 0u);
-            EXPECT_EQ(ItemLayoutSpy::count, 0u);
-            EXPECT_EQ(layout_count(score), layouts);
+            CHECK(store->size() == 0u);
+            CHECK(ItemLayoutSpy::count == 0u);
+            CHECK(layout_count(score) == layouts);
         }
         const auto rebuilt = document.render(render);
-        ASSERT_TRUE(rebuilt);
-        EXPECT_EQ(rebuilt->pages, baseline->pages);
-        EXPECT_EQ(layout_count(score), layouts + 1);
-        EXPECT_EQ(positions(), prepared_positions);
+        REQUIRE(rebuilt);
+        CHECK(rebuilt->pages == baseline->pages);
+        CHECK(layout_count(score) == layouts + 1);
+        CHECK(positions() == prepared_positions);
         const auto saved = document.export_score(save);
-        ASSERT_TRUE(saved);
-        EXPECT_EQ(*saved, *native);
+        REQUIRE(saved);
+        CHECK(*saved == *native);
         check_source();
     }
 }

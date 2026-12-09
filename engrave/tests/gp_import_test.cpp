@@ -1,6 +1,6 @@
 // Guitar Pro and PowerTab import of upstream's test data, through the library only.
 //
-//   engrave_gp_import_test --assets=<resources> [gtest options]
+//   engrave_gp_import_test --assets=<resources> [loia::test options]
 //
 // The library contract for bad input is a returned Error{InvalidInput}: the importer must
 // neither crash nor hand back a document without a score.  Upstream's fixtures include
@@ -10,20 +10,15 @@
 // file, the .gpx fixtures with their reference scores included, has to open.  The
 // reference MSCX files in that directory are not inputs and are skipped.
 
-#include <algorithm>
-#include <cstdint>
-#include <cstdio>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
-
-#include <gtest/gtest.h>
+#include <loia/algo.h>
 #include <loia/effect.h>
 #include <loia/flat_set.h>
 #include <loia/fmt.h>
+#include <loia/initializer_list.h>
+#include <loia/io.h>
 #include <loia/span.h>
 #include <loia/string.h>
+#include <loia/test.h>
 #include <loia/utility.h>
 #include <loia/vec.h>
 
@@ -55,13 +50,13 @@ auto &g_engine = engrave::test::core_env().engine;
 constexpr loia::StrView score_extensions[] = {".gp", ".gp3", ".gp4", ".gp5", ".gpx", ".ptb"};
 
 const auto malformed_fixtures = [] {
-    const std::string names[] = {
+    const loia::String names[] = {
         "midi-channel-out-of-range.gp4",
         "unknown-header.gp4",
         "unknown-version-string.gp4",
         "unsupported-version.gp4",
     };
-    return loia::FlatSet<std::string>::from_span(names);
+    return loia::FlatSet<loia::String>::from_span(names);
 }();
 
 loia::String test_data() {
@@ -69,23 +64,23 @@ loia::String test_data() {
     return dir;
 }
 
-std::vector<loia::String> score_files() {
-    std::vector<loia::String> files;
+loia::Vec<loia::String> score_files() {
+    loia::Vec<loia::String> files;
     const auto entries = engrave::fs::list_directory(test_data());
     if (!entries) return files;
     for (const auto &entry : *entries) {
         if (!engrave::fs::is_regular_file(entry.path)) continue;
         const loia::StrView ext = engrave::fs::extension(entry.path);
         const loia::Span<const loia::StrView> exts(score_extensions);
-        if (std::any_of(exts.begin(), exts.end(), [&](loia::StrView e) { return e == ext; })) files.push_back(entry.path);
+        if (loia::any_of(exts.begin(), exts.end(), [&](loia::StrView e) { return e == ext; })) files.push_back(entry.path);
     }
-    std::sort(files.begin(), files.end());
+    loia::sort(files.begin(), files.end());
     return files;
 }
 
 // Chords without a note crash layout when reading first note.
-std::size_t chords_without_notes(mu::engraving::Score *score) {
-    std::size_t count = 0;
+loia::usize chords_without_notes(mu::engraving::Score *score) {
+    loia::usize count = 0;
     for (mu::engraving::Measure *measure = score->first_measure(); measure; measure = measure->next_measure())
         for (mu::engraving::Segment *segment = measure->first(); segment; segment = segment->next())
             for (mu::engraving::EngravingItem *element : segment->elist())
@@ -99,40 +94,38 @@ mu::engraving::Chord *chord_at(mu::engraving::Measure *measure, const mu::engrav
     return (seg && seg->element(track) && seg->element(track)->is_chord()) ? to_chord(seg->element(track)) : nullptr;
 }
 
-TEST(GuitarProImport, EveryTestDataFileOpensOrReturnsAnError) {
-    const std::vector<loia::String> files = score_files();
-    ASSERT_GE(files.size(), 240u) << "the Guitar Pro test data is missing under " << test_data().c_str();
+TEST("GuitarProImport/EveryTestDataFileOpensOrReturnsAnError") {
+    const loia::Vec<loia::String> files = score_files();
+    REQUIRE(files.size() >= 240u, "the Guitar Pro test data is missing under {}", test_data().c_str());
 
-    std::vector<std::string> errors;
-    loia::FlatMap<std::string, std::string> rejected;
-    std::size_t opened = 0;
+    loia::Vec<loia::String> errors;
+    loia::FlatMap<loia::String, loia::String> rejected;
+    loia::usize opened = 0;
     for (const loia::String &path : files) {
         const loia::StrView fname = engrave::fs::filename(path);
-        const std::string name(fname.data(), fname.size());
-        SCOPED_TRACE(name);
+        const loia::String name(fname.data(), fname.size());
+        INFO("{}", name);
         auto document = g_engine->open(path);
         if (!document) {
             errors.push_back(name + ": " + document.error().message.c_str());
-            rejected.emplace(name, std::string(document.error().message.data(), document.error().message.size()));
+            rejected.emplace(name, loia::String(document.error().message.data(), document.error().message.size()));
             continue;
         }
         ++opened;
         mu::engraving::MasterScore *master = engrave::DocumentAccess::master_score(**document);
-        ASSERT_NE(master, nullptr) << "a document without a score";
-        EXPECT_NE(master->first_measure(), nullptr) << "a score without a measure";
-        EXPECT_FALSE(master->parts().empty()) << "a score without a part";
-        EXPECT_EQ(chords_without_notes(master), 0u) << "an imported chord holds no note";
+        REQUIRE(master != nullptr, "a document without a score");
+        CHECK(master->first_measure() != nullptr, "a score without a measure");
+        CHECK(!master->parts().empty(), "a score without a part");
+        CHECK(chords_without_notes(master) == 0u, "an imported chord holds no note");
     }
 
-    std::fprintf(stdout, "Guitar Pro test data: %zu score file(s), %zu opened, %zu returned an error\n", files.size(), opened,
-                 errors.size());
-    for (const std::string &line : errors) std::fprintf(stdout, "  error %s\n", line.c_str());
-    std::fflush(stdout);
-    EXPECT_GT(opened, 0u);
-    EXPECT_EQ(opened + errors.size(), files.size());
-    EXPECT_EQ(errors.size(), malformed_fixtures.size());
-    for (const auto &[name, message] : rejected) EXPECT_TRUE(malformed_fixtures.contains(name)) << name << " was rejected: " << message;
-    for (const std::string &name : malformed_fixtures) EXPECT_TRUE(rejected.contains(name)) << name << " is malformed but opened";
+    loia::println("Guitar Pro test data: {} score file(s), {} opened, {} returned an error", files.size(), opened, errors.size());
+    for (const loia::String &line : errors) loia::println("  error {}", line);
+    CHECK(opened > 0u);
+    CHECK(opened + errors.size() == files.size());
+    CHECK(errors.size() == malformed_fixtures.size());
+    for (const auto &[name, message] : rejected) CHECK(malformed_fixtures.contains(name), "{} was rejected: {}", name, message);
+    for (const loia::String &name : malformed_fixtures) CHECK(rejected.contains(name), "{} is malformed but opened", name);
 }
 
 struct SlideImporter : mu::iex::guitarpro::GuitarPro3 {
@@ -144,9 +137,9 @@ struct SlideImporter : mu::iex::guitarpro::GuitarPro3 {
     using GuitarPro::shift_slide;
 };
 
-TEST(GuitarProImport, CreateSlideFindsPreviousChordAcrossOtherTracksAndSkipsMissingStart) {
+TEST("GuitarProImport/CreateSlideFindsPreviousChordAcrossOtherTracksAndSkipsMissingStart") {
     using namespace mu::engraving;
-    constexpr std::string_view xml = R"(<museScore version="4.60"><Score><Division>480</Division>
+    constexpr loia::StrView xml = R"(<museScore version="4.60"><Score><Division>480</Division>
 <Part><Staff id="1"/><Instrument id="g1"><trackName>Guitar 1</trackName><instrumentId>pluck.guitar</instrumentId></Instrument></Part>
 <Part><Staff id="2"/><Instrument id="g2"><trackName>Guitar 2</trackName><instrumentId>pluck.guitar</instrumentId></Instrument></Part>
 <Staff id="1"><Measure>
@@ -166,11 +159,11 @@ TEST(GuitarProImport, CreateSlideFindsPreviousChordAcrossOtherTracksAndSkipsMiss
 </Measure></Staff></Score></museScore>)";
 
     auto opened = g_engine->open(loia::as_bytes(loia::Span<const char>(xml.data(), xml.size())));
-    ASSERT_TRUE(opened) << opened.error().message.c_str();
+    REQUIRE(opened, "{}", opened.error().message.c_str());
     MasterScore *master = engrave::DocumentAccess::master_score(**opened);
-    ASSERT_NE(master, nullptr);
+    REQUIRE(master != nullptr);
     Measure *measure = master->first_measure();
-    ASSERT_NE(measure, nullptr);
+    REQUIRE(measure != nullptr);
 
     Chord *first_chord = chord_at(measure, Fraction(0, 1), 0);
     Chord *shift_start = chord_at(measure, Fraction(1, 4), 0);
@@ -178,89 +171,89 @@ TEST(GuitarProImport, CreateSlideFindsPreviousChordAcrossOtherTracksAndSkipsMiss
     Chord *after_rest = chord_at(measure, Fraction(7, 8), 0);
     Chord *legato_start = chord_at(measure, Fraction(0, 1), 5);
     Chord *legato_end = chord_at(measure, Fraction(1, 2), 5);
-    ASSERT_TRUE(first_chord && shift_start && shift_end && after_rest && legato_start && legato_end);
+    REQUIRE((first_chord && shift_start && shift_end && after_rest && legato_start && legato_end));
 
-    ASSERT_NE(shift_end->segment()->prev1(SegmentType::CHORD_REST), nullptr);
-    EXPECT_EQ(shift_end->segment()->prev1(SegmentType::CHORD_REST)->tick(), Fraction(3, 8));
-    EXPECT_EQ(shift_end->segment()->prev1(SegmentType::CHORD_REST)->element(0), nullptr);
-    EXPECT_EQ(legato_end->segment()->prev1(SegmentType::CHORD_REST)->element(5), nullptr);
+    REQUIRE(shift_end->segment()->prev1(SegmentType::CHORD_REST) != nullptr);
+    CHECK(shift_end->segment()->prev1(SegmentType::CHORD_REST)->tick() == Fraction(3, 8));
+    CHECK(shift_end->segment()->prev1(SegmentType::CHORD_REST)->element(0) == nullptr);
+    CHECK(legato_end->segment()->prev1(SegmentType::CHORD_REST)->element(5) == nullptr);
 
     SlideImporter importer(master);
     importer.create_slide(SlideImporter::shift_slide, first_chord, 0);
     importer.create_slide(SlideImporter::legato_slide, first_chord, 0);
     importer.create_slide(SlideImporter::shift_slide, after_rest, 0);
     importer.create_slide(SlideImporter::legato_slide, after_rest, 0);
-    EXPECT_FALSE(first_chord->ends_note_anchored_line());
-    EXPECT_FALSE(after_rest->ends_note_anchored_line());
-    EXPECT_TRUE(master->spanner().empty());
+    CHECK(!first_chord->ends_note_anchored_line());
+    CHECK(!after_rest->ends_note_anchored_line());
+    CHECK(master->spanner().empty());
 
     importer.create_slide(SlideImporter::shift_slide, shift_end, 0);
     importer.create_slide(SlideImporter::legato_slide, legato_end, 1);
 
-    ASSERT_EQ(shift_end->up_note()->spanner_back().size(), 1u);
+    REQUIRE(shift_end->up_note()->spanner_back().size() == 1u);
     auto *shift_gliss = to_glissando(shift_end->up_note()->spanner_back().front());
-    EXPECT_EQ(shift_gliss->start_element(), shift_start->up_note());
-    EXPECT_EQ(shift_gliss->end_element(), shift_end->up_note());
-    EXPECT_TRUE(shift_gliss->glissando_shift());
-    EXPECT_TRUE(shift_end->ends_note_anchored_line());
+    CHECK(shift_gliss->start_element() == shift_start->up_note());
+    CHECK(shift_gliss->end_element() == shift_end->up_note());
+    CHECK(shift_gliss->glissando_shift());
+    CHECK(shift_end->ends_note_anchored_line());
 
-    ASSERT_EQ(legato_end->up_note()->spanner_back().size(), 1u);
+    REQUIRE(legato_end->up_note()->spanner_back().size() == 1u);
     auto *legato_gliss = to_glissando(legato_end->up_note()->spanner_back().front());
-    EXPECT_EQ(legato_gliss->start_element(), legato_start->up_note());
-    EXPECT_EQ(legato_gliss->end_element(), legato_end->up_note());
-    EXPECT_FALSE(legato_gliss->glissando_shift());
-    EXPECT_TRUE(legato_end->ends_note_anchored_line());
+    CHECK(legato_gliss->start_element() == legato_start->up_note());
+    CHECK(legato_gliss->end_element() == legato_end->up_note());
+    CHECK(!legato_gliss->glissando_shift());
+    CHECK(legato_end->ends_note_anchored_line());
 
-    ASSERT_EQ(master->spanner().size(), 1u);
+    REQUIRE(master->spanner().size() == 1u);
     Spanner *slur = master->spanner().begin()->second;
-    ASSERT_TRUE(slur && slur->is_slur());
-    EXPECT_EQ(slur->start_element(), legato_start);
-    EXPECT_EQ(slur->end_element(), legato_end);
+    REQUIRE((slur && slur->is_slur()));
+    CHECK(slur->start_element() == legato_start);
+    CHECK(slur->end_element() == legato_end);
 
     importer.create_slur(true, 0, shift_start);
     importer.create_slide(SlideImporter::legato_slide, after_rest, 0);
     importer.create_slur(false, 0, shift_end);
-    ASSERT_EQ(master->spanner().size(), 2u);
+    REQUIRE(master->spanner().size() == 2u);
     const auto open_slur = master->spanner().find(shift_start->tick().ticks());
-    ASSERT_NE(open_slur, master->spanner().end());
-    ASSERT_TRUE(open_slur->second->is_slur());
-    EXPECT_EQ(open_slur->second->start_element(), shift_start);
-    EXPECT_EQ(open_slur->second->end_element(), shift_end);
-    EXPECT_EQ(open_slur->second->tick2(), shift_end->tick());
+    REQUIRE(open_slur != master->spanner().end());
+    REQUIRE(open_slur->second->is_slur());
+    CHECK(open_slur->second->start_element() == shift_start);
+    CHECK(open_slur->second->end_element() == shift_end);
+    CHECK(open_slur->second->tick2() == shift_end->tick());
 
-    ASSERT_TRUE((*opened)->render({.format = engrave::RenderFormat::SVG}));
+    REQUIRE((*opened)->render({.format = engrave::RenderFormat::SVG}));
 }
 
 struct GpWriter {
     loia::Vec<loia::u8> bytes;
 
-    void u8(uint8_t v) { bytes.push_back(v); }
+    void u8(loia::u8 v) { bytes.push_back(v); }
 
     template <typename... B>
     void put(B... v) {
-        (u8(static_cast<uint8_t>(v)), ...);
+        (u8(static_cast<loia::u8>(v)), ...);
     }
 
-    void i32(int32_t v) {
-        const auto u = static_cast<uint32_t>(v);
-        for (int shift = 0; shift < 32; shift += 8) u8(static_cast<uint8_t>((u >> shift) & 0xffu));
+    void i32(loia::i32 v) {
+        const auto u = static_cast<loia::u32>(v);
+        for (int shift = 0; shift < 32; shift += 8) u8(static_cast<loia::u8>((u >> shift) & 0xffu));
     }
 
     template <typename... I>
     void i32s(I... v) {
-        (i32(static_cast<int32_t>(v)), ...);
+        (i32(static_cast<loia::i32>(v)), ...);
     }
 
-    void zeros(size_t n) { bytes.resize(bytes.size() + n, loia::u8{0}); }
+    void zeros(loia::usize n) { bytes.resize(bytes.size() + n, loia::u8{0}); }
 
-    void delphi(std::string_view s) {
-        i32(static_cast<int32_t>(s.size() + 1));
-        u8(static_cast<uint8_t>(s.size()));
+    void delphi(loia::StrView s) {
+        i32(static_cast<loia::i32>(s.size() + 1));
+        u8(static_cast<loia::u8>(s.size()));
         for (unsigned char c : s) u8(c);
     }
 
-    void pascal_fixed(std::string_view s, size_t cap) {
-        u8(static_cast<uint8_t>(s.size()));
+    void pascal_fixed(loia::StrView s, loia::usize cap) {
+        u8(static_cast<loia::u8>(s.size()));
         for (unsigned char c : s) u8(c);
         zeros(cap - s.size());
     }
@@ -268,17 +261,18 @@ struct GpWriter {
 
 // One beat of a single-note voice: string < 0 is a rest; grace_fret >= 0 encodes a GP3 grace-note slide.
 struct GpBeat {
-    int8_t len = 0; // -1 half, 0 quarter, 1 eighth
+    loia::i8 len = 0; // -1 half, 0 quarter, 1 eighth
     int string = -1;
     int fret = 0;
     bool slide = false;
     int grace_fret = -1;
 };
 
-loia::Vec<loia::u8> build_gp_file(int ver, const std::vector<std::vector<GpBeat>> &g1, const std::vector<std::vector<GpBeat>> &g2,
-                                  std::string_view lyrics = {}) {
+using Staves = loia::InitList<loia::InitList<GpBeat>>;
+
+loia::Vec<loia::u8> build_gp_file(int ver, Staves g1, Staves g2, loia::StrView lyrics = {}) {
     const bool gp5 = ver == 5;
-    const std::vector<std::vector<GpBeat>> *staves[] = {&g1, &g2};
+    const Staves *staves[] = {&g1, &g2};
     const int bars = static_cast<int>(g1.size());
     GpWriter w;
     w.pascal_fixed(ver == 3 ? "FICHIER GUITAR PRO v3.00" : (gp5 ? "FICHIER GUITAR PRO v5.00" : "FICHIER GUITAR PRO v4.00"), 30);
@@ -320,8 +314,8 @@ loia::Vec<loia::u8> build_gp_file(int ver, const std::vector<std::vector<GpBeat>
 
     for (int bar = 0; bar < bars; ++bar) {
         for (int staff = 0; staff < 2; ++staff) {
-            const auto &beats = (*staves[staff])[bar];
-            w.i32(static_cast<int32_t>(beats.size()));
+            const auto &beats = staves[staff]->begin()[bar];
+            w.i32(static_cast<loia::i32>(beats.size()));
             for (const GpBeat &b : beats) {
                 w.put(0, b.len);
                 if (b.string < 0) {
@@ -349,7 +343,7 @@ loia::Vec<loia::u8> build_gp_file(int ver, const std::vector<std::vector<GpBeat>
     return loia::move(w.bytes);
 }
 
-loia::Vec<loia::u8> slide_file(int ver, std::string_view lyrics = {}) {
+loia::Vec<loia::u8> slide_file(int ver, loia::StrView lyrics = {}) {
     return build_gp_file(ver,
                          {{{0, 2, 2, true}, {0}, {0, 2, 4}, {0, 1, 5, true}},
                           {{0, 1, 7}, {0, 0, 1, true}, {0, 3, 2}, {0, 0, 3}},
@@ -357,46 +351,46 @@ loia::Vec<loia::u8> slide_file(int ver, std::string_view lyrics = {}) {
                          {{{1, 2, 9}, {1, 2, 9}, {0, 2, 9}}, {}, {}}, lyrics);
 }
 
-TEST(GuitarProImport, GP3SlidesImportAcrossInterveningStaffGraceNoteAndMissingPartner) {
+TEST("GuitarProImport/GP3SlidesImportAcrossInterveningStaffGraceNoteAndMissingPartner") {
     using namespace mu::engraving;
     // Staff 1: beat 0 slide -> beat 1 across Staff 2's 1/8 note; beat 2 grace-note slide from fret 5; beat 3 unmatched slide.
     const auto gp3 = build_gp_file(3, {{{0, 0, 3, true}, {0, 0, 5}, {0, 0, 7, false, 5}, {0, 0, 8, true}}}, {{{1, 1, 1}, {1, 1, 3}}});
 
     auto opened = g_engine->open(gp3);
-    ASSERT_TRUE(opened) << opened.error().message.c_str();
+    REQUIRE(opened, "{}", opened.error().message.c_str());
     MasterScore *master = engrave::DocumentAccess::master_score(**opened);
-    ASSERT_NE(master, nullptr);
+    REQUIRE(master != nullptr);
     Measure *measure = master->first_measure();
-    ASSERT_NE(measure, nullptr);
+    REQUIRE(measure != nullptr);
 
     Chord *beat0 = chord_at(measure, Fraction(0, 1), 0);
     Chord *beat1 = chord_at(measure, Fraction(1, 4), 0);
     Chord *beat2 = chord_at(measure, Fraction(1, 2), 0);
     Chord *beat3 = chord_at(measure, Fraction(3, 4), 0);
     Chord *staff2_intervening = chord_at(measure, Fraction(1, 8), 4);
-    ASSERT_TRUE(beat0 && beat1 && beat2 && beat3 && staff2_intervening);
+    REQUIRE((beat0 && beat1 && beat2 && beat3 && staff2_intervening));
 
-    ASSERT_EQ(beat1->up_note()->spanner_back().size(), 1u);
+    REQUIRE(beat1->up_note()->spanner_back().size() == 1u);
     auto *inter_staff_gliss = to_glissando(beat1->up_note()->spanner_back().front());
-    EXPECT_EQ(inter_staff_gliss->start_element(), beat0->up_note());
-    EXPECT_EQ(inter_staff_gliss->end_element(), beat1->up_note());
-    EXPECT_TRUE(beat1->ends_note_anchored_line());
+    CHECK(inter_staff_gliss->start_element() == beat0->up_note());
+    CHECK(inter_staff_gliss->end_element() == beat1->up_note());
+    CHECK(beat1->ends_note_anchored_line());
 
-    ASSERT_EQ(beat2->grace_notes().size(), 1u);
+    REQUIRE(beat2->grace_notes().size() == 1u);
     Chord *grace_chord = beat2->grace_notes().front();
-    ASSERT_EQ(grace_chord->notes().size(), 1u);
+    REQUIRE(grace_chord->notes().size() == 1u);
     Note *grace_note = grace_chord->notes().front();
-    ASSERT_EQ(beat2->up_note()->spanner_back().size(), 1u);
+    REQUIRE(beat2->up_note()->spanner_back().size() == 1u);
     auto *grace_gliss = to_glissando(beat2->up_note()->spanner_back().front());
-    EXPECT_EQ(grace_gliss->start_element(), grace_note);
-    EXPECT_EQ(grace_gliss->end_element(), beat2->up_note());
-    EXPECT_FALSE(grace_chord->ends_note_anchored_line());
-    EXPECT_TRUE(beat2->ends_note_anchored_line());
+    CHECK(grace_gliss->start_element() == grace_note);
+    CHECK(grace_gliss->end_element() == beat2->up_note());
+    CHECK(!grace_chord->ends_note_anchored_line());
+    CHECK(beat2->ends_note_anchored_line());
 
-    EXPECT_TRUE(beat3->up_note()->spanner_for().empty());
-    EXPECT_TRUE(beat3->up_note()->spanner_back().empty());
-    EXPECT_FALSE(beat3->ends_note_anchored_line());
-    ASSERT_TRUE((*opened)->render({.format = engrave::RenderFormat::SVG}));
+    CHECK(beat3->up_note()->spanner_for().empty());
+    CHECK(beat3->up_note()->spanner_back().empty());
+    CHECK(!beat3->ends_note_anchored_line());
+    REQUIRE((*opened)->render({.format = engrave::RenderFormat::SVG}));
 }
 
 loia::Vec<loia::String> glissandi(mu::engraving::Score *score) {
@@ -410,14 +404,14 @@ loia::Vec<loia::String> glissandi(mu::engraving::Score *score) {
                     if (!sp->is_glissando() || !sp->end_element() || !sp->end_element()->is_note()) continue;
                     const Note *end = to_note(sp->end_element());
                     const auto &backs = end->spanner_back();
-                    EXPECT_EQ(std::count(backs.begin(), backs.end(), sp), 1);
+                    CHECK(loia::count(backs.begin(), backs.end(), sp) == 1);
                     rows.push_back(loia::format("{} {} s{} f{} -> {} {} s{} f{}", note->track(), note->tick().ticks(), note->string(),
                                                 note->fret(), end->track(), end->tick().ticks(), end->string(), end->fret()));
                 }
             }
         }
     }
-    std::sort(rows.begin(), rows.end());
+    loia::sort(rows.begin(), rows.end());
     return rows;
 }
 
@@ -428,67 +422,69 @@ void expect_slide_layout(mu::engraving::MasterScore *master) {
         return seg ? seg->cr(track) : nullptr;
     };
     ChordRest *rest = cr_at(480, 0);
-    ASSERT_TRUE(rest && rest->is_rest());
+    REQUIRE((rest && rest->is_rest()));
     ChordRest *other = cr_at(480, 4);
-    ASSERT_TRUE(other && other->is_chord());
-    EXPECT_EQ(to_chord(other)->up_note()->string(), 2);
+    REQUIRE((other && other->is_chord()));
+    CHECK(to_chord(other)->up_note()->string() == 2);
     ChordRest *first = cr_at(0, 0);
-    ASSERT_TRUE(first && first->is_chord());
-    EXPECT_EQ(to_chord(first)->up_note()->string(), 2);
-    EXPECT_EQ(to_chord(first)->up_note()->fret(), 2);
+    REQUIRE((first && first->is_chord()));
+    CHECK(to_chord(first)->up_note()->string() == 2);
+    CHECK(to_chord(first)->up_note()->fret() == 2);
 }
 
-TEST(GuitarProImport, GP4ShiftSlidesReachTheNextTwoChordsOnTheirStringAndTrack) {
+TEST("GuitarProImport/GP4ShiftSlidesReachTheNextTwoChordsOnTheirStringAndTrack") {
     auto opened = g_engine->open(slide_file(4));
-    ASSERT_TRUE(opened) << opened.error().message.c_str();
+    REQUIRE(opened, "{}", opened.error().message.c_str());
     mu::engraving::MasterScore *master = engrave::DocumentAccess::master_score(**opened);
-    ASSERT_NE(master, nullptr);
+    REQUIRE(master != nullptr);
     expect_slide_layout(master);
     const loia::Vec<loia::String> expected =
         loia::Vec<loia::String>::of("0 0 s2 f2 -> 0 960 s2 f4", "0 1440 s1 f5 -> 0 1920 s1 f7", "0 2400 s0 f1 -> 0 3360 s0 f3");
-    EXPECT_EQ(glissandi(master), expected);
-    ASSERT_TRUE((*opened)->render({.format = engrave::RenderFormat::SVG}));
+    CHECK(glissandi(master) == expected);
+    REQUIRE((*opened)->render({.format = engrave::RenderFormat::SVG}));
 }
 
-TEST(GuitarProImport, GP5ShiftSlidesReachTheNextChordOnTheirStringAndTrack) {
+TEST("GuitarProImport/GP5ShiftSlidesReachTheNextChordOnTheirStringAndTrack") {
     auto opened = g_engine->open(slide_file(5));
-    ASSERT_TRUE(opened) << opened.error().message.c_str();
+    REQUIRE(opened, "{}", opened.error().message.c_str());
     mu::engraving::MasterScore *master = engrave::DocumentAccess::master_score(**opened);
-    ASSERT_NE(master, nullptr);
+    REQUIRE(master != nullptr);
     expect_slide_layout(master);
     const loia::Vec<loia::String> expected = loia::Vec<loia::String>::of("0 0 s2 f2 -> 0 960 s2 f4", "0 1440 s1 f5 -> 0 1920 s1 f7",
                                                                          "0 2400 s0 f1 -> 0 3360 s0 f3", "0 3840 s4 f5 -> 0 5280 s4 f7");
-    EXPECT_EQ(glissandi(master), expected);
-    ASSERT_TRUE((*opened)->render({.format = engrave::RenderFormat::SVG}));
+    CHECK(glissandi(master) == expected);
+    REQUIRE((*opened)->render({.format = engrave::RenderFormat::SVG}));
 }
 
-TEST(GuitarProImport, GP5LyricsWithCrLfAndDoubleSpacesPreserveBeatAlignment) {
+TEST("GuitarProImport/GP5LyricsWithCrLfAndDoubleSpacesPreserveBeatAlignment") {
     using namespace mu::engraving;
     auto opened = g_engine->open(slide_file(5, "foo\r\nbar  baz"));
-    ASSERT_TRUE(opened) << opened.error().message.c_str();
+    REQUIRE(opened, "{}", opened.error().message.c_str());
     MasterScore *master = engrave::DocumentAccess::master_score(**opened);
-    ASSERT_NE(master, nullptr);
+    REQUIRE(master != nullptr);
 
-    std::vector<std::pair<int, std::string>> placed;
+    loia::Vec<loia::Pair<int, loia::String>> placed;
     for (Segment *seg = master->first_segment(SegmentType::CHORD_REST); seg; seg = seg->next1(SegmentType::CHORD_REST)) {
         ChordRest *cr = seg->cr(0);
         if (!cr || !cr->is_chord()) continue;
         for (const Lyrics *lyric : cr->lyrics()) {
             const loia::String text = lyric->plain_text();
-            placed.emplace_back(seg->tick().ticks(), std::string(text.data(), text.size()));
+            placed.emplace_back(seg->tick().ticks(), loia::String(text.data(), text.size()));
         }
     }
-    const std::vector<std::pair<int, std::string>> expected = {{0, "foo"}, {960, ""}, {1440, "bar"}, {1920, ""}, {2400, "baz"}};
-    EXPECT_EQ(placed, expected);
-    ASSERT_TRUE((*opened)->render({.format = engrave::RenderFormat::SVG}));
+    using Placed = loia::Pair<int, loia::String>;
+    const auto expected =
+        loia::Vec<Placed>::of(Placed{0, "foo"}, Placed{960, ""}, Placed{1440, "bar"}, Placed{1920, ""}, Placed{2400, "baz"});
+    CHECK(placed == expected);
+    REQUIRE((*opened)->render({.format = engrave::RenderFormat::SVG}));
 }
 
-loia::Vec<loia::u8> make_gp7_archive(std::string_view gpif) {
+loia::Vec<loia::u8> make_gp7_archive(loia::StrView gpif) {
     muse::io::Buffer buf;
     buf.open(muse::io::IODevice::WRITE_ONLY);
     {
         muse::ZipWriter writer(&buf);
-        constexpr std::string_view version = "7.0";
+        constexpr loia::StrView version = "7.0";
         writer.add_file("VERSION", loia::Span<const loia::u8>(reinterpret_cast<const loia::u8 *>(version.data()), version.size()));
         writer.add_file("Content/score.gpif", loia::Span<const loia::u8>(reinterpret_cast<const loia::u8 *>(gpif.data()), gpif.size()));
         writer.close();
@@ -496,8 +492,8 @@ loia::Vec<loia::u8> make_gp7_archive(std::string_view gpif) {
     return buf.data();
 }
 
-std::string minimal_gp7_xml(std::string_view time_text, std::string_view fermata_offset = {}) {
-    std::string xml = R"(<?xml version="1.0" encoding="utf-8"?><GPIF><GPVersion>7</GPVersion><GPRevision>12017</GPRevision>
+loia::String minimal_gp7_xml(loia::StrView time_text, loia::StrView fermata_offset = {}) {
+    loia::String xml = R"(<?xml version="1.0" encoding="utf-8"?><GPIF><GPVersion>7</GPVersion><GPRevision>12017</GPRevision>
 <Encoding><EncodingDescription>GP7</EncodingDescription></Encoding><Score><Title><![CDATA[]]></Title></Score>
 <MasterTrack><Tracks>0</Tracks><Automations><Automation><Type>Tempo</Type><Linear>false</Linear><Bar>0</Bar><Position>0</Position><Value>120 2</Value></Automation></Automations></MasterTrack>
 <Tracks><Track id="0"><Name><![CDATA[Guitar]]></Name><ShortName><![CDATA[Gt]]></ShortName>
@@ -522,22 +518,22 @@ std::string minimal_gp7_xml(std::string_view time_text, std::string_view fermata
     return xml;
 }
 
-TEST(GuitarProImport, GP7MalformedTimeSignatureAndFermataOffsetReturnInvalidInput) {
+TEST("GuitarProImport/GP7MalformedTimeSignatureAndFermataOffsetReturnInvalidInput") {
     const auto valid_bytes = make_gp7_archive(minimal_gp7_xml("4/4", "0/1"));
     auto valid = g_engine->open(valid_bytes.span(), {.format = engrave::Format::GUITAR_PRO});
-    ASSERT_TRUE(valid) << valid.error().message.c_str();
+    REQUIRE(valid, "{}", valid.error().message.c_str());
 
-    constexpr std::pair<std::string_view, std::string_view> bad_cases[] = {{"4", ""}, {"4/0", ""}, {"4/4", "1"}, {"4/4", "1/0"}};
+    constexpr loia::Pair<loia::StrView, loia::StrView> bad_cases[] = {{"4", ""}, {"4/0", ""}, {"4/4", "1"}, {"4/4", "1/0"}};
     for (const auto &[time_sig, fermata_off] : bad_cases) {
         const auto bytes = make_gp7_archive(minimal_gp7_xml(time_sig, fermata_off));
         auto res = g_engine->open(bytes.span(), {.format = engrave::Format::GUITAR_PRO});
-        ASSERT_FALSE(res);
-        EXPECT_EQ(res.error().code, engrave::ErrorCode::INVALID_INPUT);
+        REQUIRE(!res);
+        CHECK(res.error().code == engrave::ErrorCode::INVALID_INPUT);
     }
 }
 
-void append_i32_le(loia::Vec<loia::u8> &out, int32_t value) {
-    const auto u = static_cast<uint32_t>(value);
+void append_i32_le(loia::Vec<loia::u8> &out, loia::i32 value) {
+    const auto u = static_cast<loia::u32>(value);
     out.push_back(static_cast<loia::u8>(u & 0xFFu));
     out.push_back(static_cast<loia::u8>((u >> 8) & 0xFFu));
     out.push_back(static_cast<loia::u8>((u >> 16) & 0xFFu));
@@ -551,7 +547,7 @@ void append_empty_delphi_string(loia::Vec<loia::u8> &out) {
 
 loia::Vec<loia::u8> make_gp5_header_prefix() {
     loia::Vec<loia::u8> out;
-    constexpr std::string_view ver = "FICHIER GUITAR PRO v5.10";
+    constexpr loia::StrView ver = "FICHIER GUITAR PRO v5.10";
     out.push_back(static_cast<loia::u8>(ver.size()));
     for (char ch : ver) {
         out.push_back(static_cast<loia::u8>(ch));
@@ -566,14 +562,14 @@ loia::Vec<loia::u8> make_gp5_header_prefix() {
     return out;
 }
 
-TEST(GuitarProImport, GP5TruncatedCommentCountAndInvalidStaffCountFailCleanly) {
+TEST("GuitarProImport/GP5TruncatedCommentCountAndInvalidStaffCountFailCleanly") {
     // P1-1: Huge comment count immediately before EOF must stop without OOM or appending empty records.
     {
         auto bytes = make_gp5_header_prefix();
         append_i32_le(bytes, 0x7FFFFFFF);
         auto res = g_engine->open(bytes.span(), {.format = engrave::Format::GUITAR_PRO});
-        ASSERT_FALSE(res);
-        EXPECT_EQ(res.error().code, engrave::ErrorCode::INVALID_INPUT);
+        REQUIRE(!res);
+        CHECK(res.error().code == engrave::ErrorCode::INVALID_INPUT);
     }
 
     // P1-2: Invalid staff count (0) in GP5 must abort via init_dynamics() without reaching measure lookup.
@@ -600,7 +596,7 @@ TEST(GuitarProImport, GP5TruncatedCommentCountAndInvalidStaffCountFailCleanly) {
         for (int i = 0; i < mu::iex::guitarpro::gp_max_track_number * 2 * 12; ++i) {
             bytes.push_back(0);
         }
-        // articulations: 19 uint16_t entries; set entry 0 to measure 1 to guard against null deref if control kept going
+        // articulations: 19 loia::u16 entries; set entry 0 to measure 1 to guard against null deref if control kept going
         bytes.push_back(1);
         bytes.push_back(0);
         for (int i = 1; i < 19; ++i) {
@@ -612,39 +608,39 @@ TEST(GuitarProImport, GP5TruncatedCommentCountAndInvalidStaffCountFailCleanly) {
         append_i32_le(bytes, 0); // staves = 0 -> init_dynamics() must fail
 
         auto res = g_engine->open(bytes.span(), {.format = engrave::Format::GUITAR_PRO});
-        ASSERT_FALSE(res);
-        EXPECT_EQ(res.error().code, engrave::ErrorCode::INVALID_INPUT);
+        REQUIRE(!res);
+        CHECK(res.error().code == engrave::ErrorCode::INVALID_INPUT);
     }
 }
 
-TEST(GuitarProImport, GP7SkipMissingRhythmAndMissingBarPreservesTrackAlignment) {
+TEST("GuitarProImport/GP7SkipMissingRhythmAndMissingBarPreservesTrackAlignment") {
     using namespace mu::iex;
 
     const auto skip_handler = [](const OnImportDiagnostic::Request &) noexcept { return ImportRecovery::Skip; };
 
     // P1-3: Beat with unresolved rhythm ref or omitted Rhythm must abort by default and safely skip when Skip is chosen.
-    for (const std::string_view beat_xml : {
-             std::string_view(R"(<Beat id="0"><Dynamic>MF</Dynamic><Rhythm ref="999"/><Notes>0</Notes></Beat>)"),
-             std::string_view(R"(<Beat id="0"><Dynamic>MF</Dynamic><Notes>0</Notes></Beat>)"),
+    for (const loia::StrView beat_xml : {
+             loia::StrView(R"(<Beat id="0"><Dynamic>MF</Dynamic><Rhythm ref="999"/><Notes>0</Notes></Beat>)"),
+             loia::StrView(R"(<Beat id="0"><Dynamic>MF</Dynamic><Notes>0</Notes></Beat>)"),
          }) {
-        std::string xml = minimal_gp7_xml("4/4", "");
-        const std::string target = R"(<Beat id="0"><Dynamic>MF</Dynamic><Rhythm ref="0"/><Notes>0</Notes></Beat>)";
+        loia::String xml = minimal_gp7_xml("4/4", "");
+        const loia::String target = R"(<Beat id="0"><Dynamic>MF</Dynamic><Rhythm ref="0"/><Notes>0</Notes></Beat>)";
         const auto pos = xml.find(target);
-        ASSERT_NE(pos, std::string::npos);
-        xml.replace(pos, target.size(), beat_xml);
+        REQUIRE(pos);
+        xml = xml.substr(0, *pos) + beat_xml + xml.substr(*pos + target.size());
 
         const auto bytes = make_gp7_archive(xml);
         const auto default_res = g_engine->open(bytes.span(), {.format = engrave::Format::GUITAR_PRO});
-        ASSERT_FALSE(default_res);
-        EXPECT_EQ(default_res.error().code, engrave::ErrorCode::INVALID_INPUT);
+        REQUIRE(!default_res);
+        CHECK(default_res.error().code == engrave::ErrorCode::INVALID_INPUT);
 
         loia::EffectScope<OnImportDiagnostic> scope(skip_handler);
         const auto skip_res = g_engine->open(bytes.span(), {.format = engrave::Format::GUITAR_PRO});
-        ASSERT_TRUE(skip_res) << skip_res.error().message.c_str();
+        REQUIRE(skip_res, "{}", skip_res.error().message.c_str());
     }
 
     // P1-4: Two-track GP7 with missing Bar ID on track 0 must preserve track 1 alignment when Skip is chosen.
-    const std::string two_track_xml = R"(<?xml version="1.0" encoding="utf-8"?>
+    const loia::String two_track_xml = R"(<?xml version="1.0" encoding="utf-8"?>
 <GPIF><GPVersion>7.5.0</GPVersion><Score><Title>T</Title></Score>
 <MasterTrack><Tracks>0 1</Tracks><Automations><Automation><Type>Tempo</Type><Linear>false</Linear><Bar>0</Bar><Position>0</Position><Value>120 2</Value></Automation></Automations></MasterTrack>
 <Tracks>
@@ -668,21 +664,21 @@ TEST(GuitarProImport, GP7SkipMissingRhythmAndMissingBarPreservesTrackAlignment) 
 
     const auto two_track_bytes = make_gp7_archive(two_track_xml);
     const auto default_two = g_engine->open(two_track_bytes.span(), {.format = engrave::Format::GUITAR_PRO});
-    ASSERT_FALSE(default_two);
-    EXPECT_EQ(default_two.error().code, engrave::ErrorCode::INVALID_INPUT);
+    REQUIRE(!default_two);
+    CHECK(default_two.error().code == engrave::ErrorCode::INVALID_INPUT);
 
     loia::EffectScope<OnImportDiagnostic> scope(skip_handler);
     auto skip_two = g_engine->open(two_track_bytes.span(), {.format = engrave::Format::GUITAR_PRO});
-    ASSERT_TRUE(skip_two) << skip_two.error().message.c_str();
+    REQUIRE(skip_two, "{}", skip_two.error().message.c_str());
 
     mu::engraving::MasterScore *master = engrave::DocumentAccess::master_score(**skip_two);
-    ASSERT_NE(master, nullptr);
-    ASSERT_EQ(master->nstaves(), 2u);
+    REQUIRE(master != nullptr);
+    REQUIRE(master->nstaves() == 2u);
     const mu::engraving::Measure *m = master->first_measure();
-    ASSERT_NE(m, nullptr);
+    REQUIRE(m != nullptr);
 
-    size_t staff0_chords = 0;
-    size_t staff1_chords = 0;
+    loia::usize staff0_chords = 0;
+    loia::usize staff1_chords = 0;
     for (mu::engraving::Segment *seg = m->first(mu::engraving::SegmentType::CHORD_REST); seg;
          seg = seg->next(mu::engraving::SegmentType::CHORD_REST)) {
         if (auto *e0 = seg->element(0); e0 && e0->is_chord()) {
@@ -692,8 +688,8 @@ TEST(GuitarProImport, GP7SkipMissingRhythmAndMissingBarPreservesTrackAlignment) 
             ++staff1_chords;
         }
     }
-    EXPECT_EQ(staff0_chords, 0u);
-    EXPECT_EQ(staff1_chords, 1u);
+    CHECK(staff0_chords == 0u);
+    CHECK(staff1_chords == 1u);
 }
 
 } // namespace

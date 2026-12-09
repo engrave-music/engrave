@@ -608,8 +608,12 @@ def main():
         "--corpus=" + str(REPO_ROOT / "tests/data/inputs/golden"),
     ]
     if a.no_audio:
-        output_args.append(
-            "--gtest_filter=-Audio.*:AudioInternal.*:RuntimeAssets.SoundFontReplacementChangesTheNextRenderAndIsAtomic"
+        output_args.extend(
+            [
+                "--exclude=Audio/*",
+                "--exclude=AudioInternal/*",
+                "--exclude=RuntimeAssets/SoundFontReplacementChangesTheNextRenderAndIsAtomic",
+            ]
         )
     else:
         run(
@@ -684,8 +688,8 @@ def main():
                     command=[a.build_dir / (binary + suffix), *arguments],
                     cwd=cwd,
                     env={
-                        "GTEST_TOTAL_SHARDS": str(shards),
-                        "GTEST_SHARD_INDEX": str(shard),
+                        "TEST_TOTAL_SHARDS": str(shards),
+                        "TEST_SHARD_INDEX": str(shard),
                         "TMPDIR": str(scratch),
                         "TMP": str(scratch),
                         "TEMP": str(scratch),

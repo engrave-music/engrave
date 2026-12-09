@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Existing upstream project examples retain the repository GPL-3.0-only licence.
-#include <string>
-#include <string_view>
-#include <vector>
 
-#include <gtest/gtest.h>
 #include <loia/span.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/test.h>
+#include <loia/vec.h>
 
 #include "core_test_env.h"
 #include "engrave/src/api/state.h"
@@ -25,14 +25,14 @@ using Json = music::Json;
 
 Json events(engrave::Document &doc) { return music::json_at(music::semantic_dump(engrave::DocumentAccess::master_score(doc)), "events"); }
 
-auto open_mnx(std::string_view s) {
+auto open_mnx(loia::StrView s) {
     return engine->open(loia::as_bytes(loia::Span<const char>(s.data(), s.size())), {.format = engrave::Format::MNX});
 }
 
-std::vector<loia::String> project_mnx_files() {
-    std::vector<loia::String> out;
+loia::Vec<loia::String> project_mnx_files() {
+    loia::Vec<loia::String> out;
     const auto entries = engrave::fs::list_directory(data);
-    EXPECT_TRUE(entries);
+    CHECK(entries);
     if (!entries) return out;
     for (const auto &entry : *entries)
         if (engrave::fs::extension(entry.path) == ".mnx") out.push_back(entry.path);
@@ -56,18 +56,18 @@ Json sounding_events(const Json &dump) {
     return Json(loia::move(out_staves));
 }
 
-TEST(MnxImport, UpstreamSemanticReferences) {
+TEST("MnxImport/UpstreamSemanticReferences") {
     const auto files = project_mnx_files();
-    ASSERT_EQ(files.size(), 37u);
+    REQUIRE(files.size() == 37u);
     bool sniffed_once = false;
     for (const auto &path : files) {
         const loia::StrView fname = engrave::fs::filename(path);
-        SCOPED_TRACE(std::string(fname.data(), fname.size()));
+        INFO("{}", loia::String(fname.data(), fname.size()));
         auto opened = engine->open(path);
-        ASSERT_TRUE(opened) << opened.error().message.c_str();
+        REQUIRE(opened, "{}", opened.error().message.c_str());
         const loia::StrView stem = engrave::fs::stem(path);
         auto reference = engine->open(engrave::fs::join(data, loia::String(stem) + "_ref.mscx"));
-        ASSERT_TRUE(reference) << reference.error().message.c_str();
+        REQUIRE(reference, "{}", reference.error().message.c_str());
         if (stem == "tupletHiddenRest") {
             // Retained MSCX reference loses A4 at tick 1280 when filling the leading tuplet gap.
             const auto dump = events(**opened);
@@ -81,25 +81,24 @@ TEST(MnxImport, UpstreamSemanticReferences) {
                                                        music::json_array_of(0, 960, 320, 72), music::json_array_of(0, 1280, 320, 69),
                                                        music::json_array_of(0, 1600, 320, 67), music::json_array_of(1, 0, 320, 64),
                                                        music::json_array_of(1, 320, 640, 65));
-            EXPECT_TRUE(music::json_equal(Json(loia::move(actual)), expected));
-            EXPECT_EQ(music::json_as<loia::String>(music::json_at(dump[0][0][0], "kind")), "rest");
-            EXPECT_EQ(music::json_as<int>(music::json_at(dump[0][0][0], "ticks")), 320);
+            CHECK(music::json_equal(Json(loia::move(actual)), expected));
+            CHECK((music::json_as<loia::String>(music::json_at(dump[0][0][0], "kind"))) == "rest");
+            CHECK((music::json_as<int>(music::json_at(dump[0][0][0], "ticks"))) == 320);
             const auto voice1 = dump[0][1].elements();
-            ASSERT_FALSE(voice1.empty());
-            EXPECT_EQ(music::json_as<int>(music::json_at(voice1.back(), "ticks")), 960);
-            EXPECT_TRUE(
-                music::json_equal(music::json_at(music::json_at(dump[0][0][2], "notes")[0], "tieTo"), music::json_array_of(960, 0, 72)));
+            REQUIRE(!voice1.empty());
+            CHECK((music::json_as<int>(music::json_at(voice1.back(), "ticks"))) == 960);
+            CHECK(music::json_equal(music::json_at(music::json_at(dump[0][0][2], "notes")[0], "tieTo"), music::json_array_of(960, 0, 72)));
         } else {
-            EXPECT_TRUE(music::json_equal(sounding_events(events(**opened)), sounding_events(events(**reference))));
+            CHECK(music::json_equal(sounding_events(events(**opened)), sounding_events(events(**reference))));
         }
         if (!sniffed_once) {
             // Byte input without a filename exercises JSON content sniffing once.
             sniffed_once = true;
             const auto bytes = engrave::fs::read_file_bytes(path);
-            ASSERT_TRUE(bytes);
+            REQUIRE(bytes);
             auto sniffed = engine->open(bytes->as_span());
-            ASSERT_TRUE(sniffed) << sniffed.error().message.c_str();
-            EXPECT_TRUE(music::json_equal(events(**opened), events(**sniffed)));
+            REQUIRE(sniffed, "{}", sniffed.error().message.c_str());
+            CHECK(music::json_equal(events(**opened), events(**sniffed)));
         }
     }
 }
@@ -108,8 +107,8 @@ Json core_content(engrave::Document &doc) {
     const auto dump = music::semantic_dump(engrave::DocumentAccess::master_score(doc));
     const auto &events_arr = music::json_at(dump, "events");
     loia::JsonArray notes, rests;
-    for (size_t staff = 0; staff < events_arr.size(); ++staff)
-        for (size_t voice = 0; voice < events_arr[staff].size(); ++voice)
+    for (loia::usize staff = 0; staff < events_arr.size(); ++staff)
+        for (loia::usize voice = 0; voice < events_arr[staff].size(); ++voice)
             for (const auto &event : events_arr[staff][voice].elements()) {
                 const auto kind = music::json_as<loia::StrView>(music::json_at(event, "kind"));
                 if (kind == "rest") {
@@ -129,65 +128,64 @@ Json core_content(engrave::Document &doc) {
     return Json(loia::move(result));
 }
 
-TEST(MnxExport, SchemaAndCoreRoundtrip) {
+TEST("MnxExport/SchemaAndCoreRoundtrip") {
     const auto references = engrave::fs::join(engrave::fs::parent_path(data), "mscx_reference_examples");
     for (const char *fixture : {"hello-world", "two-bar-c-major-scale", "three-note-chord-and-half-rest", "dotted-notes", "grand-staff",
                                 "parts", "multiple-voices", "tuplets"}) {
-        SCOPED_TRACE(fixture);
+        INFO("{}", fixture);
         auto opened = engine->open(engrave::fs::join(references, loia::String(fixture) + "_ref.mscx"));
-        ASSERT_TRUE(opened) << opened.error().message.c_str();
+        REQUIRE(opened, "{}", opened.error().message.c_str());
         const auto before = core_content(**opened);
-        ASSERT_FALSE(music::json_at(before, "notes").empty());
+        REQUIRE(!music::json_at(before, "notes").empty());
         mu::iex::mnxio::MnxExporter exporter(engrave::DocumentAccess::master_score(**opened));
         const auto result = exporter.export_mnx();
-        ASSERT_TRUE(result) << result.error().c_str();
+        REQUIRE(result, "{}", result.error().c_str());
         const loia::String bytes = mu::iex::mnxio::model::write_document(exporter.document());
         const auto reloaded = mu::iex::mnxio::model::load_document(bytes);
-        ASSERT_TRUE(reloaded) << reloaded.error().message.c_str();
-        if (!mnx_out.empty())
-            ASSERT_TRUE(engrave::fs::write_file_string(engrave::fs::join(mnx_out, loia::String(fixture) + ".mnx"), bytes));
+        REQUIRE(reloaded, "{}", reloaded.error().message.c_str());
+        if (!mnx_out.empty()) REQUIRE(engrave::fs::write_file_string(engrave::fs::join(mnx_out, loia::String(fixture) + ".mnx"), bytes));
         auto imported = open_mnx({bytes.data(), bytes.size()});
-        ASSERT_TRUE(imported) << imported.error().message.c_str();
-        EXPECT_TRUE(music::json_equal(core_content(**imported), before));
+        REQUIRE(imported, "{}", imported.error().message.c_str());
+        CHECK(music::json_equal(core_content(**imported), before));
     }
 }
 
-TEST(MnxExport, ProjectExamplesExportLoadableDocuments) {
+TEST("MnxExport/ProjectExamplesExportLoadableDocuments") {
     auto inputs = project_mnx_files();
     inputs.push_back(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/named_noteheads_perc.musicxml"));
-    EXPECT_GE(inputs.size(), 30U);
+    CHECK(inputs.size() >= 30U);
     for (const auto &path : inputs) {
         const loia::StrView fname = engrave::fs::filename(path);
-        SCOPED_TRACE(std::string(fname.data(), fname.size()));
+        INFO("{}", loia::String(fname.data(), fname.size()));
         auto opened = engine->open(path);
-        ASSERT_TRUE(opened) << opened.error().message.c_str();
+        REQUIRE(opened, "{}", opened.error().message.c_str());
         mu::iex::mnxio::MnxExporter exporter(engrave::DocumentAccess::master_score(**opened));
-        ASSERT_TRUE(exporter.export_mnx());
+        REQUIRE(exporter.export_mnx());
         const auto reloaded = mu::iex::mnxio::model::load_document(mu::iex::mnxio::model::write_document(exporter.document()));
-        EXPECT_TRUE(reloaded) << (reloaded ? "" : reloaded.error().message.c_str());
+        CHECK(reloaded, "{}", (reloaded ? "" : reloaded.error().message.c_str()));
     }
 }
 
-TEST(MnxImport, UnrepresentableTuplet) {
-    EXPECT_TRUE(open_mnx(
+TEST("MnxImport/UnrepresentableTuplet") {
+    CHECK(open_mnx(
         R"({"mnx":{"version":1},"global":{"measures":[{"time":{"count":4,"unit":4}}]},"parts":[{"measures":[{"sequences":[)"
         R"({"content":[{"type":"tuplet","inner":{"multiple":2,"duration":{"base":"quarter"}},"outer":{"multiple":1,"duration":{"base":"quarter","dots":5}},)"
         R"("content":[{"duration":{"base":"quarter"},"notes":[{"pitch":{"step":"C","octave":5}}]},{"duration":{"base":"quarter"},"notes":[{"pitch":{"step":"D","octave":5}}]}]},)"
         R"({"duration":{"base":"half"},"rest":{}},{"duration":{"base":"128th"},"rest":{}}]}]}]}]})"));
 }
 
-TEST(MnxImport, UnrepresentableContentImports) {
-    const auto open = [](const std::string &content, const std::string &measure_extra = "") {
+TEST("MnxImport/UnrepresentableContentImports") {
+    const auto open = [](const loia::String &content, const loia::String &measure_extra = "") {
         // Put the case in measure 2 so measureRepeat has a preceding measure to repeat.
-        const std::string input = R"({"mnx":{"version":1},"global":{"measures":[{"time":{"count":4,"unit":4}},{}]},"parts":[{"measures":[)"
-                                  R"({"sequences":[]},{)" +
-                                  measure_extra + R"("sequences":[{"content":[)" + content + R"(]}]}]}]})";
+        const loia::String input = R"({"mnx":{"version":1},"global":{"measures":[{"time":{"count":4,"unit":4}},{}]},"parts":[{"measures":[)"
+                                   R"({"sequences":[]},{)" +
+                                   measure_extra + R"("sequences":[{"content":[)" + content + R"(]}]}]}]})";
         auto opened = open_mnx(input);
-        EXPECT_TRUE(opened) << (opened ? "" : opened.error().message.c_str()) << "\n" << input;
+        CHECK(opened, "{}\n{}", (opened ? "" : opened.error().message.c_str()), input);
     };
-    const std::string chord =
+    const loia::String chord =
         R"({"id":"e1","duration":{"base":"quarter"},"notes":[{"id":"n1","pitch":{"step":"C","octave":4}},{"id":"n2","pitch":{"step":"E","octave":4}}]})";
-    const std::string rest3 = R"({"duration":{"base":"half","dots":1},"rest":{}})";
+    const loia::String rest3 = R"({"duration":{"base":"half","dots":1},"rest":{}})";
     open(chord + "," + rest3,
          R"("measureRepeat":{"number":1},"arpeggios":[{"position":{"fraction":[0,1]},"span":{"start":"n1","end":"n2"}}],)");
     open(
@@ -202,13 +200,13 @@ TEST(MnxImport, UnrepresentableContentImports) {
     open(R"({"type":"space","duration":[5,8]},{"duration":{"base":"quarter","dots":1},"rest":{}})");
 }
 
-TEST(MnxImport, InvalidInputAndRecovery) {
-    for (const std::string_view input :
+TEST("MnxImport/InvalidInputAndRecovery") {
+    for (const loia::StrView input :
          {"{", "{}", "{\"mnx\":{\"version\":27}}", "{\"mnx\":{\"version\":27},\"global\":{\"measures\":[]},\"parts\":[]}"}) {
         auto opened = open_mnx(input);
-        EXPECT_FALSE(opened);
-        if (!opened) EXPECT_EQ(opened.error().code, engrave::ErrorCode::INVALID_INPUT);
+        CHECK(!opened);
+        if (!opened) CHECK(opened.error().code == engrave::ErrorCode::INVALID_INPUT);
     }
-    EXPECT_TRUE(engine->open(engrave::fs::join(data, "tupletSimple.mnx")));
+    CHECK(engine->open(engrave::fs::join(data, "tupletSimple.mnx")));
 }
 } // namespace

@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <memory>
 #include <string_view>
 
-#include <gtest/gtest.h>
 #include <loia/limits.h>
 #include <loia/math.h>
+#include <loia/test.h>
 #include <loia/variant.h>
 
 #include "engrave/tests/handles_test_fixture.h"
@@ -17,7 +16,7 @@
 #include "engraving/playback/playbackcontext.h"
 #include "engraving/types/constants.h"
 
-TEST(AutomationJson, ReadsLegacyFieldsAndWritesSixDecimalPlaces) {
+TEST("AutomationJson/ReadsLegacyFieldsAndWritesSixDecimalPlaces") {
     using namespace mu::engraving;
     constexpr std::string_view source = R"([{"type":"Tempo","points":[
         {"tick":2.5,"outValue":0.123456789,"inValueKind":"FromPrevious"},
@@ -27,27 +26,27 @@ TEST(AutomationJson, ReadsLegacyFieldsAndWritesSixDecimalPlaces) {
     AutomationData data;
     AutomationRW::read(data, handles_test::as_bytes(source));
     const auto &curve = data.curve(tempo_key);
-    ASSERT_EQ(curve.size(), 2u);
-    ASSERT_TRUE(curve.contains(3));
-    EXPECT_DOUBLE_EQ(curve.at(3).value.out_value.raw(), 0.123456789);
-    EXPECT_TRUE(loia::holds_alternative<AutomationPoint::ArrivalFromPrevious>(curve.at(3).value.in_value));
-    ASSERT_TRUE(curve.contains(480));
-    EXPECT_DOUBLE_EQ(curve.at(480).value.out_value.raw(), 0.0);
-    EXPECT_TRUE(curve.at(480).generated);
+    REQUIRE(curve.size() == 2u);
+    REQUIRE(curve.contains(3));
+    CHECK_NEAR(curve.at(3).value.out_value.raw(), 0.123456789, 1e-9);
+    CHECK((loia::holds_alternative<AutomationPoint::ArrivalFromPrevious>(curve.at(3).value.in_value)));
+    REQUIRE(curve.contains(480));
+    CHECK_NEAR(curve.at(480).value.out_value.raw(), 0.0, 1e-9);
+    CHECK(curve.at(480).generated);
     const auto *arrival = loia::get_if<AutomationPoint::ExplicitArrival>(&curve.at(480).value.in_value);
-    ASSERT_NE(arrival, nullptr);
-    EXPECT_DOUBLE_EQ(arrival->value.raw(), 0.75);
-    EXPECT_TRUE(arrival->ease.is_none());
+    REQUIRE(arrival != nullptr);
+    CHECK_NEAR(arrival->value.raw(), 0.75, 1e-9);
+    CHECK(arrival->ease.is_none());
 
     AutomationRW::read(data, handles_test::as_bytes("[{"));
-    EXPECT_EQ(data.curve(tempo_key).size(), 2u);
+    CHECK(data.curve(tempo_key).size() == 2u);
     const auto original_curves = data.curves();
     AutomationRW::read(data, handles_test::as_bytes("[] garbage"));
-    EXPECT_EQ(data.curves(), original_curves);
+    CHECK(data.curves() == original_curves);
     const auto bytes_res = AutomationRW::write(data, false);
-    ASSERT_TRUE(bytes_res) << bytes_res.error().c_str();
+    REQUIRE(bytes_res, "{}", bytes_res.error().c_str());
     const auto &bytes = *bytes_res;
-    EXPECT_EQ(std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size()), R"([
+    CHECK(loia::StrView(reinterpret_cast<const char *>(bytes.data()), bytes.size()) == R"([
   {
     "points": [
       {
@@ -62,7 +61,7 @@ TEST(AutomationJson, ReadsLegacyFieldsAndWritesSixDecimalPlaces) {
 )");
 }
 
-TEST(AutomationJson, SkipsMalformedCurvesAndTicks) {
+TEST("AutomationJson/SkipsMalformedCurvesAndTicks") {
     using namespace mu::engraving;
     constexpr std::string_view source = R"([
         {"type":"Tempo"},
@@ -83,22 +82,22 @@ TEST(AutomationJson, SkipsMalformedCurvesAndTicks) {
     AutomationData data;
     AutomationRW::read(data, handles_test::as_bytes(source));
     const auto &curve = data.curve(tempo_key);
-    ASSERT_EQ(curve.size(), 1u);
-    ASSERT_TRUE(curve.contains(12));
+    REQUIRE(curve.size() == 1u);
+    REQUIRE(curve.contains(12));
     const auto *arrival = loia::get_if<AutomationPoint::ExplicitArrival>(&curve.at(12).value.in_value);
-    ASSERT_NE(arrival, nullptr);
-    EXPECT_DOUBLE_EQ(arrival->value.raw(), 1);
-    EXPECT_TRUE(arrival->ease.is_none());
+    REQUIRE(arrival != nullptr);
+    CHECK_NEAR(arrival->value.raw(), 1, 1e-9);
+    CHECK(arrival->ease.is_none());
 
     const auto staff_wide = AutomationCurveKey::staff(AutomationType::DYNAMICS, muse::ID(17));
     const auto &staff_curve = data.curve(staff_wide);
-    ASSERT_EQ(staff_curve.size(), 1u);
-    ASSERT_TRUE(staff_curve.contains(100));
-    EXPECT_DOUBLE_EQ(staff_curve.at(100).value.out_value.raw(), 0.25);
-    EXPECT_EQ(data.curves().size(), 2u);
+    REQUIRE(staff_curve.size() == 1u);
+    REQUIRE(staff_curve.contains(100));
+    CHECK_NEAR(staff_curve.at(100).value.out_value.raw(), 0.25, 1e-9);
+    CHECK(data.curves().size() == 2u);
 }
 
-TEST(AutomationJson, WritesScopedCurvesAndPreservesWideIntegers) {
+TEST("AutomationJson/WritesScopedCurvesAndPreservesWideIntegers") {
     using namespace mu::engraving;
     constexpr std::string_view source = R"([
         {"type":"Volume","partId":"4294967296","instrumentId":"flute/\"\n\u007f","points":[
@@ -115,21 +114,21 @@ TEST(AutomationJson, WritesScopedCurvesAndPreservesWideIntegers) {
         AutomationCurveKey::instrument(AutomationType::VOLUME, {muse::ID(4294967296ULL), loia::String("flute/\"\n\x7f")});
     const auto staff = AutomationCurveKey::staff(AutomationType::DYNAMICS, muse::ID(17), 2);
     const auto &volume = data.curve(instrument);
-    ASSERT_TRUE(volume.contains(0));
-    EXPECT_DOUBLE_EQ(volume.at(0).value.out_value.raw(), 2147483648.0);
+    REQUIRE(volume.contains(0));
+    CHECK_NEAR(volume.at(0).value.out_value.raw(), 2147483648.0, 1e-9);
     const auto *arrival = loia::get_if<AutomationPoint::ExplicitArrival>(&volume.at(0).value.in_value);
-    ASSERT_NE(arrival, nullptr);
-    EXPECT_DOUBLE_EQ(arrival->value.raw(), 2147483647.0);
-    EXPECT_DOUBLE_EQ(arrival->ease.t.raw(), 0.25);
-    EXPECT_DOUBLE_EQ(arrival->ease.value.raw(), -2147483648.0);
-    ASSERT_EQ(data.curve(staff).size(), 2u);
-    EXPECT_TRUE(data.curve(staff).contains(0));
-    EXPECT_TRUE(data.curve(staff).contains(2147483647));
+    REQUIRE(arrival != nullptr);
+    CHECK_NEAR(arrival->value.raw(), 2147483647.0, 1e-9);
+    CHECK_NEAR(arrival->ease.t.raw(), 0.25, 1e-9);
+    CHECK_NEAR(arrival->ease.value.raw(), -2147483648.0, 1e-9);
+    REQUIRE(data.curve(staff).size() == 2u);
+    CHECK(data.curve(staff).contains(0));
+    CHECK(data.curve(staff).contains(2147483647));
 
     const auto bytes_res = AutomationRW::write(data, false);
-    ASSERT_TRUE(bytes_res) << bytes_res.error().c_str();
+    REQUIRE(bytes_res, "{}", bytes_res.error().c_str());
     const auto &bytes = *bytes_res;
-    EXPECT_EQ(std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size()), R"([
+    CHECK(loia::StrView(reinterpret_cast<const char *>(bytes.data()), bytes.size()) == R"([
   {
     "points": [
       {
@@ -169,10 +168,10 @@ TEST(AutomationJson, WritesScopedCurvesAndPreservesWideIntegers) {
 )");
     AutomationData reloaded;
     AutomationRW::read(reloaded, bytes);
-    EXPECT_EQ(reloaded.curves(), data.curves());
+    CHECK(reloaded.curves() == data.curves());
 }
 
-TEST(AutomationJson, BoundaryTicksAreOverflowSafeInTimelineAndPlayback) {
+TEST("AutomationJson/BoundaryTicksAreOverflowSafeInTimelineAndPlayback") {
     using namespace mu::engraving;
     constexpr int k_min = loia::min_value<int>();
     constexpr int k_max = loia::max_value<int>();
@@ -187,21 +186,21 @@ TEST(AutomationJson, BoundaryTicksAreOverflowSafeInTimelineAndPlayback) {
     const double t_start = timeline.utick2utime(k_min);
     const double t_mid = timeline.utick2utime(0);
     const double t_end = timeline.utick2utime(k_max);
-    EXPECT_TRUE(loia::is_finite(t_start));
-    EXPECT_TRUE(loia::is_finite(t_mid));
-    EXPECT_TRUE(loia::is_finite(t_end));
-    EXPECT_LT(t_start, t_mid);
-    EXPECT_LT(t_mid, t_end);
-    EXPECT_EQ(timeline.utime2utick(t_start), k_min);
-    EXPECT_EQ(timeline.utime2utick(t_mid), 0);
-    EXPECT_EQ(timeline.utime2utick(t_end), k_max);
+    CHECK(loia::is_finite(t_start));
+    CHECK(loia::is_finite(t_mid));
+    CHECK(loia::is_finite(t_end));
+    CHECK(t_start < t_mid);
+    CHECK(t_mid < t_end);
+    CHECK(timeline.utime2utick(t_start) == k_min);
+    CHECK(timeline.utime2utick(t_mid) == 0);
+    CHECK(timeline.utime2utick(t_end) == k_max);
 
     // Exercise an inverse conversion spanning more than INT_MAX ticks from a single anchor.
     timeline.rebuild(TempoValues::of(loia::Pair{k_min, 2.0}, loia::Pair{k_max, 2.0}), {});
-    EXPECT_EQ(timeline.utime2utick(timeline.utick2utime(0)), 0);
-    EXPECT_EQ(timeline.utime2utick(timeline.utick2utime(k_max - 1)), k_max - 1);
-    EXPECT_EQ(timeline.utime2utick(-loia::infinity<double>()), k_min);
-    EXPECT_EQ(timeline.utime2utick(loia::infinity<double>()), k_max);
+    CHECK(timeline.utime2utick(timeline.utick2utime(0)) == 0);
+    CHECK(timeline.utime2utick(timeline.utick2utime(k_max - 1)) == k_max - 1);
+    CHECK(timeline.utime2utick(-loia::infinity<double>()) == k_min);
+    CHECK(timeline.utime2utick(loia::infinity<double>()) == k_max);
 
     constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
 <score-partwise version="4.0">
@@ -212,9 +211,9 @@ TEST(AutomationJson, BoundaryTicksAreOverflowSafeInTimelineAndPlayback) {
 </measure></part>
 </score-partwise>)";
     auto opened = handles_test::g_engine->open(handles_test::as_bytes(xml), {.format = engrave::Format::MUSIC_XML});
-    ASSERT_TRUE(opened);
+    REQUIRE(opened);
     auto &master = handles_test::master_of(**opened);
-    ASSERT_FALSE(master.staves().empty());
+    REQUIRE(!master.staves().empty());
 
     const auto staff_key = AutomationCurveKey::staff(AutomationType::DYNAMICS, master.staff(0)->id());
     AutomationCurve dynamics_curve;
@@ -222,12 +221,12 @@ TEST(AutomationJson, BoundaryTicksAreOverflowSafeInTimelineAndPlayback) {
     dynamics_curve.emplace(
         k_max, AutomationPoint{{.in_value = AutomationPoint::ExplicitArrival{muse::real_t(0.8)}, .out_value = muse::real_t(0.8)}});
     AutomationCurveMap curves;
-    curves.emplace(staff_key, std::move(dynamics_curve));
+    curves.emplace(staff_key, loia::move(dynamics_curve));
     auto automation = loia::make_arc<AutomationData>();
-    automation->set_curves(std::move(curves));
+    automation->set_curves(loia::move(curves));
     master.set_automation_data(loia::move(automation));
 
     PlaybackContext context(&master);
     const auto midpoint = context.appliable_dynamic_level(0, 0);
-    EXPECT_NEAR(midpoint, static_cast<muse::mpe::dynamic_level_t>(0.5 * muse::mpe::max_dynamic_level), 1);
+    CHECK_NEAR(midpoint, static_cast<muse::mpe::dynamic_level_t>(0.5 * muse::mpe::max_dynamic_level), 1);
 }

@@ -1,3 +1,10 @@
+#include <algorithm>
+#include <array>
+#include <memory>
+#include <string_view>
+#include <utility>
+#include <vector>
+
 #include "engraving/editing/edittimesig.h"
 #include "read_test_fixture.h"
 
@@ -77,17 +84,17 @@ mu::engraving::Chord *chord_at(mu::engraving::Score &score, mu::engraving::Fract
 void expect_line_on(const mu::engraving::Spanner *line, int start_pitch, mu::engraving::Fraction start_tick, int end_pitch,
                     mu::engraving::Fraction end_tick) {
     using namespace mu::engraving;
-    ASSERT_TRUE(line->start_element() && line->start_element()->is_note());
-    ASSERT_TRUE(line->end_element() && line->end_element()->is_note());
+    REQUIRE((line->start_element() && line->start_element()->is_note()));
+    REQUIRE((line->end_element() && line->end_element()->is_note()));
     const Note *start = to_note(line->start_element());
     const Note *end = to_note(line->end_element());
-    EXPECT_EQ(start->pitch(), start_pitch);
-    EXPECT_EQ(start->tick(), start_tick);
-    EXPECT_EQ(end->pitch(), end_pitch);
-    EXPECT_EQ(end->tick(), end_tick);
-    EXPECT_EQ(line->ownership_parent(), start);
-    EXPECT_EQ(std::ranges::count(start->spanner_for(), line), 1);
-    EXPECT_EQ(std::ranges::count(end->spanner_back(), line), 1);
+    CHECK(start->pitch() == start_pitch);
+    CHECK(start->tick() == start_tick);
+    CHECK(end->pitch() == end_pitch);
+    CHECK(end->tick() == end_tick);
+    CHECK(line->ownership_parent() == start);
+    CHECK(std::ranges::count(start->spanner_for(), line) == 1);
+    CHECK(std::ranges::count(end->spanner_back(), line) == 1);
 }
 
 bool split_tuplet_into_two_four(mu::engraving::MasterScore &master) {
@@ -107,13 +114,13 @@ bool split_tuplet_into_two_four(mu::engraving::MasterScore &master) {
 }
 } // namespace
 
-TEST(Read, TimeSigRewriteReanchorsNoteLinesAndGeneratedTies) {
+TEST("Read/TimeSigRewriteReanchorsNoteLinesAndGeneratedTies") {
     using namespace mu::engraving;
 
     // Cross-boundary Glissando, GuitarBend, and NoteLine re-anchor cleanly when rewriting m2 into 3/4.
     {
         auto opened = g_engine->open(as_bytes(note_line_rewrite_xml));
-        ASSERT_TRUE(opened) << opened.error().message.c_str();
+        REQUIRE(opened, "{}", opened.error().message.c_str());
         auto &document = **opened;
         auto &master = master_of(document);
         auto &registry = *master.eid_register();
@@ -141,72 +148,72 @@ TEST(Read, TimeSigRewriteReanchorsNoteLinesAndGeneratedTies) {
 
         const SourceHandle m2_handle = registry.enroll(*m2);
         const SourceHandle f4_handle = registry.enroll(*f4);
-        ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(m2->eid()), {3, 4}})}));
-        EXPECT_EQ(registry.item_from_handle(m2_handle), nullptr);
-        EXPECT_EQ(registry.item_from_handle(f4_handle), nullptr);
-        EXPECT_EQ(parked_note_lines(master), 0u);
+        REQUIRE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(m2->eid()), {3, 4}})}));
+        CHECK(registry.item_from_handle(m2_handle) == nullptr);
+        CHECK(registry.item_from_handle(f4_handle) == nullptr);
+        CHECK(parked_note_lines(master) == 0u);
 
         const auto lines = live_note_lines(master);
-        ASSERT_EQ(lines.size(), 4u);
+        REQUIRE(lines.size() == 4u);
         for (Spanner *sp : lines) {
             Note *start = to_note(sp->start_element());
             Note *end = to_note(sp->end_element());
-            EXPECT_TRUE(source_attached(*start) && source_attached(*end));
-            EXPECT_EQ(sp->ownership_parent(), start);
-            EXPECT_TRUE(end->chord()->ends_note_anchored_line());
-            EXPECT_EQ(sp->tick(), start->tick());
-            EXPECT_EQ(sp->tick2(), end->tick());
+            CHECK((source_attached(*start) && source_attached(*end)));
+            CHECK(sp->ownership_parent() == start);
+            CHECK(end->chord()->ends_note_anchored_line());
+            CHECK(sp->tick() == start->tick());
+            CHECK(sp->tick2() == end->tick());
         }
-        EXPECT_EQ(to_note(c4->spanner_for().front()->end_element())->pitch(), 65);
-        EXPECT_EQ(to_note(d4->spanner_for().front()->end_element())->pitch(), 67);
-        EXPECT_EQ(to_note(e4->spanner_for().front()->end_element())->pitch(), 69);
-        EXPECT_EQ(to_note(b4->spanner_back().front()->start_element())->pitch(), 65);
-        ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
+        CHECK(to_note(c4->spanner_for().front()->end_element())->pitch() == 65);
+        CHECK(to_note(d4->spanner_for().front()->end_element())->pitch() == 67);
+        CHECK(to_note(e4->spanner_for().front()->end_element())->pitch() == 69);
+        CHECK(to_note(b4->spanner_back().front()->start_element())->pitch() == 65);
+        REQUIRE(document.render({.format = engrave::RenderFormat::SVG}));
 
         // Removing the rewritten measures retires crossing/internal note lines without leaving parked objects.
         const auto m2_new = engrave::from_engine(master.first_measure()->next_measure()->eid());
         const auto m3_new = engrave::from_engine(master.first_measure()->next_measure()->next_measure()->eid());
-        ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(engrave::RemoveMeasures{m2_new, m3_new})}));
-        EXPECT_TRUE(live_note_lines(master).empty());
-        EXPECT_EQ(parked_note_lines(master), 0u);
+        REQUIRE(document.edit({loia::Vec<engrave::Op>::of(engrave::RemoveMeasures{m2_new, m3_new})}));
+        CHECK(live_note_lines(master).empty());
+        CHECK(parked_note_lines(master) == 0u);
     }
 
     // Generated tie continuations rejoin when unanchored, but stay split when anchored by a note line.
     for (const bool anchored : {false, true}) {
-        SCOPED_TRACE(anchored);
+        INFO("{}", anchored);
         auto opened = g_engine->open(as_bytes(note_line_rewrite_xml));
-        ASSERT_TRUE(opened);
+        REQUIRE(opened);
         auto &document = **opened;
         auto &master = master_of(document);
-        ASSERT_TRUE(
+        REQUIRE(
             document.edit({loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), {3, 4}})}));
         Chord *c4 = chord_at(master, Fraction(0, 1));
         Chord *continuation = chord_at(master, Fraction(3, 4));
-        ASSERT_TRUE(c4 && continuation && continuation->up_note()->tie_back() && continuation->up_note()->tie_back()->generated());
+        REQUIRE((c4 && continuation && continuation->up_note()->tie_back() && continuation->up_note()->tie_back()->generated()));
         if (anchored) {
             auto *gliss = Factory::create_glissando(c4->up_note());
             gliss->set_note_span(c4->up_note(), continuation->up_note());
             master.add_element(gliss);
             engrave::assign_missing_ids(master);
         }
-        ASSERT_TRUE(
+        REQUIRE(
             document.edit({loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), {4, 4}})}));
         if (!anchored) {
-            EXPECT_EQ(chord_at(master, Fraction(2, 4))->ticks(), Fraction(1, 2));
-            EXPECT_EQ(chord_at(master, Fraction(3, 4)), nullptr);
+            CHECK(chord_at(master, Fraction(2, 4))->ticks() == Fraction(1, 2));
+            CHECK(chord_at(master, Fraction(3, 4)) == nullptr);
         } else {
-            ASSERT_EQ(live_note_lines(master).size(), 1u);
+            REQUIRE(live_note_lines(master).size() == 1u);
             expect_line_on(live_note_lines(master).front(), 60, Fraction(0, 1), 64, Fraction(3, 4));
-            EXPECT_EQ(parked_note_lines(master), 0u);
-            ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
+            CHECK(parked_note_lines(master) == 0u);
+            REQUIRE(document.render({.format = engrave::RenderFormat::SVG}));
         }
     }
 }
 
-TEST(Read, TimeSigRewritePreservesLinkedStaffAndExcerptNoteLines) {
+TEST("Read/TimeSigRewritePreservesLinkedStaffAndExcerptNoteLines") {
     using namespace mu::engraving;
     auto opened = g_engine->open(as_bytes(note_line_rewrite_xml));
-    ASSERT_TRUE(opened) << opened.error().message.c_str();
+    REQUIRE(opened, "{}", opened.error().message.c_str());
     auto &document = **opened;
     auto &master = master_of(document);
     auto &registry = *master.eid_register();
@@ -219,10 +226,10 @@ TEST(Read, TimeSigRewritePreservesLinkedStaffAndExcerptNoteLines) {
         Excerpt::clone_staff(source, linked);
         cmd.commit();
     }
-    ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(
+    REQUIRE(document.edit({loia::Vec<engrave::Op>::of(
         engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::from_engine(master.parts().front()->eid()))})}));
     Score *part = master.excerpts().front()->excerpt_score();
-    ASSERT_NE(part, nullptr);
+    REQUIRE(part != nullptr);
 
     const PointF part_gliss_offset = PointF(1.25, -2.5) * part->style().spatium();
     const PointF part_seg_off2 = PointF(0.75, 1.5) * part->style().spatium();
@@ -236,9 +243,9 @@ TEST(Read, TimeSigRewritePreservesLinkedStaffAndExcerptNoteLines) {
         master.add_element_linked(gliss);
 
         Spanner *part_gliss = to_spanner(gliss->find_linked_in_staff(part->staff(0)));
-        ASSERT_NE(part_gliss, nullptr);
+        REQUIRE(part_gliss != nullptr);
         part_gliss->change_property(Pid::OFFSET, part_gliss_offset, PropertyFlags::UNSTYLED);
-        ASSERT_TRUE(set_child_override(*part_gliss, seg_key, Pid::OFFSET2, part_seg_off2, PropertyFlags::NOSTYLE));
+        REQUIRE(set_child_override(*part_gliss, seg_key, Pid::OFFSET2, part_seg_off2, PropertyFlags::NOSTYLE));
 
         // Add an unlinked excerpt-only NoteLine.
         Note *part_c4 = chord_at(*part, Fraction(0, 1))->up_note();
@@ -251,22 +258,22 @@ TEST(Read, TimeSigRewritePreservesLinkedStaffAndExcerptNoteLines) {
     engrave::assign_missing_ids(master);
 
     for (const engrave::Fraction meter : {engrave::Fraction{3, 4}, engrave::Fraction{4, 4}}) {
-        SCOPED_TRACE(loia::format("meter {}/{}", meter.num, meter.den).c_str());
+        INFO("{}", loia::format("meter {}/{}", meter.num, meter.den).c_str());
         std::vector<SourceHandle> old_lines;
         for (Score *score : {static_cast<Score *>(&master), part})
             for (Spanner *line : live_note_lines(*score)) old_lines.push_back(registry.enroll(*line));
 
-        ASSERT_TRUE(
+        REQUIRE(
             document.edit({loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), meter})}));
 
-        for (const SourceHandle &handle : old_lines) EXPECT_EQ(registry.item_from_handle(handle), nullptr);
-        EXPECT_EQ(parked_note_lines(master), 0u);
-        EXPECT_EQ(parked_note_lines(*part), 0u);
+        for (const SourceHandle &handle : old_lines) CHECK(registry.item_from_handle(handle) == nullptr);
+        CHECK(parked_note_lines(master) == 0u);
+        CHECK(parked_note_lines(*part) == 0u);
 
         const auto master_lines = live_note_lines(master);
         const auto part_lines = live_note_lines(*part);
-        ASSERT_EQ(master_lines.size(), 2u);
-        ASSERT_EQ(part_lines.size(), 3u);
+        REQUIRE(master_lines.size() == 2u);
+        REQUIRE(part_lines.size() == 3u);
 
         Spanner *p_gliss = nullptr;
         Spanner *p_only = nullptr;
@@ -276,43 +283,43 @@ TEST(Read, TimeSigRewritePreservesLinkedStaffAndExcerptNoteLines) {
             else if (line->staff_idx() == 0)
                 p_gliss = line;
         }
-        ASSERT_TRUE(p_gliss && p_only);
+        REQUIRE((p_gliss && p_only));
         expect_line_on(p_only, 60, Fraction(0, 1), 62, Fraction(1, 4));
-        EXPECT_FALSE(p_only->has_links());
+        CHECK(!p_only->has_links());
         expect_line_on(p_gliss, 65, Fraction(4, 4), 67, Fraction(5, 4));
-        EXPECT_EQ(p_gliss->link_count(), 4u);
-        EXPECT_EQ(p_gliss->offset(), part_gliss_offset);
-        EXPECT_FALSE(p_gliss->is_position_linked_to_master());
-        EXPECT_TRUE(p_gliss->is_appearance_linked_to_master());
-        ASSERT_TRUE(child_override(*p_gliss, seg_key, Pid::OFFSET2).has_value());
-        EXPECT_EQ(child_override(*p_gliss, seg_key, Pid::OFFSET2)->value<PointF>(), part_seg_off2);
+        CHECK(p_gliss->link_count() == 4u);
+        CHECK(p_gliss->offset() == part_gliss_offset);
+        CHECK(!p_gliss->is_position_linked_to_master());
+        CHECK(p_gliss->is_appearance_linked_to_master());
+        REQUIRE(child_override(*p_gliss, seg_key, Pid::OFFSET2).has_value());
+        CHECK((child_override(*p_gliss, seg_key, Pid::OFFSET2)->value<PointF>()) == part_seg_off2);
     }
 
     // Still-linked appearance properties still propagate from master without clobbering unlinked position.
     const Color master_color(20, 120, 220);
     Spanner *m_gliss = live_note_lines(master).front();
     Spanner *p_gliss = to_spanner(m_gliss->find_linked_in_staff(part->staff(0)));
-    ASSERT_NE(p_gliss, nullptr);
+    REQUIRE(p_gliss != nullptr);
     {
         Command cmd(master);
         m_gliss->change_property(Pid::COLOR, PropertyValue::from_value(master_color), PropertyFlags::UNSTYLED);
         cmd.commit();
     }
-    EXPECT_EQ(p_gliss->get_property(Pid::COLOR).value<Color>(), master_color);
-    EXPECT_EQ(p_gliss->offset(), part_gliss_offset);
-    ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
+    CHECK((p_gliss->get_property(Pid::COLOR).value<Color>()) == master_color);
+    CHECK(p_gliss->offset() == part_gliss_offset);
+    REQUIRE(document.render({.format = engrave::RenderFormat::SVG}));
     const auto saved = document.export_score({.format = engrave::Format::MSCX});
-    ASSERT_TRUE(saved);
-    ASSERT_TRUE(g_engine->open(*saved));
+    REQUIRE(saved);
+    REQUIRE(g_engine->open(*saved));
 }
 
-TEST(Read, TimeSigRewritePreservesGraceTiesAndSplitTupletLines) {
+TEST("Read/TimeSigRewritePreservesGraceTiesAndSplitTupletLines") {
     using namespace mu::engraving;
 
     // After-grace tied from a note split at a barline moves to the last fragment with its tie and note line intact.
     {
         auto opened = g_engine->open(as_bytes(note_line_rewrite_xml));
-        ASSERT_TRUE(opened);
+        REQUIRE(opened);
         auto &document = **opened;
         auto &master = master_of(document);
         auto *main = chord_at(master, Fraction(1, 2));
@@ -332,39 +339,39 @@ TEST(Read, TimeSigRewritePreservesGraceTiesAndSplitTupletLines) {
             cmd.commit();
         }
         engrave::assign_missing_ids(master);
-        ASSERT_TRUE(
+        REQUIRE(
             document.edit({loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), {3, 4}})}));
 
         auto *first = chord_at(master, Fraction(1, 2));
         auto *last = chord_at(master, Fraction(3, 4));
-        ASSERT_TRUE(first && last);
-        EXPECT_EQ(first->grace_notes_before().size(), 1u);
-        EXPECT_TRUE(first->grace_notes_after().empty());
-        EXPECT_TRUE(last->grace_notes_before().empty());
-        ASSERT_EQ(last->grace_notes_after().size(), 1u);
+        REQUIRE((first && last));
+        CHECK(first->grace_notes_before().size() == 1u);
+        CHECK(first->grace_notes_after().empty());
+        CHECK(last->grace_notes_before().empty());
+        REQUIRE(last->grace_notes_after().size() == 1u);
         auto *rewritten_after = last->grace_notes_after().front()->up_note();
-        ASSERT_NE(last->up_note()->tie_for(), nullptr);
-        EXPECT_EQ(last->up_note()->tie_for()->end_note(), rewritten_after);
+        REQUIRE(last->up_note()->tie_for() != nullptr);
+        CHECK(last->up_note()->tie_for()->end_note() == rewritten_after);
         const auto lines = live_note_lines(master);
-        ASSERT_EQ(lines.size(), 1u);
-        EXPECT_EQ(lines.front()->start_element(), rewritten_after);
-        EXPECT_EQ(lines.front()->end_element(), chord_at(master, Fraction(1, 1))->up_note());
+        REQUIRE(lines.size() == 1u);
+        CHECK(lines.front()->start_element() == rewritten_after);
+        CHECK(lines.front()->end_element() == chord_at(master, Fraction(1, 1))->up_note());
     }
 
     // Recombining a split generated tuplet absorbs an unanchored continuation, but keeps one anchored by a note line or grace.
     for (const bool with_grace_line : {false, true}) {
-        SCOPED_TRACE(with_grace_line);
+        INFO("{}", with_grace_line);
         auto opened = g_engine->open(as_bytes(split_tuplet_xml));
-        ASSERT_TRUE(opened);
+        REQUIRE(opened);
         auto &document = **opened;
         auto &master = master_of(document);
-        ASSERT_TRUE(split_tuplet_into_two_four(master));
+        REQUIRE(split_tuplet_into_two_four(master));
 
         Chord *c4 = chord_at(master, Fraction(0, 1));
         Chord *e4_first = chord_at(master, Fraction(1, 3));
         Chord *continuation = chord_at(master, Fraction(1, 2));
         Chord *g4 = chord_at(master, Fraction(2, 3));
-        ASSERT_TRUE(c4 && e4_first && continuation && g4 && continuation->tuplet() && continuation->tuplet()->generated());
+        REQUIRE((c4 && e4_first && continuation && g4 && continuation->tuplet() && continuation->tuplet()->generated()));
 
         if (with_grace_line) {
             Command cmd(master);
@@ -375,26 +382,26 @@ TEST(Read, TimeSigRewritePreservesGraceTiesAndSplitTupletLines) {
             master.add_element(gliss);
             engrave::assign_missing_ids(master);
         }
-        ASSERT_TRUE(
+        REQUIRE(
             document.edit({loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::from_engine(master.first_measure()->eid()), {4, 4}})}));
 
         if (!with_grace_line) {
-            EXPECT_EQ(chord_at(master, Fraction(1, 3))->ticks(), Fraction(1, 2));
-            EXPECT_EQ(chord_at(master, Fraction(1, 2)), nullptr);
+            CHECK(chord_at(master, Fraction(1, 3))->ticks() == Fraction(1, 2));
+            CHECK(chord_at(master, Fraction(1, 2)) == nullptr);
         } else {
             const Chord *new_cont = chord_at(master, Fraction(1, 2));
-            ASSERT_NE(new_cont, nullptr);
-            EXPECT_EQ(new_cont->tuplet(), chord_at(master, Fraction(1, 3))->tuplet());
-            EXPECT_EQ(new_cont->tuplet()->elements().size(), 4u);
-            ASSERT_EQ(live_note_lines(master).size(), 1u);
+            REQUIRE(new_cont != nullptr);
+            CHECK(new_cont->tuplet() == chord_at(master, Fraction(1, 3))->tuplet());
+            CHECK(new_cont->tuplet()->elements().size() == 4u);
+            REQUIRE(live_note_lines(master).size() == 1u);
             expect_line_on(live_note_lines(master).front(), 62, Fraction(1, 2), 67, Fraction(2, 3));
-            EXPECT_EQ(parked_note_lines(master), 0u);
-            ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
+            CHECK(parked_note_lines(master) == 0u);
+            REQUIRE(document.render({.format = engrave::RenderFormat::SVG}));
         }
     }
 }
 
-TEST(Read, TupletAddDoesNotDuplicateExistingElement) {
+TEST("Read/TupletAddDoesNotDuplicateExistingElement") {
     using namespace mu::engraving;
     constexpr std::string_view xml = R"(<museScore version="4.60"><Score><Division>480</Division>
 <Part><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName><instrumentId>keyboard.piano</instrumentId></Instrument></Part>
@@ -412,18 +419,18 @@ TEST(Read, TupletAddDoesNotDuplicateExistingElement) {
 </voice></Measure></Staff></Score></museScore>)";
 
     auto opened = g_engine->open(as_bytes(xml));
-    ASSERT_TRUE(opened) << opened.error().message.c_str();
+    REQUIRE(opened, "{}", opened.error().message.c_str());
     auto &master = master_of(**opened);
-    EXPECT_TRUE(master.shared_parts().empty());
+    CHECK(master.shared_parts().empty());
 
     auto *first_chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
-    ASSERT_NE(first_chord, nullptr);
+    REQUIRE(first_chord != nullptr);
     Tuplet *inner = first_chord->tuplet();
-    ASSERT_NE(inner, nullptr);
+    REQUIRE(inner != nullptr);
     Tuplet *outer = inner->tuplet();
-    ASSERT_NE(outer, nullptr);
-    ASSERT_EQ(outer->elements().size(), 3u);
-    ASSERT_EQ(inner->elements().size(), 3u);
+    REQUIRE(outer != nullptr);
+    REQUIRE(outer->elements().size() == 3u);
+    REQUIRE(inner->elements().size() == 3u);
 
     const auto expected_outer = outer->elements();
     const auto expected_inner = inner->elements();
@@ -432,23 +439,23 @@ TEST(Read, TupletAddDoesNotDuplicateExistingElement) {
         outer->add(el);
     }
     inner->add(first_chord);
-    EXPECT_EQ(outer->elements(), expected_outer);
-    EXPECT_EQ(inner->elements(), expected_inner);
+    CHECK(outer->elements() == expected_outer);
+    CHECK(inner->elements() == expected_inner);
 #else
-    EXPECT_DEATH(outer->add(expected_outer[0]), "contains");
-    EXPECT_DEATH(inner->add(first_chord), "contains");
-    EXPECT_EQ(outer->elements(), expected_outer);
-    EXPECT_EQ(inner->elements(), expected_inner);
+    CHECK_DEATH(outer->add(expected_outer[0]), "contains");
+    CHECK_DEATH(inner->add(first_chord), "contains");
+    CHECK(outer->elements() == expected_outer);
+    CHECK(inner->elements() == expected_inner);
 #endif
 }
 
-TEST(Read, NormalizeRepairsGraceTieTicksAndInvalidLyricMelismas) {
+TEST("Read/NormalizeRepairsGraceTieTicksAndInvalidLyricMelismas") {
     using namespace mu::engraving;
 
     // Inserting a measure shifts ticks; normalize_score repairs grace-tie and note-line ticks without layout.
     {
         auto document = g_engine->open(as_bytes(legacy_segment_fixture("")));
-        ASSERT_TRUE(document);
+        REQUIRE(document);
         auto &master = master_of(**document);
         auto *measure = master.first_measure();
         auto *seg = measure->first(SegmentType::CHORD_REST);
@@ -469,11 +476,11 @@ TEST(Read, NormalizeRepairsGraceTieTicksAndInvalidLyricMelismas) {
         master.insert_measure(measure);
         const auto count = layout_count(master);
         normalize_score(master);
-        EXPECT_GT(before->tick(), old_tick);
-        EXPECT_EQ(tie->tick(), before->tick());
-        EXPECT_EQ(gliss->tick(), main->up_note()->tick());
-        EXPECT_EQ(gliss->tick2(), next->up_note()->tick());
-        EXPECT_EQ(layout_count(master), count);
+        CHECK(before->tick() > old_tick);
+        CHECK(tie->tick() == before->tick());
+        CHECK(gliss->tick() == main->up_note()->tick());
+        CHECK(gliss->tick2() == next->up_note()->tick());
+        CHECK(layout_count(master) == count);
         start->remove(tie.get());
         main->up_note()->remove(gliss.get());
         master.mutation_session()->end(false);
@@ -483,7 +490,7 @@ TEST(Read, NormalizeRepairsGraceTieTicksAndInvalidLyricMelismas) {
     for (const auto &[syllabic, ticks] :
          std::array{std::pair{LyricsSyllabic::BEGIN, Lyrics::temp_melisma_ticks}, std::pair{LyricsSyllabic::MIDDLE, Fraction(1, 4)}}) {
         auto document = open_path(engrave::fs::join(engrave::fs::parent_path(write470_fixture()), "ties_mismatched.mscx"));
-        ASSERT_TRUE(document);
+        REQUIRE(document);
         auto &master = master_of(**document);
         auto *segment = master.first_measure()->first(SegmentType::CHORD_REST);
         auto *first = to_chord(segment->element(0));
@@ -506,10 +513,10 @@ TEST(Read, NormalizeRepairsGraceTieTicksAndInvalidLyricMelismas) {
         master.set_layout_all();
         const auto count = layout_count(master);
         normalize_score(master);
-        EXPECT_EQ(lyrics->ticks(), Fraction(0, 1));
-        EXPECT_EQ(lyrics->syllabic(), syllabic == LyricsSyllabic::BEGIN ? LyricsSyllabic::SINGLE : LyricsSyllabic::END);
-        EXPECT_EQ(lyrics->separator(), nullptr);
-        EXPECT_FALSE(lyrics->need_remove_invalid_segments());
-        EXPECT_EQ(layout_count(master), count);
+        CHECK(lyrics->ticks() == Fraction(0, 1));
+        CHECK(lyrics->syllabic() == (syllabic == LyricsSyllabic::BEGIN ? LyricsSyllabic::SINGLE : LyricsSyllabic::END));
+        CHECK(lyrics->separator() == nullptr);
+        CHECK(!lyrics->need_remove_invalid_segments());
+        CHECK(layout_count(master) == count);
     }
 }

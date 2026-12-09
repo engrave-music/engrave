@@ -427,12 +427,12 @@ TEST_OPT_COPTS = select({
 
 cc_pch(
     name = "test_pch",
-    copts = ENGINE_COPTS + TEST_OPT_COPTS + ["-DGTEST_HAS_EXCEPTIONS=0"],
+    copts = ENGINE_COPTS + TEST_OPT_COPTS,
     header = "//bazel:pch/test_pch.h",
     deps = [
         ":muse_global",
-        "@gtest",
         "@loia",
+        "@loia//:test",
     ],
 )
 
@@ -444,7 +444,7 @@ TEST_PCH_INPUTS = select({
     "//conditions:default": [],
 })
 
-TEST_PCH_COPTS = ENGINE_COPTS + TEST_OPT_COPTS + ["-DGTEST_HAS_EXCEPTIONS=0"] + select({
+TEST_PCH_COPTS = ENGINE_COPTS + TEST_OPT_COPTS + select({
     "//bazel:pch_enabled": pch_consumer_copts(":test_pch"),
     "//conditions:default": [],
 })
@@ -477,7 +477,7 @@ cc_binary(
         ":engrave_core_internal",
         ":muse_midi_sequencer",
         ":test_harness_headers",
-        "@gtest",
+        "@loia//:test",
     ] + WIN_MANIFEST_DEPS,
 )
 
@@ -496,7 +496,7 @@ cc_binary(
         ":muse_audio_headers",
         ":muse_mpe",
         ":test_harness_headers",
-        "@gtest",
+        "@loia//:test",
     ] + WIN_MANIFEST_DEPS,
 )
 
@@ -619,7 +619,7 @@ cc_binary(
         ":probe_internal_headers",
         ":test_harness_headers",
         "@cairo",
-        "@gtest",
+        "@loia//:test",
         "@pugixml",
         "@zlib",
     ] + WIN_MANIFEST_DEPS,
@@ -639,7 +639,7 @@ cc_binary(
         ":engrave_audio_internal",
         ":engrave_core_internal",
         ":test_harness_headers",
-        "@gtest",
+        "@loia//:test",
         "@zlib",
     ] + WIN_MANIFEST_DEPS,
 )

@@ -20,12 +20,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef MUSE_MPE_TESTS_ARTICULATIONSPROFILEEXAMPLE_H
-#define MUSE_MPE_TESTS_ARTICULATIONSPROFILEEXAMPLE_H
+#pragma once
 
 #include <loia/algo.h>
 #include <loia/math.h>
 #include <loia/span.h>
+#include <loia/types.h>
 
 #include "mpe/flatevents.h"
 
@@ -48,7 +48,7 @@ inline ArrangementPattern create_arrangement_pattern(const duration_percentage_t
 inline PitchPattern create_simple_pitch_pattern(const pitch_level_t increment_diff = 0) {
     PitchPattern result;
 
-    for (size_t i = 0; i < ArticulationMap::expected_size; ++i) {
+    for (loia::usize i = 0; i < ArticulationMap::expected_size; ++i) {
         result.pitch_offset_map.insert_or_assign(static_cast<int>(i) * ::muse::mpe::ten_percent, static_cast<int>(i) * increment_diff);
     }
 
@@ -60,7 +60,7 @@ inline ExpressionPattern create_simple_expression_pattern(const dynamic_level_t 
 
     double amplitude_sqrt = loia::sqrt(amplitude_level);
 
-    for (size_t i = 0; i < ArticulationMap::expected_size; ++i) {
+    for (loia::usize i = 0; i < ArticulationMap::expected_size; ++i) {
         duration_percentage_t current_pos = static_cast<int>(i) * ::muse::mpe::ten_percent;
         dynamic_level_t value =
             amplitude_level -
@@ -73,5 +73,3 @@ inline ExpressionPattern create_simple_expression_pattern(const dynamic_level_t 
     return result;
 }
 } // namespace muse::mpe::tests
-
-#endif // MUSE_MPE_TESTS_ARTICULATIONSPROFILEEXAMPLE_H

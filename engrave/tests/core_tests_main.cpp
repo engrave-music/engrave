@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include <algorithm>
-#include <cstdlib>
-#include <string_view>
-
-#include <gtest/gtest.h>
+#include <loia/algo.h>
 #include <loia/env.h>
 #include <loia/hash_map.h>
 #include <loia/io.h>
 #include <loia/span.h>
+#include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/test.h>
 #include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "core_test_env.h"
 #include "handles_test_fixture.h"
@@ -27,21 +26,25 @@ bool looks_like_score(loia::StrView path) {
     return extensions.contains(engrave::fs::extension(path));
 }
 
-void collect_corpus(loia::StrView path, std::vector<loia::String> &out) {
+void collect_corpus(loia::StrView path, loia::Vec<loia::String> &out) {
     if (engrave::fs::is_directory(path)) {
         auto listed = engrave::fs::list_directory(path);
         if (!listed) return;
-        std::vector<loia::String> entries;
+        loia::Vec<loia::String> entries;
         entries.reserve(listed->size());
         for (auto &entry : *listed) entries.push_back(loia::move(entry.path));
-        std::sort(entries.begin(), entries.end());
+        loia::sort(entries.begin(), entries.end(),
+                   [](const loia::String &a, const loia::String &b) noexcept { return a.view() < b.view(); });
         for (const auto &entry : entries) collect_corpus(entry, out);
         return;
     }
     if (engrave::fs::is_regular_file(path) && looks_like_score(path)) out.emplace_back(path);
 }
 
-void clear_gtest_shard_env() {
+// The runner shards through Bazel's TEST_* variables; the legacy GTEST_* names are cleared too in case a wrapper still exports them.
+void clear_shard_env() {
+    loia::ignore = loia::env::unset("TEST_TOTAL_SHARDS");
+    loia::ignore = loia::env::unset("TEST_SHARD_INDEX");
     loia::ignore = loia::env::unset("GTEST_TOTAL_SHARDS");
     loia::ignore = loia::env::unset("GTEST_SHARD_INDEX");
 }
@@ -63,13 +66,13 @@ void CoreTestEnv::set_engine(loia::Optional<loia::Box<engrave::Engine>> replacem
 
 engrave::Document &CoreTestEnv::ensure_describe_anchor() {
     if (!describe_anchor) {
-        const std::string anchor =
+        constexpr loia::StrView anchor =
             R"(<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>P</part-name></score-part></part-list>
 <part id="P1"><measure number="1"><note><rest/><duration>4</duration></note></measure></part></score-partwise>)";
         auto opened = engine->open(loia::as_bytes(loia::Span<const char>(anchor.data(), anchor.size())));
         if (!opened) {
             loia::eprintln("Engine::open (describe anchor): {}", opened.error().message);
-            std::exit(1);
+            loia::panic("describe anchor failed to open");
         }
         describe_anchor = loia::move(*opened);
     }
@@ -79,50 +82,51 @@ engrave::Document &CoreTestEnv::ensure_describe_anchor() {
 } // namespace engrave::test
 
 int main(int argc, char **argv) {
-    // Handles.H13IdsWithDeterministicEngine spawns this binary with --deterministic;
+    // Handles/H13IdsWithDeterministicEngine spawns this binary with --deterministic;
     // clear inherited shard env vars so the single-test child always executes.
     for (int i = 1; i < argc; ++i) {
-        if (std::string_view(argv[i]) == "--deterministic") {
-            engrave::test::clear_gtest_shard_env();
+        if (loia::StrView(argv[i]) == "--deterministic") {
+            engrave::test::clear_shard_env();
             break;
         }
     }
 
-    testing::InitGoogleTest(&argc, argv);
-    GTEST_FLAG_SET(death_test_style, "threadsafe");
-
     auto &env = engrave::test::core_env();
-    env.program = argv[0];
+    env.program = loia::String(loia::StrView(argv[0]));
+
+    // Shared engine state requires sequential execution by default; an explicit later -j/--jobs overrides it.
+    static char jobs_flag[] = "-j";
+    static char jobs_value[] = "1";
+    loia::Vec<char *> runner_args;
+    runner_args.push_back(argv[0]);
+    runner_args.push_back(jobs_flag);
+    runner_args.push_back(jobs_value);
 
     for (int i = 1; i < argc; ++i) {
-        const std::string_view arg = argv[i];
+        const loia::StrView arg = argv[i];
         if (arg.starts_with("--assets=")) {
-            const auto value = arg.substr(9);
-            env.assets = loia::String(value.data(), value.size());
+            env.assets = loia::String(arg.substr(9));
             env.engine_args.emplace_back(arg);
         } else if (arg.starts_with("--golden-corpus=")) {
-            const auto value = arg.substr(16);
-            engrave::test::collect_corpus(loia::StrView(value.data(), value.size()), env.golden_corpus);
+            engrave::test::collect_corpus(arg.substr(16), env.golden_corpus);
             env.engine_args.emplace_back(arg);
         } else if (arg.starts_with("--inputs-corpus=")) {
-            const auto value = arg.substr(16);
-            engrave::test::collect_corpus(loia::StrView(value.data(), value.size()), env.inputs_corpus);
+            engrave::test::collect_corpus(arg.substr(16), env.inputs_corpus);
         } else if (arg.starts_with("--corpus=")) {
-            const auto value = arg.substr(9);
-            const loia::StrView path(value.data(), value.size());
+            const loia::StrView path = arg.substr(9);
             engrave::test::collect_corpus(path, env.golden_corpus);
             engrave::test::collect_corpus(path, env.inputs_corpus);
             env.engine_args.emplace_back(arg);
         } else if (arg.starts_with("--python=")) {
-            const auto value = arg.substr(9);
-            env.python = loia::String(value.data(), value.size());
+            env.python = loia::String(arg.substr(9));
         } else if (arg.starts_with("--mnx-out=")) {
-            const auto value = arg.substr(10);
-            env.mnx_out = loia::String(value.data(), value.size());
+            env.mnx_out = loia::String(arg.substr(10));
         } else if (arg == "--deterministic") {
             env.deterministic = true;
         } else if (arg == "--update-inventory") {
             env.update_inventory = true;
+        } else {
+            runner_args.push_back(argv[i]);
         }
     }
 
@@ -155,7 +159,7 @@ int main(int argc, char **argv) {
     read_test::g_assets = env.assets;
     read_test::g_corpus = env.inputs_corpus;
 
-    const int result = RUN_ALL_TESTS();
+    const int result = loia::test::run_all(static_cast<int>(runner_args.size()), runner_args.data());
 
     env.set_engine(loia::nullopt);
     return result;

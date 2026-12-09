@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include <array>
-#include <type_traits>
-
-#include <gtest/gtest.h>
+#include <loia/array.h>
+#include <loia/fmt.h>
 #include <loia/io.h>
 #include <loia/span.h>
+#include <loia/test.h>
 #include <loia/types.h>
 #include <loia/vec.h>
 
@@ -15,37 +14,37 @@
 #include "global/serialization/xmlstreamwriter.h"
 #include "io/byteview.h"
 
-static_assert(!std::is_polymorphic_v<muse::TextStream>);
-static_assert(!std::is_polymorphic_v<muse::XmlStreamReader>);
-static_assert(!std::is_polymorphic_v<muse::XmlStreamWriter>);
+static_assert(!__is_polymorphic(muse::TextStream));
+static_assert(!__is_polymorphic(muse::XmlStreamReader));
+static_assert(!__is_polymorphic(muse::XmlStreamWriter));
 
-TEST(ByteView, BorrowsBytesAndPreservesSeekBounds) {
-    const std::array<uint8_t, 5> data{0, 0xff, 3, 4, 5};
+TEST("ByteView/BorrowsBytesAndPreservesSeekBounds") {
+    const loia::Array<loia::u8, 5> data{0, 0xff, 3, 4, 5};
     muse::io::ByteView view(data);
-    ASSERT_TRUE(view.open());
-    EXPECT_EQ(view.read_data(), data.data());
-    EXPECT_EQ(view.size(), data.size());
-    ASSERT_TRUE(view.seek(1));
-    uint8_t read[8]{};
-    EXPECT_EQ(view.read(read, 8), 4u);
-    EXPECT_EQ(read[0], 0xff);
-    EXPECT_FALSE(view.seek(6));
-    EXPECT_EQ(view.pos(), 5u);
-    EXPECT_TRUE(view.seek(0));
-    EXPECT_EQ(view.read_all().size(), data.size());
+    REQUIRE(view.open());
+    CHECK(view.read_data() == data.data());
+    CHECK(view.size() == data.size());
+    REQUIRE(view.seek(1));
+    loia::u8 read[8]{};
+    CHECK(view.read(read, 8) == 4u);
+    CHECK(read[0] == 0xff);
+    CHECK(!view.seek(6));
+    CHECK(view.pos() == 5u);
+    CHECK(view.seek(0));
+    CHECK(view.read_all().size() == data.size());
     view.close();
-    EXPECT_FALSE(view.open(muse::io::IODevice::WRITE_ONLY));
-    EXPECT_FALSE(view.open(muse::io::IODevice::READ_WRITE));
-    ASSERT_TRUE(view.open());
-    EXPECT_EQ(view.pos(), 0u);
+    CHECK(!view.open(muse::io::IODevice::WRITE_ONLY));
+    CHECK(!view.open(muse::io::IODevice::READ_WRITE));
+    REQUIRE(view.open());
+    CHECK(view.pos() == 0u);
 }
 
-TEST(ByteView, EmptyInput) {
-    muse::io::ByteView view(loia::Span<const uint8_t>{});
-    ASSERT_TRUE(view.open());
-    EXPECT_TRUE(view.seek(0));
-    EXPECT_FALSE(view.seek(1));
-    EXPECT_TRUE(view.read_all().empty());
+TEST("ByteView/EmptyInput") {
+    muse::io::ByteView view(loia::Span<const loia::u8>{});
+    REQUIRE(view.open());
+    CHECK(view.seek(0));
+    CHECK(!view.seek(1));
+    CHECK(view.read_all().empty());
 }
 
 #include <loia/str_view.h>
@@ -56,11 +55,11 @@ TEST(ByteView, EmptyInput) {
 #include "io/streamfile.h"
 #include <engrave/fs.h>
 
-TEST(StreamingFile, UnicodePathAndHeaderSeek) {
+TEST("StreamingFile/UnicodePathAndHeaderSeek") {
     const auto temp = engrave::fs::temp_directory_path();
-    ASSERT_TRUE(temp) << temp.error().message.c_str();
+    REQUIRE(temp, "{}", temp.error().message.c_str());
     const loia::String path = engrave::fs::join(*temp, loia::String("engrave-\xE9\x9F\xB3\xF0\x9D\x84\x9E-\xF0\x9F\x98\x80-") +
-                                                           std::to_string(loia::SteadyClock::now().since_epoch().as_ns()));
+                                                           loia::format("{}", loia::SteadyClock::now().since_epoch().as_ns()));
 
     struct Cleanup {
         loia::String p;
@@ -68,24 +67,24 @@ TEST(StreamingFile, UnicodePathAndHeaderSeek) {
         ~Cleanup() { loia::ignore = engrave::fs::remove(p); }
     } cleanup{path};
 
-    muse::io::StreamingFileDevice out(std::string(path.data(), path.size()));
-    ASSERT_TRUE(out.open(muse::io::IODevice::WRITE_ONLY));
-    const uint8_t data[]{1, 2, 3, 4};
-    ASSERT_EQ(out.write(data, 4), 4u);
-    ASSERT_TRUE(out.seek(0));
-    ASSERT_EQ(out.write(data + 3, 1), 1u);
+    muse::io::StreamingFileDevice out(path);
+    REQUIRE(out.open(muse::io::IODevice::WRITE_ONLY));
+    const loia::u8 data[]{1, 2, 3, 4};
+    REQUIRE(out.write(data, 4) == 4u);
+    REQUIRE(out.seek(0));
+    REQUIRE(out.write(data + 3, 1) == 1u);
     out.close();
-    ASSERT_FALSE(out.has_error()) << out.error_string().c_str();
+    REQUIRE(!out.has_error(), "{}", out.error_string().c_str());
     const auto result = engrave::fs::read_file_string(path);
-    ASSERT_TRUE(result) << result.error().message.c_str();
-    EXPECT_EQ(*result, loia::StrView("\x04\x02\x03\x04", 4));
+    REQUIRE(result, "{}", result.error().message.c_str());
+    CHECK(*result == loia::StrView("\x04\x02\x03\x04", 4));
 }
 
-TEST(StreamingFile, LimitsApplyBeforeWritesAndCountRewrites) {
+TEST("StreamingFile/LimitsApplyBeforeWritesAndCountRewrites") {
     const auto temp = engrave::fs::temp_directory_path();
-    ASSERT_TRUE(temp) << temp.error().message.c_str();
-    const loia::String path =
-        engrave::fs::join(*temp, loia::String("engrave-stream-limit-") + std::to_string(loia::SteadyClock::now().since_epoch().as_ns()));
+    REQUIRE(temp, "{}", temp.error().message.c_str());
+    const loia::String path = engrave::fs::join(*temp, loia::String("engrave-stream-limit-") +
+                                                           loia::format("{}", loia::SteadyClock::now().since_epoch().as_ns()));
 
     struct Cleanup {
         loia::String p;
@@ -93,45 +92,45 @@ TEST(StreamingFile, LimitsApplyBeforeWritesAndCountRewrites) {
         ~Cleanup() { loia::ignore = engrave::fs::remove(p); }
     } cleanup{path};
 
-    const uint8_t data[]{1, 2, 3, 4};
+    const loia::u8 data[]{1, 2, 3, 4};
     {
-        muse::io::StreamingFileDevice out(std::string(path.data(), path.size()), 4);
-        ASSERT_TRUE(out.open(muse::io::IODevice::WRITE_ONLY));
-        ASSERT_EQ(out.write(data, 4), 4u);
-        EXPECT_EQ(out.write(data, 1), 0u);
-        EXPECT_TRUE(out.limit_exceeded());
+        muse::io::StreamingFileDevice out(path, 4);
+        REQUIRE(out.open(muse::io::IODevice::WRITE_ONLY));
+        REQUIRE(out.write(data, 4) == 4u);
+        CHECK(out.write(data, 1) == 0u);
+        CHECK(out.limit_exceeded());
         out.close();
-        EXPECT_EQ(engrave::fs::file_size(path).value_or(0), 4u);
+        CHECK(engrave::fs::file_size(path).value_or(0) == 4u);
     }
     {
-        muse::io::StreamingFileDevice out(std::string(path.data(), path.size()), 4, 5);
-        ASSERT_TRUE(out.open(muse::io::IODevice::WRITE_ONLY));
-        ASSERT_EQ(out.write(data, 4), 4u);
-        ASSERT_TRUE(out.seek(0));
-        EXPECT_EQ(out.write(data, 2), 0u);
-        EXPECT_TRUE(out.limit_exceeded());
+        muse::io::StreamingFileDevice out(path, 4, 5);
+        REQUIRE(out.open(muse::io::IODevice::WRITE_ONLY));
+        REQUIRE(out.write(data, 4) == 4u);
+        REQUIRE(out.seek(0));
+        CHECK(out.write(data, 2) == 0u);
+        CHECK(out.limit_exceeded());
         out.close();
-        EXPECT_EQ(engrave::fs::file_size(path).value_or(0), 4u);
+        CHECK(engrave::fs::file_size(path).value_or(0) == 4u);
     }
 }
 
 #ifndef _WIN32
-TEST(StreamingFile, FinalizationFailurePropagates) {
+TEST("StreamingFile/FinalizationFailurePropagates") {
     muse::io::StreamingFileDevice out("/dev/full");
-    ASSERT_TRUE(out.open(muse::io::IODevice::WRITE_ONLY));
-    const uint8_t value = 1;
+    REQUIRE(out.open(muse::io::IODevice::WRITE_ONLY));
+    const loia::u8 value = 1;
     out.write(&value, 1);
     out.close();
-    EXPECT_TRUE(out.has_error());
+    CHECK(out.has_error());
 }
 #endif
 
-TEST(XmlBuffer, ParsesBorrowedBytesAtCurrentPositionWithoutReadAll) {
+TEST("XmlBuffer/ParsesBorrowedBytesAtCurrentPositionWithoutReadAll") {
     struct BorrowOnlyBuffer : muse::io::Buffer {
         using Buffer::Buffer;
 
         loia::Vec<loia::u8> do_read_all() override {
-            ADD_FAILURE() << "unexpected owning read";
+            CHECK(false, "unexpected owning read");
             return {};
         }
     };
@@ -141,17 +140,17 @@ TEST(XmlBuffer, ParsesBorrowedBytesAtCurrentPositionWithoutReadAll) {
                               reinterpret_cast<const loia::u8 *>(text.data()) + text.size());
     const auto expected = bytes;
     BorrowOnlyBuffer device(&bytes);
-    ASSERT_TRUE(device.open());
-    ASSERT_TRUE(device.seek(4));
+    REQUIRE(device.open());
+    REQUIRE(device.seek(4));
     muse::XmlStreamReader xml(&device);
-    EXPECT_EQ(device.pos(), device.size());
-    ASSERT_TRUE(xml.read_next_start_element());
-    EXPECT_EQ(xml.name(), "root");
-    EXPECT_EQ(xml.read_text(), loia::String("value"));
-    EXPECT_EQ(bytes, expected);
+    CHECK(device.pos() == device.size());
+    REQUIRE(xml.read_next_start_element());
+    CHECK(xml.name() == "root");
+    CHECK(xml.read_text() == loia::String("value"));
+    CHECK(bytes == expected);
 }
 
-TEST(ZipBuffer, StoredSelfAliasingEntrySurvivesHeaderWritesAndReallocation) {
+TEST("ZipBuffer/StoredSelfAliasingEntrySurvivesHeaderWritesAndReallocation") {
     for (const auto policy : {muse::ZipContainer::NEVER_COMPRESS, muse::ZipContainer::AUTO_COMPRESS}) {
         for (const auto input : {"", "input bytes"}) {
             const loia::StrView text(input);
@@ -159,62 +158,62 @@ TEST(ZipBuffer, StoredSelfAliasingEntrySurvivesHeaderWritesAndReallocation) {
                                         reinterpret_cast<const loia::u8 *>(text.data()) + text.size());
             const auto expected = archive;
             muse::io::Buffer device(&archive);
-            ASSERT_TRUE(device.open(muse::io::IODevice::READ_WRITE));
+            REQUIRE(device.open(muse::io::IODevice::READ_WRITE));
             {
                 muse::ZipContainer writer(&device);
                 writer.set_compression_policy(policy);
                 writer.add_file("self", archive);
                 writer.close();
-                ASSERT_EQ(writer.status(), muse::ZipContainer::NO_ERROR);
+                REQUIRE(writer.status() == muse::ZipContainer::NO_ERROR);
             }
             device.close();
-            ASSERT_TRUE(device.open());
+            REQUIRE(device.open());
             muse::ZipContainer reader(&device);
-            EXPECT_EQ(reader.file_data("self"), expected);
-            EXPECT_EQ(reader.status(), muse::ZipContainer::NO_ERROR);
+            CHECK(reader.file_data("self") == expected);
+            CHECK(reader.status() == muse::ZipContainer::NO_ERROR);
         }
     }
 }
 
-TEST(TextStream, ClosedAndNullDeviceLatchFailureAndClearBuffer) {
+TEST("TextStream/ClosedAndNullDeviceLatchFailureAndClearBuffer") {
     // Null device: writing immediately latches failure.
     {
         muse::TextStream stream(nullptr);
         stream << "hello";
-        EXPECT_TRUE(stream.has_error());
+        CHECK(stream.has_error());
     }
 
     // Closed device: both small and multi-buffer writes latch failure without writing or buffering.
     {
         loia::Vec<loia::u8> bytes;
         muse::io::Buffer closed_buf(&bytes);
-        ASSERT_FALSE(closed_buf.is_open());
+        REQUIRE(!closed_buf.is_open());
 
         muse::TextStream stream(&closed_buf);
         stream << "small";
-        EXPECT_TRUE(stream.has_error());
+        CHECK(stream.has_error());
 
         loia::Vec<loia::u8> big;
         big.resize(32768, static_cast<loia::u8>('x'));
         stream << loia::Span<const loia::u8>(big.data(), big.size());
         stream.flush();
-        EXPECT_TRUE(stream.has_error());
-        EXPECT_TRUE(bytes.empty());
+        CHECK(stream.has_error());
+        CHECK(bytes.empty());
     }
 
     // Device closed after buffering but before flush: flush latches failure and clears pending data.
     {
         loia::Vec<loia::u8> bytes;
         muse::io::Buffer buf(&bytes);
-        ASSERT_TRUE(buf.open(muse::io::IODevice::WRITE_ONLY));
+        REQUIRE(buf.open(muse::io::IODevice::WRITE_ONLY));
 
         muse::TextStream stream(&buf);
         stream << "pending";
-        EXPECT_FALSE(stream.has_error());
+        CHECK(!stream.has_error());
 
         buf.close();
         stream.flush();
-        EXPECT_TRUE(stream.has_error());
-        EXPECT_TRUE(bytes.empty());
+        CHECK(stream.has_error());
+        CHECK(bytes.empty());
     }
 }

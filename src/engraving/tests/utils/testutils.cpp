@@ -21,7 +21,7 @@
  */
 #include "testutils.h"
 
-#include "gtest/gtest.h"
+#include <loia/test.h>
 
 #include "engraving/dom/excerpt.h"
 #include "engraving/dom/masterscore.h"
@@ -34,8 +34,8 @@ Score *TestUtils::create_part(MasterScore *master_score, size_t part_number) {
     loia::Vec<Part *> parts;
     parts.push_back(master_score->parts()[part_number]);
     Score *nscore = master_score->create_score();
+    CHECK(nscore, "nscore is null");
     if (!nscore) {
-        ADD_FAILURE() << "nscore is null";
         return nullptr;
     }
 
@@ -53,8 +53,8 @@ Score *TestUtils::create_part(MasterScore *master_score, size_t part_number) {
 
 Score *TestUtils::create_empty_part(MasterScore *master_score) {
     Score *nscore = master_score->create_score();
+    CHECK(nscore, "nscore is null");
     if (!nscore) {
-        ADD_FAILURE() << "nscore is null";
         return nullptr;
     }
 
@@ -70,7 +70,7 @@ Score *TestUtils::create_empty_part(MasterScore *master_score) {
 }
 
 void TestUtils::create_parts(MasterScore *master_score, size_t number_of_parts) {
-    EXPECT_TRUE(number_of_parts > 0);
+    CHECK(number_of_parts > 0);
 
     for (size_t part = 0; part < number_of_parts; part++) {
         create_part(master_score, part);

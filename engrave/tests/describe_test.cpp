@@ -9,18 +9,14 @@
 // The corpus is read with the library's own loader (music::load_native_score), not
 // through a Document, because the engine's objects are what the table is about.
 
-#include <algorithm>
-#include <cstdio>
-#include <cstdlib>
-#include <string>
-#include <string_view>
-#include <vector>
-
-#include <gtest/gtest.h>
+#include <loia/algo.h>
 #include <loia/fmt.h>
 #include <loia/hash_map.h>
+#include <loia/initializer_list.h>
+#include <loia/io.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/test.h>
 #include <loia/variant.h>
 #include <loia/vec.h>
 
@@ -56,6 +52,15 @@ using engrave::Point;
 using engrave::Size;
 using engrave::Unit;
 using engrave::Value;
+
+template <class Props>
+bool props_sorted(const Props &props) {
+    for (loia::usize i = 1; i < props.size(); ++i) {
+        if (props[i].name < props[i - 1].name) return false;
+    }
+    return true;
+}
+
 using engrave::ValueKind;
 using mu::engraving::ElementType;
 using mu::engraving::EngravingObject;
@@ -67,9 +72,9 @@ auto &g_assets = engrave::test::core_env().assets;
 auto &g_corpus_files = engrave::test::core_env().inputs_corpus;
 auto &g_engine = engrave::test::core_env().engine;
 
-std::string read_file(loia::StrView path) {
+loia::String read_file(loia::StrView path) {
     const auto text = engrave::fs::read_file_string(path);
-    return text ? std::string(text->data(), text->size()) : std::string{};
+    return text ? loia::String(text->data(), text->size()) : loia::String{};
 }
 
 const char *backend_name(engrave::Format format) {
@@ -86,9 +91,9 @@ const char *backend_name(engrave::Format format) {
 
 // One loaded corpus score per file, with the first live instance of each type.
 struct Corpus {
-    std::vector<music::ScoreProject> projects;
+    loia::Vec<music::ScoreProject> projects;
     loia::HashMap<ElementType, EngravingObject *> instances;
-    std::vector<loia::String> unreadable;
+    loia::Vec<loia::String> unreadable;
 
     void add(EngravingObject *object) { instances.try_emplace(object->type(), object); }
 
@@ -125,7 +130,7 @@ struct Corpus {
     }
 
     void load(const loia::String &file) {
-        const std::string bytes = read_file(file);
+        const loia::String bytes = read_file(file);
         const auto format = engrave::sniff_format(bytes);
         if (!format) {
             unreadable.push_back(file);
@@ -137,7 +142,7 @@ struct Corpus {
             unreadable.push_back(file);
             return;
         }
-        projects.push_back(*std::move(project));
+        projects.push_back(*loia::move(project));
         mu::engraving::MasterScore *master = projects.back()->master_score();
         add_score(master);
         for (mu::engraving::Excerpt *excerpt : master->excerpts()) add_score(excerpt->excerpt_score());
@@ -150,8 +155,8 @@ bool is_enum_without_tokens(PType type) {
     return false;
 }
 
-std::vector<PType> all_types() {
-    std::vector<PType> types;
+loia::Vec<PType> all_types() {
+    loia::Vec<PType> types;
     for (int type = 0; type <= int(PType::GROUPS); ++type) types.push_back(PType(type));
     return types;
 }
@@ -209,160 +214,160 @@ bool contains(const loia::Vec<loia::String> &list, loia::StrView text) {
 
 } // namespace
 
-TEST(ValueCodec, RoundTripsEveryType) {
+TEST("ValueCodec/RoundTripsEveryType") {
     int opaque = 0;
     for (const PType type : all_types()) {
         if (type == PType::UNDEFINED) {
-            EXPECT_TRUE(loia::holds_alternative<loia::Monostate>(engrave::api::to_value(type, PropertyValue())));
+            CHECK((loia::holds_alternative<loia::Monostate>(engrave::api::to_value(type, PropertyValue()))));
             continue;
         }
         if (engrave::api::kind_of(type) == ValueKind::OPAQUE) {
-            EXPECT_TRUE(loia::holds_alternative<Opaque>(engrave::api::to_value(type, opaque_sample(type)))) << int(type);
+            CHECK((loia::holds_alternative<Opaque>(engrave::api::to_value(type, opaque_sample(type)))), "{}", int(type));
             ++opaque;
             continue;
         }
         const Value value = sample(type);
         const auto property = engrave::api::from_value(type, value);
-        ASSERT_TRUE(property) << int(type) << ": " << property.error().message.c_str();
-        EXPECT_EQ(engrave::api::to_value(type, *property), value) << int(type);
+        REQUIRE(property, "{}: {}", int(type), property.error().message.c_str());
+        CHECK(engrave::api::to_value(type, *property) == value, "{}", int(type));
     }
-    EXPECT_EQ(opaque, 4) << "DRAW_PATH, GROUPS, PITCH_VALUES and DURATION_TYPE_WITH_DOTS";
+    CHECK(opaque == 4, "DRAW_PATH, GROUPS, PITCH_VALUES and DURATION_TYPE_WITH_DOTS");
 }
 
-TEST(ValueCodec, RoundTripsEveryEnumToken) {
+TEST("ValueCodec/RoundTripsEveryEnumToken") {
     int tokens = 0;
     for (const PType type : all_types()) {
         if (engrave::api::kind_of(type) != ValueKind::ENUM) continue;
         const auto listed = engrave::api::enum_tokens(type);
-        EXPECT_TRUE(!listed.empty() || is_enum_without_tokens(type)) << int(type) << " lists no tokens";
+        CHECK((!listed.empty() || is_enum_without_tokens(type)), "{} lists no tokens", int(type));
         for (const loia::StrView token : listed) {
             const auto property = engrave::api::from_value(type, Enum{loia::String(token)});
-            ASSERT_TRUE(property) << int(type) << " token '" << std::string_view(token.data(), token.size())
-                                  << "': " << property.error().message.c_str();
-            EXPECT_EQ(engrave::api::to_value(type, *property), Value(Enum{loia::String(token)})) << int(type);
+            REQUIRE(property, "{} token '{}': {}", int(type), loia::StrView(token.data(), token.size()), property.error().message.c_str());
+            CHECK(engrave::api::to_value(type, *property) == Value(Enum{loia::String(token)}), "{}", int(type));
             ++tokens;
         }
     }
-    EXPECT_GT(tokens, 400) << "the enum token tables";
+    CHECK(tokens > 400, "the enum token tables");
 }
 
-TEST(ValueCodec, RejectsWhatDoesNotFitTheType) {
+TEST("ValueCodec/RejectsWhatDoesNotFitTheType") {
     const auto unknown = engrave::api::from_value(PType::ALIGN_H, Enum{"no-such-token"});
-    ASSERT_FALSE(unknown);
-    EXPECT_EQ(unknown.error().code, ErrorCode::INVALID_ARGUMENT);
+    REQUIRE(!unknown);
+    CHECK(unknown.error().code == ErrorCode::INVALID_ARGUMENT);
 
     const auto wrong_kind = engrave::api::from_value(PType::BOOL, loia::i64(1));
-    ASSERT_FALSE(wrong_kind);
-    EXPECT_EQ(wrong_kind.error().code, ErrorCode::INVALID_ARGUMENT);
+    REQUIRE(!wrong_kind);
+    CHECK(wrong_kind.error().code == ErrorCode::INVALID_ARGUMENT);
 
     const auto wrong_size = engrave::api::from_value(PType::SIZE, Point{1, 2});
-    ASSERT_FALSE(wrong_size);
-    EXPECT_EQ(wrong_size.error().code, ErrorCode::INVALID_ARGUMENT);
+    REQUIRE(!wrong_size);
+    CHECK(wrong_size.error().code == ErrorCode::INVALID_ARGUMENT);
 
     // A caller's integer has to fit what the engine stores; the probe of finding 3 of
     // the edit validation set an int style to 4294967297 and got 1 back.
     for (const loia::i64 too_big : {loia::i64{4294967297LL}, loia::i64{1} << 32, loia::i64{-4294967295LL}}) {
         const auto overflow = engrave::api::from_value(PType::INT, too_big);
-        ASSERT_FALSE(overflow) << too_big;
-        EXPECT_EQ(overflow.error().code, ErrorCode::INVALID_ARGUMENT) << too_big;
+        REQUIRE(!overflow, "{}", too_big);
+        CHECK(overflow.error().code == ErrorCode::INVALID_ARGUMENT, "{}", too_big);
         const auto fraction = engrave::api::from_value(PType::FRACTION, engrave::Fraction{too_big, 1});
-        ASSERT_FALSE(fraction) << too_big;
-        EXPECT_EQ(fraction.error().code, ErrorCode::INVALID_ARGUMENT) << too_big;
+        REQUIRE(!fraction, "{}", too_big);
+        CHECK(fraction.error().code == ErrorCode::INVALID_ARGUMENT, "{}", too_big);
     }
     for (const loia::i64 negative : {loia::i64{-1}, loia::i64{-4294967295LL}}) {
         const auto size = engrave::api::from_value(PType::SIZE_T, negative);
-        ASSERT_FALSE(size) << negative;
-        EXPECT_EQ(size.error().code, ErrorCode::INVALID_ARGUMENT) << negative;
+        REQUIRE(!size, "{}", negative);
+        CHECK(size.error().code == ErrorCode::INVALID_ARGUMENT, "{}", negative);
     }
     const auto list = engrave::api::from_value(PType::INT_VEC, loia::Vec<loia::i64>::of(1, 4294967297LL, 3));
-    ASSERT_FALSE(list);
-    EXPECT_EQ(list.error().code, ErrorCode::INVALID_ARGUMENT);
+    REQUIRE(!list);
+    CHECK(list.error().code == ErrorCode::INVALID_ARGUMENT);
     const auto fraction = engrave::api::from_value(PType::FRACTION, engrave::Fraction{1, 4294967297LL});
-    ASSERT_FALSE(fraction);
-    EXPECT_EQ(fraction.error().code, ErrorCode::INVALID_ARGUMENT);
+    REQUIRE(!fraction);
+    CHECK(fraction.error().code == ErrorCode::INVALID_ARGUMENT);
 
     for (const PType type : {PType::DRAW_PATH, PType::GROUPS, PType::PITCH_VALUES, PType::DURATION_TYPE_WITH_DOTS}) {
         const auto read_only = engrave::api::from_value(type, Opaque{"draw_path"});
-        ASSERT_FALSE(read_only);
-        EXPECT_EQ(read_only.error().code, ErrorCode::UNSUPPORTED) << int(type);
+        REQUIRE(!read_only);
+        CHECK(read_only.error().code == ErrorCode::UNSUPPORTED, "{}", int(type));
     }
 }
 
-TEST(Describe, ListsEveryImplementedTypeWithSortedProps) {
+TEST("Describe/ListsEveryImplementedTypeWithSortedProps") {
     const auto types = g_engine->describe();
-    EXPECT_EQ(types.size(), 105u) << "the TConv element types that a class declares";
-    loia::HashSet<std::string> names;
+    CHECK(types.size() == 105u, "the TConv element types that a class declares");
+    loia::HashSet<loia::String> names;
     for (const auto &type : types) {
-        EXPECT_TRUE(names.insert(std::string(type.type.data(), type.type.size())).second) << "duplicate type " << type.type.c_str();
-        EXPECT_NE(element_type(type.type), ElementType::INVALID) << type.type.c_str();
-        EXPECT_TRUE(std::ranges::is_sorted(type.props, {}, &engrave::PropInfo::name)) << type.type.c_str();
+        CHECK(names.insert(loia::String(type.type.data(), type.type.size())).second, "duplicate type {}", type.type.c_str());
+        CHECK(element_type(type.type) != ElementType::INVALID, "{}", type.type.c_str());
+        CHECK(props_sorted(type.props), "{}", type.type.c_str());
         // Score's getProperty answers nothing: its properties are structural.
-        EXPECT_TRUE(!type.props.empty() || type.type == "Score") << type.type.c_str();
+        CHECK((!type.props.empty() || type.type == "Score"), "{}", type.type.c_str());
         for (const auto &prop : type.props) {
-            EXPECT_NE(engrave::api::pid_of(prop.name), Pid::END) << type.type.c_str() << " / " << prop.name.c_str();
-            EXPECT_FALSE(prop.group.empty()) << prop.name.c_str();
+            CHECK(engrave::api::pid_of(prop.name) != Pid::END, "{} / {}", type.type.c_str(), prop.name.c_str());
+            CHECK(!prop.group.empty(), "{}", prop.name.c_str());
             if (prop.kind == ValueKind::ENUM)
-                EXPECT_TRUE(!prop.enum_tokens.empty() || is_enum_without_tokens(value_type(prop.name)))
-                    << type.type.c_str() << " / " << prop.name.c_str();
+                CHECK((!prop.enum_tokens.empty() || is_enum_without_tokens(value_type(prop.name))), "{} / {}", type.type.c_str(),
+                      prop.name.c_str());
         }
     }
-    EXPECT_TRUE(names.contains("Note"));
-    EXPECT_TRUE(names.contains("Accidental"));
-    EXPECT_TRUE(names.contains("StaveSharingLabel"));
-    EXPECT_FALSE(names.contains("Dummy")) << "DummyParent is no described class";
+    CHECK(names.contains("Note"));
+    CHECK(names.contains("Accidental"));
+    CHECK(names.contains("StaveSharingLabel"));
+    CHECK(!names.contains("Dummy"), "DummyParent is no described class");
 }
 
-TEST(Describe, NotesTheKindsAndUnits) {
+TEST("Describe/NotesTheKindsAndUnits") {
     const auto note = g_engine->describe("Note");
-    ASSERT_TRUE(note) << note.error().message.c_str();
-    EXPECT_EQ(note->type, "Note");
+    REQUIRE(note, "{}", note.error().message.c_str());
+    CHECK(note->type == "Note");
     const auto find = [&note](loia::StrView name) -> const engrave::PropInfo * {
-        const auto it = std::ranges::find(note->props, loia::String(name), &engrave::PropInfo::name);
+        const auto it = loia::find_if(note->props.begin(), note->props.end(),
+                                      [&](const engrave::PropInfo &prop) noexcept { return prop.name == name; });
         return it == note->props.end() ? nullptr : &*it;
     };
     const auto *pitch = find("pitch");
-    ASSERT_TRUE(pitch);
-    EXPECT_EQ(pitch->kind, ValueKind::INT);
-    EXPECT_FALSE(pitch->settable) << "pitch goes through the engine's pitch edit";
-    EXPECT_EQ(pitch->group, "none");
+    REQUIRE(pitch);
+    CHECK(pitch->kind == ValueKind::INT);
+    CHECK(!pitch->settable, "pitch goes through the engine's pitch edit");
+    CHECK(pitch->group == "none");
     const auto *min_distance = find("minDistance");
-    ASSERT_TRUE(min_distance);
-    EXPECT_EQ(min_distance->kind, ValueKind::REAL);
-    EXPECT_EQ(min_distance->unit, Unit::SPATIUM);
-    EXPECT_EQ(min_distance->group, "position");
+    REQUIRE(min_distance);
+    CHECK(min_distance->kind == ValueKind::REAL);
+    CHECK(min_distance->unit == Unit::SPATIUM);
+    CHECK(min_distance->group == "position");
     const auto *color = find("color");
-    ASSERT_TRUE(color);
-    EXPECT_EQ(color->kind, ValueKind::COLOR);
-    EXPECT_EQ(color->unit, Unit::NONE);
+    REQUIRE(color);
+    CHECK(color->kind == ValueKind::COLOR);
+    CHECK(color->unit == Unit::NONE);
     const auto *autoplace = find("autoplace");
-    ASSERT_TRUE(autoplace);
-    EXPECT_TRUE(autoplace->settable);
+    REQUIRE(autoplace);
+    CHECK(autoplace->settable);
 }
 
-TEST(Describe, UnknownTypeIsNotFound) {
+TEST("Describe/UnknownTypeIsNotFound") {
     const auto missing = g_engine->describe("NoSuchElement");
-    ASSERT_FALSE(missing);
-    EXPECT_EQ(missing.error().code, ErrorCode::NOT_FOUND);
-    EXPECT_FALSE(missing.error().message.empty());
+    REQUIRE(!missing);
+    CHECK(missing.error().code == ErrorCode::NOT_FOUND);
+    CHECK(!missing.error().message.empty());
 }
 
-TEST(Describe, StylesCoverEveryStyleId) {
+TEST("Describe/StylesCoverEveryStyleId") {
     const auto styles = g_engine->describe_styles();
-    ASSERT_EQ(styles.size(), size_t(mu::engraving::Sid::STYLES));
-    loia::HashSet<std::string> names;
+    REQUIRE(styles.size() == loia::usize(mu::engraving::Sid::STYLES));
+    loia::HashSet<loia::String> names;
     int with_value = 0;
-    for (size_t i = 0; i < styles.size(); ++i) {
+    for (loia::usize i = 0; i < styles.size(); ++i) {
         const auto &style = styles[i];
-        EXPECT_TRUE(names.insert(std::string(style.name.data(), style.name.size())).second) << "duplicate style " << style.name.c_str();
-        EXPECT_FALSE(style.name.empty());
+        CHECK(names.insert(loia::String(style.name.data(), style.name.size())).second, "duplicate style {}", style.name.c_str());
+        CHECK(!style.name.empty());
         if (loia::holds_alternative<loia::Monostate>(style.default_value)) continue;
         ++with_value;
-        EXPECT_EQ(style.kind, engrave::api::kind_of(mu::engraving::StyleDef::style_values[i].value_type())) << style.name.c_str();
-        EXPECT_EQ(style.unit, engrave::api::unit_of(mu::engraving::StyleDef::style_values[i].value_type())) << style.name.c_str();
+        CHECK(style.kind == engrave::api::kind_of(mu::engraving::StyleDef::style_values[i].value_type()), "{}", style.name.c_str());
+        CHECK(style.unit == engrave::api::unit_of(mu::engraving::StyleDef::style_values[i].value_type()), "{}", style.name.c_str());
     }
-    EXPECT_GT(with_value, 200) << "styles with a default value";
-    EXPECT_TRUE(names.contains("spatium"));
-    EXPECT_TRUE(names.contains("pageWidth"));
+    CHECK(with_value > 200, "styles with a default value");
+    CHECK(names.contains("spatium"));
+    CHECK(names.contains("pageWidth"));
 }
 
 // The writer omits z when it equals the default, so a default that moves with the
@@ -370,26 +375,28 @@ TEST(Describe, StylesCoverEveryStyleId) {
 // stay at the ordinals of ea2b00ee48, around and after the deleted SELECTION and LASSO
 // slots (116, 117). The 5.00 types take upstream 08d70c1a6a's ordinals, which move
 // ROOT_ITEM and DUMMY up past the deleted STAVE_SHARING_CHANGE slot (154).
-TEST(Describe, DefaultStackingOrderIsPinned) {
+TEST("Describe/DefaultStackingOrderIsPinned") {
     using mu::engraving::default_z;
-    EXPECT_EQ(default_z(ElementType::INVALID), 0);
-    EXPECT_EQ(default_z(ElementType::HOOK), 2800);
-    EXPECT_EQ(default_z(ElementType::TAB_DURATION_SYMBOL), 11900);
-    EXPECT_EQ(default_z(ElementType::BAGPIPE_EMBELLISHMENT), 13300);
-    EXPECT_EQ(default_z(ElementType::CHORD), 12700);
-    EXPECT_EQ(default_z(ElementType::JIANPU_OCTAVE_DOT), 15200);
-    EXPECT_EQ(default_z(ElementType::JIANPU_DURATION_LINE), 15300);
-    EXPECT_EQ(default_z(ElementType::ROOT_ITEM), 15500);
-    EXPECT_EQ(default_z(ElementType::DUMMY), 15600);
+    CHECK(default_z(ElementType::INVALID) == 0);
+    CHECK(default_z(ElementType::HOOK) == 2800);
+    CHECK(default_z(ElementType::TAB_DURATION_SYMBOL) == 11900);
+    CHECK(default_z(ElementType::BAGPIPE_EMBELLISHMENT) == 13300);
+    CHECK(default_z(ElementType::CHORD) == 12700);
+    CHECK(default_z(ElementType::JIANPU_OCTAVE_DOT) == 15200);
+    CHECK(default_z(ElementType::JIANPU_DURATION_LINE) == 15300);
+    CHECK(default_z(ElementType::ROOT_ITEM) == 15500);
+    CHECK(default_z(ElementType::DUMMY) == 15600);
 }
 
-TEST(Corpus, EveryPropertyOfEveryCorpusTypeReads) {
-    ASSERT_FALSE(g_corpus_files.empty()) << "pass score files or directories on the command line";
+TEST("Corpus/EveryPropertyOfEveryCorpusTypeReads") {
+    REQUIRE(!g_corpus_files.empty(), "pass score files or directories on the command line");
     Corpus corpus;
     for (const auto &file : g_corpus_files) {
-        ASSERT_NO_FATAL_FAILURE(corpus.load(file)) << file.c_str();
+        INFO("{}", file);
+        corpus.load(file);
+        REQUIRE(!loia::test::current_failed());
     }
-    ASSERT_FALSE(corpus.instances.empty());
+    REQUIRE(!corpus.instances.empty());
 
     loia::Vec<loia::String> skipped;
     loia::Vec<loia::String> without_value;
@@ -404,28 +411,28 @@ TEST(Corpus, EveryPropertyOfEveryCorpusTypeReads) {
         ++with_corpus;
         for (const auto &prop : type.props) {
             const Pid pid = engrave::api::pid_of(prop.name);
-            ASSERT_NE(pid, Pid::END) << type.type.c_str() << " / " << prop.name.c_str();
+            REQUIRE(pid != Pid::END, "{} / {}", type.type.c_str(), prop.name.c_str());
             const PropertyValue value = instance->second->get_property(pid);
             if (!value.is_valid()) {
                 without_value.push_back(type.type + " / " + prop.name);
                 continue;
             }
             const Value mapped = engrave::api::to_value(mu::engraving::property_type(pid), value);
-            EXPECT_FALSE(loia::holds_alternative<loia::Monostate>(mapped)) << type.type.c_str() << " / " << prop.name.c_str();
+            CHECK(!(loia::holds_alternative<loia::Monostate>(mapped)), "{} / {}", type.type.c_str(), prop.name.c_str());
             if (const auto *token = loia::get_if<Enum>(&mapped); token && !prop.enum_tokens.empty()) {
-                EXPECT_TRUE(contains(prop.enum_tokens, token->token))
-                    << type.type.c_str() << " / " << prop.name.c_str() << ": token '" << token->token.c_str() << "' is not in the table";
+                CHECK(contains(prop.enum_tokens, token->token), "{} / {}: token '{}' is not in the table", type.type.c_str(),
+                      prop.name.c_str(), token->token.c_str());
             }
             ++checked;
         }
     }
-    std::printf("corpus: %zu file(s), %zu unreadable, %zu type(s) with an instance, %d checked (type, pid) pair(s), "
-                "%zu type(s) skipped, %zu pair(s) without a value\n",
-                g_corpus_files.size(), corpus.unreadable.size(), corpus.instances.size(), checked, skipped.size(), without_value.size());
-    for (const auto &file : corpus.unreadable) std::printf("  unreadable: %s\n", file.c_str());
-    for (const auto &name : skipped) std::printf("  skipped type: %s\n", name.c_str());
-    for (const auto &name : without_value) std::printf("  no value: %s\n", name.c_str());
-    EXPECT_GT(checked, 1000);
-    EXPECT_GT(with_corpus, 50);
-    EXPECT_LT(without_value.size(), 10u) << "the table should not claim properties that answer nothing";
+    loia::println("corpus: {} file(s), {} unreadable, {} type(s) with an instance, {} checked (type, pid) pair(s), "
+                  "{} type(s) skipped, {} pair(s) without a value",
+                  g_corpus_files.size(), corpus.unreadable.size(), corpus.instances.size(), checked, skipped.size(), without_value.size());
+    for (const auto &file : corpus.unreadable) loia::println("  unreadable: {}", file);
+    for (const auto &name : skipped) loia::println("  skipped type: {}", name);
+    for (const auto &name : without_value) loia::println("  no value: {}", name);
+    CHECK(checked > 1000);
+    CHECK(with_corpus > 50);
+    CHECK(without_value.size() < 10u, "the table should not claim properties that answer nothing");
 }

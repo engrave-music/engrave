@@ -1,10 +1,7 @@
 // Evidence cases of InsertMeasures, RemoveMeasures, SetTimeSig, SetKeySig,
 // InsertClef and SetLayoutBreak.
 
-#include <algorithm>
-#include <string>
-#include <vector>
-
+#include <loia/algo.h>
 #include <loia/arc.h>
 #include <loia/io.h>
 
@@ -40,20 +37,20 @@ using mu::engraving::Staff;
 using mu::engraving::TConv;
 using mu::engraving::TimeSig;
 
-std::size_t count_of(const Fingerprint &print, std::string_view type) {
-    std::size_t count = 0;
-    for (const std::string &row : print.ids) {
-        const std::size_t space = row.find(' ');
-        if (space == std::string::npos) continue;
-        const std::size_t after = row.find(' ', space + 1);
-        if (std::string_view(row).substr(space + 1, after - space - 1) == type) ++count;
+loia::usize count_of(const Fingerprint &print, loia::StrView type) {
+    loia::usize count = 0;
+    for (const loia::String &row : print.ids) {
+        const auto space = row.find(' ');
+        if (!space) continue;
+        const loia::StrView rest = loia::StrView(row).substr(*space + 1);
+        if (rest.substr(0, rest.find(' ').value_or(rest.size())) == type) ++count;
     }
     return count;
 }
 
 bool has_id(const Fingerprint &print, const ElementId &id) {
-    const std::string prefix = to_std(to_string(id)) + " ";
-    return std::ranges::any_of(print.ids, [&prefix](const std::string &row) { return row.starts_with(prefix); });
+    const loia::String prefix = to_string(id) + " ";
+    return loia::any_of(print.ids.begin(), print.ids.end(), [&prefix](const loia::String &row) { return row.starts_with(prefix); });
 }
 
 bool break_on(const MeasureBase &measure, LayoutBreakType kind) {
@@ -73,52 +70,52 @@ bool has_break_element(const MeasureBase &measure, LayoutBreakType kind) {
     return false;
 }
 
-std::vector<std::vector<ClefType>> clefs_of(Document &document, const mu::engraving::Fraction &tick) {
-    std::vector<std::vector<ClefType>> clefs;
+loia::Vec<loia::Vec<ClefType>> clefs_of(Document &document, const mu::engraving::Fraction &tick) {
+    loia::Vec<loia::Vec<ClefType>> clefs;
     for (Score *score : scores_of(document)) {
-        std::vector<ClefType> row;
-        for (std::size_t staff = 0; staff < score->nstaves(); ++staff) row.push_back(score->staff(staff)->clef(tick));
-        clefs.push_back(std::move(row));
+        loia::Vec<ClefType> row;
+        for (loia::usize staff = 0; staff < score->nstaves(); ++staff) row.push_back(score->staff(staff)->clef(tick));
+        clefs.push_back(loia::move(row));
     }
     return clefs;
 }
 
-std::vector<std::vector<Key>> keys_of(Document &document, const mu::engraving::Fraction &tick) {
-    std::vector<std::vector<Key>> keys;
+loia::Vec<loia::Vec<Key>> keys_of(Document &document, const mu::engraving::Fraction &tick) {
+    loia::Vec<loia::Vec<Key>> keys;
     for (Score *score : scores_of(document)) {
-        std::vector<Key> row;
+        loia::Vec<Key> row;
         const Measure *measure = score->tick2measure(tick);
         const Segment *segment = measure ? measure->find_segment(SegmentType::KEY_SIG, tick) : nullptr;
-        for (std::size_t staff = 0; staff < score->nstaves(); ++staff) {
+        for (loia::usize staff = 0; staff < score->nstaves(); ++staff) {
             const EngravingItem *item = segment ? segment->element(staff * ::mu::engraving::voices) : nullptr;
             row.push_back(item && item->is_key_sig() ? static_cast<const KeySig *>(item)->concert_key() : Key::INVALID);
         }
-        keys.push_back(std::move(row));
+        keys.push_back(loia::move(row));
     }
     return keys;
 }
 
-OpCase insert_case(std::string name, std::string fixture, int at, int count) {
-    auto was = loia::make_arc<std::vector<ElementId>>();
+OpCase insert_case(loia::String name, loia::String fixture, int at, int count) {
+    auto was = loia::make_arc<loia::Vec<ElementId>>();
     return {
-        .name = std::move(name),
-        .fixture = std::move(fixture),
+        .name = loia::move(name),
+        .fixture = loia::move(fixture),
         .make =
             [was, at, count](Document &document) {
                 was->clear();
-                for (Score *score : scores_of(document)) was->push_back(id_of(measure_of(*score, std::size_t(at))));
+                for (Score *score : scores_of(document)) was->push_back(id_of(measure_of(*score, loia::usize(at))));
                 return make_batch(InsertMeasures{.before = Ref{was->front()}, .count = count});
             },
-        .expect = [was, at, count](Document &document, const Fingerprint &before, const Fingerprint &after) -> std::string {
-            const std::vector<Score *> scores = scores_of(document);
-            if (count_of(after, "Measure") != count_of(before, "Measure") + std::size_t(count) * scores.size())
-                return to_std(loia::format("the score does not have {} more measures per part", count));
-            for (std::size_t s = 0; s < scores.size(); ++s) {
+        .expect = [was, at, count](Document &document, const Fingerprint &before, const Fingerprint &after) -> loia::String {
+            const loia::Vec<Score *> scores = scores_of(document);
+            if (count_of(after, "Measure") != count_of(before, "Measure") + loia::usize(count) * scores.size())
+                return loia::format("the score does not have {} more measures per part", count);
+            for (loia::usize s = 0; s < scores.size(); ++s) {
                 const Measure *moved = measure_at(scores[s], at + count);
-                if (!moved || id_of(*moved) != (*was)[s]) return to_std(loia::format("part {} lost the measure it had at {}", s, at));
+                if (!moved || id_of(*moved) != (*was)[s]) return loia::format("part {} lost the measure it had at {}", s, at);
                 for (int i = 0; i < count; ++i) {
                     const Measure *made = measure_at(scores[s], at + i);
-                    if (!made) return to_std(loia::format("part {} has no measure at {}", s, at + i));
+                    if (!made) return loia::format("part {} has no measure at {}", s, at + i);
                     if (made->timesig() != moved->timesig()) return "an inserted measure took another time signature";
                     if (has_id(before, id_of(*made))) return "an inserted measure holds an id that was taken already";
                     if (!has_id(after, id_of(*made))) return "an inserted measure was given no id";
@@ -134,7 +131,7 @@ OpCase append_frame_case() {
         .name = "InsertMeasures a frame at the end",
         .fixture = "repeat_with_2_voltas.mscx",
         .make = [](Document &) { return make_batch(InsertMeasures{.before = loia::nullopt, .count = 1, .kind = "VBox"}); },
-        .expect = [](Document &document, const Fingerprint &before, const Fingerprint &after) -> std::string {
+        .expect = [](Document &document, const Fingerprint &before, const Fingerprint &after) -> loia::String {
             if (count_of(after, "VBox") != count_of(before, "VBox") + 1) return "the frame count is not one higher";
             MeasureBase *last = master_of(document).last();
             if (!last || !last->is_v_box()) return "the master does not end with the frame";
@@ -144,41 +141,41 @@ OpCase append_frame_case() {
     };
 }
 
-OpCase remove_case(std::string name, std::string fixture, int from, int count) {
+OpCase remove_case(loia::String name, loia::String fixture, int from, int count) {
     struct Shared {
-        std::vector<std::vector<ElementId>> removed;
-        std::vector<std::vector<ElementId>> left;
+        loia::Vec<loia::Vec<ElementId>> removed;
+        loia::Vec<loia::Vec<ElementId>> left;
     };
 
     auto shared = loia::make_arc<Shared>();
     return {
-        .name = std::move(name),
-        .fixture = std::move(fixture),
+        .name = loia::move(name),
+        .fixture = loia::move(fixture),
         .make =
             [shared, from, count](Document &document) {
                 shared->removed.clear();
                 shared->left.clear();
                 for (Score *score : scores_of(document)) {
-                    const std::vector<Measure *> measures = measures_of(score);
+                    const loia::Vec<Measure *> measures = measures_of(score);
                     if (from + count > int(measures.size())) loia::panic("the fixture is too short");
-                    std::vector<ElementId> removed;
-                    std::vector<ElementId> left;
+                    loia::Vec<ElementId> removed;
+                    loia::Vec<ElementId> left;
                     for (int i = 0; i < int(measures.size()); ++i)
-                        (i < from || i >= from + count ? left : removed).push_back(id_of(*measures[std::size_t(i)]));
-                    shared->removed.push_back(std::move(removed));
-                    shared->left.push_back(std::move(left));
+                        (i < from || i >= from + count ? left : removed).push_back(id_of(*measures[loia::usize(i)]));
+                    shared->removed.push_back(loia::move(removed));
+                    shared->left.push_back(loia::move(left));
                 }
                 const auto &master = shared->removed.front();
                 return make_batch(RemoveMeasures{master.front(), master.back()});
             },
-        .expect = [shared, count](Document &document, const Fingerprint &before, const Fingerprint &after) -> std::string {
-            const std::vector<Score *> scores = scores_of(document);
-            if (count_of(before, "Measure") != count_of(after, "Measure") + std::size_t(count) * scores.size())
+        .expect = [shared, count](Document &document, const Fingerprint &before, const Fingerprint &after) -> loia::String {
+            const loia::Vec<Score *> scores = scores_of(document);
+            if (count_of(before, "Measure") != count_of(after, "Measure") + loia::usize(count) * scores.size())
                 return "the measure count did not drop by the removed range";
-            for (std::size_t s = 0; s < scores.size(); ++s) {
-                std::vector<ElementId> now;
+            for (loia::usize s = 0; s < scores.size(); ++s) {
+                loia::Vec<ElementId> now;
                 for (Measure *measure : measures_of(scores[s])) now.push_back(id_of(*measure));
-                if (now != shared->left[s]) return to_std(loia::format("part {} does not keep the measures it had", s));
+                if (now != shared->left[s]) return loia::format("part {} does not keep the measures it had", s);
                 for (const ElementId &id : shared->removed[s])
                     if (has_id(after, id)) return "a removed measure still has its id";
             }
@@ -187,18 +184,18 @@ OpCase remove_case(std::string name, std::string fixture, int from, int count) {
     };
 }
 
-OpCase time_sig_case(std::string name, std::string fixture, int at, Fraction sig) {
+OpCase time_sig_case(loia::String name, loia::String fixture, int at, Fraction sig) {
     auto tick = loia::make_arc<mu::engraving::Fraction>();
     return {
-        .name = std::move(name),
-        .fixture = std::move(fixture),
+        .name = loia::move(name),
+        .fixture = loia::move(fixture),
         .make =
             [tick, at, sig](Document &document) {
-                Measure &target = measure_of(master_of(document), std::size_t(at));
+                Measure &target = measure_of(master_of(document), loia::usize(at));
                 *tick = target.tick();
                 return make_batch(SetTimeSig{.measure = id_of(target), .sig = sig});
             },
-        .expect = [tick, sig](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
+        .expect = [tick, sig](Document &document, const Fingerprint &, const Fingerprint &) -> loia::String {
             const mu::engraving::Fraction wanted(int(sig.num), int(sig.den));
             for (Score *score : scores_of(document)) {
                 Measure *measure = score->tick2measure(*tick);
@@ -217,38 +214,39 @@ OpCase time_sig_case(std::string name, std::string fixture, int at, Fraction sig
     };
 }
 
-OpCase key_case(std::string name, std::string fixture, int at, int key, loia::Optional<int> staff) {
+OpCase key_case(loia::String name, loia::String fixture, int at, int key, loia::Optional<int> staff) {
     struct Shared {
         mu::engraving::Fraction tick;
-        std::vector<std::vector<Key>> was;
+        loia::Vec<loia::Vec<Key>> was;
     };
 
     auto shared = loia::make_arc<Shared>();
     return {
-        .name = std::move(name),
-        .fixture = std::move(fixture),
+        .name = loia::move(name),
+        .fixture = loia::move(fixture),
         .make =
             [shared, at, key, staff](Document &document) {
-                Measure &target = measure_of(master_of(document), std::size_t(at));
+                Measure &target = measure_of(master_of(document), loia::usize(at));
                 shared->tick = target.tick();
                 shared->was = keys_of(document, shared->tick);
                 loia::Optional<Ref> which;
                 if (staff) {
-                    if (std::size_t(*staff) >= master_of(document).nstaves()) loia::panic("no such staff");
+                    if (loia::usize(*staff) >= master_of(document).nstaves()) loia::panic("no such staff");
                     which = id_of(*master_of(document).staff(mu::engraving::staff_idx_t(*staff)));
                 }
                 return make_batch(SetKeySig{.measure = id_of(target), .key = key, .staff = which});
             },
-        .expect = [shared, key, staff](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
+        .expect = [shared, key, staff](Document &document, const Fingerprint &, const Fingerprint &) -> loia::String {
             const auto now = keys_of(document, shared->tick);
             const loia::Vec<Staff *> group =
                 staff ? master_of(document).staff(mu::engraving::staff_idx_t(*staff))->staff_list() : loia::Vec<Staff *>{};
-            const std::vector<Score *> scores = scores_of(document);
-            for (std::size_t s = 0; s < now.size(); ++s) {
-                for (std::size_t i = 0; i < now[s].size(); ++i) {
-                    const bool changes = !staff || std::ranges::find(group, scores[s]->staff(i)) != group.end();
+            const loia::Vec<Score *> scores = scores_of(document);
+            for (loia::usize s = 0; s < now.size(); ++s) {
+                for (loia::usize i = 0; i < now[s].size(); ++i) {
+                    const bool changes =
+                        !staff || loia::contains(loia::Span<Staff *const>(group.data(), group.size()), scores[s]->staff(i));
                     const Key wanted = changes ? static_cast<Key>(key) : shared->was[s][i];
-                    if (now[s][i] != wanted) return to_std(loia::format("part {} staff {} has key {}", s, i, int(now[s][i])));
+                    if (now[s][i] != wanted) return loia::format("part {} staff {} has key {}", s, i, int(now[s][i]));
                 }
             }
             return {};
@@ -256,19 +254,19 @@ OpCase key_case(std::string name, std::string fixture, int at, int key, loia::Op
     };
 }
 
-OpCase clef_case(std::string name, std::string fixture, int at, int segment, int staff, ClefType clef) {
+OpCase clef_case(loia::String name, loia::String fixture, int at, int segment, int staff, ClefType clef) {
     struct Shared {
         mu::engraving::Fraction tick;
-        std::vector<std::vector<ClefType>> was;
+        loia::Vec<loia::Vec<ClefType>> was;
     };
 
     auto shared = loia::make_arc<Shared>();
     return {
-        .name = std::move(name),
-        .fixture = std::move(fixture),
+        .name = loia::move(name),
+        .fixture = loia::move(fixture),
         .make =
             [shared, at, segment, staff, clef](Document &document) {
-                Measure &measure = measure_of(master_of(document), std::size_t(at));
+                Measure &measure = measure_of(master_of(document), loia::usize(at));
                 Segment *where = measure.first(SegmentType::CHORD_REST);
                 for (int i = 0; i < segment && where; ++i) where = where->next(SegmentType::CHORD_REST);
                 if (!where) loia::panic("the measure has no such segment");
@@ -281,15 +279,17 @@ OpCase clef_case(std::string name, std::string fixture, int at, int segment, int
                                              .kind = "ChordRest"};
                 return make_batch(InsertClef{.at = address, .clef = loia::String(TConv::to_xml(clef))});
             },
-        .expect = [shared, staff, clef](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
+        .expect = [shared, staff, clef](Document &document, const Fingerprint &, const Fingerprint &) -> loia::String {
             const auto now = clefs_of(document, shared->tick);
             const loia::Vec<Staff *> group = master_of(document).staff(mu::engraving::staff_idx_t(staff))->staff_list();
-            const std::vector<Score *> scores = scores_of(document);
-            for (std::size_t s = 0; s < now.size(); ++s) {
-                for (std::size_t i = 0; i < now[s].size(); ++i) {
-                    const ClefType wanted = std::ranges::find(group, scores[s]->staff(i)) != group.end() ? clef : shared->was[s][i];
+            const loia::Vec<Score *> scores = scores_of(document);
+            for (loia::usize s = 0; s < now.size(); ++s) {
+                for (loia::usize i = 0; i < now[s].size(); ++i) {
+                    const ClefType wanted = loia::contains(loia::Span<Staff *const>(group.data(), group.size()), scores[s]->staff(i)) ?
+                                                clef :
+                                                shared->was[s][i];
                     if (now[s][i] != wanted)
-                        return to_std(loia::format("part {} staff {} has clef {} instead of {}", s, i, int(now[s][i]), int(wanted)));
+                        return loia::format("part {} staff {} has clef {} instead of {}", s, i, int(now[s][i]), int(wanted));
                 }
             }
             return {};
@@ -297,28 +297,28 @@ OpCase clef_case(std::string name, std::string fixture, int at, int segment, int
     };
 }
 
-OpCase break_case(std::string name, std::string fixture, int at, LayoutBreakType kind, bool on) {
-    auto was = loia::make_arc<std::vector<bool>>();
+OpCase break_case(loia::String name, loia::String fixture, int at, LayoutBreakType kind, bool on) {
+    auto was = loia::make_arc<loia::Vec<bool>>();
     return {
-        .name = std::move(name),
-        .fixture = std::move(fixture),
+        .name = loia::move(name),
+        .fixture = loia::move(fixture),
         .make =
             [was, at, kind, on](Document &document) {
                 was->clear();
-                for (Score *score : scores_of(document)) was->push_back(break_on(measure_of(*score, std::size_t(at)), kind));
-                Measure &target = measure_of(master_of(document), std::size_t(at));
+                for (Score *score : scores_of(document)) was->push_back(break_on(measure_of(*score, loia::usize(at)), kind));
+                Measure &target = measure_of(master_of(document), loia::usize(at));
                 return make_batch(SetLayoutBreak{.measure = id_of(target), .kind = loia::String(TConv::to_xml(kind)), .on = on});
             },
-        .expect = [was, at, kind, on](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
-            const std::vector<Score *> scores = scores_of(document);
-            for (std::size_t s = 0; s < scores.size(); ++s) {
+        .expect = [was, at, kind, on](Document &document, const Fingerprint &, const Fingerprint &) -> loia::String {
+            const loia::Vec<Score *> scores = scores_of(document);
+            for (loia::usize s = 0; s < scores.size(); ++s) {
                 const Measure *measure = measure_at(scores[s], at);
                 if (!measure) return "the measure is gone";
                 const bool wanted = s == 0 ? on : (*was)[s];
                 if (break_on(*measure, kind) != wanted)
-                    return to_std(loia::format("part {} measure {} has its break {}", s, at, wanted ? "off" : "on"));
+                    return loia::format("part {} measure {} has its break {}", s, at, wanted ? "off" : "on");
                 if (has_break_element(*measure, kind) != wanted)
-                    return to_std(loia::format("part {}: the break element does not match the flag", s));
+                    return loia::format("part {}: the break element does not match the flag", s);
                 if (wanted && kind == LayoutBreakType::PAGE && measure->line_break()) return "a line break survived a page break";
             }
             return {};

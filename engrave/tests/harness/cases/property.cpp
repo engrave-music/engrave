@@ -2,8 +2,6 @@
 
 #include "engraving/dom/property.h"
 
-#include <string>
-
 #include <loia/arc.h>
 
 #include "engrave/src/api/pid_support.h"
@@ -19,10 +17,9 @@ namespace engrave::harness { namespace {
 
 using mu::engraving::EngravingObject;
 
-std::string expect_property(Document &document, const ElementId &id, std::string_view name, const Value &value) {
-    const loia::StrView name_sv(name.data(), name.size());
-    if (property(document, id, name) != value) return to_std(loia::format("{} did not take the value", name_sv));
-    const mu::engraving::Pid pid = api::pid_of(name_sv);
+loia::String expect_property(Document &document, const ElementId &id, loia::StrView name, const Value &value) {
+    if (property(document, id, name) != value) return loia::format("{} did not take the value", name);
+    const mu::engraving::Pid pid = api::pid_of(name);
     EngravingObject &target = element(document, id);
     if (!target.is_engraving_item()) return {};
     const auto &item = static_cast<const mu::engraving::EngravingItem &>(target);
@@ -31,48 +28,46 @@ std::string expect_property(Document &document, const ElementId &id, std::string
         const auto &copy = static_cast<const mu::engraving::EngravingItem &>(*linked);
         if (item.property_propagation(&copy, pid) == mu::engraving::PropertyPropagation::PROPAGATE &&
             copy.get_property(pid) != item.get_property(pid))
-            return to_std(loia::format("a linked copy kept its old {}", name_sv));
+            return loia::format("a linked copy kept its old {}", name);
     }
     return {};
 }
 
-OpCase property_case(std::string name, std::string fixture, std::string type, std::string prop, loia::Optional<Value> value,
+OpCase property_case(loia::String name, loia::String fixture, loia::String type, loia::String prop, loia::Optional<Value> value,
                      loia::UniqueFn<bool(const EngravingObject &) const> match = {}) {
     auto target = loia::make_arc<ElementId>();
     return {
-        .name = std::move(name),
-        .fixture = std::move(fixture),
+        .name = loia::move(name),
+        .fixture = loia::move(fixture),
         .make =
-            [target, type, prop, value, match = std::move(match)](Document &document) {
+            [target, type, prop, value, match = loia::move(match)](Document &document) {
                 *target =
                     find_id(document, type, match ? loia::Optional<loia::FnRef<bool(const EngravingObject &)>>(match) : loia::nullopt);
-                const loia::String prop_name(prop.data(), prop.size());
-                return value ? make_batch(SetProperty{*target, prop_name, *value}) : make_batch(ResetProperty{*target, prop_name});
+                return value ? make_batch(SetProperty{*target, prop, *value}) : make_batch(ResetProperty{*target, prop});
             },
-        .expect = [target, prop, value](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
+        .expect = [target, prop, value](Document &document, const Fingerprint &, const Fingerprint &) -> loia::String {
             if (value) return expect_property(document, *target, prop, *value);
-            const loia::StrView name_sv(prop.data(), prop.size());
-            const mu::engraving::Pid pid = api::pid_of(name_sv);
+            const mu::engraving::Pid pid = api::pid_of(prop);
             const EngravingObject &obj = element(document, *target);
-            return obj.get_property(pid) == obj.property_default(pid) ? std::string{} :
-                                                                        to_std(loia::format("{} is not back at its default", name_sv));
+            return obj.get_property(pid) == obj.property_default(pid) ? loia::String{} :
+                                                                        loia::format("{} is not back at its default", prop);
         },
     };
 }
 
-OpCase style_case(std::string name, std::string fixture, loia::Optional<std::size_t> excerpt_index, std::string style, Value value) {
+OpCase style_case(loia::String name, loia::String fixture, loia::Optional<loia::usize> excerpt_index, loia::String style, Value value) {
     return {
-        .name = std::move(name),
-        .fixture = std::move(fixture),
+        .name = loia::move(name),
+        .fixture = loia::move(fixture),
         .make =
             [excerpt_index, style, value](Document &document) {
                 const ScoreSel score = excerpt_index ? excerpt(document, *excerpt_index) : ScoreSel{};
-                return make_batch(SetStyle{score, loia::String(style.data(), style.size()), value});
+                return make_batch(SetStyle{score, loia::String(style), value});
             },
-        .expect = [excerpt_index, style, value](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
+        .expect = [excerpt_index, style, value](Document &document, const Fingerprint &, const Fingerprint &) -> loia::String {
             mu::engraving::Score *score = excerpt_index ? master_of(document).excerpts()[*excerpt_index]->excerpt_score() :
                                                           static_cast<mu::engraving::Score *>(&master_of(document));
-            const mu::engraving::Sid sid = mu::engraving::MStyle::style_idx(loia::String(style.data(), style.size()));
+            const mu::engraving::Sid sid = mu::engraving::MStyle::style_idx(loia::String(style));
             if (api::to_value(mu::engraving::MStyle::value_type(sid), score->style().style_v(sid)) != value)
                 return style + " did not take the value";
             return {};

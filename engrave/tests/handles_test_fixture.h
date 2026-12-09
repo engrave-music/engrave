@@ -11,17 +11,11 @@
 //   --deterministic       create the engine with sequential ids (H13's child)
 //   --update-inventory    rewrite handle_inventory.json from the corpus
 //
-#include <algorithm>
-#include <array>
-#include <cstdio>
-#include <cstdlib>
-#include <iterator>
-#include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
-#include <gtest/gtest.h>
 #include <loia/box.h>
 #include <loia/btree.h>
 #include <loia/fmt.h>
@@ -31,6 +25,7 @@
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/test.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
 #include <loia/variant.h>
@@ -147,9 +142,9 @@ using mu::engraving::Staff;
 extern loia::String g_assets;
 extern loia::String g_inventory;
 extern loia::String g_source_root;
-extern std::vector<loia::String> g_corpus;
-extern std::vector<std::string> g_engine_args;
-extern std::string g_program;
+extern loia::Vec<loia::String> g_corpus;
+extern loia::Vec<loia::String> g_engine_args;
+extern loia::String g_program;
 extern bool g_deterministic;
 extern bool g_update_inventory;
 extern engrave::Engine *g_engine;
@@ -280,9 +275,9 @@ struct CraftedInput {
 
 CraftedInput crafted_input();
 /// The spans of the text inside every <eid> element.
-std::vector<std::pair<std::size_t, std::size_t>> eid_spans(const std::string &text);
+std::vector<std::pair<loia::usize, loia::usize>> eid_spans(const std::string &text);
 /// The text with the n-th id replaced.
-std::string with_eid(std::string text, std::size_t index, std::string_view value);
+std::string with_eid(std::string text, loia::usize index, std::string_view value);
 /// The text with every id `from` renamed to `to`, which gives two elements one id.
 std::string with_copied_id(std::string text, std::string_view from, std::string_view to);
 /// A corpus MSCX file that has ids of its own and, if asked, a tag.

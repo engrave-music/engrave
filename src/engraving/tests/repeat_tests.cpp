@@ -3,7 +3,7 @@
 
 #include <memory>
 
-#include <gtest/gtest.h>
+#include <loia/test.h>
 #include <loia/vec.h>
 
 #include "engraving/dom/masterscore.h"
@@ -97,11 +97,11 @@ constexpr RepeatCase k_repeat_cases[] = {
 };
 } // namespace
 
-TEST(EngravingRepeatTests, RepeatCases) {
+TEST("EngravingRepeatTests/RepeatCases") {
     const loia::String dir("repeat_data/");
     for (const RepeatCase &c : k_repeat_cases) {
         std::unique_ptr<MasterScore> score(ScoreRW::read_score(dir + muse::text_ops::from_utf8(c.file)));
-        ASSERT_TRUE(score) << c.file;
+        REQUIRE(score, "{}", c.file);
         score->set_expand_repeats(true);
 
         loia::Vec<loia::String> measures;
@@ -117,6 +117,6 @@ TEST(EngravingRepeatTests, RepeatCases) {
 
         loia::String expected(c.expected);
         muse::text_ops::remove_all(expected, " ");
-        EXPECT_EQ(muse::text_ops::join(measures.span(), ";"), expected) << c.file;
+        CHECK(muse::text_ops::join(measures.span(), ";") == expected, "{}", c.file);
     }
 }

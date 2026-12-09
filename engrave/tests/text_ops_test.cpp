@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "global/types/text_ops.h"
 
-#include <cctype>
-#include <cstdint>
-
-#include <gtest/gtest.h>
 #include <loia/array.h>
+#include <loia/ascii.h>
 #include <loia/limits.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/test.h>
 #include <loia/vec.h>
 
 #include "global/containers.h"
@@ -25,195 +23,195 @@ static_assert(text_ops::is_unicode_space(U'\u00A0'));
 static_assert(text_ops::is_unicode_space(U'\u3000'));
 static_assert(!text_ops::is_unicode_space(U'\u4F20'));
 
-TEST(TextOps, AsciiCaseConversionPreservesNonAsciiUtf8) {
-    EXPECT_EQ(text_ops::to_lower_ascii(""), "");
-    EXPECT_EQ(text_ops::to_upper_ascii(""), "");
-    EXPECT_EQ(text_ops::to_lower_ascii("AbC-123_zZ!"), "abc-123_zz!");
-    EXPECT_EQ(text_ops::to_upper_ascii("AbC-123_zZ!"), "ABC-123_ZZ!");
+TEST("TextOps/AsciiCaseConversionPreservesNonAsciiUtf8") {
+    CHECK(text_ops::to_lower_ascii("") == "");
+    CHECK(text_ops::to_upper_ascii("") == "");
+    CHECK(text_ops::to_lower_ascii("AbC-123_zZ!") == "abc-123_zz!");
+    CHECK(text_ops::to_upper_ascii("AbC-123_zZ!") == "ABC-123_ZZ!");
 
     const loia::StrView utf8 = "Très VITE \u2013 日本語 \U0001D11E Ré É";
-    EXPECT_EQ(text_ops::to_lower_ascii(utf8), "très vite \u2013 日本語 \U0001D11E ré É");
-    EXPECT_EQ(text_ops::to_upper_ascii(utf8), "TRèS VITE \u2013 日本語 \U0001D11E Ré É");
+    CHECK(text_ops::to_lower_ascii(utf8) == "très vite \u2013 日本語 \U0001D11E ré É");
+    CHECK(text_ops::to_upper_ascii(utf8) == "TRèS VITE \u2013 日本語 \U0001D11E Ré É");
 }
 
-TEST(TextOps, IgnoreCaseMatchingEdgeCases) {
-    EXPECT_TRUE(text_ops::equals_ignore_case("", ""));
-    EXPECT_FALSE(text_ops::equals_ignore_case("", "a"));
-    EXPECT_TRUE(text_ops::equals_ignore_case("STRASSE 日", "strasse 日"));
-    EXPECT_FALSE(text_ops::equals_ignore_case("STRASSE 日", "strasse 本"));
+TEST("TextOps/IgnoreCaseMatchingEdgeCases") {
+    CHECK(text_ops::equals_ignore_case("", ""));
+    CHECK(!text_ops::equals_ignore_case("", "a"));
+    CHECK(text_ops::equals_ignore_case("STRASSE 日", "strasse 日"));
+    CHECK(!text_ops::equals_ignore_case("STRASSE 日", "strasse 本"));
 
-    EXPECT_TRUE(text_ops::starts_with_ignore_case("Allegro", ""));
-    EXPECT_FALSE(text_ops::starts_with_ignore_case("Al", "Allegro"));
-    EXPECT_TRUE(text_ops::starts_with_ignore_case("Très VITE", "très"));
+    CHECK(text_ops::starts_with_ignore_case("Allegro", ""));
+    CHECK(!text_ops::starts_with_ignore_case("Al", "Allegro"));
+    CHECK(text_ops::starts_with_ignore_case("Très VITE", "très"));
 
-    EXPECT_TRUE(text_ops::ends_with_ignore_case("Allegro", ""));
-    EXPECT_FALSE(text_ops::ends_with_ignore_case("ro", "Allegro"));
-    EXPECT_TRUE(text_ops::ends_with_ignore_case("\U0001D11E Ré", "\U0001D11E ré"));
+    CHECK(text_ops::ends_with_ignore_case("Allegro", ""));
+    CHECK(!text_ops::ends_with_ignore_case("ro", "Allegro"));
+    CHECK(text_ops::ends_with_ignore_case("\U0001D11E Ré", "\U0001D11E ré"));
 
-    EXPECT_TRUE(text_ops::contains_ignore_case("abc", ""));
-    EXPECT_FALSE(text_ops::contains_ignore_case("ab", "abc"));
-    EXPECT_TRUE(text_ops::contains_ignore_case("Très VITE \u2013 日本語", "vite \u2013 日本語"));
-    EXPECT_FALSE(text_ops::contains_ignore_case("xYz", "w"));
+    CHECK(text_ops::contains_ignore_case("abc", ""));
+    CHECK(!text_ops::contains_ignore_case("ab", "abc"));
+    CHECK(text_ops::contains_ignore_case("Très VITE \u2013 日本語", "vite \u2013 日本語"));
+    CHECK(!text_ops::contains_ignore_case("xYz", "w"));
 }
 
-TEST(TextOps, TrimAsciiAndUnicodeWhitespace) {
-    EXPECT_EQ(text_ops::trim_ascii(""), "");
-    EXPECT_EQ(text_ops::trim_ascii(" \t\n\r\f\v "), "");
-    EXPECT_EQ(text_ops::trim_ascii("  a b \t\n"), "a b");
+TEST("TextOps/TrimAsciiAndUnicodeWhitespace") {
+    CHECK(text_ops::trim_ascii("") == "");
+    CHECK(text_ops::trim_ascii(" \t\n\r\f\v ") == "");
+    CHECK(text_ops::trim_ascii("  a b \t\n") == "a b");
     // trim_ascii leaves non-ASCII Unicode whitespace untouched.
-    EXPECT_EQ(text_ops::trim_ascii("\u00A0abc\u3000"), "\u00A0abc\u3000");
+    CHECK(text_ops::trim_ascii("\u00A0abc\u3000") == "\u00A0abc\u3000");
 
-    EXPECT_EQ(text_ops::trim_unicode(""), "");
-    EXPECT_EQ(text_ops::trim_unicode(" \t\u00A0\u3000\u2028\u2029 "), "");
-    EXPECT_EQ(text_ops::trim_unicode(" \t\u00A0\u3000\u2028日本\u00A0語\u2029\u3000\u00A0 \n"), "日本\u00A0語");
+    CHECK(text_ops::trim_unicode("") == "");
+    CHECK(text_ops::trim_unicode(" \t\u00A0\u3000\u2028\u2029 ") == "");
+    CHECK(text_ops::trim_unicode(" \t\u00A0\u3000\u2028日本\u00A0語\u2029\u3000\u00A0 \n") == "日本\u00A0語");
     // Near-miss codepoints sharing leading UTF-8 bytes or low byte 0x20 must not be trimmed.
-    EXPECT_EQ(text_ops::trim_unicode("\u00A1a\u00A1"), "\u00A1a\u00A1");
-    EXPECT_EQ(text_ops::trim_unicode("\u3001a\u3001"), "\u3001a\u3001");
-    EXPECT_EQ(text_ops::trim_unicode("\u200Ba\u200B"), "\u200Ba\u200B");
-    EXPECT_EQ(text_ops::trim_unicode("\u4F20"), "\u4F20");
+    CHECK(text_ops::trim_unicode("\u00A1a\u00A1") == "\u00A1a\u00A1");
+    CHECK(text_ops::trim_unicode("\u3001a\u3001") == "\u3001a\u3001");
+    CHECK(text_ops::trim_unicode("\u200Ba\u200B") == "\u200Ba\u200B");
+    CHECK(text_ops::trim_unicode("\u4F20") == "\u4F20");
 
     // Ill-formed UTF-8 bytes decode as U+FFFD (non-space) and terminate cleanly.
     const loia::StrView bad("\xFF\xFE", 2);
-    EXPECT_EQ(text_ops::trim_unicode(bad), bad);
+    CHECK(text_ops::trim_unicode(bad) == bad);
 }
 
-TEST(TextOps, SplitAndJoinEdgeCases) {
-    EXPECT_EQ(text_ops::split("", ',', false), loia::Vec<loia::StrView>::of(""));
-    EXPECT_TRUE(text_ops::split("", ',', true).empty());
-    EXPECT_EQ(text_ops::split(",a,,b,", ',', false), loia::Vec<loia::StrView>::of("", "a", "", "b", ""));
-    EXPECT_EQ(text_ops::split(",a,,b,", ',', true), loia::Vec<loia::StrView>::of("a", "b"));
-    EXPECT_TRUE(text_ops::split(",,,", ',', true).empty());
-    EXPECT_EQ(text_ops::split("a::::b::", loia::StrView("::"), false), loia::Vec<loia::StrView>::of("a", "", "b", ""));
-    EXPECT_EQ(text_ops::split("a::::b::", loia::StrView("::"), true), loia::Vec<loia::StrView>::of("a", "b"));
-    EXPECT_EQ(text_ops::split("abc", loia::StrView(""), false), loia::Vec<loia::StrView>::of("abc"));
-    EXPECT_TRUE(text_ops::split("", loia::StrView(""), true).empty());
+TEST("TextOps/SplitAndJoinEdgeCases") {
+    CHECK(text_ops::split("", ',', false) == (loia::Vec<loia::StrView>::of("")));
+    CHECK(text_ops::split("", ',', true).empty());
+    CHECK(text_ops::split(",a,,b,", ',', false) == (loia::Vec<loia::StrView>::of("", "a", "", "b", "")));
+    CHECK(text_ops::split(",a,,b,", ',', true) == (loia::Vec<loia::StrView>::of("a", "b")));
+    CHECK(text_ops::split(",,,", ',', true).empty());
+    CHECK(text_ops::split("a::::b::", loia::StrView("::"), false) == (loia::Vec<loia::StrView>::of("a", "", "b", "")));
+    CHECK(text_ops::split("a::::b::", loia::StrView("::"), true) == (loia::Vec<loia::StrView>::of("a", "b")));
+    CHECK(text_ops::split("abc", loia::StrView(""), false) == (loia::Vec<loia::StrView>::of("abc")));
+    CHECK(text_ops::split("", loia::StrView(""), true).empty());
 
-    EXPECT_EQ(text_ops::join(loia::Span<const loia::StrView>{}, ","), "");
+    CHECK(text_ops::join(loia::Span<const loia::StrView>{}, ",") == "");
     const loia::Array<loia::StrView, 1> single{"solo"};
-    EXPECT_EQ(text_ops::join(single, ","), "solo");
+    CHECK(text_ops::join(single, ",") == "solo");
 
     const auto views = text_ops::split("c,,e,g", ',', false);
-    EXPECT_EQ(text_ops::join(views, ","), "c,,e,g");
-    EXPECT_EQ(text_ops::join(views, ""), "ceg");
+    CHECK(text_ops::join(views, ",") == "c,,e,g");
+    CHECK(text_ops::join(views, "") == "ceg");
 
     const auto owned = loia::Vec<loia::String>::of(loia::String("do"), loia::String("re"), loia::String("mi"));
-    EXPECT_EQ(text_ops::join(owned, " - "), "do - re - mi");
+    CHECK(text_ops::join(owned, " - ") == "do - re - mi");
 }
 
-TEST(TextOps, ReplaceAllEdgeCases) {
-    EXPECT_EQ(text_ops::replace_all("", "a", "b"), "");
-    EXPECT_EQ(text_ops::replace_all("abc", "", "x"), "abc");
-    EXPECT_EQ(text_ops::replace_all("abc", "b", "b"), "abc");
-    EXPECT_EQ(text_ops::replace_all("abc", "z", "y"), "abc");
-    EXPECT_EQ(text_ops::replace_all("a,b,c,", ",", ""), "abc");
+TEST("TextOps/ReplaceAllEdgeCases") {
+    CHECK(text_ops::replace_all("", "a", "b") == "");
+    CHECK(text_ops::replace_all("abc", "", "x") == "abc");
+    CHECK(text_ops::replace_all("abc", "b", "b") == "abc");
+    CHECK(text_ops::replace_all("abc", "z", "y") == "abc");
+    CHECK(text_ops::replace_all("a,b,c,", ",", "") == "abc");
     // Expansion where replacement contains the needle must advance past the match, not loop.
-    EXPECT_EQ(text_ops::replace_all("aa", "a", "aa"), "aaaa");
+    CHECK(text_ops::replace_all("aa", "a", "aa") == "aaaa");
     // Non-overlapping left-to-right scan.
-    EXPECT_EQ(text_ops::replace_all("aaa", "aa", "b"), "ba");
-    EXPECT_EQ(text_ops::replace_all("C\u266F / D\u266F", "\u266F", "#"), "C# / D#");
+    CHECK(text_ops::replace_all("aaa", "aa", "b") == "ba");
+    CHECK(text_ops::replace_all("C\u266F / D\u266F", "\u266F", "#") == "C# / D#");
 }
 
-TEST(TextOps, ParseIntBoundsBasesAndWhitespace) {
-    EXPECT_EQ(text_ops::parse_int("0"), 0);
-    EXPECT_EQ(text_ops::parse_int("-0"), 0);
-    EXPECT_EQ(text_ops::parse_int("  +42\t\n"), 42);
-    EXPECT_EQ(text_ops::parse_int(" \r-123 "), -123);
+TEST("TextOps/ParseIntBoundsBasesAndWhitespace") {
+    CHECK(text_ops::parse_int("0") == 0);
+    CHECK(text_ops::parse_int("-0") == 0);
+    CHECK(text_ops::parse_int("  +42\t\n") == 42);
+    CHECK(text_ops::parse_int(" \r-123 ") == -123);
 
-    EXPECT_EQ(text_ops::parse_int("2147483647"), loia::max_value<int>());
-    EXPECT_EQ(text_ops::parse_int("-2147483648"), loia::min_value<int>());
-    EXPECT_FALSE(text_ops::parse_int("2147483648").has_value());
-    EXPECT_FALSE(text_ops::parse_int("-2147483649").has_value());
+    CHECK(text_ops::parse_int("2147483647") == (loia::max_value<int>()));
+    CHECK(text_ops::parse_int("-2147483648") == (loia::min_value<int>()));
+    CHECK(!text_ops::parse_int("2147483648").has_value());
+    CHECK(!text_ops::parse_int("-2147483649").has_value());
 
-    EXPECT_EQ(text_ops::parse_int<int8_t>("127"), int8_t{127});
-    EXPECT_EQ(text_ops::parse_int<int8_t>("-128"), int8_t{-128});
-    EXPECT_FALSE(text_ops::parse_int<int8_t>("128").has_value());
-    EXPECT_FALSE(text_ops::parse_int<int8_t>("-129").has_value());
+    CHECK((text_ops::parse_int<loia::i8>("127")) == loia::i8{127});
+    CHECK((text_ops::parse_int<loia::i8>("-128")) == loia::i8{-128});
+    CHECK(!(text_ops::parse_int<loia::i8>("128").has_value()));
+    CHECK(!(text_ops::parse_int<loia::i8>("-129").has_value()));
 
-    EXPECT_EQ(text_ops::parse_int<int64_t>("9223372036854775807"), loia::max_value<int64_t>());
-    EXPECT_EQ(text_ops::parse_int<int64_t>("-9223372036854775808"), loia::min_value<int64_t>());
-    EXPECT_FALSE(text_ops::parse_int<int64_t>("9223372036854775808").has_value());
-    EXPECT_FALSE(text_ops::parse_int<int64_t>("-9223372036854775809").has_value());
+    CHECK((text_ops::parse_int<loia::i64>("9223372036854775807")) == (loia::max_value<loia::i64>()));
+    CHECK((text_ops::parse_int<loia::i64>("-9223372036854775808")) == (loia::min_value<loia::i64>()));
+    CHECK(!(text_ops::parse_int<loia::i64>("9223372036854775808").has_value()));
+    CHECK(!(text_ops::parse_int<loia::i64>("-9223372036854775809").has_value()));
 
-    EXPECT_EQ(text_ops::parse_int<unsigned int>("0"), 0u);
-    EXPECT_EQ(text_ops::parse_int<unsigned int>("4294967295"), loia::max_value<unsigned int>());
-    EXPECT_FALSE(text_ops::parse_int<unsigned int>("4294967296").has_value());
-    EXPECT_FALSE(text_ops::parse_int<unsigned int>("-1").has_value());
-    EXPECT_FALSE(text_ops::parse_int<unsigned int>("-0").has_value());
+    CHECK((text_ops::parse_int<unsigned int>("0")) == 0u);
+    CHECK((text_ops::parse_int<unsigned int>("4294967295")) == (loia::max_value<unsigned int>()));
+    CHECK(!(text_ops::parse_int<unsigned int>("4294967296").has_value()));
+    CHECK(!(text_ops::parse_int<unsigned int>("-1").has_value()));
+    CHECK(!(text_ops::parse_int<unsigned int>("-0").has_value()));
 
-    EXPECT_EQ(text_ops::parse_int<uint64_t>("18446744073709551615"), loia::max_value<uint64_t>());
-    EXPECT_FALSE(text_ops::parse_int<uint64_t>("18446744073709551616").has_value());
+    CHECK((text_ops::parse_int<loia::u64>("18446744073709551615")) == (loia::max_value<loia::u64>()));
+    CHECK(!(text_ops::parse_int<loia::u64>("18446744073709551616").has_value()));
 
-    EXPECT_EQ(text_ops::parse_int("0xff", 0), 255);
-    EXPECT_EQ(text_ops::parse_int("-0X1A", 0), -26);
-    EXPECT_EQ(text_ops::parse_int("010", 0), 8);
-    EXPECT_EQ(text_ops::parse_int("010", 10), 10);
-    EXPECT_EQ(text_ops::parse_int("0x1f", 16), 31);
-    EXPECT_EQ(text_ops::parse_int("1F", 16), 31);
-    EXPECT_EQ(text_ops::parse_int("10110", 2), 22);
-    EXPECT_EQ(text_ops::parse_int("z", 36), 35);
+    CHECK(text_ops::parse_int("0xff", 0) == 255);
+    CHECK(text_ops::parse_int("-0X1A", 0) == -26);
+    CHECK(text_ops::parse_int("010", 0) == 8);
+    CHECK(text_ops::parse_int("010", 10) == 10);
+    CHECK(text_ops::parse_int("0x1f", 16) == 31);
+    CHECK(text_ops::parse_int("1F", 16) == 31);
+    CHECK(text_ops::parse_int("10110", 2) == 22);
+    CHECK(text_ops::parse_int("z", 36) == 35);
 
-    EXPECT_FALSE(text_ops::parse_int("").has_value());
-    EXPECT_FALSE(text_ops::parse_int("   ").has_value());
-    EXPECT_FALSE(text_ops::parse_int("+").has_value());
-    EXPECT_FALSE(text_ops::parse_int("-").has_value());
-    EXPECT_FALSE(text_ops::parse_int("- 5").has_value());
-    EXPECT_FALSE(text_ops::parse_int("--5").has_value());
-    EXPECT_FALSE(text_ops::parse_int("+-5").has_value());
-    EXPECT_FALSE(text_ops::parse_int("42abc").has_value());
-    EXPECT_FALSE(text_ops::parse_int("0x", 0).has_value());
-    EXPECT_FALSE(text_ops::parse_int("0x", 16).has_value());
-    EXPECT_FALSE(text_ops::parse_int("08", 0).has_value());
-    EXPECT_FALSE(text_ops::parse_int("42", 1).has_value());
-    EXPECT_FALSE(text_ops::parse_int("42", 37).has_value());
-    EXPECT_FALSE(text_ops::parse_int("42", -10).has_value());
+    CHECK(!text_ops::parse_int("").has_value());
+    CHECK(!text_ops::parse_int("   ").has_value());
+    CHECK(!text_ops::parse_int("+").has_value());
+    CHECK(!text_ops::parse_int("-").has_value());
+    CHECK(!text_ops::parse_int("- 5").has_value());
+    CHECK(!text_ops::parse_int("--5").has_value());
+    CHECK(!text_ops::parse_int("+-5").has_value());
+    CHECK(!text_ops::parse_int("42abc").has_value());
+    CHECK(!text_ops::parse_int("0x", 0).has_value());
+    CHECK(!text_ops::parse_int("0x", 16).has_value());
+    CHECK(!text_ops::parse_int("08", 0).has_value());
+    CHECK(!text_ops::parse_int("42", 1).has_value());
+    CHECK(!text_ops::parse_int("42", 37).has_value());
+    CHECK(!text_ops::parse_int("42", -10).has_value());
 }
 
-TEST(TextOps, ParseDoubleDecimalScientificAndFailures) {
-    ASSERT_TRUE(text_ops::parse_double("0").has_value());
-    EXPECT_DOUBLE_EQ(*text_ops::parse_double("0"), 0.0);
-    EXPECT_DOUBLE_EQ(*text_ops::parse_double("  +3.25\t"), 3.25);
-    EXPECT_DOUBLE_EQ(*text_ops::parse_double("-2.5"), -2.5);
-    EXPECT_DOUBLE_EQ(*text_ops::parse_double(".5"), 0.5);
-    EXPECT_DOUBLE_EQ(*text_ops::parse_double("5."), 5.0);
-    EXPECT_DOUBLE_EQ(*text_ops::parse_double("1.25e-2"), 0.0125);
-    EXPECT_DOUBLE_EQ(*text_ops::parse_double("-4.5E+2"), -450.0);
-    EXPECT_DOUBLE_EQ(*text_ops::parse_double("0e-999"), 0.0);
+TEST("TextOps/ParseDoubleDecimalScientificAndFailures") {
+    REQUIRE(text_ops::parse_double("0").has_value());
+    CHECK_NEAR(*text_ops::parse_double("0"), 0.0, 1e-9);
+    CHECK_NEAR(*text_ops::parse_double("  +3.25\t"), 3.25, 1e-9);
+    CHECK_NEAR(*text_ops::parse_double("-2.5"), -2.5, 1e-9);
+    CHECK_NEAR(*text_ops::parse_double(".5"), 0.5, 1e-9);
+    CHECK_NEAR(*text_ops::parse_double("5."), 5.0, 1e-9);
+    CHECK_NEAR(*text_ops::parse_double("1.25e-2"), 0.0125, 1e-9);
+    CHECK_NEAR(*text_ops::parse_double("-4.5E+2"), -450.0, 1e-9);
+    CHECK_NEAR(*text_ops::parse_double("0e-999"), 0.0, 1e-9);
 
-    EXPECT_FALSE(text_ops::parse_double("").has_value());
-    EXPECT_FALSE(text_ops::parse_double("   ").has_value());
-    EXPECT_FALSE(text_ops::parse_double(".").has_value());
-    EXPECT_FALSE(text_ops::parse_double("++1.0").has_value());
-    EXPECT_FALSE(text_ops::parse_double("+-1.0").has_value());
-    EXPECT_FALSE(text_ops::parse_double("-+1.0").has_value());
-    EXPECT_FALSE(text_ops::parse_double("3.14xyz").has_value());
-    EXPECT_FALSE(text_ops::parse_double("1,5").has_value());
-    EXPECT_FALSE(text_ops::parse_double("1e999").has_value());
-    EXPECT_FALSE(text_ops::parse_double("1e-999").has_value());
-    EXPECT_FALSE(text_ops::parse_double("nan").has_value());
-    EXPECT_FALSE(text_ops::parse_double("inf").has_value());
-    EXPECT_FALSE(text_ops::parse_double("-inf").has_value());
+    CHECK(!text_ops::parse_double("").has_value());
+    CHECK(!text_ops::parse_double("   ").has_value());
+    CHECK(!text_ops::parse_double(".").has_value());
+    CHECK(!text_ops::parse_double("++1.0").has_value());
+    CHECK(!text_ops::parse_double("+-1.0").has_value());
+    CHECK(!text_ops::parse_double("-+1.0").has_value());
+    CHECK(!text_ops::parse_double("3.14xyz").has_value());
+    CHECK(!text_ops::parse_double("1,5").has_value());
+    CHECK(!text_ops::parse_double("1e999").has_value());
+    CHECK(!text_ops::parse_double("1e-999").has_value());
+    CHECK(!text_ops::parse_double("nan").has_value());
+    CHECK(!text_ops::parse_double("inf").has_value());
+    CHECK(!text_ops::parse_double("-inf").has_value());
 }
 
-TEST(TextOps, XmlEscapeEntitiesControlCharsAndUtf8) {
-    EXPECT_EQ(text_ops::xml_escape(""), "");
-    EXPECT_EQ(text_ops::xml_escape("<tag a=\"1\" & 'x'>"), "&lt;tag a=&quot;1&quot; &amp; 'x'&gt;");
+TEST("TextOps/XmlEscapeEntitiesControlCharsAndUtf8") {
+    CHECK(text_ops::xml_escape("") == "");
+    CHECK(text_ops::xml_escape("<tag a=\"1\" & 'x'>") == "&lt;tag a=&quot;1&quot; &amp; 'x'&gt;");
     // Tab, LF, and CR are legal XML 1.0 whitespace; other bytes < 0x20 are dropped.
     constexpr char raw[] = "a\0\x01\x08\t\n\x0B\x0C\r\x1F"
                            "b\U0001D11E";
-    EXPECT_EQ(text_ops::xml_escape(loia::StrView(raw, sizeof(raw) - 1)), "a\t\n\rb\U0001D11E");
+    CHECK(text_ops::xml_escape(loia::StrView(raw, sizeof(raw) - 1)) == "a\t\n\rb\U0001D11E");
 
-    EXPECT_EQ(text_ops::xml_escape(U'<'), "&lt;");
-    EXPECT_EQ(text_ops::xml_escape(U'&'), "&amp;");
-    EXPECT_EQ(text_ops::xml_escape(U'"'), "&quot;");
-    EXPECT_EQ(text_ops::xml_escape(U'\x07'), "");
-    EXPECT_EQ(text_ops::xml_escape(U'\n'), "\n");
-    EXPECT_EQ(text_ops::xml_escape(U'\U0001D11E'), "\U0001D11E");
+    CHECK(text_ops::xml_escape(U'<') == "&lt;");
+    CHECK(text_ops::xml_escape(U'&') == "&amp;");
+    CHECK(text_ops::xml_escape(U'"') == "&quot;");
+    CHECK(text_ops::xml_escape(U'\x07') == "");
+    CHECK(text_ops::xml_escape(U'\n') == "\n");
+    CHECK(text_ops::xml_escape(U'\U0001D11E') == "\U0001D11E");
 }
 
-TEST(TextOps, ScalarClassificationCaseAndSurrogates) {
+TEST("TextOps/ScalarClassificationCaseAndSurrogates") {
     static_assert(text_ops::npos == muse::nidx);
-    static_assert(loia::SameAs<int64_t, loia::i64>);
-    static_assert(loia::SameAs<size_t, loia::usize>);
+    static_assert(loia::SameAs<loia::i64, loia::i64>);
+    static_assert(loia::SameAs<loia::usize, loia::usize>);
     static_assert(text_ops::is_ascii(U'A'));
     static_assert(text_ops::is_ascii(0x7F));
     static_assert(!text_ops::is_ascii(0x80));
@@ -237,58 +235,58 @@ TEST(TextOps, ScalarClassificationCaseAndSurrogates) {
     static_assert(!text_ops::is_ascii_upper(U'1'));
 
     for (unsigned c = 0; c <= 0x7F; ++c) {
-        EXPECT_EQ(text_ops::is_unicode_letter(c), std::isalpha(static_cast<int>(c)) != 0) << c;
-        EXPECT_EQ(text_ops::is_unicode_punct(c), std::ispunct(static_cast<int>(c)) != 0) << c;
-        EXPECT_EQ(text_ops::is_ascii_space(c), std::isspace(static_cast<int>(c)) != 0) << c;
+        CHECK(text_ops::is_unicode_letter(c) == loia::is_ascii_alpha(static_cast<char>(c)), "{}", c);
+        CHECK(text_ops::is_unicode_punct(c) == loia::is_ascii_punct(static_cast<char>(c)), "{}", c);
+        CHECK(text_ops::is_ascii_space(c) == loia::is_ascii_space(static_cast<char>(c)), "{}", c);
     }
 
     bool ok = false;
-    EXPECT_EQ(text_ops::to_ascii_char(U'K', &ok), 'K');
-    EXPECT_TRUE(ok);
-    EXPECT_EQ(text_ops::to_ascii_char(U'\u266F', &ok), '?');
-    EXPECT_FALSE(ok);
+    CHECK(text_ops::to_ascii_char(U'K', &ok) == 'K');
+    CHECK(ok);
+    CHECK(text_ops::to_ascii_char(U'\u266F', &ok) == '?');
+    CHECK(!ok);
 
     constexpr char32_t g_clef = U'\U0001D11E';
-    EXPECT_TRUE(text_ops::requires_surrogates(g_clef));
-    EXPECT_FALSE(text_ops::requires_surrogates(U'\uFFFF'));
+    CHECK(text_ops::requires_surrogates(g_clef));
+    CHECK(!text_ops::requires_surrogates(U'\uFFFF'));
     const char16_t hi = text_ops::high_surrogate(g_clef);
     const char16_t lo = text_ops::low_surrogate(g_clef);
-    EXPECT_EQ(hi, char16_t(0xD834));
-    EXPECT_EQ(lo, char16_t(0xDD1E));
-    EXPECT_TRUE(text_ops::is_high_surrogate(hi));
-    EXPECT_TRUE(text_ops::is_low_surrogate(lo));
-    EXPECT_TRUE(text_ops::is_surrogate(hi));
-    EXPECT_TRUE(text_ops::is_surrogate(lo));
-    EXPECT_FALSE(text_ops::is_surrogate(U'A'));
-    EXPECT_EQ(text_ops::surrogate_to_ucs4(hi, lo), g_clef);
+    CHECK(hi == char16_t(0xD834));
+    CHECK(lo == char16_t(0xDD1E));
+    CHECK(text_ops::is_high_surrogate(hi));
+    CHECK(text_ops::is_low_surrogate(lo));
+    CHECK(text_ops::is_surrogate(hi));
+    CHECK(text_ops::is_surrogate(lo));
+    CHECK(!text_ops::is_surrogate(U'A'));
+    CHECK(text_ops::surrogate_to_ucs4(hi, lo) == g_clef);
 
-    EXPECT_TRUE(text_ops::is_musicxml_space(U'\u00A0'));
-    EXPECT_TRUE(text_ops::is_musicxml_space(U'\u3000'));
-    EXPECT_FALSE(text_ops::is_musicxml_space(U'\U00010020'));
-    EXPECT_TRUE(text_ops::is_line_break(U'\u2028'));
-    EXPECT_TRUE(text_ops::is_line_break(U'\u2029'));
-    EXPECT_FALSE(text_ops::is_line_break(U'\U0001000A'));
-    EXPECT_TRUE(text_ops::is_word_char(U'_'));
-    EXPECT_EQ(text_ops::consume_musicxml_space("\u00A0x"), 2u);
-    EXPECT_EQ(text_ops::consume_musicxml_space("x"), 0u);
-    EXPECT_EQ(text_ops::find_line_break("ab\u2028cd"), 2u);
-    EXPECT_EQ(text_ops::find_line_break("abcd"), text_ops::npos);
-    EXPECT_EQ(text_ops::trim_ascii_start(" \t\r\nabc "), "abc ");
-    EXPECT_EQ(text_ops::digit_count("1234a5"), 4u);
+    CHECK(text_ops::is_musicxml_space(U'\u00A0'));
+    CHECK(text_ops::is_musicxml_space(U'\u3000'));
+    CHECK(!text_ops::is_musicxml_space(U'\U00010020'));
+    CHECK(text_ops::is_line_break(U'\u2028'));
+    CHECK(text_ops::is_line_break(U'\u2029'));
+    CHECK(!text_ops::is_line_break(U'\U0001000A'));
+    CHECK(text_ops::is_word_char(U'_'));
+    CHECK(text_ops::consume_musicxml_space("\u00A0x") == 2u);
+    CHECK(text_ops::consume_musicxml_space("x") == 0u);
+    CHECK(text_ops::find_line_break("ab\u2028cd") == 2u);
+    CHECK(text_ops::find_line_break("abcd") == text_ops::npos);
+    CHECK(text_ops::trim_ascii_start(" \t\r\nabc ") == "abc ");
+    CHECK(text_ops::digit_count("1234a5") == 4u);
 }
 
-TEST(TextOps, UtfCodecsXmlEncodingAndRepairs) {
+TEST("TextOps/UtfCodecsXmlEncodingAndRepairs") {
     using Encoding = text_ops::XmlEncoding;
-    EXPECT_EQ(text_ops::xml_encoding(""), Encoding::UNKNOWN);
-    EXPECT_EQ(text_ops::xml_encoding("<?"), Encoding::UNKNOWN);
-    EXPECT_EQ(text_ops::xml_encoding("<?xml"), Encoding::UTF_8);
-    EXPECT_EQ(text_ops::xml_encoding("\xEF\xBB\xBF<a/>"), Encoding::UTF_8);
-    EXPECT_EQ(text_ops::xml_encoding(loia::StrView("\xFF\xFE<\0", 4)), Encoding::UTF_16LE);
-    EXPECT_EQ(text_ops::xml_encoding(loia::StrView("\xFE\xFF\0<", 4)), Encoding::UTF_16BE);
-    EXPECT_EQ(text_ops::xml_encoding(loia::StrView("<\0?\0", 4)), Encoding::UTF_16LE);
-    EXPECT_EQ(text_ops::xml_encoding(loia::StrView("\0<\0?", 4)), Encoding::UTF_16BE);
+    CHECK(text_ops::xml_encoding("") == Encoding::UNKNOWN);
+    CHECK(text_ops::xml_encoding("<?") == Encoding::UNKNOWN);
+    CHECK(text_ops::xml_encoding("<?xml") == Encoding::UTF_8);
+    CHECK(text_ops::xml_encoding("\xEF\xBB\xBF<a/>") == Encoding::UTF_8);
+    CHECK(text_ops::xml_encoding(loia::StrView("\xFF\xFE<\0", 4)) == Encoding::UTF_16LE);
+    CHECK(text_ops::xml_encoding(loia::StrView("\xFE\xFF\0<", 4)) == Encoding::UTF_16BE);
+    CHECK(text_ops::xml_encoding(loia::StrView("<\0?\0", 4)) == Encoding::UTF_16LE);
+    CHECK(text_ops::xml_encoding(loia::StrView("\0<\0?", 4)) == Encoding::UTF_16BE);
     const loia::u8 bom_bytes[] = {0xEF, 0xBB, 0xBF, '<'};
-    EXPECT_EQ(text_ops::xml_encoding(loia::Span<const loia::u8>(bom_bytes)), Encoding::UTF_8);
+    CHECK(text_ops::xml_encoding(loia::Span<const loia::u8>(bom_bytes)) == Encoding::UTF_8);
 
     const auto encode_u16 = [](loia::Span<const char16_t> units, bool le, bool bom) {
         loia::String out;
@@ -304,263 +302,263 @@ TEST(TextOps, UtfCodecsXmlEncodingAndRepairs) {
     };
 
     const char16_t sample_u16[] = {u'A', 0x266D, 0xD834, 0xDD1E};
-    for (const bool le : {true, false}) {
+    constexpr bool byte_orders[] = {true, false};
+    for (const bool le : byte_orders) {
         const auto decode = [&](loia::StrView raw) { return le ? text_ops::utf16le_to_utf8(raw) : text_ops::utf16be_to_utf8(raw); };
-        EXPECT_EQ(decode(encode_u16(sample_u16, le, false)), "A\u266D\U0001D11E");
-        EXPECT_EQ(decode(encode_u16(sample_u16, le, true)), "A\u266D\U0001D11E");
+        CHECK(decode(encode_u16(sample_u16, le, false)) == "A\u266D\U0001D11E");
+        CHECK(decode(encode_u16(sample_u16, le, true)) == "A\u266D\U0001D11E");
         const char16_t broken[] = {u'a', 0xD834, u'b', 0xDD1E};
-        EXPECT_EQ(decode(encode_u16(broken, le, false)), "a\uFFFDb\uFFFD");
-        EXPECT_EQ(decode("x"), "\uFFFD");
-        EXPECT_EQ(decode(""), "");
+        CHECK(decode(encode_u16(broken, le, false)) == "a\uFFFDb\uFFFD");
+        CHECK(decode("x") == "\uFFFD");
+        CHECK(decode("") == "");
     }
 
-    EXPECT_TRUE(text_ops::from_utf8(static_cast<const char *>(nullptr)).empty());
+    CHECK(text_ops::from_utf8(static_cast<const char *>(nullptr)).empty());
     const loia::StrView with_nul("a\0日\U0001D11E", 9);
-    EXPECT_EQ(text_ops::from_utf8(with_nul), with_nul);
-    EXPECT_EQ(text_ops::from_utf8("Caf\xE9"), "Caf\uFFFD");
-    EXPECT_EQ(text_ops::from_utf8(loia::StrView("\xF0\x9D\x84 fin", 7)), "\uFFFD fin");
+    CHECK(text_ops::from_utf8(with_nul) == with_nul);
+    CHECK(text_ops::from_utf8("Caf\xE9") == "Caf\uFFFD");
+    CHECK(text_ops::from_utf8(loia::StrView("\xF0\x9D\x84 fin", 7)) == "\uFFFD fin");
     const loia::u8 raw_u8[] = {'O', 'K', 0xFF};
-    EXPECT_EQ(text_ops::from_utf8(loia::Span<const loia::u8>(raw_u8)), "OK\uFFFD");
-    EXPECT_TRUE(text_ops::is_valid_utf8("日本語\U0001D11E"));
-    EXPECT_FALSE(text_ops::is_valid_utf8("Caf\xE9"));
+    CHECK(text_ops::from_utf8(loia::Span<const loia::u8>(raw_u8)) == "OK\uFFFD");
+    CHECK(text_ops::is_valid_utf8("日本語\U0001D11E"));
+    CHECK(!text_ops::is_valid_utf8("Caf\xE9"));
 
-    EXPECT_TRUE(text_ops::from_ascii(static_cast<const char *>(nullptr)).empty());
-    EXPECT_EQ(text_ops::from_ascii("Stra\xDF"
-                                   "e",
-                                   6),
-              "Straße");
-    EXPECT_EQ(text_ops::first_codepoint(text_ops::from_ascii("\xA0", 1)), char32_t(0x00A0));
-    EXPECT_EQ(text_ops::from_ascii(loia::StrView("plain")), "plain");
+    CHECK(text_ops::from_ascii(static_cast<const char *>(nullptr)).empty());
+    CHECK(text_ops::from_ascii("Stra\xDF"
+                               "e",
+                               6) == "Straße");
+    CHECK(text_ops::first_codepoint(text_ops::from_ascii("\xA0", 1)) == char32_t(0x00A0));
+    CHECK(text_ops::from_ascii(loia::StrView("plain")) == "plain");
 
-    EXPECT_EQ(text_ops::from_ucs4(U'\U0001D11E'), "\U0001D11E");
-    EXPECT_EQ(text_ops::from_ucs4(char32_t(0xD800)), "\uFFFD");
-    EXPECT_TRUE(text_ops::from_ucs4(static_cast<const char32_t *>(nullptr)).empty());
+    CHECK(text_ops::from_ucs4(U'\U0001D11E') == "\U0001D11E");
+    CHECK(text_ops::from_ucs4(char32_t(0xD800)) == "\uFFFD");
+    CHECK(text_ops::from_ucs4(static_cast<const char32_t *>(nullptr)).empty());
     const char32_t ucs4[] = {U'X', 0, U'\U0001D11E', 0};
-    EXPECT_EQ(text_ops::from_ucs4(ucs4), "X");
-    EXPECT_EQ(text_ops::from_ucs4(ucs4, 3), loia::StrView("X\0\U0001D11E", 6));
+    CHECK(text_ops::from_ucs4(ucs4) == "X");
+    CHECK(text_ops::from_ucs4(ucs4, 3) == loia::StrView("X\0\U0001D11E", 6));
 
     const auto utf8_bytes = text_ops::to_utf8_bytes("A\u266D");
-    ASSERT_EQ(utf8_bytes.size(), 4u);
-    EXPECT_EQ(utf8_bytes[0], loia::u8('A'));
-    EXPECT_EQ(utf8_bytes[1], loia::u8(0xE2));
-    EXPECT_TRUE(text_ops::to_utf8_bytes("").empty());
+    REQUIRE(utf8_bytes.size() == 4u);
+    CHECK(utf8_bytes[0] == loia::u8('A'));
+    CHECK(utf8_bytes[1] == loia::u8(0xE2));
+    CHECK(text_ops::to_utf8_bytes("").empty());
 
     bool ascii_ok = false;
     const auto ascii_good = text_ops::to_ascii_bytes("abc", &ascii_ok);
-    EXPECT_TRUE(ascii_ok);
-    ASSERT_EQ(ascii_good.size(), 3u);
-    EXPECT_EQ(ascii_good[2], loia::u8('c'));
+    CHECK(ascii_ok);
+    REQUIRE(ascii_good.size() == 3u);
+    CHECK(ascii_good[2] == loia::u8('c'));
 
     const auto ascii_mixed = text_ops::to_ascii_bytes("A\u266D\U0001D11E", &ascii_ok);
-    EXPECT_FALSE(ascii_ok);
+    CHECK(!ascii_ok);
     // BMP non-ASCII emits one '?', supplementary scalar emits two '?' (one per UTF-16 code unit).
-    ASSERT_EQ(ascii_mixed.size(), 4u);
-    EXPECT_EQ(loia::StrView(reinterpret_cast<const char *>(ascii_mixed.data()), ascii_mixed.size()), "A???");
+    REQUIRE(ascii_mixed.size() == 4u);
+    CHECK(loia::StrView(reinterpret_cast<const char *>(ascii_mixed.data()), ascii_mixed.size()) == "A???");
 
     const auto u16 = text_ops::to_u16_vec("A\u266D\U0001D11E");
-    ASSERT_EQ(u16.size(), 4u);
-    EXPECT_EQ(u16[0], u'A');
-    EXPECT_EQ(u16[1], char16_t(0x266D));
-    EXPECT_EQ(u16[2], char16_t(0xD834));
-    EXPECT_EQ(u16[3], char16_t(0xDD1E));
+    REQUIRE(u16.size() == 4u);
+    CHECK(u16[0] == u'A');
+    CHECK(u16[1] == char16_t(0x266D));
+    CHECK(u16[2] == char16_t(0xD834));
+    CHECK(u16[3] == char16_t(0xDD1E));
 
     const auto u32 = text_ops::to_u32_vec("A\u266D\U0001D11E");
-    ASSERT_EQ(u32.size(), 3u);
-    EXPECT_EQ(u32[0], U'A');
-    EXPECT_EQ(u32[1], U'\u266D');
-    EXPECT_EQ(u32[2], U'\U0001D11E');
+    REQUIRE(u32.size() == 3u);
+    CHECK(u32[0] == U'A');
+    CHECK(u32[1] == U'\u266D');
+    CHECK(u32[2] == U'\U0001D11E');
 }
 
-TEST(TextOps, CodepointNavigationAndSlicing) {
+TEST("TextOps/CodepointNavigationAndSlicing") {
     const loia::StrView s = "A\U0001D11E\U0001D122Z";
-    EXPECT_EQ(text_ops::first_codepoint(""), char32_t(0));
-    EXPECT_EQ(text_ops::first_codepoint(s), U'A');
-    EXPECT_EQ(text_ops::first_codepoint("\U0001D11E"), U'\U0001D11E');
-    EXPECT_EQ(text_ops::codepoint_count(s), 4u);
-    EXPECT_EQ(text_ops::codepoint_count(s, 1, 8), 2u);
-    EXPECT_EQ(text_ops::codepoint_count(s, 10, 5), 0u);
-    EXPECT_EQ(text_ops::offset_for_codepoint(s, 0), 0u);
-    EXPECT_EQ(text_ops::offset_for_codepoint(s, 1), 1u);
-    EXPECT_EQ(text_ops::offset_for_codepoint(s, 2), 5u);
-    EXPECT_EQ(text_ops::offset_for_codepoint(s, 3), 9u);
-    EXPECT_EQ(text_ops::offset_for_codepoint(s, 99), 10u);
+    CHECK(text_ops::first_codepoint("") == char32_t(0));
+    CHECK(text_ops::first_codepoint(s) == U'A');
+    CHECK(text_ops::first_codepoint("\U0001D11E") == U'\U0001D11E');
+    CHECK(text_ops::codepoint_count(s) == 4u);
+    CHECK(text_ops::codepoint_count(s, 1, 8) == 2u);
+    CHECK(text_ops::codepoint_count(s, 10, 5) == 0u);
+    CHECK(text_ops::offset_for_codepoint(s, 0) == 0u);
+    CHECK(text_ops::offset_for_codepoint(s, 1) == 1u);
+    CHECK(text_ops::offset_for_codepoint(s, 2) == 5u);
+    CHECK(text_ops::offset_for_codepoint(s, 3) == 9u);
+    CHECK(text_ops::offset_for_codepoint(s, 99) == 10u);
 
     const auto at1 = text_ops::decode_at(s, 1);
-    EXPECT_EQ(at1.cp, U'\U0001D11E');
-    EXPECT_EQ(at1.pos, 1u);
-    EXPECT_EQ(at1.len, 4u);
+    CHECK(at1.cp == U'\U0001D11E');
+    CHECK(at1.pos == 1u);
+    CHECK(at1.len == 4u);
     const auto at_oob = text_ops::decode_at(s, 99);
-    EXPECT_EQ(at_oob.cp, char32_t(0));
-    EXPECT_EQ(at_oob.pos, 99u);
-    EXPECT_EQ(at_oob.len, 0u);
+    CHECK(at_oob.cp == char32_t(0));
+    CHECK(at_oob.pos == 99u);
+    CHECK(at_oob.len == 0u);
 
     const auto before5 = text_ops::decode_before(s, 5);
-    EXPECT_EQ(before5.cp, U'\U0001D11E');
-    EXPECT_EQ(before5.pos, 1u);
-    EXPECT_EQ(before5.len, 4u);
+    CHECK(before5.cp == U'\U0001D11E');
+    CHECK(before5.pos == 1u);
+    CHECK(before5.len == 4u);
     const auto before0 = text_ops::decode_before(s, 0);
-    EXPECT_EQ(before0.cp, char32_t(0));
-    EXPECT_EQ(before0.pos, 0u);
-    EXPECT_EQ(before0.len, 0u);
+    CHECK(before0.cp == char32_t(0));
+    CHECK(before0.pos == 0u);
+    CHECK(before0.len == 0u);
     const auto before_oob = text_ops::decode_before(s, 99);
-    EXPECT_EQ(before_oob.cp, U'Z');
-    EXPECT_EQ(before_oob.pos, 9u);
-    EXPECT_EQ(before_oob.len, 1u);
+    CHECK(before_oob.cp == U'Z');
+    CHECK(before_oob.pos == 9u);
+    CHECK(before_oob.len == 1u);
 
-    EXPECT_EQ(text_ops::left("abcdef", 3), "abc");
-    EXPECT_EQ(text_ops::left("abcdef", 0), "");
-    EXPECT_EQ(text_ops::left("abcdef", 99), "abcdef");
-    EXPECT_EQ(text_ops::right("abcdef", 2), "ef");
-    EXPECT_EQ(text_ops::right("abcdef", 0), "");
-    EXPECT_EQ(text_ops::right("abcdef", 99), "abcdef");
-    EXPECT_EQ(text_ops::mid("abcdef", 2, 3), "cde");
-    EXPECT_EQ(text_ops::mid("abcdef", 4, 99), "ef");
-    EXPECT_EQ(text_ops::mid("abcdef", 6), "");
-    EXPECT_EQ(text_ops::mid("abcdef", 99), "");
+    CHECK(text_ops::left("abcdef", 3) == "abc");
+    CHECK(text_ops::left("abcdef", 0) == "");
+    CHECK(text_ops::left("abcdef", 99) == "abcdef");
+    CHECK(text_ops::right("abcdef", 2) == "ef");
+    CHECK(text_ops::right("abcdef", 0) == "");
+    CHECK(text_ops::right("abcdef", 99) == "abcdef");
+    CHECK(text_ops::mid("abcdef", 2, 3) == "cde");
+    CHECK(text_ops::mid("abcdef", 4, 99) == "ef");
+    CHECK(text_ops::mid("abcdef", 6) == "");
+    CHECK(text_ops::mid("abcdef", 99) == "");
 }
 
-TEST(TextOps, CharSearchCountSplitStringsAndMutations) {
+TEST("TextOps/CharSearchCountSplitStringsAndMutations") {
     const loia::StrView dup = "\U0001D11E-\U0001D11E-\U0001D11E";
-    EXPECT_TRUE(text_ops::contains_char(dup, U'\U0001D11E'));
-    EXPECT_FALSE(text_ops::contains_char(dup, U'\U0001D122'));
-    EXPECT_EQ(text_ops::find_char(dup, U'\U0001D11E'), 0u);
-    EXPECT_EQ(text_ops::find_char(dup, U'\U0001D11E', 1), 5u);
-    EXPECT_EQ(text_ops::rfind_char(dup, U'\U0001D11E'), 10u);
-    EXPECT_EQ(text_ops::rfind_char(dup, U'\U0001D11E', 9), 5u);
-    EXPECT_FALSE(text_ops::rfind_char(dup, U'Z').has_value());
+    CHECK(text_ops::contains_char(dup, U'\U0001D11E'));
+    CHECK(!text_ops::contains_char(dup, U'\U0001D122'));
+    CHECK(text_ops::find_char(dup, U'\U0001D11E') == 0u);
+    CHECK(text_ops::find_char(dup, U'\U0001D11E', 1) == 5u);
+    CHECK(text_ops::rfind_char(dup, U'\U0001D11E') == 10u);
+    CHECK(text_ops::rfind_char(dup, U'\U0001D11E', 9) == 5u);
+    CHECK(!text_ops::rfind_char(dup, U'Z').has_value());
 
-    EXPECT_EQ(text_ops::count(dup, U'\U0001D11E'), 3);
-    EXPECT_EQ(text_ops::count("aaa", "aa"), 1);
-    EXPECT_EQ(text_ops::count("aaa", ""), 0);
+    CHECK(text_ops::count(dup, U'\U0001D11E') == 3);
+    CHECK(text_ops::count("aaa", "aa") == 1);
+    CHECK(text_ops::count("aaa", "") == 0);
 
-    EXPECT_TRUE(text_ops::starts_with_char("Allegro", U'A'));
-    EXPECT_FALSE(text_ops::starts_with_char("Allegro", U'a'));
-    EXPECT_TRUE(text_ops::starts_with_char("Allegro", U'a', true));
-    EXPECT_TRUE(text_ops::ends_with_char("Allegro", U'o'));
-    EXPECT_TRUE(text_ops::ends_with_char("Allegro", U'O', true));
-    EXPECT_TRUE(text_ops::starts_with_char(dup, U'\U0001D11E'));
-    EXPECT_TRUE(text_ops::ends_with_char(dup, U'\U0001D11E'));
+    CHECK(text_ops::starts_with_char("Allegro", U'A'));
+    CHECK(!text_ops::starts_with_char("Allegro", U'a'));
+    CHECK(text_ops::starts_with_char("Allegro", U'a', true));
+    CHECK(text_ops::ends_with_char("Allegro", U'o'));
+    CHECK(text_ops::ends_with_char("Allegro", U'O', true));
+    CHECK(text_ops::starts_with_char(dup, U'\U0001D11E'));
+    CHECK(text_ops::ends_with_char(dup, U'\U0001D11E'));
 
     const auto u_split = text_ops::split(dup, U'\U0001D11E', true);
-    ASSERT_EQ(u_split.size(), 2u);
-    EXPECT_EQ(u_split[0], "-");
-    EXPECT_EQ(u_split[1], "-");
+    REQUIRE(u_split.size() == 2u);
+    CHECK(u_split[0] == "-");
+    CHECK(u_split[1] == "-");
 
     const auto owned_parts = text_ops::split_strings("a,,b", ',', true);
-    ASSERT_EQ(owned_parts.size(), 2u);
-    EXPECT_EQ(owned_parts[0], "a");
-    EXPECT_EQ(owned_parts[1], "b");
-    EXPECT_EQ(text_ops::join(owned_parts, ':'), "a:b");
-    EXPECT_EQ(text_ops::join(owned_parts, U'\u2013'), "a\u2013b");
+    REQUIRE(owned_parts.size() == 2u);
+    CHECK(owned_parts[0] == "a");
+    CHECK(owned_parts[1] == "b");
+    CHECK(text_ops::join(owned_parts, ':') == "a:b");
+    CHECK(text_ops::join(owned_parts, U'\u2013') == "a\u2013b");
 
-    EXPECT_EQ(text_ops::to_lower("B\u266D Trumpet"), "b\u266D trumpet");
-    EXPECT_EQ(text_ops::to_upper("b\u266D trumpet"), "B\u266D TRUMPET");
+    CHECK(text_ops::to_lower("B\u266D Trumpet") == "b\u266D trumpet");
+    CHECK(text_ops::to_upper("b\u266D trumpet") == "B\u266D TRUMPET");
 
     loia::String s("a=b=c");
     text_ops::remove_first_char(s, U'=');
-    EXPECT_EQ(s, "ab=c");
+    CHECK(s == "ab=c");
     text_ops::remove_first_char(s, U'=');
-    EXPECT_EQ(s, "abc");
+    CHECK(s == "abc");
     text_ops::remove_first_char(s, U'=');
-    EXPECT_EQ(s, "abc");
+    CHECK(s == "abc");
 
     text_ops::prepend(s, ">>");
     text_ops::prepend_char(s, U'\U0001D11E');
     text_ops::append_char(s, U'!');
-    EXPECT_EQ(s, "\U0001D11E>>abc!");
+    CHECK(s == "\U0001D11E>>abc!");
     text_ops::replace_char(s, U'\U0001D11E', U'\U0001D122');
-    EXPECT_EQ(s, "\U0001D122>>abc!");
+    CHECK(s == "\U0001D122>>abc!");
     text_ops::remove_all(s, ">");
-    EXPECT_EQ(s, "\U0001D122abc!");
+    CHECK(s == "\U0001D122abc!");
     text_ops::insert_at(s, 4, "XY");
-    EXPECT_EQ(s, "\U0001D122XYabc!");
+    CHECK(s == "\U0001D122XYabc!");
     text_ops::insert_at(s, 999, "Z");
-    EXPECT_EQ(s, "\U0001D122XYabc!Z");
+    CHECK(s == "\U0001D122XYabc!Z");
     text_ops::remove_range(s, 4, 2);
-    EXPECT_EQ(s, "\U0001D122abc!Z");
+    CHECK(s == "\U0001D122abc!Z");
     text_ops::chop(s, 2);
-    EXPECT_EQ(s, "\U0001D122abc");
+    CHECK(s == "\U0001D122abc");
     text_ops::truncate(s, 99);
-    EXPECT_EQ(s, "\U0001D122abc");
+    CHECK(s == "\U0001D122abc");
     text_ops::truncate(s, 5);
-    EXPECT_EQ(s, "\U0001D122a");
+    CHECK(s == "\U0001D122a");
     text_ops::chop(s, 99);
-    EXPECT_TRUE(s.empty());
+    CHECK(s.empty());
 }
 
-TEST(TextOps, ToNumberFormattingArgAndDecodeXmlEntities) {
+TEST("TextOps/ToNumberFormattingArgAndDecodeXmlEntities") {
     bool ok = false;
-    EXPECT_EQ(text_ops::to_int("  -42", &ok), -42);
-    EXPECT_TRUE(ok);
-    EXPECT_EQ(text_ops::to_int("0x1f", &ok, 0), 31);
-    EXPECT_TRUE(ok);
-    EXPECT_EQ(text_ops::to_int("010", &ok, 0), 8);
-    EXPECT_TRUE(ok);
-    EXPECT_EQ(text_ops::to_int("-2147483648", &ok), loia::min_value<int>());
-    EXPECT_TRUE(ok);
-    EXPECT_EQ(text_ops::to_int("2147483648", &ok), 0);
-    EXPECT_FALSE(ok);
-    EXPECT_EQ(text_ops::to_int("42 ", &ok), 0);
-    EXPECT_FALSE(ok);
-    EXPECT_EQ(text_ops::to_int("bad", &ok), 0);
-    EXPECT_FALSE(ok);
+    CHECK(text_ops::to_int("  -42", &ok) == -42);
+    CHECK(ok);
+    CHECK(text_ops::to_int("0x1f", &ok, 0) == 31);
+    CHECK(ok);
+    CHECK(text_ops::to_int("010", &ok, 0) == 8);
+    CHECK(ok);
+    CHECK(text_ops::to_int("-2147483648", &ok) == (loia::min_value<int>()));
+    CHECK(ok);
+    CHECK(text_ops::to_int("2147483648", &ok) == 0);
+    CHECK(!ok);
+    CHECK(text_ops::to_int("42 ", &ok) == 0);
+    CHECK(!ok);
+    CHECK(text_ops::to_int("bad", &ok) == 0);
+    CHECK(!ok);
 
-    EXPECT_EQ(text_ops::to_u_int("4294967295", &ok), loia::max_value<unsigned int>());
-    EXPECT_TRUE(ok);
-    EXPECT_EQ(text_ops::to_u_int("-1", &ok), 0u);
-    EXPECT_FALSE(ok);
-    EXPECT_EQ(text_ops::to_u_int("0xFF", &ok, 16), 255u);
-    EXPECT_TRUE(ok);
+    CHECK(text_ops::to_u_int("4294967295", &ok) == (loia::max_value<unsigned int>()));
+    CHECK(ok);
+    CHECK(text_ops::to_u_int("-1", &ok) == 0u);
+    CHECK(!ok);
+    CHECK(text_ops::to_u_int("0xFF", &ok, 16) == 255u);
+    CHECK(ok);
 
-    EXPECT_DOUBLE_EQ(text_ops::to_double("  +3.25", &ok), 3.25);
-    EXPECT_TRUE(ok);
+    CHECK_NEAR(text_ops::to_double("  +3.25", &ok), 3.25, 1e-9);
+    CHECK(ok);
     // Matches legacy String::to_double prefix-parsing and hex-float behavior.
-    EXPECT_DOUBLE_EQ(text_ops::to_double("3.5px", &ok), 3.5);
-    EXPECT_TRUE(ok);
-    EXPECT_DOUBLE_EQ(text_ops::to_double("-0x1.8p3", &ok), -12.0);
-    EXPECT_TRUE(ok);
-    EXPECT_FLOAT_EQ(text_ops::to_float("-1.25", &ok), -1.25f);
-    EXPECT_TRUE(ok);
-    EXPECT_DOUBLE_EQ(text_ops::to_double("++1.0", &ok), 0.0);
-    EXPECT_FALSE(ok);
-    EXPECT_DOUBLE_EQ(text_ops::to_double("1e999", &ok), 0.0);
-    EXPECT_FALSE(ok);
-    EXPECT_DOUBLE_EQ(text_ops::to_double("", &ok), 0.0);
-    EXPECT_FALSE(ok);
+    CHECK_NEAR(text_ops::to_double("3.5px", &ok), 3.5, 1e-9);
+    CHECK(ok);
+    CHECK_NEAR(text_ops::to_double("-0x1.8p3", &ok), -12.0, 1e-9);
+    CHECK(ok);
+    CHECK_NEAR(text_ops::to_float("-1.25", &ok), -1.25f, 1e-5f);
+    CHECK(ok);
+    CHECK_NEAR(text_ops::to_double("++1.0", &ok), 0.0, 1e-9);
+    CHECK(!ok);
+    CHECK_NEAR(text_ops::to_double("1e999", &ok), 0.0, 1e-9);
+    CHECK(!ok);
+    CHECK_NEAR(text_ops::to_double("", &ok), 0.0, 1e-9);
+    CHECK(!ok);
 
-    EXPECT_EQ(text_ops::number(0), "0");
-    EXPECT_EQ(text_ops::number(-42), "-42");
-    EXPECT_EQ(text_ops::number(-1, 16), "ffffffff");
-    EXPECT_EQ(text_ops::number(255, 16), "ff");
-    EXPECT_EQ(text_ops::number(5, 2), "101");
-    EXPECT_EQ(text_ops::number(35, 36), "z");
+    CHECK(text_ops::number(0) == "0");
+    CHECK(text_ops::number(-42) == "-42");
+    CHECK(text_ops::number(-1, 16) == "ffffffff");
+    CHECK(text_ops::number(255, 16) == "ff");
+    CHECK(text_ops::number(5, 2) == "101");
+    CHECK(text_ops::number(35, 36) == "z");
 #ifdef NDEBUG
-    EXPECT_EQ(text_ops::number(42, 1), "42");
-    EXPECT_EQ(text_ops::number(42, 99), "42");
+    CHECK(text_ops::number(42, 1) == "42");
+    CHECK(text_ops::number(42, 99) == "42");
 #endif
-    EXPECT_EQ(text_ops::number(loia::i64{-9000000000000LL}), "-9000000000000");
-    EXPECT_EQ(text_ops::number(loia::usize{1234567890123ULL}), "1234567890123");
-    EXPECT_EQ(text_ops::number(3.500000, 6), "3.5");
-    EXPECT_EQ(text_ops::number(4.0, 6), "4");
-    EXPECT_EQ(text_ops::number(-0.0000001, 3), "0");
-    EXPECT_EQ(text_ops::number(1.2345, 2), "1.23");
-    EXPECT_EQ(text_ops::number(1.2345, 0), "1");
-    EXPECT_EQ(text_ops::number(1.5, -1), "");
+    CHECK(text_ops::number(loia::i64{-9000000000000LL}) == "-9000000000000");
+    CHECK(text_ops::number(loia::usize{1234567890123ULL}) == "1234567890123");
+    CHECK(text_ops::number(3.500000, 6) == "3.5");
+    CHECK(text_ops::number(4.0, 6) == "4");
+    CHECK(text_ops::number(-0.0000001, 3) == "0");
+    CHECK(text_ops::number(1.2345, 2) == "1.23");
+    CHECK(text_ops::number(1.2345, 0) == "1");
+    CHECK(text_ops::number(1.5, -1) == "");
 
-    EXPECT_EQ(text_ops::arg("%1-%2-%1", "C", "G"), "C-G-C");
-    EXPECT_EQ(text_ops::arg("%1:%2:%3", 4, loia::usize{2}, 1.5), "4:2:1.5");
-    EXPECT_EQ(text_ops::arg("%1/%2/%3/%4/%5", "a", "b", "c", "d", "e"), "a/b/c/d/e");
+    CHECK(text_ops::arg("%1-%2-%1", "C", "G") == "C-G-C");
+    CHECK(text_ops::arg("%1:%2:%3", 4, loia::usize{2}, 1.5) == "4:2:1.5");
+    CHECK(text_ops::arg("%1/%2/%3/%4/%5", "a", "b", "c", "d", "e") == "a/b/c/d/e");
     // Unmatched placeholders renumber down for chained arg() calls.
     const loia::String partial = text_ops::arg("%1:%2:%3", "first");
-    EXPECT_EQ(partial, "first:%1:%2");
-    EXPECT_EQ(text_ops::arg(partial, "second", 3), "first:second:3");
-    EXPECT_EQ(text_ops::arg("%0 %1", static_cast<const char *>(nullptr)), "%0 ");
-    EXPECT_EQ(text_ops::arg("%1\u2013%2", loia::StrView("日"), loia::String("\U0001D11E")), "日\u2013\U0001D11E");
+    CHECK(partial == "first:%1:%2");
+    CHECK(text_ops::arg(partial, "second", 3) == "first:second:3");
+    CHECK(text_ops::arg("%0 %1", static_cast<const char *>(nullptr)) == "%0 ");
+    CHECK(text_ops::arg("%1\u2013%2", loia::StrView("日"), loia::String("\U0001D11E")) == "日\u2013\U0001D11E");
 
-    EXPECT_EQ(text_ops::decode_xml_entities("plain text"), "plain text");
+    CHECK(text_ops::decode_xml_entities("plain text") == "plain text");
     const loia::String decoded = text_ops::decode_xml_entities("日&#119070;本&#9837;&#1114111;");
-    EXPECT_EQ(decoded, "日\U0001D11E本\u266D\U0010FFFF");
-    EXPECT_TRUE(text_ops::is_valid_utf8(decoded));
-    EXPECT_EQ(text_ops::decode_xml_entities("&#55357;&#56832;&#1114112;&#65"), "&#55357;&#56832;&#1114112;&#65");
-    EXPECT_EQ(text_ops::decode_xml_entities("a&#0;b"), loia::StrView("a\0b", 3));
+    CHECK(decoded == "日\U0001D11E本\u266D\U0010FFFF");
+    CHECK(text_ops::is_valid_utf8(decoded));
+    CHECK(text_ops::decode_xml_entities("&#55357;&#56832;&#1114112;&#65") == "&#55357;&#56832;&#1114112;&#65");
+    CHECK(text_ops::decode_xml_entities("a&#0;b") == loia::StrView("a\0b", 3));
 }

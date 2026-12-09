@@ -16,20 +16,10 @@
 // no row of its own.  What the dump reports and a query does not is out of scope:
 // annotations, spanners, frame elements, and everything layout builds.
 
-#include <algorithm>
-#include <array>
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
-#include <ctime>
-#include <iterator>
-#include <memory>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
-#include <gtest/gtest.h>
 #include <loia/box.h>
 #include <loia/btree.h>
 #include <loia/fmt.h>
@@ -39,6 +29,7 @@
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/test.h>
 #include <loia/time.h>
 #include <loia/traits.h>
 #include <loia/tuple.h>
@@ -168,9 +159,9 @@ using engrave::PropertyRead;
 using mu::engraving::MasterScore;
 
 // A whole note in the engine's ticks, which is what a Fraction in the API counts.
-constexpr std::int64_t whole_note_ticks = 4 * mu::engraving::Constants::division;
+constexpr loia::i64 whole_note_ticks = 4 * mu::engraving::Constants::division;
 extern loia::String g_assets;
-extern std::vector<loia::String> g_corpus;
+extern loia::Vec<loia::String> g_corpus;
 extern engrave::Engine *g_engine;
 
 inline std::string to_std_string(loia::StrView text) { return {text.data(), text.size()}; }
@@ -182,11 +173,11 @@ loia::Vec<loia::u8> as_bytes(loia::StrView text);
 std::string_view as_text(loia::Span<const loia::u8> bytes);
 loia::Optional<loia::Box<engrave::Document>> open_path(loia::StrView path);
 MasterScore &master_of(engrave::Document &document);
-std::int64_t ticks_of(const engrave::Fraction &value);
+loia::i64 ticks_of(const engrave::Fraction &value);
 loia::String write470_fixture();
 
 struct ItemLayoutSpy {
-    static inline std::size_t count = 0;
+    static inline loia::usize count = 0;
 
     ItemLayoutSpy() {
         count = 0;
@@ -204,10 +195,10 @@ mu::engraving::Chord *add_test_grace(mu::engraving::Chord *chord, mu::engraving:
 template <typename T>
 void expect_code(const engrave::Result<T> &result, ErrorCode expected, std::string_view what) {
     if (result) {
-        ADD_FAILURE() << what << ": the call succeeded";
+        CHECK(false, "{}: the call succeeded", what);
         return;
     }
-    EXPECT_EQ(result.error().code, expected) << what << ": " << result.error().message.c_str();
+    CHECK(result.error().code == expected, "{}: {}", what, result.error().message.c_str());
 }
 
 /// One mutation session on the score, so that an engine command may run (the batch API is
@@ -239,13 +230,13 @@ private:
 // One element of the comparison, as a line so that a difference prints readably.
 using Row = std::string;
 const char *type_name(const music::Json &kind);
-Row event_row(loia::StrView type, int tick, std::size_t staff, std::size_t voice, int ticks);
-Row note_row(int tick, std::size_t staff, std::size_t voice, int pitch);
+Row event_row(loia::StrView type, int tick, loia::usize staff, loia::usize voice, int ticks);
+Row note_row(int tick, loia::usize staff, loia::usize voice, int pitch);
 std::string value_text(const music::Json &value);
 // The rows the semantic dump reports for one score body.
 void oracle_rows(const music::Json &body, loia::BTreeMultiSet<Row> &rows);
 const PropertyRead *property(const engrave::ElementInfo &element, loia::StrView name);
-std::int64_t int_property(const engrave::ElementInfo &element, loia::StrView name);
+loia::i64 int_property(const engrave::ElementInfo &element, loia::StrView name);
 // The rows a query reports, in the same form as oracle_rows.
 void query_rows(loia::Span<const engrave::ElementInfo> elements, loia::BTreeMultiSet<Row> &rows);
 /// Compares two row sets, reporting the rows whose counts differ rather than the whole
@@ -259,13 +250,13 @@ loia::Vec<loia::String> names(loia::Span<const loia::StrView> values);
 /// Every element of the comparison's types in one score, asked for measure window by
 /// measure window so that a large score stays under the result cap, and page by page
 /// so that paging is part of every corpus run.
-loia::Vec<engrave::ElementInfo> read_all(engrave::Document &document, const engrave::ScoreSel &score, std::size_t measures);
+loia::Vec<engrave::ElementInfo> read_all(engrave::Document &document, const engrave::ScoreSel &score, loia::usize measures);
 
 loia::String corpus_file(std::initializer_list<loia::StrView> extensions);
 /// The first corpus score that has an element of a type.
 loia::Optional<loia::Box<engrave::Document>> open_with(loia::StrView type);
 
-std::uint64_t layout_count(const mu::engraving::Score &score);
+loia::u64 layout_count(const mu::engraving::Score &score);
 
 constexpr std::string_view repeat_edit_xml = R"(<score-partwise version="4.0">
 <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>

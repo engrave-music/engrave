@@ -1,3 +1,10 @@
+#include <cstring>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
 #include <cairo/cairo.h>
 #include <loia/utf8.h>
 
@@ -15,7 +22,7 @@ bool valid_utf8(std::string_view text) { return loia::utf8::is_valid(loia::StrVi
 
 std::string replace_once(std::string text, std::string_view from, std::string_view to) {
     const auto pos = text.find(from);
-    EXPECT_NE(pos, std::string::npos) << from;
+    CHECK(pos != std::string::npos, "{}", from);
     if (pos != std::string::npos) text.replace(pos, from.size(), to);
     return text;
 }
@@ -89,21 +96,21 @@ loia::Optional<double> lyric_syllable_centre(std::string_view lyric, const loia:
     auto source = read_text(write470_fixture());
     source.insert(source.find("<Note>"), "<Lyrics><text>" + std::string(lyric) + "</text></Lyrics>");
     auto opened = g_engine->open(as_bytes(source), {.format = engrave::Format::MSCX});
-    EXPECT_TRUE(opened);
+    CHECK(opened);
     if (!opened) return loia::nullopt;
     auto &document = **opened;
     auto &master = master_of(document);
     master.style().set(Sid::LYRICS_CENTER_DASHED_SYLLABLES, true);
     master.set_layout_all();
-    EXPECT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
+    CHECK(document.render({.format = engrave::RenderFormat::SVG}));
     const auto lyrics = lyrics_of(master);
-    EXPECT_EQ(lyrics.size(), 1u);
+    CHECK(lyrics.size() == 1u);
     if (lyrics.size() != 1 || !lyrics.front()->has_layout_data() || lyrics.front()->ldata()->blocks.empty()) {
-        ADD_FAILURE() << "lyric has no laid out block: " << lyric;
+        CHECK(false, "lyric has no laid out block: {}", lyric);
         return loia::nullopt;
     }
     const Lyrics *item = lyrics.front();
-    EXPECT_EQ(to_std_string(item->plain_text()), lyric);
+    CHECK(to_std_string(item->plain_text()) == lyric);
     const TextBlock &block = item->ldata()->blocks.front();
     const TextFragment &fragment = block.fragments().front();
     const muse::draw::FontMetrics metrics(fragment.font(item));
@@ -145,14 +152,14 @@ Ink ink_of(engrave::Document &document, const Draw &draw) {
         painter.set_font(font);
         draw(painter);
     }
-    EXPECT_EQ(cairo_status(cr.get()), CAIRO_STATUS_SUCCESS);
+    CHECK(cairo_status(cr.get()) == CAIRO_STATUS_SUCCESS);
     cairo_surface_flush(surface.get());
     const unsigned char *data = cairo_image_surface_get_data(surface.get());
     const int stride = cairo_image_surface_get_stride(surface.get());
     Ink ink(static_cast<size_t>(ink_width) * ink_height);
     for (int y = 0; y < ink_height; ++y) {
         for (int x = 0; x < ink_width; ++x) {
-            std::uint32_t pixel = 0;
+            loia::u32 pixel = 0;
             std::memcpy(&pixel, data + y * stride + x * 4, sizeof(pixel));
             ink[static_cast<size_t>(y) * ink_width + x] = static_cast<unsigned char>(pixel >> 24);
         }
@@ -176,7 +183,7 @@ std::vector<InkBand> ink_bands(const Ink &ink) {
         int right = -1;
         for (int x = 0; x < ink_width; ++x) {
             if (ink[static_cast<size_t>(y) * ink_width + x] == 0) continue;
-            left = std::min(left, x);
+            left = loia::min(left, x);
             right = x;
         }
         if (right < 0) {
@@ -186,15 +193,15 @@ std::vector<InkBand> ink_bands(const Ink &ink) {
         if (!open) bands.push_back({.top = y, .bottom = y});
         open = true;
         bands.back().bottom = y + 1;
-        bands.back().left = std::min(bands.back().left, left);
-        bands.back().right = std::max(bands.back().right, right);
+        bands.back().left = loia::min(bands.back().left, left);
+        bands.back().right = loia::max(bands.back().right, right);
     }
     return bands;
 }
 
 int ink_right(const Ink &ink) {
     int right = -1;
-    for (const InkBand &band : ink_bands(ink)) right = std::max(right, band.right);
+    for (const InkBand &band : ink_bands(ink)) right = loia::max(right, band.right);
     return right;
 }
 
@@ -211,112 +218,112 @@ double advance_of(engrave::Document &document, const std::string &text) {
 
 } // namespace
 
-TEST(Utf8Score, LyricsVerseNumberAndPunctuationWidthsCountScalars) {
+TEST("Utf8Score/LyricsVerseNumberAndPunctuationWidthsCountScalars") {
     // Bytes and scalars coincide in this lyric, so it shows where the syllable belongs.
     const auto ascii = lyric_syllable_centre("1. La.", loia::String("1. "), loia::String("La"));
-    ASSERT_TRUE(ascii);
+    REQUIRE(ascii);
     // IDEOGRAPHIC SPACE after the number and IDEOGRAPHIC FULL STOP after the syllable:
     // five and three bytes around the same syllable.
     const auto numbered = lyric_syllable_centre("1.\u3000La\u3002", loia::String("1.\u3000"), loia::String("La"));
-    ASSERT_TRUE(numbered);
-    EXPECT_NEAR(*numbered, *ascii, 1e-6);
+    REQUIRE(numbered);
+    CHECK_NEAR(*numbered, *ascii, 1e-6);
     const auto supplementary =
         lyric_syllable_centre("\U0001D11E\u00A0La\U0001D11E\U0001D11E", loia::String("\U0001D11E\u00A0"), loia::String("La"));
-    ASSERT_TRUE(supplementary);
-    EXPECT_NEAR(*supplementary, *ascii, 1e-6);
+    REQUIRE(supplementary);
+    CHECK_NEAR(*supplementary, *ascii, 1e-6);
 }
 
-TEST(Utf8Score, TextBlockXposMeasuresScalarPrefixes) {
+TEST("Utf8Score/TextBlockXposMeasuresScalarPrefixes") {
     using namespace mu::engraving;
     const std::u32string scalars = U"日本語abc\U0001D11Eé\u00A0♭";
     auto opened = g_engine->open(as_bytes(staff_text_source("日本語abc\U0001D11Eé\u00A0♭")), {.format = engrave::Format::MSCX});
-    ASSERT_TRUE(opened);
+    REQUIRE(opened);
     auto &document = **opened;
-    ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
+    REQUIRE(document.render({.format = engrave::RenderFormat::SVG}));
     const TextBase *text = staff_text_of(master_of(document));
-    ASSERT_NE(text, nullptr);
-    ASSERT_TRUE(text->has_layout_data());
-    ASSERT_EQ(text->ldata()->blocks.size(), 1u);
+    REQUIRE(text != nullptr);
+    REQUIRE(text->has_layout_data());
+    REQUIRE(text->ldata()->blocks.size() == 1u);
     const TextBlock &block = text->ldata()->blocks.front();
-    ASSERT_EQ(block.fragments().size(), 1u);
+    REQUIRE(block.fragments().size() == 1u);
     const TextFragment &fragment = block.fragments().front();
-    EXPECT_EQ(block.columns(), scalars.size());
-    EXPECT_EQ(fragment.columns(), static_cast<int>(scalars.size()));
+    CHECK(block.columns() == scalars.size());
+    CHECK(fragment.columns() == (static_cast<int>(scalars.size())));
 
     const muse::draw::FontMetrics metrics(fragment.font(text));
     loia::String prefix;
     double previous = block.xpos(0, text);
-    EXPECT_DOUBLE_EQ(previous, fragment.pos.x());
+    CHECK_NEAR(previous, fragment.pos.x(), 1e-9);
     for (size_t column = 1; column <= scalars.size(); ++column) {
         loia::utf8::append(prefix, scalars[column - 1]);
         const double x = block.xpos(column, text);
-        EXPECT_NEAR(x, fragment.pos.x() + metrics.width(prefix), 1e-9) << column;
-        EXPECT_GE(x, previous) << column;
+        CHECK_NEAR(x, fragment.pos.x() + metrics.width(prefix), 1e-9, "{}", column);
+        CHECK(x >= previous, "{}", column);
         previous = x;
     }
 }
 
-TEST(Utf8Score, SourceTextResetRoundTripsSupplementaryScalarsAndSymbols) {
+TEST("Utf8Score/SourceTextResetRoundTripsSupplementaryScalarsAndSymbols") {
     using namespace mu::engraving;
     auto opened = g_engine->open(as_bytes(formatted_text_fixture()), {.format = engrave::Format::MSCX});
-    ASSERT_TRUE(opened);
+    REQUIRE(opened);
     auto &document = **opened;
     auto *text = staff_text_of(master_of(document));
-    ASSERT_NE(text, nullptr);
+    REQUIRE(text != nullptr);
     const auto id = engrave::from_engine(text->eid());
     // U+F0041 lies in the plane the source parser borrows for symbol ids, U+10FFFD is
     // the last private-use scalar; both are ordinary text outside a <sym> run.
     const engrave::Op set = engrave::SetProperty{
         id, "text", loia::String("<b>\U0001D11E<sym>gClef</sym>日&lt;</b><sym>accidentalFlat</sym>\U000F0041\U0010FFFDz")};
     const engrave::Op reset = engrave::ResetProperty{id, "fontStyle"};
-    ASSERT_TRUE(document.edit({loia::Vec<engrave::Op>::of(set, reset)}));
+    REQUIRE(document.edit({loia::Vec<engrave::Op>::of(set, reset)}));
     // Which font-face tags separate the runs is not at issue here.
     std::string markup = to_std_string(text->xml_text());
     for (auto tag = markup.find("<font face=\""); tag != std::string::npos; tag = markup.find("<font face=\"", tag)) {
         markup.erase(tag, markup.find("/>", tag) + 2 - tag);
     }
-    EXPECT_EQ(markup, "\U0001D11E<sym>gClef</sym>日&lt;<sym>accidentalFlat</sym>\U000F0041\U0010FFFDz");
+    CHECK(markup == "\U0001D11E<sym>gClef</sym>日&lt;<sym>accidentalFlat</sym>\U000F0041\U0010FFFDz");
     // SMuFL: gClef U+E050, accidentalFlat U+E260.
-    EXPECT_EQ(text->plain_text(), "\U0001D11E\uE050日<\uE260\U000F0041\U0010FFFDz");
+    CHECK(text->plain_text() == "\U0001D11E\uE050日<\uE260\U000F0041\U0010FFFDz");
 
     TextBase::LayoutData source;
     text->create_blocks(&source, true);
-    ASSERT_EQ(source.blocks.size(), 1u);
-    EXPECT_EQ(source.blocks.front().columns(), 8u);
-    ASSERT_EQ(source.blocks.front().fragments().size(), 5u);
-    EXPECT_EQ(source.blocks.front().fragments()[0].text, "\U0001D11E");
-    EXPECT_EQ(source.blocks.front().fragments()[1].columns(), 1);
-    EXPECT_EQ(source.blocks.front().fragments()[1].format.font_family(), "ScoreText");
-    EXPECT_EQ(source.blocks.front().fragments()[2].text, "日<");
-    EXPECT_EQ(source.blocks.front().fragments()[4].text, "\U000F0041\U0010FFFDz");
+    REQUIRE(source.blocks.size() == 1u);
+    CHECK(source.blocks.front().columns() == 8u);
+    REQUIRE(source.blocks.front().fragments().size() == 5u);
+    CHECK(source.blocks.front().fragments()[0].text == "\U0001D11E");
+    CHECK(source.blocks.front().fragments()[1].columns() == 1);
+    CHECK(source.blocks.front().fragments()[1].format.font_family() == "ScoreText");
+    CHECK(source.blocks.front().fragments()[2].text == "日<");
+    CHECK(source.blocks.front().fragments()[4].text == "\U000F0041\U0010FFFDz");
 
     const auto saved = document.export_score({.format = engrave::Format::MSCX});
-    ASSERT_TRUE(saved);
-    EXPECT_TRUE(valid_utf8(as_text(*saved)));
+    REQUIRE(saved);
+    CHECK(valid_utf8(as_text(*saved)));
     auto reopened = g_engine->open(*saved, {.format = engrave::Format::MSCX});
-    ASSERT_TRUE(reopened);
+    REQUIRE(reopened);
     auto *reread = staff_text_of(master_of(**reopened));
-    ASSERT_NE(reread, nullptr);
-    EXPECT_EQ(reread->xml_text(), text->xml_text());
+    REQUIRE(reread != nullptr);
+    CHECK(reread->xml_text() == text->xml_text());
 }
 
-TEST(Utf8Score, HeaderEscapesAndMacrosNextToMultibyteScalars) {
+TEST("Utf8Score/HeaderEscapesAndMacrosNextToMultibyteScalars") {
     using namespace mu::engraving;
     auto opened = g_engine->open(write470_fixture());
-    ASSERT_TRUE(opened);
+    REQUIRE(opened);
     auto &document = **opened;
     auto &master = master_of(document);
     master.set_meta_tag("workTitle", loia::String("交响曲 № 5"));
     // '<' before NO-BREAK SPACE or a digit is text, "$$" a dollar sign, "$日" no macro.
     master.style().set(Sid::ODD_HEADER_C, loia::String("日<\u00A05 & $$♭$:workTitle:\U0001D11E <1 $P页 $日$"));
     master.set_layout_all();
-    ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
+    REQUIRE(document.render({.format = engrave::RenderFormat::SVG}));
     auto *header = master.pages().front()->header_text(1);
-    ASSERT_NE(header, nullptr);
-    EXPECT_EQ(header->plain_text(), "日<\u00A05 & $♭交响曲 № 5\U0001D11E <1 1页 $日$");
+    REQUIRE(header != nullptr);
+    CHECK(header->plain_text() == "日<\u00A05 & $♭交响曲 № 5\U0001D11E <1 1页 $日$");
 }
 
-TEST(Utf8Score, Utf16NativeAndMusicXmlIngressYieldsTheSameUtf8) {
+TEST("Utf8Score/Utf16NativeAndMusicXmlIngressYieldsTheSameUtf8") {
     const std::string title = "日本語 B♭ C♯ \U0001D11E";
     const std::string part_name = "二胡 \U0001D11E";
     auto mscx = read_text(write470_fixture());
@@ -335,25 +342,25 @@ TEST(Utf8Score, Utf16NativeAndMusicXmlIngressYieldsTheSameUtf8) {
         const std::string &source = format == engrave::Format::MSCX ? mscx : musicxml;
         for (const bool little_endian : {true, false}) {
             for (const bool bom : {false, true}) {
-                SCOPED_TRACE(loia::format("format={} little_endian={} bom={}", static_cast<int>(format), little_endian, bom).c_str());
+                INFO("{}", loia::format("format={} little_endian={} bom={}", static_cast<int>(format), little_endian, bom).c_str());
                 auto opened = g_engine->open(as_bytes(utf16_from_utf8(source, little_endian, bom)), {.format = format});
-                ASSERT_TRUE(opened) << opened.error().message.c_str();
+                REQUIRE(opened, "{}", opened.error().message.c_str());
                 auto &master = master_of(**opened);
-                EXPECT_EQ(master.meta_tag("workTitle"), title.c_str());
-                ASSERT_FALSE(master.parts().empty());
-                EXPECT_EQ(master.parts().front()->long_name(), part_name.c_str());
+                CHECK(master.meta_tag("workTitle") == title.c_str());
+                REQUIRE(!master.parts().empty());
+                CHECK(master.parts().front()->long_name() == part_name.c_str());
                 if (format == engrave::Format::MUSIC_XML) {
                     const auto lyrics = lyrics_of(master);
-                    ASSERT_EQ(lyrics.size(), 1u);
-                    EXPECT_EQ(lyrics.front()->plain_text(), "你好。\U0001D11E");
+                    REQUIRE(lyrics.size() == 1u);
+                    CHECK(lyrics.front()->plain_text() == "你好。\U0001D11E");
                 }
-                ASSERT_TRUE((*opened)->render({.format = engrave::RenderFormat::SVG}));
+                REQUIRE((*opened)->render({.format = engrave::RenderFormat::SVG}));
                 const auto saved = (*opened)->export_score({.format = engrave::Format::MSCX});
-                ASSERT_TRUE(saved);
+                REQUIRE(saved);
                 const auto xml = as_text(*saved);
-                EXPECT_TRUE(valid_utf8(xml));
-                EXPECT_NE(xml.find(title), std::string_view::npos);
-                EXPECT_NE(xml.find(part_name), std::string_view::npos);
+                CHECK(valid_utf8(xml));
+                CHECK(xml.find(title) != std::string_view::npos);
+                CHECK(xml.find(part_name) != std::string_view::npos);
             }
         }
     }
@@ -365,45 +372,45 @@ TEST(Utf8Score, Utf16NativeAndMusicXmlIngressYieldsTheSameUtf8) {
         bytes.append(little_endian ? "\x34\xD8" : "\xD8\x34", 2);
         bytes += utf16_from_utf8(mscx.substr(cut), little_endian, false);
         auto opened = g_engine->open(as_bytes(bytes), {.format = engrave::Format::MSCX});
-        ASSERT_TRUE(opened) << opened.error().message.c_str();
-        EXPECT_EQ(master_of(**opened).meta_tag("workTitle"), "日本語\uFFFD B♭ C♯ \U0001D11E");
+        REQUIRE(opened, "{}", opened.error().message.c_str());
+        CHECK(master_of(**opened).meta_tag("workTitle") == "日本語\uFFFD B♭ C♯ \U0001D11E");
     }
 }
 
 // Scores may only hold well-formed UTF-8: outline(), the semantic dump and every text
 // export hand these strings to consumers that require it (JSON, XML).
-TEST(Utf8Score, IllFormedUtf8IngressIsRejectedOrRepaired) {
+TEST("Utf8Score/IllFormedUtf8IngressIsRejectedOrRepaired") {
     auto mscx = read_text(write470_fixture());
     // A Latin-1 e-acute, then a four-byte sequence cut after three bytes.
     mscx = replace_once(mscx, "Version header fixture", "Caf\xE9 \xF0\x9D\x84 fin");
     mscx = replace_once(mscx, "<longName>Piano</longName>", "<longName>Pno \xFF</longName>");
     mscx.insert(mscx.find("<Chord>"), "<StaffText><text>na\xEFve</text></StaffText>");
-    ASSERT_FALSE(valid_utf8(mscx));
+    REQUIRE(!valid_utf8(mscx));
     auto opened = g_engine->open(as_bytes(mscx), {.format = engrave::Format::MSCX});
     if (!opened) return;
     auto &document = **opened;
     auto &master = master_of(document);
-    EXPECT_TRUE(loia::utf8::is_valid(master.meta_tag("workTitle").view()));
-    EXPECT_TRUE(loia::utf8::is_valid(master.parts().front()->long_name().view()));
+    CHECK(loia::utf8::is_valid(master.meta_tag("workTitle").view()));
+    CHECK(loia::utf8::is_valid(master.parts().front()->long_name().view()));
     const auto *text = staff_text_of(master);
-    ASSERT_NE(text, nullptr);
-    EXPECT_TRUE(loia::utf8::is_valid(text->xml_text().view()));
-    EXPECT_TRUE(loia::utf8::is_valid(text->plain_text().view()));
+    REQUIRE(text != nullptr);
+    CHECK(loia::utf8::is_valid(text->xml_text().view()));
+    CHECK(loia::utf8::is_valid(text->plain_text().view()));
     const auto outline = document.outline();
-    ASSERT_TRUE(outline);
-    EXPECT_TRUE(loia::utf8::is_valid(outline->title.view()));
-    ASSERT_FALSE(outline->parts.empty());
-    EXPECT_TRUE(loia::utf8::is_valid(outline->parts.front().name.view()));
-    EXPECT_TRUE(loia::utf8::is_valid(music::dump_json(music::semantic_dump(&master), 1).view()));
-    ASSERT_TRUE(document.render({.format = engrave::RenderFormat::SVG}));
+    REQUIRE(outline);
+    CHECK(loia::utf8::is_valid(outline->title.view()));
+    REQUIRE(!outline->parts.empty());
+    CHECK(loia::utf8::is_valid(outline->parts.front().name.view()));
+    CHECK(loia::utf8::is_valid(music::dump_json(music::semantic_dump(&master), 1).view()));
+    REQUIRE(document.render({.format = engrave::RenderFormat::SVG}));
     for (const auto format : {engrave::Format::MSCX, engrave::Format::MUSIC_XML}) {
         const auto saved = document.export_score({.format = format});
-        ASSERT_TRUE(saved) << static_cast<int>(format);
-        EXPECT_TRUE(valid_utf8(as_text(*saved))) << static_cast<int>(format);
+        REQUIRE(saved, "{}", static_cast<int>(format));
+        CHECK(valid_utf8(as_text(*saved)), "{}", static_cast<int>(format));
     }
 }
 
-TEST(Utf8Score, MusicXmlPartNameDisplayOnlyForMusicalAccidentals) {
+TEST("Utf8Score/MusicXmlPartNameDisplayOnlyForMusicalAccidentals") {
     struct Case {
         const char *name;
         const char *abbreviation;
@@ -436,7 +443,7 @@ TEST(Utf8Score, MusicXmlPartNameDisplayOnlyForMusicalAccidentals) {
         const auto begin = xml.find("<" + tag);
         if (begin == std::string_view::npos) return loia::nullopt;
         const auto end = xml.find("</" + tag + ">", begin);
-        EXPECT_NE(end, std::string_view::npos);
+        CHECK(end != std::string_view::npos);
         std::vector<std::string> children;
         for (auto pos = xml.find('\n', begin); pos != std::string_view::npos && pos < end;) {
             const auto first = xml.find('<', pos);
@@ -449,34 +456,34 @@ TEST(Utf8Score, MusicXmlPartNameDisplayOnlyForMusicalAccidentals) {
     };
 
     for (const Case &c : cases) {
-        SCOPED_TRACE(c.name);
+        INFO("{}", c.name);
         auto opened = g_engine->open(write470_fixture());
-        ASSERT_TRUE(opened);
+        REQUIRE(opened);
         auto *part = master_of(**opened).parts().front();
         part->set_long_name(loia::String(c.name));
         part->set_short_name(loia::String(c.abbreviation));
         const auto saved = (*opened)->export_score({.format = engrave::Format::MUSIC_XML});
-        ASSERT_TRUE(saved);
+        REQUIRE(saved);
         const auto xml = as_text(*saved);
-        ASSERT_TRUE(valid_utf8(xml));
-        EXPECT_NE(xml.find(">" + std::string(c.plain_name) + "</part-name>"), std::string_view::npos);
-        EXPECT_NE(xml.find(">" + std::string(c.plain_abbreviation) + "</part-abbreviation>"), std::string_view::npos);
+        REQUIRE(valid_utf8(xml));
+        CHECK(xml.find(">" + std::string(c.plain_name) + "</part-name>") != std::string_view::npos);
+        CHECK(xml.find(">" + std::string(c.plain_abbreviation) + "</part-abbreviation>") != std::string_view::npos);
         const auto name_display = display_children(xml, "part-name-display");
-        EXPECT_EQ(name_display.has_value(), !c.name_display.empty());
-        if (name_display) EXPECT_EQ(*name_display, c.name_display);
+        CHECK(name_display.has_value() == !c.name_display.empty());
+        if (name_display) CHECK(*name_display == c.name_display);
         const auto abbr_display = display_children(xml, "part-abbreviation-display");
-        EXPECT_EQ(abbr_display.has_value(), !c.abbreviation_display.empty());
-        if (abbr_display) EXPECT_EQ(*abbr_display, c.abbreviation_display);
+        CHECK(abbr_display.has_value() == !c.abbreviation_display.empty());
+        if (abbr_display) CHECK(*abbr_display == c.abbreviation_display);
 
         auto reopened = g_engine->open(*saved, {.format = engrave::Format::MUSIC_XML});
-        ASSERT_TRUE(reopened) << reopened.error().message.c_str();
+        REQUIRE(reopened, "{}", reopened.error().message.c_str());
         const auto *reimported = master_of(**reopened).parts().front();
-        EXPECT_EQ(reimported->long_name(), c.name);
-        EXPECT_EQ(reimported->short_name(), c.abbreviation);
+        CHECK(reimported->long_name() == c.name);
+        CHECK(reimported->short_name() == c.abbreviation);
     }
 }
 
-TEST(Utf8Score, MusicXmlMetronomeSplitsAfterMultibytePrefix) {
+TEST("Utf8Score/MusicXmlMetronomeSplitsAfterMultibytePrefix") {
     struct Case {
         std::string_view markup, parentheses, left, right;
     };
@@ -486,28 +493,28 @@ TEST(Utf8Score, MusicXmlMetronomeSplitsAfterMultibytePrefix) {
         {"\U0001D11E\u00A0(<sym>metNoteQuarterUp</sym> = 120) 日本", "parentheses=\"yes\"", ">\U0001D11E\u00A0</words>", "> 日本</words>"},
     };
     for (const Case &c : cases) {
-        SCOPED_TRACE(c.markup);
+        INFO("{}", c.markup);
         const auto source =
             before_first_chord("<Tempo><tempo>2</tempo><followText>1</followText><text>" + std::string(c.markup) + "</text></Tempo>");
         auto opened = g_engine->open(as_bytes(source), {.format = engrave::Format::MSCX});
-        ASSERT_TRUE(opened);
+        REQUIRE(opened);
         const auto saved = (*opened)->export_score({.format = engrave::Format::MUSIC_XML});
-        ASSERT_TRUE(saved);
+        REQUIRE(saved);
         const auto xml = as_text(*saved);
-        ASSERT_TRUE(valid_utf8(xml));
+        REQUIRE(valid_utf8(xml));
         const auto left = xml.find(c.left), metronome = xml.find("<metronome"), right = xml.find(c.right);
-        ASSERT_NE(left, std::string_view::npos) << xml;
-        ASSERT_NE(metronome, std::string_view::npos);
-        ASSERT_NE(right, std::string_view::npos) << xml;
-        EXPECT_LT(left, metronome);
-        EXPECT_LT(metronome, right);
-        EXPECT_NE(xml.find(c.parentheses, metronome), std::string_view::npos);
-        EXPECT_NE(xml.find("<beat-unit>quarter</beat-unit>", metronome), std::string_view::npos);
-        EXPECT_NE(xml.find("<per-minute>120</per-minute>", metronome), std::string_view::npos);
+        REQUIRE(left != std::string_view::npos, "{}", xml);
+        REQUIRE(metronome != std::string_view::npos);
+        REQUIRE(right != std::string_view::npos, "{}", xml);
+        CHECK(left < metronome);
+        CHECK(metronome < right);
+        CHECK(xml.find(c.parentheses, metronome) != std::string_view::npos);
+        CHECK(xml.find("<beat-unit>quarter</beat-unit>", metronome) != std::string_view::npos);
+        CHECK(xml.find("<per-minute>120</per-minute>", metronome) != std::string_view::npos);
     }
 }
 
-TEST(Utf8Score, ChordSymbolsKeepUnicodeTextThroughRenderAndReopen) {
+TEST("Utf8Score/ChordSymbolsKeepUnicodeTextThroughRenderAndReopen") {
     using namespace mu::engraving;
 
     struct Case {
@@ -520,42 +527,42 @@ TEST(Utf8Score, ChordSymbolsKeepUnicodeTextThroughRenderAndReopen) {
     // everything after the letter is the chord's literal text.
     const Case cases[] = {{"C♯m7", TPC_C, "♯m7"}, {"B♭Δ9", TPC_B, "♭Δ9"}, {"Fø7", TPC_F, "ø7"}};
     for (const Case &c : cases) {
-        SCOPED_TRACE(c.text);
+        INFO("{}", c.text);
         const auto source = before_first_chord(to_std_string(
             loia::format("<Harmony><harmonyInfo><root>{}</root><name>{}</name></harmonyInfo></Harmony>", c.root, c.extension)));
         auto opened = g_engine->open(as_bytes(source), {.format = engrave::Format::MSCX});
-        ASSERT_TRUE(opened);
+        REQUIRE(opened);
         auto &document = **opened;
         auto &master = master_of(document);
         Harmony *harmony = single_harmony_of(master);
-        ASSERT_NE(harmony, nullptr);
-        EXPECT_EQ(harmony->harmony_name(), c.text);
+        REQUIRE(harmony != nullptr);
+        CHECK(harmony->harmony_name() == c.text);
 
         std::unique_ptr<Harmony> typed(Factory::create_harmony(master.dummy()));
         typed->set_harmony(c.text);
-        ASSERT_EQ(typed->chords().size(), 1u);
-        EXPECT_EQ(typed->chords().front()->root_tpc(), c.root);
-        EXPECT_EQ(typed->harmony_name(), c.text);
+        REQUIRE(typed->chords().size() == 1u);
+        CHECK(typed->chords().front()->root_tpc() == c.root);
+        CHECK(typed->harmony_name() == c.text);
 
         for (const auto format : {engrave::RenderFormat::SVG, engrave::RenderFormat::PNG}) {
             const auto rendered = document.render({.format = format});
-            ASSERT_TRUE(rendered) << rendered.error().message.c_str();
-            ASSERT_EQ(rendered->pages.size(), 1u);
-            EXPECT_FALSE(rendered->pages.front().empty());
+            REQUIRE(rendered, "{}", rendered.error().message.c_str());
+            REQUIRE(rendered->pages.size() == 1u);
+            CHECK(!rendered->pages.front().empty());
         }
-        EXPECT_EQ(harmony->harmony_name(), c.text);
+        CHECK(harmony->harmony_name() == c.text);
         const auto saved = document.export_score({.format = engrave::Format::MSCX});
-        ASSERT_TRUE(saved);
-        EXPECT_NE(as_text(*saved).find("<name>" + std::string(c.extension) + "</name>"), std::string_view::npos);
+        REQUIRE(saved);
+        CHECK(as_text(*saved).find("<name>" + std::string(c.extension) + "</name>") != std::string_view::npos);
         auto reopened = g_engine->open(*saved, {.format = engrave::Format::MSCX});
-        ASSERT_TRUE(reopened);
+        REQUIRE(reopened);
         Harmony *reread = single_harmony_of(master_of(**reopened));
-        ASSERT_NE(reread, nullptr);
-        EXPECT_EQ(reread->harmony_name(), c.text);
+        REQUIRE(reread != nullptr);
+        CHECK(reread->harmony_name() == c.text);
     }
 }
 
-TEST(Utf8Score, NashvilleHarmonyParsesUnicodeAccidentalsAndPreservesUnsupportedInput) {
+TEST("Utf8Score/NashvilleHarmonyParsesUnicodeAccidentalsAndPreservesUnsupportedInput") {
     using namespace mu::engraving;
 
     struct Case {
@@ -566,44 +573,44 @@ TEST(Utf8Score, NashvilleHarmonyParsesUnicodeAccidentalsAndPreservesUnsupportedI
 
     const Case cases[] = {{"♭3m7", TPC_E_B, "b3m7"}, {"♮3", TPC_INVALID, "♮3"}};
     for (const Case &c : cases) {
-        SCOPED_TRACE(c.input);
+        INFO("{}", c.input);
         auto opened = g_engine->open(write470_fixture());
-        ASSERT_TRUE(opened) << opened.error().message.c_str();
+        REQUIRE(opened, "{}", opened.error().message.c_str());
         auto &document = **opened;
         auto &master = master_of(document);
         Segment *seg = master.first_measure()->first(SegmentType::CHORD_REST);
-        ASSERT_NE(seg, nullptr);
+        REQUIRE(seg != nullptr);
         Harmony *harmony = Factory::create_harmony(seg);
         harmony->set_track(0);
         harmony->set_harmony_type(HarmonyType::NASHVILLE);
         seg->add(harmony);
         harmony->assign_new_eid();
         harmony->set_harmony(c.input);
-        ASSERT_EQ(harmony->chords().size(), 1u);
-        EXPECT_EQ(harmony->chords().front()->root_tpc(), c.expected_root);
-        EXPECT_EQ(harmony->harmony_name(), c.expected_name);
-        EXPECT_TRUE(loia::utf8::is_valid(harmony->harmony_name().view()));
-        EXPECT_FALSE(muse::text_ops::contains_char(harmony->harmony_name(), muse::text_ops::SpecialChar::REPLACEMENT_CHARACTER));
+        REQUIRE(harmony->chords().size() == 1u);
+        CHECK(harmony->chords().front()->root_tpc() == c.expected_root);
+        CHECK(harmony->harmony_name() == c.expected_name);
+        CHECK(loia::utf8::is_valid(harmony->harmony_name().view()));
+        CHECK(!muse::text_ops::contains_char(harmony->harmony_name(), muse::text_ops::SpecialChar::REPLACEMENT_CHARACTER));
 
         const auto saved = document.export_score({.format = engrave::Format::MSCX});
-        ASSERT_TRUE(saved);
+        REQUIRE(saved);
         const auto xml = as_text(*saved);
-        EXPECT_TRUE(valid_utf8(xml));
-        EXPECT_EQ(xml.find("\uFFFD"), std::string_view::npos);
+        CHECK(valid_utf8(xml));
+        CHECK(xml.find("\uFFFD") == std::string_view::npos);
         auto reopened = g_engine->open(*saved, {.format = engrave::Format::MSCX});
-        ASSERT_TRUE(reopened);
-        ASSERT_TRUE((*reopened)->render({.format = engrave::RenderFormat::SVG}));
+        REQUIRE(reopened);
+        REQUIRE((*reopened)->render({.format = engrave::RenderFormat::SVG}));
         Harmony *reread = single_harmony_of(master_of(**reopened));
-        ASSERT_NE(reread, nullptr);
-        EXPECT_EQ(reread->harmony_type(), HarmonyType::NASHVILLE);
-        ASSERT_EQ(reread->chords().size(), 1u);
-        EXPECT_EQ(reread->chords().front()->root_tpc(), c.expected_root);
-        EXPECT_EQ(reread->harmony_name(), c.expected_name);
-        EXPECT_FALSE(muse::text_ops::contains_char(reread->harmony_name(), muse::text_ops::SpecialChar::REPLACEMENT_CHARACTER));
+        REQUIRE(reread != nullptr);
+        CHECK(reread->harmony_type() == HarmonyType::NASHVILLE);
+        REQUIRE(reread->chords().size() == 1u);
+        CHECK(reread->chords().front()->root_tpc() == c.expected_root);
+        CHECK(reread->harmony_name() == c.expected_name);
+        CHECK(!muse::text_ops::contains_char(reread->harmony_name(), muse::text_ops::SpecialChar::REPLACEMENT_CHARACTER));
     }
 }
 
-TEST(Utf8Score, FiguredBassDisplayTextUsesWholePrivateUseGlyphs) {
+TEST("Utf8Score/FiguredBassDisplayTextUsesWholePrivateUseGlyphs") {
     using namespace mu::engraving;
     const std::string no_brackets = "<brackets b0=\"0\" b1=\"0\" b2=\"0\" b3=\"0\" b4=\"0\"/>";
     // Modifier codes: 1 double flat, 2 flat, 4 sharp, 7 backslash.
@@ -620,34 +627,34 @@ TEST(Utf8Score, FiguredBassDisplayTextUsesWholePrivateUseGlyphs) {
         std::vector<std::string> texts;
         const auto basses = elements_of<FiguredBass>(master_of(document), &EngravingObject::is_figured_bass,
                                                      [](auto *object) { return to_figured_bass(object); });
-        EXPECT_EQ(basses.size(), 1u);
+        CHECK(basses.size() == 1u);
         if (basses.size() != 1) return texts;
         for (const FiguredBassItem *item : basses.front()->items()) {
-            EXPECT_TRUE(item->has_layout_data());
+            CHECK(item->has_layout_data());
             if (item->has_layout_data()) texts.push_back(to_std_string(item->ldata()->display_text));
         }
         return texts;
     };
 
     auto opened = g_engine->open(as_bytes(source), {.format = engrave::Format::MSCX});
-    ASSERT_TRUE(opened);
+    REQUIRE(opened);
     for (const auto format : {engrave::RenderFormat::SVG, engrave::RenderFormat::PNG}) {
         const auto rendered = (*opened)->render({.format = format});
-        ASSERT_TRUE(rendered) << rendered.error().message.c_str();
-        EXPECT_FALSE(rendered->pages.front().empty());
+        REQUIRE(rendered, "{}", rendered.error().message.c_str());
+        CHECK(!rendered->pages.front().empty());
     }
-    EXPECT_EQ(display_texts(**opened), expected);
+    CHECK(display_texts(**opened) == expected);
 
     const auto saved = (*opened)->export_score({.format = engrave::Format::MSCX});
-    ASSERT_TRUE(saved);
-    EXPECT_TRUE(valid_utf8(as_text(*saved)));
+    REQUIRE(saved);
+    CHECK(valid_utf8(as_text(*saved)));
     auto reopened = g_engine->open(*saved, {.format = engrave::Format::MSCX});
-    ASSERT_TRUE(reopened);
-    ASSERT_TRUE((*reopened)->render({.format = engrave::RenderFormat::SVG}));
-    EXPECT_EQ(display_texts(**reopened), expected);
+    REQUIRE(reopened);
+    REQUIRE((*reopened)->render({.format = engrave::RenderFormat::SVG}));
+    CHECK(display_texts(**reopened) == expected);
 }
 
-TEST(Utf8Score, MidiWindows1252TextDecodesAndSurvivesNativeRoundTrip) {
+TEST("Utf8Score/MidiWindows1252TextDecodesAndSurvivesNativeRoundTrip") {
     // Windows-1252: A9 copyright, FC u-diaeresis, 99 trade mark, DF sharp s, 80 euro,
     // 93/94 curly quotes, 97 em dash, EF i-diaeresis, 85 ellipsis (all non-UTF-8).
     const auto midi = smf_with_meta({{0x02, "\xA9 2024 M\xFCller \x99"},
@@ -659,44 +666,46 @@ TEST(Utf8Score, MidiWindows1252TextDecodesAndSurvivesNativeRoundTrip) {
     const loia::String lyric("naïve…");
     const auto check = [&](engrave::Document &document) {
         auto &master = master_of(document);
-        EXPECT_TRUE(loia::utf8::is_valid(master.meta_tag("copyright").view()));
-        EXPECT_EQ(master.meta_tag("copyright"), copyright);
-        ASSERT_FALSE(master.parts().empty());
+        CHECK(loia::utf8::is_valid(master.meta_tag("copyright").view()));
+        CHECK(master.meta_tag("copyright") == copyright);
+        REQUIRE(!master.parts().empty());
         const loia::String long_name = master.parts().front()->long_name();
-        EXPECT_TRUE(loia::utf8::is_valid(long_name.view()));
-        EXPECT_TRUE(long_name.contains(name)) << long_name.c_str();
+        CHECK(loia::utf8::is_valid(long_name.view()));
+        CHECK(long_name.contains(name), "{}", long_name.c_str());
         const auto lyrics = lyrics_of(master);
-        ASSERT_EQ(lyrics.size(), 1u);
-        EXPECT_EQ(lyrics.front()->plain_text(), lyric);
+        REQUIRE(lyrics.size() == 1u);
+        CHECK(lyrics.front()->plain_text() == lyric);
     };
 
     auto opened = g_engine->open(as_bytes(midi), {.format = engrave::Format::MIDI});
-    ASSERT_TRUE(opened) << opened.error().message.c_str();
-    ASSERT_NO_FATAL_FAILURE(check(**opened));
-    EXPECT_TRUE(loia::utf8::is_valid(music::dump_json(music::semantic_dump(&master_of(**opened)), 1).view()));
+    REQUIRE(opened, "{}", opened.error().message.c_str());
+    check(**opened);
+    if (loia::test::current_failed()) return;
+    CHECK(loia::utf8::is_valid(music::dump_json(music::semantic_dump(&master_of(**opened)), 1).view()));
     const auto saved = (*opened)->export_score({.format = engrave::Format::MSCX});
-    ASSERT_TRUE(saved);
+    REQUIRE(saved);
     const auto xml = as_text(*saved);
-    EXPECT_TRUE(valid_utf8(xml));
-    EXPECT_NE(xml.find(to_std_string(name)), std::string_view::npos);
-    EXPECT_NE(xml.find(to_std_string(lyric)), std::string_view::npos);
+    CHECK(valid_utf8(xml));
+    CHECK(xml.find(to_std_string(name)) != std::string_view::npos);
+    CHECK(xml.find(to_std_string(lyric)) != std::string_view::npos);
     auto reopened = g_engine->open(*saved, {.format = engrave::Format::MSCX});
-    ASSERT_TRUE(reopened);
-    ASSERT_NO_FATAL_FAILURE(check(**reopened));
+    REQUIRE(reopened);
+    check(**reopened);
+    if (loia::test::current_failed()) return;
 
     // Well-formed UTF-8 meta text is taken as is.
     auto utf8 =
         g_engine->open(as_bytes(smf_with_meta({{0x03, "二胡 B♭ \U0001D11E"}, {0x05, "你好。"}})), {.format = engrave::Format::MIDI});
-    ASSERT_TRUE(utf8) << utf8.error().message.c_str();
-    EXPECT_TRUE(master_of(**utf8).parts().front()->long_name().contains("二胡 B♭ \U0001D11E"));
+    REQUIRE(utf8, "{}", utf8.error().message.c_str());
+    CHECK(master_of(**utf8).parts().front()->long_name().contains("二胡 B♭ \U0001D11E"));
     const auto utf8_lyrics = lyrics_of(master_of(**utf8));
-    ASSERT_EQ(utf8_lyrics.size(), 1u);
-    EXPECT_EQ(utf8_lyrics.front()->plain_text(), "你好。");
+    REQUIRE(utf8_lyrics.size() == 1u);
+    CHECK(utf8_lyrics.front()->plain_text() == "你好。");
 }
 
-TEST(Utf8Score, SemanticDumpAndOutlineStripTagsAroundMultibyteNames) {
+TEST("Utf8Score/SemanticDumpAndOutlineStripTagsAroundMultibyteNames") {
     auto opened = g_engine->open(write470_fixture());
-    ASSERT_TRUE(opened);
+    REQUIRE(opened);
     auto &document = **opened;
     auto &master = master_of(document);
     auto *part = master.parts().front();
@@ -704,51 +713,51 @@ TEST(Utf8Score, SemanticDumpAndOutlineStripTagsAroundMultibyteNames) {
     part->set_short_name(loia::String("<i>é &amp; \u00A0ü</i>"));
 
     const loia::String dump = music::dump_json(music::semantic_dump(&master), 1);
-    EXPECT_TRUE(loia::utf8::is_valid(dump.view()));
-    EXPECT_TRUE(dump.view().contains("\"日本語♭\U0001D11E\""));
-    EXPECT_TRUE(dump.view().contains("\"é & \u00A0ü\""));
-    EXPECT_FALSE(dump.view().contains("<b>"));
+    CHECK(loia::utf8::is_valid(dump.view()));
+    CHECK(dump.view().contains("\"日本語♭\U0001D11E\""));
+    CHECK(dump.view().contains("\"é & \u00A0ü\""));
+    CHECK(!(dump.view().contains("<b>")));
     // "日" re-encoded from its bytes read as Latin-1.
-    EXPECT_FALSE(dump.view().contains("æ\u0097¥"));
+    CHECK(!(dump.view().contains("æ\u0097¥")));
 
     const auto outline = document.outline();
-    ASSERT_TRUE(outline);
-    ASSERT_EQ(outline->parts.size(), 1u);
-    EXPECT_TRUE(loia::utf8::is_valid(outline->parts.front().name.view()));
-    EXPECT_TRUE(outline->parts.front().name.view().contains("日本語♭\U0001D11E"));
+    REQUIRE(outline);
+    REQUIRE(outline->parts.size() == 1u);
+    CHECK(loia::utf8::is_valid(outline->parts.front().name.view()));
+    CHECK(outline->parts.front().name.view().contains("日本語♭\U0001D11E"));
 }
 
-TEST(Utf8Score, CjkAndSupplementaryTextRendersInEveryFormat) {
+TEST("Utf8Score/CjkAndSupplementaryTextRendersInEveryFormat") {
     using Pages = loia::Vec<loia::Vec<loia::u8>>;
     const auto pages_of = [](std::string_view markup, std::string_view lyric, engrave::RenderFormat format) -> Pages {
         auto source = staff_text_source(markup);
         source.insert(source.find("<Note>"), "<Lyrics><text>" + std::string(lyric) + "</text></Lyrics>");
         auto opened = g_engine->open(as_bytes(source), {.format = engrave::Format::MSCX});
-        EXPECT_TRUE(opened);
+        CHECK(opened);
         if (!opened) return {};
         auto rendered = (*opened)->render({.format = format});
-        EXPECT_TRUE(rendered);
+        CHECK(rendered);
         if (!rendered) return {};
         if (format == engrave::RenderFormat::PDF) return Pages::of(loia::move(rendered->document));
         return loia::move(rendered->pages);
     };
     for (const auto format : {engrave::RenderFormat::SVG, engrave::RenderFormat::PNG, engrave::RenderFormat::PDF}) {
-        SCOPED_TRACE(static_cast<int>(format));
+        INFO("{}", static_cast<int>(format));
         const auto full = pages_of("<b>日本語</b> abc \U0001D11E é B♭\n<i>中文\u3000第二行</i>", "1.\u3000你好。", format);
         const auto shorter = pages_of("<b>日本</b> abc \U0001D11E é B♭\n<i>中文\u3000第二行</i>", "1.\u3000你好。", format);
-        ASSERT_EQ(full.size(), 1u);
-        ASSERT_EQ(shorter.size(), 1u);
-        EXPECT_FALSE(full.front().empty());
+        REQUIRE(full.size() == 1u);
+        REQUIRE(shorter.size() == 1u);
+        CHECK(!full.front().empty());
         // One ideograph fewer must change what is drawn.
-        EXPECT_NE(full.front(), shorter.front());
-        if (format == engrave::RenderFormat::SVG) EXPECT_TRUE(valid_utf8(as_text(full.front())));
+        CHECK(full.front() != shorter.front());
+        if (format == engrave::RenderFormat::SVG) CHECK(valid_utf8(as_text(full.front())));
     }
 }
 
-TEST(Utf8Score, PainterWrapsAnywhereBetweenWholeScalars) {
+TEST("Utf8Score/PainterWrapsAnywhereBetweenWholeScalars") {
     using namespace muse::draw;
     auto opened = g_engine->open(write470_fixture());
-    ASSERT_TRUE(opened);
+    REQUIRE(opened);
     auto &document = **opened;
 
     // Two-, three- and four-byte scalars alternate with digits.
@@ -764,7 +773,7 @@ TEST(Utf8Score, PainterWrapsAnywhereBetweenWholeScalars) {
         std::string run;
         for (int i = 0; i < 8; ++i) run += encoded.back();
         advances.push_back(advance_of(document, run) / 8.0);
-        ASSERT_GT(advances.back(), 1.0) << encoded.back();
+        REQUIRE(advances.back() > 1.0, "{}", encoded.back());
     }
 
     // Greedy filling by whole scalars; a width is usable when every fit/overflow
@@ -789,7 +798,7 @@ TEST(Utf8Score, PainterWrapsAnywhereBetweenWholeScalars) {
     for (double width = 60.0; width < 200.0 && checked < 3; width += 3.7) {
         const auto lines = fill(width);
         if (!lines || lines->find('\n') == std::string::npos) continue;
-        SCOPED_TRACE(width);
+        INFO("{}", width);
         ++checked;
         const muse::RectF rect(8, 8, width, 340);
         const Ink wrapped = ink_of(document, [&](Painter &painter) {
@@ -798,17 +807,17 @@ TEST(Utf8Score, PainterWrapsAnywhereBetweenWholeScalars) {
         const Ink broken = ink_of(document, [&](Painter &painter) {
             painter.draw_text(rect, ALIGN_LEFT | ALIGN_TOP, TextFlags(TEXT_DONT_CLIP), loia::String(lines->data(), lines->size()));
         });
-        ASSERT_GE(ink_right(wrapped), 0);
-        EXPECT_TRUE(wrapped == broken) << *lines;
-        EXPECT_LE(ink_right(wrapped), rect.right() + 2.0);
+        REQUIRE(ink_right(wrapped) >= 0);
+        CHECK(wrapped == broken, "{}", *lines);
+        CHECK(ink_right(wrapped) <= rect.right() + 2.0);
     }
-    EXPECT_EQ(checked, 3);
+    CHECK(checked == 3);
 }
 
-TEST(Utf8Score, PainterWordWrapAndJustificationTreatUnicodeSpacesAsSpaces) {
+TEST("Utf8Score/PainterWordWrapAndJustificationTreatUnicodeSpacesAsSpaces") {
     using namespace muse::draw;
     auto opened = g_engine->open(write470_fixture());
-    ASSERT_TRUE(opened);
+    REQUIRE(opened);
     auto &document = **opened;
 
     // Lines end at a NO-BREAK SPACE and an IDEOGRAPHIC SPACE. The ASCII space inside
@@ -816,8 +825,8 @@ TEST(Utf8Score, PainterWordWrapAndJustificationTreatUnicodeSpacesAsSpaces) {
     const std::string line = "x日本語 abc";
     const std::string text = line + "\u00A0" + line + "\u3000" + line;
     const double fits = advance_of(document, line);
-    const double overflows = std::min(advance_of(document, line + "\u00A0x"), advance_of(document, line + "\u3000x"));
-    ASSERT_GT(overflows, fits + 4.0);
+    const double overflows = loia::min(advance_of(document, line + "\u00A0x"), advance_of(document, line + "\u3000x"));
+    REQUIRE(overflows > fits + 4.0);
     const double width = fits + 0.8 * (overflows - fits);
     const muse::RectF rect(8, 8, width, 340);
     const auto draw = [&](Alignment alignment, TextFlags flags, const std::string &content) {
@@ -828,20 +837,20 @@ TEST(Utf8Score, PainterWordWrapAndJustificationTreatUnicodeSpacesAsSpaces) {
     const Ink wrapped = draw(ALIGN_LEFT | ALIGN_TOP, TEXT_WORD_WRAP | TEXT_DONT_CLIP, text);
     const Ink broken = draw(ALIGN_LEFT | ALIGN_TOP, TextFlags(TEXT_DONT_CLIP), line + "\n" + line + "\n" + line);
     const auto lines = ink_bands(broken);
-    ASSERT_EQ(lines.size(), 3u);
-    EXPECT_TRUE(wrapped == broken);
+    REQUIRE(lines.size() == 3u);
+    CHECK(wrapped == broken);
 
     const auto justified = ink_bands(draw(ALIGN_JUSTIFY | ALIGN_TOP, TEXT_WORD_WRAP | TEXT_DONT_CLIP, text));
-    ASSERT_EQ(justified.size(), 3u);
+    REQUIRE(justified.size() == 3u);
     for (size_t i = 0; i < 3; ++i) {
-        SCOPED_TRACE(i);
-        EXPECT_EQ(justified[i].left, lines[i].left);
+        INFO("{}", i);
+        CHECK(justified[i].left == lines[i].left);
         // Every line but the last stretches its one space to the full width.
-        EXPECT_NEAR(justified[i].right - lines[i].right, i < 2 ? width - fits : 0.0, 2.0);
+        CHECK_NEAR(justified[i].right - lines[i].right, i < 2 ? width - fits : 0.0, 2.0);
     }
 }
 
-TEST(Read, MusicXmlMalformedPartGroupAndPitchStepReturnInvalidInput) {
+TEST("Read/MusicXmlMalformedPartGroupAndPitchStepReturnInvalidInput") {
     const auto make_musicxml = [](std::string_view part_list, std::string_view step) {
         return to_std_string(loia::format(
             R"(<?xml version="1.0" encoding="UTF-8"?><score-partwise version="3.1"><part-list>{}</part-list>
@@ -857,7 +866,7 @@ TEST(Read, MusicXmlMalformedPartGroupAndPitchStepReturnInvalidInput) {
 <score-part id="P1"><part-name>Music</part-name></score-part><part-group type="stop" number="1"/>)",
                                               "C")),
                        {.format = engrave::Format::MUSIC_XML});
-    ASSERT_TRUE(valid) << valid.error().message.c_str();
+    REQUIRE(valid, "{}", valid.error().message.c_str());
 
     struct BadCase {
         const char *label;
@@ -877,7 +886,7 @@ TEST(Read, MusicXmlMalformedPartGroupAndPitchStepReturnInvalidInput) {
                      "C"},
              BadCase{"invalid pitch step", R"(<score-part id="P1"><part-name>Music</part-name></score-part>)", "2"},
          }) {
-        SCOPED_TRACE(c.label);
+        INFO("{}", c.label);
         const auto res = g_engine->open(as_bytes(make_musicxml(c.part_list, c.step)), {.format = engrave::Format::MUSIC_XML});
         expect_code(res, engrave::ErrorCode::INVALID_INPUT, c.label);
     }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Test-only checked JSON accessors (fail via GTest + loia::panic instead of exceptions).
+// Test-only checked JSON accessors (abort via loia::panic instead of throwing).
 #pragma once
 
 #include <loia/io.h>
@@ -11,12 +11,7 @@
 
 namespace music { inline namespace engine_json {
 
-[[noreturn]] inline void test_json_fail(loia::StrView msg) noexcept {
-#ifdef ADD_FAILURE
-    ADD_FAILURE() << msg.data();
-#endif
-    loia::panic(msg);
-}
+[[noreturn]] inline void test_json_fail(loia::StrView msg) noexcept { loia::panic(msg); }
 
 [[nodiscard]] inline Json &json_at(Json &object, loia::StrView key) {
     if (Json *found = object.find(key)) return *found;

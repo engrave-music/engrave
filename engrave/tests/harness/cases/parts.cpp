@@ -1,10 +1,6 @@
 // Evidence cases of AddPart, RemovePart, AddStaff, RemoveStaff and
 // GenerateExcerpts.
 
-#include <cstddef>
-#include <string>
-#include <string_view>
-
 #include <loia/arc.h>
 
 #include "engrave/src/api/handles.h"
@@ -33,17 +29,17 @@ bool live(Document &document, const ElementId &id) {
     return false;
 }
 
-const InstrumentTemplate *template_of(std::string_view instrument_id) {
-    return mu::engraving::search_template_index_for_id(loia::String(instrument_id.data(), instrument_id.size())).instr_template;
+const InstrumentTemplate *template_of(loia::StrView instrument_id) {
+    return mu::engraving::search_template_index_for_id(loia::String(instrument_id)).instr_template;
 }
 
 struct State {
-    std::size_t parts = 0;
-    std::size_t staves = 0;
-    std::size_t excerpts = 0;
-    std::size_t excerpt_staves = 0;
-    std::size_t index = 0;
-    std::size_t operand_staves = 0;
+    loia::usize parts = 0;
+    loia::usize staves = 0;
+    loia::usize excerpts = 0;
+    loia::usize excerpt_staves = 0;
+    loia::usize index = 0;
+    loia::usize operand_staves = 0;
     ElementId target;
 };
 
@@ -55,11 +51,11 @@ void observe(Document &document, State &state) {
     if (!master.excerpts().empty()) state.excerpt_staves = master.excerpts().front()->excerpt_score()->staves().size();
 }
 
-OpCase add_part(std::string name, std::string fixture, std::string instrument, loia::Optional<std::size_t> before) {
+OpCase add_part(loia::String name, loia::String fixture, loia::String instrument, loia::Optional<loia::usize> before) {
     auto state = loia::make_arc<State>();
     return {
-        .name = std::move(name),
-        .fixture = std::move(fixture),
+        .name = loia::move(name),
+        .fixture = loia::move(fixture),
         .make =
             [state, instrument, before](Document &document) {
                 observe(document, *state);
@@ -69,19 +65,19 @@ OpCase add_part(std::string name, std::string fixture, std::string instrument, l
                     state->target = nth_id(document, "Part", state->index);
                     at = state->target;
                 }
-                return make_batch(AddPart{loia::String(instrument.data(), instrument.size()), at});
+                return make_batch(AddPart{loia::String(instrument), at});
             },
-        .expect = [state, instrument, before](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
+        .expect = [state, instrument, before](Document &document, const Fingerprint &, const Fingerprint &) -> loia::String {
             MasterScore &master = master_of(document);
-            if (master.parts().size() != state->parts + 1) return to_std(loia::format("the master has {} part(s)", master.parts().size()));
+            if (master.parts().size() != state->parts + 1) return loia::format("the master has {} part(s)", master.parts().size());
             const InstrumentTemplate *templ = template_of(instrument);
             if (!templ) return "the instrument template is gone";
             const Part *part = master.parts()[before ? state->index : state->parts];
             if (part->nstaves() != templ->staff_count) return "the new part has another number of staves";
             if (part->instrument()->id() != templ->id) return "the new part plays another instrument";
             if (!part->eid().is_valid()) return "the new part has no id";
-            const std::size_t first = master.staff_idx(part);
-            for (std::size_t i = 0; i < part->nstaves(); ++i) {
+            const loia::usize first = master.staff_idx(part);
+            for (loia::usize i = 0; i < part->nstaves(); ++i) {
                 const Staff *staff = part->staves()[i];
                 if (staff->idx() != first + i) return "a new staff is not where its part says it is";
                 if (!staff->eid().is_valid()) return "a new staff has no id";
@@ -91,11 +87,11 @@ OpCase add_part(std::string name, std::string fixture, std::string instrument, l
     };
 }
 
-OpCase remove_part(std::string name, std::string fixture, std::size_t index) {
+OpCase remove_part(loia::String name, loia::String fixture, loia::usize index) {
     auto state = loia::make_arc<State>();
     return {
-        .name = std::move(name),
-        .fixture = std::move(fixture),
+        .name = loia::move(name),
+        .fixture = loia::move(fixture),
         .make =
             [state, index](Document &document) {
                 observe(document, *state);
@@ -104,10 +100,10 @@ OpCase remove_part(std::string name, std::string fixture, std::size_t index) {
                 state->operand_staves = object.is_part() ? mu::engraving::to_part(&object)->nstaves() : 0;
                 return make_batch(RemovePart{state->target});
             },
-        .expect = [state](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
+        .expect = [state](Document &document, const Fingerprint &, const Fingerprint &) -> loia::String {
             MasterScore &master = master_of(document);
             if (live(document, state->target)) return "the removed part still resolves";
-            if (master.parts().size() != state->parts - 1) return to_std(loia::format("the master has {} part(s)", master.parts().size()));
+            if (master.parts().size() != state->parts - 1) return loia::format("the master has {} part(s)", master.parts().size());
             if (master.staves().size() != state->staves - state->operand_staves) return "the staves did not go with it";
             if (master.excerpts().size() != state->excerpts) return "an excerpt came or went";
             return {};
@@ -115,11 +111,11 @@ OpCase remove_part(std::string name, std::string fixture, std::size_t index) {
     };
 }
 
-OpCase add_staff(std::string name, std::string fixture) {
+OpCase add_staff(loia::String name, loia::String fixture) {
     auto state = loia::make_arc<State>();
     return {
-        .name = std::move(name),
-        .fixture = std::move(fixture),
+        .name = loia::move(name),
+        .fixture = loia::move(fixture),
         .make =
             [state](Document &document) {
                 observe(document, *state);
@@ -127,7 +123,7 @@ OpCase add_staff(std::string name, std::string fixture) {
                 state->operand_staves = mu::engraving::to_part(&element(document, state->target))->nstaves();
                 return make_batch(AddStaff{state->target});
             },
-        .expect = [state](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
+        .expect = [state](Document &document, const Fingerprint &, const Fingerprint &) -> loia::String {
             MasterScore &master = master_of(document);
             if (master.staves().size() != state->staves + 1) return "the staff was not added";
             const auto &parts = master.parts();
@@ -141,18 +137,18 @@ OpCase add_staff(std::string name, std::string fixture) {
     };
 }
 
-OpCase remove_staff(std::string name, std::string fixture, std::size_t index) {
+OpCase remove_staff(loia::String name, loia::String fixture, loia::usize index) {
     auto state = loia::make_arc<State>();
     return {
-        .name = std::move(name),
-        .fixture = std::move(fixture),
+        .name = loia::move(name),
+        .fixture = loia::move(fixture),
         .make =
             [state, index](Document &document) {
                 observe(document, *state);
                 state->target = nth_id(document, "Staff", index);
                 return make_batch(RemoveStaff{state->target});
             },
-        .expect = [state](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
+        .expect = [state](Document &document, const Fingerprint &, const Fingerprint &) -> loia::String {
             MasterScore &master = master_of(document);
             if (master.staves().size() != state->staves - 1) return "the staff was not removed";
             if (live(document, state->target)) return "the removed staff still resolves";
@@ -164,19 +160,19 @@ OpCase remove_staff(std::string name, std::string fixture, std::size_t index) {
     };
 }
 
-OpCase excerpts(std::string name, std::string fixture, std::size_t parts) {
+OpCase excerpts(loia::String name, loia::String fixture, loia::usize parts) {
     auto state = loia::make_arc<State>();
     return {
-        .name = std::move(name),
-        .fixture = std::move(fixture),
+        .name = loia::move(name),
+        .fixture = loia::move(fixture),
         .make =
             [state, parts](Document &document) {
                 observe(document, *state);
                 loia::Vec<Ref> refs;
-                for (std::size_t i = 0; i < parts; ++i) refs.push_back(nth_id(document, "Part", i));
+                for (loia::usize i = 0; i < parts; ++i) refs.push_back(nth_id(document, "Part", i));
                 return make_batch(GenerateExcerpts{refs});
             },
-        .expect = [state, parts](Document &document, const Fingerprint &, const Fingerprint &) -> std::string {
+        .expect = [state, parts](Document &document, const Fingerprint &, const Fingerprint &) -> loia::String {
             MasterScore &master = master_of(document);
             if (master.excerpts().size() != state->excerpts + parts) return "an excerpt is missing";
             for (const Excerpt *excerpt : master.excerpts()) {

@@ -1,25 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <string>
-#include <vector>
-
 #include <loia/box.h>
 #include <loia/optional.h>
 #include <loia/string.h>
+#include <loia/vec.h>
 
 #include <engrave/engrave.h>
 
 namespace engrave::test {
 
 struct CoreTestEnv {
-    std::string program;
+    loia::String program;
     loia::String assets;
     loia::String python;
     loia::String mnx_out;
-    std::vector<std::string> engine_args;
-    std::vector<loia::String> golden_corpus;
-    std::vector<loia::String> inputs_corpus;
+    loia::Vec<loia::String> engine_args;
+    loia::Vec<loia::String> golden_corpus;
+    loia::Vec<loia::String> inputs_corpus;
     bool deterministic = false;
     bool update_inventory = false;
     loia::Optional<loia::Box<engrave::Engine>> engine_storage;

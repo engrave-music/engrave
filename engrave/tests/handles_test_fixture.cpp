@@ -1,5 +1,11 @@
 #include "handles_test_fixture.h"
 
+#include <cstdio>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
 #include <loia/btree.h>
 #include <loia/hash_map.h>
 
@@ -13,11 +19,11 @@ loia::String g_inventory = ENGRAVE_TEST_SOURCE_ROOT "/engrave/tests/handle_inven
 
 loia::String g_source_root = ENGRAVE_TEST_SOURCE_ROOT;
 
-std::vector<loia::String> g_corpus;
+loia::Vec<loia::String> g_corpus;
 
-std::vector<std::string> g_engine_args;
+loia::Vec<loia::String> g_engine_args;
 // --assets and --corpus again, for the child
-std::string g_program;
+loia::String g_program;
 
 bool g_deterministic = false;
 
@@ -46,7 +52,7 @@ const char *class_name(IdClass value) {
 
 MasterScore &master_of(engrave::Document &document) {
     MasterScore *master = engrave::DocumentAccess::master_score(document);
-    EXPECT_NE(master, nullptr);
+    CHECK(master != nullptr);
     return *master;
 }
 
@@ -108,19 +114,19 @@ EngravingObject *first_live(MasterScore &master, ElementType type) {
 
 loia::Optional<loia::Box<engrave::Document>> open_path(loia::StrView path) {
     auto document = g_engine->open(path);
-    EXPECT_TRUE(document) << to_std(path) << ": " << document.error().message.c_str();
+    CHECK(document, "{}: {}", to_std(path), document.error().message.c_str());
     return document ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*document)) : loia::nullopt;
 }
 
 loia::Optional<loia::Box<engrave::Document>> open_text(std::string_view text, engrave::OpenOptions options) {
     auto document = g_engine->open(as_bytes(text), options);
-    EXPECT_TRUE(document) << document.error().message.c_str();
+    CHECK(document, "{}", document.error().message.c_str());
     return document ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*document)) : loia::nullopt;
 }
 
 std::string export_mscz(engrave::Document &document) {
     auto bytes = document.export_score({.format = engrave::Format::MSCZ});
-    EXPECT_TRUE(bytes) << bytes.error().message.c_str();
+    CHECK(bytes, "{}", bytes.error().message.c_str());
     return bytes ? text_of(*bytes) : std::string{};
 }
 
@@ -147,7 +153,7 @@ std::string export_mscx(engrave::Document &document, int excerpt_id) {
     options.excerpt_id = excerpt_id;
     auto exported =
         music::export_native_score(engrave::DocumentAccess::context(document), engrave::DocumentAccess::project(document), "mscx", options);
-    EXPECT_TRUE(exported) << exported.error().message.c_str();
+    CHECK(exported, "{}", exported.error().message.c_str());
     return exported ? to_std(*exported) : std::string{};
 }
 
@@ -156,7 +162,7 @@ loia::Optional<loia::Box<engrave::Document>> reopen(engrave::Document &document)
     const std::string mscz = export_mscz(document);
     if (mscz.empty()) return loia::nullopt;
     auto copy = g_engine->open(as_bytes(mscz));
-    EXPECT_TRUE(copy) << copy.error().message.c_str();
+    CHECK(copy, "{}", copy.error().message.c_str());
     return copy ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*copy)) : loia::nullopt;
 }
 
@@ -220,7 +226,7 @@ std::string composition_input() {
             for (const auto &note : music::json_at(measure, "notes").elements()) {
                 const auto pitches = music::json_at(note, "pitches").elements();
                 const int ticks = music::json_as<int>(music::json_at(note, "ticks"));
-                for (size_t n = 0; n < std::max(size_t{1}, pitches.size()); ++n) {
+                for (size_t n = 0; n < loia::max(size_t{1}, pitches.size()); ++n) {
                     xml += n ? "<note><chord/>" : "<note>";
                     if (pitches.empty())
                         xml += "<rest/>";
@@ -251,9 +257,9 @@ std::vector<Score *> native_scores(MasterScore &master) {
 
 void expect_no_layout(MasterScore &master) {
     for (const auto *score : native_scores(master)) {
-        EXPECT_EQ(score->layout_state.whole_count, 0u);
-        EXPECT_EQ(score->layout_state.range_count, 0u);
-        EXPECT_TRUE(score->pages().empty());
+        CHECK(score->layout_state.whole_count == 0u);
+        CHECK(score->layout_state.range_count == 0u);
+        CHECK(score->pages().empty());
     }
 }
 
@@ -267,16 +273,16 @@ loia::BTreeMap<std::string, std::string> native_captures(engrave::Document &docu
                 if (!score->is_master()) options.score.excerpt = engine_id(*score);
                 const auto key =
                     to_std(loia::format("{}/{}/{}", id_text(*score), version, format == engrave::Format::MSCX ? "mscx" : "mscz"));
-                SCOPED_TRACE(key);
+                INFO("{}", key);
                 const auto output = document.export_score(options);
-                EXPECT_TRUE(output) << output.error().message.c_str();
+                CHECK(output, "{}", output.error().message.c_str());
                 if (!output) continue;
                 const auto data = text_of(*output);
                 if (format == engrave::Format::MSCX) {
                     captures[key] = data;
                 } else {
                     auto entries = unzip_entries(data);
-                    EXPECT_TRUE(entries.contains("score.mscx"));
+                    CHECK(entries.contains("score.mscx"));
                     for (const auto &[name, xml] : entries) {
                         if (name.ends_with(".mscx")) captures[key + "/" + name] = xml;
                     }
@@ -292,7 +298,7 @@ std::string source_native(Score &score) {
     buffer.open(muse::io::IODevice::WRITE_ONLY);
     mu::engraving::rw::WriteInOutData inout(&score);
     inout.ctx.set_inline_style(true);
-    EXPECT_TRUE(mu::engraving::write::Writer().write_score(&score, &buffer, &inout));
+    CHECK(mu::engraving::write::Writer().write_score(&score, &buffer, &inout));
     return std::string(reinterpret_cast<const char *>(buffer.data().data()), buffer.data().size());
 }
 
@@ -338,13 +344,13 @@ void expect_same_ids(const loia::BTreeMap<std::string, std::string> &before, con
     for (const auto &[id, description] : before) {
         const auto found = after.find(id);
         if (found == after.end()) {
-            ADD_FAILURE() << what << ": the reload dropped " << id << " (" << description << ")";
+            CHECK(false, "{}: the reload dropped {} ({})", what, id, description);
             continue;
         }
-        EXPECT_EQ(found->second, description) << what << ": " << id << " names something else";
+        CHECK(found->second == description, "{}: {} names something else", what, id);
     }
     for (const auto &[id, description] : after) {
-        if (!before.contains(id)) ADD_FAILURE() << what << ": the reload added " << id << " (" << description << ")";
+        if (!before.contains(id)) CHECK(false, "{}: the reload added {} ({})", what, id, description);
     }
 }
 
@@ -369,28 +375,27 @@ void expect_inv(engrave::Document &document) {
     loia::HashSet<std::string> registered;
     for (const auto &[eid, object] : master.eid_register()->entries()) {
         const std::string text = to_std(eid.to_string());
-        ASSERT_TRUE(eid.is_valid()) << "an invalid id is registered";
-        EXPECT_EQ(object->eid(), eid) << text << ": the reverse entry disagrees";
-        EXPECT_TRUE(registered.insert(text).second) << text << " is registered twice";
+        REQUIRE(eid.is_valid(), "an invalid id is registered");
+        CHECK(object->eid() == eid, "{}: the reverse entry disagrees", text);
+        CHECK(registered.insert(text).second, "{} is registered twice", text);
         if (engrave::id_class(*object) != IdClass::PERSISTED) continue; // an id that layout
         // or a read may drop is not handed out, so it is the engine's own entry.
         // Detached items retain private EIDs until destruction.
         if (!master.eid_register()->live_item(master.eid_register()->handle_of(object))) continue;
-        EXPECT_TRUE(objects.contains(object) || engrave::in_score(master, object))
-            << text << " (" << object->type_name() << ") left the document";
+        CHECK((objects.contains(object) || engrave::in_score(master, object)), "{} ({}) left the document", text, object->type_name());
     }
 
     // Every element that should have an id has one, and the register maps it back to it.
     for (const engrave::LiveId &entry : engrave::live_ids(master)) {
         const std::string entry_id = to_std(engrave::to_string(entry.id));
-        EXPECT_TRUE(registered.contains(entry_id)) << object_name(*entry.object) << " " << entry_id << " is not registered";
-        EXPECT_EQ(master.eid_register()->item_from_eid(engrave::to_engine(entry.id)), entry.object) << entry_id << " names another element";
-        EXPECT_EQ(master.eid_register()->live_item(master.eid_register()->handle_of(entry.object)), entry.object)
-            << object_name(*entry.object) << " is absent from source membership";
+        CHECK(registered.contains(entry_id), "{} {} is not registered", object_name(*entry.object), entry_id);
+        CHECK(master.eid_register()->item_from_eid(engrave::to_engine(entry.id)) == entry.object, "{} names another element", entry_id);
+        CHECK(master.eid_register()->live_item(master.eid_register()->handle_of(entry.object)) == entry.object,
+              "{} is absent from source membership", object_name(*entry.object));
     }
     for (EngravingObject *object : engrave::document_objects(master)) {
         if (!engrave::takes_id(*object)) continue;
-        EXPECT_TRUE(object->eid().is_valid()) << object_name(*object) << " has no id";
+        CHECK(object->eid().is_valid(), "{} has no id", object_name(*object));
     }
 }
 
@@ -429,7 +434,7 @@ void inventory_evidence(engrave::Document &document, const std::string &source, 
         }
         if (engrave::takes_id(*object)) {
             ++row.assigned;
-            EXPECT_TRUE(object->eid().is_valid()) << object_name(*object) << " has no id";
+            CHECK(object->eid().is_valid(), "{} has no id", object_name(*object));
             probed.emplace(engine_id(*object), Probed{object_name(*object), true, detail(*object)});
         } else if (!object->is_engraving_item() || !static_cast<const EngravingItem &>(*object).generated()) {
             ++row.others;
@@ -463,19 +468,19 @@ void inventory_evidence(engrave::Document &document, const std::string &source, 
 loia::Optional<loia::Box<engrave::Document>> created_types_document(loia::HashSet<std::string> &types) {
     auto created = g_engine->create_document({.template_id = "Treble_Clef"});
     if (!created) {
-        ADD_FAILURE() << "the Treble_Clef template: " << created.error().message.c_str();
+        CHECK(false, "the Treble_Clef template: {}", created.error().message.c_str());
         return loia::nullopt;
     }
     loia::Box<engrave::Document> document = loia::move(*created);
     engrave::Document &doc = *document;
     const auto outline = doc.outline();
     if (!outline || outline->measures.empty() || outline->parts.empty()) {
-        ADD_FAILURE() << "the Treble_Clef template has no measure or no part";
+        CHECK(false, "the Treble_Clef template has no measure or no part");
         return loia::nullopt;
     }
     const ElementId first_measure = outline->measures.front().id;
     const ElementId first_part = outline->parts.front().id;
-    const auto address = [first_measure](std::int64_t num, std::int64_t den) {
+    const auto address = [first_measure](loia::i64 num, loia::i64 den) {
         engrave::SegmentAddress at;
         at.measure = first_measure;
         at.staff = 0;
@@ -493,7 +498,7 @@ loia::Optional<loia::Box<engrave::Document>> created_types_document(loia::HashSe
         for (EngravingObject *object : engrave::document_objects(master_of(doc))) before.insert(object);
         auto result = doc.edit(engrave::Batch{loia::Vec<engrave::Op>::of(op)});
         if (!result) {
-            ADD_FAILURE() << what << ": " << to_std(engrave::to_string(result.error().code)) << ": " << result.error().message.c_str();
+            CHECK(false, "{}: {}: {}", what, to_std(engrave::to_string(result.error().code)), result.error().message.c_str());
             return loia::nullopt;
         }
         for (EngravingObject *object : engrave::document_objects(master_of(doc))) {
@@ -501,7 +506,7 @@ loia::Optional<loia::Box<engrave::Document>> created_types_document(loia::HashSe
         }
         return loia::move(*result);
     };
-    const auto enter = [&](std::string_view what, std::int64_t num, std::int64_t den,
+    const auto enter = [&](std::string_view what, loia::i64 num, loia::i64 den,
                            loia::Vec<engrave::Pitch> pitches) -> loia::Optional<ElementId> {
         const auto result = apply(what, engrave::EnterNotes{address(num, den), {1, 4}, loia::move(pitches)});
         if (!result || result->ops.empty() || result->ops[0].created.empty()) return loia::nullopt;
@@ -556,14 +561,14 @@ void expect_first_ids(engrave::Document &document) {
     for (EngravingObject *object : engrave::document_objects(master)) {
         if (!engrave::takes_id(*object)) continue;
         const mu::engraving::EID eid = object->eid();
-        ASSERT_TRUE(eid.is_valid()) << object_name(*object) << " has no id";
+        REQUIRE(eid.is_valid(), "{} has no id", object_name(*object));
         // The public text form is the engine's, byte for byte.
-        EXPECT_EQ(engrave::to_string(engrave::from_engine(eid)), eid.to_string());
+        CHECK(engrave::to_string(engrave::from_engine(eid)) == eid.to_string());
         const auto [entry, inserted] = by_text.emplace(to_std(eid.to_string()), object_name(*object));
-        EXPECT_TRUE(inserted) << "id " << entry->first << " names both " << entry->second << " and " << object_name(*object);
+        CHECK(inserted, "id {} names both {} and {}", entry->first, entry->second, object_name(*object));
         ++exposed;
     }
-    EXPECT_GT(exposed, 0) << "the score exposes no element at all";
+    CHECK(exposed > 0, "the score exposes no element at all");
     expect_inv(document);
 }
 
@@ -579,7 +584,7 @@ CraftedInput crafted_input() {
         engrave::assign_missing_ids(master);
         std::string written = export_mscx(**document);
         if (written.find("version=\"5.00\"") == std::string::npos) continue;
-        input.master = std::move(written);
+        input.master = loia::move(written);
         if (!master.excerpts().empty()) input.excerpt = export_mscx(**document, 0);
         return input;
     }
@@ -587,13 +592,13 @@ CraftedInput crafted_input() {
 }
 
 /// The spans of the text inside every <eid> element.
-std::vector<std::pair<std::size_t, std::size_t>> eid_spans(const std::string &text) {
-    std::vector<std::pair<std::size_t, std::size_t>> spans;
+std::vector<std::pair<loia::usize, loia::usize>> eid_spans(const std::string &text) {
+    std::vector<std::pair<loia::usize, loia::usize>> spans;
     const std::string open = "<eid>";
     const std::string close = "</eid>";
-    for (std::size_t at = text.find(open); at != std::string::npos; at = text.find(open, at)) {
-        const std::size_t start = at + open.size();
-        const std::size_t end = text.find(close, start);
+    for (loia::usize at = text.find(open); at != std::string::npos; at = text.find(open, at)) {
+        const loia::usize start = at + open.size();
+        const loia::usize end = text.find(close, start);
         if (end == std::string::npos) break;
         spans.emplace_back(start, end);
         at = end;
@@ -602,7 +607,7 @@ std::vector<std::pair<std::size_t, std::size_t>> eid_spans(const std::string &te
 }
 
 /// The text with the n-th id replaced.
-std::string with_eid(std::string text, std::size_t index, std::string_view value) {
+std::string with_eid(std::string text, loia::usize index, std::string_view value) {
     const auto spans = eid_spans(text);
     if (index >= spans.size()) return text;
     text.replace(spans[index].first, spans[index].second - spans[index].first, value);
@@ -613,7 +618,7 @@ std::string with_eid(std::string text, std::size_t index, std::string_view value
 std::string with_copied_id(std::string text, std::string_view from, std::string_view to) {
     const std::string needle = ">" + std::string(from) + "<";
     const std::string replacement = ">" + std::string(to) + "<";
-    for (std::size_t at = text.find(needle); at != std::string::npos; at = text.find(needle, at + replacement.size())) {
+    for (loia::usize at = text.find(needle); at != std::string::npos; at = text.find(needle, at + replacement.size())) {
         text.replace(at, needle.size(), replacement);
     }
     return text;
@@ -660,30 +665,30 @@ bool reader_sees_duplicate(const std::string &text) {
 
 void expect_repaired(const std::string &text) {
     auto document = open_text(text);
-    ASSERT_TRUE(document);
+    REQUIRE(document);
     MasterScore &master = master_of(**document);
     // If the reader keeps both elements it repairs the duplicate; if it rebuilds one of
     // them, there is nothing left to repair and the register is consistent either way.
     const bool repaired = master.eid_register()->repairs().any();
-    if (repaired) EXPECT_TRUE(warned_about(**document, "shared an id"));
-    EXPECT_FALSE(engrave::live_ids(master).empty());
+    if (repaired) CHECK(warned_about(**document, "shared an id"));
+    CHECK(!engrave::live_ids(master).empty());
     expect_inv(**document);
 
     // The repaired score is usable: it saves and comes back with the same ids.
     const auto before = element_map(**document);
     auto reloaded = reopen(**document);
     if (reloaded) {
-        EXPECT_EQ(element_map(**reloaded), before);
+        CHECK(element_map(**reloaded) == before);
         expect_inv(**reloaded);
     }
 
     // A caller that cannot accept the repair asks for strict ids instead.
     auto strict = g_engine->open(as_bytes(text), {.strict_ids = true});
     if (repaired) {
-        ASSERT_FALSE(strict);
-        EXPECT_EQ(strict.error().code, ErrorCode::INVALID_INPUT);
+        REQUIRE(!strict);
+        CHECK(strict.error().code == ErrorCode::INVALID_INPUT);
     } else {
-        EXPECT_TRUE(strict) << "a dropped duplicate does not need strict ids to reject it";
+        CHECK(strict, "a dropped duplicate does not need strict ids to reject it");
     }
 }
 

@@ -4,17 +4,14 @@
 //
 // The audio tests are in audio_test.cpp and audio_internal_test.cpp; the Engine is shared.
 
-#include <algorithm>
-#include <string>
-#include <string_view>
-
-#include <gtest/gtest.h>
+#include <loia/algo.h>
 #include <loia/box.h>
 #include <loia/env.h>
 #include <loia/io.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
+#include <loia/test.h>
 #include <loia/thread.h>
 #include <loia/traits.h>
 #include <loia/utility.h>
@@ -100,7 +97,7 @@ int run_probe(const loia::Vec<loia::String> &arguments) {
 
 namespace {
 
-std::string as_text(const loia::Vec<loia::u8> &data) { return std::string(reinterpret_cast<const char *>(data.data()), data.size()); }
+loia::String as_text(const loia::Vec<loia::u8> &data) { return loia::String(reinterpret_cast<const char *>(data.data()), data.size()); }
 
 loia::Optional<loia::Box<engrave::Document>> open(loia::StrView name) {
     const loia::String path = corpus_file(name);
@@ -114,10 +111,8 @@ loia::Optional<loia::Box<engrave::Document>> open(loia::StrView name) {
 }
 
 void expect_code(const engrave::Result<engrave::RenderOutput> &result, engrave::ErrorCode code, loia::StrView what) {
-    const std::string_view what_sv(what.data(), what.size());
-    const loia::StrView code_sv = engrave::to_string(code);
-    ASSERT_FALSE(result) << what_sv << ": expected " << std::string_view(code_sv.data(), code_sv.size()) << ", got a value";
-    EXPECT_EQ(result.error().code, code) << what_sv << ": " << result.error().message.c_str();
+    REQUIRE(!result, "{}: expected {}, got a value", what, engrave::to_string(code));
+    CHECK(result.error().code == code, "{}: {}", what, result.error().message.c_str());
 }
 
 } // namespace
@@ -134,64 +129,64 @@ void collect(loia::StrView path) {
         if (!entries) return;
         loia::Vec<loia::String> files;
         for (const auto &entry : *entries) files.push_back(entry.path);
-        std::sort(files.begin(), files.end());
+        loia::sort(files.begin(), files.end());
         for (const auto &file : files) collect(file);
         return;
     }
     if (engrave::fs::is_regular_file(path)) music::test::g_corpus.emplace_back(path);
 }
 
-TEST(Output, CapabilitiesListTheRenderAndAudioFormats) {
+TEST("Output/CapabilitiesListTheRenderAndAudioFormats") {
     const engrave::Capabilities capabilities = g_engine->capabilities();
-    EXPECT_EQ(capabilities.render_formats,
-              loia::Vec<engrave::RenderFormat>::of(engrave::RenderFormat::PDF, engrave::RenderFormat::PNG, engrave::RenderFormat::SVG));
-    EXPECT_EQ(capabilities.audio_formats, loia::Vec<engrave::AudioFormat>::of(engrave::AudioFormat::WAV, engrave::AudioFormat::FLAC,
-                                                                              engrave::AudioFormat::OPUS, engrave::AudioFormat::MP3));
+    CHECK(capabilities.render_formats ==
+          loia::Vec<engrave::RenderFormat>::of(engrave::RenderFormat::PDF, engrave::RenderFormat::PNG, engrave::RenderFormat::SVG));
+    CHECK(capabilities.audio_formats == loia::Vec<engrave::AudioFormat>::of(engrave::AudioFormat::WAV, engrave::AudioFormat::FLAC,
+                                                                            engrave::AudioFormat::OPUS, engrave::AudioFormat::MP3));
     // Audio suites sharing this process's Engine call set_soundfonts(g_soundfonts),
     // which replaces startup paths with retained staging copies; check startup paths
-    // recorded before RUN_ALL_TESTS() and active SoundFont count regardless of suite order.
-    EXPECT_EQ(g_initial_soundfonts, music::test::g_soundfonts);
-    EXPECT_EQ(capabilities.soundfonts.size(), music::test::g_soundfonts.size());
-    EXPECT_EQ(capabilities.audio_sample_rate, 44100);
+    // recorded before the tests run and active SoundFont count regardless of suite order.
+    CHECK(g_initial_soundfonts == music::test::g_soundfonts);
+    CHECK(capabilities.soundfonts.size() == music::test::g_soundfonts.size());
+    CHECK(capabilities.audio_sample_rate == 44100);
 }
 
 // The page range and the renderer's limits, on a two-page score and on a page
 // that is too large at the top dpi.
-TEST(Output, PageRangesAndLimits) {
+TEST("Output/PageRangesAndLimits") {
     auto opened = music::test::open("slurs.mscz");
-    ASSERT_TRUE(opened);
+    REQUIRE(opened);
     engrave::Document &document = **opened;
-    ASSERT_EQ(*document.page_count(), 2);
+    REQUIRE(*document.page_count() == 2);
 
     engrave::RenderOptions all;
     all.format = engrave::RenderFormat::SVG;
     const auto everything = document.render(all);
-    ASSERT_TRUE(everything);
-    ASSERT_EQ(everything->pages.size(), 2u);
+    REQUIRE(everything);
+    REQUIRE(everything->pages.size() == 2u);
 
     all.first_page = 1;
     const auto second = document.render(all);
-    ASSERT_TRUE(second);
-    ASSERT_EQ(second->pages.size(), 1u);
-    EXPECT_EQ(second->pages.front(), everything->pages.back()) << "the ranged render is not page 1";
+    REQUIRE(second);
+    REQUIRE(second->pages.size() == 1u);
+    CHECK(second->pages.front() == everything->pages.back(), "the ranged render is not page 1");
 
     all.first_page = 0;
     all.last_page = 0;
     const auto first = document.render(all);
-    ASSERT_TRUE(first);
-    ASSERT_EQ(first->pages.size(), 1u);
-    EXPECT_EQ(first->pages.front(), everything->pages.front());
+    REQUIRE(first);
+    REQUIRE(first->pages.size() == 1u);
+    CHECK(first->pages.front() == everything->pages.front());
 
     engrave::RenderOptions pdf;
     pdf.format = engrave::RenderFormat::PDF;
     const auto full = document.render(pdf);
-    ASSERT_TRUE(full);
+    REQUIRE(full);
     pdf.first_page = 1;
     pdf.last_page = 1;
     const auto one = document.render(pdf);
-    ASSERT_TRUE(one);
-    EXPECT_EQ(music::test::as_text(one->document).substr(0, 5), "%PDF-");
-    EXPECT_LT(one->document.size(), full->document.size()) << "a one-page PDF is not smaller than the two-page one";
+    REQUIRE(one);
+    CHECK(music::test::as_text(one->document).substr(0, 5) == "%PDF-");
+    CHECK(one->document.size() < full->document.size(), "a one-page PDF is not smaller than the two-page one");
 
     engrave::RenderOptions bad = all;
     bad.first_page = -1;
@@ -215,14 +210,14 @@ TEST(Output, PageRangesAndLimits) {
 
     // 8.27 x 11.69 inch at 1200 dpi is 139e6 pixels, over the renderer's 64e6.
     auto page = music::test::open("ghost_note.mscx");
-    ASSERT_TRUE(page);
+    REQUIRE(page);
     engrave::RenderOptions huge;
     huge.format = engrave::RenderFormat::PNG;
     huge.dpi = engrave::max_render_dpi;
     music::test::expect_code((*page)->render(huge), engrave::ErrorCode::RESOURCE_LIMIT, "an oversized page");
 }
 
-TEST(Output, ScorePositionsPreserveRepeatsCollapseMmRestAndRejectNull) {
+TEST("Output/ScorePositionsPreserveRepeatsCollapseMmRestAndRejectNull") {
     const auto open_mxml = [](loia::StrView xml) {
         return g_engine->open(loia::as_bytes(loia::Span<const char>(xml.data(), xml.size())), {.format = engrave::Format::MUSIC_XML});
     };
@@ -233,12 +228,12 @@ TEST(Output, ScorePositionsPreserveRepeatsCollapseMmRestAndRejectNull) {
         for (const auto &element : music::json_at(data, "elements").elements()) {
             const double x = music::json_as<double>(music::json_at(element, "x"));
             const double y = music::json_as<double>(music::json_at(element, "y"));
-            EXPECT_GT(music::json_as<double>(music::json_at(element, "sx")), 0.0);
-            EXPECT_GT(music::json_as<double>(music::json_at(element, "sy")), 0.0);
-            EXPECT_GE(x, 0.0);
-            EXPECT_LT(x, width);
-            EXPECT_GE(y, 0.0);
-            EXPECT_LT(y, height);
+            CHECK((music::json_as<double>(music::json_at(element, "sx"))) > 0.0);
+            CHECK((music::json_as<double>(music::json_at(element, "sy"))) > 0.0);
+            CHECK(x >= 0.0);
+            CHECK(x < width);
+            CHECK(y >= 0.0);
+            CHECK(y < height);
         }
     };
 
@@ -251,18 +246,18 @@ TEST(Output, ScorePositionsPreserveRepeatsCollapseMmRestAndRejectNull) {
 <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note>
 <barline location="right"><repeat direction="backward"/></barline></measure></part>
 </score-partwise>)");
-    ASSERT_TRUE(repeated);
-    ASSERT_TRUE((*repeated)->page_count());
+    REQUIRE(repeated);
+    REQUIRE((*repeated)->page_count());
     auto *score = engrave::DocumentAccess::master_score(**repeated);
     for (const bool expanded : {false, true}) {
         for (const bool segments : {false, true}) {
             score->set_expand_repeats(expanded);
             const auto data_res = music::score_positions(score, segments);
-            ASSERT_TRUE(data_res) << data_res.error().message.c_str();
+            REQUIRE(data_res, "{}", data_res.error().message.c_str());
             const auto &data = *data_res;
-            EXPECT_EQ(score->expand_repeats(), expanded);
-            EXPECT_EQ(music::json_at(data, "elements").size(), 1u);
-            EXPECT_EQ(music::json_at(data, "events").size(), 2u);
+            CHECK(score->expand_repeats() == expanded);
+            CHECK(music::json_at(data, "elements").size() == 1u);
+            CHECK(music::json_at(data, "events").size() == 2u);
         }
     }
 
@@ -279,32 +274,32 @@ TEST(Output, ScorePositionsPreserveRepeatsCollapseMmRestAndRejectNull) {
 <measure number="4"><note><rest/><duration>4</duration><voice>1</voice></note></measure>
 <measure number="5"><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure>
 </part></score-partwise>)");
-    ASSERT_TRUE(mmrest);
-    ASSERT_TRUE((*mmrest)->page_count());
+    REQUIRE(mmrest);
+    REQUIRE((*mmrest)->page_count());
     auto *mm_score = engrave::DocumentAccess::master_score(**mmrest);
     auto *mm_first = mm_score->first_measure_mm();
-    ASSERT_TRUE(mm_first && mm_first->is_mm_rest() && mm_first->mm_rest_count() == 4);
+    REQUIRE((mm_first && mm_first->is_mm_rest() && mm_first->mm_rest_count() == 4));
     auto *mm_next = mm_first->next_measure_mm();
-    ASSERT_TRUE(mm_next && !mm_next->is_mm_rest() && !mm_next->next_measure_mm());
+    REQUIRE((mm_next && !mm_next->is_mm_rest() && !mm_next->next_measure_mm()));
     for (const bool segments : {false, true}) {
         const auto pos_res = music::score_positions(mm_score, segments);
-        ASSERT_TRUE(pos_res) << pos_res.error().message.c_str();
+        REQUIRE(pos_res, "{}", pos_res.error().message.c_str());
         const auto &pos = *pos_res;
-        EXPECT_EQ(music::json_at(pos, "elements").size(), 2u);
-        EXPECT_EQ(music::json_at(pos, "events").size(), 2u);
-        EXPECT_EQ(music::json_as<int>(music::json_at(music::json_at(pos, "events")[0], "position")), 0);
-        EXPECT_EQ(music::json_as<int>(music::json_at(music::json_at(pos, "events")[1], "position")), 8000);
+        CHECK(music::json_at(pos, "elements").size() == 2u);
+        CHECK(music::json_at(pos, "events").size() == 2u);
+        CHECK((music::json_as<int>(music::json_at(music::json_at(pos, "events")[0], "position"))) == 0);
+        CHECK((music::json_as<int>(music::json_at(music::json_at(pos, "events")[1], "position"))) == 8000);
         check_on_page(pos);
     }
 
     const auto null_pos = music::score_positions(nullptr, false);
-    ASSERT_FALSE(null_pos);
-    EXPECT_EQ(null_pos.error().code, engrave::ErrorCode::INVALID_ARGUMENT);
+    REQUIRE(!null_pos);
+    CHECK(null_pos.error().code == engrave::ErrorCode::INVALID_ARGUMENT);
 }
 
 // Sets the worker threads a render reads from EngineOptions::audio_threads, for one scope.
 struct RenderThreads {
-    RenderThreads(engrave::Document &document, std::int32_t threads)
+    RenderThreads(engrave::Document &document, loia::i32 threads)
         : engine(*engrave::DocumentAccess::impl(document).engine), saved(engine.audio_threads) {
         engine.audio_threads = threads;
     }
@@ -312,22 +307,22 @@ struct RenderThreads {
     ~RenderThreads() { engine.audio_threads = saved; }
 
     engrave::EngineState &engine;
-    std::int32_t saved;
+    loia::i32 saved;
 };
 
 namespace {
 // One part of dense sixteenths, long enough to fill several pages.
 loia::Optional<loia::Box<engrave::Document>> open_multi_page_score() {
-    std::string xml =
+    loia::String xml =
         R"(<?xml version="1.0"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">)";
-    const std::string steps = "CDEFGAB";
+    const loia::StrView steps = "CDEFGAB";
     for (int m = 1; m <= 160; ++m) {
-        xml += "<measure number=\"" + std::to_string(m) + "\">";
+        xml += loia::format("<measure number=\"{}\">", m);
         if (m == 1)
             xml += "<attributes><divisions>4</divisions><time><beats>4</beats><beat-type>4</beat-type></time>"
                    "<clef><sign>G</sign><line>2</line></clef></attributes>";
         for (int s = 0; s < 16; ++s)
-            xml += std::string("<note><pitch><step>") + steps[(m + s) % 7] + "</step><octave>" + std::to_string(4 + (s / 7) % 2) +
+            xml += loia::String("<note><pitch><step>") + steps[(m + s) % 7] + "</step><octave>" + loia::format("{}", 4 + (s / 7) % 2) +
                    "</octave></pitch><duration>1</duration><type>16th</type></note>";
         xml += "</measure>";
     }
@@ -339,17 +334,17 @@ loia::Optional<loia::Box<engrave::Document>> open_multi_page_score() {
 
 // Pages drawn on the caller and deflated on worker threads equal the serial render, and only
 // the caller polls.
-TEST(Output, ParallelPngEncodeMatchesSerialPages) {
-    if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
+TEST("Output/ParallelPngEncodeMatchesSerialPages") {
+    if (loia::env::has("ENGRAVE_AUDIO_THREADS")) SKIP("ENGRAVE_AUDIO_THREADS overrides the thread counts under test");
     auto opened = open_multi_page_score();
-    ASSERT_TRUE(opened);
+    REQUIRE(opened);
     engrave::Document &document = **opened;
     const loia::i32 pages = *document.page_count();
-    ASSERT_GE(pages, 4);
+    REQUIRE(pages >= 4);
     const auto owner = loia::this_thread::id();
     int polls = 0;
     const auto check_owner_and_count = [&] {
-        EXPECT_EQ(loia::this_thread::id(), owner);
+        CHECK(loia::this_thread::id() == owner);
         ++polls;
         return false;
     };
@@ -361,36 +356,36 @@ TEST(Output, ParallelPngEncodeMatchesSerialPages) {
     {
         const RenderThreads one(document, 1);
         const auto rendered = document.render(options);
-        ASSERT_TRUE(rendered) << rendered.error().message.c_str();
+        REQUIRE(rendered, "{}", rendered.error().message.c_str());
         serial = rendered->pages;
-        EXPECT_EQ(polls, 3 * pages);
+        CHECK(polls == 3 * pages);
     }
-    ASSERT_EQ(serial.size(), static_cast<loia::usize>(pages));
+    REQUIRE(serial.size() == static_cast<loia::usize>(pages));
     for (const loia::i32 threads : {2, 4}) {
         const RenderThreads parallel(document, threads);
         polls = 0;
         const auto rendered = document.render(options);
-        ASSERT_TRUE(rendered) << rendered.error().message.c_str();
-        EXPECT_TRUE(rendered->pages == serial) << "threads=" << threads;
-        EXPECT_GE(polls, 2 * pages + 1) << "threads=" << threads;
+        REQUIRE(rendered, "{}", rendered.error().message.c_str());
+        CHECK(rendered->pages == serial, "threads={}", threads);
+        CHECK(polls >= 2 * pages + 1, "threads={}", threads);
     }
     const RenderThreads parallel(document, 4);
     options.first_page = 1;
     options.last_page = 3;
     const auto ranged = document.render(options);
-    ASSERT_TRUE(ranged);
-    EXPECT_TRUE(ranged->pages == loia::Vec<loia::Vec<loia::u8>>(serial.begin() + 1, serial.begin() + 4));
+    REQUIRE(ranged);
+    CHECK(ranged->pages == loia::Vec<loia::Vec<loia::u8>>(serial.begin() + 1, serial.begin() + 4));
 }
 
-TEST(Output, CancellationAndCallbackExceptionsStopRenderAndRecover) {
-    if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
+TEST("Output/CancellationAndCallbackExceptionsStopRenderAndRecover") {
+    if (loia::env::has("ENGRAVE_AUDIO_THREADS")) SKIP("ENGRAVE_AUDIO_THREADS overrides the thread counts under test");
     // Serial: poll boundaries for PDF (5) and SVG/PNG (6) on a two-page score.
     {
         auto opened = music::test::open("slurs.mscz");
-        ASSERT_TRUE(opened);
+        REQUIRE(opened);
         auto &document = **opened;
         const RenderThreads serial(document, 1);
-        ASSERT_EQ(*document.page_count(), 2);
+        REQUIRE(*document.page_count() == 2);
         for (const auto format : {engrave::RenderFormat::PDF, engrave::RenderFormat::SVG, engrave::RenderFormat::PNG}) {
             engrave::RenderOptions options;
             options.format = format;
@@ -400,69 +395,69 @@ TEST(Output, CancellationAndCallbackExceptionsStopRenderAndRecover) {
                 const auto cancel = [&] { return ++polls == stop; };
                 options.cancelled = engrave::FnRef<bool()>(cancel);
                 const auto result = document.render(options);
-                ASSERT_FALSE(result) << stop;
-                EXPECT_EQ(result.error().code, engrave::ErrorCode::CANCELLED);
-                EXPECT_EQ(polls, stop);
+                REQUIRE(!result, "{}", stop);
+                CHECK(result.error().code == engrave::ErrorCode::CANCELLED);
+                CHECK(polls == stop);
             }
             int polls = 0;
             const auto count_polls = [&] { return (++polls, false); };
             options.cancelled = engrave::FnRef<bool()>(count_polls);
-            ASSERT_TRUE(document.render(options));
-            EXPECT_EQ(polls, total);
+            REQUIRE(document.render(options));
+            CHECK(polls == total);
         }
     }
 
     // Parallel PNG: every boundary stops cleanly and next render recovers.
     auto opened = open_multi_page_score();
-    ASSERT_TRUE(opened);
+    REQUIRE(opened);
     auto &document = **opened;
     const loia::i32 pages = *document.page_count();
-    ASSERT_GE(pages, 4);
+    REQUIRE(pages >= 4);
     const RenderThreads parallel(document, 4);
     engrave::RenderOptions options;
     options.format = engrave::RenderFormat::PNG;
     options.dpi = 72;
     const auto baseline = document.render(options);
-    ASSERT_TRUE(baseline);
+    REQUIRE(baseline);
     for (const int stop : {1, 2, pages, 2 * pages + 1}) {
         int polls = 0;
         const auto cancel = [&] { return ++polls == stop; };
         options.cancelled = engrave::FnRef<bool()>(cancel);
         const auto result = document.render(options);
-        ASSERT_FALSE(result) << stop;
-        EXPECT_EQ(result.error().code, engrave::ErrorCode::CANCELLED) << stop;
-        EXPECT_EQ(polls, stop);
+        REQUIRE(!result, "{}", stop);
+        CHECK(result.error().code == engrave::ErrorCode::CANCELLED, "{}", stop);
+        CHECK(polls == stop);
     }
     options.cancelled.reset();
     const auto recovered = document.render(options);
-    ASSERT_TRUE(recovered);
-    EXPECT_TRUE(recovered->pages == baseline->pages);
+    REQUIRE(recovered);
+    CHECK(recovered->pages == baseline->pages);
 }
 
-TEST(Output, RenderMaxBytesStopsExcessPagesAndPreservesCancellationPrecedence) {
-    if (loia::env::has("ENGRAVE_AUDIO_THREADS")) GTEST_SKIP() << "ENGRAVE_AUDIO_THREADS overrides the thread counts under test";
+TEST("Output/RenderMaxBytesStopsExcessPagesAndPreservesCancellationPrecedence") {
+    if (loia::env::has("ENGRAVE_AUDIO_THREADS")) SKIP("ENGRAVE_AUDIO_THREADS overrides the thread counts under test");
     auto opened = open_multi_page_score();
-    ASSERT_TRUE(opened);
+    REQUIRE(opened);
     engrave::Document &document = **opened;
     const loia::i32 pages = *document.page_count();
-    ASSERT_GE(pages, 4);
+    REQUIRE(pages >= 4);
 
     engrave::RenderOptions options;
     options.format = engrave::RenderFormat::PNG;
     options.dpi = 72;
     const auto full = document.render(options);
-    ASSERT_TRUE(full);
+    REQUIRE(full);
     loia::u64 total_bytes = 0;
     for (const auto &page : full->pages) total_bytes += page.size();
 
     for (const loia::i32 threads : {1, 4}) {
-        SCOPED_TRACE(threads);
+        INFO("{}", threads);
         const RenderThreads mode(document, threads);
         options.cancelled.reset();
         options.max_bytes = total_bytes;
         const auto exact = document.render(options);
-        ASSERT_TRUE(exact) << exact.error().message.c_str();
-        EXPECT_TRUE(exact->pages == full->pages);
+        REQUIRE(exact, "{}", exact.error().message.c_str());
+        CHECK(exact->pages == full->pages);
 
         options.max_bytes = total_bytes - 1;
         music::test::expect_code(document.render(options), engrave::ErrorCode::RESOURCE_LIMIT, "under total bytes");
@@ -472,14 +467,14 @@ TEST(Output, RenderMaxBytesStopsExcessPagesAndPreservesCancellationPrecedence) {
         options.max_bytes = 1;
         options.cancelled = engrave::FnRef<bool()>(count_polls);
         music::test::expect_code(document.render(options), engrave::ErrorCode::RESOURCE_LIMIT, "1-byte PNG cap");
-        if (threads == 1) EXPECT_EQ(polls, 3);
+        if (threads == 1) CHECK(polls == 3);
 
         if (threads == 1) {
             int stop_polls = 0;
             const auto stop_at_3 = [&] { return ++stop_polls == 3; };
             options.cancelled = engrave::FnRef<bool()>(stop_at_3);
             music::test::expect_code(document.render(options), engrave::ErrorCode::CANCELLED, "serial cancel precedence");
-            EXPECT_EQ(stop_polls, 3);
+            CHECK(stop_polls == 3);
         } else {
             bool cancel_after_join = false, joined = false;
 
@@ -491,7 +486,7 @@ TEST(Output, RenderMaxBytesStopsExcessPagesAndPreservesCancellationPrecedence) {
             const auto poll_after_join = [&] { return cancel_after_join; };
             options.cancelled = engrave::FnRef<bool()>(poll_after_join);
             music::test::expect_code(document.render(options), engrave::ErrorCode::CANCELLED, "parallel cancel precedence");
-            EXPECT_TRUE(joined);
+            CHECK(joined);
         }
     }
 
@@ -503,44 +498,44 @@ TEST(Output, RenderMaxBytesStopsExcessPagesAndPreservesCancellationPrecedence) {
     const auto count_pdf_polls = [&] { return (++pdf_polls, false); };
     pdf.cancelled = engrave::FnRef<bool()>(count_pdf_polls);
     music::test::expect_code(document.render(pdf), engrave::ErrorCode::RESOURCE_LIMIT, "1-byte PDF cap");
-    EXPECT_EQ(pdf_polls, 3);
+    CHECK(pdf_polls == 3);
 
     int pdf_stop = 0;
     const auto stop_pdf_at_3 = [&] { return ++pdf_stop == 3; };
     pdf.cancelled = engrave::FnRef<bool()>(stop_pdf_at_3);
     music::test::expect_code(document.render(pdf), engrave::ErrorCode::CANCELLED, "PDF cancel precedence");
-    EXPECT_EQ(pdf_stop, 3);
+    CHECK(pdf_stop == 3);
 }
 
-TEST(Output, SelectionsNameTheScoreOrOneOfItsExcerpts) {
+TEST("Output/SelectionsNameTheScoreOrOneOfItsExcerpts") {
     auto opened = music::test::open("linked_parts.mscx");
-    ASSERT_TRUE(opened);
+    REQUIRE(opened);
     engrave::Document &document = **opened;
     const auto outline = document.outline();
-    ASSERT_TRUE(outline);
-    ASSERT_FALSE(outline->excerpts.empty()) << "the fixture has no linked part";
+    REQUIRE(outline);
+    REQUIRE(!outline->excerpts.empty(), "the fixture has no linked part");
 
     const engrave::ScoreSel excerpt{outline->excerpts.front().id};
     // An excerpt is not laid out until something asks for its pages, so the
     // outline that has never done so reports none; page_count lays it out.
     const auto excerpt_pages = document.page_count(excerpt);
-    ASSERT_TRUE(excerpt_pages) << excerpt_pages.error().message.c_str();
-    EXPECT_GE(*excerpt_pages, 1);
+    REQUIRE(excerpt_pages, "{}", excerpt_pages.error().message.c_str());
+    CHECK(*excerpt_pages >= 1);
     const auto laid_out = document.outline();
-    ASSERT_TRUE(laid_out);
-    EXPECT_EQ(laid_out->excerpts.front().pages, *excerpt_pages) << "page_count did not lay the excerpt out";
+    REQUIRE(laid_out);
+    CHECK(laid_out->excerpts.front().pages == *excerpt_pages, "page_count did not lay the excerpt out");
 
     engrave::RenderOptions options;
     options.format = engrave::RenderFormat::SVG;
     options.score = excerpt;
     const auto rendered = document.render(options);
-    ASSERT_TRUE(rendered) << rendered.error().message.c_str();
-    EXPECT_EQ(rendered->pages.size(), static_cast<loia::usize>(*excerpt_pages));
+    REQUIRE(rendered, "{}", rendered.error().message.c_str());
+    CHECK(rendered->pages.size() == static_cast<loia::usize>(*excerpt_pages));
 
     const auto master = document.render({});
-    ASSERT_TRUE(master);
+    REQUIRE(master);
     if (!master->pages.empty() && !rendered->pages.empty()) {
-        EXPECT_NE(rendered->pages.front(), master->pages.front()) << "the excerpt rendered as the full score";
+        CHECK(rendered->pages.front() != master->pages.front(), "the excerpt rendered as the full score");
     }
 
     engrave::ElementId absent;
@@ -550,36 +545,39 @@ TEST(Output, SelectionsNameTheScoreOrOneOfItsExcerpts) {
                              "an id no element has");
 
     const auto score = document.page_count(engrave::ScoreSel{outline->excerpts.front().id});
-    ASSERT_TRUE(score);
+    REQUIRE(score);
 
     const auto note = document.query(engrave::Query{.types = loia::Vec<loia::String>::of(loia::String("Note")), .limit = 1});
-    ASSERT_TRUE(note);
-    ASSERT_FALSE(note->elements.empty());
+    REQUIRE(note);
+    REQUIRE(!note->elements.empty());
     music::test::expect_code(document.render(engrave::RenderOptions{.score = engrave::ScoreSel{note->elements.front().id}}),
                              engrave::ErrorCode::INVALID_ARGUMENT, "a selection that names a note");
 }
 
 } // namespace
 
-TEST(RuntimeAssets, FontRegistrationRelayoutsExistingScoresWithoutAnEdit) {
+TEST("RuntimeAssets/FontRegistrationRelayoutsExistingScoresWithoutAnEdit") {
     using namespace music::test;
     const auto loaded_xml = engrave::fs::read_file_string(corpus_file("linked_parts.mscx"));
-    ASSERT_TRUE(loaded_xml);
-    std::string xml(loaded_xml->data(), loaded_xml->size());
+    REQUIRE(loaded_xml);
+    loia::String xml(loaded_xml->data(), loaded_xml->size());
     const auto frame = xml.find("<height>10</height>");
-    ASSERT_NE(frame, std::string::npos);
-    xml.insert(frame, "<Text><style>title</style><text><font face=\"Petaluma Script\"/>MMMWWWiii012345</text></Text>");
-    const auto excerpt_text = xml.find("<text>Flute</text>");
-    ASSERT_NE(excerpt_text, std::string::npos);
-    xml.replace(excerpt_text, std::string("<text>Flute</text>").size(), "<text><font face=\"Petaluma Script\"/>MMMWWWiii012345</text>");
+    REQUIRE(frame);
+    xml = xml.substr(0, *frame) + "<Text><style>title</style><text><font face=\"Petaluma Script\"/>MMMWWWiii012345</text></Text>" +
+          xml.substr(*frame);
+    constexpr loia::StrView flute_text = "<text>Flute</text>";
+    const auto excerpt_text = xml.find(flute_text);
+    REQUIRE(excerpt_text);
+    xml = xml.substr(0, *excerpt_text) + "<text><font face=\"Petaluma Script\"/>MMMWWWiii012345</text>" +
+          xml.substr(*excerpt_text + flute_text.size());
     auto opened = g_engine->open(loia::as_bytes(loia::Span<const char>(xml.data(), xml.size())), {.format = engrave::Format::MSCX});
-    ASSERT_TRUE(opened);
+    REQUIRE(opened);
     auto &document = **opened;
     const auto outline = document.outline();
-    ASSERT_TRUE(outline);
-    ASSERT_FALSE(outline->excerpts.empty());
+    REQUIRE(outline);
+    REQUIRE(!outline->excerpts.empty());
     const engrave::ScoreSel excerpt{outline->excerpts.front().id};
-    ASSERT_TRUE(document.page_count(excerpt));
+    REQUIRE(document.page_count(excerpt));
     const auto text_width = [&](engrave::ScoreSel score) {
         const auto result =
             document.query({.score = score, .types = loia::Vec<loia::String>::of(loia::String("Text")), .layout_boxes = true});
@@ -588,51 +586,52 @@ TEST(RuntimeAssets, FontRegistrationRelayoutsExistingScoresWithoutAnEdit) {
     };
     const double master_before = text_width({});
     const double excerpt_before = text_width(excerpt);
-    ASSERT_GT(master_before, 0.0);
-    ASSERT_GT(excerpt_before, 0.0);
+    REQUIRE(master_before > 0.0);
+    REQUIRE(excerpt_before > 0.0);
     engrave::RenderOptions pdf;
     pdf.format = engrave::RenderFormat::PDF;
     const auto before_render = document.render(pdf);
-    ASSERT_TRUE(before_render);
-    EXPECT_EQ(as_text(before_render->document).find("PetalumaScript"), std::string::npos);
+    REQUIRE(before_render);
+    CHECK(!as_text(before_render->document).contains("PetalumaScript"));
     const auto revision = document.revision();
     const auto missing = g_engine->add_font(engrave::fs::join(g_assets, "missing-font.ttf"));
-    ASSERT_FALSE(missing);
-    EXPECT_EQ(missing.error().code, engrave::ErrorCode::NOT_FOUND);
+    REQUIRE(!missing);
+    CHECK(missing.error().code == engrave::ErrorCode::NOT_FOUND);
     const auto invalid = g_engine->add_font(engrave::fs::join(g_assets, "engraving/instruments/instruments.xml"));
-    ASSERT_FALSE(invalid);
-    EXPECT_EQ(invalid.error().code, engrave::ErrorCode::INVALID_INPUT);
+    REQUIRE(!invalid);
+    CHECK(invalid.error().code == engrave::ErrorCode::INVALID_INPUT);
 
     const loia::String source = engrave::fs::join(g_assets, "fonts/petaluma/PetalumaScript.otf");
     const loia::String copy = engrave::fs::join(engrave::fs::temp_directory_path().value(), "engrave-runtime-test-petaluma.otf");
-    ASSERT_TRUE(engrave::fs::copy_file(source, copy, true));
-    ASSERT_TRUE(g_engine->add_font(copy));
+    REQUIRE(engrave::fs::copy_file(source, copy, true));
+    REQUIRE(g_engine->add_font(copy));
     loia::ignore = engrave::fs::remove(copy);
     // The first layout-dependent call refreshes master and excerpt together.
-    ASSERT_TRUE(document.page_count());
-    EXPECT_NE(text_width({}), master_before);
-    EXPECT_NE(text_width(excerpt), excerpt_before);
-    EXPECT_EQ(document.revision(), revision);
+    REQUIRE(document.page_count());
+    CHECK(text_width({}) != master_before);
+    CHECK(text_width(excerpt) != excerpt_before);
+    CHECK(document.revision() == revision);
     const auto after_render = document.render(pdf);
-    ASSERT_TRUE(after_render);
+    REQUIRE(after_render);
     // Cairo embeds the selected face's PostScript name in the PDF. Checking
     // that name tests drawing independently of layout metrics and PDF bytes.
-    EXPECT_NE(as_text(after_render->document).find("PetalumaScript"), std::string::npos);
+    CHECK(as_text(after_render->document).contains("PetalumaScript"));
 }
 
-TEST(RuntimeAssets, RuntimeFamilyDrawingMatchesLayoutAcrossReplacements) {
+TEST("RuntimeAssets/RuntimeFamilyDrawingMatchesLayoutAcrossReplacements") {
     using namespace music::test;
     // Ubuntu is pinned via font-ttf-ubuntu in pixi.toml / pixi.lock.
     const auto &fonts = g_native_fonts;
-    ASSERT_TRUE(engrave::fs::is_regular_file(engrave::fs::join(fonts, "Ubuntu-M.ttf"))) << "pass --native-fonts=<pixi env>/fonts";
+    REQUIRE(engrave::fs::is_regular_file(engrave::fs::join(fonts, "Ubuntu-M.ttf")), "pass --native-fonts=<pixi env>/fonts");
     const auto loaded_xml = engrave::fs::read_file_string(corpus_file("linked_parts.mscx"));
-    ASSERT_TRUE(loaded_xml);
-    std::string xml(loaded_xml->data(), loaded_xml->size());
+    REQUIRE(loaded_xml);
+    loia::String xml(loaded_xml->data(), loaded_xml->size());
     const auto frame = xml.find("<height>10</height>");
-    ASSERT_NE(frame, std::string::npos);
-    xml.insert(frame, "<Text><style>title</style><text><font face=\"Ubuntu\"/>MMMWWWiii012345</text></Text>");
+    REQUIRE(frame);
+    xml =
+        xml.substr(0, *frame) + "<Text><style>title</style><text><font face=\"Ubuntu\"/>MMMWWWiii012345</text></Text>" + xml.substr(*frame);
     auto opened = g_engine->open(loia::as_bytes(loia::Span<const char>(xml.data(), xml.size())), {.format = engrave::Format::MSCX});
-    ASSERT_TRUE(opened);
+    REQUIRE(opened);
     auto &document = **opened;
     const auto text_width = [&] {
         const auto result = document.query({.types = loia::Vec<loia::String>::of(loia::String("Text")), .layout_boxes = true});
@@ -640,24 +639,24 @@ TEST(RuntimeAssets, RuntimeFamilyDrawingMatchesLayoutAcrossReplacements) {
         return result->elements.front().box->width;
     };
     const double before_width = text_width();
-    ASSERT_GT(before_width, 0.0);
+    REQUIRE(before_width > 0.0);
     engrave::RenderOptions pdf;
     pdf.format = engrave::RenderFormat::PDF;
     const auto before = document.render(pdf);
-    ASSERT_TRUE(before);
-    EXPECT_EQ(as_text(before->document).find("Ubuntu-Medium"), std::string::npos);
-    ASSERT_TRUE(g_engine->add_font(engrave::fs::join(fonts, "Ubuntu-M.ttf")));
+    REQUIRE(before);
+    CHECK(!as_text(before->document).contains("Ubuntu-Medium"));
+    REQUIRE(g_engine->add_font(engrave::fs::join(fonts, "Ubuntu-M.ttf")));
     const auto registered = g_engine->runtime_fonts();
-    const auto medium = std::find_if(registered.begin(), registered.end(), [](const auto &font) { return font.family == "Ubuntu"; });
-    ASSERT_NE(medium, registered.end());
-    ASSERT_TRUE(medium->bold);
-    ASSERT_FALSE(medium->italic);
-    EXPECT_NE(text_width(), before_width);
+    const auto medium = loia::find_if(registered.begin(), registered.end(), [](const auto &font) { return font.family == "Ubuntu"; });
+    REQUIRE(medium != registered.end());
+    REQUIRE(medium->bold);
+    REQUIRE(!medium->italic);
+    CHECK(text_width() != before_width);
     const auto after = document.render(pdf);
-    ASSERT_TRUE(after);
+    REQUIRE(after);
     // Ordinary score text has UNKNOWN type; drawing must use the same
     // registered Medium face as layout's regular-family fallback.
-    EXPECT_NE(as_text(after->document).find("Ubuntu-Medium"), std::string::npos);
+    CHECK(as_text(after->document).contains("Ubuntu-Medium"));
 
     // Regular and Light share the same family/bold/italic key but have distinct
     // bytes and PostScript names. A request-only invalidation cannot fix this:
@@ -665,48 +664,54 @@ TEST(RuntimeAssets, RuntimeFamilyDrawingMatchesLayoutAcrossReplacements) {
     int regular_id = 0;
     double regular_width = 0;
     for (const bool light : {false, true, false}) {
-        SCOPED_TRACE(light ? "Ubuntu Light" : "Ubuntu Regular");
-        ASSERT_TRUE(g_engine->add_font(engrave::fs::join(fonts, light ? "Ubuntu-L.ttf" : "Ubuntu-R.ttf")));
+        INFO("{}", light ? "Ubuntu Light" : "Ubuntu Regular");
+        REQUIRE(g_engine->add_font(engrave::fs::join(fonts, light ? "Ubuntu-L.ttf" : "Ubuntu-R.ttf")));
         const auto snapshot = g_engine->runtime_fonts();
-        const auto selected = std::find_if(snapshot.begin(), snapshot.end(),
-                                           [](const auto &font) { return font.family == "Ubuntu" && !font.bold && !font.italic; });
-        ASSERT_NE(selected, snapshot.end());
+        const auto selected = loia::find_if(snapshot.begin(), snapshot.end(),
+                                            [](const auto &font) { return font.family == "Ubuntu" && !font.bold && !font.italic; });
+        REQUIRE(selected != snapshot.end());
         const double width = text_width();
         if (light) {
-            EXPECT_NE(selected->id, regular_id);
-            EXPECT_NE(width, regular_width);
+            CHECK(selected->id != regular_id);
+            CHECK(width != regular_width);
         } else if (regular_id == 0) {
             regular_id = selected->id;
             regular_width = width;
         } else {
-            EXPECT_EQ(selected->id, regular_id);
-            EXPECT_EQ(width, regular_width);
+            CHECK(selected->id == regular_id);
+            CHECK(width == regular_width);
         }
         const auto rendered = document.render(pdf);
-        ASSERT_TRUE(rendered);
+        REQUIRE(rendered);
         const auto text = as_text(rendered->document);
-        EXPECT_NE(text.find("Ubuntu"), std::string::npos);
-        EXPECT_EQ(text.find("Ubuntu-Medium"), std::string::npos);
+        CHECK(text.contains("Ubuntu"));
+        CHECK(!text.contains("Ubuntu-Medium"));
         if (light) {
-            EXPECT_NE(text.find("Ubuntu-Light"), std::string::npos);
+            CHECK(text.contains("Ubuntu-Light"));
         } else {
-            EXPECT_EQ(text.find("Ubuntu-Light"), std::string::npos);
+            CHECK(!text.contains("Ubuntu-Light"));
         }
     }
 }
 
-TEST(RuntimeAssets, InitialEngineFontIsListedInMetadata) {
+TEST("RuntimeAssets/InitialEngineFontIsListedInMetadata") {
     const loia::String font = engrave::fs::join(music::test::g_assets, "fonts/edwin/Edwin-Roman.otf");
     const loia::String score = music::test::corpus_file("ghost_note.mscx");
-    ASSERT_FALSE(score.empty());
+    REQUIRE(!score.empty());
     const auto arguments =
         loia::Vec<loia::String>::of("--assets=" + music::test::g_assets, "--render=" + score,
                                     "--out=" + engrave::fs::temp_directory_path().value(), "--test-startup-font=" + font);
-    EXPECT_EQ(music::test::run_probe(arguments), 0);
+    CHECK(music::test::run_probe(arguments) == 0);
 }
 
 int main(int argc, char **argv) {
-    testing::InitGoogleTest(&argc, argv);
+    // The tests share one Engine, so they run serially unless a later `-j` among the forwarded flags overrides this default.
+    static char jobs_flag[] = "-j";
+    static char jobs_value[] = "1";
+    loia::Vec<char *> runner_args;
+    runner_args.push_back(argv[0]);
+    runner_args.push_back(jobs_flag);
+    runner_args.push_back(jobs_value);
     loia::String assets;
     for (int i = 1; i < argc; ++i) {
         const loia::StrView argument = argv[i];
@@ -718,6 +723,8 @@ int main(int argc, char **argv) {
             music::test::g_soundfonts.push_back(engrave::fs::absolute(argument.substr(12)).value_or(loia::String(argument.substr(12))));
         } else if (argument.starts_with("--native-fonts=")) {
             music::test::g_native_fonts = loia::String(argument.substr(15));
+        } else {
+            runner_args.push_back(argv[i]);
         }
     }
     if (music::test::g_soundfonts.empty()) {
@@ -744,7 +751,7 @@ int main(int argc, char **argv) {
     }
     music::test::set_engine(loia::move(*engine));
     g_initial_soundfonts = music::test::g_engine->capabilities().soundfonts;
-    int result = RUN_ALL_TESTS();
+    int result = loia::test::run_all(static_cast<int>(runner_args.size()), runner_args.data());
     music::test::set_engine(loia::nullopt);
     for (const auto &path : music::test::g_retained_for_cleanup) {
         if (engrave::fs::exists(path)) {

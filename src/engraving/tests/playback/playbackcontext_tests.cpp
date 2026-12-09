@@ -20,11 +20,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include <initializer_list>
 #include <memory>
 
-#include <gtest/gtest.h>
+#include <loia/initializer_list.h>
 #include <loia/math.h>
+#include <loia/test.h>
 #include <loia/utility.h>
 
 #include "engraving/dom/masterscore.h"
@@ -51,17 +51,17 @@ struct LoadedContext {
 
     explicit LoadedContext(MasterScore *s) : score(s), ctx(s) {}
 
-    TrackRange update_part(size_t part_idx = 0, bool clear_first = false) {
+    TrackRange update_part(loia::usize part_idx = 0, bool clear_first = false) {
         const TrackRange range = score->parts()[part_idx]->track_range();
         const int last_tick = score->end_tick().ticks();
         if (clear_first) {
             ctx.clear(range.start_track, range.end_track, 0, last_tick);
         }
-        EXPECT_TRUE(ctx.update(range.start_track, range.end_track, 0, last_tick).has_value());
+        CHECK(ctx.update(range.start_track, range.end_track, 0, last_tick).has_value());
         return range;
     }
 
-    DynamicAutomationLayers dynamics(size_t part_idx = 0, bool clear_first = false) {
+    DynamicAutomationLayers dynamics(loia::usize part_idx = 0, bool clear_first = false) {
         const TrackRange range = update_part(part_idx, clear_first);
         return ctx.dynamic_level_layers(range.start_track, range.end_track);
     }
@@ -71,7 +71,7 @@ struct LoadedContext {
 
 LoadedContext load_context(const char *rel_path, bool init_automation = false) {
     MasterScore *score = ScoreRW::read_score(k_data_dir + rel_path);
-    EXPECT_TRUE(score);
+    CHECK(score);
     if (score && init_automation) {
         score->init_automation();
     }
@@ -79,17 +79,17 @@ LoadedContext load_context(const char *rel_path, bool init_automation = false) {
 }
 
 void expect_levels_match(const DynamicAutomationLayers &actual_layers, const loia::FlatMap<timestamp_t, dynamic_level_t> &expected) {
-    EXPECT_FALSE(actual_layers.empty());
+    CHECK(!actual_layers.empty());
     for (const auto &layer : actual_layers) {
         for (const auto &[timestamp, expected_level] : expected) {
             const dynamic_level_t actual_level = dynamic_level_from_normalized(evaluate_curve_at(*layer.second, timestamp));
-            EXPECT_EQ(actual_level, expected_level) << "at timestamp " << timestamp;
+            CHECK(actual_level == expected_level, "at timestamp {}", timestamp);
         }
     }
 }
 
 void expect_dynamics(const LoadedContext &loaded, const DynamicAutomationLayers &actual_layers,
-                     std::initializer_list<loia::Pair<int, mpe::DynamicType>> expected_by_tick) {
+                     loia::InitList<loia::Pair<int, mpe::DynamicType>> expected_by_tick) {
     loia::FlatMap<timestamp_t, dynamic_level_t> expected;
     for (const auto &[tick, type] : expected_by_tick) {
         expected.emplace(loaded.ts(tick), dynamic_level_from_type(type));
@@ -102,7 +102,7 @@ void expect_level_near(const LoadedContext &loaded, const DynamicAutomationLayer
     const dynamic_level_t expected_level = dynamic_level_from_type(type);
     for (const auto &layer : actual_layers) {
         const dynamic_level_t actual_level = dynamic_level_from_normalized(evaluate_curve_at(*layer.second, timestamp));
-        EXPECT_LE(loia::abs(actual_level - expected_level), 1) << "at timestamp " << timestamp;
+        CHECK(loia::abs(actual_level - expected_level) <= 1, "at timestamp {}", timestamp);
     }
 }
 
@@ -120,20 +120,18 @@ void expect_technique_range(const PlaybackContext &ctx, track_idx_t track, int s
                             PlayingTechniqueType expected_type, bool inclusive_end = false) {
     for (int tick = start_tick; inclusive_end ? tick <= end_tick : tick < end_tick; tick += k_ticks_step) {
         const auto actual = ctx.playing_technique(track, tick);
-        EXPECT_EQ(actual.first, expected_ts);
-        EXPECT_EQ(actual.second, expected_type);
+        CHECK(actual.first == expected_ts);
+        CHECK(actual.second == expected_type);
     }
 }
 } // namespace
 
-struct EngravingPlaybackContextTests : ::testing::Test {};
-
 // Hairpins outside/inside repeats must not overlap (MuseScore#16167, MuseScore#23940).
-TEST_F(EngravingPlaybackContextTests, Hairpins_Repeats) {
+TEST("EngravingPlaybackContextTests/Hairpins_Repeats") {
     auto loaded = load_context("dynamics/hairpins_and_repeats.mscx", /*init_automation*/ true);
-    ASSERT_FALSE(loaded.score->parts().empty());
+    REQUIRE(!loaded.score->parts().empty());
     const RepeatList &repeats = loaded.score->repeat_list();
-    ASSERT_EQ(repeats.size(), 2u);
+    REQUIRE(repeats.size() == 2u);
 
     const loia::Pair<timestamp_t, dynamic_level_t> expected_entries[] = {
         {loaded.ts(0), dynamic_level_from_type(mpe::DynamicType::P)},
@@ -151,9 +149,9 @@ TEST_F(EngravingPlaybackContextTests, Hairpins_Repeats) {
     expect_levels_match(loaded.dynamics(0), expected);
 }
 
-TEST_F(EngravingPlaybackContextTests, Dynamics_MeasureRepeats) {
+TEST("EngravingPlaybackContextTests/Dynamics_MeasureRepeats") {
     auto loaded = load_context("dynamics/dynamics_and_measure_repeats.mscx", /*init_automation*/ true);
-    ASSERT_EQ(loaded.score->parts().size(), 2u);
+    REQUIRE(loaded.score->parts().size() == 2u);
 
     // 1st instrument repeats measures 2-3 into measures 4-5.
     expect_dynamics(loaded, loaded.dynamics(0),
@@ -171,9 +169,9 @@ TEST_F(EngravingPlaybackContextTests, Dynamics_MeasureRepeats) {
     expect_dynamics(loaded, loaded.dynamics(1, /*clear_first*/ true), {{0, mpe::DynamicType::F}, {3840, mpe::DynamicType::FF}});
 }
 
-TEST_F(EngravingPlaybackContextTests, Dynamics_OnDifferentVoices) {
+TEST("EngravingPlaybackContextTests/Dynamics_OnDifferentVoices") {
     auto loaded = load_context("dynamics/dynamics_on_voices.mscx", /*init_automation*/ true);
-    ASSERT_FALSE(loaded.score->parts().empty());
+    REQUIRE(!loaded.score->parts().empty());
     const TrackRange track_range = loaded.score->parts().front()->track_range();
     const DynamicAutomationLayers actual_layers = loaded.dynamics(0);
 
@@ -200,21 +198,21 @@ TEST_F(EngravingPlaybackContextTests, Dynamics_OnDifferentVoices) {
     }
     add_all(mpe::DynamicType::FF, 7680);
 
-    ASSERT_EQ(actual_layers.size(), expected_layers.size());
+    REQUIRE(actual_layers.size() == expected_layers.size());
     for (const auto &[layer_idx, expected_levels] : expected_layers) {
         auto actual_it = actual_layers.find(layer_idx);
-        ASSERT_TRUE(actual_it != actual_layers.end());
+        REQUIRE(actual_it != actual_layers.end());
         for (const auto &[timestamp, expected_level] : expected_levels) {
             const dynamic_level_t actual_level = dynamic_level_from_normalized(evaluate_curve_at(*actual_it->second, timestamp));
-            EXPECT_EQ(actual_level, expected_level) << "layer " << layer_idx << " at timestamp " << timestamp;
+            CHECK(actual_level == expected_level, "layer {} at timestamp {}", layer_idx, timestamp);
         }
     }
 }
 
 // Regression for MuseScore#23596.
-TEST_F(EngravingPlaybackContextTests, Dynamics_Overlap) {
+TEST("EngravingPlaybackContextTests/Dynamics_Overlap") {
     auto loaded = load_context("dynamics/dynamics_overlap.mscx", /*init_automation*/ true);
-    ASSERT_FALSE(loaded.score->parts().empty());
+    REQUIRE(!loaded.score->parts().empty());
     const DynamicAutomationLayers layers = loaded.dynamics(0);
 
     expect_dynamics(loaded, layers, {{0, mpe::DynamicType::FF}, {1920, mpe::DynamicType::FF}});
@@ -222,9 +220,9 @@ TEST_F(EngravingPlaybackContextTests, Dynamics_Overlap) {
     expect_level_near(loaded, layers, 1919, mpe::DynamicType::PP);
 }
 
-TEST_F(EngravingPlaybackContextTests, Dynamics_Niente) {
+TEST("EngravingPlaybackContextTests/Dynamics_Niente") {
     auto loaded = load_context("dynamics/dynamics_niente.mscx", /*init_automation*/ true);
-    ASSERT_FALSE(loaded.score->parts().empty());
+    REQUIRE(!loaded.score->parts().empty());
     constexpr mpe::DynamicType n = mpe::DynamicType::PPPPPPPPP;
 
     expect_dynamics(loaded, loaded.dynamics(0),
@@ -238,9 +236,9 @@ TEST_F(EngravingPlaybackContextTests, Dynamics_Niente) {
                      {11520 + 1920, mpe::DynamicType::F}});
 }
 
-TEST_F(EngravingPlaybackContextTests, Dynamics_HairpinWithCompound) {
+TEST("EngravingPlaybackContextTests/Dynamics_HairpinWithCompound") {
     auto loaded = load_context("dynamics/dynamics_compound.mscx", /*init_automation*/ true);
-    ASSERT_FALSE(loaded.score->parts().empty());
+    REQUIRE(!loaded.score->parts().empty());
     const DynamicAutomationLayers layers = loaded.dynamics(0);
     constexpr int compound = 384;
 
@@ -263,9 +261,9 @@ TEST_F(EngravingPlaybackContextTests, Dynamics_HairpinWithCompound) {
     expect_level_near(loaded, layers, 5 * k_measure_ticks - 1, mpe::DynamicType::PP);
 }
 
-TEST_F(EngravingPlaybackContextTests, PlayTechniques) {
+TEST("EngravingPlaybackContextTests/PlayTechniques") {
     auto loaded = load_context("play_techniques/play_tech_annotations.mscx");
-    ASSERT_FALSE(loaded.score->parts().empty());
+    REQUIRE(!loaded.score->parts().empty());
     const track_idx_t track_idx = loaded.score->parts().front()->track_range().start_track;
     const int max_tick = loaded.score->end_tick().ticks();
 
@@ -305,19 +303,19 @@ TEST_F(EngravingPlaybackContextTests, PlayTechniques) {
         const loia::Pair<timestamp_t, PlayingTechniqueType> expected =
             it == expected_types.end() ? loia::Pair<timestamp_t, PlayingTechniqueType>{0, PlayingTechniqueType::NATURAL} :
                                          loia::Pair<timestamp_t, PlayingTechniqueType>{loaded.ts(it->first), it->second};
-        EXPECT_EQ(loaded.ctx.playing_technique(track_idx, tick), expected);
+        CHECK(loaded.ctx.playing_technique(track_idx, tick) == expected);
     }
 
-    EXPECT_EQ(loaded.ctx.find_playing_technique_timestamp(track_idx, PlayingTechniqueType::HANDBELLS_DAMP, k_measure_ticks * 20),
-              loaded.ts(k_measure_ticks * 21));
+    CHECK(loaded.ctx.find_playing_technique_timestamp(track_idx, PlayingTechniqueType::HANDBELLS_DAMP, k_measure_ticks * 20) ==
+          loaded.ts(k_measure_ticks * 21));
 
     loaded.ctx.clear(0, muse::nidx, 0, max_tick);
     expect_technique_range(loaded.ctx, track_idx, 0, max_tick, 0, PlayingTechniqueType::NATURAL, /*inclusive_end*/ true);
 }
 
-TEST_F(EngravingPlaybackContextTests, PlayTechniques_MeasureRepeats) {
+TEST("EngravingPlaybackContextTests/PlayTechniques_MeasureRepeats") {
     auto loaded = load_context("play_techniques/play_techniques_measure_repeats.mscx");
-    ASSERT_FALSE(loaded.score->parts().empty());
+    REQUIRE(!loaded.score->parts().empty());
     const TrackRange range = loaded.update_part(0);
 
     constexpr int repeat_offset = k_measure_ticks;
@@ -331,14 +329,14 @@ TEST_F(EngravingPlaybackContextTests, PlayTechniques_MeasureRepeats) {
     const auto expected = loia::FlatMap<int, PlayingTechniqueType>::from_span(expected_entries);
     for (const auto &[tick, type] : expected) {
         const auto actual = loaded.ctx.playing_technique(range.start_track, tick);
-        EXPECT_EQ(actual.first, loaded.ts(tick));
-        EXPECT_EQ(actual.second, type);
+        CHECK(actual.first == loaded.ts(tick));
+        CHECK(actual.second == type);
     }
 }
 
-TEST_F(EngravingPlaybackContextTests, SoundFlags_TextArticulations) {
+TEST("EngravingPlaybackContextTests/SoundFlags_TextArticulations") {
     auto loaded = load_context("sound_flags/sound_flags.mscx");
-    ASSERT_FALSE(loaded.score->parts().empty());
+    REQUIRE(!loaded.score->parts().empty());
     const TrackRange range = loaded.update_part(0);
     const layer_idx_t staff1 = static_cast<layer_idx_t>(staff2track(1));
 
@@ -348,22 +346,22 @@ TEST_F(EngravingPlaybackContextTests, SoundFlags_TextArticulations) {
         {loaded.ts(7680), TextArticulationEventList::of(make_text_art("Espressivo", staff1))},
     };
     const auto expected = loia::FlatMap<timestamp_t, TextArticulationEventList>::from_span(expected_entries);
-    EXPECT_EQ(loaded.ctx.text_articulations(range.start_track, range.end_track), expected);
+    CHECK(loaded.ctx.text_articulations(range.start_track, range.end_track) == expected);
 
     for (track_idx_t t = range.start_track; t < range.end_track; ++t) {
         const layer_idx_t layer = static_cast<layer_idx_t>(t);
         const bool first_staff = track2staff(t) == 0;
-        EXPECT_TRUE(loaded.ctx.text_articulation(t, 0).text.empty());
-        EXPECT_EQ(loaded.ctx.text_articulation(t, 2000), make_text_art("Sul Tasto", layer));
-        EXPECT_EQ(loaded.ctx.text_articulation(t, 4500), make_text_art(first_staff ? "bartok" : "pizzicato", layer));
-        EXPECT_EQ(loaded.ctx.text_articulation(t, 7680),
-                  first_staff ? make_text_art("bartok", layer, false) : make_text_art("Espressivo", layer, true));
+        CHECK(loaded.ctx.text_articulation(t, 0).text.empty());
+        CHECK(loaded.ctx.text_articulation(t, 2000) == make_text_art("Sul Tasto", layer));
+        CHECK(loaded.ctx.text_articulation(t, 4500) == make_text_art(first_staff ? "bartok" : "pizzicato", layer));
+        CHECK(loaded.ctx.text_articulation(t, 7680) ==
+              (first_staff ? make_text_art("bartok", layer, false) : make_text_art("Espressivo", layer, true)));
     }
 }
 
-TEST_F(EngravingPlaybackContextTests, SoundFlags_MeasureRepeats) {
+TEST("EngravingPlaybackContextTests/SoundFlags_MeasureRepeats") {
     auto loaded = load_context("sound_flags/sound_flags_measure_repeats.mscx");
-    ASSERT_FALSE(loaded.score->parts().empty());
+    REQUIRE(!loaded.score->parts().empty());
     const TrackRange range = loaded.update_part(0);
 
     const loia::Pair<timestamp_t, TextArticulationEventList> expected_entries[] = {
@@ -373,13 +371,13 @@ TEST_F(EngravingPlaybackContextTests, SoundFlags_MeasureRepeats) {
         {loaded.ts(7680), TextArticulationEventList::of(make_text_art("bartok"))},
     };
     const auto expected = loia::FlatMap<timestamp_t, TextArticulationEventList>::from_span(expected_entries);
-    EXPECT_EQ(expected, loaded.ctx.text_articulations(range.start_track, range.end_track));
+    CHECK(expected == loaded.ctx.text_articulations(range.start_track, range.end_track));
 }
 
 // Arco, Open, and "Ord." cancel active playing techniques (MuseScore#22403).
-TEST_F(EngravingPlaybackContextTests, SoundFlags_CancelPlayingTechniques) {
+TEST("EngravingPlaybackContextTests/SoundFlags_CancelPlayingTechniques") {
     auto loaded = load_context("sound_flags/cancel_playing_technique.mscx");
-    ASSERT_EQ(loaded.score->parts().size(), 2u);
+    REQUIRE(loaded.score->parts().size() == 2u);
     const int last_tick = loaded.score->last_measure()->tick().ticks();
 
     const TrackRange violin = loaded.update_part(0);
@@ -392,7 +390,7 @@ TEST_F(EngravingPlaybackContextTests, SoundFlags_CancelPlayingTechniques) {
         {loaded.ts(5760), TextArticulationEventList::of(make_text_art(mpe::ordinary_playing_technique_code, 0))},
     };
     const auto expected_violin = loia::FlatMap<timestamp_t, TextArticulationEventList>::from_span(expected_violin_entries);
-    EXPECT_EQ(expected_violin, loaded.ctx.text_articulations(violin.start_track, violin.end_track));
+    CHECK(expected_violin == loaded.ctx.text_articulations(violin.start_track, violin.end_track));
 
     const TrackRange brass = loaded.update_part(1, /*clear_first*/ true);
     expect_technique_range(loaded.ctx, brass.start_track, 0, 1920, 0, PlayingTechniqueType::NATURAL);
@@ -404,12 +402,12 @@ TEST_F(EngravingPlaybackContextTests, SoundFlags_CancelPlayingTechniques) {
         {loaded.ts(1920), TextArticulationEventList::of(make_text_art(mpe::ordinary_playing_technique_code, staff1))},
     };
     const auto expected_brass = loia::FlatMap<timestamp_t, TextArticulationEventList>::from_span(expected_brass_entries);
-    EXPECT_EQ(expected_brass, loaded.ctx.text_articulations(brass.start_track, brass.end_track));
+    CHECK(expected_brass == loaded.ctx.text_articulations(brass.start_track, brass.end_track));
 }
 
-TEST_F(EngravingPlaybackContextTests, Lyrics_Multiverses) {
+TEST("EngravingPlaybackContextTests/Lyrics_Multiverses") {
     auto loaded = load_context("lyrics_multiverses.mscx");
-    ASSERT_EQ(loaded.score->parts().size(), 1u);
+    REQUIRE(loaded.score->parts().size() == 1u);
     const TrackRange range = loaded.update_part(0);
 
     auto make_syllable = [](const loia::String &text, bool hyphened = false) {
@@ -431,15 +429,15 @@ TEST_F(EngravingPlaybackContextTests, Lyrics_Multiverses) {
     const auto expected = loia::FlatMap<timestamp_t, SyllableEventList>::from_span(expected_entries);
 
     const auto actual = loaded.ctx.syllables(range.start_track, range.end_track);
-    EXPECT_EQ(actual.size(), expected.size());
+    CHECK(actual.size() == expected.size());
     for (const auto &[ts, actual_list] : actual) {
         auto it = expected.find(ts);
-        ASSERT_TRUE(it != expected.end());
-        ASSERT_EQ(it->second.size(), actual_list.size());
-        for (size_t i = 0; i < it->second.size(); ++i) {
-            EXPECT_EQ(actual_list[i].text, it->second[i].text);
-            EXPECT_EQ(actual_list[i].layer_idx, it->second[i].layer_idx);
-            EXPECT_EQ(actual_list[i].flags, it->second[i].flags);
+        REQUIRE(it != expected.end());
+        REQUIRE(it->second.size() == actual_list.size());
+        for (loia::usize i = 0; i < it->second.size(); ++i) {
+            CHECK(actual_list[i].text == it->second[i].text);
+            CHECK(actual_list[i].layer_idx == it->second[i].layer_idx);
+            CHECK(actual_list[i].flags == it->second[i].flags);
         }
     }
 }
