@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include <loia/box.h>
 #include <loia/expected.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
@@ -142,7 +143,7 @@ private:
     void calculate_mod_params();
 
     struct Impl;
-    Impl *d = nullptr; // aligned pointer
+    loia::Box<Impl> d;
 
     float late_gain_ = 0.1f;
     float late_gain_correction_ = 1.f;

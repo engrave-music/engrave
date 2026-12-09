@@ -25,6 +25,7 @@
 #include <assert.h>
 
 #include <loia/algo.h>
+#include <loia/aligned.h>
 #include <loia/math.h>
 #include <loia/try.h>
 #include <loia/types.h>
@@ -45,82 +46,59 @@ namespace muse::audio::fx {
 float from_decibel(float d_b) { return loia::pow(10.f, d_b / 20.f); }
 
 struct SamplesFloat {
-    ~SamplesFloat() {
-        for (int ch = 0; ch < num_channels; ch++) {
-            dealloc(ch);
-        }
-    }
-
     void set_size(loia::i32 input_num_channels, loia::i32 samples) {
-        for (int ch = 0; ch < num_channels; ch++) {
-            dealloc(ch);
-        }
-
-        // Size the pointer table before publishing the channel count: a throwing
-        // resize leaves the old (all-null) table and count, safe to destroy.
-        data.resize(input_num_channels);
+        channels.clear();
+        ptrs.clear();
         num_channels = input_num_channels;
         num_samples = samples;
-        for (int ch = 0; ch < num_channels; ch++) {
-            alloc(ch, num_samples);
+        channels.reserve(static_cast<loia::usize>(num_channels));
+        ptrs.reserve(static_cast<loia::usize>(num_channels));
+        for (loia::i32 ch = 0; ch < num_channels; ++ch) {
+            channels.emplace_back(static_cast<loia::usize>(num_samples));
+            ptrs.push_back(channels.back().data());
         }
     }
 
-    float **get_ptrs() { return data.data(); }
+    float **get_ptrs() { return ptrs.data(); }
 
     float *get_ptr(loia::i32 channel) {
         assert(channel < num_channels);
-        assert(data[channel]);
-        return data[channel];
+        assert(ptrs[channel]);
+        return loia::assume_aligned<64>(ptrs[channel]);
     }
 
     const float *get_ptr(loia::i32 channel) const {
         assert(channel < num_channels);
-        assert(data[channel]);
-        return data[channel];
+        assert(ptrs[channel]);
+        return loia::assume_aligned<64>(ptrs[channel]);
     }
 
     void assign_samples(loia::i32 channel, const float *input) {
         assert(channel < num_channels);
-        assert(data[channel]);
-        vo::copy(input, data[channel], num_samples);
+        assert(ptrs[channel]);
+        vo::copy(input, ptrs[channel], num_samples);
     }
 
     void assign_samples(const SamplesFloat &rhs) {
         assert(num_channels == rhs.num_channels);
         assert(num_samples == rhs.num_samples);
         for (int ch = 0; ch < num_channels; ch++) {
-            assert(data[ch]);
+            assert(ptrs[ch]);
             vo::copy(rhs.get_ptr(ch), get_ptr(ch), num_samples);
         }
     }
 
     void zero_out() {
         for (int ch = 0; ch < num_channels; ch++) {
-            vo::set_to_zero(data[ch], num_samples);
+            vo::set_to_zero(ptrs[ch], num_samples);
         }
     }
 
 private:
     loia::i32 num_channels{0};
     loia::i32 num_samples{0};
-    loia::Vec<float *> data;
-
-    void alloc(loia::i32 channel, loia::i32 samples) {
-        assert(channel < num_channels);
-        if (data[channel]) {
-            dealloc(channel);
-        }
-        data[channel] = (float *) simd::aligned_malloc(samples * sizeof(float), 64);
-    }
-
-    void dealloc(loia::i32 channel) {
-        assert(channel < num_channels);
-        if (data[channel]) {
-            simd::aligned_free(data[channel]);
-            data[channel] = nullptr;
-        }
-    }
+    loia::Vec<loia::AlignedVec<float, 64>> channels;
+    loia::Vec<float *> ptrs;
 };
 
 struct LfoRotation {
@@ -179,7 +157,7 @@ static inline const int *delay_times_for_n(int n) {
 
 static inline float sqrt_sign(float x) { return loia::copysign(loia::sqrt(loia::abs(x)), x); }
 
-struct ReverbProcessor::Impl {
+struct alignas(64) ReverbProcessor::Impl {
     // members requiring alignment first
     IirBiquadFilter::Coeffs<simd::FloatX4> damping_cf1_x4[max_num_delays / 4];
     IirBiquadFilter::Coeffs<simd::FloatX4> damping_cf2_x4[max_num_delays / 4];
@@ -214,8 +192,7 @@ struct ReverbProcessor::Impl {
     int mod_counter = 0;
 };
 
-ReverbProcessor::ReverbProcessor(const AudioFxParams &params) : params_(params) {
-    d = simd::aligned_new<Impl>(64);
+ReverbProcessor::ReverbProcessor(const AudioFxParams &params) : d(loia::make_box<Impl>()), params_(params) {
 
     processor_.allocate_parameters(NUM_PARAMS);
     processor_.setup_parameter(QUALITY, "Quality", {1.f, 4.f}, 4);
@@ -270,10 +247,7 @@ ReverbProcessor::ReverbProcessor(const AudioFxParams &params) : params_(params) 
 
 loia::Expected<void, loia::String> ReverbProcessor::init(const OutputSpec &spec) { return set_output_spec(spec); }
 
-ReverbProcessor::~ReverbProcessor() {
-    simd::aligned_delete(d);
-    delete_signal_buffers();
-}
+ReverbProcessor::~ReverbProcessor() { delete_signal_buffers(); }
 
 AudioFxType ReverbProcessor::type() const { return AudioFxType::MUSE_FX; }
 
