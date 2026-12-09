@@ -238,10 +238,29 @@ TEST("AudioInternal/FlatPlanConstructionFailureDestroysTracksAndRecovers") {
 }
 #endif
 
-TEST("AudioInternal/FailedEventSourceDisarmsBorrow") {
+TEST("AudioInternal/FailedEventSourceDisarmsBorrow", loia::test::Tag::Serial) {
     using namespace muse;
     using namespace muse::audio;
     using namespace muse::audio::engine;
+
+    // Tear down the shared Engine on the parent thread before CHECK_DEATH forks
+    // so EngineAudio's persistent WorkerPool threads are joined cleanly (POSIX
+    // fork() after thread creation leaves vanished pthread handles that crash
+    // or deadlock if ~Engine() runs in the child), and restore it on exit.
+    struct ReleaseEngine {
+        ReleaseEngine() { music::test::set_engine(loia::nullopt); }
+
+        ~ReleaseEngine() {
+            auto created = engrave::Engine::create({.resources = music::test::g_assets, .soundfonts = music::test::g_soundfonts});
+            if (!created) {
+                loia::panic(
+                    loia::format("AudioInternal/FailedEventSourceDisarmsBorrow: failed to restore Engine: {}", created.error().message));
+            }
+            music::test::set_engine(loia::move(*created));
+        }
+    };
+
+    const ReleaseEngine release_engine;
 
     // AudioResources installs engine-lifetime C bridges. Isolate this deliberately
     // failing lower-level owner from the suite's live engine and cached fonts by
@@ -250,7 +269,6 @@ TEST("AudioInternal/FailedEventSourceDisarmsBorrow") {
     // CHECK_DEATH reports as "did not die".
     CHECK_DEATH(
         {
-            music::test::set_engine(loia::nullopt);
             const auto check = [] {
                 AudioResources resources;
                 AudioEngineConfiguration config;
