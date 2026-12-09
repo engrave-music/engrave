@@ -1,8 +1,7 @@
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <string>
-#include <string_view>
+#include <loia/algo.h>
+#include <loia/array.h>
+#include <loia/initializer_list.h>
+#include <loia/math.h>
 
 #include "engraving/dom/chordline.h"
 #include "engraving/dom/fret.h"
@@ -43,7 +42,7 @@ TEST("Read/PublicLinkedTremoloResetPropagatesFromMasterAndUnlinksFromPart") {
         CHECK(source->beam_pos() == (from_part ? muse::PairF(5.25, 6.75) : muse::PairF(0.0, 0.0)));
         CHECK(part->beam_pos() == muse::PairF(0.0, 0.0));
         CHECK(part->is_position_linked_to_master() == !from_part);
-        CHECK(target->authored_overrides.find({AuthoredChildRole::BEAM_FRAGMENT, 0, uint8_t(target->direction_idx())}, Pid::BEAM_POS) ==
+        CHECK(target->authored_overrides.find({AuthoredChildRole::BEAM_FRAGMENT, 0, loia::u8(target->direction_idx())}, Pid::BEAM_POS) ==
               nullptr);
         REQUIRE((*opened)->edit({loia::Vec<engrave::Op>::of(
             engrave::SetProperty{engrave::from_engine(source->eid()), "BEAM_POS", engrave::Point{-1.25, -2.5}})}));
@@ -65,13 +64,13 @@ TEST("Read/PublicLinkedTremoloResetPropagatesFromMasterAndUnlinksFromPart") {
 TEST("Read/ChordLineOffsetsPathsAndMalformedInputs") {
     using namespace mu::engraving;
     const auto fixture = chordline_offset_fixture();
-    const std::array<muse::PointF, 4> expected_offsets = {muse::PointF(0.25, -0.5), muse::PointF(0.5, 0.25), muse::PointF(-0.25, 0.75),
-                                                          muse::PointF(1.0, 0.5)};
-    const std::array<muse::PointF, 4> defaults = {muse::PointF(), muse::PointF(0.6, 0.0), muse::PointF(1.2, 0.5), muse::PointF(1.2, 1.0)};
+    const loia::Array<muse::PointF, 4> expected_offsets = {muse::PointF(0.25, -0.5), muse::PointF(0.5, 0.25), muse::PointF(-0.25, 0.75),
+                                                           muse::PointF(1.0, 0.5)};
+    const loia::Array<muse::PointF, 4> defaults = {muse::PointF(), muse::PointF(0.6, 0.0), muse::PointF(1.2, 0.5), muse::PointF(1.2, 1.0)};
 
     for (const bool mm_units : {false, true}) {
         auto xml = fixture;
-        if (mm_units) xml.insert(xml.find("</ChordLine>"), "<sizeIsSpatiumDependent>0</sizeIsSpatiumDependent>");
+        if (mm_units) insert_before(xml, "</ChordLine>", "<sizeIsSpatiumDependent>0</sizeIsSpatiumDependent>");
         auto doc = g_engine->open(as_bytes(xml));
         REQUIRE(doc, "{}", doc.error().message.c_str());
         REQUIRE((*doc)->page_count());
@@ -84,7 +83,7 @@ TEST("Read/ChordLineOffsetsPathsAndMalformedInputs") {
         const double unit = mm_units ? dpmm : master.style().spatium();
         const double sp = line->spatium();
         REQUIRE(line->ldata()->path.element_count() == 4u);
-        for (size_t i = 0; i < 4; ++i) {
+        for (loia::usize i = 0; i < 4; ++i) {
             CHECK_NEAR(line->source_offsets()[i].x(), expected_offsets[i].x() * unit, 1e-6);
             CHECK_NEAR(line->source_offsets()[i].y(), expected_offsets[i].y() * unit, 1e-6);
             CHECK_NEAR(line->ldata()->path.element_at(i).x, defaults[i].x() * sp + expected_offsets[i].x() * unit, 1e-6);
@@ -97,15 +96,16 @@ TEST("Read/ChordLineOffsetsPathsAndMalformedInputs") {
         auto again = offset_test_lines(master_of(**reopened));
         REQUIRE(again.size() == 1u);
         CHECK(again[0]->offset_is_spatium_dependent() == !mm_units);
-        for (size_t i = 0; i < 4; ++i) CHECK_NEAR(again[0]->source_offsets()[i].x(), line->source_offsets()[i].x(), 1e-6);
+        for (loia::usize i = 0; i < 4; ++i) CHECK_NEAR(again[0]->source_offsets()[i].x(), line->source_offsets()[i].x(), 1e-6);
     }
 
-    const auto it = std::ranges::find_if(g_corpus, [](const auto &p) { return engrave::fs::filename(p) == "chordline_path.mscx"; });
+    const auto it =
+        loia::find_if(g_corpus.begin(), g_corpus.end(), [](const auto &p) { return engrave::fs::filename(p) == "chordline_path.mscx"; });
     REQUIRE(it != g_corpus.end(), "actual golden fixture must be supplied with --corpus");
     auto golden = open_path(*it);
     REQUIRE(golden);
     auto golden_lines = offset_test_lines(master_of(**golden));
-    auto edited = std::ranges::find_if(golden_lines, [](const auto *l) { return l->modified(); });
+    auto edited = loia::find_if(golden_lines.begin(), golden_lines.end(), [](const auto *l) { return l->modified(); });
     REQUIRE(edited != golden_lines.end());
     CHECK(!(*edited)->has_source_offsets());
     const auto path = (*edited)->ldata()->path;
@@ -115,17 +115,18 @@ TEST("Read/ChordLineOffsetsPathsAndMalformedInputs") {
     auto reopened = g_engine->open(*saved, {.format = engrave::Format::MSCX});
     REQUIRE(reopened);
     auto again = offset_test_lines(master_of(**reopened));
-    auto found = std::ranges::find_if(again, [](const auto *l) { return l->modified(); });
+    auto found = loia::find_if(again.begin(), again.end(), [](const auto *l) { return l->modified(); });
     REQUIRE(found != again.end());
     REQUIRE((*found)->ldata()->path.element_count() == path.element_count());
     CHECK_NEAR((*found)->ldata()->path.element_at(2).x, path.element_at(2).x, 1e-6);
 
-    const auto begin = fixture.find("<o1");
-    const auto end = fixture.find("<subtype>", begin);
-    for (const std::string bad : {"<o1 x=\"nan\"/>", "<o1/><o1/>", "<Path/><o1/>", "<o1/><Path/>"}) {
+    const auto begin = position_of(fixture, "<o1");
+    const auto end = position_of(fixture, "<subtype>", begin);
+    for (const loia::StrView bad :
+         {loia::StrView("<o1 x=\"nan\"/>"), loia::StrView("<o1/><o1/>"), loia::StrView("<Path/><o1/>"), loia::StrView("<o1/><Path/>")}) {
         INFO("{}", bad);
         auto xml = fixture;
-        xml.replace(begin, end - begin, bad);
+        replace_range(xml, begin, end - begin, bad);
         auto rejected = g_engine->open(as_bytes(xml));
         CHECK(!rejected);
     }
@@ -134,14 +135,15 @@ TEST("Read/ChordLineOffsetsPathsAndMalformedInputs") {
 TEST("Read/ParenthesisAndStemOverridesSurviveLayoutAndReopen") {
     using namespace mu::engraving;
     auto xml = chordline_offset_fixture();
-    const auto cl_begin = xml.find("<ChordLine>");
-    xml.erase(cl_begin, xml.find("</ChordLine>", cl_begin) + 12 - cl_begin);
-    xml.replace(xml.find("<durationType>whole</durationType>"), 34, "<durationType>quarter</durationType>");
-    xml.insert(xml.find("<durationType>"), "<Stem><userLen>2.5</userLen></Stem>");
-    xml.insert(xml.find("<Note>") + 6, "<eid>C_C</eid><parentheses>both</parentheses>");
-    xml.insert(xml.find("</Note>") + 7, "<NoteParenGroup><Parenthesis><eid>D_D</eid><offset x=\"0.25\" y=\"-0.5\"/></Parenthesis>"
-                                        "<Parenthesis><horizontalDirection>right</horizontalDirection><eid>E_E</eid></Parenthesis>"
-                                        "<Notes><NoteEID>C_C</NoteEID></Notes></NoteParenGroup>");
+    const auto cl_begin = position_of(xml, "<ChordLine>");
+    erase_range(xml, cl_begin, position_of(xml, "</ChordLine>", cl_begin) + 12 - cl_begin);
+    replace_first(xml, "<durationType>whole</durationType>", "<durationType>quarter</durationType>");
+    insert_before(xml, "<durationType>", "<Stem><userLen>2.5</userLen></Stem>");
+    insert_at(xml, position_of(xml, "<Note>") + 6, "<eid>C_C</eid><parentheses>both</parentheses>");
+    insert_at(xml, position_of(xml, "</Note>") + 7,
+              "<NoteParenGroup><Parenthesis><eid>D_D</eid><offset x=\"0.25\" y=\"-0.5\"/></Parenthesis>"
+              "<Parenthesis><horizontalDirection>right</horizontalDirection><eid>E_E</eid></Parenthesis>"
+              "<Notes><NoteEID>C_C</NoteEID></Notes></NoteParenGroup>");
 
     auto opened = g_engine->open(as_bytes(xml));
     REQUIRE(opened, "{}", opened.error().message.c_str());
@@ -167,7 +169,7 @@ TEST("Read/ParenthesisAndStemOverridesSurviveLayoutAndReopen") {
     REQUIRE(!restored->layout_parentheses().empty());
     CHECK(restored->layout_parentheses().front().left.offset == muse::PointF(0.25, -0.5) * restored_master.style().spatium());
 
-    constexpr std::string_view rest_xml = R"(<museScore version="5.00"><Score><Division>480</Division>
+    constexpr loia::StrView rest_xml = R"(<museScore version="5.00"><Score><Division>480</Division>
 <Part><Staff><StaffType group="pitched"/></Staff><Instrument id="piano"><Channel><program value="0"/></Channel></Instrument></Part>
 <Staff id="1"><Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
 <Rest><eid>R_R</eid><durationType>whole</durationType><Parenthesis><horizontalDirection>left</horizontalDirection>
@@ -275,12 +277,13 @@ TEST("Read/MscxInvalidHarpPedalStateValuesAreIgnoredWithoutTrapping") {
     using namespace mu::engraving;
     auto xml = read_text(write470_fixture());
     const auto at = xml.find("<Chord>");
-    REQUIRE(at != std::string::npos);
-    xml.insert(at, "<HarpPedalDiagram><pedalState>"
-                   "<string name=\"0\">99</string>"
-                   "<string name=\"99\">1</string>"
-                   "<string name=\"1\">2</string>"
-                   "</pedalState></HarpPedalDiagram>");
+    REQUIRE(at.has_value());
+    insert_at(xml, *at,
+              "<HarpPedalDiagram><pedalState>"
+              "<string name=\"0\">99</string>"
+              "<string name=\"99\">1</string>"
+              "<string name=\"1\">2</string>"
+              "</pedalState></HarpPedalDiagram>");
     auto opened = g_engine->open(as_bytes(xml), {.format = engrave::Format::MSCX});
     REQUIRE(opened);
     auto &master = master_of(**opened);
@@ -313,12 +316,12 @@ TEST("Read/MscxNonPositiveSmallNoteMagDoesNotPanicChordLine") {
     using namespace mu::engraving;
     auto xml = read_text(write470_fixture());
     const auto style_pos = xml.find("<Style>");
-    REQUIRE(style_pos != std::string::npos);
-    xml.insert(style_pos + 7, "<smallNoteMag>0</smallNoteMag>");
+    REQUIRE(style_pos.has_value());
+    insert_at(xml, *style_pos + 7, "<smallNoteMag>0</smallNoteMag>");
 
     const auto chord_pos = xml.find("<Chord>");
-    REQUIRE(chord_pos != std::string::npos);
-    xml.insert(chord_pos + 7, "<small>1</small><ChordLine><subtype>1</subtype></ChordLine>");
+    REQUIRE(chord_pos.has_value());
+    insert_at(xml, *chord_pos + 7, "<small>1</small><ChordLine><subtype>1</subtype></ChordLine>");
 
     auto opened = g_engine->open(as_bytes(xml), {.format = engrave::Format::MSCX});
     REQUIRE(opened, "{}", opened.error().message.c_str());
@@ -336,9 +339,9 @@ TEST("Read/MscxNonPositiveSmallNoteMagDoesNotPanicChordLine") {
     const auto path = chord_line->source_offset_path(0.0, -1.0);
     CHECK(!path.is_empty());
     const auto bbox = path.bounding_rect();
-    CHECK(std::isfinite(bbox.x()));
-    CHECK(std::isfinite(bbox.y()));
-    CHECK(std::isfinite(bbox.width()));
-    CHECK(std::isfinite(bbox.height()));
+    CHECK(loia::is_finite(bbox.x()));
+    CHECK(loia::is_finite(bbox.y()));
+    CHECK(loia::is_finite(bbox.width()));
+    CHECK(loia::is_finite(bbox.height()));
     REQUIRE((*opened)->render({.format = engrave::RenderFormat::SVG}));
 }

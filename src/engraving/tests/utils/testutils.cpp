@@ -30,7 +30,7 @@
 
 using namespace mu::engraving;
 
-Score *TestUtils::create_part(MasterScore *master_score, size_t part_number) {
+Score *TestUtils::create_part(MasterScore *master_score, loia::usize part_number) {
     loia::Vec<Part *> parts;
     parts.push_back(master_score->parts()[part_number]);
     Score *nscore = master_score->create_score();
@@ -69,10 +69,10 @@ Score *TestUtils::create_empty_part(MasterScore *master_score) {
     return nscore;
 }
 
-void TestUtils::create_parts(MasterScore *master_score, size_t number_of_parts) {
+void TestUtils::create_parts(MasterScore *master_score, loia::usize number_of_parts) {
     CHECK(number_of_parts > 0);
 
-    for (size_t part = 0; part < number_of_parts; part++) {
+    for (loia::usize part = 0; part < number_of_parts; part++) {
         create_part(master_score, part);
     }
 }

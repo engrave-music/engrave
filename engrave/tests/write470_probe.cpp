@@ -1,7 +1,6 @@
 // Focused export probe for the preserved independent 4.7.6 reader.
-#include <string>
-
 #include <loia/io.h>
+#include <loia/str_view.h>
 
 #include "engrave/src/score/json.h"
 #include <engrave/engrave.h>
@@ -25,14 +24,14 @@ int main(int argc, char **argv) {
         return 2;
     }
     engrave::ScoreSel selection;
-    if (argc == 7 && std::string(argv[6]) == "excerpt") {
+    if (argc == 7 && loia::StrView(argv[6]) == "excerpt") {
         auto outline = (*document)->outline();
         if (!outline || outline->excerpts.empty()) return 4;
         selection = {outline->excerpts.front().id};
     } else if (argc == 7) {
         auto notes = (*document)->query({.types = loia::Vec<loia::String>::of("Note")});
         if (!notes || notes->elements.size() != 2) return 4;
-        const std::string mode(argv[6]);
+        const loia::StrView mode(argv[6]);
         const int pitch = mode == "paired-sharp" ? 73 : 62;
         const int tpc = mode == "paired-sharp" ? 21 : 16;
         engrave::Batch batch;
@@ -45,14 +44,14 @@ int main(int argc, char **argv) {
     }
     engrave::ExportOptions options;
     options.score = selection;
-    const std::string format(argv[4]);
+    const loia::StrView format(argv[4]);
     if (format == "mscx")
         options.format = engrave::Format::MSCX;
     else if (format == "mscz")
         options.format = engrave::Format::MSCZ;
     else
         return 1;
-    if (std::string(argv[5]) != "default") options.native_version = argv[5];
+    if (loia::StrView(argv[5]) != "default") options.native_version = argv[5];
     auto result = (*document)->export_score_with_warnings(options);
     const auto &warnings = result ? result->warnings : result.error().export_warnings;
     loia::JsonArray json;

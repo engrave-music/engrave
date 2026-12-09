@@ -1,13 +1,10 @@
 #include "read_test_fixture.h"
 
-#include <algorithm>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
-
+#include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/flat_set.h>
+#include <loia/tuple.h>
+#include <loia/utility.h>
 
 #include "engraving/dom/dummyparent.h"
 #include "engraving/infrastructure/domchildren.h"
@@ -20,9 +17,41 @@ loia::Vec<loia::String> g_corpus;
 
 engrave::Engine *g_engine = nullptr;
 
-std::string read_text(loia::StrView path) {
-    const auto text = engrave::fs::read_file_string(path);
-    return text ? to_std_string(*text) : std::string{};
+loia::usize position_of(loia::StrView text, loia::StrView needle, loia::usize from) {
+    const auto at = text.find(needle, from);
+    CHECK(at.has_value(), "fixture lacks {}", needle);
+    return at ? *at : text.size();
+}
+
+void insert_at(loia::String &text, loia::usize pos, loia::StrView what) { text = text.substr(0, pos) + what + text.substr(pos); }
+
+void insert_before(loia::String &text, loia::StrView marker, loia::StrView what) { insert_at(text, position_of(text, marker), what); }
+
+void erase_range(loia::String &text, loia::usize pos, loia::usize count) { text = text.substr(0, pos) + text.substr(pos + count); }
+
+void replace_range(loia::String &text, loia::usize pos, loia::usize count, loia::StrView with) {
+    text = text.substr(0, pos) + with + text.substr(pos + count);
+}
+
+void replace_first(loia::String &text, loia::StrView from, loia::StrView to) {
+    replace_range(text, position_of(text, from), from.size(), to);
+}
+
+void replace_all(loia::String &text, loia::StrView from, loia::StrView to) {
+    loia::String result;
+    loia::usize cursor = 0;
+    for (auto at = text.find(from); at; at = text.find(from, cursor)) {
+        result += text.view().substr(cursor, *at - cursor);
+        result += to;
+        cursor = *at + from.size();
+    }
+    result += text.view().substr(cursor);
+    text = loia::move(result);
+}
+
+loia::String read_text(loia::StrView path) {
+    auto text = engrave::fs::read_file_string(path);
+    return text ? loia::move(*text) : loia::String{};
 }
 
 loia::Vec<loia::u8> as_bytes(loia::StrView text) {
@@ -30,14 +59,14 @@ loia::Vec<loia::u8> as_bytes(loia::StrView text) {
     return {data, data + text.size()};
 }
 
-std::string_view as_text(loia::Span<const loia::u8> bytes) {
+loia::StrView as_text(loia::Span<const loia::u8> bytes) {
     if (bytes.empty()) return {};
     return {reinterpret_cast<const char *>(bytes.data()), bytes.size()};
 }
 
 loia::Optional<loia::Box<engrave::Document>> open_path(loia::StrView path) {
     auto document = g_engine->open(path);
-    CHECK(document, "{}: {}", to_std_view(path), document.error().message.c_str());
+    CHECK(document, "{}: {}", path, document.error().message.c_str());
     if (document) CHECK((*document)->page_count());
     return document ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*document)) : loia::nullopt;
 }
@@ -52,10 +81,9 @@ loia::i64 ticks_of(const engrave::Fraction &value) { return value.num * whole_no
 
 loia::String write470_fixture() { return engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "engrave/tests/data/write470/minimal.mscx"); }
 
-std::string formatted_text_fixture() {
+loia::String formatted_text_fixture() {
     auto source = read_text(write470_fixture());
-    source.insert(source.find("<Chord>"),
-                  "<StaffText><text><b><font size=\"20\"/><font face=\"Edwin\"/>hello</b>\nworld</text></StaffText>");
+    insert_before(source, "<Chord>", "<StaffText><text><b><font size=\"20\"/><font face=\"Edwin\"/>hello</b>\nworld</text></StaffText>");
     return source;
 }
 
@@ -85,15 +113,15 @@ const char *type_name(const music::Json &kind) {
 }
 
 Row event_row(loia::StrView type, int tick, loia::usize staff, loia::usize voice, int ticks) {
-    return to_std_string(loia::format("{} tick={} staff={} voice={} ticks={}", type, tick, staff, voice, ticks));
+    return loia::format("{} tick={} staff={} voice={} ticks={}", type, tick, staff, voice, ticks);
 }
 
 Row note_row(int tick, loia::usize staff, loia::usize voice, int pitch) {
-    return to_std_string(loia::format("Note tick={} staff={} voice={} pitch={}", tick, staff, voice, pitch));
+    return loia::format("Note tick={} staff={} voice={} pitch={}", tick, staff, voice, pitch);
 }
 
-std::string value_text(const music::Json &value) {
-    return to_std_string(value.is_string() ? music::json_as<loia::String>(value) : music::dump_json(value));
+loia::String value_text(const music::Json &value) {
+    return value.is_string() ? music::json_as<loia::String>(value) : music::dump_json(value);
 }
 
 // The rows the semantic dump reports for one score body.
@@ -119,11 +147,10 @@ void oracle_rows(const music::Json &body, loia::BTreeMultiSet<Row> &rows) {
         if (type == "Clef") {
             // The clef token depends on the score's concert pitch setting; the tick and
             // the staff are what the walk has to agree on.
-            rows.insert(to_std_string(loia::format("Clef tick={} staff={}", tick, staff)));
+            rows.insert(loia::format("Clef tick={} staff={}", tick, staff));
             continue;
         }
-        rows.insert(
-            to_std_string(loia::format("{} tick={} staff={} value={}", type, tick, staff, value_text(music::json_at(signature, "value")))));
+        rows.insert(loia::format("{} tick={} staff={} value={}", type, tick, staff, value_text(music::json_at(signature, "value"))));
     }
 }
 
@@ -136,7 +163,7 @@ const PropertyRead *property(const engrave::ElementInfo &element, loia::StrView 
 
 loia::i64 int_property(const engrave::ElementInfo &element, loia::StrView name) {
     const PropertyRead *read = property(element, name);
-    CHECK(read != nullptr, "{} {} has no {}", element.type.c_str(), engrave::to_string(element.id).c_str(), to_std_view(name));
+    CHECK(read != nullptr, "{} {} has no {}", element.type.c_str(), engrave::to_string(element.id).c_str(), name);
     if (!read || !loia::holds_alternative<loia::i64>(read->value)) return -1;
     return loia::get<loia::i64>(read->value);
 }
@@ -152,14 +179,14 @@ void query_rows(loia::Span<const engrave::ElementInfo> elements, loia::BTreeMult
         } else if (element.type == "Chord" || element.type == "Rest" || element.type == "MeasureRepeat") {
             rows.insert(event_row(element.type, tick, staff, voice, static_cast<int>(ticks_of(element.duration))));
         } else if (element.type == "Clef") {
-            rows.insert(to_std_string(loia::format("Clef tick={} staff={}", tick, staff)));
+            rows.insert(loia::format("Clef tick={} staff={}", tick, staff));
         } else if (element.type == "KeySig") {
-            rows.insert(to_std_string(loia::format("KeySig tick={} staff={} value={}", tick, staff, int_property(element, "concertKey"))));
+            rows.insert(loia::format("KeySig tick={} staff={} value={}", tick, staff, int_property(element, "concertKey")));
         } else if (element.type == "TimeSig") {
             const PropertyRead *read = property(element, "timesig");
             CHECK(read != nullptr, "a TimeSig has no timesig");
             const auto &sig = loia::get<engrave::Fraction>(read->value);
-            rows.insert(to_std_string(loia::format("TimeSig tick={} staff={} value={}/{}", tick, staff, sig.num, sig.den)));
+            rows.insert(loia::format("TimeSig tick={} staff={} value={}/{}", tick, staff, sig.num, sig.den));
         } else {
             CHECK(false, "the comparison covers no {}", element.type.c_str());
         }
@@ -179,14 +206,14 @@ void expect_same_rows(const loia::BTreeMultiSet<Row> &expected, const loia::BTre
         const int mine = found == got.end() ? 0 : found->second;
         if (mine == count) continue;
         if (reported++ < 20) {
-            CHECK(false, "{}: {} appears {} time(s) in the query, {} in the oracle", to_std_view(what), row, mine, count);
+            CHECK(false, "{}: {} appears {} time(s) in the query, {} in the oracle", what, row, mine, count);
         }
     }
     for (const auto &[row, count] : got) {
         if (wanted.contains(row)) continue;
-        if (reported++ < 20) CHECK(false, "{}: the query has {} {} time(s), the oracle none", to_std_view(what), row, count);
+        if (reported++ < 20) CHECK(false, "{}: the query has {} {} time(s), the oracle none", what, row, count);
     }
-    if (reported > 20) CHECK(false, "{}: {} more row(s) differ", to_std_view(what), reported - 20);
+    if (reported > 20) CHECK(false, "{}: {} more row(s) differ", what, reported - 20);
 }
 
 loia::Vec<loia::String> names(loia::Span<const loia::StrView> values) {
@@ -223,7 +250,7 @@ loia::Vec<engrave::ElementInfo> read_all(engrave::Document &document, const engr
     return elements;
 }
 
-loia::String corpus_file(std::initializer_list<loia::StrView> extensions) {
+loia::String corpus_file(loia::InitList<loia::StrView> extensions) {
     for (const auto &path : g_corpus) {
         if (extensions.size() == 0) return path;
         const loia::StrView ext = engrave::fs::extension(path);
@@ -249,22 +276,22 @@ loia::Optional<loia::Box<engrave::Document>> open_with(loia::StrView type) {
 
 loia::u64 layout_count(const mu::engraving::Score &score) { return score.layout_state.whole_count + score.layout_state.range_count; }
 
-std::string dynamics_musicxml(std::string_view direction, std::string_view notations, std::string_view note_attributes) {
-    return to_std_string(loia::format(R"xml(<score-partwise version="4.0">
+loia::String dynamics_musicxml(loia::StrView direction, loia::StrView notations, loia::StrView note_attributes) {
+    return loia::format(R"xml(<score-partwise version="4.0">
 <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
 <part id="P1"><measure number="1"><attributes><divisions>1</divisions>
 <time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef>
 </attributes>{}<note {}><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration>
 <type>whole</type><notations>{}</notations></note></measure></part></score-partwise>)xml",
-                                      direction, note_attributes, notations));
+                        direction, note_attributes, notations);
 }
 
-std::vector<mu::engraving::Dynamic *> imported_dynamics(engrave::Document &document) {
+loia::Vec<mu::engraving::Dynamic *> imported_dynamics(engrave::Document &document) {
     engrave::Query query;
     query.types = loia::Vec<loia::String>::of("Dynamic");
     const auto result = document.query(query);
     CHECK(result);
-    std::vector<mu::engraving::Dynamic *> dynamics;
+    loia::Vec<mu::engraving::Dynamic *> dynamics;
     if (!result) return dynamics;
     for (const auto &row : result->elements) {
         const auto element = engrave::resolve(master_of(document), row.id);
@@ -276,14 +303,13 @@ std::vector<mu::engraving::Dynamic *> imported_dynamics(engrave::Document &docum
 
 // Parse the exported document before reopening it: successful import alone does
 // not establish that literal text was serialized as well-formed XML.
-loia::Optional<loia::Box<engrave::Document>> dynamics_native_roundtrip(engrave::Document &document, std::string_view expected_text,
+loia::Optional<loia::Box<engrave::Document>> dynamics_native_roundtrip(engrave::Document &document, loia::StrView expected_text,
                                                                        engrave::Format format) {
     const auto saved = document.export_score({.format = format});
     CHECK(saved);
     if (!saved) return loia::nullopt;
     if (format == engrave::Format::MSCX && !expected_text.empty()) {
-        const std::string xml(reinterpret_cast<const char *>(saved->data()), saved->size());
-        CHECK(xml.find(loia::format("<text>{}</text>", expected_text).c_str()) != std::string::npos);
+        CHECK(as_text(*saved).contains(loia::format("<text>{}</text>", expected_text)));
     }
     if (format == engrave::Format::MSCX) {
         muse::XmlStreamReader reader(*saved);
@@ -295,34 +321,34 @@ loia::Optional<loia::Box<engrave::Document>> dynamics_native_roundtrip(engrave::
     return reopened ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*reopened)) : loia::nullopt;
 }
 
-std::string chordline_offset_fixture() {
+loia::String chordline_offset_fixture() {
     return read_text(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "engrave/tests/data/chordline-offsets/offsets-500.mscx"));
 }
 
-std::vector<mu::engraving::ChordLine *> offset_test_lines(mu::engraving::Score &score) {
-    std::vector<mu::engraving::ChordLine *> lines;
+loia::Vec<mu::engraving::ChordLine *> offset_test_lines(mu::engraving::Score &score) {
+    loia::Vec<mu::engraving::ChordLine *> lines;
     score.scan_elements([&](mu::engraving::EngravingItem *item) {
         if (item->is_chord_line()) lines.push_back(mu::engraving::to_chord_line(item));
     });
     return lines;
 }
 
-std::string legacy_segment_fixture(std::string_view spanners) {
-    return R"(<museScore version="5.00"><Score><Division>480</Division><Style><spatium>1.75</spatium></Style>
+loia::String legacy_segment_fixture(loia::StrView spanners) {
+    return loia::String(R"(<museScore version="5.00"><Score><Division>480</Division><Style><spatium>1.75</spatium></Style>
 <Part><Staff><StaffType group="pitched"/></Staff><Instrument id="piano"><Channel><program value="0"/></Channel></Instrument></Part>
 <Staff id="1"><Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
 <Chord><eid>B_B</eid><durationType>half</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
 <Chord><eid>C_C</eid><durationType>half</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
-</voice></Measure></Staff><SpannerMap>)" +
-           std::string(spanners) + "</SpannerMap></Score></museScore>";
+</voice></Measure></Staff><SpannerMap>)") +
+           spanners + "</SpannerMap></Score></museScore>";
 }
 
-std::string cross_staff_grace_beam_fixture(bool after, int anchor_index) {
+loia::String cross_staff_grace_beam_fixture(bool after, int anchor_index) {
     auto xml = legacy_segment_fixture("");
-    xml.insert(xml.find("</Part>"), "<Staff><StaffType group=\"pitched\"/></Staff>");
-    xml.insert(xml.find("<SpannerMap>"),
-               "<Staff id=\"2\"><Measure><voice><Rest><durationType>whole</durationType></Rest></voice></Measure></Staff>");
-    std::string grace_xml;
+    insert_before(xml, "</Part>", "<Staff><StaffType group=\"pitched\"/></Staff>");
+    insert_before(xml, "<SpannerMap>",
+                  "<Staff id=\"2\"><Measure><voice><Rest><durationType>whole</durationType></Rest></voice></Measure></Staff>");
+    loia::String grace_xml;
     for (int i = 0; i < 3; ++i) {
         const int index = after ? 2 - i : i;
         if (index == anchor_index) grace_xml += "<Beam><eid>F_F</eid></Beam>";
@@ -330,30 +356,34 @@ std::string cross_staff_grace_beam_fixture(bool after, int anchor_index) {
         grace_xml += after ? "<grace8after/>" : "<acciaccatura/>";
         grace_xml += "<durationType>eighth</durationType>";
         if (index == 0) grace_xml += "<staffMove>1</staffMove>";
-        grace_xml += "<Note><pitch>" + std::to_string(65 + i) + "</pitch><tpc>13</tpc></Note></Chord>";
+        grace_xml += "<Note><pitch>" + loia::format("{}", 65 + i) + "</pitch><tpc>13</tpc></Note></Chord>";
     }
-    xml.insert(xml.find("<Chord>"), grace_xml);
+    insert_before(xml, "<Chord>", grace_xml);
     return xml;
 }
 
-std::string s18_break_fixture(const std::string &breaks) {
-    return R"(<museScore version="5.00"><Score><Division>480</Division>
+loia::String s18_break_fixture(loia::StrView breaks) {
+    return loia::String(R"(<museScore version="5.00"><Score><Division>480</Division>
 <Part><Staff><StaffType group="pitched"/></Staff><Instrument id="piano"><Channel/></Instrument></Part>
 <Staff id="1"><Measure len="1/4"><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
-<Rest><durationType>quarter</durationType></Rest></voice>)" +
+<Rest><durationType>quarter</durationType></Rest></voice>)") +
            breaks + R"(</Measure><Measure len="1/4"><endRepeat>2</endRepeat><voice>
 <Rest><durationType>quarter</durationType></Rest></voice></Measure></Staff></Score></museScore>)";
 }
 
-std::string s18_break_xml(const std::string &type) { return "<LayoutBreak><subtype>" + type + "</subtype></LayoutBreak>"; }
+loia::String s18_break_xml(loia::StrView type) { return loia::String("<LayoutBreak><subtype>") + type + "</subtype></LayoutBreak>"; }
 
-void expect_s18_breaks(mu::engraving::Measure *measure, const std::vector<mu::engraving::LayoutBreakType> &expected) {
+void expect_s18_breaks(mu::engraving::Measure *measure, loia::InitList<mu::engraving::LayoutBreakType> expected) {
+    expect_s18_breaks(measure, loia::Span<const mu::engraving::LayoutBreakType>(expected.begin(), expected.end()));
+}
+
+void expect_s18_breaks(mu::engraving::Measure *measure, loia::Span<const mu::engraving::LayoutBreakType> expected) {
     using namespace mu::engraving;
-    std::vector<LayoutBreakType> actual;
+    loia::Vec<LayoutBreakType> actual;
     for (auto *item : measure->el())
         if (item->is_layout_break()) actual.push_back(to_layout_break(item)->layout_break_type());
-    CHECK(actual == expected);
-    const auto contains = [&](auto type) { return std::find(expected.begin(), expected.end(), type) != expected.end(); };
+    CHECK(loia::equal(actual.span(), expected));
+    const auto contains = [&](auto type) { return loia::contains(expected, type); };
     CHECK(measure->line_break() == contains(LayoutBreakType::LINE));
     CHECK(measure->page_break() == contains(LayoutBreakType::PAGE));
     CHECK(measure->section_break() == contains(LayoutBreakType::SECTION));
@@ -372,15 +402,20 @@ void expect_discard_rebuild_parity(engrave::Document &document, mu::engraving::S
     const auto baseline = document.render(render);
     REQUIRE(baseline);
     const auto positions = [&] {
-        std::vector<double> values;
+        loia::Vec<double> values;
         for (auto kind : {engrave::PositionKind::MEASURE, engrave::PositionKind::SEGMENT}) {
             const auto result = document.positions(kind, selection);
             CHECK(result);
             if (!result) continue;
-            values.insert(values.end(), {result->page_width, result->page_height});
-            for (const auto &item : result->elements)
-                values.insert(values.end(), {double(item.id), item.x, item.y, item.sx, item.sy, double(item.page)});
-            for (const auto &event : result->events) values.insert(values.end(), {double(event.elid), double(event.position)});
+            values.push_back(result->page_width);
+            values.push_back(result->page_height);
+            for (const auto &item : result->elements) {
+                for (const double value : {double(item.id), item.x, item.y, item.sx, item.sy, double(item.page)}) values.push_back(value);
+            }
+            for (const auto &event : result->events) {
+                values.push_back(double(event.elid));
+                values.push_back(double(event.position));
+            }
         }
         return values;
     };
@@ -389,7 +424,7 @@ void expect_discard_rebuild_parity(engrave::Document &document, mu::engraving::S
     const auto revision = document.revision();
     auto *store = score.layout_data_store();
     REQUIRE(store != nullptr);
-    std::vector<std::pair<const EngravingItem *, AuthoredOverrideTable>> overrides;
+    loia::Vec<loia::Pair<const EngravingItem *, AuthoredOverrideTable>> overrides;
     const auto *registry = score.master_score()->eid_register();
     for (const auto &[eid, object] : registry->entries()) {
         if (!object->is_engraving_item() || object->score() != &score || !registry->published(object->source_handle())) continue;
@@ -408,14 +443,14 @@ void expect_discard_rebuild_parity(engrave::Document &document, mu::engraving::S
             REQUIRE(after != nullptr);
             REQUIRE(before.entries.size() == after->entries.size());
             REQUIRE(before.carriers.size() == after->carriers.size());
-            for (size_t i = 0; i < before.entries.size(); ++i) {
+            for (loia::usize i = 0; i < before.entries.size(); ++i) {
                 CHECK(before.entries[i].child == after->entries[i].child);
                 CHECK(before.entries[i].pid == after->entries[i].pid);
                 CHECK(before.entries[i].value == after->entries[i].value);
                 CHECK(before.entries[i].flags == after->entries[i].flags);
                 CHECK(before.entries[i].unit == after->entries[i].unit);
             }
-            for (size_t i = 0; i < before.carriers.size(); ++i) {
+            for (loia::usize i = 0; i < before.carriers.size(); ++i) {
                 CHECK(before.carriers[i].child == after->carriers[i].child);
                 CHECK(before.carriers[i].type == after->carriers[i].type);
                 CHECK(before.carriers[i].legacy_eid == after->carriers[i].legacy_eid);

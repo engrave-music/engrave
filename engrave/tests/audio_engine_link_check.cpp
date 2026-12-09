@@ -4,7 +4,7 @@
 // Musical output, encoder finalization and parity are checked by the public
 // output tests and engine_audio_probe.
 
-#include <iostream>
+#include <loia/io.h>
 
 #include "audio/engine/audioservices.h"
 #include "audio/engine/internal/offlinerendersession.h"
@@ -26,6 +26,6 @@ int main() {
 
     muse::audio::engine::OfflineRenderSession session(spec, resources, configuration->render_settings(), {});
 
-    std::cout << "audio engine linked\n";
+    loia::println("audio engine linked");
     return 0;
 }

@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include <memory>
-
 #include <loia/arc.h>
 #include <loia/array.h>
 #include <loia/hash_map.h>
@@ -24,6 +22,7 @@
 #include "engraving/playback/playbackwalk.h"
 #include "global/types/text_ops.h"
 #include "utils/scorerw.h"
+#include "utils/testutils.h"
 
 using namespace mu::engraving;
 using namespace muse;
@@ -137,8 +136,8 @@ struct FlatFixture {
     }
 };
 
-std::unique_ptr<MasterScore> read_model_fixture(const loia::String &file) {
-    std::unique_ptr<MasterScore> score(ScoreRW::read_score(loia::String("playback/playbackmodel_data/") + file));
+DeletePtr<MasterScore> read_model_fixture(const loia::String &file) {
+    DeletePtr<MasterScore> score(ScoreRW::read_score(loia::String("playback/playbackmodel_data/") + file));
     if (score) score->init_automation();
     return score;
 }
@@ -450,7 +449,7 @@ TEST("FlatPlaybackStoreTests/SequencerLowersRecordsInGroupOrder") {
 
 struct PlaybackScoreBuilderTests {
     struct BuiltScore {
-        std::unique_ptr<MasterScore> score;
+        DeletePtr<MasterScore> score;
         PlaybackScore playback;
         const TrackEvents *track = nullptr;
     };
@@ -729,7 +728,7 @@ TEST("PlaybackScoreBuilderTests/FallsBackToStandardArticulationWhenUnsupported")
 TEST("PlaybackScoreBuilderTests/RendersFixtureNotesAndOptionalMetronome") {
     PlaybackScoreBuilderTests fx;
     for (const auto &[path, metronome] : builder_fixtures()) {
-        const std::unique_ptr<MasterScore> score(ScoreRW::read_score(path));
+        const DeletePtr<MasterScore> score(ScoreRW::read_score(path));
         REQUIRE(score, "{}", path.c_str());
         score->init_automation();
         PlaybackScoreBuilder builder{fx.profiles_};
@@ -752,7 +751,7 @@ TEST("PlaybackScoreBuilderTests/BuilderCarriesDistinctPresets") {
     PlaybackScoreBuilderTests fx;
     const loia::String fixture =
         muse::text_ops::from_utf8(ENGRAVING_TESTS_DATA_ROOT) + "/../../../tests/data/playback_dod/cold_preset.mscx";
-    const std::unique_ptr<MasterScore> score(ScoreRW::read_score(fixture, true));
+    const DeletePtr<MasterScore> score(ScoreRW::read_score(fixture, true));
     REQUIRE(score);
     score->init_automation();
     const auto flat_res = PlaybackScoreBuilder{fx.profiles_}.build(score.get());
@@ -824,7 +823,7 @@ TEST("PlaybackScoreBuilderTests/RendererEmitsEmptyGroupsAndAppendsToExistingKeys
         }
     }
     REQUIRE(chord);
-    std::unique_ptr<Chord> empty_chord(Factory::create_chord(segment));
+    DeletePtr<Chord> empty_chord(Factory::create_chord(segment));
     empty_chord->set_track(chord->track());
     REQUIRE(empty_chord->notes().empty());
 

@@ -2,9 +2,8 @@
 #pragma once
 #ifdef ENGRAVE_PLAYBACK_HARNESS
 
-#include <stdlib.h>
-
 #include <loia/atomic.h>
+#include <loia/io.h>
 #include <loia/types.h>
 
 namespace muse::audio::test {
@@ -21,7 +20,7 @@ struct AllocationMetrics {
     static void count(Operation op) noexcept {
         if (enabled.load(loia::MemoryOrder::Relaxed)) {
             const unsigned index = phase.load(loia::MemoryOrder::Relaxed);
-            if (index >= phase_count) abort();
+            if (index >= phase_count) loia::panic("AllocationMetrics phase out of range");
             counts[index][op].fetch_add(1, loia::MemoryOrder::Relaxed);
         }
     }

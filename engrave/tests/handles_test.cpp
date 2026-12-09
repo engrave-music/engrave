@@ -1,11 +1,9 @@
-#include <algorithm>
-#include <cstdio>
-#include <cstdlib>
-#include <string>
-#include <vector>
+#include <stdlib.h>
 
+#include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/io.h>
 
 #include "handles_test_fixture.h"
 
@@ -13,20 +11,20 @@ using namespace handles_test;
 
 TEST("Handles/H1Inventory") {
     REQUIRE(!g_corpus.empty());
-    loia::BTreeMap<std::string, Evidence> evidence;
+    loia::BTreeMap<loia::String, Evidence> evidence;
 
     for (const auto &path : g_corpus) {
         auto document = open_path(path);
         if (!document) continue;
         INFO("{}", path.c_str());
         const loia::StrView fname = engrave::fs::filename(path);
-        inventory_evidence(**document, std::string(fname.data(), fname.size()), evidence);
+        inventory_evidence(**document, fname, evidence);
     }
 
     // Not only what the corpus shows: a type an operation can create is measured too,
     // so adding an Add pair or a creating operation fails here until the inventory says
     // what class the new type has.
-    loia::HashSet<std::string> created;
+    loia::HashSet<loia::String> created;
     if (auto document = created_types_document(created)) {
         INFO("types created through the edit API");
         inventory_evidence(**document, "created", evidence);
@@ -34,11 +32,11 @@ TEST("Handles/H1Inventory") {
     for (const char *type :
          {"Articulation", "Chord", "Clef", "Dynamic", "Fermata",   "HairPin",    "LayoutBreak", "Lyrics", "Measure", "Note", "Part",
           "Rest",         "Score", "Slur", "Staff",   "StaffText", "SystemText", "Tempo",       "Tie",    "Tuplet",  "VBox"}) {
-        CHECK(created.contains(type), "the edit API did not create a {}; does it still create one?", type);
+        CHECK(created.contains(loia::StrView(type)), "the edit API did not create a {}; does it still create one?", type);
     }
     REQUIRE(!evidence.empty(), "no corpus score opens");
 
-    loia::BTreeMap<std::string, std::string> observed;
+    loia::BTreeMap<loia::String, loia::String> observed;
     for (const auto &[type, row] : evidence) {
         if (type == "Segment") {
             observed[type] = class_name(IdClass::ADDRESS);
@@ -64,18 +62,18 @@ TEST("Handles/H1Inventory") {
         // A row this run did not see is kept: the corpus a regeneration is run with is no
         // reason to forget what the walk was measured to do with a type.
         if (engrave::fs::is_regular_file(g_inventory)) {
-            const std::string old_text = read_text(g_inventory);
-            const auto old = music::parse_sorted_json(loia::StrView(old_text.data(), old_text.size()));
+            const loia::String old_text = read_text(g_inventory);
+            const auto old = music::parse_sorted_json(old_text.view());
             if (old && old->contains("types")) {
                 int kept = 0;
                 for (const auto &[type, value] : music::json_at(*old, "types").members()) {
                     types.set(type.view(), value);
-                    if (!observed.contains(std::string(type.data(), type.size()))) ++kept;
+                    if (!observed.contains(type)) ++kept;
                 }
-                if (kept) std::printf("kept %d row(s) this corpus did not show\n", kept);
+                if (kept) loia::println("kept {} row(s) this corpus did not show", kept);
             }
         }
-        for (const auto &[type, value] : observed) types.set(type, value);
+        for (const auto &[type, value] : observed) types.set(type.view(), value);
         music::Json document = music::sorted_json_obj({
             {"note", "The id class of every element type the corpus shows or an operation can create. persisted: the "
                      "writer stores its id and a reload restores it; layout: created by layout, so the next pass hands "
@@ -85,22 +83,22 @@ TEST("Handles/H1Inventory") {
         });
         const loia::String dumped = music::dump_json(document, 2) + '\n';
         REQUIRE(engrave::fs::write_file_string(g_inventory, dumped));
-        std::printf("wrote %zu types to %s\n", observed.size(), g_inventory.c_str());
+        loia::println("wrote {} types to {}", observed.size(), g_inventory);
         return;
     }
 
     REQUIRE(engrave::fs::is_regular_file(g_inventory), "no {}; run --update-inventory", g_inventory.c_str());
-    const std::string inventory_text = read_text(g_inventory);
-    const auto inventory = music::parse_sorted_json(loia::StrView(inventory_text.data(), inventory_text.size()));
+    const loia::String inventory_text = read_text(g_inventory);
+    const auto inventory = music::parse_sorted_json(inventory_text.view());
     REQUIRE(inventory, "{} is not JSON", g_inventory.c_str());
     const auto &declared = music::json_at(*inventory, "types");
     for (const auto &[type, value] : observed) {
-        REQUIRE(declared.contains(type), "{} is unclassified ({}); add it to {}", type, value, g_inventory.c_str());
-        CHECK(to_std(music::json_as<loia::String>(music::json_at(declared, type))) == value, "the class of {} changed", type);
+        REQUIRE(declared.contains(type.view()), "{} is unclassified ({}); add it to {}", type, value, g_inventory.c_str());
+        CHECK(music::json_as<loia::String>(music::json_at(declared, type.view())) == value, "the class of {} changed", type);
     }
     for (const auto &[type, value] : declared.members()) {
         loia::ignore = value;
-        if (!observed.contains(std::string(type.data(), type.size()))) std::printf("note: %s is no longer in the corpus\n", type.c_str());
+        if (!observed.contains(type)) loia::println("note: {} is no longer in the corpus", type);
     }
 }
 
@@ -156,8 +154,8 @@ TEST("Handles/H4ExportLeavesIdsAndRevisionAlone") {
         if (!document) continue;
         INFO("{}", path.c_str());
         const auto before = element_map(**document);
-        const std::string first = export_mscz(**document);
-        const std::string second = export_mscz(**document);
+        const loia::String first = export_mscz(**document);
+        const loia::String second = export_mscz(**document);
         CHECK(!first.empty());
         CHECK(unzip_entries(first) == unzip_entries(second), "two exports of one score differ");
         CHECK(element_map(**document) == before, "an export changed an id");
@@ -229,8 +227,8 @@ TEST("Handles/H5bRemovingAPartLeavesNoId") {
     CHECK(!export_mscz(**document).empty());
     expect_inv(**document);
 
-    loia::HashSet<std::string> seen;
-    for (const engrave::LiveId &entry : engrave::live_ids(master)) seen.insert(to_std(engrave::to_string(entry.id)));
+    loia::HashSet<loia::String> seen;
+    for (const engrave::LiveId &entry : engrave::live_ids(master)) seen.insert(engrave::to_string(entry.id));
 
     const mu::engraving::InstrumentIndex index = mu::engraving::search_template_index_for_id(loia::String("piano"));
     REQUIRE(index.instr_template != nullptr);
@@ -240,7 +238,7 @@ TEST("Handles/H5bRemovingAPartLeavesNoId") {
         Part *part = master.parts().back();
         engrave::assign_missing_ids(master);
         const ElementId part_id = engine_id(*part);
-        CHECK(seen.insert(to_std(engrave::to_string(part_id))).second, "a new part inherited an id");
+        CHECK(seen.insert(engrave::to_string(part_id)).second, "a new part inherited an id");
         for (Staff *staff : part->staves()) {
             if (!staff->eid().is_valid()) continue;
             CHECK(seen.insert(id_text(*staff)).second, "a new staff inherited an id");
@@ -276,7 +274,7 @@ TEST("Handles/H5bRemovingAPartLeavesNoId") {
         const ElementId part_id = *added->ops.front().created.front();
         for (const auto &id : added->ops.front().created) {
             REQUIRE(id, "a created part or staff has no id");
-            CHECK(seen.insert(to_std(engrave::to_string(*id))).second, "a new part or staff inherited an id");
+            CHECK(seen.insert(engrave::to_string(*id)).second, "a new part or staff inherited an id");
         }
         expect_inv(**document);
 
@@ -331,7 +329,7 @@ TEST("Handles/H8ReplacedElementsLoseTheirId") {
     const auto before_change = engrave::live_ids(master);
     commit(master, [&](MasterScore &) { master.change_c_rlen(chord_rest, mu::engraving::Fraction(1, 2)); });
     const engrave::IdDiff change = engrave::diff_ids(before_change.as_span(), engrave::live_ids(master).as_span());
-    const bool dropped = std::ranges::contains(change.replaced, chord_id) || std::ranges::contains(change.removed, chord_id);
+    const bool dropped = loia::contains(change.replaced.as_span(), chord_id) || loia::contains(change.removed.as_span(), chord_id);
     CHECK(live(master, chord_id) != dropped, "the diff and the resolver disagree about the chord");
     expect_inv(**document);
 }
@@ -345,16 +343,16 @@ TEST("Handles/H9DuplicateIdsInTheInput") {
     // (a) two elements of the same type claim one id, (b) two types share one id.  Only
     // ids the file itself carries can be duplicated.
     const auto spans = eid_spans(input.master);
-    loia::HashSet<std::string> in_file;
+    loia::HashSet<loia::String> in_file;
     for (const auto &[start, end] : spans) in_file.insert(input.master.substr(start, end - start));
-    loia::BTreeMap<std::string, std::vector<std::string>> by_type;
+    loia::BTreeMap<loia::String, loia::Vec<loia::String>> by_type;
     for (const auto &[id, type] : types) {
         if (in_file.contains(id)) by_type[type].push_back(id);
     }
-    std::string same_a;
-    std::string same_b;
-    std::string other;
-    std::string same_type;
+    loia::String same_a;
+    loia::String same_b;
+    loia::String other;
+    loia::String same_type;
     for (const auto &[type, ids] : by_type) {
         if (!same_a.empty() || ids.size() < 2) continue;
         same_type = type;
@@ -372,10 +370,10 @@ TEST("Handles/H9DuplicateIdsInTheInput") {
     // (a) two elements of the same type claim one id, (b) two types share one id.  Only
     // ids the file itself carries can be duplicated, and only where the reader keeps both
     // elements: it replaces some of what it read (a measure it rebuilt, for one).
-    std::string duplicate;
+    loia::String duplicate;
     for (const auto &[type, ids] : by_type) {
         if (ids.size() < 2) continue;
-        std::string candidate = with_copied_id(input.master, ids[1], ids[0]);
+        loia::String candidate = with_copied_id(input.master, ids[1], ids[0]);
         if (candidate == input.master || !reader_sees_duplicate(candidate)) continue;
         duplicate = loia::move(candidate);
         break;
@@ -387,7 +385,7 @@ TEST("Handles/H9DuplicateIdsInTheInput") {
     for (const auto &[from_type, from_ids] : by_type) {
         for (const auto &[to_type, to_ids] : by_type) {
             if (from_type == to_type || from_ids.empty() || to_ids.empty()) continue;
-            std::string candidate = with_copied_id(input.master, from_ids.front(), to_ids.front());
+            loia::String candidate = with_copied_id(input.master, from_ids.front(), to_ids.front());
             if (candidate == input.master || !reader_sees_duplicate(candidate)) continue;
             expect_repaired(candidate);
             crossed = true;
@@ -399,12 +397,15 @@ TEST("Handles/H9DuplicateIdsInTheInput") {
 
     // (c) an element a <linkedTo> names appears twice: the link still has one target.
     if (!input.excerpt.empty()) {
-        const loia::usize at = input.excerpt.find("<linkedTo>");
-        if (at != std::string::npos) {
-            const loia::usize start = at + std::string("<linkedTo>").size();
-            const std::string target = input.excerpt.substr(start, input.excerpt.find("</linkedTo>", start) - start);
+        constexpr loia::StrView open_tag = "<linkedTo>";
+        if (const auto at = input.excerpt.find(open_tag)) {
+            const loia::usize start = *at + open_tag.size();
+            const auto close = input.excerpt.find("</linkedTo>", start);
+            REQUIRE(close);
+            const loia::String target = input.excerpt.substr(start, *close - start);
             const auto excerpt_types = id_types(input.excerpt);
-            const auto candidate = std::ranges::find_if(excerpt_types, [&target](const auto &entry) { return entry.first != target; });
+            const auto candidate =
+                loia::find_if(excerpt_types.begin(), excerpt_types.end(), [&target](const auto &entry) { return entry.first != target; });
             REQUIRE(candidate != excerpt_types.end());
             expect_repaired(with_copied_id(input.excerpt, candidate->first, target));
         }
@@ -416,22 +417,21 @@ TEST("Handles/H9DuplicateIdsInTheInput") {
 TEST("Handles/H10MalformedIdsInTheInput") {
     const CraftedInput input = crafted_input();
     if (input.master.empty()) SKIP("no imported corpus score to write a current MSCX from");
-    const std::string &source = input.master;
+    const loia::String &source = input.master;
     const auto spans = eid_spans(source);
     REQUIRE(spans.size() >= 8u);
     const loia::usize victim = 5;
 
-    const std::vector<std::string> malformed = {
-        "",                          // empty
-        "A",                         // no separator
-        "A_B_C",                     // three halves
-        "!_A",                       // a character outside the alphabet
-        "AAAAAAAAAAAA_AAAAAAAAAAAA", // halves longer than 11 characters
-        "_",                         // two empty halves
-    };
-    for (const std::string &value : malformed) {
-        INFO("{}", "eid '" + value + "'");
-        const std::string text = with_eid(source, victim, value);
+    const auto malformed = loia::Vec<loia::StrView>::of("",                          // empty
+                                                        "A",                         // no separator
+                                                        "A_B_C",                     // three halves
+                                                        "!_A",                       // a character outside the alphabet
+                                                        "AAAAAAAAAAAA_AAAAAAAAAAAA", // halves longer than 11 characters
+                                                        "_"                          // two empty halves
+    );
+    for (const loia::StrView value : malformed) {
+        INFO("eid '{}'", value);
+        const loia::String text = with_eid(source, victim, value);
         REQUIRE(text != source);
         auto document = open_text(text);
         REQUIRE(document);
@@ -450,7 +450,7 @@ TEST("Handles/H10MalformedIdsInTheInput") {
 
     // Two texts that differ but decode to one id: a half keeps its low 64 bits, so
     // the top two bits of an 11-character half do not count.
-    const std::string colliding = with_eid(with_eid(source, victim, "AAAAAAAAAAP_AAAAAAAAAAP"), victim + 1, "AAAAAAAAAAf_AAAAAAAAAAf");
+    const loia::String colliding = with_eid(with_eid(source, victim, "AAAAAAAAAAP_AAAAAAAAAAP"), victim + 1, "AAAAAAAAAAf_AAAAAAAAAAf");
     auto document = open_text(colliding);
     REQUIRE(document);
     CHECK(master_of(**document).eid_register()->repairs().duplicate == 1u);
@@ -458,7 +458,7 @@ TEST("Handles/H10MalformedIdsInTheInput") {
 }
 
 TEST("Handles/LegacyMalformedEidAndMissingSpannerPayload") {
-    const std::string bad_eid_460 = R"(<?xml version="1.0" encoding="UTF-8"?>
+    constexpr loia::StrView bad_eid_460 = R"(<?xml version="1.0" encoding="UTF-8"?>
 <museScore version="4.60">
   <Score>
     <Part id="1">
@@ -488,7 +488,7 @@ TEST("Handles/LegacyMalformedEidAndMissingSpannerPayload") {
     CHECK(strict.error().code == ErrorCode::INVALID_INPUT);
 
     // Matching start/end legacy Slur connectors without a <Slur> payload must not crash.
-    const std::string missing_payload_460 = R"(<?xml version="1.0" encoding="UTF-8"?>
+    constexpr loia::StrView missing_payload_460 = R"(<?xml version="1.0" encoding="UTF-8"?>
 <museScore version="4.60">
   <Score>
     <Part id="1">
@@ -547,18 +547,18 @@ TEST("Handles/H11StaleHandles") {
     REQUIRE(same);
     MasterScore &master = master_of(**same);
     const auto same_ids = engrave::live_ids(master);
-    const bool present = std::ranges::any_of(same_ids, [&id](const engrave::LiveId &entry) { return entry.id == id; });
+    const bool present = loia::any_of(same_ids.as_span(), [&id](const engrave::LiveId &entry) { return entry.id == id; });
     CHECK(present == live(master, id), "the same file gave a different id set, or the id resolves differently");
 
     // An id of another document is not found.
     auto other = open_path(corpus_file({".musicxml"}));
     REQUIRE(other);
     MasterScore &other_master = master_of(**other);
-    loia::HashSet<std::string> other_texts;
-    for (const engrave::LiveId &entry : engrave::live_ids(other_master)) other_texts.insert(to_std(engrave::to_string(entry.id)));
+    loia::HashSet<loia::String> other_texts;
+    for (const engrave::LiveId &entry : engrave::live_ids(other_master)) other_texts.insert(engrave::to_string(entry.id));
     int checked = 0;
     for (const engrave::LiveId &entry : same_ids) {
-        if (other_texts.contains(to_std(engrave::to_string(entry.id)))) continue;
+        if (other_texts.contains(engrave::to_string(entry.id))) continue;
         const auto resolved = engrave::resolve(other_master, entry.id);
         REQUIRE(!resolved, "another document's id resolves");
         CHECK(resolved.error().code == ErrorCode::NOT_FOUND);
@@ -659,7 +659,7 @@ TEST("Handles/H12Addresses") {
 
 TEST("Handles/SegmentTicksValidateBeforeResolvingOrEditing") {
     const auto fixture =
-        std::ranges::find_if(g_corpus, [](const auto &path) { return engrave::fs::filename(path) == "linked_parts.mscx"; });
+        loia::find_if(g_corpus.as_span(), [](const auto &path) { return engrave::fs::filename(path) == "linked_parts.mscx"; });
     REQUIRE(fixture != g_corpus.end());
     auto document = open_path(*fixture);
     REQUIRE(document);
@@ -782,7 +782,7 @@ TEST("Handles/H13DeterministicIds") {
     for (const auto &argument : g_engine_args) command += " \"" + argument + "\"";
     const loia::String log = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), "engrave-handles-h13.log");
     command += " > \"" + log + "\" 2>&1";
-    const int status = std::system(command.c_str());
+    const int status = ::system(command.c_str());
     if (status != 0) {
         loia::eprintln("the deterministic child failed: {}\n{}", command, read_text(log));
     }
@@ -860,7 +860,7 @@ TEST("Handles/RegistryHandlesAreDocumentScopedAndReadOnly") {
     CHECK(a.entries() == before);
     CHECK(a.item_from_handle({}) == nullptr);
     auto invalid = handle;
-    invalid.id.slot = loia::max_value<uint32_t>();
+    invalid.id.slot = loia::max_value<loia::u32>();
     CHECK(a.item_from_handle(invalid) == nullptr);
     invalid = handle;
     invalid.id = mu::engraving::DomId::make(handle.id.slot, handle.id.generation() + 1u, handle.id.type());
@@ -939,8 +939,8 @@ TEST("Handles/BatchDiffRetainsDestroyedIdentityAcrossSlotReuse") {
     });
     auto result = engrave::api::BatchGuard(**document).run(loia::move(steps));
     REQUIRE(result);
-    CHECK(std::ranges::contains(result->created, new_id));
-    CHECK(std::ranges::contains(result->replaced, old_id));
+    CHECK(loia::contains(result->created.as_span(), new_id));
+    CHECK(loia::contains(result->replaced.as_span(), old_id));
     CHECK(!engrave::resolve(master, old_id));
     CHECK(engrave::resolve(master, new_id));
     expect_inv(**document);
@@ -961,8 +961,8 @@ TEST("Handles/InsertBeforeRemovalUsesTheOriginalReplacementPosition") {
     const auto result =
         (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{engrave::InsertMeasures{measure, 1}}, engrave::Op{engrave::Remove{id}})});
     REQUIRE(result);
-    CHECK(std::ranges::contains(result->replaced, id));
-    CHECK(!std::ranges::contains(result->removed, id));
+    CHECK(loia::contains(result->replaced.as_span(), id));
+    CHECK(!loia::contains(result->removed.as_span(), id));
     CHECK(!engrave::resolve(master, id));
     expect_inv(**document);
 }
@@ -976,12 +976,12 @@ TEST("Handles/EmptyingPublishedTextRemovesItsDiffIdButKeepsItsHandle") {
     const auto id = engine_id(*text);
     const auto cleared = (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{id, "text", loia::String{}}})});
     REQUIRE(cleared);
-    CHECK(std::ranges::contains(cleared->removed, id));
+    CHECK(loia::contains(cleared->removed.as_span(), id));
     CHECK(engrave::resolve(master, id));
     const auto filled =
         (*document)->edit({loia::Vec<engrave::Op>::of(engrave::Op{engrave::SetProperty{id, "text", loia::String{"Restored title"}}})});
     REQUIRE(filled);
-    CHECK(std::ranges::contains(filled->created, id));
+    CHECK(loia::contains(filled->created.as_span(), id));
     expect_inv(**document);
 }
 

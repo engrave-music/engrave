@@ -4,17 +4,16 @@
 // Dump B reconstructs groups from the records' (group key, emission ordinal)
 // pairs and the empty-group marks.
 
-#include <algorithm>
-#include <bit>
-#include <cstdint>
-#include <string>
-#include <vector>
-
+#include <loia/algo.h>
 #include <loia/fmt.h>
+#include <loia/initializer_list.h>
 #include <loia/span.h>
 #include <loia/string.h>
 #include <loia/tuple.h>
+#include <loia/types.h>
+#include <loia/utility.h>
 #include <loia/variant.h>
+#include <loia/vec.h>
 
 #include "engraving/playback/flatplaybackscore.h"
 #include "global/types/text_ops.h"
@@ -49,10 +48,10 @@ struct FlatProjection {
 
     void note(const muse::mpe::TrackEvents &track, const muse::mpe::NoteRecord &n) {
         loia::format_to(out, "note {} {} {} {} {:016x} {} {} ", n.nominal_timestamp, n.actual_timestamp, n.nominal_duration,
-                        n.actual_duration, std::bit_cast<std::uint64_t>(n.bps), static_cast<long long>(n.nominal_pitch_level),
+                        n.actual_duration, loia::bit_cast<loia::u64>(n.bps), static_cast<long long>(n.nominal_pitch_level),
                         static_cast<long long>(n.nominal_dynamic_level));
         if (n.velocity_override.has_value())
-            loia::format_to(out, "{:08x}", std::bit_cast<std::uint32_t>(n.velocity_override.value()));
+            loia::format_to(out, "{:08x}", loia::bit_cast<loia::u32>(n.velocity_override.value()));
         else
             out.push_back('-');
         loia::format_to(out, " {} {}\n", static_cast<unsigned long long>(n.staff_layer), static_cast<unsigned long long>(n.voice_layer));
@@ -109,11 +108,11 @@ struct FlatProjection {
             loia::format_to(out, "layer {} {}\n", static_cast<unsigned long long>(layer.layer), layer_points.size());
             for (const muse::mpe::DynamicPoint &p : layer_points) {
                 loia::format_to(out, "point {} {} {:016x}", p.at, p.point.in_value.index(),
-                                std::bit_cast<std::uint64_t>(p.point.out_value.raw()));
+                                loia::bit_cast<loia::u64>(p.point.out_value.raw()));
                 if (p.point.in_value.index() == 1) {
                     const auto &arrival = loia::get<1>(p.point.in_value);
                     for (const double v : {arrival.value.raw(), arrival.ease.t.raw(), arrival.ease.value.raw()}) {
-                        loia::format_to(out, " {:016x}", std::bit_cast<std::uint64_t>(v));
+                        loia::format_to(out, " {:016x}", loia::bit_cast<loia::u64>(v));
                     }
                 }
                 out.push_back('\n');
@@ -121,27 +120,27 @@ struct FlatProjection {
         }
 
         // (group, seq, kind, index); kind 0 note, 1 cold, 2 empty mark
-        std::vector<loia::Tuple<muse::mpe::timestamp_t, std::uint32_t, int, std::size_t>> order;
-        for (std::size_t i = 0; i < track.notes.size(); ++i) order.emplace_back(track.notes[i].group_timestamp, track.notes[i].seq, 0, i);
-        for (std::size_t i = 0; i < track.cold.size(); ++i) order.emplace_back(track.cold[i].group_timestamp, track.cold[i].seq, 1, i);
-        for (std::size_t i = 0; i < track.empty_groups.size(); ++i)
+        loia::Vec<loia::Tuple<muse::mpe::timestamp_t, loia::u32, int, loia::usize>> order;
+        for (loia::usize i = 0; i < track.notes.size(); ++i) order.emplace_back(track.notes[i].group_timestamp, track.notes[i].seq, 0, i);
+        for (loia::usize i = 0; i < track.cold.size(); ++i) order.emplace_back(track.cold[i].group_timestamp, track.cold[i].seq, 1, i);
+        for (loia::usize i = 0; i < track.empty_groups.size(); ++i)
             order.emplace_back(track.empty_groups[i].group_timestamp, track.empty_groups[i].seq, 2, i);
-        std::sort(order.begin(), order.end());
+        loia::sort(order.begin(), order.end());
 
-        std::size_t groups = 0;
-        for (std::size_t i = 0; i < order.size(); ++i)
+        loia::usize groups = 0;
+        for (loia::usize i = 0; i < order.size(); ++i)
             if (i == 0 || loia::get<0>(order[i]) != loia::get<0>(order[i - 1])) ++groups;
         loia::format_to(out, "groups {}\n", groups);
-        for (std::size_t begin = 0; begin < order.size();) {
-            std::size_t end = begin;
-            std::size_t events = 0;
+        for (loia::usize begin = 0; begin < order.size();) {
+            loia::usize end = begin;
+            loia::usize events = 0;
             while (end < order.size() && loia::get<0>(order[end]) == loia::get<0>(order[begin])) {
                 if (loia::get<2>(order[end]) != 2) ++events;
                 ++end;
             }
             loia::format_to(out, "group {} {}\n", loia::get<0>(order[begin]), events);
-            for (std::size_t i = begin; i < end; ++i) {
-                const std::size_t index = loia::get<3>(order[i]);
+            for (loia::usize i = begin; i < end; ++i) {
+                const loia::usize index = loia::get<3>(order[i]);
                 if (loia::get<2>(order[i]) == 0)
                     note(track, track.notes[index]);
                 else if (loia::get<2>(order[i]) == 1)
@@ -160,6 +159,6 @@ struct FlatProjection {
 
     loia::StrView view() const noexcept { return out.view(); }
 
-    std::string str() const { return std::string(out.view().data(), out.view().size()); }
+    loia::String str() const { return loia::String(out.view()); }
 };
 } // namespace music::test

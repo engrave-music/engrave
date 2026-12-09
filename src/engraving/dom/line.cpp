@@ -23,6 +23,7 @@
 #include "line.h"
 
 #include <loia/algo.h>
+#include <loia/io.h>
 #include <loia/limits.h>
 #include <loia/math.h>
 #include <loia/types.h>
@@ -150,7 +151,7 @@ decltype(auto) visit_value_line_segments(SLine *line, Fn &&fn) {
                 return fn(static_cast<TextLineBase *>(line)->mutldata()->segments);
             }
             ASSERT_X("SLine::visit_value_line_segments: unexpected type");
-            abort();
+            loia::panic("SLine::visit_value_line_segments: unexpected type");
     }
 }
 
@@ -168,7 +169,7 @@ decltype(auto) visit_value_line_segments_const(const SLine *line, Fn &&fn) {
                 return fn(static_cast<const TextLineBase *>(line)->text_line_segments());
             }
             ASSERT_X("SLine::visit_value_line_segments_const: unexpected type");
-            abort();
+            loia::panic("SLine::visit_value_line_segments_const: unexpected type");
     }
 }
 
@@ -186,7 +187,7 @@ decltype(auto) visit_raw_value_line_segments_const(const SLine *line, Fn &&fn) {
                 return fn(static_cast<const TextLineBase *>(line)->ldata()->segments);
             }
             ASSERT_X("SLine::visit_raw_value_line_segments_const: unexpected type");
-            abort();
+            loia::panic("SLine::visit_raw_value_line_segments_const: unexpected type");
     }
 }
 

@@ -2,9 +2,8 @@
 
 #include "clonedispatch.h"
 
-#include <new>
-
 #include <loia/array.h>
+#include <loia/new.h>
 #include <loia/traits.h>
 #include <loia/types.h>
 #include <loia/utility.h>

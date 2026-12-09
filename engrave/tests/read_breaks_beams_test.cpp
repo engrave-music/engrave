@@ -1,8 +1,4 @@
-#include <array>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
+#include <loia/initializer_list.h>
 
 #include "read_test_fixture.h"
 
@@ -14,20 +10,19 @@ TEST("Read/LayoutBreakReplacementAndImportConflicts") {
 
     // Conflicting breaks on import resolve in incoming order; only page+section coexist.
     struct ImportCase {
-        std::vector<std::string> incoming;
-        std::vector<LayoutBreakType> expected;
+        loia::Vec<loia::StrView> incoming;
+        loia::Vec<LayoutBreakType> expected;
     };
 
-    const std::array<ImportCase, 6> import_cases{{
-        {{"line", "page"}, {PAGE}},
-        {{"page", "line"}, {LINE}},
-        {{"page", "section"}, {PAGE, SECTION}},
-        {{"section", "page"}, {SECTION, PAGE}},
-        {{"line", "page", "section"}, {PAGE, SECTION}},
-        {{"page", "section", "nobreak"}, {NOBREAK}},
-    }};
+    const auto import_cases = loia::Vec<ImportCase>::of(
+        ImportCase{loia::Vec<loia::StrView>::of("line", "page"), loia::Vec<LayoutBreakType>::of(PAGE)},
+        ImportCase{loia::Vec<loia::StrView>::of("page", "line"), loia::Vec<LayoutBreakType>::of(LINE)},
+        ImportCase{loia::Vec<loia::StrView>::of("page", "section"), loia::Vec<LayoutBreakType>::of(PAGE, SECTION)},
+        ImportCase{loia::Vec<loia::StrView>::of("section", "page"), loia::Vec<LayoutBreakType>::of(SECTION, PAGE)},
+        ImportCase{loia::Vec<loia::StrView>::of("line", "page", "section"), loia::Vec<LayoutBreakType>::of(PAGE, SECTION)},
+        ImportCase{loia::Vec<loia::StrView>::of("page", "section", "nobreak"), loia::Vec<LayoutBreakType>::of(NOBREAK)});
     for (const auto &spec : import_cases) {
-        std::string breaks;
+        loia::String breaks;
         for (const auto &type : spec.incoming) breaks += s18_break_xml(type);
         INFO("{}", breaks);
         auto opened = g_engine->open(as_bytes(s18_break_fixture(breaks)));
@@ -86,7 +81,7 @@ TEST("Read/LayoutBreakReplacementAndImportConflicts") {
 
         const auto preflight =
             document.edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{page_id, "LAYOUT_BREAK", engrave::Enum{"line"}},
-                                                      engrave::SetProperty{section_id, "unknown-property", int64_t{1}})});
+                                                      engrave::SetProperty{section_id, "unknown-property", loia::i64{1}})});
         REQUIRE(!preflight);
         CHECK(!preflight.error().poisoned);
         expect_s18_breaks(measure, {SECTION, PAGE});
@@ -148,7 +143,7 @@ TEST("Read/ExcerptLayoutBreaksStayIndependentFromMaster") {
     }
 
     // Adding a section break on master displaces a conflicting excerpt line break but keeps a coexisting page break.
-    for (const std::string type : {"line", "page"}) {
+    for (const loia::StrView type : {loia::StrView("line"), loia::StrView("page")}) {
         INFO("{}", type);
         auto opened = g_engine->open(as_bytes(s18_break_fixture("")));
         REQUIRE(opened);
@@ -175,9 +170,8 @@ TEST("Read/AuthoredAndAutomaticBeamGrouping") {
     // Automatic beams stay out of source queries/handles and update across BeamMode regrouping.
     {
         auto xml = legacy_segment_fixture("");
-        for (size_t at; (at = xml.find("<durationType>half</durationType>")) != std::string::npos;)
-            xml.replace(at, 33, "<durationType>eighth</durationType>");
-        xml.replace(xml.find("<durationType>eighth</durationType>"), 35, "<durationType>16th</durationType>");
+        replace_all(xml, "<durationType>half</durationType>", "<durationType>eighth</durationType>");
+        replace_first(xml, "<durationType>eighth</durationType>", "<durationType>16th</durationType>");
         auto opened = g_engine->open(as_bytes(xml));
         REQUIRE(opened);
         auto &document = **opened;
@@ -202,9 +196,8 @@ TEST("Read/AuthoredAndAutomaticBeamGrouping") {
     // Authored beam fragment geometry and stem direction survive regrouping and MSCX roundtrip.
     {
         auto xml = legacy_segment_fixture("");
-        for (size_t at; (at = xml.find("<durationType>half</durationType>")) != std::string::npos;)
-            xml.replace(at, 33, "<durationType>eighth</durationType>");
-        xml.insert(xml.find("<Chord>"), "<Beam><eid>F_F</eid><Fragment><y1>1.25</y1><y2>2.5</y2></Fragment></Beam>");
+        replace_all(xml, "<durationType>half</durationType>", "<durationType>eighth</durationType>");
+        insert_before(xml, "<Chord>", "<Beam><eid>F_F</eid><Fragment><y1>1.25</y1><y2>2.5</y2></Fragment></Beam>");
         auto opened = g_engine->open(as_bytes(xml));
         REQUIRE(opened);
         auto &document = **opened;
@@ -255,7 +248,7 @@ TEST("Read/GraceBeamsCrossStaffBoundariesAndSemanticArticulations") {
         REQUIRE(beam != nullptr);
         const auto beam_id = engrave::from_engine(beam->eid());
 
-        REQUIRE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{beam_id, "crossStaffMove", int64_t{-1}},
+        REQUIRE(document.edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{beam_id, "crossStaffMove", loia::i64{-1}},
                                                           engrave::SetProperty{beam_id, "StemDirection", engrave::Enum{"down"}})}));
         CHECK(beam->cross_staff_move() == -1);
         CHECK(beam->direction() == DirectionV::AUTO);
@@ -263,7 +256,7 @@ TEST("Read/GraceBeamsCrossStaffBoundariesAndSemanticArticulations") {
 
         REQUIRE(document.edit(
             {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::from_engine(graces[1]->eid()), "BeamMode", engrave::Enum{"begin"}},
-                                        engrave::SetProperty{beam_id, "crossStaffMove", int64_t{0}},
+                                        engrave::SetProperty{beam_id, "crossStaffMove", loia::i64{0}},
                                         engrave::SetProperty{beam_id, "StemDirection", engrave::Enum{"down"}})}));
         CHECK(beam->cross_staff_move() == 0);
         CHECK(graces[0]->stem_direction() == DirectionV::AUTO);
@@ -275,10 +268,9 @@ TEST("Read/GraceBeamsCrossStaffBoundariesAndSemanticArticulations") {
     // Rest anchor only joins an authored beam when BeamMode permits it.
     {
         auto xml = legacy_segment_fixture("");
-        for (size_t at; (at = xml.find("<durationType>half</durationType>")) != std::string::npos;)
-            xml.replace(at, 33, "<durationType>eighth</durationType>");
-        xml.insert(xml.find("<Chord>"),
-                   "<Beam><eid>F_F</eid></Beam><Rest><durationType>quarter</durationType><BeamMode>begin</BeamMode></Rest>");
+        replace_all(xml, "<durationType>half</durationType>", "<durationType>eighth</durationType>");
+        insert_before(xml, "<Chord>",
+                      "<Beam><eid>F_F</eid></Beam><Rest><durationType>quarter</durationType><BeamMode>begin</BeamMode></Rest>");
         auto opened = g_engine->open(as_bytes(xml));
         REQUIRE(opened);
         auto &document = **opened;
@@ -296,21 +288,21 @@ TEST("Read/GraceBeamsCrossStaffBoundariesAndSemanticArticulations") {
     }
 
     // Semantic dump distinguishes text, tapping, and normalized symbol articulations.
-    const std::array<std::pair<std::string_view, std::string_view>, 4> artics{{
+    const loia::Pair<loia::StrView, loia::StrView> artics[] = {
         {"<Articulation><subtype>Slap</subtype></Articulation>", "Slap"},
         {"<Tapping><hand>left</hand></Tapping>", "tapping:left"},
         {"<Tapping><hand>right</hand></Tapping>", "tapping:right"},
         {"<Articulation><subtype>articStaccatoBelow</subtype></Articulation>", "articStaccatoAbove"},
-    }};
+    };
     for (const auto &[element, expected] : artics) {
         INFO("{}", expected);
         auto xml = legacy_segment_fixture("");
-        xml.insert(xml.find("</Chord>"), element);
+        insert_before(xml, "</Chord>", element);
         auto opened = g_engine->open(as_bytes(xml));
         REQUIRE(opened);
         const auto dump = music::semantic_dump(&master_of(**opened));
         const auto &articulations = music::json_at(music::json_at(dump, "events")[0][0][0], "articulations");
         REQUIRE(articulations.size() == 1u);
-        CHECK((music::json_as<loia::String>(articulations[0])) == loia::StrView(expected.data(), expected.size()));
+        CHECK((music::json_as<loia::String>(articulations[0])) == expected);
     }
 }

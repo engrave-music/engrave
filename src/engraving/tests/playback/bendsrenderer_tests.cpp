@@ -20,10 +20,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include <initializer_list>
-
 #include <loia/algo.h>
 #include <loia/arc.h>
+#include <loia/initializer_list.h>
 #include <loia/optional.h>
 #include <loia/test.h>
 #include <loia/utility.h>
@@ -45,7 +44,7 @@ static constexpr duration_t quarter_note_duration = 500000; // 4/4 at 120 BPM
 static constexpr track_idx_t bends_track = staff2track(0);
 static constexpr track_idx_t dives_track = staff2track(2);
 
-using CurvePoints = std::initializer_list<loia::Pair<duration_percentage_t, pitch_level_t>>;
+using CurvePoints = loia::InitList<loia::Pair<duration_percentage_t, pitch_level_t>>;
 
 struct BendExpect {
     loia::Optional<pitch_level_t> pitch = loia::nullopt;

@@ -11,15 +11,11 @@
 //   --deterministic       create the engine with sequential ids (H13's child)
 //   --update-inventory    rewrite handle_inventory.json from the corpus
 //
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
-
 #include <loia/box.h>
 #include <loia/btree.h>
 #include <loia/fmt.h>
 #include <loia/hash_map.h>
+#include <loia/initializer_list.h>
 #include <loia/limits.h>
 #include <loia/optional.h>
 #include <loia/span.h>
@@ -149,23 +145,21 @@ extern bool g_deterministic;
 extern bool g_update_inventory;
 extern engrave::Engine *g_engine;
 
-inline std::string to_std(loia::StrView text) { return std::string(text.data(), text.size()); }
-
-inline std::string to_std(const loia::String &text) { return std::string(text.data(), text.size()); }
-
-std::string read_text(loia::StrView path);
-loia::Span<const loia::u8> as_bytes(std::string_view text);
-std::string text_of(const loia::Vec<loia::u8> &bytes);
+loia::String read_text(loia::StrView path);
+loia::Span<const loia::u8> as_bytes(loia::StrView text);
+loia::String text_of(const loia::Vec<loia::u8> &bytes);
+/// `text` with `count` bytes from `pos` replaced by `with` (an insertion when `count` is 0).
+loia::String spliced(loia::StrView text, loia::usize pos, loia::usize count, loia::StrView with);
 
 const char *class_name(IdClass value);
 MasterScore &master_of(engrave::Document &document);
 /// Whether an id still names an element that is part of the score.
 bool live(MasterScore &master, const ElementId &id);
 ElementId engine_id(const EngravingObject &object);
-std::string id_text(const EngravingObject &object);
-std::string object_name(const EngravingObject &object);
+loia::String id_text(const EngravingObject &object);
+loia::String object_name(const EngravingObject &object);
 /// Where an element is, for the inventory's evidence.
-std::string detail(const EngravingObject &object);
+loia::String detail(const EngravingObject &object);
 
 Note *first_note(Score &score);
 Segment *first_segment(Score &score, SegmentType kind);
@@ -207,37 +201,37 @@ void commit(MasterScore &master, const Function &function) {
 }
 
 loia::Optional<loia::Box<engrave::Document>> open_path(loia::StrView path);
-loia::Optional<loia::Box<engrave::Document>> open_text(std::string_view text, engrave::OpenOptions options = {});
-std::string export_mscz(engrave::Document &document);
-loia::BTreeMap<std::string, std::string> unzip_entries(std::string_view zip_bytes);
+loia::Optional<loia::Box<engrave::Document>> open_text(loia::StrView text, engrave::OpenOptions options = {});
+loia::String export_mscz(engrave::Document &document);
+loia::BTreeMap<loia::String, loia::String> unzip_entries(loia::StrView zip_bytes);
 /// The engine's own MSCX of the score (or of one of its excerpts). The version it
 /// carries is the current one, so the reader that repairs ids is the one under test.
-std::string export_mscx(engrave::Document &document, int excerpt_id = -1);
+loia::String export_mscx(engrave::Document &document, int excerpt_id = -1);
 /// The snapshot path: write the score and read it back into a new document.
 loia::Optional<loia::Box<engrave::Document>> reopen(engrave::Document &document);
 
 /// A corpus file with one of these extensions (any, when none is given).
-loia::String corpus_file(std::initializer_list<loia::StrView> extensions);
+loia::String corpus_file(loia::InitList<loia::StrView> extensions);
 /// Whether the corpus file is one the engine writes itself, rather than an import that
 /// brings its own layout quirks.
 bool written_by_engine(loia::StrView path);
 // Translate the historical composition input, including its part/instrument metadata.
-std::string composition_input();
-std::vector<Score *> native_scores(MasterScore &master);
+loia::String composition_input();
+loia::Vec<Score *> native_scores(MasterScore &master);
 void expect_no_layout(MasterScore &master);
-loia::BTreeMap<std::string, std::string> native_captures(engrave::Document &document, bool legacy = false);
-std::string source_native(Score &score);
+loia::BTreeMap<loia::String, loia::String> native_captures(engrave::Document &document, bool legacy = false);
+loia::String source_native(Score &score);
 
 /// What an element is beyond its id: its type, where it sits, and a payload that a
 /// save and reload has to preserve.
-std::string payload(const EngravingObject &object);
-std::string describe(const engrave::LiveId &entry);
+loia::String payload(const EngravingObject &object);
+loia::String describe(const engrave::LiveId &entry);
 /// Every id of the document and what it names, keyed by the id's text so that a
 /// failure prints ids rather than bytes.
-loia::BTreeMap<std::string, std::string> element_map(engrave::Document &document);
+loia::BTreeMap<loia::String, loia::String> element_map(engrave::Document &document);
 /// Compares two element maps, reporting the ids that differ rather than the whole map.
-void expect_same_ids(const loia::BTreeMap<std::string, std::string> &before, const loia::BTreeMap<std::string, std::string> &after,
-                     std::string_view what);
+void expect_same_ids(const loia::BTreeMap<loia::String, loia::String> &before, const loia::BTreeMap<loia::String, loia::String> &after,
+                     loia::StrView what);
 /// The first corpus score that has an element of this type with an id.
 loia::Optional<loia::Box<engrave::Document>> open_with(ElementType type);
 
@@ -258,36 +252,36 @@ struct Evidence {
 int class_strength(IdClass value);
 /// Feeds one open document to the inventory: what class each type declares, and whether
 /// the ids the walk hands out survive the score's own write and read.
-void inventory_evidence(engrave::Document &document, const std::string &source, loia::BTreeMap<std::string, Evidence> &evidence);
+void inventory_evidence(engrave::Document &document, loia::StrView source, loia::BTreeMap<loia::String, Evidence> &evidence);
 /// A score with one instance of every type an operation can create, made through the
 /// public edit API on a template. The corpus cannot show a type it has no instance of,
 /// so the Add pair table and the other creating operations are measured here too.
-loia::Optional<loia::Box<engrave::Document>> created_types_document(loia::HashSet<std::string> &types);
+loia::Optional<loia::Box<engrave::Document>> created_types_document(loia::HashSet<loia::String> &types);
 
 void expect_first_ids(engrave::Document &document);
 
 /// A current-version MSCX of an imported corpus score, plus one of its excerpts:
 /// the files the 5.00 reader reads, which is the reader that repairs ids.
 struct CraftedInput {
-    std::string master;
-    std::string excerpt;
+    loia::String master;
+    loia::String excerpt;
 };
 
 CraftedInput crafted_input();
 /// The spans of the text inside every <eid> element.
-std::vector<std::pair<loia::usize, loia::usize>> eid_spans(const std::string &text);
+loia::Vec<loia::Pair<loia::usize, loia::usize>> eid_spans(loia::StrView text);
 /// The text with the n-th id replaced.
-std::string with_eid(std::string text, loia::usize index, std::string_view value);
+loia::String with_eid(loia::StrView text, loia::usize index, loia::StrView value);
 /// The text with every id `from` renamed to `to`, which gives two elements one id.
-std::string with_copied_id(std::string text, std::string_view from, std::string_view to);
+loia::String with_copied_id(loia::StrView text, loia::StrView from, loia::StrView to);
 /// A corpus MSCX file that has ids of its own and, if asked, a tag.
-loia::String corpus_mscx(std::string_view tag);
+loia::String corpus_mscx(loia::StrView tag);
 /// The id texts of a corpus file, with the type of the element each names.
-loia::BTreeMap<std::string, std::string> id_types(const std::string &text);
-bool warned_about(engrave::Document &document, std::string_view text);
+loia::BTreeMap<loia::String, loia::String> id_types(loia::StrView text);
+bool warned_about(engrave::Document &document, loia::StrView text);
 
 /// Whether the crafted text gives the reader a duplicate to repair.
-bool reader_sees_duplicate(const std::string &text);
-void expect_repaired(const std::string &text);
+bool reader_sees_duplicate(loia::StrView text);
+void expect_repaired(loia::StrView text);
 
 } // namespace handles_test

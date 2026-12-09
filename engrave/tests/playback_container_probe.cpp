@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include <iostream>
-
 #include <loia/dyn.h>
 #include <loia/flat_set.h>
 #include <loia/hash_map.h>
@@ -82,5 +80,5 @@ int main() {
 
     loia::Box<loia::Dyn<ValueTrait>> boxed = loia::make_box<loia::Dyn<ValueTrait>, Value>();
     check(boxed->value() == 42);
-    std::cout << "cxx=" << __cplusplus << " move_calls=" << MoveWitness::moves << " loia_containers=ok dyn=42\n";
+    loia::println("cxx={} move_calls={} loia_containers=ok dyn=42", static_cast<long long>(__cplusplus), MoveWitness::moves);
 }

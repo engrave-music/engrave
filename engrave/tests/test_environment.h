@@ -1,15 +1,14 @@
 #pragma once
 
-#include <string>
-
 #include <loia/expected.h>
+#include <loia/str_view.h>
 #include <loia/string.h>
 
 namespace music::test {
 
 struct TestEnvironmentConfig {
-    std::string assets_dir;
-    std::string engraving_data_dir;
+    loia::String assets_dir;
+    loia::String engraving_data_dir;
 };
 
 // Discover and initialize the test environment from command-line arguments,
@@ -30,7 +29,7 @@ loia::Expected<void, loia::String> setup_test_environment(const TestEnvironmentC
 void teardown_test_environment();
 
 // Path discovery helpers:
-std::string find_assets_dir(const std::string &hint = "");
-std::string find_engraving_data_dir(const std::string &hint = "");
+loia::String find_assets_dir(loia::StrView hint = {});
+loia::String find_engraving_data_dir(loia::StrView hint = {});
 
 } // namespace music::test

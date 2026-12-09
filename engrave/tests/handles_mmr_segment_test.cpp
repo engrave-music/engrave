@@ -1,7 +1,6 @@
-#include <string>
-#include <vector>
-
+#include <loia/initializer_list.h>
 #include <loia/string.h>
+#include <loia/vec.h>
 
 #include "handles_test_fixture.h"
 
@@ -9,20 +8,20 @@ using namespace handles_test;
 
 namespace {
 
-std::vector<Segment *> source_segments(MasterScore &master) {
-    std::vector<Segment *> out;
+loia::Vec<Segment *> source_segments(MasterScore &master) {
+    loia::Vec<Segment *> out;
     for (auto *m = master.first_measure(); m; m = m->next_measure())
         for (auto *s = m->first(); s; s = s->next()) out.push_back(s);
     return out;
 }
 
-std::string write_inline_score(MasterScore &master) {
+loia::String write_inline_score(MasterScore &master) {
     muse::io::Buffer buffer;
     buffer.open(muse::io::IODevice::WRITE_ONLY);
     mu::engraving::rw::WriteInOutData inout(&master);
     inout.ctx.set_inline_style(true);
     CHECK(mu::engraving::write::Writer().write_score(&master, &buffer, &inout));
-    return std::string(reinterpret_cast<const char *>(buffer.data().data()), buffer.data().size());
+    return loia::String(reinterpret_cast<const char *>(buffer.data().data()), buffer.data().size());
 }
 
 } // namespace
@@ -48,7 +47,7 @@ TEST("MmrOutput/BoundaryRenderDiscardAndTogglePreserveSource") {
     const auto objects = engrave::document_objects(master);
     const auto segments = source_segments(master);
     const auto cold = write_inline_score(master);
-    for (const auto *tag : {"<multiMeasureRest>", "<mmRestLast>", "<MMRest>", "<MMRestRange>"}) CHECK(cold.find(tag) == std::string::npos);
+    for (const auto *tag : {"<multiMeasureRest>", "<mmRestLast>", "<MMRest>", "<MMRestRange>"}) CHECK(!cold.contains(tag));
     loia::Vec<loia::Vec<loia::u8>> baseline;
     for (int cycle = 0; cycle < 2; ++cycle) {
         auto svg = (*document)->render({.format = engrave::RenderFormat::SVG});
@@ -126,8 +125,8 @@ TEST("SegmentOutput/MixedBarlineKeepsAuthoredContentAndSourceIdentity") {
     REQUIRE(authored_query);
     REQUIRE(authored_query->elements.size() == 2u);
     const auto cold = write_inline_score(master);
-    CHECK(cold.find("<subtype>double</subtype>") != std::string::npos);
-    CHECK(cold.find("<Fermata>") != std::string::npos);
+    CHECK(cold.contains("<subtype>double</subtype>"));
+    CHECK(cold.contains("<Fermata>"));
     for (int cycle = 0; cycle < 2; ++cycle) {
         auto rendered = (*document)->render({.format = engrave::RenderFormat::SVG});
         REQUIRE(rendered, "{}", rendered.error().message.c_str());
@@ -142,7 +141,7 @@ TEST("SegmentOutput/MixedBarlineKeepsAuthoredContentAndSourceIdentity") {
         auto query = (*document)->query({.types = loia::Vec<loia::String>::of("BarLine", "Fermata")});
         REQUIRE(query);
         REQUIRE(query->elements.size() == 2u);
-        for (size_t i = 0; i < query->elements.size(); ++i) CHECK(query->elements[i].id == authored_query->elements[i].id);
+        for (loia::usize i = 0; i < query->elements.size(); ++i) CHECK(query->elements[i].id == authored_query->elements[i].id);
         master.layout_data_store()->clear();
         CHECK(write_inline_score(master) == cold);
         CHECK(engrave::document_objects(master) == objects);

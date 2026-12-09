@@ -1,9 +1,7 @@
-#include <algorithm>
-#include <array>
-#include <memory>
-#include <string_view>
-#include <utility>
-#include <vector>
+#include <loia/algo.h>
+#include <loia/array.h>
+#include <loia/initializer_list.h>
+#include <loia/utility.h>
 
 #include "engraving/editing/edittimesig.h"
 #include "read_test_fixture.h"
@@ -12,7 +10,7 @@ using namespace read_test;
 
 namespace {
 // C4 D4 E4(half) | F4 G4 A4(half) | 4/4 B4(half) C5(half), one staff.
-constexpr std::string_view note_line_rewrite_xml = R"(<museScore version="4.60"><Score><Division>480</Division>
+constexpr loia::StrView note_line_rewrite_xml = R"(<museScore version="4.60"><Score><Division>480</Division>
 <Part><Staff id="1"/><Instrument id="guitar"><trackName>Guitar</trackName><instrumentId>pluck.guitar</instrumentId></Instrument></Part>
 <Staff id="1">
 <Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
@@ -32,7 +30,7 @@ constexpr std::string_view note_line_rewrite_xml = R"(<museScore version="4.60">
 </Staff></Score></museScore>)";
 
 // 4/4 measure 1 holds a 3:2 half-note triplet [C4 (0), E4 (1/3), G4 (2/3)]; measure 2 has an explicit 4/4 TimeSig.
-constexpr std::string_view split_tuplet_xml = R"(<museScore version="4.60"><Score><Division>480</Division>
+constexpr loia::StrView split_tuplet_xml = R"(<museScore version="4.60"><Score><Division>480</Division>
 <Part><Staff id="1"/><Instrument id="guitar"><trackName>Guitar</trackName><instrumentId>pluck.guitar</instrumentId></Instrument></Part>
 <Staff id="1">
 <Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
@@ -52,9 +50,9 @@ bool is_note_owned_line(const mu::engraving::EngravingObject *object) {
     return object->is_glissando() || object->is_guitar_bend() || object->is_note_line();
 }
 
-std::vector<mu::engraving::Spanner *> live_note_lines(mu::engraving::Score &score) {
+loia::Vec<mu::engraving::Spanner *> live_note_lines(mu::engraving::Score &score) {
     using namespace mu::engraving;
-    std::vector<Spanner *> lines;
+    loia::Vec<Spanner *> lines;
     auto collect = [&](const Chord *chord) {
         for (const Note *note : chord->notes()) {
             for (Spanner *sp : note->spanner_for()) {
@@ -72,8 +70,9 @@ std::vector<mu::engraving::Spanner *> live_note_lines(mu::engraving::Score &scor
     return lines;
 }
 
-size_t parked_note_lines(mu::engraving::Score &score) {
-    return static_cast<size_t>(std::ranges::count_if(score.dummy()->owned(), is_note_owned_line));
+loia::usize parked_note_lines(mu::engraving::Score &score) {
+    const auto &owned = score.dummy()->owned();
+    return loia::count_if(owned.begin(), owned.end(), is_note_owned_line);
 }
 
 mu::engraving::Chord *chord_at(mu::engraving::Score &score, mu::engraving::Fraction tick, mu::engraving::track_idx_t track = 0) {
@@ -93,8 +92,10 @@ void expect_line_on(const mu::engraving::Spanner *line, int start_pitch, mu::eng
     CHECK(end->pitch() == end_pitch);
     CHECK(end->tick() == end_tick);
     CHECK(line->ownership_parent() == start);
-    CHECK(std::ranges::count(start->spanner_for(), line) == 1);
-    CHECK(std::ranges::count(end->spanner_back(), line) == 1);
+    const auto for_lines = start->spanner_for();
+    const auto back_lines = end->spanner_back();
+    CHECK(loia::count(for_lines.begin(), for_lines.end(), line) == 1u);
+    CHECK(loia::count(back_lines.begin(), back_lines.end(), line) == 1u);
 }
 
 bool split_tuplet_into_two_four(mu::engraving::MasterScore &master) {
@@ -259,7 +260,7 @@ TEST("Read/TimeSigRewritePreservesLinkedStaffAndExcerptNoteLines") {
 
     for (const engrave::Fraction meter : {engrave::Fraction{3, 4}, engrave::Fraction{4, 4}}) {
         INFO("{}", loia::format("meter {}/{}", meter.num, meter.den).c_str());
-        std::vector<SourceHandle> old_lines;
+        loia::Vec<SourceHandle> old_lines;
         for (Score *score : {static_cast<Score *>(&master), part})
             for (Spanner *line : live_note_lines(*score)) old_lines.push_back(registry.enroll(*line));
 
@@ -403,7 +404,7 @@ TEST("Read/TimeSigRewritePreservesGraceTiesAndSplitTupletLines") {
 
 TEST("Read/TupletAddDoesNotDuplicateExistingElement") {
     using namespace mu::engraving;
-    constexpr std::string_view xml = R"(<museScore version="4.60"><Score><Division>480</Division>
+    constexpr loia::StrView xml = R"(<museScore version="4.60"><Score><Division>480</Division>
 <Part><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName><instrumentId>keyboard.piano</instrumentId></Instrument></Part>
 <Staff id="1"><Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
 <Tuplet><normalNotes>2</normalNotes><actualNotes>3</actualNotes><baseNote>quarter</baseNote></Tuplet>
@@ -464,10 +465,10 @@ TEST("Read/NormalizeRepairsGraceTieTicksAndInvalidLyricMelismas") {
         auto *before = add_test_grace(main, NoteType::ACCIACCATURA);
         auto *after = add_test_grace(main, NoteType::GRACE8_AFTER);
         auto *start = before->notes().front();
-        std::unique_ptr<Tie> tie(Factory::create_tie(start));
+        DeletePtr<Tie> tie(Factory::create_tie(start));
         tie->set_end_note(after->notes().front());
         start->add(tie.get());
-        std::unique_ptr<Glissando> gliss(Factory::create_glissando(main->up_note()));
+        DeletePtr<Glissando> gliss(Factory::create_glissando(main->up_note()));
         gliss->set_note_span(main->up_note(), next->up_note());
         main->up_note()->add(gliss.get());
 
@@ -488,7 +489,7 @@ TEST("Read/NormalizeRepairsGraceTieTicksAndInvalidLyricMelismas") {
 
     // Invalid lyric melisma segments are cleared before repairing lyric ticks.
     for (const auto &[syllabic, ticks] :
-         std::array{std::pair{LyricsSyllabic::BEGIN, Lyrics::temp_melisma_ticks}, std::pair{LyricsSyllabic::MIDDLE, Fraction(1, 4)}}) {
+         loia::Array{loia::Pair{LyricsSyllabic::BEGIN, Lyrics::temp_melisma_ticks}, loia::Pair{LyricsSyllabic::MIDDLE, Fraction(1, 4)}}) {
         auto document = open_path(engrave::fs::join(engrave::fs::parent_path(write470_fixture()), "ties_mismatched.mscx"));
         REQUIRE(document);
         auto &master = master_of(**document);

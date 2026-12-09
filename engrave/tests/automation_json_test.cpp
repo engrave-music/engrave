@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <string_view>
-
 #include <loia/limits.h>
 #include <loia/math.h>
+#include <loia/str_view.h>
 #include <loia/test.h>
 #include <loia/variant.h>
 
@@ -18,7 +17,7 @@
 
 TEST("AutomationJson/ReadsLegacyFieldsAndWritesSixDecimalPlaces") {
     using namespace mu::engraving;
-    constexpr std::string_view source = R"([{"type":"Tempo","points":[
+    constexpr loia::StrView source = R"([{"type":"Tempo","points":[
         {"tick":2.5,"outValue":0.123456789,"inValueKind":"FromPrevious"},
         {"tick":480,"outValue":"wrong type","inValue":0.75,"generated":"yes"},
         {"tick":480,"outValue":1}
@@ -63,7 +62,7 @@ TEST("AutomationJson/ReadsLegacyFieldsAndWritesSixDecimalPlaces") {
 
 TEST("AutomationJson/SkipsMalformedCurvesAndTicks") {
     using namespace mu::engraving;
-    constexpr std::string_view source = R"([
+    constexpr loia::StrView source = R"([
         {"type":"Tempo"},
         {"type":"Tempo","points":null},
         {"type":"Tempo","points":{}},
@@ -99,7 +98,7 @@ TEST("AutomationJson/SkipsMalformedCurvesAndTicks") {
 
 TEST("AutomationJson/WritesScopedCurvesAndPreservesWideIntegers") {
     using namespace mu::engraving;
-    constexpr std::string_view source = R"([
+    constexpr loia::StrView source = R"([
         {"type":"Volume","partId":"4294967296","instrumentId":"flute/\"\n\u007f","points":[
             {"tick":0,"outValue":2147483648.0,"inValue":2147483647,"ease":[{"t":0.25,"value":-2147483648}]}
         ]},
@@ -202,7 +201,7 @@ TEST("AutomationJson/BoundaryTicksAreOverflowSafeInTimelineAndPlayback") {
     CHECK(timeline.utime2utick(-loia::infinity<double>()) == k_min);
     CHECK(timeline.utime2utick(loia::infinity<double>()) == k_max);
 
-    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+    constexpr loia::StrView xml = R"(<?xml version="1.0" encoding="UTF-8"?>
 <score-partwise version="4.0">
 <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
 <part id="P1"><measure number="1"><attributes><divisions>1</divisions>

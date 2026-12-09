@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2023 MuseScore Limited and others
 
-#include <memory>
-
 #include <loia/test.h>
 #include <loia/vec.h>
 
@@ -11,6 +9,7 @@
 #include "engraving/dom/repeatlist.h"
 #include "global/types/text_ops.h"
 #include "utils/scorerw.h"
+#include "utils/testutils.h"
 
 using namespace mu::engraving;
 
@@ -100,7 +99,7 @@ constexpr RepeatCase k_repeat_cases[] = {
 TEST("EngravingRepeatTests/RepeatCases") {
     const loia::String dir("repeat_data/");
     for (const RepeatCase &c : k_repeat_cases) {
-        std::unique_ptr<MasterScore> score(ScoreRW::read_score(dir + muse::text_ops::from_utf8(c.file)));
+        DeletePtr<MasterScore> score(ScoreRW::read_score(dir + muse::text_ops::from_utf8(c.file)));
         REQUIRE(score, "{}", c.file);
         score->set_expand_repeats(true);
 

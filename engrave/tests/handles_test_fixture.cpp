@@ -1,13 +1,8 @@
 #include "handles_test_fixture.h"
 
-#include <cstdio>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
-
 #include <loia/btree.h>
 #include <loia/hash_map.h>
+#include <loia/io.h>
 
 #include "global/types/text_ops.h"
 
@@ -31,14 +26,22 @@ bool g_update_inventory = false;
 
 engrave::Engine *g_engine = nullptr;
 
-std::string read_text(loia::StrView path) {
+loia::String read_text(loia::StrView path) {
     const auto text = engrave::fs::read_file_string(path);
-    return text ? to_std(*text) : std::string{};
+    return text ? loia::String(*text) : loia::String{};
 }
 
-loia::Span<const loia::u8> as_bytes(std::string_view text) { return loia::as_bytes(loia::Span<const char>(text.data(), text.size())); }
+loia::Span<const loia::u8> as_bytes(loia::StrView text) { return text.as_bytes(); }
 
-std::string text_of(const loia::Vec<loia::u8> &bytes) { return {reinterpret_cast<const char *>(bytes.data()), bytes.size()}; }
+loia::String text_of(const loia::Vec<loia::u8> &bytes) { return loia::String(reinterpret_cast<const char *>(bytes.data()), bytes.size()); }
+
+loia::String spliced(loia::StrView text, loia::usize pos, loia::usize count, loia::StrView with) {
+    loia::String out = loia::String::with_capacity(text.size() - count + with.size());
+    out.append(text.substr(0, pos));
+    out.append(with);
+    out.append(text.substr(pos + count));
+    return out;
+}
 
 const char *class_name(IdClass value) {
     switch (value) {
@@ -61,16 +64,16 @@ bool live(MasterScore &master, const ElementId &id) { return engrave::resolve(ma
 
 ElementId engine_id(const EngravingObject &object) { return engrave::from_engine(object.eid()); }
 
-std::string id_text(const EngravingObject &object) { return to_std(engrave::to_string(engine_id(object))); }
+loia::String id_text(const EngravingObject &object) { return engrave::to_string(engine_id(object)); }
 
-std::string object_name(const EngravingObject &object) { return std::string(object.type_name()); }
+loia::String object_name(const EngravingObject &object) { return loia::String(object.type_name()); }
 
 /// Where an element is, for the inventory's evidence.
-std::string detail(const EngravingObject &object) {
+loia::String detail(const EngravingObject &object) {
     if (!object.is_engraving_item()) return object_name(object);
     const auto &item = static_cast<const EngravingItem &>(object);
-    return to_std(loia::format("tick={} track={} parent={}", item.tick().ticks(), static_cast<long long>(item.track()),
-                               item.parent() ? item.parent()->type_name() : "null"));
+    return loia::format("tick={} track={} parent={}", item.tick().ticks(), static_cast<long long>(item.track()),
+                        item.parent() ? item.parent()->type_name() : "null");
 }
 
 Note *first_note(Score &score) {
@@ -114,24 +117,24 @@ EngravingObject *first_live(MasterScore &master, ElementType type) {
 
 loia::Optional<loia::Box<engrave::Document>> open_path(loia::StrView path) {
     auto document = g_engine->open(path);
-    CHECK(document, "{}: {}", to_std(path), document.error().message.c_str());
+    CHECK(document, "{}: {}", path, document.error().message.c_str());
     return document ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*document)) : loia::nullopt;
 }
 
-loia::Optional<loia::Box<engrave::Document>> open_text(std::string_view text, engrave::OpenOptions options) {
+loia::Optional<loia::Box<engrave::Document>> open_text(loia::StrView text, engrave::OpenOptions options) {
     auto document = g_engine->open(as_bytes(text), options);
     CHECK(document, "{}", document.error().message.c_str());
     return document ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*document)) : loia::nullopt;
 }
 
-std::string export_mscz(engrave::Document &document) {
+loia::String export_mscz(engrave::Document &document) {
     auto bytes = document.export_score({.format = engrave::Format::MSCZ});
     CHECK(bytes, "{}", bytes.error().message.c_str());
-    return bytes ? text_of(*bytes) : std::string{};
+    return bytes ? text_of(*bytes) : loia::String{};
 }
 
-loia::BTreeMap<std::string, std::string> unzip_entries(std::string_view zip_bytes) {
-    loia::BTreeMap<std::string, std::string> entries;
+loia::BTreeMap<loia::String, loia::String> unzip_entries(loia::StrView zip_bytes) {
+    loia::BTreeMap<loia::String, loia::String> entries;
     auto bytes = loia::Vec<loia::u8>::from_span(as_bytes(zip_bytes));
     muse::io::Buffer buffer(&bytes);
     if (!buffer.open(muse::io::IODevice::READ_ONLY)) return entries;
@@ -139,27 +142,26 @@ loia::BTreeMap<std::string, std::string> unzip_entries(std::string_view zip_byte
     if (zip.has_error()) return entries;
     for (const auto &info : zip.file_info_list()) {
         if (!info.is_file) continue;
-        const std::string name(info.file_path.data(), info.file_path.size());
-        const loia::Vec<loia::u8> data = zip.file_data(name);
-        entries[name] = std::string(reinterpret_cast<const char *>(data.data()), data.size());
+        const loia::Vec<loia::u8> data = zip.file_data(info.file_path);
+        entries[info.file_path] = text_of(data);
     }
     return entries;
 }
 
 /// The engine's own MSCX of the score (or of one of its excerpts). The version it
 /// carries is the current one, so the reader that repairs ids is the one under test.
-std::string export_mscx(engrave::Document &document, int excerpt_id) {
+loia::String export_mscx(engrave::Document &document, int excerpt_id) {
     music::ExportOptions options;
     options.excerpt_id = excerpt_id;
     auto exported =
         music::export_native_score(engrave::DocumentAccess::context(document), engrave::DocumentAccess::project(document), "mscx", options);
     CHECK(exported, "{}", exported.error().message.c_str());
-    return exported ? to_std(*exported) : std::string{};
+    return exported ? loia::String(*exported) : loia::String{};
 }
 
 /// The snapshot path: write the score and read it back into a new document.
 loia::Optional<loia::Box<engrave::Document>> reopen(engrave::Document &document) {
-    const std::string mscz = export_mscz(document);
+    const loia::String mscz = export_mscz(document);
     if (mscz.empty()) return loia::nullopt;
     auto copy = g_engine->open(as_bytes(mscz));
     CHECK(copy, "{}", copy.error().message.c_str());
@@ -167,7 +169,7 @@ loia::Optional<loia::Box<engrave::Document>> reopen(engrave::Document &document)
 }
 
 /// A corpus file with one of these extensions (any, when none is given).
-loia::String corpus_file(std::initializer_list<loia::StrView> extensions) {
+loia::String corpus_file(loia::InitList<loia::StrView> extensions) {
     for (const auto &path : g_corpus) {
         if (extensions.size() == 0) return path;
         const loia::StrView ext = engrave::fs::extension(path);
@@ -186,60 +188,58 @@ bool written_by_engine(loia::StrView path) {
 }
 
 // Translate the historical composition input, including its part/instrument metadata.
-std::string composition_input() {
-    const std::string raw = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/golden/created.json"));
-    const auto score = music::parse_json(loia::StrView(raw.data(), raw.size()));
+loia::String composition_input() {
+    const loia::String raw = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/golden/created.json"));
+    const auto score = music::parse_json(raw);
     if (!score) loia::panic("invalid created.json");
-    const auto escaped = [](const music::Json &value) { return to_std(muse::text_ops::xml_escape(music::json_as<loia::String>(value))); };
+    const auto escaped = [](const music::Json &value) { return muse::text_ops::xml_escape(music::json_as<loia::String>(value)); };
     const auto parts = music::json_at(*score, "parts").elements();
-    std::string xml =
+    loia::String xml =
         "<score-partwise version=\"4.0\"><work><work-title>" + escaped(music::json_at(*score, "title")) + "</work-title></work><part-list>";
-    for (size_t i = 0; i < parts.size(); ++i) {
-        const auto id = "P" + std::to_string(i + 1);
+    for (loia::usize i = 0; i < parts.size(); ++i) {
+        const auto id = loia::format("P{}", i + 1);
         const auto name = escaped(music::json_at(parts[i], "name"));
-        xml += to_std(loia::format("<score-part id=\"{}\"><part-name>{}</part-name><score-instrument id=\"{}-I1\">"
-                                   "<instrument-name>{}</instrument-name></score-instrument><midi-instrument id=\"{}-I1\">"
-                                   "<midi-channel>{}</midi-channel><midi-program>{}</midi-program></midi-instrument></score-part>",
-                                   id, name, id, name, id, i < 9 ? i + 1 : i + 2,
-                                   music::json_as<int>(music::json_at(parts[i], "midiProgram"))));
+        xml += loia::format("<score-part id=\"{}\"><part-name>{}</part-name><score-instrument id=\"{}-I1\">"
+                            "<instrument-name>{}</instrument-name></score-instrument><midi-instrument id=\"{}-I1\">"
+                            "<midi-channel>{}</midi-channel><midi-program>{}</midi-program></midi-instrument></score-part>",
+                            id, name, id, name, id, i < 9 ? i + 1 : i + 2, music::json_as<int>(music::json_at(parts[i], "midiProgram")));
     }
     xml += "</part-list>";
     const loia::Pair<int, loia::StrView> type_entries[] = {
         {120, "16th"}, {240, "eighth"}, {480, "quarter"}, {960, "half"}, {1920, "whole"}};
     const auto types = loia::HashMap<int, loia::StrView>::from_span(type_entries);
-    constexpr std::string_view steps = "CCDDEFFGGAAB";
-    for (size_t i = 0; i < parts.size(); ++i) {
-        xml += to_std(loia::format("<part id=\"P{}\">", i + 1));
+    constexpr loia::StrView steps = "CCDDEFFGGAAB";
+    for (loia::usize i = 0; i < parts.size(); ++i) {
+        xml += loia::format("<part id=\"P{}\">", i + 1);
         int number = 0;
         for (const auto &measure : music::json_at(parts[i], "measures").elements()) {
-            xml += to_std(loia::format("<measure number=\"{}\">", ++number));
+            xml += loia::format("<measure number=\"{}\">", ++number);
             if (number == 1) {
                 xml += "<attributes><divisions>480</divisions><time><beats>4</beats><beat-type>4</beat-type></time>"
                        "<clef><sign>G</sign><line>2</line></clef></attributes>";
                 if (i == 0) {
                     const int tempo = music::json_as<int>(music::json_at(*score, "tempo"));
-                    xml += to_std(loia::format("<direction><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>{}"
-                                               "</per-minute></metronome></direction-type><sound tempo=\"{}\"/></direction>",
-                                               tempo, tempo));
+                    xml += loia::format("<direction><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>{}"
+                                        "</per-minute></metronome></direction-type><sound tempo=\"{}\"/></direction>",
+                                        tempo, tempo);
                 }
             }
             for (const auto &note : music::json_at(measure, "notes").elements()) {
                 const auto pitches = music::json_at(note, "pitches").elements();
                 const int ticks = music::json_as<int>(music::json_at(note, "ticks"));
-                for (size_t n = 0; n < loia::max(size_t{1}, pitches.size()); ++n) {
+                for (loia::usize n = 0; n < loia::max(loia::usize{1}, pitches.size()); ++n) {
                     xml += n ? "<note><chord/>" : "<note>";
                     if (pitches.empty())
                         xml += "<rest/>";
                     else {
                         const int pitch = music::json_as<int>(pitches[n]);
-                        xml += to_std(
-                            loia::format("<pitch><step>{}</step>{}<octave>{}</octave></pitch>", steps[pitch % 12],
-                                         pitch % 12 == 1 || pitch % 12 == 3 || pitch % 12 == 6 || pitch % 12 == 8 || pitch % 12 == 10 ?
-                                             "<alter>1</alter>" :
-                                             "",
-                                         pitch / 12 - 1));
+                        xml += loia::format("<pitch><step>{}</step>{}<octave>{}</octave></pitch>", steps[pitch % 12],
+                                            pitch % 12 == 1 || pitch % 12 == 3 || pitch % 12 == 6 || pitch % 12 == 8 || pitch % 12 == 10 ?
+                                                "<alter>1</alter>" :
+                                                "",
+                                            pitch / 12 - 1);
                     }
-                    xml += to_std(loia::format("<duration>{}</duration><voice>1</voice><type>{}</type></note>", ticks, types.at(ticks)));
+                    xml += loia::format("<duration>{}</duration><voice>1</voice><type>{}</type></note>", ticks, types.at(ticks));
                 }
             }
             xml += "</measure>";
@@ -249,8 +249,8 @@ std::string composition_input() {
     return xml + "</score-partwise>";
 }
 
-std::vector<Score *> native_scores(MasterScore &master) {
-    std::vector<Score *> scores{&master};
+loia::Vec<Score *> native_scores(MasterScore &master) {
+    auto scores = loia::Vec<Score *>::of(&master);
     for (const auto *excerpt : master.excerpts()) scores.push_back(excerpt->excerpt_score());
     return scores;
 }
@@ -263,16 +263,15 @@ void expect_no_layout(MasterScore &master) {
     }
 }
 
-loia::BTreeMap<std::string, std::string> native_captures(engrave::Document &document, bool legacy) {
-    loia::BTreeMap<std::string, std::string> captures;
+loia::BTreeMap<loia::String, loia::String> native_captures(engrave::Document &document, bool legacy) {
+    loia::BTreeMap<loia::String, loia::String> captures;
     for (auto *score : native_scores(master_of(document))) {
         for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
-            for (const auto version : {"5.00", "4.70"}) {
-                if (!legacy && version == std::string_view("4.70")) continue;
+            for (const char *version : {"5.00", "4.70"}) {
+                if (!legacy && loia::StrView(version) == "4.70") continue;
                 engrave::ExportOptions options{.format = format, .native_version = version};
                 if (!score->is_master()) options.score.excerpt = engine_id(*score);
-                const auto key =
-                    to_std(loia::format("{}/{}/{}", id_text(*score), version, format == engrave::Format::MSCX ? "mscx" : "mscz"));
+                const auto key = loia::format("{}/{}/{}", id_text(*score), version, format == engrave::Format::MSCX ? "mscx" : "mscz");
                 INFO("{}", key);
                 const auto output = document.export_score(options);
                 CHECK(output, "{}", output.error().message.c_str());
@@ -293,54 +292,54 @@ loia::BTreeMap<std::string, std::string> native_captures(engrave::Document &docu
     return captures;
 }
 
-std::string source_native(Score &score) {
+loia::String source_native(Score &score) {
     muse::io::Buffer buffer;
     buffer.open(muse::io::IODevice::WRITE_ONLY);
     mu::engraving::rw::WriteInOutData inout(&score);
     inout.ctx.set_inline_style(true);
     CHECK(mu::engraving::write::Writer().write_score(&score, &buffer, &inout));
-    return std::string(reinterpret_cast<const char *>(buffer.data().data()), buffer.data().size());
+    return loia::String(reinterpret_cast<const char *>(buffer.data().data()), buffer.data().size());
 }
 
 /// What an element is beyond its id: its type, where it sits, and a payload that a
 /// save and reload has to preserve.
-std::string payload(const EngravingObject &object) {
+loia::String payload(const EngravingObject &object) {
     if (object.type() == ElementType::NOTE) {
         const auto &note = static_cast<const Note &>(object);
-        return to_std(loia::format("pitch={} tpc={}", note.pitch(), note.tpc1()));
+        return loia::format("pitch={} tpc={}", note.pitch(), note.tpc1());
     }
     if (object.type() == ElementType::MEASURE) {
-        return to_std(loia::format("ticks={}", static_cast<const Measure &>(object).ticks().ticks()));
+        return loia::format("ticks={}", static_cast<const Measure &>(object).ticks().ticks());
     }
     if (object.is_chord_rest()) {
         const auto &element = static_cast<const mu::engraving::ChordRest &>(object);
-        return to_std(loia::format("ticks={}", element.duration_type().ticks().ticks()));
+        return loia::format("ticks={}", element.duration_type().ticks().ticks());
     }
     if (object.is_text_base()) {
-        return "text=" + to_std(static_cast<const mu::engraving::TextBase &>(object).plain_text());
+        return "text=" + static_cast<const mu::engraving::TextBase &>(object).plain_text();
     }
     return {};
 }
 
-std::string describe(const engrave::LiveId &entry) {
+loia::String describe(const engrave::LiveId &entry) {
     const EngravingObject &object = *entry.object;
-    return to_std(loia::format("{} score={} tick={} track={} {}", object.type_name(), entry.placement.score, entry.placement.tick,
-                               entry.placement.track, payload(object)));
+    return loia::format("{} score={} tick={} track={} {}", object.type_name(), entry.placement.score, entry.placement.tick,
+                        entry.placement.track, payload(object));
 }
 
 /// Every id of the document and what it names, keyed by the id's text so that a
 /// failure prints ids rather than bytes.
-loia::BTreeMap<std::string, std::string> element_map(engrave::Document &document) {
-    loia::BTreeMap<std::string, std::string> elements;
+loia::BTreeMap<loia::String, loia::String> element_map(engrave::Document &document) {
+    loia::BTreeMap<loia::String, loia::String> elements;
     for (const engrave::LiveId &entry : engrave::live_ids(master_of(document))) {
-        elements.emplace(to_std(engrave::to_string(entry.id)), describe(entry));
+        elements.emplace(engrave::to_string(entry.id), describe(entry));
     }
     return elements;
 }
 
 /// Compares two element maps, reporting the ids that differ rather than the whole map.
-void expect_same_ids(const loia::BTreeMap<std::string, std::string> &before, const loia::BTreeMap<std::string, std::string> &after,
-                     std::string_view what) {
+void expect_same_ids(const loia::BTreeMap<loia::String, loia::String> &before, const loia::BTreeMap<loia::String, loia::String> &after,
+                     loia::StrView what) {
     for (const auto &[id, description] : before) {
         const auto found = after.find(id);
         if (found == after.end()) {
@@ -372,9 +371,9 @@ void expect_inv(engrave::Document &document) {
 
     // The register is a bijection: an entry's element reports that id, and the id of a
     // persisted element names an element of the document.
-    loia::HashSet<std::string> registered;
+    loia::HashSet<loia::String> registered;
     for (const auto &[eid, object] : master.eid_register()->entries()) {
-        const std::string text = to_std(eid.to_string());
+        const loia::String text = eid.to_string();
         REQUIRE(eid.is_valid(), "an invalid id is registered");
         CHECK(object->eid() == eid, "{}: the reverse entry disagrees", text);
         CHECK(registered.insert(text).second, "{} is registered twice", text);
@@ -387,7 +386,7 @@ void expect_inv(engrave::Document &document) {
 
     // Every element that should have an id has one, and the register maps it back to it.
     for (const engrave::LiveId &entry : engrave::live_ids(master)) {
-        const std::string entry_id = to_std(engrave::to_string(entry.id));
+        const loia::String entry_id = engrave::to_string(entry.id);
         CHECK(registered.contains(entry_id), "{} {} is not registered", object_name(*entry.object), entry_id);
         CHECK(master.eid_register()->item_from_eid(engrave::to_engine(entry.id)) == entry.object, "{} names another element", entry_id);
         CHECK(master.eid_register()->live_item(master.eid_register()->handle_of(entry.object)) == entry.object,
@@ -411,7 +410,7 @@ int class_strength(IdClass value) {
 
 /// Feeds one open document to the inventory: what class each type declares, and whether
 /// the ids the walk hands out survive the score's own write and read.
-void inventory_evidence(engrave::Document &document, const std::string &source, loia::BTreeMap<std::string, Evidence> &evidence) {
+void inventory_evidence(engrave::Document &document, loia::StrView source, loia::BTreeMap<loia::String, Evidence> &evidence) {
     MasterScore &master = master_of(document);
 
     // The id of every object, and whether the walk is what gave it: the objects
@@ -419,9 +418,9 @@ void inventory_evidence(engrave::Document &document, const std::string &source, 
     // generated element stays out of it: it never gets one and its ids do not name
     // anything a caller can hold.
     struct Probed {
-        std::string type;
+        loia::String type;
         bool assigned = false;
-        std::string detail;
+        loia::String detail;
     };
 
     loia::BTreeMap<ElementId, Probed> probed;
@@ -445,16 +444,14 @@ void inventory_evidence(engrave::Document &document, const std::string &source, 
 
     auto reloaded = reopen(document);
     if (!reloaded) return;
-    loia::BTreeMap<ElementId, std::string> after;
+    loia::BTreeMap<ElementId, loia::String> after;
     for (EngravingObject *object : engrave::document_objects(master_of(**reloaded))) {
         if (object->eid().is_valid()) after.emplace(engine_id(*object), object_name(*object));
     }
     for (const auto &[id, entry] : probed) {
         const auto found = after.find(id);
         if (found == after.end() || found->second != entry.type) {
-            if (entry.assigned)
-                std::fprintf(stderr, "LOST %s %s %s %s\n", source.c_str(), entry.type.c_str(), engrave::to_string(id).c_str(),
-                             entry.detail.c_str());
+            if (entry.assigned) loia::eprintln("LOST {} {} {} {}", source, entry.type, engrave::to_string(id), entry.detail);
             continue;
         }
         Evidence &row = evidence[entry.type];
@@ -465,7 +462,7 @@ void inventory_evidence(engrave::Document &document, const std::string &source, 
 /// A score with one instance of every type an operation can create, made through the
 /// public edit API on a template. The corpus cannot show a type it has no instance of,
 /// so the Add pair table and the other creating operations are measured here too.
-loia::Optional<loia::Box<engrave::Document>> created_types_document(loia::HashSet<std::string> &types) {
+loia::Optional<loia::Box<engrave::Document>> created_types_document(loia::HashSet<loia::String> &types) {
     auto created = g_engine->create_document({.template_id = "Treble_Clef"});
     if (!created) {
         CHECK(false, "the Treble_Clef template: {}", created.error().message.c_str());
@@ -491,14 +488,14 @@ loia::Optional<loia::Box<engrave::Document>> created_types_document(loia::HashSe
     };
     // What the operations before this one made, for the operations that name an element
     // of their own batch or of an earlier one.
-    std::vector<loia::Optional<ElementId>> chords;
+    loia::Vec<loia::Optional<ElementId>> chords;
     loia::Optional<ElementId> note;
-    const auto apply = [&doc, &types](std::string_view what, const engrave::Op &op) -> loia::Optional<engrave::EditResult> {
+    const auto apply = [&doc, &types](loia::StrView what, const engrave::Op &op) -> loia::Optional<engrave::EditResult> {
         loia::HashSet<const EngravingObject *> before;
         for (EngravingObject *object : engrave::document_objects(master_of(doc))) before.insert(object);
         auto result = doc.edit(engrave::Batch{loia::Vec<engrave::Op>::of(op)});
         if (!result) {
-            CHECK(false, "{}: {}: {}", what, to_std(engrave::to_string(result.error().code)), result.error().message.c_str());
+            CHECK(false, "{}: {}: {}", what, engrave::to_string(result.error().code), result.error().message.c_str());
             return loia::nullopt;
         }
         for (EngravingObject *object : engrave::document_objects(master_of(doc))) {
@@ -506,7 +503,7 @@ loia::Optional<loia::Box<engrave::Document>> created_types_document(loia::HashSe
         }
         return loia::move(*result);
     };
-    const auto enter = [&](std::string_view what, loia::i64 num, loia::i64 den,
+    const auto enter = [&](loia::StrView what, loia::i64 num, loia::i64 den,
                            loia::Vec<engrave::Pitch> pitches) -> loia::Optional<ElementId> {
         const auto result = apply(what, engrave::EnterNotes{address(num, den), {1, 4}, loia::move(pitches)});
         if (!result || result->ops.empty() || result->ops[0].created.empty()) return loia::nullopt;
@@ -556,7 +553,7 @@ loia::Optional<loia::Box<engrave::Document>> created_types_document(loia::HashSe
 
 void expect_first_ids(engrave::Document &document) {
     MasterScore &master = master_of(document);
-    loia::HashMap<std::string, std::string> by_text;
+    loia::HashMap<loia::String, loia::String> by_text;
     int exposed = 0;
     for (EngravingObject *object : engrave::document_objects(master)) {
         if (!engrave::takes_id(*object)) continue;
@@ -564,7 +561,7 @@ void expect_first_ids(engrave::Document &document) {
         REQUIRE(eid.is_valid(), "{} has no id", object_name(*object));
         // The public text form is the engine's, byte for byte.
         CHECK(engrave::to_string(engrave::from_engine(eid)) == eid.to_string());
-        const auto [entry, inserted] = by_text.emplace(to_std(eid.to_string()), object_name(*object));
+        const auto [entry, inserted] = by_text.emplace(eid.to_string(), object_name(*object));
         CHECK(inserted, "id {} names both {} and {}", entry->first, entry->second, object_name(*object));
         ++exposed;
     }
@@ -582,8 +579,8 @@ CraftedInput crafted_input() {
         MasterScore &master = master_of(**document);
         if (master.excerpts().empty()) loia::ignore = music::generate_score_excerpts(&master);
         engrave::assign_missing_ids(master);
-        std::string written = export_mscx(**document);
-        if (written.find("version=\"5.00\"") == std::string::npos) continue;
+        loia::String written = export_mscx(**document);
+        if (!written.contains("version=\"5.00\"")) continue;
         input.master = loia::move(written);
         if (!master.excerpts().empty()) input.excerpt = export_mscx(**document, 0);
         return input;
@@ -592,78 +589,76 @@ CraftedInput crafted_input() {
 }
 
 /// The spans of the text inside every <eid> element.
-std::vector<std::pair<loia::usize, loia::usize>> eid_spans(const std::string &text) {
-    std::vector<std::pair<loia::usize, loia::usize>> spans;
-    const std::string open = "<eid>";
-    const std::string close = "</eid>";
-    for (loia::usize at = text.find(open); at != std::string::npos; at = text.find(open, at)) {
-        const loia::usize start = at + open.size();
-        const loia::usize end = text.find(close, start);
-        if (end == std::string::npos) break;
-        spans.emplace_back(start, end);
+loia::Vec<loia::Pair<loia::usize, loia::usize>> eid_spans(loia::StrView text) {
+    loia::Vec<loia::Pair<loia::usize, loia::usize>> spans;
+    constexpr loia::StrView open = "<eid>";
+    constexpr loia::StrView close = "</eid>";
+    for (auto at = text.find(open); at; at = text.find(open, *at)) {
+        const loia::usize start = *at + open.size();
+        const auto end = text.find(close, start);
+        if (!end) break;
+        spans.push_back({start, *end});
         at = end;
     }
     return spans;
 }
 
 /// The text with the n-th id replaced.
-std::string with_eid(std::string text, loia::usize index, std::string_view value) {
+loia::String with_eid(loia::StrView text, loia::usize index, loia::StrView value) {
     const auto spans = eid_spans(text);
-    if (index >= spans.size()) return text;
-    text.replace(spans[index].first, spans[index].second - spans[index].first, value);
-    return text;
+    if (index >= spans.size()) return loia::String(text);
+    return spliced(text, spans[index].first, spans[index].second - spans[index].first, value);
 }
 
 /// The text with every id `from` renamed to `to`, which gives two elements one id.
-std::string with_copied_id(std::string text, std::string_view from, std::string_view to) {
-    const std::string needle = ">" + std::string(from) + "<";
-    const std::string replacement = ">" + std::string(to) + "<";
-    for (loia::usize at = text.find(needle); at != std::string::npos; at = text.find(needle, at + replacement.size())) {
-        text.replace(at, needle.size(), replacement);
+loia::String with_copied_id(loia::StrView text, loia::StrView from, loia::StrView to) {
+    const loia::String needle = ">" + loia::String(from) + "<";
+    const loia::String replacement = ">" + loia::String(to) + "<";
+    loia::String out(text);
+    for (auto at = out.find(needle); at; at = out.find(needle, *at + replacement.size())) {
+        out = spliced(out, *at, needle.size(), replacement);
     }
-    return text;
+    return out;
 }
 
 /// A corpus MSCX file that has ids of its own and, if asked, a tag.
-loia::String corpus_mscx(std::string_view tag) {
+loia::String corpus_mscx(loia::StrView tag) {
     for (const auto &path : g_corpus) {
         if (engrave::fs::extension(path) != ".mscx") continue;
-        const std::string text = read_text(path);
-        if (text.find("<eid>") == std::string::npos) continue;
-        if (!tag.empty() && text.find(tag) == std::string::npos) continue;
+        const loia::String text = read_text(path);
+        if (!text.contains("<eid>")) continue;
+        if (!tag.empty() && !text.contains(tag)) continue;
         return path;
     }
     return {};
 }
 
 /// The id texts of a corpus file, with the type of the element each names.
-loia::BTreeMap<std::string, std::string> id_types(const std::string &text) {
-    loia::BTreeMap<std::string, std::string> types;
+loia::BTreeMap<loia::String, loia::String> id_types(loia::StrView text) {
+    loia::BTreeMap<loia::String, loia::String> types;
     auto document = open_text(text);
     if (!document) return types;
     for (const engrave::LiveId &entry : engrave::live_ids(master_of(**document))) {
-        types.emplace(to_std(engrave::to_string(entry.id)), object_name(*entry.object));
+        types.emplace(engrave::to_string(entry.id), object_name(*entry.object));
     }
     return types;
 }
 
-bool warned_about(engrave::Document &document, std::string_view text) {
+bool warned_about(engrave::Document &document, loia::StrView text) {
     for (const auto &diagnostic : document.diagnostics()) {
-        if (diagnostic.severity == engrave::Severity::WARNING &&
-            std::string_view(diagnostic.message.data(), diagnostic.message.size()).find(text) != std::string_view::npos)
-            return true;
+        if (diagnostic.severity == engrave::Severity::WARNING && loia::StrView(diagnostic.message).contains(text)) return true;
     }
     return false;
 }
 
 /// Whether the crafted text gives the reader a duplicate to repair.
-bool reader_sees_duplicate(const std::string &text) {
+bool reader_sees_duplicate(loia::StrView text) {
     auto document = open_text(text);
     if (!document) return false;
     return master_of(**document).eid_register()->repairs().duplicate > 0;
 }
 
-void expect_repaired(const std::string &text) {
+void expect_repaired(loia::StrView text) {
     auto document = open_text(text);
     REQUIRE(document);
     MasterScore &master = master_of(**document);

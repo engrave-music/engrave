@@ -1,17 +1,14 @@
-#include <algorithm>
-#include <string>
-#include <utility>
-#include <vector>
-
+#include <loia/algo.h>
 #include <loia/btree.h>
 #include <loia/flat_set.h>
+#include <loia/initializer_list.h>
 
 #include "handles_test_fixture.h"
 
 using namespace handles_test;
 
 TEST("NativeSave/ColdEqualsWarm") {
-    std::vector<loia::String> inputs;
+    loia::Vec<loia::String> inputs;
     const auto entries = engrave::fs::list_directory(engrave::fs::join(g_source_root, "tests/data/inputs/golden"));
     REQUIRE(entries);
     for (const auto &entry : *entries) {
@@ -21,10 +18,10 @@ TEST("NativeSave/ColdEqualsWarm") {
          {"evening.musicxml", "mmr-boundary.mscx", "segment-purity.mscx", "segment-range.mscx", "stave-sharing.mscx",
           "stave-sharing-voices.mscx", "stave-sharing-mmr.mscx", "native-save-overrides.mscx", "native-save-overrides-460.mscx"})
         inputs.push_back(engrave::fs::join(g_source_root, "tests/data/inputs", name));
-    std::sort(inputs.begin(), inputs.end());
+    loia::sort(inputs.begin(), inputs.end());
     for (const auto &path : inputs) {
         const loia::StrView fname = engrave::fs::filename(path);
-        INFO("{}", std::string(fname.data(), fname.size()));
+        INFO("{}", fname);
         auto opened = engrave::fs::extension(path) == ".json" ? g_engine->open(as_bytes(composition_input())) : g_engine->open(path);
         REQUIRE(opened, "{}", opened.error().message.c_str());
         auto &document = **opened;
@@ -152,11 +149,11 @@ TEST("NativeSave/TestModeKeepsAuthoredOverridesAndOmitsGeometry") {
     const auto &xml = cold.begin()->second;
     for (const auto authored : {"<minDistance>3.25</minDistance>", "<y1>-3.25</y1>", "<y2>-2.5</y2>", "<y1>1.25</y1>", "<y2>2.75</y2>",
                                 "<o2 x=\"1.5\" y=\"-0.75\"", "<offset x=\"2\" y=\"1\"", "<off2 x=\"-1\" y=\"0.5\""})
-        CHECK(xml.find(authored) != std::string::npos, "{}", authored);
+        CHECK(xml.contains(authored), "{}", authored);
     auto copy = open_text(xml);
     REQUIRE(copy);
     const auto &spanners = master_of(**copy).spanner_map().map();
-    auto slur = std::ranges::find_if(spanners, [](const auto &entry) { return entry.second->is_slur(); });
+    auto slur = loia::find_if(spanners.begin(), spanners.end(), [](const auto &entry) { return entry.second->is_slur(); });
     REQUIRE(slur != spanners.end());
     const auto *distance = slur->second->authored_overrides.find({AuthoredChildRole::SPANNER_SEGMENT}, Pid::MIN_DISTANCE);
     REQUIRE(distance != nullptr);
@@ -165,11 +162,11 @@ TEST("NativeSave/TestModeKeepsAuthoredOverridesAndOmitsGeometry") {
     const auto warm = native_captures(**document);
     CHECK(cold == warm);
     for (const auto &[key, saved] : warm) {
-        CHECK(saved.find("<l1>") == std::string::npos, "{}", key);
-        CHECK(saved.find("<l2>") == std::string::npos, "{}", key);
+        CHECK(!saved.contains("<l1>"), "{}", key);
+        CHECK(!saved.contains("<l2>"), "{}", key);
         const auto first = saved.find("<Beam>");
-        REQUIRE(first != std::string::npos);
-        CHECK(saved.find("<Beam>", first + 1) == std::string::npos);
+        REQUIRE(first.has_value());
+        CHECK(!saved.find("<Beam>", *first + 1).has_value());
     }
 }
 
@@ -186,13 +183,15 @@ TEST("NativeSave/LinkedPartEditSavesColdAndPreservesAppearanceUnlink") {
     for (auto *selected : native_scores(master)) {
         engrave::ExportOptions options{.format = engrave::Format::MSCZ};
         if (!selected->is_master()) options.score.excerpt = engine_id(*selected);
-        std::vector<std::pair<uint64_t, uint64_t>> counts;
-        for (auto *score : native_scores(master)) counts.emplace_back(score->layout_state.whole_count, score->layout_state.range_count);
+        loia::Vec<loia::Pair<loia::u64, loia::u64>> counts;
+        for (auto *score : native_scores(master)) counts.push_back({score->layout_state.whole_count, score->layout_state.range_count});
         const auto saved = (*document)->export_score(options);
         REQUIRE(saved);
-        size_t index = 0;
-        for (auto *score : native_scores(master))
-            CHECK(std::pair(score->layout_state.whole_count, score->layout_state.range_count) == counts[index++]);
+        loia::usize index = 0;
+        for (auto *score : native_scores(master)) {
+            const loia::Pair<loia::u64, loia::u64> current{score->layout_state.whole_count, score->layout_state.range_count};
+            CHECK(current == counts[index++]);
+        }
         auto copy = g_engine->open(saved->as_span(), {.format = engrave::Format::MSCZ});
         REQUIRE(copy);
         auto &reloaded = master_of(**copy);
@@ -204,7 +203,8 @@ TEST("NativeSave/LinkedPartEditSavesColdAndPreservesAppearanceUnlink") {
             const auto peer = engrave::resolve(reloaded, *engrave::element_id_from_string("I_I"));
             REQUIRE((peer && peer->object->is_note()));
             CHECK(to_note(peer->object)->color() == muse::draw::Color(0, 0, 0, 255));
-            CHECK(std::ranges::contains(edited->object->link_list(), peer->object));
+            const auto links = edited->object->link_list();
+            CHECK(loia::find(links.begin(), links.end(), peer->object) != links.end());
             REQUIRE((*copy)->edit({loia::Vec<engrave::Op>::of(
                 engrave::Op{engrave::SetProperty{engine_id(*peer->object), "color", engrave::Color{10, 80, 150, 255}}})}));
             CHECK(to_note(edited->object)->color() == muse::draw::Color(200, 10, 20, 255));

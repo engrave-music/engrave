@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <memory>
-
 #include <loia/box.h>
+#include <loia/initializer_list.h>
 #include <loia/str_view.h>
 #include <loia/test.h>
 #include <loia/types.h>
@@ -19,6 +18,7 @@
 #include "importexport/musicxml/internal/shared/musicxmlsupport.h"
 #include "utils/scorecomp.h"
 #include "utils/scorerw.h"
+#include "utils/testutils.h"
 
 using namespace mu::engraving;
 
@@ -50,7 +50,7 @@ TEST("TextParsing/TempoDurationUsesUtf8AndTablePriority") {
 
 TEST("TextParsing/TempoRepeatedEquations") {
     auto score = loia::make_box<MasterScore>(ScoreRW::services());
-    const std::unique_ptr<TempoText> tempo(Factory::create_tempo_text(score->dummy()));
+    const DeletePtr<TempoText> tempo(Factory::create_tempo_text(score->dummy()));
     tempo->set_xml_text("\uECA5 = \uECA3, \uECA5 = 90, \uECA5 = 75");
     tempo->update_tempo();
     CHECK(!tempo->is_relative());
@@ -65,7 +65,7 @@ TEST("TextParsing/TempoRepeatedEquations") {
 
 TEST("TextParsing/DynamicSymbolsAndWordBoundaries") {
     auto score = loia::make_box<MasterScore>(ScoreRW::services());
-    const std::unique_ptr<Dynamic> dynamic(Factory::create_dynamic(score->dummy()));
+    const DeletePtr<Dynamic> dynamic(Factory::create_dynamic(score->dummy()));
 
     const loia::String forte_piano = "Léger <sym>dynamicForte</sym><sym>dynamicPiano</sym> pp";
     dynamic->set_dynamic_type(forte_piano);

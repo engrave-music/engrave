@@ -300,13 +300,6 @@ _FORBIDDEN_HEADER_OS_HEADERS = frozenset(
 )
 _FORBIDDEN_HEADER_OS_PREFIXES = ("sys/", "linux/", "netinet/", "arpa/")
 
-# Minimal per-file allowlist for legitimate placement-new sites.
-_ALLOWED_PRODUCTION_FORBIDDEN_INCLUDES: dict[str, frozenset[str]] = {
-    "src/engraving/dom/clonedispatch.cpp": frozenset({"new"}),
-    "src/engraving/dom/engravingobject.h": frozenset({"new"}),
-    "src/engraving/dom/factory.cpp": frozenset({"new"}),
-}
-
 
 def audit_production_includes(engine_source: Path) -> list[str]:
     """Audit production C/C++ files under engrave/, muse/, src/, and bazel/pch/engraving_pch.h."""
@@ -331,15 +324,12 @@ def audit_production_includes(engine_source: Path) -> list[str]:
     errors: list[str] = []
     for source in files:
         rel_path = source.relative_to(root).as_posix()
-        file_allowed = _ALLOWED_PRODUCTION_FORBIDDEN_INCLUDES.get(rel_path, frozenset())
         is_header = source.suffix.lower() in _PRODUCTION_HEADER_EXTENSIONS
         for lineno, line in enumerate(source.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
             match = _PRODUCTION_INCLUDE_DIRECTIVE.match(line)
             if not match:
                 continue
             target = match.group(1) or match.group(2)
-            if target in file_allowed:
-                continue
             if target in _FORBIDDEN_PRODUCTION_STD_HEADERS:
                 errors.append(f"{rel_path}:{lineno}: forbidden std/C header {target!r}")
                 continue

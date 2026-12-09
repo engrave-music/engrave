@@ -3,8 +3,6 @@
 // Witnesses for the normalized articulation precedence (playback refactor step 1). Every case first
 // asserts that its input really contains the conflicting articulations, then checks the selected outcome.
 
-#include <memory>
-
 #include <loia/algo.h>
 #include <loia/arc.h>
 #include <loia/initializer_list.h>
@@ -35,6 +33,7 @@
 #include "mpe/internal/articulationprofilesrepository.h"
 #include "mpe/tests/utils/articulationutils.h"
 #include "utils/scorerw.h"
+#include "utils/testutils.h"
 
 using namespace mu::engraving;
 using namespace muse;
@@ -269,7 +268,7 @@ TEST("EngravingArticulationPrecedenceTests/GraceBeforeAndAfterOneChord") {
         make_profile({ArticulationType::PRE_APPOGGIATURA, ArticulationType::ACCIACCATURA, ArticulationType::POST_APPOGGIATURA});
 
     for (const Case &c : cases) {
-        std::unique_ptr<MasterScore> score(ScoreRW::read_score(c.score));
+        DeletePtr<MasterScore> score(ScoreRW::read_score(c.score));
         REQUIRE(score);
         const Chord *chord = find_chord(score.get(), 0, 0);
         REQUIRE(chord);
@@ -306,7 +305,7 @@ TEST("EngravingArticulationPrecedenceTests/GraceBeforeAndAfterOneChord") {
 
 // Bent principal with a grace before and bent graces after: the after-graces' bend segments get scaled durations.
 TEST("EngravingArticulationPrecedenceTests/GraceBeforeAndAfterInMultibend") {
-    std::unique_ptr<MasterScore> score(ScoreRW::read_score("playback/playbackeventsrenderer_data/guitar_bends/guitar_bends.mscx"));
+    DeletePtr<MasterScore> score(ScoreRW::read_score("playback/playbackeventsrenderer_data/guitar_bends/guitar_bends.mscx"));
     REQUIRE(score);
 
     const Chord *principal = find_chord(score.get(), 2880, 0);
@@ -531,7 +530,7 @@ TEST("EngravingArticulationPrecedenceTests/ArpeggioOverOrnamentAndTremolo") {
         make_profile({ArticulationType::ARPEGGIO, ArticulationType::TRILL, ArticulationType::TREMOLO16TH});
 
     for (const bool tremolo : {false, true}) {
-        std::unique_ptr<MasterScore> score(ScoreRW::read_score("playback/playbackeventsrenderer_data/chord_arpeggio/chord_arpeggio.mscx"));
+        DeletePtr<MasterScore> score(ScoreRW::read_score("playback/playbackeventsrenderer_data/chord_arpeggio/chord_arpeggio.mscx"));
         REQUIRE(score);
         Chord *chord = const_cast<Chord *>(find_chord(score.get(), 0, 0));
         REQUIRE(chord);
@@ -576,7 +575,7 @@ TEST("EngravingArticulationPrecedenceTests/ArpeggioOverOrnamentAndTremolo") {
 // Mixed before-group (appoggiatura + acciaccatura) with after-graces on the real keyboard profile:
 // 2 x 31.25 ms before + 250 ms after scales to 50 + 200 ms.
 TEST("EngravingArticulationPrecedenceTests/MixedBeforeGroupWithDefaultProfile") {
-    std::unique_ptr<MasterScore> score(
+    DeletePtr<MasterScore> score(
         ScoreRW::read_score("playback/playbackeventsrenderer_data/single_note_appoggiatura_post/single_note_appoggiatura_post.mscx"));
     REQUIRE(score);
     const Chord *chord = find_chord(score.get(), 0, 0);
@@ -616,7 +615,7 @@ TEST("EngravingArticulationPrecedenceTests/GraceGroupBudgetRounding") {
         make_profile({ArticulationType::PRE_APPOGGIATURA, ArticulationType::ACCIACCATURA, ArticulationType::POST_APPOGGIATURA});
 
     for (const Case &c : cases) {
-        std::unique_ptr<MasterScore> score(
+        DeletePtr<MasterScore> score(
             ScoreRW::read_score("playback/playbackeventsrenderer_data/single_note_appoggiatura_post/single_note_appoggiatura_post.mscx"));
         REQUIRE(score);
         const Chord *chord = find_chord(score.get(), 0, 0);
@@ -674,7 +673,7 @@ TEST("EngravingArticulationPrecedenceTests/MultibendInheritedGraceMarker") {
                      zero_pattern());
 
     for (const bool after_only : {true, false}) {
-        std::unique_ptr<MasterScore> score(
+        DeletePtr<MasterScore> score(
             ScoreRW::read_score("playback/playbackmodel_data/metronome_6_4_with_repeat/metronome_6_4_with_repeat.mscx"));
         REQUIRE(score);
         Chord *first = const_cast<Chord *>(find_chord(score.get(), 0, 0));
@@ -733,7 +732,7 @@ TEST("EngravingArticulationPrecedenceTests/MultibendInheritedGraceMarker") {
 
 // Mixed before-group with no after-graces: the principal must not keep the acciaccatura marker (-25% offset).
 TEST("EngravingArticulationPrecedenceTests/MixedBeforeGroupWithoutAfterGraces") {
-    std::unique_ptr<MasterScore> score(
+    DeletePtr<MasterScore> score(
         ScoreRW::read_score("playback/playbackeventsrenderer_data/single_note_acciaccatura/single_note_acciaccatura.mscx"));
     REQUIRE(score);
     const Chord *chord = find_chord(score.get(), 0, 0);

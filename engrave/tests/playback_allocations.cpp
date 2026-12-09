@@ -2,13 +2,14 @@
 // Windows counting probe only: patch the executable's UCRT import slots. Static
 // engine and codec objects are covered; allocations internal to external DLLs
 // (cairo, system libraries, CRT internals) are outside this accounting boundary.
-#include <cstdlib>
-#include <cstring>
-#include <new>
+#include <new> // std::align_val_t / std::nothrow_t in the global operator new overloads
+#include <stdlib.h>
 
 #include <windows.h>
 #include <loia/alloc.h>
 #include <loia/io.h>
+#include <loia/str_view.h>
+#include <loia/types.h>
 #include <malloc.h>
 
 #include "audio/engine/internal/playbackmetrics.h"
@@ -16,17 +17,17 @@
 using Metrics = muse::audio::test::AllocationMetrics;
 
 namespace {
-auto original_malloc = &std::malloc;
-auto original_realloc = &std::realloc;
-auto original_free = &std::free;
-auto original_calloc = &std::calloc;
+auto original_malloc = &::malloc;
+auto original_realloc = &::realloc;
+auto original_free = &::free;
+auto original_calloc = &::calloc;
 
-void *count_malloc(std::size_t n) {
+void *count_malloc(loia::usize n) {
     Metrics::count(Metrics::OP_MALLOC);
     return original_malloc(n);
 }
 
-void *count_realloc(void *p, std::size_t n) {
+void *count_realloc(void *p, loia::usize n) {
     Metrics::count(Metrics::OP_REALLOC);
     return original_realloc(p, n);
 }
@@ -36,7 +37,7 @@ void count_free(void *p) {
     original_free(p);
 }
 
-void *count_calloc(std::size_t n, std::size_t s) {
+void *count_calloc(loia::usize n, loia::usize s) {
     Metrics::count(Metrics::OP_CALLOC);
     return original_calloc(n, s);
 }
@@ -56,24 +57,24 @@ void install_allocation_hooks() {
         for (; names->u1.AddressOfData; ++names, ++slots) {
             if (IMAGE_SNAP_BY_ORDINAL(names->u1.Ordinal)) continue;
             auto *entry = reinterpret_cast<IMAGE_IMPORT_BY_NAME *>(base + names->u1.AddressOfData);
-            const char *name = reinterpret_cast<const char *>(entry->Name);
+            const loia::StrView name(reinterpret_cast<const char *>(entry->Name));
             ULONG_PTR replacement = 0;
-            if (std::strcmp(name, "malloc") == 0) {
+            if (name == "malloc") {
                 original_malloc = reinterpret_cast<decltype(original_malloc)>(slots->u1.Function);
                 replacement = reinterpret_cast<ULONG_PTR>(&count_malloc);
                 installed |= 1;
             }
-            if (std::strcmp(name, "realloc") == 0) {
+            if (name == "realloc") {
                 original_realloc = reinterpret_cast<decltype(original_realloc)>(slots->u1.Function);
                 replacement = reinterpret_cast<ULONG_PTR>(&count_realloc);
                 installed |= 2;
             }
-            if (std::strcmp(name, "free") == 0) {
+            if (name == "free") {
                 original_free = reinterpret_cast<decltype(original_free)>(slots->u1.Function);
                 replacement = reinterpret_cast<ULONG_PTR>(&count_free);
                 installed |= 4;
             }
-            if (std::strcmp(name, "calloc") == 0) {
+            if (name == "calloc") {
                 original_calloc = reinterpret_cast<decltype(original_calloc)>(slots->u1.Function);
                 replacement = reinterpret_cast<ULONG_PTR>(&count_calloc);
             }
@@ -106,33 +107,33 @@ void install_allocation_hooks() {
         for (auto &count : phase) count = 0;
 }
 
-void *operator new(std::size_t n) {
+void *operator new(loia::usize n) {
     Metrics::count(Metrics::OP_NEW);
-    if (auto *p = std::malloc(n ? n : 1)) return p;
+    if (auto *p = ::malloc(n ? n : 1)) return p;
     loia::oom_abort();
 }
 
-void *operator new[](std::size_t n) { return ::operator new(n); }
+void *operator new[](loia::usize n) { return ::operator new(n); }
 
 void operator delete(void *p) noexcept {
     if (p) Metrics::count(Metrics::OP_DELETE);
-    std::free(p);
+    ::free(p);
 }
 
 void operator delete[](void *p) noexcept { ::operator delete(p); }
 
-void operator delete(void *p, std::size_t) noexcept { ::operator delete(p); }
+void operator delete(void *p, loia::usize) noexcept { ::operator delete(p); }
 
-void operator delete[](void *p, std::size_t) noexcept { ::operator delete(p); }
+void operator delete[](void *p, loia::usize) noexcept { ::operator delete(p); }
 
-void *operator new(std::size_t n, std::align_val_t a) {
+void *operator new(loia::usize n, std::align_val_t a) {
     Metrics::count(Metrics::OP_NEW);
     Metrics::count(Metrics::OP_ALIGNED_NEW);
-    if (auto *p = _aligned_malloc(n ? n : 1, static_cast<std::size_t>(a))) return p;
+    if (auto *p = _aligned_malloc(n ? n : 1, static_cast<loia::usize>(a))) return p;
     loia::oom_abort();
 }
 
-void *operator new[](std::size_t n, std::align_val_t a) { return ::operator new(n, a); }
+void *operator new[](loia::usize n, std::align_val_t a) { return ::operator new(n, a); }
 
 void operator delete(void *p, std::align_val_t) noexcept {
     if (p) Metrics::count(Metrics::OP_DELETE);
@@ -141,28 +142,28 @@ void operator delete(void *p, std::align_val_t) noexcept {
 
 void operator delete[](void *p, std::align_val_t a) noexcept { ::operator delete(p, a); }
 
-void operator delete(void *p, std::size_t, std::align_val_t a) noexcept { ::operator delete(p, a); }
+void operator delete(void *p, loia::usize, std::align_val_t a) noexcept { ::operator delete(p, a); }
 
-void operator delete[](void *p, std::size_t, std::align_val_t a) noexcept { ::operator delete(p, a); }
+void operator delete[](void *p, loia::usize, std::align_val_t a) noexcept { ::operator delete(p, a); }
 
-void *operator new(std::size_t n, const std::nothrow_t &) noexcept {
+void *operator new(loia::usize n, const std::nothrow_t &) noexcept {
     Metrics::count(Metrics::OP_NEW);
-    return std::malloc(n ? n : 1);
+    return ::malloc(n ? n : 1);
 }
 
-void *operator new[](std::size_t n, const std::nothrow_t &tag) noexcept { return ::operator new(n, tag); }
+void *operator new[](loia::usize n, const std::nothrow_t &tag) noexcept { return ::operator new(n, tag); }
 
 void operator delete(void *p, const std::nothrow_t &) noexcept { ::operator delete(p); }
 
 void operator delete[](void *p, const std::nothrow_t &) noexcept { ::operator delete(p); }
 
-void *operator new(std::size_t n, std::align_val_t a, const std::nothrow_t &) noexcept {
+void *operator new(loia::usize n, std::align_val_t a, const std::nothrow_t &) noexcept {
     Metrics::count(Metrics::OP_NEW);
     Metrics::count(Metrics::OP_ALIGNED_NEW);
-    return _aligned_malloc(n ? n : 1, static_cast<std::size_t>(a));
+    return _aligned_malloc(n ? n : 1, static_cast<loia::usize>(a));
 }
 
-void *operator new[](std::size_t n, std::align_val_t a, const std::nothrow_t &tag) noexcept { return ::operator new(n, a, tag); }
+void *operator new[](loia::usize n, std::align_val_t a, const std::nothrow_t &tag) noexcept { return ::operator new(n, a, tag); }
 
 void operator delete(void *p, std::align_val_t a, const std::nothrow_t &) noexcept { ::operator delete(p, a); }
 

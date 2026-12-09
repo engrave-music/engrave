@@ -1,11 +1,12 @@
-#include <algorithm>
-#include <array>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
-
+#include <loia/algo.h>
+#include <loia/array.h>
 #include <loia/hash_map.h>
+#include <loia/initializer_list.h>
+#include <loia/optional.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 #include <pugixml.hpp>
 
 #include "engraving/dom/bracketitem.h"
@@ -22,7 +23,7 @@ using namespace read_test;
 
 namespace {
 
-constexpr std::string_view kRestMeasure = "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>";
+constexpr loia::StrView kRestMeasure = "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>";
 
 loia::String write470_sibling(loia::StrView name) { return engrave::fs::join(engrave::fs::parent_path(write470_fixture()), name); }
 
@@ -46,52 +47,53 @@ bool parse_export(pugi::xml_document &xml, const engrave::ExportOutput &result) 
     return bool(xml.load_buffer(result.bytes.data(), result.bytes.size()));
 }
 
-std::string replace_once(std::string text, std::string_view from, std::string_view to) {
-    const auto at = text.find(from);
-    CHECK(at != std::string::npos, "{}", from);
-    if (at != std::string::npos) text.replace(at, from.size(), to);
+loia::String replace_once(loia::String text, loia::StrView from, loia::StrView to) {
+    replace_first(text, from, to);
     return text;
 }
 
-std::string five_00_text(loia::StrView path) {
+loia::String five_00_text(loia::StrView path) {
     return replace_once(read_text(path), "<museScore version=\"4.70\">", "<museScore version=\"5.00\">");
 }
 
-std::string duplicate_first_measure(std::string source) {
-    const auto start = source.find("<Measure>"), end = source.find("</Measure>", start);
-    if (start == std::string::npos || end == std::string::npos) return source;
-    const auto close_end = end + std::string_view("</Measure>").size();
-    std::string second = source.substr(start, close_end - start);
-    for (const auto &[from, to] : {std::pair{"C_C", "H_H"}, {"D_D", "I_I"}, {"E_E", "J_J"}, {"F_F", "K_K"}, {"G_G", "L_L"}})
+loia::String duplicate_first_measure(loia::String source) {
+    const auto start = source.find("<Measure>");
+    if (!start) return source;
+    const auto end = source.find("</Measure>", *start);
+    if (!end) return source;
+    const auto close_end = *end + loia::StrView("</Measure>").size();
+    loia::String second = source.substr(*start, close_end - *start);
+    for (const auto &[from, to] : {loia::Pair{"C_C", "H_H"}, {"D_D", "I_I"}, {"E_E", "J_J"}, {"F_F", "K_K"}, {"G_G", "L_L"}})
         second = replace_once(loia::move(second), from, to);
-    return source.insert(close_end, second);
+    insert_at(source, close_end, second);
+    return source;
 }
 
-std::string connector_score(loia::StrView first_staff, loia::StrView second_staff = kRestMeasure, loia::StrView spanners = "") {
-    return to_std_string(loia::format(R"(<museScore version="5.00"><Score><eid>A_A</eid><Division>480</Division>
+loia::String connector_score(loia::StrView first_staff, loia::StrView second_staff = kRestMeasure, loia::StrView spanners = "") {
+    return loia::format(R"(<museScore version="5.00"><Score><eid>A_A</eid><Division>480</Division>
 <Part id="1"><Staff><eid>B_B</eid><StaffType group="pitched"/></Staff>
 <Staff><eid>C_C</eid><StaffType group="pitched"/></Staff><Instrument id="piano">
 <instrumentId>keyboard.piano</instrumentId><Channel><program value="0"/></Channel>
 </Instrument></Part><Staff id="1">{}</Staff><Staff id="2">{}</Staff><SpannerMap>{}</SpannerMap></Score></museScore>)",
-                                      first_staff, second_staff, spanners));
+                        first_staff, second_staff, spanners);
 }
 
-std::string percussion_score(loia::StrView first_staff, std::string_view drums_xml, bool starts_percussion = true) {
+loia::String percussion_score(loia::StrView first_staff, loia::StrView drums_xml, bool starts_percussion = true) {
     auto src = connector_score(first_staff);
     if (starts_percussion) src = replace_once(loia::move(src), "group=\"pitched\"", "group=\"percussion\"");
-    src.insert(src.find("<instrumentId>"), "<useDrumset>1</useDrumset>" + std::string(drums_xml));
+    insert_before(src, "<instrumentId>", loia::String("<useDrumset>1</useDrumset>") + drums_xml);
     return src;
 }
 
-loia::HashMap<std::string, std::string> zip_entries(loia::Span<const loia::u8> archive) {
+loia::HashMap<loia::String, loia::String> zip_entries(loia::Span<const loia::u8> archive) {
     auto bytes = loia::Vec<loia::u8>::from_span(archive);
     auto buffer = muse::io::Buffer::opened(muse::io::IODevice::READ_ONLY, &bytes);
     muse::ZipReader zip(&buffer);
-    loia::HashMap<std::string, std::string> result;
+    loia::HashMap<loia::String, loia::String> result;
     for (const auto &entry : zip.file_info_list()) {
-        const std::string name(entry.file_path.data(), entry.file_path.size());
+        const loia::String name(entry.file_path.data(), entry.file_path.size());
         const auto data = zip.file_data(name);
-        CHECK(result.emplace(name, std::string(reinterpret_cast<const char *>(data.data()), data.size())).second, "{}", name);
+        CHECK(result.emplace(name, loia::String(reinterpret_cast<const char *>(data.data()), data.size())).second, "{}", name);
     }
     CHECK(!zip.has_error());
     CHECK(!result.empty());
@@ -120,8 +122,8 @@ engrave::Result<engrave::ExportOutput> export_470_parsed(engrave::Document &doc,
     return out;
 }
 
-void expect_470_refused(engrave::Document &doc, std::string_view detail, const char *code = "B470_UNSUPPORTED_FEATURE",
-                        std::string_view object_id = {}, bool check_plan = false, bool require_single = true) {
+void expect_470_refused(engrave::Document &doc, loia::StrView detail, const char *code = "B470_UNSUPPORTED_FEATURE",
+                        loia::StrView object_id = {}, bool check_plan = false, bool require_single = true) {
     if (check_plan) {
         const auto plan = mu::engraving::write::build_write470_plan(master_of(doc));
         REQUIRE(plan.refusal, "{}", detail);
@@ -144,8 +146,7 @@ void expect_470_refused(engrave::Document &doc, std::string_view detail, const c
     const auto &warning = result.error().export_warnings.front();
     CHECK(warning.code == code);
     if (!detail.empty())
-        CHECK(result.error().message.find(loia::String(detail.data(), detail.size())) != std::string::npos, "{}",
-              result.error().message.c_str());
+        CHECK(result.error().message.find(loia::String(detail.data(), detail.size())).has_value(), "{}", result.error().message.c_str());
     if (!object_id.empty()) {
         REQUIRE(warning.object, "{}", detail);
         CHECK(warning.object->id == loia::String(object_id.data(), object_id.size()));
@@ -232,16 +233,16 @@ TEST("Export470/SelectedExcerptIsStandaloneAndBounded") {
     REQUIRE((*doc)->edit({loia::Vec<engrave::Op>::of(engrave::SetStyle{selection, "staffDistance", 9.0})}));
     auto styled = export_470(**doc, engrave::Format::MSCX, selection);
     REQUIRE(styled);
-    CHECK(as_text(styled->bytes).find("<staffDistance>9</staffDistance>") != std::string_view::npos);
+    CHECK(as_text(styled->bytes).find("<staffDistance>9</staffDistance>").has_value());
 }
 
 TEST("Export470/WarningIdentifiersVersionSelectionBudgetsAndViewModes") {
     using namespace engrave::export_warning_code;
-    CHECK((std::array<std::string_view, 8>{shared_part, stave_sharing_label, page_lock, group_bracket, instrument_group_name, invalid_tie,
-                                           unsupported_construct, unsupported_target}) ==
-          (std::array<std::string_view, 8>{"B470_SHARED_PART_DROPPED", "B470_STAVE_SHARING_LABEL_DROPPED", "B470_PAGE_LOCK_DROPPED",
-                                           "B470_GROUP_BRACKET_DROPPED", "B470_INSTRUMENT_GROUP_NAME_DROPPED", "B470_INVALID_TIE",
-                                           "B470_UNSUPPORTED_FEATURE", "B470_UNSUPPORTED_TARGET"}));
+    CHECK((loia::Array<loia::StrView, 8>{shared_part, stave_sharing_label, page_lock, group_bracket, instrument_group_name, invalid_tie,
+                                         unsupported_construct, unsupported_target}) ==
+          (loia::Array<loia::StrView, 8>{"B470_SHARED_PART_DROPPED", "B470_STAVE_SHARING_LABEL_DROPPED", "B470_PAGE_LOCK_DROPPED",
+                                         "B470_GROUP_BRACKET_DROPPED", "B470_INSTRUMENT_GROUP_NAME_DROPPED", "B470_INVALID_TIE",
+                                         "B470_UNSUPPORTED_FEATURE", "B470_UNSUPPORTED_TARGET"}));
 
     auto doc = open_path(write470_fixture());
     REQUIRE(doc);
@@ -256,7 +257,7 @@ TEST("Export470/WarningIdentifiersVersionSelectionBudgetsAndViewModes") {
             CHECK(zip_entries(*orig) == zip_entries(v500->bytes));
         const auto invalid = (*doc)->export_score_with_warnings({.format = format, .native_version = "4.71"});
         expect_code(invalid, ErrorCode::UNSUPPORTED, "4.71");
-        CHECK(invalid.error().message.find("4.71") != std::string::npos);
+        CHECK(invalid.error().message.find("4.71").has_value());
     }
     expect_code((*doc)->export_score_with_warnings({.format = engrave::Format::MUSIC_XML, .native_version = "4.70"}),
                 ErrorCode::UNSUPPORTED, "non-native 4.70");
@@ -266,10 +267,10 @@ TEST("Export470/WarningIdentifiersVersionSelectionBudgetsAndViewModes") {
     REQUIRE(xml, "{}", xml.error().message.c_str());
     CHECK(xml->warnings.empty());
     const auto text = as_text(xml->bytes);
-    CHECK(text.find("version=\"4.70\"") != std::string_view::npos);
-    CHECK(text.find("<InstrumentLabel>") == std::string_view::npos);
-    CHECK(text.find("<longName>Piano</longName>") != std::string_view::npos);
-    CHECK(text.find("<shortName>Pno.</shortName>") != std::string_view::npos);
+    CHECK(text.find("version=\"4.70\"").has_value());
+    CHECK(text.find("<InstrumentLabel>") == loia::nullopt);
+    CHECK(text.find("<longName>Piano</longName>").has_value());
+    CHECK(text.find("<shortName>Pno.</shortName>").has_value());
     const auto arch = export_470(**doc, engrave::Format::MSCZ);
     REQUIRE((arch && g_engine->open(arch->bytes, {.format = engrave::Format::MSCZ})));
     CHECK((*doc)->revision() == rev);
@@ -285,15 +286,15 @@ TEST("Export470/WarningIdentifiersVersionSelectionBudgetsAndViewModes") {
                     {.format = engrave::Format::MSCZ, .capture = {.cancelled = [] { return true; }}, .native_version = "4.70"}),
                 ErrorCode::CANCELLED, "cancel");
 
-    for (const std::string mode : {"line", "system"}) {
-        std::string fixture = read_text(write470_fixture());
-        fixture.insert(fixture.find("<Score>") + 7, "<layoutMode>" + mode + "</layoutMode>");
+    for (const loia::String mode : {"line", "system"}) {
+        loia::String fixture = read_text(write470_fixture());
+        insert_at(fixture, position_of(fixture, "<Score>") + 7, "<layoutMode>" + mode + "</layoutMode>");
         auto d = g_engine->open(as_bytes(fixture));
         REQUIRE(d);
         const auto out = export_470(**d);
         REQUIRE(out);
         CHECK(out->warnings.empty());
-        CHECK(as_text(out->bytes).find("<layoutMode>" + mode + "</layoutMode>") != std::string_view::npos);
+        CHECK(as_text(out->bytes).find("<layoutMode>" + mode + "</layoutMode>").has_value());
     }
 }
 
@@ -377,8 +378,8 @@ TEST("Export470/StyleDowngradeNeutralityAndRefusals") {
               "<headerFontFace>FreeSerif</headerFontFace>", "<longInstrumentAlign>left,center</longInstrumentAlign>",
               "<shortInstrumentAlign>right,baseline</shortInstrumentAlign>", "<hideEmptyStaves>1</hideEmptyStaves>",
               "<minSystemDistance>12.25</minSystemDistance>", "<maxSystemDistance>18.5</maxSystemDistance>"})
-            CHECK(xml.find(f) != std::string_view::npos, "{}", f);
-        CHECK(xml.find("<maskTies>") == std::string_view::npos);
+            CHECK(xml.find(f).has_value(), "{}", f);
+        CHECK(xml.find("<maskTies>") == loia::nullopt);
         auto re = g_engine->open(out->bytes);
         REQUIRE(re);
         CHECK_NEAR(master_of(**re).style().spatium(), 7.25, 0.0001);
@@ -388,13 +389,13 @@ TEST("Export470/StyleDowngradeNeutralityAndRefusals") {
     {
         auto plain = read_text(write470_fixture());
         auto base = g_engine->open(as_bytes(plain));
-        plain.insert(plain.find("</Style>"), "<staveSharingChangeMinDistance>1.25</staveSharingChangeMinDistance>");
+        insert_before(plain, "</Style>", "<staveSharingChangeMinDistance>1.25</staveSharingChangeMinDistance>");
         auto styled = g_engine->open(as_bytes(plain));
         REQUIRE((base && styled));
         const auto a = export_470(**base), b = export_470(**styled);
         REQUIRE((a && b));
         CHECK(b->bytes == a->bytes);
-        CHECK(as_text(b->bytes).find("staveSharingChangeMinDistance") == std::string_view::npos);
+        CHECK(as_text(b->bytes).find("staveSharingChangeMinDistance") == loia::nullopt);
     }
 
     // Non-neutral MASK_TIES refused on master and on embedded excerpt (naming owner EID).
@@ -403,21 +404,20 @@ TEST("Export470/StyleDowngradeNeutralityAndRefusals") {
         REQUIRE(doc);
         auto &master = master_of(**doc);
         master.style().set(Sid::MASK_TIES, true);
-        expect_470_refused(**doc, "maskTies", "B470_UNSUPPORTED_FEATURE",
-                           to_std_string(engrave::to_string(engrave::from_engine(master.eid()))));
+        expect_470_refused(**doc, "maskTies", "B470_UNSUPPORTED_FEATURE", engrave::to_string(engrave::from_engine(master.eid())));
         CHECK(master.style().style_b(Sid::MASK_TIES));
 
         auto ex_doc = open_path(write470_sibling("excerpts.mscx"));
         REQUIRE(ex_doc);
         auto *ex = master_of(**ex_doc).excerpts().front()->excerpt_score();
         ex->style().set(Sid::MASK_TIES, true);
-        expect_470_refused(**ex_doc, "maskTies", "B470_UNSUPPORTED_FEATURE", to_std_string(ex->eid().to_string()));
+        expect_470_refused(**ex_doc, "maskTies", "B470_UNSUPPORTED_FEATURE", ex->eid().to_string());
     }
 
     // Multiple unmapped styles deduplicate; dashBarWidth is neutral when matching barWidth.
     {
         auto src = read_text(write470_fixture());
-        src.insert(src.find("</voice>"), "<BarLine><subtype>dashed</subtype></BarLine>");
+        insert_before(src, "</voice>", "<BarLine><subtype>dashed</subtype></BarLine>");
         auto doc = g_engine->open(as_bytes(src));
         REQUIRE(doc);
         master_of(**doc).style().set(Sid::DASH_BAR_DASH, Spatium(1.2));
@@ -425,23 +425,23 @@ TEST("Export470/StyleDowngradeNeutralityAndRefusals") {
         const auto res = export_470(**doc);
         REQUIRE(!res);
         REQUIRE(res.error().export_warnings.size() == 1u);
-        CHECK(res.error().message.find("dashBarDash") != std::string::npos);
-        CHECK(res.error().message.find("dashBarGap") != std::string::npos);
+        CHECK(res.error().message.find("dashBarDash").has_value());
+        CHECK(res.error().message.find("dashBarGap").has_value());
 
-        const auto dash_score = [](std::string_view ver, std::string_view style_xml) {
-            return to_std_string(loia::format(R"(<museScore version="{}"><Score><eid>A_A</eid><Division>480</Division><Style>{}</Style>
+        const auto dash_score = [](loia::StrView ver, loia::StrView style_xml) {
+            return loia::format(R"(<museScore version="{}"><Score><eid>A_A</eid><Division>480</Division><Style>{}</Style>
 <Part id="1"><eid>P_P</eid><Staff><eid>B_B</eid><StaffType group="pitched"/></Staff><Instrument id="piano"><instrumentId>keyboard.piano</instrumentId><Channel><program value="0"/></Channel></Instrument></Part>
 <Staff id="1"><Measure><eid>C_C</eid><voice><Chord><eid>D_D</eid><durationType>whole</durationType><Note><eid>E_E</eid><pitch>60</pitch><tpc>14</tpc></Note></Chord>
 <BarLine><subtype>dashed</subtype><eid>F_F</eid></BarLine></voice></Measure></Staff></Score></museScore>)",
-                                              ver, style_xml));
+                                ver, style_xml);
         };
-        for (const auto &[ver, sxml] : std::array{std::pair{"4.70", "<barWidth>0.3</barWidth>"},
-                                                  std::pair{"5.00", "<barWidth>0.3</barWidth><dashBarWidth>0.3</dashBarWidth>"}}) {
+        for (const auto &[ver, sxml] : loia::Array{loia::Pair{"4.70", "<barWidth>0.3</barWidth>"},
+                                                   loia::Pair{"5.00", "<barWidth>0.3</barWidth><dashBarWidth>0.3</dashBarWidth>"}}) {
             auto d = g_engine->open(as_bytes(dash_score(ver, sxml)));
             REQUIRE(d);
             const auto out = export_470(**d);
             REQUIRE(out, "{}", ver);
-            CHECK(as_text(out->bytes).find("dashBarWidth") == std::string_view::npos);
+            CHECK(as_text(out->bytes).find("dashBarWidth") == loia::nullopt);
             auto re = g_engine->open(out->bytes);
             REQUIRE(re);
             CHECK_NEAR(master_of(**re).style().style_s(Sid::BAR_WIDTH).val(), 0.3, 1e-9);
@@ -454,14 +454,16 @@ TEST("Export470/StyleDowngradeNeutralityAndRefusals") {
 
 TEST("Export470/FeatureRefusalsAndDormantFieldHandling") {
     using namespace mu::engraving;
-    const auto tremolo_xml = [](std::string_view subtype) {
+    const auto tremolo_xml = [](loia::StrView subtype) {
         auto src = five_00_text(write470_sibling("ties.mscx"));
-        const std::string tag = subtype[0] == 'r' ? "TremoloSingleChord" : "TremoloTwoChord";
-        src.insert(src.find("<Note>"), loia::format("<{}><subtype>{}</subtype>{}</{}>", tag, subtype,
-                                                    subtype == "c16" ? "<StemDirection>up</StemDirection>" : "", tag)
-                                           .c_str());
-        for (auto p = src.find("<Spanner"); p != std::string::npos; p = src.find("<Spanner"))
-            src.erase(p, src.find("</Spanner>", p) + 10 - p);
+        const loia::String tag = subtype[0] == 'r' ? "TremoloSingleChord" : "TremoloTwoChord";
+        insert_before(src, "<Note>",
+                      loia::format("<{}><subtype>{}</subtype>{}</{}>", tag, subtype,
+                                   subtype == "c16" ? "<StemDirection>up</StemDirection>" : "", tag));
+        for (auto p = src.find("<Spanner"); p; p = src.find("<Spanner")) {
+            const auto close = position_of(src, "</Spanner>", *p);
+            erase_range(src, *p, close + 10 - *p);
+        }
         return src;
     };
     const auto frag_xml = [](bool tremolo) {
@@ -473,12 +475,12 @@ TEST("Export470/FeatureRefusalsAndDormantFieldHandling") {
             tremolo ? loia::String() : loia::format("<Beam>{}</Beam>", frag),
             tremolo ? loia::format("<TremoloTwoChord><subtype>c16</subtype>{}</TremoloTwoChord>", frag) : loia::String()));
     };
-    const auto staff_change_xml = [](std::string_view change, bool force_long) {
+    const auto staff_change_xml = [](loia::StrView change, bool force_long) {
         auto src = connector_score(
             loia::format(
                 R"({}<Measure><StaffTypeChange><eid>D_D</eid><StaffType group="pitched">{}</StaffType></StaffTypeChange><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>)",
                 kRestMeasure, change),
-            to_std_string(loia::format("{}{}", kRestMeasure, kRestMeasure)));
+            loia::format("{}{}", kRestMeasure, kRestMeasure));
         if (force_long)
             src = replace_once(loia::move(src), "<StaffType group=\"pitched\"/>",
                                "<StaffType group=\"pitched\"><instrumentLabelVisibility>long</instrumentLabelVisibility></StaffType>");
@@ -488,63 +490,68 @@ TEST("Export470/FeatureRefusalsAndDormantFieldHandling") {
         auto src = connector_score(loia::format(
             R"(<Measure><voice><Chord><durationType>whole</durationType><Lyrics><eid>D_D</eid><centerBetweenStaves>{}</centerBetweenStaves><text>La</text></Lyrics><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord></voice></Measure>)",
             policy));
-        if (grand_auto) src.insert(src.find("<Part"), "<Style><lyricsAutoCenterOnGrandStaff>1</lyricsAutoCenterOnGrandStaff></Style>");
+        if (grand_auto) insert_before(src, "<Part", "<Style><lyricsAutoCenterOnGrandStaff>1</lyricsAutoCenterOnGrandStaff></Style>");
         return src;
     };
     auto harmony_src = five_00_text(write470_fixture());
-    harmony_src.insert(harmony_src.find("<Chord>"),
-                       "<Harmony><excludeVerticalAlign>1</excludeVerticalAlign><harmonyInfo><root>14</root></harmonyInfo></Harmony>");
+    insert_before(harmony_src, "<Chord>",
+                  "<Harmony><excludeVerticalAlign>1</excludeVerticalAlign><harmonyInfo><root>14</root></harmonyInfo></Harmony>");
     auto mr_src = read_text(golden_file("layout_elements.mscx"));
-    if (const auto ver = mr_src.find("version=\"4.70\""); ver != std::string::npos) mr_src.replace(ver, 14, "version=\"5.00\"");
-    mr_src.insert(mr_src.find("<MeasureRepeat>") + 15, "<measureRepeatNumberOffset>1</measureRepeatNumberOffset>");
+    if (const auto ver = mr_src.find("version=\"4.70\"")) replace_range(mr_src, *ver, 14, "version=\"5.00\"");
+    insert_at(mr_src, position_of(mr_src, "<MeasureRepeat>") + 15, "<measureRepeatNumberOffset>1</measureRepeatNumberOffset>");
 
     struct RefusalCase {
-        std::string label, xml, detail, object_id;
+        loia::String label, xml, detail, object_id;
         bool single = true;
     };
 
     for (
-        const auto &c : std::vector<RefusalCase>{
-            {"tremolo r128", tremolo_xml("r128"), "r128", ""},
-            {"tremolo r256", tremolo_xml("r256"), "r256", ""},
-            {"tremolo c128", tremolo_xml("c128"), "c128", ""},
-            {"tremolo c256", tremolo_xml("c256"), "c256", ""},
-            {"tremolo StemDirection", tremolo_xml("c16"), "TremoloTwoChord/StemDirection", ""},
-            {"VBox/Image",
-             connector_score(loia::format(R"(<VBox><Image><path>missing.png</path><eid>D_D</eid></Image></VBox>{})", kRestMeasure)),
-             "VBox/Image", ""},
-            {"nonconsecutive Beam/Fragment",
-             connector_score(R"(<Measure><voice><Beam><eid>D_D</eid><Fragment no="1"><y1>2</y1><y2>3</y2></Fragment></Beam>
+        const auto &c : loia::Array{
+            RefusalCase{"tremolo r128", tremolo_xml("r128"), "r128", ""},
+            RefusalCase{"tremolo r256", tremolo_xml("r256"), "r256", ""},
+            RefusalCase{"tremolo c128", tremolo_xml("c128"), "c128", ""},
+            RefusalCase{"tremolo c256", tremolo_xml("c256"), "c256", ""},
+            RefusalCase{"tremolo StemDirection", tremolo_xml("c16"), "TremoloTwoChord/StemDirection", ""},
+            RefusalCase{
+                "VBox/Image",
+                connector_score(loia::format(R"(<VBox><Image><path>missing.png</path><eid>D_D</eid></Image></VBox>{})", kRestMeasure)),
+                "VBox/Image", ""},
+            RefusalCase{"nonconsecutive Beam/Fragment",
+                        connector_score(R"(<Measure><voice><Beam><eid>D_D</eid><Fragment no="1"><y1>2</y1><y2>3</y2></Fragment></Beam>
 <Chord><BeamMode>begin</BeamMode><durationType>eighth</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
 <Chord><BeamMode>end</BeamMode><durationType>eighth</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
 <Rest><durationType>half</durationType><dots>1</dots></Rest></voice></Measure>)"),
-             "nonconsecutive Beam/Fragment", ""},
-            {"Beam/Fragment@direction", frag_xml(false), "Beam/Fragment@direction", ""},
-            {"TremoloTwoChord/Fragment@direction", frag_xml(true), "TremoloTwoChord/Fragment@direction", ""},
-            {"ChordLine/o4 active",
-             connector_score(R"(<Measure><voice><Chord><durationType>whole</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note>
+                        "nonconsecutive Beam/Fragment", ""},
+            RefusalCase{"Beam/Fragment@direction", frag_xml(false), "Beam/Fragment@direction", ""},
+            RefusalCase{"TremoloTwoChord/Fragment@direction", frag_xml(true), "TremoloTwoChord/Fragment@direction", ""},
+            RefusalCase{
+                "ChordLine/o4 active",
+                connector_score(R"(<Measure><voice><Chord><durationType>whole</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note>
 <ChordLine><subtype>1</subtype><straight>1</straight><o1 x="0" y="0"/><o2 x="0.5" y="1"/><o3 x="0.25" y="-1"/><o4 x="1" y="0"/></ChordLine></Chord></voice></Measure>)"),
-             "ChordLine/o4", ""},
-            {"Harmony/excludeVerticalAlign", loia::move(harmony_src), "Harmony/excludeVerticalAlign", ""},
-            {"MeasureRepeat/measureRepeatNumberOffset", loia::move(mr_src), "MeasureRepeat/measureRepeatNumberOffset", ""},
-            {"StaffTypeChange visibility", staff_change_xml("<instrumentLabelVisibility>short</instrumentLabelVisibility>", false), "",
-             "D_D"},
-            {"StaffTypeChange StaffLabel", staff_change_xml("<StaffLabel><longName>Solo</longName></StaffLabel>", false), "", "D_D"},
-            {"StaffTypeChange reset AUTO", staff_change_xml("", true), "", "D_D"},
-            {"PartialLyricsLine center on",
-             connector_score(
-                 R"(<Measure><voice><Chord><durationType>half</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+                "ChordLine/o4", ""},
+            RefusalCase{"Harmony/excludeVerticalAlign", loia::move(harmony_src), "Harmony/excludeVerticalAlign", ""},
+            RefusalCase{"MeasureRepeat/measureRepeatNumberOffset", loia::move(mr_src), "MeasureRepeat/measureRepeatNumberOffset", ""},
+            RefusalCase{"StaffTypeChange visibility",
+                        staff_change_xml("<instrumentLabelVisibility>short</instrumentLabelVisibility>", false), "", "D_D"},
+            RefusalCase{"StaffTypeChange StaffLabel", staff_change_xml("<StaffLabel><longName>Solo</longName></StaffLabel>", false), "",
+                        "D_D"},
+            RefusalCase{"StaffTypeChange reset AUTO", staff_change_xml("", true), "", "D_D"},
+            RefusalCase{
+                "PartialLyricsLine center on",
+                connector_score(
+                    R"(<Measure><voice><Chord><durationType>half</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
 <Chord><durationType>half</durationType><Note><pitch>61</pitch><tpc>21</tpc></Note></Chord></voice></Measure>)",
-                 kRestMeasure,
-                 R"(<PartialLyricsLine><eid>D_D</eid><track>0</track><startTick>0/1</startTick><ticks>1/2</ticks><centerBetweenStaves>on</centerBetweenStaves></PartialLyricsLine>)"),
-             "PartialLyricsLine/centerBetweenStaves", ""},
-            {"Lyrics center on", lyric_xml("on", false), "Lyrics/centerBetweenStaves", "", false},
-            {"Lyrics center auto+grand", lyric_xml("auto", true), "Lyrics/centerBetweenStaves", "", false},
-            {"TextLine/textSizeIsSpatiumDependent",
-             connector_score(
-                 kRestMeasure, kRestMeasure,
-                 R"(<TextLine><eid>D_D</eid><track>0</track><track2>0</track2><startTick>0/1</startTick><ticks>1/2</ticks><beginText>solo</beginText><textSizeIsSpatiumDependent>0</textSizeIsSpatiumDependent></TextLine>)"),
-             "TextLine/textSizeIsSpatiumDependent", ""},
+                    kRestMeasure,
+                    R"(<PartialLyricsLine><eid>D_D</eid><track>0</track><startTick>0/1</startTick><ticks>1/2</ticks><centerBetweenStaves>on</centerBetweenStaves></PartialLyricsLine>)"),
+                "PartialLyricsLine/centerBetweenStaves", ""},
+            RefusalCase{"Lyrics center on", lyric_xml("on", false), "Lyrics/centerBetweenStaves", "", false},
+            RefusalCase{"Lyrics center auto+grand", lyric_xml("auto", true), "Lyrics/centerBetweenStaves", "", false},
+            RefusalCase{
+                "TextLine/textSizeIsSpatiumDependent",
+                connector_score(
+                    kRestMeasure, kRestMeasure,
+                    R"(<TextLine><eid>D_D</eid><track>0</track><track2>0</track2><startTick>0/1</startTick><ticks>1/2</ticks><beginText>solo</beginText><textSizeIsSpatiumDependent>0</textSizeIsSpatiumDependent></TextLine>)"),
+                "TextLine/textSizeIsSpatiumDependent", ""},
         }) {
         INFO("{}", c.label);
         auto doc = g_engine->open(as_bytes(c.xml));
@@ -589,7 +596,7 @@ TEST("Export470/FeatureRefusalsAndDormantFieldHandling") {
         CHECK(xml.select_node("//Pedal/textSizeIsSpatiumDependent").node().text().as_int(-1) == 0);
         auto re = g_engine->open(out->bytes);
         REQUIRE(re);
-        const auto *item = master_of(**re).eid_register()->item_from_eid(EID::from_std_string(std::string_view("D_D")));
+        const auto *item = master_of(**re).eid_register()->item_from_eid(EID::from_std_string(loia::StrView("D_D")));
         REQUIRE((item && item->is_pedal()));
         CHECK(!item->get_property(Pid::TEXT_SIZE_SPATIUM_DEPENDENT).to_bool());
         CHECK(item->property_flags(Pid::TEXT_SIZE_SPATIUM_DEPENDENT) == PropertyFlags::UNSTYLED);
@@ -606,7 +613,7 @@ TEST("Export470/FeatureRefusalsAndDormantFieldHandling") {
         pt.value.out_value = normalize_tempo(BeatsPerSecond(3.0));
         auto edits = AutomationPointEdits::of(AutomationPointEdit{480, AutomationPointEdit::SetPoint{pt}});
         master.apply_automation_points(tempo_key, edits);
-        expect_470_refused(**doc, "authored automation", "B470_UNSUPPORTED_FEATURE", to_std_string(master.eid().to_string()));
+        expect_470_refused(**doc, "authored automation", "B470_UNSUPPORTED_FEATURE", master.eid().to_string());
     }
 }
 
@@ -617,21 +624,21 @@ TEST("Export470/JianpuDowngradeAndRefusalRules") {
     // Inactive Jianpu styles & inactive KeySig tonic produce byte-identical 4.70 output.
     {
         auto styled_src = read_text(write470_fixture());
-        styled_src.insert(
-            styled_src.find("</Style>"),
+        insert_before(
+            styled_src, "</Style>",
             "<jianpuNumberFontFace>Edwin</jianpuNumberFontFace><jianpuNumberFontSize>12</jianpuNumberFontSize>"
             "<jianpuDiminutionBeamPlacement>0</jianpuDiminutionBeamPlacement><jianpuOctaveDotRadius>0.25</jianpuOctaveDotRadius>");
-        const auto with_key = [&](std::string_view tonic) {
+        const auto with_key = [&](loia::StrView tonic) {
             return replace_once(plain, "<TimeSig>",
                                 loia::format("<KeySig><eid>M_M</eid><concertKey>-1</concertKey>{}</KeySig><TimeSig>", tonic).c_str());
         };
 
         struct PairCase {
-            std::string base_src, mod_src;
+            loia::String base_src, mod_src;
             const char *absent;
         };
 
-        for (const auto &c : std::array{
+        for (const auto &c : loia::Array{
                  PairCase{read_text(write470_fixture()), styled_src, "jianpu"},
                  PairCase{with_key(""), with_key("<jianpuTonicKey>D</jianpuTonicKey><jianpuTonicMode>dorian</jianpuTonicMode>"),
                           "jianpuTonicMode"},
@@ -642,63 +649,64 @@ TEST("Export470/JianpuDowngradeAndRefusalRules") {
             REQUIRE((out_a && out_b));
             CHECK(out_b->warnings.empty());
             CHECK(out_b->bytes == out_a->bytes);
-            CHECK(as_text(out_b->bytes).find(c.absent) == std::string_view::npos);
+            CHECK(as_text(out_b->bytes).find(c.absent) == loia::nullopt);
         }
     }
 
     // Active Jianpu staves, staff type changes, custom KeySig numbering, and jianpu_number text style refs.
     {
         auto stc = duplicate_first_measure(plain);
-        stc.insert(
-            stc.find("<Measure>", stc.find("</Measure>")) + 9,
+        insert_at(
+            stc, position_of(stc, "<Measure>", position_of(stc, "</Measure>")) + 9,
             "<StaffTypeChange><eid>M_M</eid><StaffType group=\"jianpu\"><name>jianpu</name><lines>0</lines></StaffType></StaffTypeChange>");
-        const auto staff_text = [](std::string_view s) {
-            return to_std_string(loia::format("<StaffText><eid>ST_ST</eid><style>{}</style><text>1=C</text></StaffText>", s));
+        const auto staff_text = [](loia::StrView s) {
+            return loia::format("<StaffText><eid>ST_ST</eid><style>{}</style><text>1=C</text></StaffText>", s);
         };
         const auto excerpts = five_00_text(write470_sibling("excerpts.mscx"));
-        const auto excerpt_text = [&](std::string_view s) {
-            std::string t = excerpts;
-            return t.insert(t.find("<Chord>", t.find("<eid>v_v</eid>")), staff_text(s));
+        const auto excerpt_text = [&](loia::StrView s) {
+            loia::String t = excerpts;
+            insert_at(t, position_of(t, "<Chord>", position_of(t, "<eid>v_v</eid>")), staff_text(s));
+            return t;
         };
-        const auto frets = [](std::string_view s) {
-            return to_std_string(loia::format("<fretUseTextStyle>1</fretUseTextStyle><fretTextStyle>{}</fretTextStyle>", s));
+        const auto frets = [](loia::StrView s) {
+            return loia::format("<fretUseTextStyle>1</fretUseTextStyle><fretTextStyle>{}</fretTextStyle>", s);
         };
-        const auto guitar = [](std::string_view init, std::string_view chg) {
+        const auto guitar = [](loia::StrView init, loia::StrView chg) {
             const auto st = chg.empty() ? loia::String() :
                                           loia::format("<StaffTypeChange><eid>J_J</eid><StaffType "
                                                        "group=\"tablature\"><name>tab6StrCommon</name>{}</StaffType></StaffTypeChange>",
                                                        chg);
-            return to_std_string(loia::format(R"(<museScore version="5.00"><Score><eid>A_A</eid><Division>480</Division>
+            return loia::format(R"(<museScore version="5.00"><Score><eid>A_A</eid><Division>480</Division>
 <Part id="1"><Staff><eid>B_B</eid><StaffType group="tablature"><name>tab6StrCommon</name>{}</StaffType></Staff>
 <Instrument id="classical-guitar"><instrumentId>strings.guitar.nylon</instrumentId><StringData><frets>19</frets><string>40</string><string>45</string><string>50</string><string>55</string><string>59</string><string>64</string></StringData></Instrument></Part>
 <Staff id="1"><Measure><eid>C_C</eid><voice><TimeSig><eid>D_D</eid><sigN>4</sigN><sigD>4</sigD></TimeSig><Chord><eid>E_E</eid><durationType>whole</durationType><Note><eid>F_F</eid><pitch>64</pitch><tpc>18</tpc><string>0</string><fret>0</fret></Note></Chord></voice></Measure>
 <Measure><eid>G_G</eid>{}<voice><Chord><eid>H_H</eid><durationType>whole</durationType><Note><eid>I_I</eid><pitch>64</pitch><tpc>18</tpc><string>0</string><fret>0</fret></Note></Chord></voice></Measure></Staff></Score></museScore>)",
-                                              init, st));
+                                init, st);
         };
 
         struct Case {
-            std::string label, refused, control, detail;
+            loia::String label, refused, control, detail;
         };
 
-        for (const auto &c : std::vector<Case>{
-                 {"initial staff",
-                  replace_once(replace_once(plain, "<StaffType group=\"pitched\">", "<StaffType group=\"jianpu\">"),
-                               "<name>stdNormal</name>", "<name>jianpu</name><lines>0</lines>"),
-                  "", "Jianpu StaffType"},
-                 {"staff type change", loia::move(stc), "", "Jianpu StaffType"},
-                 {"keysig numbering",
-                  replace_once(
-                      plain, "<TimeSig>",
-                      "<KeySig><eid>M_M</eid><concertKey>2</concertKey><jianpuNumbering>custom</jianpuNumbering><jianpuTonicKey>D</"
-                      "jianpuTonicKey><jianpuTonicMode>dorian</jianpuTonicMode></KeySig><TimeSig>"),
-                  "", "KeySig Jianpu numbering"},
-                 {"master StaffText", replace_once(plain, "<Chord>", staff_text("jianpu_number") + "<Chord>"),
-                  replace_once(plain, "<Chord>", staff_text("expression") + "<Chord>"), "StaffText/style jianpu_number"},
-                 {"excerpt StaffText", excerpt_text("jianpu_number"), excerpt_text("expression"), "StaffText/style jianpu_number"},
-                 {"tab staff", guitar(frets("jianpu_number"), ""), guitar(frets("tab_fret_number"), ""),
-                  "StaffType/fretTextStyle jianpu_number"},
-                 {"tab change", guitar(frets("tab_fret_number"), frets("jianpu_number")),
-                  guitar(frets("tab_fret_number"), frets("tab_fret_number")), "StaffType/fretTextStyle jianpu_number"},
+        for (const auto &c : loia::Array{
+                 Case{"initial staff",
+                      replace_once(replace_once(plain, "<StaffType group=\"pitched\">", "<StaffType group=\"jianpu\">"),
+                                   "<name>stdNormal</name>", "<name>jianpu</name><lines>0</lines>"),
+                      "", "Jianpu StaffType"},
+                 Case{"staff type change", loia::move(stc), "", "Jianpu StaffType"},
+                 Case{"keysig numbering",
+                      replace_once(
+                          plain, "<TimeSig>",
+                          "<KeySig><eid>M_M</eid><concertKey>2</concertKey><jianpuNumbering>custom</jianpuNumbering><jianpuTonicKey>D</"
+                          "jianpuTonicKey><jianpuTonicMode>dorian</jianpuTonicMode></KeySig><TimeSig>"),
+                      "", "KeySig Jianpu numbering"},
+                 Case{"master StaffText", replace_once(plain, "<Chord>", staff_text("jianpu_number") + "<Chord>"),
+                      replace_once(plain, "<Chord>", staff_text("expression") + "<Chord>"), "StaffText/style jianpu_number"},
+                 Case{"excerpt StaffText", excerpt_text("jianpu_number"), excerpt_text("expression"), "StaffText/style jianpu_number"},
+                 Case{"tab staff", guitar(frets("jianpu_number"), ""), guitar(frets("tab_fret_number"), ""),
+                      "StaffType/fretTextStyle jianpu_number"},
+                 Case{"tab change", guitar(frets("tab_fret_number"), frets("jianpu_number")),
+                      guitar(frets("tab_fret_number"), frets("tab_fret_number")), "StaffType/fretTextStyle jianpu_number"},
              }) {
             INFO("{}", c.label);
             auto doc = g_engine->open(as_bytes(c.refused));
@@ -724,10 +732,10 @@ TEST("Export470/JianpuDowngradeAndRefusalRules") {
         ex->staff(0)->set_staff_type(Fraction(0, 1), *StaffType::preset(StaffTypes::JIANPU));
         const auto refused = export_470(**doc);
         REQUIRE(!refused);
-        CHECK(refused.error().message.find("Jianpu StaffType") != std::string::npos);
-        CHECK(refused.error().message.find("style jianpuNumberFontSize") != std::string::npos);
-        CHECK(std::ranges::any_of(refused.error().export_warnings,
-                                  [&](const auto &w) { return w.object && w.object->id == ex->eid().to_string(); }));
+        CHECK(refused.error().message.find("Jianpu StaffType").has_value());
+        CHECK(refused.error().message.find("style jianpuNumberFontSize").has_value());
+        CHECK(loia::any_of(refused.error().export_warnings.span(),
+                           [&](const auto &w) { return w.object && w.object->id == ex->eid().to_string(); }));
     }
 }
 
@@ -764,13 +772,13 @@ TEST("Export470/DroppedConstructWarningsAndPartIdentity") {
         auto saved = (*doc)->export_score({.format = engrave::Format::MSCX});
         REQUIRE(saved);
         for (const auto *v : {"<StaveSharingLabel>", "<eid>H_H</eid>", "<eid>I_I</eid>", "Players 1", "Players 2"})
-            CHECK(as_text(*saved).find(v) != std::string_view::npos, "{}", v);
+            CHECK(as_text(*saved).find(v).has_value(), "{}", v);
         auto reopened = g_engine->open(*saved, {.format = engrave::Format::MSCX});
         REQUIRE(reopened);
         const auto downgraded = export_470(**reopened);
         REQUIRE(downgraded);
         REQUIRE(downgraded->warnings.size() == 2u);
-        CHECK(as_text(downgraded->bytes).find("StaveSharingLabel") == std::string_view::npos);
+        CHECK(as_text(downgraded->bytes).find("StaveSharingLabel") == loia::nullopt);
         CHECK(downgraded->warnings[0].code == "B470_STAVE_SHARING_LABEL_DROPPED");
         CHECK(downgraded->warnings[0].object->id == "H_H");
         CHECK(downgraded->warnings[1].object->id == "I_I");
@@ -779,11 +787,11 @@ TEST("Export470/DroppedConstructWarningsAndPartIdentity") {
     // Shared parts drop maps/indicators/part EIDs while keeping numeric Part ids.
     {
         auto src = read_text(write470_sibling("shared_parts.source.mscx"));
-        src.insert(
-            src.find("</SharedPart>"),
+        insert_before(
+            src, "</SharedPart>",
             R"(<StaveSharingState tick="0/1"><trackMap origin="4" shared="0"/></StaveSharingState><StaveSharingState tick="1/2"><isReset>1</isReset></StaveSharingState>)");
-        src.insert(src.find("<voice>") + 7, "<StaveSharingChange/>");
-        src.insert(src.find("</Style>"), "<staveSharingChangeMinDistance>1.25</staveSharingChangeMinDistance>");
+        insert_at(src, position_of(src, "<voice>") + 7, "<StaveSharingChange/>");
+        insert_before(src, "</Style>", "<staveSharingChangeMinDistance>1.25</staveSharingChangeMinDistance>");
         auto doc = g_engine->open(as_bytes(src));
         REQUIRE(doc);
         const auto out = export_470(**doc);
@@ -792,10 +800,9 @@ TEST("Export470/DroppedConstructWarningsAndPartIdentity") {
         for (const auto &w : out->warnings) CHECK(w.code == "B470_SHARED_PART_DROPPED");
         const auto text = as_text(out->bytes);
         for (const auto *tag : {"StaveSharingState", "trackMap", "isReset", "StaveSharingChange", "staveSharingChangeMinDistance"})
-            CHECK(text.find(tag) == std::string_view::npos, "{}", tag);
-        for (const auto *id : {"1", "2", "3", "4"}) CHECK(text.find(std::string("<Part id=\"") + id + "\">") != std::string_view::npos);
-        for (const auto *eid : {"P_P", "Q_Q", "R_R", "S_S"})
-            CHECK(text.find(std::string("<eid>") + eid + "</eid>") == std::string_view::npos);
+            CHECK(text.find(tag) == loia::nullopt, "{}", tag);
+        for (const auto *id : {"1", "2", "3", "4"}) CHECK(text.find(loia::String("<Part id=\"") + id + "\">").has_value());
+        for (const auto *eid : {"P_P", "Q_Q", "R_R", "S_S"}) CHECK(text.find(loia::String("<eid>") + eid + "</eid>") == loia::nullopt);
         auto re = g_engine->open(out->bytes);
         REQUIRE(re);
         CHECK(master_of(**re).parts().size() == 4u);
@@ -814,54 +821,58 @@ TEST("Export470/DroppedConstructWarningsAndPartIdentity") {
         REQUIRE(re);
         CHECK(!master_of(**re).style().style_b(Sid::WINDS_NAME_BY_GROUP));
 
-        const auto group_score = [](std::string_view parts, std::string_view staves) {
-            return to_std_string(loia::format(
+        const auto group_score = [](loia::StrView parts, loia::StrView staves) {
+            return loia::format(
                 R"(<museScore version="5.00"><Score><eid>A_A</eid><Division>480</Division><Style><windsNameByGroup>1</windsNameByGroup></Style>{}{}</Score></museScore>)",
-                parts, staves));
+                parts, staves);
         };
         const auto flute_part = [](int id, const char *eid, const char *s_eid) {
-            return to_std_string(loia::format(
+            return loia::format(
                 R"(<Part id="{}"><eid>{}</eid><Staff><eid>{}</eid><StaffType group="pitched"/></Staff><Instrument id="flute"><instrumentId>wind.flutes.flute</instrumentId><trackName>Flute</trackName></Instrument></Part>)",
-                id, eid, s_eid));
+                id, eid, s_eid);
         };
-        const std::string change_parts =
+        const loia::String change_parts =
             R"(<Part id="1"><eid>P_P</eid><Staff><eid>B_B</eid><StaffType group="pitched"/></Staff><Instrument id="oboe"><instrumentId>wind.reed.oboe</instrumentId><trackName>Oboe</trackName></Instrument></Part>)" +
             flute_part(2, "Q_Q", "C_C");
-        const auto change_staves = [](std::string_view label_xml) {
-            return to_std_string(loia::format(
+        const auto change_staves = [](loia::StrView label_xml) {
+            return loia::format(
                 R"(<Staff id="1"><Measure><voice><Rest><durationType>half</durationType></Rest><InstrumentChange><eid>D_D</eid><text>To flute</text><Instrument id="flute"><instrumentId>wind.flutes.flute</instrumentId>{}<trackName>Flute</trackName></Instrument></InstrumentChange><Rest><durationType>half</durationType></Rest></voice></Measure></Staff><Staff id="2">{}</Staff>)",
-                label_xml, kRestMeasure));
+                label_xml, kRestMeasure);
         };
-        const auto three_staves = to_std_string(loia::format(
-            "<Staff id=\"1\">{}</Staff><Staff id=\"2\">{}</Staff><Staff id=\"3\">{}</Staff>", kRestMeasure, kRestMeasure, kRestMeasure));
+        const auto three_staves = loia::format("<Staff id=\"1\">{}</Staff><Staff id=\"2\">{}</Staff><Staff id=\"3\">{}</Staff>",
+                                               kRestMeasure, kRestMeasure, kRestMeasure);
 
         struct GroupCase {
-            std::string label, xml;
-            std::vector<std::string> ids;
+            loia::String label, xml;
+            loia::Vec<loia::String> ids;
         };
 
         for (
-            const auto &c : std::vector<GroupCase>{
-                {"InstrumentChange default", group_score(change_parts, change_staves("")), {"P_P", "Q_Q"}},
-                {"InstrumentChange custom",
-                 group_score(change_parts,
-                             change_staves("<InstrumentLabel><useCustomGroupName>1</useCustomGroupName><customNameLongGroup>Winds</"
-                                           "customNameLongGroup></InstrumentLabel>")),
-                 {"P_P", "Q_Q"}},
-                {"hidden different instrument",
-                 group_score(
-                     flute_part(1, "P_P", "B_B") +
-                         R"(<Part id="2"><eid>Q_Q</eid><Staff><eid>C_C</eid><StaffType group="pitched"/></Staff><show>0</show><Instrument id="oboe"><instrumentId>wind.reed.oboe</instrumentId></Instrument></Part>)" +
-                         flute_part(3, "R_R", "D_D"),
-                     three_staves),
-                 {}},
-                {"hidden custom group name",
-                 group_score(
-                     flute_part(1, "P_P", "B_B") +
-                         R"(<Part id="2"><eid>Q_Q</eid><Staff><eid>C_C</eid><StaffType group="pitched"/></Staff><show>0</show><Instrument id="flute"><instrumentId>wind.flutes.flute</instrumentId><InstrumentLabel><useCustomGroupName>1</useCustomGroupName><customNameShortGroup>Solo</customNameShortGroup></InstrumentLabel></Instrument></Part>)" +
-                         flute_part(3, "R_R", "D_D"),
-                     three_staves),
-                 {"Q_Q"}},
+            const auto &c : loia::Array{
+                GroupCase{"InstrumentChange default", group_score(change_parts, change_staves("")),
+                          loia::Vec<loia::String>::of("P_P", "Q_Q")},
+                GroupCase{
+                    "InstrumentChange custom",
+                    group_score(change_parts,
+                                change_staves("<InstrumentLabel><useCustomGroupName>1</useCustomGroupName><customNameLongGroup>Winds</"
+                                              "customNameLongGroup></InstrumentLabel>")),
+                    loia::Vec<loia::String>::of("P_P", "Q_Q")},
+                GroupCase{
+                    "hidden different instrument",
+                    group_score(
+                        flute_part(1, "P_P", "B_B") +
+                            R"(<Part id="2"><eid>Q_Q</eid><Staff><eid>C_C</eid><StaffType group="pitched"/></Staff><show>0</show><Instrument id="oboe"><instrumentId>wind.reed.oboe</instrumentId></Instrument></Part>)" +
+                            flute_part(3, "R_R", "D_D"),
+                        three_staves),
+                    {}},
+                GroupCase{
+                    "hidden custom group name",
+                    group_score(
+                        flute_part(1, "P_P", "B_B") +
+                            R"(<Part id="2"><eid>Q_Q</eid><Staff><eid>C_C</eid><StaffType group="pitched"/></Staff><show>0</show><Instrument id="flute"><instrumentId>wind.flutes.flute</instrumentId><InstrumentLabel><useCustomGroupName>1</useCustomGroupName><customNameShortGroup>Solo</customNameShortGroup></InstrumentLabel></Instrument></Part>)" +
+                            flute_part(3, "R_R", "D_D"),
+                        three_staves),
+                    loia::Vec<loia::String>::of("Q_Q")},
             }) {
             INFO("{}", c.label);
             auto doc = g_engine->open(as_bytes(c.xml));
@@ -885,11 +896,11 @@ TEST("Export470/TiesWarningIdentitiesAndAccidentals") {
     {
         auto doc = open_path(write470_fixture());
         REQUIRE(doc);
-        const std::array<loia::Optional<engrave::ExportWarningObject>, 12> bad_ids{
+        const loia::Array<loia::Optional<engrave::ExportWarningObject>, 12> bad_ids{
             loia::nullopt,
             engrave::ExportWarningObject{"", "H_H"},
             engrave::ExportWarningObject{"tie", ""},
-            engrave::ExportWarningObject{"tie", engrave::to_string(engrave::ElementId{UINT64_MAX, UINT64_MAX})},
+            engrave::ExportWarningObject{"tie", engrave::to_string(engrave::ElementId{~loia::u64{0}, ~loia::u64{0}})},
             engrave::ExportWarningObject{"page_lock", "A.."},
             engrave::ExportWarningObject{"group_bracket", "B:"},
             engrave::ExportWarningObject{"group_bracket", ":1"},
@@ -954,7 +965,7 @@ TEST("Export470/TiesWarningIdentitiesAndAccidentals") {
         auto doc = open_path(write470_sibling("excerpts.mscx"));
         REQUIRE(doc);
         auto &master = master_of(**doc);
-        std::vector<Tie *> ties;
+        loia::Vec<Tie *> ties;
         for (auto *obj : engrave::document_objects(master)) {
             if (obj->is_note()) {
                 if (auto *tie = to_note(obj)->tie_for(); tie && tie->end_note()) {
@@ -987,7 +998,7 @@ TEST("Export470/TiesWarningIdentitiesAndAccidentals") {
         REQUIRE((*doc)->edit({loia::Vec<engrave::Op>::of(engrave::SetPitch{first, 73, 21}, engrave::SetPitch{last, 73, 21})}));
         const auto out = export_470(**doc);
         REQUIRE(out);
-        CHECK(as_text(out->bytes).find("<subtype>accidentalSharp</subtype>") != std::string_view::npos);
+        CHECK(as_text(out->bytes).find("<subtype>accidentalSharp</subtype>").has_value());
         auto re = g_engine->open(out->bytes);
         REQUIRE(re);
         auto *reg = master_of(**re).eid_register();
@@ -998,11 +1009,11 @@ TEST("Export470/TiesWarningIdentitiesAndAccidentals") {
 
         auto acc_src = read_text(write470_sibling("ties.mscx"));
         for (const auto &[id, acc] :
-             std::array{std::pair{"G_G", "<Accidental><role>1</role><subtype>sharp</subtype></Accidental>"},
-                        std::pair{"J_J", "<Accidental><role>1</role><subtype>sharp</subtype><bracket>1</bracket></Accidental>"}}) {
-            const auto p = acc_src.find("<pitch>60</pitch>", acc_src.find(loia::format("<eid>{}</eid>", id).c_str()));
-            acc_src.replace(p, 17, std::string(acc) + "<pitch>61</pitch>");
-            acc_src.replace(acc_src.find("<tpc>14</tpc>", p), 13, "<tpc>21</tpc>");
+             loia::Array{loia::Pair{"G_G", "<Accidental><role>1</role><subtype>sharp</subtype></Accidental>"},
+                         loia::Pair{"J_J", "<Accidental><role>1</role><subtype>sharp</subtype><bracket>1</bracket></Accidental>"}}) {
+            const auto p = position_of(acc_src, "<pitch>60</pitch>", position_of(acc_src, loia::format("<eid>{}</eid>", id)));
+            replace_range(acc_src, p, 17, loia::String(acc) + "<pitch>61</pitch>");
+            replace_range(acc_src, position_of(acc_src, "<tpc>14</tpc>", p), 13, "<tpc>21</tpc>");
         }
         auto acc_doc = g_engine->open(as_bytes(acc_src));
         REQUIRE(acc_doc);
@@ -1011,8 +1022,8 @@ TEST("Export470/TiesWarningIdentitiesAndAccidentals") {
         auto acc_re = g_engine->open(acc_out->bytes);
         REQUIRE(acc_re);
         auto *r2 = master_of(**acc_re).eid_register();
-        const auto *s2 = to_note(r2->item_from_eid(EID::from_std_string(std::string_view("G_G"))));
-        const auto *e2 = to_note(r2->item_from_eid(EID::from_std_string(std::string_view("J_J"))));
+        const auto *s2 = to_note(r2->item_from_eid(EID::from_std_string(loia::StrView("G_G"))));
+        const auto *e2 = to_note(r2->item_from_eid(EID::from_std_string(loia::StrView("J_J"))));
         REQUIRE((s2 && e2 && s2->accidental() && e2->accidental()));
         CHECK(s2->accidental()->role() == AccidentalRole::USER);
         CHECK((static_cast<int>(s2->accidental()->bracket())) == 0);
@@ -1025,14 +1036,14 @@ TEST("Export470/TiesWarningIdentitiesAndAccidentals") {
         auto doc = open_path(write470_sibling("staff_type_change_tie.mscx"));
         REQUIRE(doc);
         auto &master = master_of(**doc);
-        const auto note = [&](std::string_view id) { return to_note(master.eid_register()->item_from_eid(EID::from_std_string(id))); };
+        const auto note = [&](loia::StrView id) { return to_note(master.eid_register()->item_from_eid(EID::from_std_string(id))); };
         auto *start = note("C_C"), *end = note("E_E"), *other = note("F_F");
         REQUIRE((start && end && other));
         auto *tie = start->tie_for_non_partial();
         const int orig_pitch = other->pitch();
-        if (std::string_view(mutation) == "missing start")
+        if (loia::StrView(mutation) == "missing start")
             tie->set_start_element(nullptr);
-        else if (std::string_view(mutation) == "foreign end") {
+        else if (loia::StrView(mutation) == "foreign end") {
             other->set_pitch(start->pitch());
             tie->set_end_element(other);
         } else {
@@ -1084,12 +1095,12 @@ TEST("Export470/ParenthesisGroupsOrdinalsAndAliasCycles") {
     }
 
     // Legacy unison (pitched), percussion, and StaffTypeChange note ordering.
-    constexpr std::string_view kTwoDrums =
+    constexpr loia::StrView kTwoDrums =
         R"(<Drum pitch="36"><head>normal</head><line>7</line></Drum><Drum pitch="42"><head>cross</head><line>-1</line></Drum>)";
     for (const bool drums : {false, true}) {
-        const std::string body =
+        const loia::String body =
             "<Measure><voice><Chord><durationType>whole</durationType>" +
-            std::string(
+            loia::String(
                 drums ?
                     "<Note><eid>D_D</eid><pitch>36</pitch><tpc>14</tpc></Note><Note><eid>E_E</eid><pitch>42</pitch><tpc>20</tpc></Note>" :
                     "<Note><eid>D_D</eid><pitch>60</pitch><tpc>14</tpc></Note><Note><eid>F_F</eid><pitch>60</pitch><tpc>14</tpc></"
@@ -1108,9 +1119,8 @@ TEST("Export470/ParenthesisGroupsOrdinalsAndAliasCycles") {
             R"(<Drum pitch="36"><head>normal</head><line>7</line></Drum>)")));
         REQUIRE(doc);
         auto &master = master_of(**doc);
-        const std::vector<std::string_view> ids =
-            ambiguous ? std::vector<std::string_view>{"D_D", "E_E"} : std::vector<std::string_view>{"E_E"};
-        for (const std::string_view id : ids) {
+        const loia::Vec<loia::StrView> ids = ambiguous ? loia::Vec<loia::StrView>::of("D_D", "E_E") : loia::Vec<loia::StrView>::of("E_E");
+        for (const loia::StrView id : ids) {
             auto *note = to_note(master.eid_register()->item_from_eid(eid(id)));
             REQUIRE(note);
             auto *pt = Factory::create_partial_tie(note);
@@ -1290,7 +1300,7 @@ TEST("Export470/CustomChordListAndArchiveSidecar") {
         auto doc = open_path(write470_sibling("custom_chordlist.mscx"));
         REQUIRE(doc);
         auto &list = *master_of(**doc).chord_list();
-        const auto tok = std::ranges::find_if(list.chord_token_list, [](const auto &e) {
+        const auto tok = loia::find_if(list.chord_token_list.begin(), list.chord_token_list.end(), [](const auto &e) {
             return e.token_class == ChordTokenClass::ACCIDENTAL && muse::contains(e.names, loia::String("#"));
         });
         REQUIRE(tok != list.chord_token_list.end());
@@ -1313,7 +1323,7 @@ TEST("Export470/CustomChordListAndArchiveSidecar") {
         const auto score = xml.child("museScore").child("Score");
         auto chords = score.child("Style").child("ChordList");
         chords.remove_children();
-        constexpr std::string_view font = R"(<font family="Edwin"><sym name="diamond" value="◇"/></font>)";
+        constexpr loia::StrView font = R"(<font family="Edwin"><sym name="diamond" value="◇"/></font>)";
         REQUIRE(chords.append_buffer(font.data(), font.size()));
         score.child("Staff").child("Measure").child("voice").remove_child("Harmony");
         auto doc3 = g_engine->open(as_bytes(save_xml(xml)));
@@ -1338,7 +1348,7 @@ TEST("Export470/NotationTemplatesBraceColorAndExcerptTracklists") {
         REQUIRE(out);
         for (const auto *f : {"<bracket type=\"1\" span=\"2\" col=\"0\" visible=\"1\"", "<defaultClef>F</defaultClef>",
                               "<durationType>measure</durationType>"})
-            CHECK(as_text(out->bytes).find(f) != std::string_view::npos, "{}", f);
+            CHECK(as_text(out->bytes).find(f).has_value(), "{}", f);
         auto re = g_engine->open(out->bytes);
         REQUIRE(re);
         CHECK(master_of(**re).staff(0)->default_clef_type().concert_clef == ClefType::G);
@@ -1351,13 +1361,13 @@ TEST("Export470/NotationTemplatesBraceColorAndExcerptTracklists") {
     // Common notation & Harmony rootCase/bassCase cases.
     {
         auto src = five_00_text(write470_fixture());
-        src.insert(src.find("</Style>"), "<lyricsStackingOrder>0</lyricsStackingOrder>");
-        src.insert(src.find("<Part "), R"(<Order id="custom"><name>Test order</name></Order>)");
-        src.insert(src.find("<Measure>"), "<VBox><height>10</height><Text><style>title</style><text>Title</text></Text></VBox>");
-        src.insert(src.find("<TimeSig>"), "<KeySig><concertKey>-1</concertKey></KeySig>");
-        const auto c0 = src.find("<Chord>"), c1 = src.find("</Chord>") + 8;
-        src.replace(
-            c0, c1 - c0,
+        insert_before(src, "</Style>", "<lyricsStackingOrder>0</lyricsStackingOrder>");
+        insert_before(src, "<Part ", R"(<Order id="custom"><name>Test order</name></Order>)");
+        insert_before(src, "<Measure>", "<VBox><height>10</height><Text><style>title</style><text>Title</text></Text></VBox>");
+        insert_before(src, "<TimeSig>", "<KeySig><concertKey>-1</concertKey></KeySig>");
+        const auto c0 = position_of(src, "<Chord>"), c1 = position_of(src, "</Chord>") + 8;
+        replace_range(
+            src, c0, c1 - c0,
             R"(<Harmony><rootCase>auto</rootCase><bassCase>capital</bassCase><harmonyInfo><root>15</root><bass>14</bass></harmonyInfo></Harmony>
 <Dynamic><subtype>mf</subtype></Dynamic><Tempo><tempo>1.5</tempo><text>Andante</text></Tempo>
 <Tuplet><normalNotes>2</normalNotes><actualNotes>3</actualNotes><baseNote>eighth</baseNote></Tuplet>
@@ -1372,10 +1382,10 @@ TEST("Export470/NotationTemplatesBraceColorAndExcerptTracklists") {
         for (const char *f : {"<Order id=\"custom\"", "<VBox>", "<concertKey>-1</concertKey>", "<Tuplet>", "<endTuplet", "<Dynamic>",
                               "<tempo>1.5</tempo>", "<Articulation>", "<centerBetweenStaves>off</centerBetweenStaves>",
                               "<rootCase>-1</rootCase>", "<rootCase>1</rootCase>", "<bassCase>2</bassCase>"})
-            CHECK(as_text(out->bytes).find(f) != std::string_view::npos, "{}", f);
+            CHECK(as_text(out->bytes).find(f).has_value(), "{}", f);
         auto re = g_engine->open(out->bytes);
         REQUIRE(re);
-        std::vector<NoteCaseType> roots, basses;
+        loia::Vec<NoteCaseType> roots, basses;
         for (const auto *item : engrave::document_objects(master_of(**re))) {
             if (!item->is_harmony()) continue;
             const auto *h = static_cast<const Harmony *>(item);
@@ -1383,14 +1393,14 @@ TEST("Export470/NotationTemplatesBraceColorAndExcerptTracklists") {
             basses.push_back(h->bass_case());
         }
         using enum NoteCaseType;
-        CHECK(roots == (std::vector{AUTO, LOWER}));
-        CHECK(basses == (std::vector{CAPITAL, UPPER}));
+        CHECK(roots == (loia::Vec<NoteCaseType>::of(AUTO, LOWER)));
+        CHECK(basses == (loia::Vec<NoteCaseType>::of(CAPITAL, UPPER)));
     }
 
     // Authored brace color (RGB and ARGB) roundtrips.
-    for (const auto &[color, alpha] : {std::pair{"#234567", 0xff}, std::pair{"#80234567", 0x80}}) {
+    for (const auto &[color, alpha] : {loia::Pair{"#234567", 0xff}, loia::Pair{"#80234567", 0x80}}) {
         auto src = replace_once(connector_score(kRestMeasure), "version=\"5.00\"", "version=\"4.70\"");
-        src.insert(src.find("</Staff>"), loia::format(R"(<bracket type="1" span="2" col="0" visible="1" color="{}"/>)", color).c_str());
+        insert_before(src, "</Staff>", loia::format(R"(<bracket type="1" span="2" col="0" visible="1" color="{}"/>)", color));
         auto doc = g_engine->open(as_bytes(src));
         pugi::xml_document xml;
         REQUIRE(doc);
@@ -1462,11 +1472,13 @@ TEST("Export470/ReconstructsCrossMeasureStaffVoiceGraceAndUnisonEndpoints") {
 <Note><eid>J_J</eid><pitch>60</pitch><tpc>14</tpc></Note><Note><eid>L_L</eid><pitch>60</pitch><tpc>14</tpc></Note></Chord></voice></Measure>)",
         R"(<Slur><eid>M_M</eid><startElement>F_F</startElement><endElement>H_H</endElement><track>0</track></Slur>)")));
     REQUIRE(doc);
-    auto *target = to_note(master_of(**doc).eid_register()->item_from_eid(EID::from_std_string(std::string_view("I_I"))));
+    auto *target = to_note(master_of(**doc).eid_register()->item_from_eid(EID::from_std_string(loia::StrView("I_I"))));
     REQUIRE(target);
     auto &unisons = target->chord()->mut_note_ids();
     REQUIRE(unisons.size() == 3u);
-    std::iter_swap(std::ranges::find(unisons, EngravingObject::dom_handle(target)), unisons.begin() + 1);
+    auto *found = loia::find(unisons.begin(), unisons.end(), EngravingObject::dom_handle(target));
+    REQUIRE(found != unisons.end());
+    loia::swap(*found, unisons[1]);
     pugi::xml_document xml;
     const auto legacy = export_470_parsed(**doc, xml);
     REQUIRE(legacy, "{}", legacy.error().message.c_str());
@@ -1486,10 +1498,10 @@ TEST("Export470/ReconstructsCrossMeasureStaffVoiceGraceAndUnisonEndpoints") {
     auto re = g_engine->open(legacy->bytes);
     REQUIRE(re);
     const auto *reg = master_of(**re).eid_register();
-    const auto *end = to_note(reg->item_from_eid(EID::from_std_string(std::string_view("I_I"))));
+    const auto *end = to_note(reg->item_from_eid(EID::from_std_string(loia::StrView("I_I"))));
     REQUIRE((end && end->tie_back_non_partial()));
     CHECK(end->tie_back_non_partial()->start_note()->eid().to_string() == "E_E");
-    const auto *span = to_slur(reg->item_from_eid(EID::from_std_string(std::string_view("M_M"))));
+    const auto *span = to_slur(reg->item_from_eid(EID::from_std_string(loia::StrView("M_M"))));
     REQUIRE((span && span->end_element()));
     CHECK(span->end_element()->eid().to_string() == "H_H");
 }
@@ -1503,7 +1515,7 @@ TEST("Export470/CursorInteriorMovesMeasureRepeatAndStaffTypeOrdinals") {
         const auto &src = master_of(**doc);
         const auto plan = write::build_write470_plan(src);
         REQUIRE(!plan.refusal);
-        const auto note = [&](std::string_view id) { return to_note(src.eid_register()->item_from_eid(EID::from_std_string(id))); };
+        const auto note = [&](loia::StrView id) { return to_note(src.eid_register()->item_from_eid(EID::from_std_string(id))); };
         CHECK(plan.scores.at(&src).note_connectors.at(note("C_C")).front().relative_destination.note() == 1);
         CHECK(plan.scores.at(&src).note_paren_groups.at(note("E_E")->chord()).front().note_indices == (loia::Vec<int>::of(1)));
         pugi::xml_document xml;
@@ -1514,8 +1526,8 @@ TEST("Export470/CursorInteriorMovesMeasureRepeatAndStaffTypeOrdinals") {
         auto re = g_engine->open(out->bytes);
         REQUIRE(re);
         const auto *reg = master_of(**re).eid_register();
-        const auto *s = to_note(reg->item_from_eid(EID::from_std_string(std::string_view("C_C")))),
-                   *e = to_note(reg->item_from_eid(EID::from_std_string(std::string_view("E_E"))));
+        const auto *s = to_note(reg->item_from_eid(EID::from_std_string(loia::StrView("C_C")))),
+                   *e = to_note(reg->item_from_eid(EID::from_std_string(loia::StrView("E_E"))));
         REQUIRE((s && e && s->tie_for()));
         CHECK(s->tie_for()->end_note() == e);
     }
@@ -1530,7 +1542,7 @@ TEST("Export470/CursorInteriorMovesMeasureRepeatAndStaffTypeOrdinals") {
 <Ottava><eid>G_G</eid><subtype>8va</subtype><track>2</track><track2>2</track2><startTick>0/1</startTick><ticks>3/4</ticks></Ottava>)")));
         REQUIRE(doc);
         auto &master = master_of(**doc);
-        auto *anchor = to_chord(master.eid_register()->item_from_eid(EID::from_std_string(std::string_view("D_D"))));
+        auto *anchor = to_chord(master.eid_register()->item_from_eid(EID::from_std_string(loia::StrView("D_D"))));
         REQUIRE(anchor);
         auto *partial = Factory::create_slur(master.dummy());
         loia::ignore = partial->assign_new_eid();
@@ -1570,7 +1582,7 @@ TEST("Export470/CursorInteriorMovesMeasureRepeatAndStaffTypeOrdinals") {
         auto doc = g_engine->open(as_bytes(connector_score(
             R"(<Measure><eid>D_D</eid><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig><Chord><eid>E_E</eid><durationType>whole</durationType><Note><eid>F_F</eid><pitch>60</pitch><tpc>14</tpc></Note></Chord></voice></Measure>
 <Measure><eid>G_G</eid><measureRepeatCount>1</measureRepeatCount><voice><MeasureRepeat><eid>H_H</eid><subtype>1</subtype><durationType>measure</durationType></MeasureRepeat></voice></Measure>)",
-            to_std_string(loia::format("{}{}", kRestMeasure, kRestMeasure)),
+            loia::format("{}{}", kRestMeasure, kRestMeasure),
             R"(<HairPin><eid>I_I</eid><subtype>0</subtype><track>0</track><track2>0</track2><startTick>1/1</startTick><ticks>1/2</ticks></HairPin>)")));
         pugi::xml_document xml;
         REQUIRE(doc);
@@ -1582,7 +1594,7 @@ TEST("Export470/CursorInteriorMovesMeasureRepeatAndStaffTypeOrdinals") {
         CHECK(loia::StrView(loc.child_value("fractions")) == loia::StrView("-1/2"));
         auto re = g_engine->open(legacy->bytes);
         REQUIRE(re);
-        const auto *hp = master_of(**re).eid_register()->item_from_eid(EID::from_std_string(std::string_view("I_I")));
+        const auto *hp = master_of(**re).eid_register()->item_from_eid(EID::from_std_string(loia::StrView("I_I")));
         REQUIRE((hp && hp->is_hairpin()));
         CHECK(to_spanner(hp)->tick() == (Fraction{1, 1}));
         CHECK(to_spanner(hp)->ticks() == (Fraction{1, 2}));
@@ -1630,9 +1642,9 @@ TEST("Export470/GuitarBendsLinkedStartsSpannerSegmentsAndVoltaEnds") {
         auto excerpt = master.child("Score");
         for (auto s : {master, excerpt, excerpt.next_sibling("Score")})
             for (auto st : s.children("Staff")) REQUIRE(st.append_buffer(kRestMeasure.data(), kRestMeasure.size()));
-        constexpr std::string_view m_sp =
+        constexpr loia::StrView m_sp =
             R"(<Pedal><eid>L_L</eid><track>0</track><track2>0</track2><startTick>1/1</startTick><ticks>1/2</ticks></Pedal><Pedal><eid>M_M</eid><linkedTo>L_L</linkedTo><track>1</track><track2>1</track2><startTick>0/1</startTick><ticks>1/2</ticks></Pedal>)";
-        constexpr std::string_view e_sp =
+        constexpr loia::StrView e_sp =
             R"(<Pedal><eid>N_N</eid><linkedTo>L_L</linkedTo><track>0</track><track2>0</track2><startTick>0/1</startTick><ticks>1/2</ticks></Pedal><Pedal><eid>O_O</eid><linkedTo>L_L</linkedTo><track>1</track><track2>1</track2><startTick>0/1</startTick><ticks>1/2</ticks></Pedal>)";
         REQUIRE(master.insert_child_before("SpannerMap", excerpt)
                     .append_buffer(m_sp.data(), m_sp.size(), pugi::parse_default | pugi::parse_fragment));
@@ -1649,9 +1661,7 @@ TEST("Export470/GuitarBendsLinkedStartsSpannerSegmentsAndVoltaEnds") {
         CHECK(loia::StrView(starts[1].node().child_value("linkedTo")) == loia::StrView("M_M"));
         auto re = g_engine->open(legacy->bytes);
         REQUIRE(re);
-        const auto find = [](const MasterScore &s, std::string_view id) {
-            return s.eid_register()->item_from_eid(EID::from_std_string(id));
-        };
+        const auto find = [](const MasterScore &s, loia::StrView id) { return s.eid_register()->item_from_eid(EID::from_std_string(id)); };
         const auto &full = master_of(**re);
         const auto *first = find(full, "M_M"), *m2 = find(full, "L_L"), *e1 = find(full, "N_N"), *e2 = find(full, "O_O");
         REQUIRE((first && m2 && e1 && e2 && first->link_count() == 4u));
@@ -1667,7 +1677,7 @@ TEST("Export470/GuitarBendsLinkedStartsSpannerSegmentsAndVoltaEnds") {
 
     // Sparse Pedal line segments padded with DOM subtypes.
     {
-        constexpr std::string_view sys =
+        constexpr loia::StrView sys =
             R"(<Measure><voice><Rest><durationType>measure</durationType></Rest></voice><LayoutBreak><subtype>line</subtype></LayoutBreak></Measure>)";
         const auto s1 = loia::format("{}{}{}", sys, sys, kRestMeasure);
         const auto s2 = loia::format("{}{}{}", kRestMeasure, kRestMeasure, kRestMeasure);
@@ -1677,7 +1687,7 @@ TEST("Export470/GuitarBendsLinkedStartsSpannerSegmentsAndVoltaEnds") {
                 loia::format(
                     R"(<Pedal><eid>D_D</eid><track>0</track><track2>0</track2><startTick>0/1</startTick><ticks>3/1</ticks><Segment no="2">{}<offset x="1.25" y="-0.5"/></Segment></Pedal>)",
                     has_subtype ? "<subtype>3</subtype>" : ""));
-            src.insert(src.find("<Division>"), R"(<Style><pedalPosBelow x="0" y="0"/></Style>)");
+            insert_before(src, "<Division>", R"(<Style><pedalPosBelow x="0" y="0"/></Style>)");
             auto doc = g_engine->open(as_bytes(src));
             pugi::xml_document xml;
             REQUIRE(doc);
@@ -1696,7 +1706,7 @@ TEST("Export470/GuitarBendsLinkedStartsSpannerSegmentsAndVoltaEnds") {
             auto re = g_engine->open(out->bytes);
             REQUIRE(re);
             auto &score = master_of(**re);
-            const auto *item = score.eid_register()->item_from_eid(EID::from_std_string(std::string_view("D_D")));
+            const auto *item = score.eid_register()->item_from_eid(EID::from_std_string(loia::StrView("D_D")));
             REQUIRE((item && item->is_pedal()));
             const auto *pedal = to_spanner(item);
             CHECK(!pedal->authored_overrides.find({AuthoredChildRole::SPANNER_SEGMENT, 0}, Pid::OFFSET));
@@ -1710,27 +1720,28 @@ TEST("Export470/GuitarBendsLinkedStartsSpannerSegmentsAndVoltaEnds") {
     }
 
     // Golden Glissando, inline LaissezVib, and Volta families + interior vs final Volta ends.
-    for (const auto &[file, tag] : std::array{std::pair{"layout_elements.mscx", "Glissando"}, std::pair{"coverage.musicxml", "LaissezVib"},
-                                              std::pair{"repeat_with_2_voltas.mscx", "Volta"}}) {
+    for (const auto &[file, tag] :
+         loia::Array{loia::Pair{"layout_elements.mscx", "Glissando"}, loia::Pair{"coverage.musicxml", "LaissezVib"},
+                     loia::Pair{"repeat_with_2_voltas.mscx", "Volta"}}) {
         auto doc = open_path(golden_file(file));
         pugi::xml_document xml;
         REQUIRE(doc);
         const auto out = export_470_parsed(**doc, xml);
         REQUIRE(out);
-        const auto bodies = xml.select_nodes((std::string("//") + tag).c_str());
+        const auto bodies = xml.select_nodes((loia::String("//") + tag).c_str());
         REQUIRE(!bodies.empty());
         for (const auto body : bodies) {
             const auto n = body.node();
-            if (std::string_view(tag) == "LaissezVib")
+            if (loia::StrView(tag) == "LaissezVib")
                 CHECK(loia::StrView(n.parent().name()) == loia::StrView("Note"));
             else {
                 CHECK(loia::StrView(n.parent().attribute("type").value()) == loia::StrView(tag));
-                CHECK(loia::StrView(n.parent().parent().name()) == loia::StrView(std::string_view(tag) == "Volta" ? "voice" : "Note"));
+                CHECK(loia::StrView(n.parent().parent().name()) == loia::StrView(loia::StrView(tag) == "Volta" ? "voice" : "Note"));
             }
         }
         auto re = g_engine->open(out->bytes);
         REQUIRE(re);
-        if (std::string_view(tag) == "Volta") {
+        if (loia::StrView(tag) == "Volta") {
             int count = 0;
             for (const auto &[k, sp] : master_of(**re).spanner_map().map()) {
                 if (!sp->is_volta()) continue;
@@ -1743,7 +1754,7 @@ TEST("Export470/GuitarBendsLinkedStartsSpannerSegmentsAndVoltaEnds") {
     {
         auto doc = g_engine->open(as_bytes(connector_score(
             R"(<Measure><eid>D_D</eid><voice><Rest><durationType>measure</durationType></Rest></voice></Measure><Measure><eid>E_E</eid><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>)",
-            to_std_string(loia::format("{}{}", kRestMeasure, kRestMeasure)),
+            loia::format("{}{}", kRestMeasure, kRestMeasure),
             R"(<Volta><eid>F_F</eid><startElement>D_D</startElement><endElement>D_D</endElement><track>0</track><endings>1</endings></Volta><Volta><eid>G_G</eid><startElement>E_E</startElement><endElement>E_E</endElement><track>0</track><endings>2</endings></Volta>)")));
         pugi::xml_document xml;
         REQUIRE(doc);
@@ -1756,8 +1767,8 @@ TEST("Export470/GuitarBendsLinkedStartsSpannerSegmentsAndVoltaEnds") {
         auto re = g_engine->open(out->bytes);
         REQUIRE(re);
         const auto *reg = master_of(**re).eid_register();
-        const auto *v1 = reg->item_from_eid(EID::from_std_string(std::string_view("F_F")));
-        const auto *v2 = reg->item_from_eid(EID::from_std_string(std::string_view("G_G")));
+        const auto *v1 = reg->item_from_eid(EID::from_std_string(loia::StrView("F_F")));
+        const auto *v2 = reg->item_from_eid(EID::from_std_string(loia::StrView("G_G")));
         REQUIRE((v1 && v1->is_volta() && v2 && v2->is_volta()));
         CHECK(to_spanner(v1)->tick2() == (Fraction{1, 1}));
         CHECK(to_spanner(v2)->tick2() == (Fraction{2, 1}));
@@ -1765,37 +1776,37 @@ TEST("Export470/GuitarBendsLinkedStartsSpannerSegmentsAndVoltaEnds") {
 }
 
 TEST("Export470/EscapesCustomInstrumentNameFormatAndPreservesRichMarkup") {
-    const auto make_score = [](std::string_view fmt, std::string_view long_name) {
-        return to_std_string(loia::format(R"(<museScore version="5.00"><Score><eid>A_A</eid><Division>480</Division>
+    const auto make_score = [](loia::StrView fmt, loia::StrView long_name) {
+        return loia::format(R"(<museScore version="5.00"><Score><eid>A_A</eid><Division>480</Division>
 <Style><instrumentNamesFormatLong>custom</instrumentNamesFormatLong><instrumentNamesCustomFormatLong>{}</instrumentNamesCustomFormatLong></Style>
 <Part id="1"><eid>P_P</eid><Staff><eid>B_B</eid><StaffType group="pitched"/></Staff>
 <Instrument id="flute"><InstrumentLabel><longName>{}</longName><shortName>Fl.</shortName><transposition>G</transposition></InstrumentLabel>
 <instrumentId>wind.flutes.flute</instrumentId><Channel><program value="73"/></Channel></Instrument></Part>
 <Staff id="1"><Measure><eid>C_C</eid><voice><Chord><eid>D_D</eid><durationType>whole</durationType><Note><eid>E_E</eid><pitch>60</pitch><tpc>14</tpc></Note></Chord></voice></Measure></Staff></Score></museScore>)",
-                                          fmt, long_name));
+                            fmt, long_name);
     };
 
     struct Case {
-        std::string_view fmt, long_name, emitted, reopened;
+        loia::StrView fmt, long_name, emitted, reopened;
     };
 
-    for (const auto &c : std::array{
+    for (const auto &c : loia::Array{
              Case{"$name &amp; $transposition", "Flute", "<longName>Flute &amp; G</longName>", "Flute &amp; G"},
              Case{"$name &lt; $transposition", "Flute", "<longName>Flute &lt; G</longName>", "Flute &lt; G"},
              Case{"$name &amp; $transposition", "<i>Flute</i><br/><sym>accidentalFlat</sym>",
                   "<longName><i>Flute</i><br/><sym>accidentalFlat</sym> &amp; G</longName>",
                   "<i>Flute</i>\n<sym>accidentalFlat</sym> &amp; G"},
          }) {
-        INFO("{}", std::string(c.emitted));
+        INFO("{}", loia::String(c.emitted));
         auto doc = g_engine->open(as_bytes(make_score(c.fmt, c.long_name)));
         pugi::xml_document xml;
         REQUIRE(doc);
         const auto legacy = export_470_parsed(**doc, xml);
         REQUIRE(legacy);
-        CHECK(as_text(legacy->bytes).find(c.emitted) != std::string_view::npos);
+        CHECK(as_text(legacy->bytes).find(c.emitted).has_value());
         auto re = g_engine->open(legacy->bytes);
         REQUIRE(re);
-        CHECK(to_std_string(master_of(**re).parts().front()->instrument()->long_name()) == c.reopened);
+        CHECK(master_of(**re).parts().front()->instrument()->long_name() == c.reopened);
     }
 
     // Malformed XML in an instrument label is refused rather than emitting invalid XML.

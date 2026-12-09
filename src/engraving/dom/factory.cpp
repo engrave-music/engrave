@@ -23,8 +23,8 @@
 #include "factory.h"
 
 #include <assert.h>
-#include <new>
 
+#include <loia/new.h>
 #include <loia/types.h>
 
 #include "../infrastructure/dompoolstore_impl.h"

@@ -1,12 +1,12 @@
-#include <algorithm>
-#include <cstdio>
-#include <ctime>
-#include <string>
-#include <string_view>
-#include <utility>
-#include <vector>
-
+#include <loia/algo.h>
 #include <loia/hash_map.h>
+#include <loia/initializer_list.h>
+#include <loia/io.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/time.h>
+#include <loia/utility.h>
+#include <loia/vec.h>
 
 #include "importexport/midi/internal/midishared/midifile.h"
 #include "read_test_fixture.h"
@@ -16,8 +16,8 @@ using namespace read_test;
 namespace {
 
 loia::String corpus_named(loia::StrView name) {
-    const auto it = std::ranges::find_if(g_corpus, [&](const auto &path) { return engrave::fs::filename(path) == name; });
-    CHECK(it != g_corpus.end(), "{}", to_std_view(name));
+    const auto it = loia::find_if(g_corpus.begin(), g_corpus.end(), [&](const auto &path) { return engrave::fs::filename(path) == name; });
+    CHECK(it != g_corpus.end(), "{}", name);
     return it == g_corpus.end() ? loia::String() : *it;
 }
 
@@ -25,7 +25,7 @@ loia::String corpus_named(loia::StrView name) {
 
 TEST("Read/RepeatChangeAndTieInOneBatchMatchSeparateBatches") {
     using namespace mu::engraving;
-    std::vector<loia::Tuple<int, bool, bool>> expected;
+    loia::Vec<loia::Tuple<int, bool, bool>> expected;
     loia::Vec<loia::u8> expected_midi;
     for (bool combined : {false, true}) {
         auto opened = g_engine->open(as_bytes(repeat_edit_xml), {.format = engrave::Format::MUSIC_XML});
@@ -46,7 +46,7 @@ TEST("Read/RepeatChangeAndTieInOneBatchMatchSeparateBatches") {
         }
         REQUIRE(note->tie_for() != nullptr);
         REQUIRE(note->tie_for()->tie_jump_points() != nullptr);
-        std::vector<loia::Tuple<int, bool, bool>> actual;
+        loia::Vec<loia::Tuple<int, bool, bool>> actual;
         for (const auto *point : *note->tie_for()->tie_jump_points()) {
             actual.emplace_back(point->note()->tick().ticks(), point->active(), point->following_note());
         }
@@ -91,7 +91,7 @@ TEST("Read/ActualMeasureLengthRefreshesFollowingTempo") {
 
 TEST("Read/PlaybackFinalizationPublishesStableReadsAndReplay") {
     using namespace mu::engraving;
-    constexpr std::string_view xml = R"(<score-partwise version="4.0">
+    constexpr loia::StrView xml = R"(<score-partwise version="4.0">
 <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
 <part id="P1"><measure number="1"><attributes><divisions>1</divisions>
 <time><beats>4</beats><beat-type>4</beat-type></time></attributes>
@@ -195,19 +195,21 @@ TEST("Read/VoltaAndJumpReplayPublishesRepeatState") {
         auto &master = master_of(**document);
         EngravingItem *target = nullptr;
         master.scan_elements([&](EngravingItem *item) {
-            if ((std::string_view(type) == "Volta" && item->is_volta()) || (std::string_view(type) == "Jump" && item->is_jump()))
-                target = item;
+            if ((loia::StrView(type) == "Volta" && item->is_volta()) || (loia::StrView(type) == "Jump" && item->is_jump())) target = item;
         });
-        if (std::string_view(type) == "Volta") {
+        if (loia::StrView(type) == "Volta") {
             for (const auto &[tick, spanner] : master.spanner()) {
                 if (spanner->is_volta() && (!target || spanner->tick() < target->tick())) target = spanner;
             }
         }
         REQUIRE(target != nullptr, "{}", type);
         auto signature = [&master] {
-            std::vector<int> result;
+            loia::Vec<int> result;
             for (const auto *segment : master.repeat_list(true)) {
-                result.insert(result.end(), {segment->tick, segment->utick, segment->len(), segment->playback_count});
+                result.push_back(segment->tick);
+                result.push_back(segment->utick);
+                result.push_back(segment->len());
+                result.push_back(segment->playback_count);
             }
             return result;
         };
@@ -277,7 +279,7 @@ TEST("Read/LayoutRangeIncludesEveryOverlappingSpanner") {
     using mu::engraving::Fraction;
     // Neither endpoint of the union belongs to every spanner. The previous
     // loop discarded the earlier interval's extension on every iteration.
-    for (const auto &range : {std::pair{Fraction(0, 1), Fraction(3, 4)}, std::pair{Fraction(1, 4), Fraction(1, 1)}}) {
+    for (const auto &range : {loia::Pair{Fraction(0, 1), Fraction(3, 4)}, loia::Pair{Fraction(1, 4), Fraction(1, 1)}}) {
         auto *hairpin = mu::engraving::Factory::create_hairpin(master.dummy());
         hairpin->set_track(0);
         hairpin->set_tick(range.first);
@@ -291,7 +293,7 @@ TEST("Read/LayoutRangeIncludesEveryOverlappingSpanner") {
 }
 
 TEST("Read/PositionsExpandRepeatsInRawPageUnitsWithoutEditing") {
-    constexpr std::string_view xml = R"(<score-partwise version="4.0">
+    constexpr loia::StrView xml = R"(<score-partwise version="4.0">
 <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
 <part id="P1"><measure number="1"><attributes><divisions>1</divisions>
 <time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef>
@@ -336,7 +338,8 @@ TEST("Read/PositionsUsePageLocalCoordinatesOnLaterPages") {
     REQUIRE(positions);
     CHECK_NEAR(positions->page_width, 9921.264, 1.0);
     CHECK_NEAR(positions->page_height, 1417.32, 1.0);
-    const auto second_page = std::ranges::find_if(positions->elements, [](const auto &e) { return e.page == 1; });
+    const auto second_page =
+        loia::find_if(positions->elements.begin(), positions->elements.end(), [](const auto &e) { return e.page == 1; });
     REQUIRE(second_page != positions->elements.end());
     CHECK_NEAR(second_page->x, 708.6612, 1.0);
     CHECK_NEAR(second_page->y, 578.6674, 1.0);
@@ -482,22 +485,22 @@ TEST("Read/ExcerptExportsReopenAsIndependentScores") {
     REQUIRE(source_notes);
     REQUIRE(!source_notes->elements.empty());
     const auto pitches = [](const engrave::QueryResult &notes) {
-        std::vector<loia::i64> result;
+        loia::Vec<loia::i64> result;
         for (const auto &note : notes.elements) {
             if (!note.props.empty()) result.push_back(loia::get<loia::i64>(note.props.front().value));
         }
-        std::ranges::sort(result);
+        loia::sort(result.begin(), result.end());
         return result;
     };
     const auto revision = (*document)->revision();
     for (const auto format :
          {engrave::Format::MSCX, engrave::Format::MSCZ, engrave::Format::MUSIC_XML, engrave::Format::MXL, engrave::Format::MIDI}) {
-        INFO("{}", to_std_view(engrave::to_string(format)));
+        INFO("{}", engrave::to_string(format));
         const auto exported = (*document)->export_score({.format = format, .score = selection});
         REQUIRE(exported);
         if (format == engrave::Format::MSCX) {
-            const std::string xml(reinterpret_cast<const char *>(exported->data()), exported->size());
-            CHECK(xml.find("<linkedTo>") == std::string::npos, "this one-staff excerpt must not refer to master-score elements");
+            const loia::StrView xml = as_text(*exported);
+            CHECK(!xml.contains("<linkedTo>"), "this one-staff excerpt must not refer to master-score elements");
             const auto bounded =
                 (*document)->export_score({.format = format, .score = selection, .capture = {.max_bytes = exported->size() + 1}});
             REQUIRE(bounded);
@@ -565,8 +568,8 @@ TEST("Read/ScoreCaptureLimitsAndCancellation") {
     REQUIRE(document);
     for (const auto format :
          {engrave::Format::MSCX, engrave::Format::MSCZ, engrave::Format::MUSIC_XML, engrave::Format::MXL, engrave::Format::MIDI}) {
-        INFO("{}", to_std_view(engrave::to_string(format)));
-        auto tick = std::time(nullptr) / 2;
+        INFO("{}", engrave::to_string(format));
+        auto tick = loia::SystemClock::now().since_unix_epoch().as_s() / 2;
         auto original = (*document)->export_score({.format = format});
         REQUIRE(original);
         REQUIRE(!original->empty());
@@ -574,10 +577,10 @@ TEST("Read/ScoreCaptureLimitsAndCancellation") {
         // ZIP stores the current time in two-second units. Retry a pair that
         // happened to straddle that boundary, so identical writers compare
         // exactly without masking any archive bytes.
-        for (int attempt = 0;
-             attempt < 2 && (format == engrave::Format::MSCZ || format == engrave::Format::MXL) && tick != std::time(nullptr) / 2;
+        for (int attempt = 0; attempt < 2 && (format == engrave::Format::MSCZ || format == engrave::Format::MXL) &&
+                              tick != loia::SystemClock::now().since_unix_epoch().as_s() / 2;
              ++attempt) {
-            tick = std::time(nullptr) / 2;
+            tick = loia::SystemClock::now().since_unix_epoch().as_s() / 2;
             original = (*document)->export_score({.format = format});
             REQUIRE(original);
             bounded = (*document)->export_score({.format = format, .capture = {.max_bytes = original->size() + 1}});
@@ -693,13 +696,13 @@ TEST("Read/LargeScoreCaptureStopsBeforeMaterializingTheOutput") {
     const auto bounded = (*document)->export_score({.format = engrave::Format::MSCX, .capture = {.max_bytes = success->size() + 1}});
     REQUIRE(bounded);
     CHECK(*bounded == *success);
-    auto tick = std::time(nullptr) / 2;
+    auto tick = loia::SystemClock::now().since_unix_epoch().as_s() / 2;
     auto archive = (*document)->export_score({.format = engrave::Format::MSCZ});
     REQUIRE(archive);
     auto bounded_archive = (*document)->export_score(
         {.format = engrave::Format::MSCZ, .capture = {.max_bytes = archive->size() + 1, .max_working_bytes = 16 * 1024 * 1024}});
-    for (int attempt = 0; attempt < 2 && tick != std::time(nullptr) / 2; ++attempt) {
-        tick = std::time(nullptr) / 2;
+    for (int attempt = 0; attempt < 2 && tick != loia::SystemClock::now().since_unix_epoch().as_s() / 2; ++attempt) {
+        tick = loia::SystemClock::now().since_unix_epoch().as_s() / 2;
         archive = (*document)->export_score({.format = engrave::Format::MSCZ});
         REQUIRE(archive);
         bounded_archive = (*document)->export_score(
@@ -718,24 +721,24 @@ TEST("Read/StandaloneExcerptKeepsLinksBetweenItsOwnStaves") {
     const engrave::ScoreSel selection{full->excerpts.front().id};
     const auto exported = (*document)->export_score({.format = engrave::Format::MSCX, .score = selection});
     REQUIRE(exported);
-    const std::string xml(reinterpret_cast<const char *>(exported->data()), exported->size());
-    loia::HashSet<std::string> seen;
+    const loia::StrView xml = as_text(*exported);
+    loia::HashSet<loia::String> seen;
     loia::usize cursor = 0, links = 0;
     while (cursor < xml.size()) {
         const auto eid = xml.find("<eid>", cursor);
         const auto link = xml.find("<linkedTo>", cursor);
-        if (eid == std::string::npos && link == std::string::npos) break;
-        if (eid < link) {
-            const auto end = xml.find("</eid>", eid);
-            REQUIRE(end != std::string::npos);
-            seen.insert(xml.substr(eid + 5, end - eid - 5));
-            cursor = end + 6;
+        if (!eid && !link) break;
+        if (eid && (!link || *eid < *link)) {
+            const auto end = xml.find("</eid>", *eid);
+            REQUIRE(end.has_value());
+            seen.insert(loia::String(xml.substr(*eid + 5, *end - *eid - 5)));
+            cursor = *end + 6;
         } else {
-            const auto end = xml.find("</linkedTo>", link);
-            REQUIRE(end != std::string::npos);
-            CHECK(seen.contains(xml.substr(link + 10, end - link - 10)), "a standalone link points outside the score or forward");
+            const auto end = xml.find("</linkedTo>", *link);
+            REQUIRE(end.has_value());
+            CHECK(seen.contains(xml.substr(*link + 10, *end - *link - 10)), "a standalone link points outside the score or forward");
             ++links;
-            cursor = end + 11;
+            cursor = *end + 11;
         }
     }
     REQUIRE(links > 0u);
@@ -747,7 +750,7 @@ TEST("Read/StandaloneExcerptKeepsLinksBetweenItsOwnStaves") {
     CHECK(outline->parts.front().staves.size() == 2u);
     const auto notes = (*reopened)->query({.types = loia::Vec<loia::String>::of("Note")});
     REQUIRE(notes);
-    CHECK(std::ranges::any_of(notes->elements, [](const auto &note) { return note.links.size() >= 2; }));
+    CHECK(loia::any_of(notes->elements.begin(), notes->elements.end(), [](const auto &note) { return note.links.size() >= 2; }));
 }
 
 TEST("Read/MatchesTheSemanticOracle") {
@@ -795,35 +798,33 @@ TEST("Read/MatchesTheSemanticOracle") {
         }
 
         // Compare outline signatures and tempi against the independent semantic_dump walker.
-        loia::BTreeMultiSet<std::string> expected_sigs;
+        loia::BTreeMultiSet<loia::String> expected_sigs;
         for (const music::Json &signature : music::json_at(dump, "signatures").elements()) {
             const loia::String type = music::json_as<loia::String>(music::json_at(signature, "type"));
             if (type == "Clef") continue;
-            expected_sigs.insert(
-                to_std_string(loia::format("{} tick={} staff={}", type, music::json_as<int>(music::json_at(signature, "tick")),
-                                           music::json_as<loia::usize>(music::json_at(signature, "staff")))));
+            expected_sigs.insert(loia::format("{} tick={} staff={}", type, music::json_as<int>(music::json_at(signature, "tick")),
+                                              music::json_as<loia::usize>(music::json_at(signature, "staff"))));
         }
-        loia::BTreeMultiSet<std::string> actual_sigs;
+        loia::BTreeMultiSet<loia::String> actual_sigs;
         for (const engrave::SignatureInfo &signature : outline->signatures) {
             if (signature.type == "Tempo") continue;
-            actual_sigs.insert(to_std_string(
-                loia::format("{} tick={} staff={}", signature.type, static_cast<int>(ticks_of(signature.tick)), signature.staff)));
+            actual_sigs.insert(
+                loia::format("{} tick={} staff={}", signature.type, static_cast<int>(ticks_of(signature.tick)), signature.staff));
         }
         CHECK(expected_sigs == actual_sigs, "the outline's signatures are not the dump's");
 
-        loia::BTreeMultiSet<std::string> expected_tempi;
+        loia::BTreeMultiSet<loia::String> expected_tempi;
         for (const music::Json &annotation : music::json_at(dump, "annotations").elements()) {
             if (music::json_as<loia::StrView>(music::json_at(annotation, "type")) != "Tempo") continue;
-            expected_tempi.insert(
-                to_std_string(loia::format("tick={} bpm={} text={}", music::json_as<int>(music::json_at(annotation, "tick")),
-                                           music::json_as<double>(music::json_at(annotation, "bpm")),
-                                           music::json_as<loia::StrView>(music::json_at(annotation, "text")))));
+            expected_tempi.insert(loia::format("tick={} bpm={} text={}", music::json_as<int>(music::json_at(annotation, "tick")),
+                                               music::json_as<double>(music::json_at(annotation, "bpm")),
+                                               music::json_as<loia::StrView>(music::json_at(annotation, "text"))));
         }
-        loia::BTreeMultiSet<std::string> actual_tempi;
+        loia::BTreeMultiSet<loia::String> actual_tempi;
         for (const engrave::SignatureInfo &signature : outline->signatures) {
             if (signature.type != "Tempo") continue;
-            actual_tempi.insert(to_std_string(
-                loia::format("tick={} bpm={} text={}", static_cast<int>(ticks_of(signature.tick)), signature.bpm, signature.text)));
+            actual_tempi.insert(
+                loia::format("tick={} bpm={} text={}", static_cast<int>(ticks_of(signature.tick)), signature.bpm, signature.text));
         }
         CHECK(expected_tempi == actual_tempi, "the outline's tempo markings are not the dump's");
 
@@ -851,7 +852,7 @@ TEST("Read/MatchesTheSemanticOracle") {
         }
     }
     REQUIRE(scores > 0, "no corpus score opens");
-    std::printf("corpus: %d score(s), %zu compared row(s)\n", scores, rows);
+    loia::io::println("corpus: {} score(s), {} compared row(s)", scores, rows);
     REQUIRE(rows > 0u, "the corpus comparison saw no element");
 }
 
@@ -873,11 +874,11 @@ TEST("Read/FiltersAndPagingAgree") {
     CHECK(!full->next_cursor);
 
     const auto ids = [](loia::Span<const engrave::ElementInfo> elements) {
-        std::vector<loia::String> result;
+        loia::Vec<loia::String> result;
         for (const auto &element : elements) result.push_back(engrave::to_string(element.id));
         return result;
     };
-    const std::vector<loia::String> order = ids(full->elements);
+    const loia::Vec<loia::String> order = ids(full->elements);
 
     // The same query twice is the same answer, in the same order.
     const auto again = (*document)->query(all);
@@ -887,14 +888,14 @@ TEST("Read/FiltersAndPagingAgree") {
     // Page by page, the results concatenate to the one call's, in the same order.
     engrave::Query paged;
     paged.limit = 7;
-    std::vector<engrave::ElementInfo> pages;
+    loia::Vec<engrave::ElementInfo> pages;
     loia::usize calls = 0;
     for (loia::usize cursor = 0;;) {
         paged.cursor = cursor;
         const auto page = (*document)->query(paged);
         REQUIRE(page, "{}", page.error().message.c_str());
         CHECK(page->total == full->total, "paging changed the total");
-        pages.insert(pages.end(), page->elements.begin(), page->elements.end());
+        for (const auto &element : page->elements) pages.push_back(element);
         if (!page->next_cursor) break;
         CHECK(*page->next_cursor == pages.size(), "the next cursor is not where the page ended");
         cursor = *page->next_cursor;
@@ -914,7 +915,7 @@ TEST("Read/FiltersAndPagingAgree") {
     for (const auto &element : notes->elements) CHECK(element.type == "Note");
 
     // Adjacent measure windows tile the score.
-    std::vector<loia::String> tiled;
+    loia::Vec<loia::String> tiled;
     for (loia::usize first = 0; first < measures; ++first) {
         engrave::Query window;
         window.first_measure = static_cast<loia::i32>(first);
@@ -929,12 +930,12 @@ TEST("Read/FiltersAndPagingAgree") {
     }
     // Every element the whole-score query reported for a measure is in exactly one
     // window; the score and its parts and staves are in none.
-    std::vector<loia::String> in_measures;
+    loia::Vec<loia::String> in_measures;
     for (const auto &element : full->elements) {
         if (element.measure_index >= 0) in_measures.push_back(engrave::to_string(element.id));
     }
-    std::ranges::sort(in_measures);
-    std::ranges::sort(tiled);
+    loia::sort(in_measures.begin(), in_measures.end());
+    loia::sort(tiled.begin(), tiled.end());
     CHECK(tiled == in_measures, "the measure windows do not tile the score");
 
     // A staff or a voice filter keeps the elements of that staff or voice and drops
@@ -1006,7 +1007,8 @@ TEST("Read/ExtremeTickRangesAndMeasureWindows") {
     request.to_tick = engrave::Fraction{max, max - 1};
     const auto narrow = (*document)->query(request);
     REQUIRE(narrow);
-    const auto at_one = std::ranges::count_if(all->elements, [](const auto &element) { return element.tick.num == element.tick.den; });
+    const auto at_one = loia::count_if(all->elements.begin(), all->elements.end(),
+                                       [](const auto &element) { return element.tick.num == element.tick.den; });
     REQUIRE(at_one > 0);
     CHECK(narrow->total == (static_cast<loia::usize>(at_one)));
     loia::swap(request.from_tick, request.to_tick);
@@ -1032,7 +1034,7 @@ TEST("Read/ExtremeTickRangesAndMeasureWindows") {
     const auto max32 = loia::max_value<loia::i32>();
     const auto min32 = loia::min_value<loia::i32>();
     for (const auto [first, count] :
-         {std::pair{max32, loia::i32{1}}, std::pair{max32, max32}, std::pair{min32, min32}, std::pair{loia::i32{0}, min32}}) {
+         {loia::Pair{max32, loia::i32{1}}, loia::Pair{max32, max32}, loia::Pair{min32, min32}, loia::Pair{loia::i32{0}, min32}}) {
         request.first_measure = first;
         request.measure_count = count;
         expect_code((*document)->query(request), ErrorCode::INVALID_ARGUMENT, "out-of-range measure window");
@@ -1178,8 +1180,8 @@ TEST("Read/GetReadsProperties") {
 
     const auto all = (*document)->get(note_id);
     REQUIRE(all, "{}", all.error().message.c_str());
-    loia::HashSet<std::string> names;
-    for (const PropertyRead &read : *all) names.insert(to_std_string(read.name));
+    loia::HashSet<loia::String> names;
+    for (const PropertyRead &read : *all) names.insert(read.name);
     CHECK(names.size() == all->size(), "a property is reported twice");
     CHECK(names.contains("pitch"));
     const auto pitch = (*document)->get(note_id, loia::Vec<loia::String>::of("pitch"));

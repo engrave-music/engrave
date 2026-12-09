@@ -16,13 +16,10 @@
 // no row of its own.  What the dump reports and a query does not is out of scope:
 // annotations, spanners, frame elements, and everything layout builds.
 
-#include <string>
-#include <string_view>
-#include <vector>
-
 #include <loia/box.h>
 #include <loia/btree.h>
 #include <loia/fmt.h>
+#include <loia/initializer_list.h>
 #include <loia/limits.h>
 #include <loia/math.h>
 #include <loia/optional.h>
@@ -164,13 +161,63 @@ extern loia::String g_assets;
 extern loia::Vec<loia::String> g_corpus;
 extern engrave::Engine *g_engine;
 
-inline std::string to_std_string(loia::StrView text) { return {text.data(), text.size()}; }
+/// Owns a `new`-allocated object and deletes it on scope exit.
+template <typename T>
+class DeletePtr {
+public:
+    DeletePtr() = default;
 
-inline std::string_view to_std_view(loia::StrView text) { return {text.data(), text.size()}; }
+    explicit DeletePtr(T *ptr) noexcept : ptr_(ptr) {}
 
-std::string read_text(loia::StrView path);
+    ~DeletePtr() { delete ptr_; }
+
+    DeletePtr(const DeletePtr &) = delete;
+    DeletePtr &operator=(const DeletePtr &) = delete;
+
+    DeletePtr(DeletePtr &&other) noexcept : ptr_(other.ptr_) { other.ptr_ = nullptr; }
+
+    DeletePtr &operator=(DeletePtr &&other) noexcept {
+        if (this != &other) reset(other.release());
+        return *this;
+    }
+
+    T *get() const noexcept { return ptr_; }
+
+    T *operator->() const noexcept { return ptr_; }
+
+    T &operator*() const noexcept { return *ptr_; }
+
+    explicit operator bool() const noexcept { return ptr_ != nullptr; }
+
+    T *release() noexcept {
+        T *ptr = ptr_;
+        ptr_ = nullptr;
+        return ptr;
+    }
+
+    void reset(T *ptr = nullptr) noexcept {
+        T *old = ptr_;
+        ptr_ = ptr;
+        delete old;
+    }
+
+private:
+    T *ptr_ = nullptr;
+};
+
+/// In-place edits of fixture XML. `position_of` fails the test and returns `text.size()` when the
+/// needle is absent; the others edit at a position the caller already holds.
+loia::usize position_of(loia::StrView text, loia::StrView needle, loia::usize from = 0);
+void insert_at(loia::String &text, loia::usize pos, loia::StrView what);
+void insert_before(loia::String &text, loia::StrView marker, loia::StrView what);
+void erase_range(loia::String &text, loia::usize pos, loia::usize count);
+void replace_range(loia::String &text, loia::usize pos, loia::usize count, loia::StrView with);
+void replace_first(loia::String &text, loia::StrView from, loia::StrView to);
+void replace_all(loia::String &text, loia::StrView from, loia::StrView to);
+
+loia::String read_text(loia::StrView path);
 loia::Vec<loia::u8> as_bytes(loia::StrView text);
-std::string_view as_text(loia::Span<const loia::u8> bytes);
+loia::StrView as_text(loia::Span<const loia::u8> bytes);
 loia::Optional<loia::Box<engrave::Document>> open_path(loia::StrView path);
 MasterScore &master_of(engrave::Document &document);
 loia::i64 ticks_of(const engrave::Fraction &value);
@@ -187,13 +234,13 @@ struct ItemLayoutSpy {
     ~ItemLayoutSpy() { mu::engraving::rendering::score::ScoreRenderer::layout_hook = nullptr; }
 };
 
-std::string formatted_text_fixture();
+loia::String formatted_text_fixture();
 mu::engraving::TextBase *staff_text_of(MasterScore &master);
 mu::engraving::Chord *add_test_grace(mu::engraving::Chord *chord, mu::engraving::NoteType type);
 
 /// Checks the error a call must fail with, without reading .error() of a success.
 template <typename T>
-void expect_code(const engrave::Result<T> &result, ErrorCode expected, std::string_view what) {
+void expect_code(const engrave::Result<T> &result, ErrorCode expected, loia::StrView what) {
     if (result) {
         CHECK(false, "{}: the call succeeded", what);
         return;
@@ -228,11 +275,11 @@ private:
 };
 
 // One element of the comparison, as a line so that a difference prints readably.
-using Row = std::string;
+using Row = loia::String;
 const char *type_name(const music::Json &kind);
 Row event_row(loia::StrView type, int tick, loia::usize staff, loia::usize voice, int ticks);
 Row note_row(int tick, loia::usize staff, loia::usize voice, int pitch);
-std::string value_text(const music::Json &value);
+loia::String value_text(const music::Json &value);
 // The rows the semantic dump reports for one score body.
 void oracle_rows(const music::Json &body, loia::BTreeMultiSet<Row> &rows);
 const PropertyRead *property(const engrave::ElementInfo &element, loia::StrView name);
@@ -252,13 +299,13 @@ loia::Vec<loia::String> names(loia::Span<const loia::StrView> values);
 /// so that paging is part of every corpus run.
 loia::Vec<engrave::ElementInfo> read_all(engrave::Document &document, const engrave::ScoreSel &score, loia::usize measures);
 
-loia::String corpus_file(std::initializer_list<loia::StrView> extensions);
+loia::String corpus_file(loia::InitList<loia::StrView> extensions);
 /// The first corpus score that has an element of a type.
 loia::Optional<loia::Box<engrave::Document>> open_with(loia::StrView type);
 
 loia::u64 layout_count(const mu::engraving::Score &score);
 
-constexpr std::string_view repeat_edit_xml = R"(<score-partwise version="4.0">
+constexpr loia::StrView repeat_edit_xml = R"(<score-partwise version="4.0">
 <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
 <part id="P1"><measure number="1"><attributes><divisions>1</divisions>
 <time><beats>4</beats><beat-type>4</beat-type></time></attributes>
@@ -269,20 +316,21 @@ constexpr std::string_view repeat_edit_xml = R"(<score-partwise version="4.0">
 <measure number="3"><direction><sound tempo="60"/></direction>
 <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure>
 </part></score-partwise>)";
-std::string dynamics_musicxml(std::string_view direction, std::string_view notations, std::string_view note_attributes = "");
-std::vector<mu::engraving::Dynamic *> imported_dynamics(engrave::Document &document);
+loia::String dynamics_musicxml(loia::StrView direction, loia::StrView notations, loia::StrView note_attributes = "");
+loia::Vec<mu::engraving::Dynamic *> imported_dynamics(engrave::Document &document);
 // Parse the exported document before reopening it: successful import alone does
 // not establish that literal text was serialized as well-formed XML.
-loia::Optional<loia::Box<engrave::Document>> dynamics_native_roundtrip(engrave::Document &document, std::string_view expected_text = "",
+loia::Optional<loia::Box<engrave::Document>> dynamics_native_roundtrip(engrave::Document &document, loia::StrView expected_text = "",
                                                                        engrave::Format format = engrave::Format::MSCX);
 
-std::string chordline_offset_fixture();
-std::vector<mu::engraving::ChordLine *> offset_test_lines(mu::engraving::Score &score);
-std::string legacy_segment_fixture(std::string_view spanners);
-std::string cross_staff_grace_beam_fixture(bool after, int anchor_index);
-std::string s18_break_fixture(const std::string &breaks);
-std::string s18_break_xml(const std::string &type);
-void expect_s18_breaks(mu::engraving::Measure *measure, const std::vector<mu::engraving::LayoutBreakType> &expected);
+loia::String chordline_offset_fixture();
+loia::Vec<mu::engraving::ChordLine *> offset_test_lines(mu::engraving::Score &score);
+loia::String legacy_segment_fixture(loia::StrView spanners);
+loia::String cross_staff_grace_beam_fixture(bool after, int anchor_index);
+loia::String s18_break_fixture(loia::StrView breaks);
+loia::String s18_break_xml(loia::StrView type);
+void expect_s18_breaks(mu::engraving::Measure *measure, loia::Span<const mu::engraving::LayoutBreakType> expected);
+void expect_s18_breaks(mu::engraving::Measure *measure, loia::InitList<mu::engraving::LayoutBreakType> expected);
 // Compare the output across an explicit ownership boundary, not only a reflow
 // which can reuse surviving payloads. Source shells remain transitional L3-L6.
 void expect_discard_rebuild_parity(engrave::Document &document, mu::engraving::Score &score, const engrave::ScoreSel &selection = {},

@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include <iostream>
-
 #include <loia/io.h>
 #include <loia/types.h>
 #include <loia/utility.h>
@@ -27,9 +25,7 @@ int main(int argc, char **argv) {
     const auto extracted = reader.file_data(argv[2]);
     const bool error = reader.has_error();
     if (!engrave::fs::write_file_bytes(argv[3], extracted)) return fail("Cannot write extracted test result");
-    std::cout << music::dump_json(music::sorted_json_obj(
-                                      {{"exists", exists}, {"error", error}, {"size", extracted.size()}, {"buffer_size", buffer.size()}}))
-                     .c_str()
-              << '\n';
+    loia::println("{}", music::dump_json(music::sorted_json_obj(
+                            {{"exists", exists}, {"error", error}, {"size", extracted.size()}, {"buffer_size", buffer.size()}})));
     return 0;
 }

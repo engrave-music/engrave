@@ -20,8 +20,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include <memory>
-
 #include <loia/initializer_list.h>
 #include <loia/math.h>
 #include <loia/test.h>
@@ -35,6 +33,7 @@
 #include "engraving/playback/playbackcontext.h"
 #include "engraving/playback/utils/arrangementutils.h"
 #include "utils/scorerw.h"
+#include "utils/testutils.h"
 
 using namespace mu::engraving;
 using namespace muse::mpe;
@@ -46,7 +45,7 @@ constexpr int k_ticks_step = 480;
 constexpr int k_measure_ticks = 1920;
 
 struct LoadedContext {
-    std::unique_ptr<MasterScore> score;
+    DeletePtr<MasterScore> score;
     PlaybackContext ctx;
 
     explicit LoadedContext(MasterScore *s) : score(s), ctx(s) {}

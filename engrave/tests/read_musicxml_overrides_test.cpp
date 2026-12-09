@@ -1,13 +1,10 @@
-#include <string>
-#include <string_view>
-
 #include "read_test_fixture.h"
 
 using namespace read_test;
 
 TEST("Read/MusicXmlTupletRepairAndDynamicsVelocityBounds") {
     // A leading omitted rest must stay part of the triplet so following notes keep their ticks.
-    constexpr std::string_view tuplet_fixture = R"mscx(<?xml version="1.0" encoding="UTF-8"?>
+    constexpr loia::StrView tuplet_fixture = R"mscx(<?xml version="1.0" encoding="UTF-8"?>
 <museScore version="5.00"><Score><Division>480</Division>
 <Part><Staff><StaffType group="pitched"/></Staff><Instrument id="piano"><Channel><program value="0"/></Channel></Instrument></Part>
 <Staff id="1"><Measure><voice>
@@ -24,10 +21,10 @@ TEST("Read/MusicXmlTupletRepairAndDynamicsVelocityBounds") {
 <endTuplet/>
 </voice></Measure></Staff></Score></museScore>
 )mscx";
-    for (const std::string version : {"5.00", "4.60"}) {
+    for (const loia::StrView version : {loia::StrView("5.00"), loia::StrView("4.60")}) {
         INFO("{}", version);
-        std::string xml(tuplet_fixture);
-        xml.replace(xml.find("5.00"), 4, version);
+        loia::String xml(tuplet_fixture);
+        replace_range(xml, position_of(xml, "5.00"), 4, version);
         auto document = g_engine->open(as_bytes(xml));
         REQUIRE(document, "{}", document.error().message.c_str());
         const Row expected_rows[] = {note_row(320, 0, 0, 74), note_row(640, 0, 0, 72), note_row(960, 0, 0, 72), note_row(1280, 0, 0, 69),
@@ -69,7 +66,7 @@ TEST("Read/MusicXmlTupletRepairAndDynamicsVelocityBounds") {
         bool roundtrip;
     };
 
-    const std::string canceled = "0." + std::string(1000, '0') + "5e1001";
+    const loia::String canceled = "0." + loia::String::repeated('0', 1000) + "5e1001";
     const VelocityCase cases[] = {
         {"0", 96, 1, false},
         {"-10", 96, 1, true},
@@ -87,9 +84,9 @@ TEST("Read/MusicXmlTupletRepairAndDynamicsVelocityBounds") {
     };
     for (const auto &c : cases) {
         INFO("{}", c.value);
-        const auto direction = to_std_string(loia::format(
-            R"(<direction><direction-type><dynamics><f/></dynamics></direction-type><sound dynamics="{}"/></direction>)", c.value));
-        auto opened = g_engine->open(as_bytes(dynamics_musicxml(direction, "", to_std_string(loia::format("dynamics=\"{}\"", c.value)))),
+        const auto direction = loia::format(
+            R"(<direction><direction-type><dynamics><f/></dynamics></direction-type><sound dynamics="{}"/></direction>)", c.value);
+        auto opened = g_engine->open(as_bytes(dynamics_musicxml(direction, "", loia::format("dynamics=\"{}\"", c.value))),
                                      {.format = engrave::Format::MUSIC_XML});
         REQUIRE(opened);
         const auto check = [&](engrave::Document &doc) {
@@ -111,9 +108,9 @@ TEST("Read/MusicXmlTupletRepairAndDynamicsVelocityBounds") {
         }
     }
 
-    const std::string long_number(100000, '9');
-    const auto huge_dir = to_std_string(loia::format(
-        R"(<direction><direction-type><dynamics><f/></dynamics></direction-type><sound dynamics="{}"/></direction>)", long_number));
+    const loia::String long_number = loia::String::repeated('9', 100000);
+    const auto huge_dir = loia::format(
+        R"(<direction><direction-type><dynamics><f/></dynamics></direction-type><sound dynamics="{}"/></direction>)", long_number);
     auto large = g_engine->open(as_bytes(dynamics_musicxml(huge_dir, "")), {.format = engrave::Format::MUSIC_XML});
     REQUIRE(large);
     REQUIRE(imported_dynamics(**large).size() == 1u);
@@ -154,8 +151,8 @@ TEST("Read/MusicXmlDynamicsContainersAndLiteralSafety") {
         for (bool notation : {false, true}) {
             if (notation && !c.check_notation) continue;
             INFO("{}", loia::format("notation={}, {}", notation, c.children).c_str());
-            const auto container = to_std_string(loia::format("<dynamics>{}</dynamics>", c.children));
-            const auto direction = to_std_string(loia::format("<direction><direction-type>{}</direction-type></direction>", container));
+            const auto container = loia::format("<dynamics>{}</dynamics>", c.children);
+            const auto direction = loia::format("<direction><direction-type>{}</direction-type></direction>", container);
             auto opened = g_engine->open(as_bytes(dynamics_musicxml(notation ? "" : direction, notation ? container : "")),
                                          {.format = engrave::Format::MUSIC_XML});
             REQUIRE(opened);
@@ -177,9 +174,9 @@ TEST("Read/MusicXmlDynamicsContainersAndLiteralSafety") {
     }
 
     // Exported MusicXML with literal XML metacharacters must remain well-formed and reimport identically.
-    for (const std::string literal : {"A &amp; B &lt; C", "&lt;sym&gt;f&lt;/sym&gt;"}) {
-        const auto direction = to_std_string(loia::format(
-            "<direction><direction-type><dynamics><other-dynamics>{}</other-dynamics></dynamics></direction-type></direction>", literal));
+    for (const loia::StrView literal : {loia::StrView("A &amp; B &lt; C"), loia::StrView("&lt;sym&gt;f&lt;/sym&gt;")}) {
+        const auto direction = loia::format(
+            "<direction><direction-type><dynamics><other-dynamics>{}</other-dynamics></dynamics></direction-type></direction>", literal);
         auto opened = g_engine->open(as_bytes(dynamics_musicxml(direction, "")), {.format = engrave::Format::MUSIC_XML});
         REQUIRE(opened);
         const auto saved = (*opened)->export_score({.format = engrave::Format::MUSIC_XML});
@@ -190,15 +187,15 @@ TEST("Read/MusicXmlDynamicsContainersAndLiteralSafety") {
         auto reopened = g_engine->open(*saved, {.format = engrave::Format::MUSIC_XML});
         REQUIRE(reopened);
         REQUIRE(imported_dynamics(**reopened).size() == 1u);
-        CHECK(to_std_string(imported_dynamics(**reopened).front()->xml_text()) == literal);
+        CHECK(imported_dynamics(**reopened).front()->xml_text() == literal);
     }
 
     // Separate containers keep independent color, enclosure, placement, and direction offset.
     using namespace mu::engraving;
-    const std::string containers = R"(<dynamics color="#FF0000" placement="above" enclosure="circle" print-object="no"><p/></dynamics>
+    const loia::StrView containers = R"(<dynamics color="#FF0000" placement="above" enclosure="circle" print-object="no"><p/></dynamics>
 <dynamics color="#0000FF" placement="below" enclosure="rectangle"><f/></dynamics><dynamics/>)";
-    const auto dir = to_std_string(
-        loia::format(R"(<direction placement="below"><direction-type>{}</direction-type><offset>1</offset></direction>)", containers));
+    const auto dir =
+        loia::format(R"(<direction placement="below"><direction-type>{}</direction-type><offset>1</offset></direction>)", containers);
     auto sep = g_engine->open(as_bytes(dynamics_musicxml(dir, "")), {.format = engrave::Format::MUSIC_XML});
     REQUIRE(sep);
     REQUIRE((*sep)->page_count());
@@ -231,8 +228,7 @@ TEST("Read/MusicXmlDynamicsTableSmuflAndHyphenInference") {
     };
     for (const auto &c : singles) {
         INFO("{}", c.tag);
-        const auto dir =
-            to_std_string(loia::format("<direction><direction-type><dynamics><{}/></dynamics></direction-type></direction>", c.tag));
+        const auto dir = loia::format("<direction><direction-type><dynamics><{}/></dynamics></direction-type></direction>", c.tag);
         auto opened = g_engine->open(as_bytes(dynamics_musicxml(dir, "")), {.format = engrave::Format::MUSIC_XML});
         REQUIRE(opened);
         const auto dyns = imported_dynamics(**opened);
@@ -253,10 +249,10 @@ TEST("Read/MusicXmlDynamicsTableSmuflAndHyphenInference") {
         CHECK(orig.front()->velocity() == 45);
         const auto saved = (*opened)->export_score({.format = engrave::Format::MUSIC_XML});
         REQUIRE(saved);
-        const std::string xml(reinterpret_cast<const char *>(saved->data()), saved->size());
-        CHECK(xml.find("smufl=\"dynamicSforzato\"") != std::string::npos);
-        CHECK(xml.find("<f/>") != std::string::npos);
-        CHECK(xml.find("<p/>") != std::string::npos);
+        const loia::StrView xml = as_text(*saved);
+        CHECK(xml.contains("smufl=\"dynamicSforzato\""));
+        CHECK(xml.contains("<f/>"));
+        CHECK(xml.contains("<p/>"));
         auto reopened = g_engine->open(*saved, {.format = engrave::Format::MUSIC_XML});
         REQUIRE(reopened);
         REQUIRE(imported_dynamics(**reopened).size() == 1u);
@@ -267,8 +263,8 @@ TEST("Read/MusicXmlDynamicsTableSmuflAndHyphenInference") {
         orig.front()->set_xml_text("<sym>ornamentPrallMordent</sym>");
         const auto local_saved = (*opened)->export_score({.format = engrave::Format::MUSIC_XML});
         REQUIRE(local_saved);
-        const std::string local_xml(reinterpret_cast<const char *>(local_saved->data()), local_saved->size());
-        CHECK(local_xml.find("smufl=\"ornamentPrallMordent\"") == std::string::npos);
+        const loia::StrView local_xml = as_text(*local_saved);
+        CHECK(!local_xml.contains("smufl=\"ornamentPrallMordent\""));
     }
 
     // Hyphenated dynamic range and word inference obey infer_text_type_override.
@@ -344,10 +340,10 @@ TEST("Read/ImageReloadReleasesOldStoreReferencesBeforeArchiveWrite") {
 
     const auto file1 = engrave::fs::join(run_dir, "file1.svg");
     const auto file2 = engrave::fs::join(run_dir, "file2.svg");
-    const std::string svg1 = R"(<svg width="41" height="23"/>)";
-    const std::string svg2 = R"(<svg width="53" height="29"/>)";
-    REQUIRE(engrave::fs::write_file_string(file1, loia::StrView(svg1.data(), svg1.size())));
-    REQUIRE(engrave::fs::write_file_string(file2, loia::StrView(svg2.data(), svg2.size())));
+    constexpr loia::StrView svg1 = R"(<svg width="41" height="23"/>)";
+    constexpr loia::StrView svg2 = R"(<svg width="53" height="29"/>)";
+    REQUIRE(engrave::fs::write_file_string(file1, svg1));
+    REQUIRE(engrave::fs::write_file_string(file2, svg2));
 
     ImageStoreItem *file_first = nullptr;
     ImageStoreItem *file_second = nullptr;
@@ -390,10 +386,10 @@ TEST("Read/DeleteLinkedRestsRemovesEmptySegments") {
         REQUIRE(outline);
         REQUIRE((*opened)->edit(
             {loia::Vec<engrave::Op>::of(engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(outline->parts.front().id)})}));
-        const auto check = [](MasterScore &score, size_t expected) {
+        const auto check = [](MasterScore &score, loia::usize expected) {
             REQUIRE(score.excerpts().size() == 1u);
             for (auto *part : {static_cast<Score *>(&score), score.excerpts().front()->excerpt_score()}) {
-                size_t count = 0;
+                loia::usize count = 0;
                 for (auto *segment = part->first_measure()->first(SegmentType::CHORD_REST); segment;
                      segment = segment->next(SegmentType::CHORD_REST)) {
                     CHECK(!segment->empty());
@@ -424,7 +420,7 @@ TEST("Read/DeleteLinkedRestsRemovesEmptySegments") {
 TEST("Read/PublicStemSlashEditReachesTheRenderedGraceBeam") {
     using namespace mu::engraving;
     auto xml = legacy_segment_fixture("");
-    xml.insert(xml.find("<Chord>"), R"(<Chord><eid>D_D</eid><acciaccatura/><durationType>eighth</durationType>
+    insert_before(xml, "<Chord>", R"(<Chord><eid>D_D</eid><acciaccatura/><durationType>eighth</durationType>
 <Note><pitch>65</pitch><tpc>13</tpc></Note></Chord>
 <Chord><eid>E_E</eid><acciaccatura/><durationType>eighth</durationType>
 <Note><pitch>67</pitch><tpc>15</tpc></Note></Chord>)");
@@ -456,7 +452,7 @@ TEST("Read/AuthoredChildOverridesSurviveLayoutDiscardAndReopen") {
     auto xml = legacy_segment_fixture(R"(<HairPin><eid>F_F</eid><track>0</track><subtype>0</subtype>
 <startTick>0/1</startTick><ticks>1/1</ticks><track2>0</track2>
 <Segment no="0"><offset x="0.25" y="0.5"/><off2 x="-0.25" y="0"/></Segment></HairPin>)");
-    xml.insert(xml.find("<Note>"), R"(<Stem><eid>D_D</eid><userLen>1.25</userLen><offset x="0.25" y="-0.5"/></Stem>)");
+    insert_before(xml, "<Note>", R"(<Stem><eid>D_D</eid><userLen>1.25</userLen><offset x="0.25" y="-0.5"/></Stem>)");
 
     auto opened = g_engine->open(as_bytes(xml));
     REQUIRE(opened, "{}", opened.error().message.c_str());

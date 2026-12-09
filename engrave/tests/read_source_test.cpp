@@ -1,6 +1,5 @@
-#include <memory>
-#include <string>
-#include <utility>
+#include <loia/initializer_list.h>
+#include <loia/utility.h>
 
 #include "read_test_fixture.h"
 
@@ -47,15 +46,17 @@ TEST("Read/OutlineCountsAreAbsentUntilCurrentAndMetadataIgnoresDisplayPositions"
     using namespace mu::engraving;
     auto source = read_text(write470_fixture());
     for (const char *key : {"composer", "workTitle"}) {
-        const auto begin = source.find(std::string("<metaTag name=\"") + key + "\">");
-        source.erase(begin, source.find("</metaTag>", begin) + std::string("</metaTag>").size() - begin);
+        const auto begin = position_of(source, loia::format("<metaTag name=\"{}\">", key));
+        erase_range(source, begin, position_of(source, "</metaTag>", begin) + loia::StrView("</metaTag>").size() - begin);
     }
-    source.insert(source.rfind("<Staff id=\"1\">") + std::string("<Staff id=\"1\">").size(),
-                  "<VBox>"
-                  "<Text><style>Frame</style><fontSize>20</fontSize><text>First title</text></Text>"
-                  "<Text><style>Frame</style><fontSize>20</fontSize><text>Second title</text></Text>"
-                  "<Text><style>Frame</style><align>right,top</align><text>Source composer</text></Text>"
-                  "</VBox>");
+    const auto staff_pos = source.rfind("<Staff id=\"1\">");
+    REQUIRE(staff_pos.has_value());
+    insert_at(source, *staff_pos + loia::StrView("<Staff id=\"1\">").size(),
+              "<VBox>"
+              "<Text><style>Frame</style><fontSize>20</fontSize><text>First title</text></Text>"
+              "<Text><style>Frame</style><fontSize>20</fontSize><text>Second title</text></Text>"
+              "<Text><style>Frame</style><align>right,top</align><text>Source composer</text></Text>"
+              "</VBox>");
     auto opened = g_engine->open(as_bytes(source), {.format = engrave::Format::MSCX});
     REQUIRE(opened);
     auto &document = **opened;
@@ -207,7 +208,7 @@ TEST("Read/DerivedClefAndTimeSigFlagsRejectPropertyEdits") {
     auto opened = g_engine->open(write470_fixture());
     REQUIRE(opened);
     auto &master = master_of(**opened);
-    for (const auto [type, pid] : {std::pair{"Clef", Pid::SMALL}, std::pair{"TimeSig", Pid::SYSTEM_FLAG}}) {
+    for (const auto [type, pid] : {loia::Pair{"Clef", Pid::SMALL}, loia::Pair{"TimeSig", Pid::SYSTEM_FLAG}}) {
         const auto found = (*opened)->query({.types = loia::Vec<loia::String>::of(type), .limit = 1});
         REQUIRE(found);
         REQUIRE(!found->elements.empty());
@@ -229,7 +230,7 @@ TEST("Read/DeletingSnappedItemDisconnectsTheSurvivingItem") {
     REQUIRE(opened);
     auto &master = master_of(**opened);
     auto *segment = master.first_measure()->first(mu::engraving::SegmentType::CHORD_REST);
-    std::unique_ptr<mu::engraving::Dynamic> first(mu::engraving::Factory::create_dynamic(segment));
+    DeletePtr<mu::engraving::Dynamic> first(mu::engraving::Factory::create_dynamic(segment));
     auto *second = mu::engraving::Factory::create_dynamic(segment);
     first->mutldata()->connect_snapped_after(mu::engraving::SnapNode{second});
     delete second;

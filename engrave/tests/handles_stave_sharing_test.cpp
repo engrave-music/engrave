@@ -1,7 +1,5 @@
-#include <algorithm>
-#include <string>
-#include <string_view>
-#include <utility>
+#include <loia/algo.h>
+#include <loia/initializer_list.h>
 
 #include "engraving/dom/dummyparent.h"
 #include "engraving/dom/keysig.h"
@@ -15,28 +13,42 @@ using namespace handles_test;
 TEST("StaveSharingOutput/SharedJianpuDigitsCountFromTheMappedOriginKey") {
     using namespace mu::engraving;
     auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
-    constexpr std::string_view jianpu = R"(<StaffType group="jianpu"><name>jianpu</name><lines>0</lines></StaffType>)";
-    for (const std::string_view eid : {"<eid>B_B</eid>", "<eid>C_C</eid>"}) xml.insert(xml.find(eid) + eid.size(), jianpu);
+    constexpr loia::StrView jianpu = R"(<StaffType group="jianpu"><name>jianpu</name><lines>0</lines></StaffType>)";
+    for (const loia::StrView eid : {"<eid>B_B</eid>", "<eid>C_C</eid>"}) {
+        const auto pos = xml.find(eid);
+        REQUIRE(pos);
+        xml = spliced(xml, *pos + eid.size(), 0, jianpu);
+    }
     // D major on the first origin; the same signature numbered as E minor ("6=E") on the second.
-    const std::pair<int, std::string_view> keys[] = {
+    const loia::Pair<int, loia::StrView> keys[] = {
         {3, "<KeySig><concertKey>2</concertKey></KeySig>"},
         {4, "<KeySig><concertKey>2</concertKey><jianpuNumbering>custom</jianpuNumbering><jianpuTonicKey>E</jianpuTonicKey>"
             "<jianpuTonicMode>minor</jianpuTonicMode></KeySig>"},
     };
     for (const auto &[staff, keysig] : keys) {
-        const auto start = xml.find(to_std(loia::format("<Staff id=\"{}\">", staff)));
-        xml.insert(xml.find("<voice>", start) + std::string_view("<voice>").size(), keysig);
+        const auto start = xml.find(loia::format("<Staff id=\"{}\">", staff));
+        REQUIRE(start);
+        const auto voice = xml.find("<voice>", *start);
+        REQUIRE(voice);
+        xml = spliced(xml, *voice + loia::StrView("<voice>").size(), 0, keysig);
     }
     // Every measure plays D5 then E5.
-    for (const auto &[from, to] : {std::pair{"<pitch>74</pitch><tpc>16", "<pitch>76</pitch><tpc>18"},
-                                   std::pair{"<pitch>72</pitch><tpc>14", "<pitch>74</pitch><tpc>16"}}) {
-        for (size_t pos = xml.find(from); pos != std::string::npos; pos = xml.find(from, pos + std::string_view(to).size()))
-            xml.replace(pos, std::string_view(from).size(), to);
+    const loia::Pair<loia::StrView, loia::StrView> replacements[] = {
+        {"<pitch>74</pitch><tpc>16", "<pitch>76</pitch><tpc>18"},
+        {"<pitch>72</pitch><tpc>14", "<pitch>74</pitch><tpc>16"},
+    };
+    for (const auto &[from, to] : replacements) {
+        for (auto pos = xml.find(from); pos; pos = xml.find(from, *pos + to.size())) xml = spliced(xml, *pos, from.size(), to);
     }
     // The first origin on the upper shared staff, then on the lower one.
-    xml.insert(xml.find("</SharedPart>"),
-               R"(<StaveSharingState tick="0/1"><trackMap origin="8" shared="0"/><trackMap origin="12" shared="4"/></StaveSharingState>)"
-               R"(<StaveSharingState tick="1/1"><trackMap origin="8" shared="4"/><trackMap origin="12" shared="0"/></StaveSharingState>)");
+    {
+        const auto pos = xml.find("</SharedPart>");
+        REQUIRE(pos);
+        xml = spliced(
+            xml, *pos, 0,
+            R"(<StaveSharingState tick="0/1"><trackMap origin="8" shared="0"/><trackMap origin="12" shared="4"/></StaveSharingState>)"
+            R"(<StaveSharingState tick="1/1"><trackMap origin="8" shared="4"/><trackMap origin="12" shared="0"/></StaveSharingState>)");
+    }
     auto document = open_text(xml);
     REQUIRE(document);
     auto &master = master_of(**document);
@@ -47,8 +59,8 @@ TEST("StaveSharingOutput/SharedJianpuDigitsCountFromTheMappedOriginKey") {
     struct Expected {
         Fraction tick;
         track_idx_t track;
-        std::string_view digit;
-        size_t dots_above;
+        loia::StrView digit;
+        loia::usize dots_above;
     };
 
     // Under D major D5 is "1" and E5 "2", two octaves above D3; numbered from E minor
@@ -66,13 +78,13 @@ TEST("StaveSharingOutput/SharedJianpuDigitsCountFromTheMappedOriginKey") {
             CHECK(part->rendered_state_at_tick(tick)->is_user_map_valid, "{}", tick.ticks());
         }
         for (const auto &[tick, track, digit, dots_above] : expected) {
-            INFO("{}", to_std(loia::format("tick {} on track {}", tick.ticks(), track)));
+            INFO("{}", loia::format("tick {} on track {}", tick.ticks(), track));
             auto *segment = master.tick2segment(tick, true, SegmentType::CHORD_REST);
             REQUIRE(segment != nullptr);
             auto *shown = segment->effective_element(track);
             REQUIRE((shown && shown->is_chord() && shown->is_layout_copy()));
             const Note *note = to_chord(shown)->up_note();
-            CHECK(to_std(note->jianpu_digit()) == digit);
+            CHECK(note->jianpu_digit() == digit);
             CHECK(note->jianpu_accidental().empty());
             REQUIRE(note->jianpu_octave_dots().size() == dots_above);
             for (const auto &dot : note->jianpu_octave_dots()) CHECK(dot.above);
@@ -98,8 +110,8 @@ TEST("StaveSharingOutput/UnisonRenderingPreservesAuthoredSourceAndHandles") {
     const auto objects = engrave::document_objects(master);
     const auto handles = master.eid_register()->size();
     const auto cold = source_native(master);
-    CHECK(cold.find("<SharedPart") != std::string::npos);
-    CHECK(cold.find("<sharedPart>A_A</sharedPart>") != std::string::npos);
+    CHECK(cold.contains("<SharedPart"));
+    CHECK(cold.contains("<sharedPart>A_A</sharedPart>"));
     for (int cycle = 0; cycle < 2; ++cycle) {
         auto svg = (*document)->render({.format = engrave::RenderFormat::SVG});
         REQUIRE(svg, "{}", svg.error().message.c_str());
@@ -120,7 +132,7 @@ TEST("StaveSharingOutput/UnisonRenderingPreservesAuthoredSourceAndHandles") {
         REQUIRE(!segment->rendered_annotations().empty());
         CHECK(segment->rendered_annotations().back()->is_stave_sharing_label());
         CHECK(segment->annotations().empty());
-        size_t labels_drawn = 0;
+        loia::usize labels_drawn = 0;
         segment->scan_elements([&](auto *item) {
             if (item->is_stave_sharing_label()) ++labels_drawn;
         });
@@ -166,8 +178,8 @@ TEST("StaveSharingOutput/TiesAndSlursRemainOutsideSourceSpannerMembership") {
     for (int cycle = 0; cycle < 2; ++cycle) {
         REQUIRE((*document)->render({.format = engrave::RenderFormat::SVG}));
         const auto &shared = master.layout_data_store()->score_output().shared_spanners;
-        CHECK(std::ranges::count_if(shared, [](auto *sp) { return sp->is_tie(); }) == 1);
-        CHECK(std::ranges::count_if(shared, [](auto *sp) { return sp->is_slur(); }) == 1);
+        CHECK(loia::count_if(shared.begin(), shared.end(), [](auto *sp) { return sp->is_tie(); }) == 1u);
+        CHECK(loia::count_if(shared.begin(), shared.end(), [](auto *sp) { return sp->is_slur(); }) == 1u);
         for (auto *span : shared) {
             CHECK(!source_object(*span));
             CHECK(!span->segments_empty());
@@ -187,15 +199,30 @@ TEST("StaveSharingOutput/StaffEditsRebaseAuthoredTracksAcrossCheckpointRestoreAn
     using namespace mu::engraving;
     auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
     for (int id = 4; id >= 1; --id) {
-        const auto tag = to_std(loia::format("<Staff id=\"{}\">", id));
-        xml.replace(xml.find(tag), tag.size(), to_std(loia::format("<Staff id=\"{}\">", id + 1)));
+        const auto tag = loia::format("<Staff id=\"{}\">", id);
+        const auto pos = xml.find(tag);
+        REQUIRE(pos);
+        xml = spliced(xml, *pos, tag.size(), loia::format("<Staff id=\"{}\">", id + 1));
     }
-    xml.insert(xml.find("<SharedPart>"), "<Part><Staff/><Instrument id=\"flute\"/></Part>");
-    xml.insert(xml.find("<Staff id=\"2\">"),
-               "<Staff id=\"1\"><Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>"
-               "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure></Staff>");
-    xml.insert(xml.find("</SharedPart>"),
-               R"(<StaveSharingState tick="0/1"><trackMap origin="12" shared="4"/><trackMap origin="16" shared="8"/></StaveSharingState>)");
+    {
+        const auto pos = xml.find("<SharedPart>");
+        REQUIRE(pos);
+        xml = spliced(xml, *pos, 0, "<Part><Staff/><Instrument id=\"flute\"/></Part>");
+    }
+    {
+        const auto pos = xml.find("<Staff id=\"2\">");
+        REQUIRE(pos);
+        xml = spliced(xml, *pos, 0,
+                      "<Staff id=\"1\"><Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>"
+                      "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure></Staff>");
+    }
+    {
+        const auto pos = xml.find("</SharedPart>");
+        REQUIRE(pos);
+        xml = spliced(
+            xml, *pos, 0,
+            R"(<StaveSharingState tick="0/1"><trackMap origin="12" shared="4"/><trackMap origin="16" shared="8"/></StaveSharingState>)");
+    }
     auto document = open_text(xml);
     REQUIRE(document);
     const Fraction tick(0, 1);
@@ -246,7 +273,7 @@ TEST("StaveSharingOutput/StaffEditsRebaseAuthoredTracksAcrossCheckpointRestoreAn
 TEST("StaveSharingOutput/InvalidAuthoredMapsKeepAllOriginNotesVisible") {
     using namespace mu::engraving;
     const auto source = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
-    for (const std::string_view entries : {
+    for (const loia::StrView entries : {
              "",
              R"(<trackMap origin="8" shared="4"/>)",
              R"(<trackMap origin="8" shared="4"/><trackMap origin="12" shared="4"/><trackMap origin="8" shared="4"/>)",
@@ -254,8 +281,9 @@ TEST("StaveSharingOutput/InvalidAuthoredMapsKeepAllOriginNotesVisible") {
          }) {
         INFO("{}", entries);
         auto xml = source;
-        xml.insert(xml.find("</SharedPart>"), to_std(loia::format(R"(<StaveSharingState tick="0/1">{}</StaveSharingState>)",
-                                                                  loia::StrView(entries.data(), entries.size()))));
+        const auto pos = xml.find("</SharedPart>");
+        REQUIRE(pos);
+        xml = spliced(xml, *pos, 0, loia::format(R"(<StaveSharingState tick="0/1">{}</StaveSharingState>)", entries));
         auto document = open_text(xml);
         REQUIRE(document);
         auto &master = master_of(**document);
@@ -277,7 +305,11 @@ TEST("StaveSharingOutput/CrossingSlurResolvesEachEndpointAndHairpinStaysOnStaff"
     for (bool system_break : {false, true}) {
         INFO("{}", system_break);
         auto xml = source;
-        if (system_break) xml.insert(xml.find("<voice>"), "<LayoutBreak><subtype>line</subtype></LayoutBreak>");
+        if (system_break) {
+            const auto pos = xml.find("<voice>");
+            REQUIRE(pos);
+            xml = spliced(xml, *pos, 0, "<LayoutBreak><subtype>line</subtype></LayoutBreak>");
+        }
         auto document = open_text(xml);
         REQUIRE(document);
         auto &master = master_of(**document);

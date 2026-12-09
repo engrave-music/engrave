@@ -15,12 +15,12 @@
 // success, 2 for a returned error (printed as "error: Code: message") and 3 for
 // an internal/I/O failure (printed as "exception: message").
 
-#include <algorithm>
-#include <cstdlib>
-
+#include <loia/algo.h>
+#include <loia/charconv.h>
 #include <loia/env.h>
 #include <loia/expected.h>
 #include <loia/fmt.h>
+#include <loia/initializer_list.h>
 #include <loia/io.h>
 #include <loia/span.h>
 #include <loia/str_view.h>
@@ -70,7 +70,7 @@ loia::Expected<loia::Vec<loia::String>, loia::String> notes(engrave::Document &d
         q.types = loia::Vec<loia::String>::of(loia::String("Note"));
         q.props = loia::Vec<loia::String>::of(loia::String("pitch"));
         q.first_measure = first;
-        q.measure_count = std::min(128, outline->measure_count - first);
+        q.measure_count = loia::min(128, outline->measure_count - first);
         auto found = doc.query(q);
         if (!found || found->next_cursor) return loia::Unexpected(loia::String("note query incomplete"));
         for (const auto &n : found->elements) {
@@ -81,7 +81,7 @@ loia::Expected<loia::Vec<loia::String>, loia::String> notes(engrave::Document &d
             result.push_back(loia::move(row));
         }
     }
-    std::sort(result.begin(), result.end());
+    loia::sort(result.begin(), result.end());
     return result;
 }
 
@@ -233,9 +233,9 @@ int main(int argc, char **argv) {
         } else if (argument.starts_with("--format="))
             format = value(9);
         else if (argument.starts_with("--sample-rate="))
-            sample_rate = std::atoi(value(14).c_str());
+            sample_rate = loia::from_chars<int>(argument.substr(14)).value_or(0);
         else if (argument.starts_with("--png-dpi="))
-            png_dpi = std::atoi(value(10).c_str());
+            png_dpi = loia::from_chars<int>(argument.substr(10)).value_or(0);
         else if (argument == "--no-repeats")
             repeats = false;
         else if (argument == "--no-audio")

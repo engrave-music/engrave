@@ -2,19 +2,21 @@
 // Windows counting probe only: patch the executable's UCRT import slots. Static
 // engine and codec objects are covered; allocations internal to external DLLs
 // (cairo, system libraries, CRT internals) are outside this accounting boundary.
-#include <algorithm>
-#include <array>
-#include <cstdint>
-#include <cstdlib>
-#include <cstring>
-#include <fstream>
-#include <iostream>
-#include <new>
+#include <new> // std::align_val_t / std::nothrow_t in the global operator new overloads
+#include <stdlib.h>
 
 #include <windows.h>
+#include <loia/algo.h>
 #include <loia/alloc.h>
+#include <loia/array.h>
+#include <loia/fmt.h>
+#include <loia/fs.h>
 #include <loia/io.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
 #include <loia/time.h>
+#include <loia/types.h>
+#include <loia/utility.h>
 #include <malloc.h>
 
 #include <engrave/engrave.h>
@@ -24,32 +26,32 @@ struct Metrics {
     enum { OP_NEW, OP_DELETE, OP_MALLOC, OP_REALLOC, OP_FREE, OP_CALLOC, OP_ALIGNED_NEW };
 
     static inline thread_local bool enabled = false;
-    static inline std::uint64_t counts[1][7]{};
-    static inline std::uint64_t bytes = 0;
+    static inline loia::u64 counts[1][7]{};
+    static inline loia::u64 bytes = 0;
 
     static void count(int op) {
         if (enabled) ++counts[0][op];
     }
 
-    static void allocated(std::size_t n) {
+    static void allocated(loia::usize n) {
         if (enabled) bytes += n;
     }
 };
 
 #ifndef ENGRAVE_PROBE_NO_HOOKS
 namespace {
-auto original_malloc = &std::malloc;
-auto original_realloc = &std::realloc;
-auto original_free = &std::free;
-auto original_calloc = &std::calloc;
+auto original_malloc = &::malloc;
+auto original_realloc = &::realloc;
+auto original_free = &::free;
+auto original_calloc = &::calloc;
 
-void *count_malloc(std::size_t n) {
+void *count_malloc(loia::usize n) {
     Metrics::count(Metrics::OP_MALLOC);
     Metrics::allocated(n);
     return original_malloc(n);
 }
 
-void *count_realloc(void *p, std::size_t n) {
+void *count_realloc(void *p, loia::usize n) {
     Metrics::count(Metrics::OP_REALLOC);
     Metrics::allocated(n);
     return original_realloc(p, n);
@@ -60,7 +62,7 @@ void count_free(void *p) {
     original_free(p);
 }
 
-void *count_calloc(std::size_t n, std::size_t s) {
+void *count_calloc(loia::usize n, loia::usize s) {
     Metrics::count(Metrics::OP_CALLOC);
     Metrics::allocated(n * s);
 
@@ -82,24 +84,24 @@ void install_allocation_hooks() {
         for (; names->u1.AddressOfData; ++names, ++slots) {
             if (IMAGE_SNAP_BY_ORDINAL(names->u1.Ordinal)) continue;
             auto *entry = reinterpret_cast<IMAGE_IMPORT_BY_NAME *>(base + names->u1.AddressOfData);
-            const char *name = reinterpret_cast<const char *>(entry->Name);
+            const loia::StrView name(reinterpret_cast<const char *>(entry->Name));
             ULONG_PTR replacement = 0;
-            if (std::strcmp(name, "malloc") == 0) {
+            if (name == "malloc") {
                 original_malloc = reinterpret_cast<decltype(original_malloc)>(slots->u1.Function);
                 replacement = reinterpret_cast<ULONG_PTR>(&count_malloc);
                 installed |= 1;
             }
-            if (std::strcmp(name, "realloc") == 0) {
+            if (name == "realloc") {
                 original_realloc = reinterpret_cast<decltype(original_realloc)>(slots->u1.Function);
                 replacement = reinterpret_cast<ULONG_PTR>(&count_realloc);
                 installed |= 2;
             }
-            if (std::strcmp(name, "free") == 0) {
+            if (name == "free") {
                 original_free = reinterpret_cast<decltype(original_free)>(slots->u1.Function);
                 replacement = reinterpret_cast<ULONG_PTR>(&count_free);
                 installed |= 4;
             }
-            if (std::strcmp(name, "calloc") == 0) {
+            if (name == "calloc") {
                 original_calloc = reinterpret_cast<decltype(original_calloc)>(slots->u1.Function);
                 replacement = reinterpret_cast<ULONG_PTR>(&count_calloc);
                 installed |= 8;
@@ -113,12 +115,12 @@ void install_allocation_hooks() {
         }
     }
     if (installed != 15) loia::panic("malloc/realloc/free/calloc imports not all hooked");
-    const std::uint64_t bytes_before = Metrics::bytes;
+    const loia::u64 bytes_before = Metrics::bytes;
     Metrics::enabled = true;
-    auto volatile malloc_entry = &std::malloc;
-    auto volatile realloc_entry = &std::realloc;
-    auto volatile calloc_entry = &std::calloc;
-    auto volatile free_entry = &std::free;
+    auto volatile malloc_entry = &::malloc;
+    auto volatile realloc_entry = &::realloc;
+    auto volatile calloc_entry = &::calloc;
+    auto volatile free_entry = &::free;
     auto *p = malloc_entry(16);
     if (!p) loia::oom_abort();
     auto *q = realloc_entry(p, 32);
@@ -147,34 +149,34 @@ void install_allocation_hooks() {
     Metrics::bytes = 0;
 }
 
-void *operator new(std::size_t n) {
+void *operator new(loia::usize n) {
     Metrics::count(Metrics::OP_NEW);
     if (auto *p = count_malloc(n ? n : 1)) return p;
     loia::oom_abort();
 }
 
-void *operator new[](std::size_t n) { return ::operator new(n); }
+void *operator new[](loia::usize n) { return ::operator new(n); }
 
 void operator delete(void *p) noexcept {
     if (p) Metrics::count(Metrics::OP_DELETE);
-    std::free(p);
+    ::free(p);
 }
 
 void operator delete[](void *p) noexcept { ::operator delete(p); }
 
-void operator delete(void *p, std::size_t) noexcept { ::operator delete(p); }
+void operator delete(void *p, loia::usize) noexcept { ::operator delete(p); }
 
-void operator delete[](void *p, std::size_t) noexcept { ::operator delete(p); }
+void operator delete[](void *p, loia::usize) noexcept { ::operator delete(p); }
 
-void *operator new(std::size_t n, std::align_val_t a) {
+void *operator new(loia::usize n, std::align_val_t a) {
     Metrics::count(Metrics::OP_NEW);
     Metrics::count(Metrics::OP_ALIGNED_NEW);
     Metrics::allocated(n);
-    if (auto *p = _aligned_malloc(n ? n : 1, static_cast<std::size_t>(a))) return p;
+    if (auto *p = _aligned_malloc(n ? n : 1, static_cast<loia::usize>(a))) return p;
     loia::oom_abort();
 }
 
-void *operator new[](std::size_t n, std::align_val_t a) { return ::operator new(n, a); }
+void *operator new[](loia::usize n, std::align_val_t a) { return ::operator new(n, a); }
 
 void operator delete(void *p, std::align_val_t) noexcept {
     if (p) Metrics::count(Metrics::OP_DELETE);
@@ -183,29 +185,29 @@ void operator delete(void *p, std::align_val_t) noexcept {
 
 void operator delete[](void *p, std::align_val_t a) noexcept { ::operator delete(p, a); }
 
-void operator delete(void *p, std::size_t, std::align_val_t a) noexcept { ::operator delete(p, a); }
+void operator delete(void *p, loia::usize, std::align_val_t a) noexcept { ::operator delete(p, a); }
 
-void operator delete[](void *p, std::size_t, std::align_val_t a) noexcept { ::operator delete(p, a); }
+void operator delete[](void *p, loia::usize, std::align_val_t a) noexcept { ::operator delete(p, a); }
 
-void *operator new(std::size_t n, const std::nothrow_t &) noexcept {
+void *operator new(loia::usize n, const std::nothrow_t &) noexcept {
     Metrics::count(Metrics::OP_NEW);
     return count_malloc(n ? n : 1);
 }
 
-void *operator new[](std::size_t n, const std::nothrow_t &tag) noexcept { return ::operator new(n, tag); }
+void *operator new[](loia::usize n, const std::nothrow_t &tag) noexcept { return ::operator new(n, tag); }
 
 void operator delete(void *p, const std::nothrow_t &) noexcept { ::operator delete(p); }
 
 void operator delete[](void *p, const std::nothrow_t &) noexcept { ::operator delete(p); }
 
-void *operator new(std::size_t n, std::align_val_t a, const std::nothrow_t &) noexcept {
+void *operator new(loia::usize n, std::align_val_t a, const std::nothrow_t &) noexcept {
     Metrics::count(Metrics::OP_NEW);
     Metrics::count(Metrics::OP_ALIGNED_NEW);
     Metrics::allocated(n);
-    return _aligned_malloc(n ? n : 1, static_cast<std::size_t>(a));
+    return _aligned_malloc(n ? n : 1, static_cast<loia::usize>(a));
 }
 
-void *operator new[](std::size_t n, std::align_val_t a, const std::nothrow_t &tag) noexcept { return ::operator new(n, a, tag); }
+void *operator new[](loia::usize n, std::align_val_t a, const std::nothrow_t &tag) noexcept { return ::operator new(n, a, tag); }
 
 void operator delete(void *p, std::align_val_t a, const std::nothrow_t &) noexcept { ::operator delete(p, a); }
 
@@ -218,12 +220,12 @@ void operator delete[](void *p, std::align_val_t a, const std::nothrow_t &) noex
 // is outside each sample; render ensures layout and captures all SVG pages.
 int main(int argc, char **argv) {
     if (argc != 4) {
-        std::cerr << "usage: score_allocations ASSETS INPUT_ROOT OUTPUT_JSON\n";
+        loia::eprintln("usage: score_allocations ASSETS INPUT_ROOT OUTPUT_JSON");
         return 2;
     }
     auto fail = [](const char *msg) -> int {
         Metrics::enabled = false;
-        std::cerr << msg << '\n';
+        loia::eprintln("{}", msg);
         return 1;
     };
 #ifndef ENGRAVE_PROBE_NO_HOOKS
@@ -241,15 +243,15 @@ int main(int argc, char **argv) {
                                      "audio/mix_parts.mscz",
                                      "evening.musicxml",
                                      "golden/bend.gp"};
-    std::ofstream out(argv[3]);
+    auto out = loia::fs::File::open(argv[3], loia::fs::OpenMode::WriteTruncate);
     if (!out) return fail("cannot open output JSON");
-    out << "{\"runs\":5,\"format\":\"SVG\",\"files\":[";
-    std::uint64_t total_count = 0, total_bytes = 0;
+    loia::String json = "{\"runs\":5,\"format\":\"SVG\",\"files\":[";
+    loia::u64 total_count = 0, total_bytes = 0;
     double total_ms = 0;
     bool first = true;
     for (auto file : files) {
-        std::array<std::uint64_t, 5> counts{}, bytes{};
-        std::array<double, 5> times{};
+        loia::Array<loia::u64, 5> counts{}, bytes{};
+        loia::Array<double, 5> times{};
         for (int run = 0; run < 5; ++run) {
             const auto path = engrave::fs::join(argv[2], file);
             for (auto &n : Metrics::counts[0]) n = 0;
@@ -268,20 +270,19 @@ int main(int argc, char **argv) {
                           Metrics::counts[0][Metrics::OP_CALLOC] + Metrics::counts[0][Metrics::OP_ALIGNED_NEW];
             bytes[run] = Metrics::bytes;
         }
-        std::sort(counts.begin(), counts.end());
-        std::sort(bytes.begin(), bytes.end());
-        std::sort(times.begin(), times.end());
-        if (!first) out << ',';
+        loia::sort(counts.begin(), counts.end());
+        loia::sort(bytes.begin(), bytes.end());
+        loia::sort(times.begin(), times.end());
+        if (!first) json.push_back(',');
         first = false;
-        out << "{\"file\":\"" << file << "\",\"allocations\":" << counts[2] << ",\"bytes\":" << bytes[2] << ",\"ms\":" << times[2] << '}';
+        loia::format_to(json, "{{\"file\":\"{}\",\"allocations\":{},\"bytes\":{},\"ms\":{:.6g}}}", file, counts[2], bytes[2], times[2]);
         total_count += counts[2];
         total_bytes += bytes[2];
         total_ms += times[2];
     }
-    out << "],\"total\":{\"allocations\":" << total_count << ",\"bytes\":" << total_bytes << ",\"ms\":" << total_ms << "}}\n";
-    out.close();
-    if (!out) return fail("cannot write output JSON");
-    std::ifstream report(argv[3]);
-    std::cout << report.rdbuf();
+    loia::format_to(json, "],\"total\":{{\"allocations\":{},\"bytes\":{},\"ms\":{:.6g}}}}}\n", total_count, total_bytes, total_ms);
+    if (!out->write_all(json.view().as_bytes()).is_ok() || !out->close().is_ok()) return fail("cannot write output JSON");
+    // Echo the report back from disk, as the former stream copy did.
+    if (auto report = loia::fs::read_file_string(argv[3])) loia::ignore = loia::io::write_stdout(report->view());
     return 0;
 }

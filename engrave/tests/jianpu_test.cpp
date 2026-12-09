@@ -1,12 +1,10 @@
 // Jianpu (numbered notation): pitch spelling, key numbering, layout output on
 // a Jianpu staff, and round-trip/edit preservation.
 
-#include <string>
-#include <string_view>
-
 #include <loia/algo.h>
 #include <loia/array.h>
 #include <loia/fmt.h>
+#include <loia/initializer_list.h>
 #include <loia/io.h>
 #include <loia/limits.h>
 #include <loia/math.h>
@@ -37,34 +35,31 @@ namespace {
 
 loia::String jianpu_fixture() { return engrave::fs::join(g_source_root, "tests/data/inputs/jianpu-beam.mscx"); }
 
-std::string to_std(loia::StrView text) { return std::string(text.data(), text.size()); }
-
-std::string jianpu_source_with(std::string_view before_first_chord) {
-    auto xml = read_text(jianpu_fixture());
+loia::String jianpu_source_with(loia::StrView before_first_chord) {
+    const auto xml = read_text(jianpu_fixture());
     const auto at = xml.find("<Chord>");
-    if (at == std::string::npos) loia::panic("jianpu fixture has no chord");
-    xml.insert(at, before_first_chord);
-    return xml;
+    if (!at) loia::panic("jianpu fixture has no chord");
+    return spliced(xml, *at, 0, before_first_chord);
 }
 
-std::string jianpu_score(loia::StrView measures) {
-    auto xml = read_text(jianpu_fixture());
+loia::String jianpu_score(loia::StrView measures) {
+    const auto xml = read_text(jianpu_fixture());
     const auto first = xml.find("<Measure>");
-    const auto end = xml.find("</Staff>", first);
-    if (first == std::string::npos || end == std::string::npos) loia::panic("jianpu fixture has no measures");
-    return xml.replace(first, end - first, measures.data(), measures.size());
+    const auto end = first ? xml.find("</Staff>", *first) : loia::nullopt;
+    if (!first || !end) loia::panic("jianpu fixture has no measures");
+    return spliced(xml, *first, *end - *first, measures);
 }
 
-constexpr std::string_view pitched_type = "<StaffType group=\"pitched\"><name>stdNormal</name></StaffType>";
-constexpr std::string_view four_four = "<TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>";
+constexpr loia::StrView pitched_type = "<StaffType group=\"pitched\"><name>stdNormal</name></StaffType>";
+constexpr loia::StrView four_four = "<TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>";
 
-std::string chord(loia::StrView duration, int pitch, int tpc, loia::StrView chord_tags = "", loia::StrView note_tags = "") {
-    return to_std(loia::format("<Chord>{}<durationType>{}</durationType><Note>{}<pitch>{}</pitch><tpc>{}</tpc></Note></Chord>", chord_tags,
-                               duration, note_tags, pitch, tpc));
+loia::String chord(loia::StrView duration, int pitch, int tpc, loia::StrView chord_tags = "", loia::StrView note_tags = "") {
+    return loia::format("<Chord>{}<durationType>{}</durationType><Note>{}<pitch>{}</pitch><tpc>{}</tpc></Note></Chord>", chord_tags,
+                        duration, note_tags, pitch, tpc);
 }
 
-std::string rest(loia::StrView duration, loia::StrView tags = "") {
-    return to_std(loia::format("<Rest>{}<durationType>{}</durationType></Rest>", tags, duration));
+loia::String rest(loia::StrView duration, loia::StrView tags = "") {
+    return loia::format("<Rest>{}<durationType>{}</durationType></Rest>", tags, duration);
 }
 
 ChordRest *chord_rest_at(Score &score, Fraction tick, track_idx_t track = 0) {
@@ -87,9 +82,9 @@ void render(engrave::Document &document) {
     REQUIRE(!svg->pages.empty());
 }
 
-std::string c_major_digit(int pitch) {
+loia::String c_major_digit(int pitch) {
     static constexpr loia::Array<char, 12> digits = {'1', 0, '2', 0, '3', '4', 0, '5', 0, '6', 0, '7'};
-    return std::string(1, digits[static_cast<loia::usize>(pitch % 12)]);
+    return loia::String::repeated(digits[static_cast<loia::usize>(pitch % 12)], 1);
 }
 
 int c_major_octave(int pitch) { return pitch >= 48 ? (pitch - 48) / 12 : -((47 - pitch) / 12 + 1); }
@@ -156,7 +151,7 @@ TEST("Jianpu/DigitsAndOctavesFollowTheTonicAndMode") {
 
     const auto spelled = [](int tpc, int tonic, KeyMode mode) {
         const auto spelling = tpc2_jianpu(tpc, tonic, mode);
-        return to_std(spelling.accidental) + to_std(spelling.step_name);
+        return loia::String(spelling.accidental) + spelling.step_name;
     };
     const int c_dorian = jianpu_tonic_tpc(Key::B_B, KeyMode::DORIAN);
     CHECK(spelled(Tpc::TPC_C, c_dorian, KeyMode::DORIAN) == "2");
@@ -216,7 +211,7 @@ TEST("Jianpu/KeySignatureNumberingMapsTheTonicAndLabel") {
         KeySigEvent ks;
         ks.set_concert_key(key);
         if (mode) ks.set_mode(*mode);
-        return to_std(jianpu_key_label(ks));
+        return jianpu_key_label(ks);
     };
     CHECK(label(Key::C, loia::nullopt) == "1=C");
     CHECK(label(Key::G, loia::nullopt) == "1=G");
@@ -276,7 +271,7 @@ TEST("Jianpu/KeySignatureNumberingRoundTripsAndFollowsEdits") {
     for (const auto tag :
          {"<jianpuNumbering>custom</jianpuNumbering>", "<jianpuTonicKey>Eb</jianpuTonicKey>", "<jianpuTonicMode>phrygian</jianpuTonicMode>",
           "<StaffType group=\"jianpu\">", "<jianpuTextStyle>jianpu_number</jianpuTextStyle>"})
-        CHECK(written.find(tag) != std::string::npos, "{}", tag);
+        CHECK(written.contains(tag), "{}", tag);
     auto reopened = reopen(**document);
     REQUIRE(reopened);
     CHECK(master_of(**reopened).staff(0)->key_sig_event(Fraction(0, 1)) == keysig->key_sig_event());
@@ -298,7 +293,7 @@ TEST("Jianpu/KeySignatureNumberingRoundTripsAndFollowsEdits") {
     REQUIRE(edited, "{}", edited.error().message.c_str());
     render(**document);
     CHECK(keysig->ldata()->jianpu_label == "1=D");
-    CHECK(export_mscx(**document).find("<jianpuNumbering>") == std::string::npos);
+    CHECK(!export_mscx(**document).contains("<jianpuNumbering>"));
 
     const auto rejected = (*document)->edit(
         engrave::Batch{.ops = loia::Vec<engrave::Op>::of(engrave::SetProperty{id, "jianpuTonicKey", engrave::Enum{"invalid"}})});
@@ -361,7 +356,7 @@ TEST("Jianpu/LayoutDrawsDigitsDotsLinesAndRestsInsteadOfNoteheads") {
                 CHECK_NEAR(c->beam()->slope(), 0.0, 1e-9);
             }
             for (const Note *note : c->notes()) {
-                CHECK(to_std(note->jianpu_digit()) == c_major_digit(note->pitch()), "{}", note->pitch());
+                CHECK(note->jianpu_digit() == c_major_digit(note->pitch()), "{}", note->pitch());
                 CHECK(note->jianpu_accidental().empty());
                 CHECK((!note->accidental() || note->accidental()->ldata()->is_skip_draw()));
                 const int octave = c_major_octave(note->pitch());
@@ -430,9 +425,11 @@ TEST("Jianpu/ChordStackingGraceBeamHorizontalBeamsAndSecondVoice") {
 
     // 3. Beams are horizontal without rewriting authored BEAM_NO_SLOPE or dragged fragments.
     {
-        auto xml = read_text(jianpu_fixture());
-        constexpr std::string_view beam_id = "<eid>A_E</eid>";
-        xml.insert(xml.find(beam_id) + beam_id.size(), "<Fragment><y1>1.25</y1><y2>2.5</y2></Fragment>");
+        const auto base_xml = read_text(jianpu_fixture());
+        constexpr loia::StrView beam_id = "<eid>A_E</eid>";
+        const auto beam_at = base_xml.find(beam_id);
+        REQUIRE(beam_at.has_value());
+        const auto xml = spliced(base_xml, *beam_at + beam_id.size(), 0, "<Fragment><y1>1.25</y1><y2>2.5</y2></Fragment>");
         auto document = open_text(xml);
         REQUIRE(document);
         auto &master = master_of(**document);
@@ -454,11 +451,12 @@ TEST("Jianpu/ChordStackingGraceBeamHorizontalBeamsAndSecondVoice") {
 
     // 4. Second voice stacks below the first.
     {
-        auto xml = read_text(jianpu_fixture());
-        const auto end = xml.find("</Measure>");
-        REQUIRE(end != std::string::npos);
-        xml.insert(end, "<voice><Chord><eid>S_S</eid><durationType>whole</durationType>"
-                        "<Note><eid>R_R</eid><pitch>48</pitch><tpc>14</tpc></Note></Chord></voice>");
+        const auto base_xml = read_text(jianpu_fixture());
+        const auto end = base_xml.find("</Measure>");
+        REQUIRE(end.has_value());
+        const auto xml = spliced(base_xml, *end, 0,
+                                 "<voice><Chord><eid>S_S</eid><durationType>whole</durationType>"
+                                 "<Note><eid>R_R</eid><pitch>48</pitch><tpc>14</tpc></Note></Chord></voice>");
         auto document = open_text(xml);
         REQUIRE(document);
         auto &master = master_of(**document);
@@ -549,8 +547,8 @@ TEST("Jianpu/SvgDrawsTheFreeSansDigitsAndRests") {
 }
 
 TEST("Jianpu/MultiMeasureLayoutCoversResidualDotsUnderlinesAccidentalsAndVisibility") {
-    constexpr std::string_view begin = "<BeamMode>begin</BeamMode>";
-    constexpr std::string_view mid = "<BeamMode>mid</BeamMode>";
+    constexpr loia::StrView begin = "<BeamMode>begin</BeamMode>";
+    constexpr loia::StrView mid = "<BeamMode>mid</BeamMode>";
     const auto m1 = loia::format("<Measure><voice>{}{}{}{}{}{}</voice></Measure>", four_four, rest("16th", begin),
                                  chord("eighth", 62, 16, mid), chord("16th", 64, 18, mid), chord("quarter", 65, 13), chord("half", 67, 15));
     const auto m2 = loia::format("<Measure><voice>{}{}</voice></Measure>", chord("half", 60, 14, "<dots>2</dots>"), rest("eighth"));
@@ -631,8 +629,11 @@ TEST("Jianpu/StaffTypeChangesGroupOnlyStaffAndTablatureRelayout") {
         auto xml =
             jianpu_score(loia::format("<Measure><voice>{}{}{}</voice></Measure>", four_four, chord("half", 62, 16), chord("half", 62, 16)));
         const auto start = xml.find("<StaffType group=\"jianpu\">");
-        const auto end = xml.find("</StaffType>", start) + loia::StrView("</StaffType>").size();
-        xml.replace(start, end - start, "<StaffType group=\"jianpu\"><lines>0</lines></StaffType>");
+        REQUIRE(start.has_value());
+        const auto end_tag = xml.find("</StaffType>", *start);
+        REQUIRE(end_tag.has_value());
+        const auto end = *end_tag + loia::StrView("</StaffType>").size();
+        xml = spliced(xml, *start, end - *start, "<StaffType group=\"jianpu\"><lines>0</lines></StaffType>");
         auto document = open_text(xml);
         REQUIRE(document);
         auto &master = master_of(**document);
@@ -646,7 +647,7 @@ TEST("Jianpu/StaffTypeChangesGroupOnlyStaffAndTablatureRelayout") {
 
     // 3. Relayout from Jianpu to Tablature drops Jianpu marks cleanly.
     {
-        constexpr std::string_view guitar = R"(<?xml version="1.0" encoding="UTF-8"?>
+        constexpr loia::StrView guitar = R"(<?xml version="1.0" encoding="UTF-8"?>
 <museScore version="5.00"><Score><Division>480</Division>
 <Part id="1"><Staff><StaffType group="jianpu"><name>jianpu</name><lines>0</lines></StaffType></Staff>
 <Instrument id="classical-guitar"><instrumentId>strings.guitar.nylon</instrumentId>
@@ -732,15 +733,17 @@ TEST("Jianpu/KeyEditsKeepTheScoreKeyMode") {
 }
 
 TEST("Jianpu/InactiveTonicIsSavedAndDefaultsWriteNothing") {
-    const auto keysig_xml = [](const std::string &written) {
+    const auto keysig_xml = [](loia::StrView written) {
         const auto at = written.find("<KeySig");
-        return at == std::string::npos ? std::string() : written.substr(at, written.find("</KeySig>", at) - at);
+        if (!at) return loia::String();
+        const auto end = written.find("</KeySig>", *at);
+        return end ? loia::String(written.substr(*at, *end - *at)) : loia::String(written.substr(*at));
     };
     auto plain = open_text(jianpu_source_with("<KeySig><eid>Z_Z</eid><concertKey>2</concertKey></KeySig>"));
     REQUIRE(plain);
     const auto plain_keysig = keysig_xml(export_mscx(**plain));
     REQUIRE(!plain_keysig.empty());
-    CHECK(plain_keysig.find("jianpu") == std::string::npos, "{}", plain_keysig);
+    CHECK(!plain_keysig.contains("jianpu"), "{}", plain_keysig);
 
     auto document =
         open_text(jianpu_source_with("<KeySig><eid>Z_Z</eid><concertKey>2</concertKey>"
@@ -753,9 +756,9 @@ TEST("Jianpu/InactiveTonicIsSavedAndDefaultsWriteNothing") {
     CHECK(keysig->ldata()->jianpu_label == "1=D");
 
     const auto written = keysig_xml(export_mscx(**document));
-    CHECK(written.find("<jianpuNumbering>") == std::string::npos, "{}", written);
-    CHECK(written.find("<jianpuTonicKey>Eb</jianpuTonicKey>") != std::string::npos, "{}", written);
-    CHECK(written.find("<jianpuTonicMode>phrygian</jianpuTonicMode>") != std::string::npos, "{}", written);
+    CHECK(!written.contains("<jianpuNumbering>"), "{}", written);
+    CHECK(written.contains("<jianpuTonicKey>Eb</jianpuTonicKey>"), "{}", written);
+    CHECK(written.contains("<jianpuTonicMode>phrygian</jianpuTonicMode>"), "{}", written);
     auto reopened = reopen(**document);
     REQUIRE(reopened);
     CHECK(master_of(**reopened).staff(0)->key_sig_event(Fraction(0, 1)) == keysig->key_sig_event());

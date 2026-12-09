@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include <iostream>
-#include <string>
-
 #include <loia/fmt.h>
+#include <loia/initializer_list.h>
 #include <loia/io.h>
 #include <loia/span.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
 #include <loia/types.h>
 #include <loia/vec.h>
 
@@ -54,7 +54,7 @@ loia::String finalized_native_export(const music::EngineContext &context, const 
     return music::export_native_score(context, project, "mscz", 0).value();
 }
 
-std::string export_selection(const music::EngineContext &context, mu::engraving::Score *score, bool midi) {
+loia::String export_selection(const music::EngineContext &context, mu::engraving::Score *score, bool midi) {
     loia::Vec<loia::u8> bytes;
     muse::io::Buffer buffer(&bytes);
     buffer.open(muse::io::IODevice::WRITE_ONLY);
@@ -63,7 +63,7 @@ std::string export_selection(const music::EngineContext &context, mu::engraving:
         expect(writer.write(&buffer, true, true), "Excerpt MIDI export failed");
     } else
         expect(mu::iex::musicxml::save_xml(score, &buffer, context.music_xml()), "Excerpt XML export failed");
-    return {reinterpret_cast<const char *>(bytes.data()), bytes.size()};
+    return loia::String(reinterpret_cast<const char *>(bytes.data()), bytes.size());
 }
 
 const char *fixture = R"(<score-partwise version="4.0"><part-list>
@@ -276,8 +276,8 @@ int main(int argc, char **argv) {
 
     auto track_project = music::load_native_score(context, fixture, "musicxml").value();
     auto *tracks_score = track_project->master_score();
-    tracks_score->parts()[0]->set_id(muse::ID(uint64_t(10)));
-    tracks_score->parts()[1]->set_id(muse::ID(uint64_t(2)));
+    tracks_score->parts()[0]->set_id(muse::ID(loia::u64(10)));
+    tracks_score->parts()[1]->set_id(muse::ID(loia::u64(2)));
     music::MetadataTrack upper = binding, lower = binding;
     upper.part_id = "10";
     upper.instrument_id = tracks_score->parts()[0]->instrument_id();
@@ -313,6 +313,6 @@ int main(int argc, char **argv) {
     expect(music::score_title_filename_safe(tracks_score) == "A\xC2\x85\xE1\xA0\x8E"
                                                              "B_C",
            "Non-JS whitespace was replaced");
-    std::cout << "Excerpt playback/lifetime/CLI-export and Unicode title/track metadata passed\n";
+    loia::println("Excerpt playback/lifetime/CLI-export and Unicode title/track metadata passed");
     return 0;
 }

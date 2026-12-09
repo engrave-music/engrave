@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Dev tool: print the format-independent semantic dump of a score file (musical content).
-#include <iostream>
-#include <string>
-#include <vector>
+#include <loia/io.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/vec.h>
 
 #include "engrave/src/runtime/engine_context.h"
 #include "engrave/src/runtime/score_io.h"
@@ -13,49 +14,49 @@
 #include <engrave/fs.h>
 
 int main(int argc, char **argv) {
-    std::string format;
+    loia::String format;
     bool generate = false;
-    std::vector<std::string> args;
+    loia::Vec<loia::String> args;
     for (int i = 1; i < argc; ++i) {
-        const std::string arg = argv[i];
+        const loia::StrView arg(argv[i]);
         if (arg == "--generate-excerpts")
             generate = true;
-        else if (arg.rfind("--format=", 0) == 0)
-            format = arg.substr(9);
+        else if (const auto value = arg.strip_prefix("--format="))
+            format = loia::String(*value);
         else
-            args.push_back(arg);
+            args.push_back(loia::String(arg));
     }
     if (args.size() != 2) {
-        std::cerr << "semantic_dump: Usage: semantic_dump ASSETS INPUT [--format=EXT] [--generate-excerpts]\n";
+        loia::eprintln("semantic_dump: Usage: semantic_dump ASSETS INPUT [--format=EXT] [--generate-excerpts]");
         return 1;
     }
-    const loia::StrView input(args[1].data(), args[1].size());
+    const loia::StrView input = args[1];
     if (format.empty()) {
         const loia::StrView ext = engrave::fs::extension(input);
-        if (!ext.empty()) format = std::string(ext.data() + 1, ext.size() - 1);
+        if (!ext.empty()) format = loia::String(ext.data() + 1, ext.size() - 1);
     }
     const auto bytes = engrave::fs::read_file_string(input);
     if (!bytes) {
-        std::cerr << "semantic_dump: Cannot read " << args[1] << '\n';
+        loia::eprintln("semantic_dump: Cannot read {}", args[1]);
         return 1;
     }
     auto context_res = music::EngineContext::create(args[0]);
     if (!context_res) {
-        std::cerr << "semantic_dump: " << context_res.error().message.c_str() << '\n';
+        loia::eprintln("semantic_dump: {}", context_res.error().message);
         return 1;
     }
     auto project = music::load_native_score(**context_res, *bytes, format);
     if (!project) {
-        std::cerr << "semantic_dump: " << project.error().message.c_str() << '\n';
+        loia::eprintln("semantic_dump: {}", project.error().message);
         return 1;
     }
     auto *master = (*project)->master_score();
     if (generate) {
         if (auto res = music::generate_score_excerpts(master); !res.has_value()) {
-            std::cerr << "semantic_dump: " << res.error().message.c_str() << '\n';
+            loia::eprintln("semantic_dump: {}", res.error().message);
             return 1;
         }
     }
-    std::cout << music::dump_json(music::semantic_dump(master), 1).c_str() << '\n';
+    loia::println("{}", music::dump_json(music::semantic_dump(master), 1));
     return 0;
 }

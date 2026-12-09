@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "playback_dump.h"
 
-#include <array>
-#include <string>
-
 #include <loia/fmt.h>
 #include <loia/io.h>
 #include <loia/span.h>
@@ -20,8 +17,10 @@ int main() {
     TextArticulationEvent text;
     text.text = loia::String("a\nb");
     freeze_cold_events(track, 18, loia::Span{&text, 1}, progress);
-    freeze_cold_events(track, 18, std::array{SoundPresetChangeEvent{}}, progress);
-    freeze_cold_events(track, 18, std::array{SyllableEvent{}}, progress);
+    const SoundPresetChangeEvent preset;
+    freeze_cold_events(track, 18, loia::Span{&preset, 1}, progress);
+    const SyllableEvent syllable;
+    freeze_cold_events(track, 18, loia::Span{&syllable, 1}, progress);
     emit_note(track, 18, {20, 1000, 0, 0, 6000, 5000, 2.0}, {}, {}, progress);
     emit_empty_group(track, 17, progress);
 

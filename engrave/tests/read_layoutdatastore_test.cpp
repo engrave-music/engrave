@@ -1,9 +1,10 @@
-#include <algorithm>
-#include <array>
-#include <memory>
-#include <string>
-#include <string_view>
-#include <vector>
+#include <loia/algo.h>
+#include <loia/array.h>
+#include <loia/fmt.h>
+#include <loia/initializer_list.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/vec.h>
 
 #include "engraving/dom/articulation.h"
 #include "engraving/dom/box.h"
@@ -21,9 +22,11 @@ struct alignas(8) SlabValue {
 };
 
 #if defined(__cpp_exceptions)
+struct SlotInitError {};
+
 struct alignas(8) ThrowingSlabValue {
     explicit ThrowingSlabValue(bool fail) {
-        if (fail) throw std::runtime_error("slot construction failed");
+        if (fail) throw SlotInitError{};
     }
 };
 #endif
@@ -52,8 +55,8 @@ struct ReentrantSlabValue {
 } // namespace
 
 TEST("LayoutDataSlabPool/GrowthKeepsPayloadsStableAndVisitsOnlyLiveSlots") {
-    std::array<loia::usize, 300> owners{};
-    std::array<SlabValue *, owners.size()> payloads{};
+    loia::Array<loia::usize, 300> owners{};
+    loia::Array<SlabValue *, owners.size()> payloads{};
     muse::SlabPool<SlabValue, loia::usize, 64> pool;
     for (loia::usize i = 0; i < owners.size(); ++i) {
         owners[i] = i;
@@ -99,14 +102,14 @@ TEST("LayoutDataSlabPool/GrowthKeepsPayloadsStableAndVisitsOnlyLiveSlots") {
 TEST("LayoutDataSlabPool/FailedConstructionLeavesNoLiveSlotAndPreservesReuse") {
     int owner = 0;
     muse::SlabPool<ThrowingSlabValue, int, 16> pool;
-    CHECK_THROWS(pool.emplace(&owner, true), std::runtime_error);
+    CHECK_THROWS(pool.emplace(&owner, true), SlotInitError);
     CHECK(pool.empty());
     const auto [first_slot, first] = pool.emplace(&owner, false);
     CHECK(first_slot == 0u);
     const auto [second_slot, second] = pool.emplace(&owner, false);
     CHECK(second_slot == 1u);
     pool.finish_destroy(second_slot, pool.detach(second_slot));
-    CHECK_THROWS(pool.emplace(&owner, true), std::runtime_error);
+    CHECK_THROWS(pool.emplace(&owner, true), SlotInitError);
     CHECK(pool.live_count() == 1u);
     const auto [reused_slot, reused] = pool.emplace(&owner, false);
     CHECK(reused_slot == second_slot);
@@ -143,23 +146,23 @@ TEST("LayoutDataSlabPool/DestructorDrainsSlotsEmplacedByPayloadDestructors") {
 }
 
 TEST("LayoutDataSlabPool/VisitsSkipEmptyLeadingChunkAndKeepTheHighBitLive") {
-    std::array<loia::u32, 130> owners{};
+    loia::Array<loia::u32, 130> owners{};
     muse::SlabPool<SlabValue, loia::u32, 64> pool;
     for (loia::u32 i = 0; i < owners.size(); ++i) {
         owners[i] = i;
         pool.emplace(&owners[i], i + 1000u);
     }
     for (loia::u32 i = 0; i < 63; ++i) pool.finish_destroy(i, pool.detach(i));
-    std::vector<loia::u32> chunk0_tail;
+    loia::Vec<loia::u32> chunk0_tail;
     pool.for_each_live([&](loia::u32 &owner, SlabValue &) {
         if (owner < 64) chunk0_tail.push_back(owner);
     });
-    CHECK(chunk0_tail == (std::vector<loia::u32>{63}));
+    CHECK(chunk0_tail == loia::Vec<loia::u32>::of(63u));
     pool.finish_destroy(63, pool.detach(63));
     for (loia::u32 i = 65; i < 127; ++i) pool.finish_destroy(i, pool.detach(i));
 
-    const std::vector<loia::u32> expected{64, 127, 128, 129};
-    std::vector<loia::u32> visited;
+    const auto expected = loia::Vec<loia::u32>::of(64u, 127u, 128u, 129u);
+    loia::Vec<loia::u32> visited;
     pool.for_each_live([&](loia::u32 &owner, SlabValue &data) {
         CHECK(data.value == owner + 1000u);
         visited.push_back(owner);
@@ -187,7 +190,7 @@ TEST("LayoutDataSlabPool/ReleaseAllChunksDuringConstructionIsRejected") {
         ReleasingSlabValue(Pool &pool, bool &released_during_ctor, bool fail, loia::usize t) : tag(t) {
             released_during_ctor = pool.release_all_chunks();
 #if defined(__cpp_exceptions)
-            if (fail) throw std::runtime_error("ctor failed after release attempt");
+            if (fail) throw SlotInitError{};
 #else
             loia::ignore = fail;
 #endif
@@ -198,7 +201,7 @@ TEST("LayoutDataSlabPool/ReleaseAllChunksDuringConstructionIsRejected") {
     Pool pool;
     bool released = true;
 #if defined(__cpp_exceptions)
-    CHECK_THROWS(pool.emplace(&owner, pool, released, true, 11u), std::runtime_error);
+    CHECK_THROWS(pool.emplace(&owner, pool, released, true, 11u), SlotInitError);
     CHECK(!released);
     CHECK(pool.empty());
     CHECK(pool.release_all_chunks());
@@ -228,7 +231,7 @@ TEST("LayoutDataStore/RepeatedDiscardRebuildPreservesMusicOverridesAndPublishedG
 
 TEST("LayoutDataStore/DiscardRebuildPreservesRichTextHarmonyAndExcerptOutput") {
     auto input = legacy_segment_fixture("");
-    input.insert(input.find("<Chord>"), R"(<StaffText><text><b>Rich</b> <i>source</i><font size="14"/> text</text></StaffText>
+    insert_before(input, "<Chord>", R"(<StaffText><text><b>Rich</b> <i>source</i><font size="14"/> text</text></StaffText>
 <Harmony><harmonyInfo><root>14</root><name>7(b9)</name></harmonyInfo></Harmony>)");
     auto opened = g_engine->open(as_bytes(input));
     REQUIRE(opened);
@@ -247,9 +250,9 @@ TEST("LayoutDataStore/DiscardRebuildPreservesRichTextHarmonyAndExcerptOutput") {
     REQUIRE(harmony != nullptr);
     REQUIRE(harmony->chords().size() == 1u);
     REQUIRE(harmony->chords().front()->root_tpc() == 14);
-    REQUIRE(!harmony->ldata()->render_item_list().empty());
-    CHECK(std::ranges::any_of(harmony->ldata()->render_item_list(),
-                              [](const HarmonyRenderItem &item) { return item.as_paren() != nullptr; }));
+    const auto &render_items = harmony->ldata()->render_item_list();
+    REQUIRE(!render_items.empty());
+    CHECK(loia::any_of(render_items.begin(), render_items.end(), [](const HarmonyRenderItem &item) { return item.as_paren() != nullptr; }));
     expect_discard_rebuild_parity(document, master_of(document), {}, true);
     const auto outline = document.outline();
     REQUIRE(outline);
@@ -271,7 +274,7 @@ TEST("LayoutDataStore/TeardownClearsBorrowersAndReusesRecursiveMeasureSlots") {
 
     // Scratch store teardown detaches borrowers before item destruction.
     auto *chord = to_chord(master.first_measure()->first(SegmentType::CHORD_REST)->element(0));
-    std::unique_ptr<Note> note(Factory::create_note(chord));
+    DeletePtr<Note> note(Factory::create_note(chord));
     {
         rendering::score::LayoutDataStore scratch(master);
         scratch.mut_data(*note);
@@ -284,8 +287,8 @@ TEST("LayoutDataStore/TeardownClearsBorrowersAndReusesRecursiveMeasureSlots") {
 
     // Erasing a Measure with a layout-owned MMRest preserves live siblings and reuses both slab slots.
     rendering::score::LayoutDataStore scratch(master);
-    std::unique_ptr<Measure> outer(Factory::create_measure(&master));
-    std::unique_ptr<Measure> sibling(Factory::create_measure(&master));
+    DeletePtr<Measure> outer(Factory::create_measure(&master));
+    DeletePtr<Measure> sibling(Factory::create_measure(&master));
     Measure *mm_rest = nullptr;
     {
         ScopedLayoutAllocation layout_alloc(master);
@@ -304,7 +307,7 @@ TEST("LayoutDataStore/TeardownClearsBorrowersAndReusesRecursiveMeasureSlots") {
     CHECK(scratch.find(*sibling) == sibling_data);
     CHECK(sibling->ldata()->pos() == muse::PointF(3.0, 4.0));
 
-    std::unique_ptr<Measure> replacement(Factory::create_measure(&master));
+    DeletePtr<Measure> replacement(Factory::create_measure(&master));
     CHECK(scratch.mut_data(*outer) == outer_data);
     CHECK(scratch.mut_data(*replacement) == mm_rest_data);
     CHECK(outer->mm_rest() == nullptr);
@@ -340,9 +343,9 @@ TEST("LayoutDataStore/SingleOwnerChildrenLayoutCopiesAndSpannerTeardownStaySound
 
     // Foreign shapes are cleared on item destruction; layout_copies_ remaps and retires cleanly.
     auto &store = *master.layout_data_store();
-    std::unique_ptr<Articulation> borrowed(Factory::create_articulation(master.dummy()));
+    DeletePtr<Articulation> borrowed(Factory::create_articulation(master.dummy()));
     borrowed->mutldata()->set_bbox(0.0, 0.0, 3.0, 3.0);
-    std::unique_ptr<Articulation> holder(Factory::create_articulation(master.dummy()));
+    DeletePtr<Articulation> holder(Factory::create_articulation(master.dummy()));
     Shape composite(Shape::Type::COMPOSITE);
     composite.add(RectF(0.0, 0.0, 3.0, 3.0), borrowed.get());
     holder->mutldata()->set_shape(composite);
@@ -351,9 +354,9 @@ TEST("LayoutDataStore/SingleOwnerChildrenLayoutCopiesAndSpannerTeardownStaySound
     CHECK(holder->ldata()->shape().empty());
     CHECK(holder->ldata()->mask().size() == 1u);
 
-    std::unique_ptr<Articulation> src(Factory::create_articulation(master.dummy()));
-    std::unique_ptr<Articulation> copy1;
-    std::unique_ptr<Articulation> copy2;
+    DeletePtr<Articulation> src(Factory::create_articulation(master.dummy()));
+    DeletePtr<Articulation> copy1;
+    DeletePtr<Articulation> copy2;
     {
         ScopedLayoutAllocation layout_alloc(master);
         copy1.reset(Factory::create_articulation(master.dummy()));
@@ -385,7 +388,7 @@ TEST("LayoutDataStore/SingleOwnerChildrenLayoutCopiesAndSpannerTeardownStaySound
     CHECK(output_seg->pre_appended_item(0) == nullptr);
 
     // Destroying a spanner after discard prunes chord spanner sets both cold and with live LayoutData.
-    constexpr std::string_view four_chord_mscx = R"(<?xml version="1.0" encoding="UTF-8"?>
+    constexpr loia::StrView four_chord_mscx = R"(<?xml version="1.0" encoding="UTF-8"?>
 <museScore version="5.00"><Score><Division>480</Division>
 <Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
 <Staff id="1"><Measure><voice>
@@ -397,7 +400,7 @@ TEST("LayoutDataStore/SingleOwnerChildrenLayoutCopiesAndSpannerTeardownStaySound
     auto spanner_doc = g_engine->open(as_bytes(four_chord_mscx));
     REQUIRE(spanner_doc);
     auto &spanner_master = master_of(**spanner_doc);
-    std::vector<Chord *> chords;
+    loia::Vec<Chord *> chords;
     for (Segment *seg = spanner_master.first_measure()->first(SegmentType::CHORD_REST); seg; seg = seg->next(SegmentType::CHORD_REST)) {
         if (auto *el = seg->element(0); el && el->is_chord()) chords.push_back(to_chord(el));
     }
@@ -479,15 +482,15 @@ TEST("LayoutBounds/SegmentRenderedTraversalMatchesOrderAndInvalidation") {
     CHECK(rebuilt_reverse == after_insert);
 
     // An orphan segment not present in rendered must return nullptr rather than mis-indexing.
-    std::unique_ptr<Segment> orphan(Factory::create_segment(measure, SegmentType::TIME_TICK, Fraction(1, 16)));
+    DeletePtr<Segment> orphan(Factory::create_segment(measure, SegmentType::TIME_TICK, Fraction(1, 16)));
     CHECK(orphan->rendered_next() == nullptr);
     CHECK(orphan->rendered_prev() == nullptr);
 
     // Clearing rendered falls back to the source linked list.
     measure->mutldata()->rendered.clear();
-    std::vector<Segment *> source_forward;
+    loia::Vec<Segment *> source_forward;
     for (auto *s = measure->rendered_first(); s; s = s->rendered_next()) source_forward.push_back(s);
-    std::vector<Segment *> expected_source;
+    loia::Vec<Segment *> expected_source;
     for (auto *s = measure->first(); s; s = s->next()) expected_source.push_back(s);
     CHECK(source_forward == expected_source);
 }
@@ -545,16 +548,18 @@ TEST("SegmentCompactElist/MultiWordBitmaskAndStaffShiftsAcross64TrackBoundary") 
     using namespace mu::engraving;
     constexpr staff_idx_t score_staves = 24;
     constexpr staff_idx_t initial_staves = 20;
-    std::string mscx = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-                       "<museScore version=\"5.00\"><Score><Division>480</Division>\n"
-                       "<Part id=\"1\">";
+    loia::String mscx = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                        "<museScore version=\"5.00\"><Score><Division>480</Division>\n"
+                        "<Part id=\"1\">";
     for (staff_idx_t s = 1; s <= score_staves; ++s) {
-        mscx += "<Staff id=\"" + std::to_string(s) + "\"/>";
+        mscx += loia::format("<Staff id=\"{}\"/>", s);
     }
     mscx += "<Instrument id=\"piano\"><trackName>Orchestra</trackName></Instrument></Part>\n";
     for (staff_idx_t s = 1; s <= score_staves; ++s) {
-        mscx += "<Staff id=\"" + std::to_string(s) +
-                "\"><Measure><voice><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure></Staff>\n";
+        mscx += loia::format("<Staff "
+                             "id=\"{}\"><Measure><voice><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></"
+                             "Measure></Staff>\n",
+                             s);
     }
     mscx += "</Score></museScore>";
 
@@ -565,7 +570,7 @@ TEST("SegmentCompactElist/MultiWordBitmaskAndStaffShiftsAcross64TrackBoundary") 
     REQUIRE(measure != nullptr);
     REQUIRE(master.nstaves() == score_staves);
 
-    std::unique_ptr<Segment> seg(Factory::create_segment(measure, SegmentType::CHORD_REST, Fraction(0, 1)));
+    DeletePtr<Segment> seg(Factory::create_segment(measure, SegmentType::CHORD_REST, Fraction(0, 1)));
     REQUIRE(seg->ntracks() == score_staves * voices);
     for (staff_idx_t s = score_staves; s > initial_staves; --s) {
         seg->remove_staff(s - 1);
@@ -578,11 +583,11 @@ TEST("SegmentCompactElist/MultiWordBitmaskAndStaffShiftsAcross64TrackBoundary") 
     CHECK(seg->pre_appended_item(79) == nullptr);
 
     // Independent dense model to cross-check every bitmask/rank operation across word boundaries.
-    std::vector<EngravingItem *> expected(initial_staves * voices, nullptr);
+    auto expected = loia::Vec<EngravingItem *>::filled(initial_staves * voices, nullptr);
 
     auto verify_against_model = [&]() {
         REQUIRE(seg->ntracks() == expected.size());
-        std::vector<EngravingItem *> expected_packed;
+        loia::Vec<EngravingItem *> expected_packed;
         for (track_idx_t t = 0; t < expected.size(); ++t) {
             CHECK(seg->element(t) == expected[t], "track={}", t);
             if (expected[t]) {
@@ -596,7 +601,7 @@ TEST("SegmentCompactElist/MultiWordBitmaskAndStaffShiftsAcross64TrackBoundary") 
 
         const auto actual = seg->elist();
         REQUIRE(actual.size() == expected_packed.size());
-        for (size_t i = 0; i < expected_packed.size(); ++i) {
+        for (loia::usize i = 0; i < expected_packed.size(); ++i) {
             CHECK(actual[i] == expected_packed[i], "packed index={}", i);
         }
 
@@ -630,7 +635,7 @@ TEST("SegmentCompactElist/MultiWordBitmaskAndStaffShiftsAcross64TrackBoundary") 
     };
 
     // Populate tracks straddling both sides of the 64-track (16-staff) word boundary.
-    const std::array<track_idx_t, 9> populated_tracks{0, 3, 59, 60, 63, 64, 67, 68, 79};
+    const loia::Array<track_idx_t, 9> populated_tracks{0, 3, 59, 60, 63, 64, 67, 68, 79};
     for (track_idx_t t : populated_tracks) {
         place_rest(t);
     }
@@ -682,7 +687,7 @@ TEST("SegmentCompactElist/MultiWordBitmaskAndStaffShiftsAcross64TrackBoundary") 
     // Insert staves at 0, 15, 16, 17 (crossing the 64-track word boundary).
     for (staff_idx_t insert_at : {staff_idx_t{0}, staff_idx_t{15}, staff_idx_t{16}, staff_idx_t{17}}) {
         seg->insert_staff(insert_at);
-        expected.insert(expected.begin() + insert_at * voices, voices, nullptr);
+        for (voice_idx_t v = 0; v < voices; ++v) expected.insert(expected.begin() + insert_at * voices, nullptr);
         verify_against_model();
     }
 
@@ -704,7 +709,7 @@ TEST("SegmentCompactElist/MultiWordBitmaskAndStaffShiftsAcross64TrackBoundary") 
         const staff_idx_t nstaves = expected.size() / voices;
         loia::Vec<staff_idx_t> dst;
         dst.reserve(nstaves);
-        std::vector<EngravingItem *> reordered;
+        loia::Vec<EngravingItem *> reordered;
         reordered.reserve(expected.size());
         for (staff_idx_t i = 0; i < nstaves; ++i) {
             const staff_idx_t src = nstaves - 1 - i;
@@ -731,7 +736,7 @@ TEST("SegmentCompactElist/MultiWordBitmaskAndStaffShiftsAcross64TrackBoundary") 
     verify_against_model();
 
     seg->insert_staff(15);
-    expected.insert(expected.begin() + 15 * voices, voices, nullptr);
+    for (voice_idx_t v = 0; v < voices; ++v) expected.insert(expected.begin() + 15 * voices, nullptr);
     verify_against_model();
     CHECK(seg->ntracks() == 68u);
 
@@ -743,7 +748,7 @@ TEST("SegmentCompactElist/MultiWordBitmaskAndStaffShiftsAcross64TrackBoundary") 
 
 TEST("MeasureOps/RemoveMeasuresPreservesFirstKeySigAndRestoresFollowingTimeSig") {
     using namespace mu::engraving;
-    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+    constexpr loia::StrView xml = R"(<?xml version="1.0" encoding="UTF-8"?>
 <museScore version="5.00"><Score><Division>480</Division>
 <Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
 <Staff id="1">
@@ -769,7 +774,7 @@ TEST("MeasureOps/RemoveMeasuresPreservesFirstKeySigAndRestoresFollowingTimeSig")
         REQUIRE(edited, "{}", edited.error().message.c_str());
         REQUIRE(!edited->rejection, "{}", edited->rejection->error.message.c_str());
 
-        const size_t expected_measures = last_index == 4 ? 6u : 5u;
+        const loia::usize expected_measures = last_index == 4 ? 6u : 5u;
         REQUIRE(master.measures()->size() == expected_measures);
 
         Staff *staff = master.staff(0);
@@ -827,10 +832,10 @@ TEST("MeasureOps/SetTimeSigOnMeasureWithSectionBreakPreservesBreakAndFollowingMe
 
     for (const Case &tc : cases) {
         INFO("{}", tc.name);
-        std::string xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-                          "<museScore version=\"5.00\"><Score><Division>480</Division>\n"
-                          "<Part id=\"1\"><Staff id=\"1\"/><Instrument id=\"piano\"><trackName>Piano</trackName></Instrument></Part>\n"
-                          "<Staff id=\"1\">\n";
+        loia::String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                           "<museScore version=\"5.00\"><Score><Division>480</Division>\n"
+                           "<Part id=\"1\"><Staff id=\"1\"/><Instrument id=\"piano\"><trackName>Piano</trackName></Instrument></Part>\n"
+                           "<Staff id=\"1\">\n";
         for (int b = 0; b < tc.total_bars; ++b) {
             xml += "<Measure>";
             if (b == tc.break_bar) {
@@ -849,14 +854,14 @@ TEST("MeasureOps/SetTimeSigOnMeasureWithSectionBreakPreservesBreakAndFollowingMe
         REQUIRE(opened, "{}", opened.error().message.c_str());
         auto &document = **opened;
         auto &master = master_of(document);
-        REQUIRE(master.measures()->size() == (static_cast<size_t>(tc.total_bars)));
+        REQUIRE(master.measures()->size() == (static_cast<loia::usize>(tc.total_bars)));
 
         const auto edited = document.edit({loia::Vec<engrave::Op>::of(engrave::SetTimeSig{engrave::MeasureIndex{tc.target_bar}, {3, 4}})});
         REQUIRE(edited, "{}", edited.error().message.c_str());
         REQUIRE(!edited->rejection, "{}", edited->rejection->error.message.c_str());
 
         // Rewriting one 4/4 measure into 3/4 splits it into two 3/4 measures.
-        const size_t expected_bars = static_cast<size_t>(tc.total_bars + 1);
+        const loia::usize expected_bars = static_cast<loia::usize>(tc.total_bars + 1);
         REQUIRE(master.measures()->size() == expected_bars);
 
         loia::Vec<Measure *> bars;
@@ -865,12 +870,12 @@ TEST("MeasureOps/SetTimeSigOnMeasureWithSectionBreakPreservesBreakAndFollowingMe
         }
         REQUIRE(bars.size() == expected_bars);
 
-        const size_t rewritten_first = static_cast<size_t>(tc.target_bar);
-        const size_t rewritten_last = rewritten_first + 1;
+        const loia::usize rewritten_first = static_cast<loia::usize>(tc.target_bar);
+        const loia::usize rewritten_last = rewritten_first + 1;
         CHECK(bars[rewritten_first]->timesig() == Fraction(3, 4));
         CHECK(bars[rewritten_last]->timesig() == Fraction(3, 4));
 
-        for (size_t i = 0; i < bars.size(); ++i) {
+        for (loia::usize i = 0; i < bars.size(); ++i) {
             if (i == rewritten_last) {
                 CHECK(bars[i]->section_break());
                 CHECK(bars[i]->section_break_element() != nullptr);
@@ -897,7 +902,7 @@ TEST("MeasureOps/SetTimeSigOnMeasureWithSectionBreakPreservesBreakAndFollowingMe
 
 TEST("LayoutOwnership/BirthInvariantsAndLayoutDataOwnedTexts") {
     using namespace mu::engraving;
-    constexpr std::string_view xml = R"(<?xml version="1.0" encoding="UTF-8"?>
+    constexpr loia::StrView xml = R"(<?xml version="1.0" encoding="UTF-8"?>
 <museScore version="5.00"><Score><Division>480</Division>
 <Part id="1"><Staff id="1"/><Instrument id="piano"><trackName>Piano</trackName></Instrument></Part>
 <Staff id="1">
@@ -938,8 +943,8 @@ TEST("LayoutOwnership/BirthInvariantsAndLayoutDataOwnedTexts") {
     CHECK(tapping->text() == nullptr);
 
     // clone_layout marks the entire cloned subtree layout-owned at birth without entering Score/Dummy ownership lists.
-    const size_t owned_before = master.owned_children().size();
-    const size_t dummy_before = master.dummy()->owned().size();
+    const loia::usize owned_before = master.owned_children().size();
+    const loia::usize dummy_before = master.dummy()->owned().size();
     {
         OwnedPtr<Chord> layout_clone(chord->clone_layout());
         REQUIRE(layout_clone.get() != nullptr);

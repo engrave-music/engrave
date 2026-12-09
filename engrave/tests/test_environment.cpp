@@ -1,12 +1,13 @@
 #include "test_environment.h"
 
-#include <iostream>
-#include <string>
-#include <vector>
-
 #include <loia/box.h>
 #include <loia/env.h>
+#include <loia/initializer_list.h>
 #include <loia/optional.h>
+#include <loia/str_view.h>
+#include <loia/string.h>
+#include <loia/types.h>
+#include <loia/vec.h>
 
 #include <engrave/fs.h>
 
@@ -34,25 +35,23 @@ bool is_valid_engraving_data_dir(loia::StrView p) {
            engrave::fs::is_directory(engrave::fs::join(p, "playback", "playbackmodel_data"));
 }
 
-std::string normalize_path(loia::StrView p) {
+loia::String normalize_path(loia::StrView p) {
     if (auto canonical = engrave::fs::canonical(p)) {
-        return std::string(canonical->data(), canonical->size());
+        return loia::move(*canonical);
     }
     if (auto absolute = engrave::fs::absolute(p)) {
-        return std::string(absolute->data(), absolute->size());
+        return loia::move(*absolute);
     }
-    const auto generic = engrave::fs::to_generic(p);
-    return std::string(generic.data(), generic.size());
+    return loia::String(engrave::fs::to_generic(p));
 }
 
 } // namespace
 
-std::string find_assets_dir(const std::string &hint) {
+loia::String find_assets_dir(loia::StrView hint) {
     // 1. Explicit hint from command line (--assets=...)
     if (!hint.empty()) {
-        const loia::StrView p(hint.data(), hint.size());
-        if (is_valid_assets_dir(p)) {
-            return normalize_path(p);
+        if (is_valid_assets_dir(hint)) {
+            return normalize_path(hint);
         }
     }
 
@@ -71,15 +70,14 @@ std::string find_assets_dir(const std::string &hint) {
         }
     }
 
-    return "";
+    return {};
 }
 
-std::string find_engraving_data_dir(const std::string &hint) {
+loia::String find_engraving_data_dir(loia::StrView hint) {
     // 1. Explicit hint from command line (--engraving-data=... or --data-root=...)
     if (!hint.empty()) {
-        const loia::StrView p(hint.data(), hint.size());
-        if (is_valid_engraving_data_dir(p)) {
-            return normalize_path(p);
+        if (is_valid_engraving_data_dir(hint)) {
+            return normalize_path(hint);
         }
     }
 
@@ -115,39 +113,37 @@ std::string find_engraving_data_dir(const std::string &hint) {
         }
     }
 
-    return "";
+    return {};
 }
 
 loia::Expected<void, loia::String> setup_test_environment(int *argc, char **argv) {
-    std::string assets_hint;
-    std::string engraving_hint;
+    loia::String assets_hint;
+    loia::String engraving_hint;
 
     // Static buffer to hold modified strings (e.g. unquoted filter arguments)
-    static std::vector<std::string> s_retained_strings;
+    static loia::Vec<loia::String> s_retained_strings;
 
     if (argc && argv && *argc > 0) {
-        std::vector<char *> remaining;
-        remaining.reserve(static_cast<size_t>(*argc) + 1);
+        loia::Vec<char *> remaining;
+        remaining.reserve(static_cast<loia::usize>(*argc) + 1);
+        // Reserved up front so retained strings never move once their c_str() is handed out.
+        s_retained_strings.reserve(s_retained_strings.size() + static_cast<loia::usize>(*argc));
         remaining.push_back(argv[0]);
 
         for (int i = 1; i < *argc; ++i) {
-            std::string arg = argv[i] ? argv[i] : "";
-            if (arg.rfind("--assets=", 0) == 0) {
-                assets_hint = arg.substr(9);
-            } else if (arg.rfind("--engraving-data=", 0) == 0) {
-                engraving_hint = arg.substr(17);
-            } else if (arg.rfind("--data-root=", 0) == 0) {
-                engraving_hint = arg.substr(12);
+            const loia::StrView arg = argv[i] ? loia::StrView(argv[i]) : loia::StrView();
+            if (const auto assets = arg.strip_prefix("--assets=")) {
+                assets_hint = loia::String(*assets);
+            } else if (const auto data = arg.strip_prefix("--engraving-data=")) {
+                engraving_hint = loia::String(*data);
+            } else if (const auto root = arg.strip_prefix("--data-root=")) {
+                engraving_hint = loia::String(*root);
             } else {
-                if (arg.rfind("--gtest_filter=", 0) == 0) {
-                    auto eq = arg.find('=');
-                    if (eq != std::string::npos && eq + 1 < arg.size()) {
-                        std::string val = arg.substr(eq + 1);
-                        if (val.size() >= 2 && val.front() == '"' && val.back() == '"') {
-                            s_retained_strings.push_back(arg.substr(0, eq + 1) + val.substr(1, val.size() - 2));
-                            remaining.push_back(const_cast<char *>(s_retained_strings.back().c_str()));
-                            continue;
-                        }
+                if (const auto filter = arg.strip_prefix("--gtest_filter=")) {
+                    if (filter->size() >= 2 && filter->front() == '"' && filter->back() == '"') {
+                        s_retained_strings.push_back(loia::String("--gtest_filter=") + filter->substr(1, filter->size() - 2));
+                        remaining.push_back(const_cast<char *>(s_retained_strings.back().c_str()));
+                        continue;
                     }
                 }
                 remaining.push_back(argv[i]);
@@ -157,11 +153,10 @@ loia::Expected<void, loia::String> setup_test_environment(int *argc, char **argv
 
         *argc = static_cast<int>(remaining.size() - 1);
         for (int i = 0; i < *argc; ++i) {
-            argv[i] = remaining[static_cast<size_t>(i)];
+            argv[i] = remaining[static_cast<loia::usize>(i)];
         }
         argv[*argc] = nullptr;
     }
-
     TestEnvironmentConfig config;
     config.assets_dir = find_assets_dir(assets_hint);
     config.engraving_data_dir = find_engraving_data_dir(engraving_hint);
@@ -192,7 +187,7 @@ loia::Expected<void, loia::String> setup_test_environment([[maybe_unused]] const
     mu::engraving::MScore::test_mode = true;
 
     // 3. Configure ScoreRW root path for resolving relative test score paths (e.g. playback/...)
-    mu::engraving::ScoreRW::set_root_path(loia::String(config.engraving_data_dir.data(), config.engraving_data_dir.size()));
+    mu::engraving::ScoreRW::set_root_path(config.engraving_data_dir);
 
     // Configure the context-owned service directly; no mock or leaked service.
     (*s_context)->engraving().configuration->read_external_images = true;

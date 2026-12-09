@@ -14,22 +14,17 @@
 // printed and midiEventsTruncated marks a longer stream. The probe prints one
 // JSON object on stdout; engine and engraving logs go to stderr.
 
-#include <algorithm>
-#include <cctype>
-#include <cstdint>
-#include <cstdlib>
-#ifndef _WIN32
-#include <fstream>
-#endif
-#include <iostream>
-#include <string>
-#include <vector>
-
+#include <loia/ascii.h>
 #include <loia/charconv.h>
 #include <loia/expected.h>
+#ifndef _WIN32
+#include <loia/fs.h>
+#endif
+#include <loia/io.h>
 #include <loia/str_view.h>
 #include <loia/string.h>
 #include <loia/time.h>
+#include <loia/types.h>
 #include <loia/vec.h>
 
 #include "audio/common/soundfonttypes.h"
@@ -51,57 +46,57 @@
 namespace {
 using Json = music::Json;
 
-constexpr std::size_t k_max_score_bytes = 8 * 1024 * 1024;
+constexpr loia::usize k_max_score_bytes = 8 * 1024 * 1024;
 
-std::string lowercase(std::string value) {
-    std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return value;
+loia::String lowercase(loia::StrView value) {
+    loia::String result;
+    result.reserve(value.size());
+    for (char c : value) result.push_back(loia::to_ascii_lower(c));
+    return result;
 }
 
-loia::Expected<std::string, std::string> score_format_from_path(loia::StrView path) {
-    const loia::StrView raw_ext = engrave::fs::extension(path);
-    const std::string ext = lowercase(std::string(raw_ext.data(), raw_ext.size()));
+loia::Expected<loia::String, loia::String> score_format_from_path(loia::StrView path) {
+    const loia::String ext = lowercase(engrave::fs::extension(path));
     if (ext == ".musicxml" || ext == ".xml") {
-        return std::string("musicxml");
+        return loia::String("musicxml");
     }
     if (ext == ".mxl") {
-        return std::string("mxl");
+        return loia::String("mxl");
     }
     if (ext == ".mscx") {
-        return std::string("mscx");
+        return loia::String("mscx");
     }
     if (ext == ".mscz") {
-        return std::string("mscz");
+        return loia::String("mscz");
     }
     if (ext == ".mid" || ext == ".midi" || ext == ".kar") {
-        return std::string("mid");
+        return loia::String("mid");
     }
     if (ext == ".gp" || ext == ".gp3" || ext == ".gp4" || ext == ".gp5" || ext == ".gp6" || ext == ".gp7" || ext == ".gpx" ||
         ext == ".gtp" || ext == ".ptb") {
         return ext.substr(1);
     }
-    return loia::Unexpected(std::string("unsupported score extension: ") + ext);
+    return loia::Unexpected(loia::String("unsupported score extension: ") + ext);
 }
 
-loia::Expected<std::string, std::string> audio_format_from_path(loia::StrView path) {
-    const loia::StrView raw_ext = engrave::fs::extension(path);
-    const std::string ext = lowercase(std::string(raw_ext.data(), raw_ext.size()));
+loia::Expected<loia::String, loia::String> audio_format_from_path(loia::StrView path) {
+    const loia::String ext = lowercase(engrave::fs::extension(path));
     if (ext == ".wav") {
-        return std::string("wav");
+        return loia::String("wav");
     }
     if (ext == ".flac") {
-        return std::string("flac");
+        return loia::String("flac");
     }
     if (ext == ".ogg") {
-        return std::string("ogg");
+        return loia::String("ogg");
     }
     if (ext == ".mp3") {
-        return std::string("mp3");
+        return loia::String("mp3");
     }
-    return loia::Unexpected(std::string("unsupported audio extension: ") + ext);
+    return loia::Unexpected(loia::String("unsupported audio extension: ") + ext);
 }
 
-loia::Expected<music::EngineAudioFormat, std::string> parse_audio_format(const std::string &name) {
+loia::Expected<music::EngineAudioFormat, loia::String> parse_audio_format(loia::StrView name) {
     if (name == "wav") {
         return music::EngineAudioFormat::WAV;
     }
@@ -114,39 +109,52 @@ loia::Expected<music::EngineAudioFormat, std::string> parse_audio_format(const s
     if (name == "mp3") {
         return music::EngineAudioFormat::MP3;
     }
-    return loia::Unexpected(std::string("unsupported audio format: ") + name);
+    return loia::Unexpected(loia::String("unsupported audio format: ") + name);
 }
 
-loia::Expected<std::string, std::string> read_file(loia::StrView path) {
+loia::Expected<loia::String, loia::String> read_file(loia::StrView path) {
     const auto size = engrave::fs::file_size(path);
     if (!size) {
-        return loia::Unexpected("cannot stat score file: " + std::string(path.data(), path.size()));
+        return loia::Unexpected(loia::String("cannot stat score file: ") + path);
     }
     if (*size == 0 || *size > ::k_max_score_bytes) {
-        return loia::Unexpected(std::string("score file must contain 1..8388608 bytes"));
+        return loia::Unexpected(loia::String("score file must contain 1..8388608 bytes"));
     }
-    const auto data = engrave::fs::read_file_string(path, ::k_max_score_bytes);
+    auto data = engrave::fs::read_file_string(path, ::k_max_score_bytes);
     if (!data) {
-        return loia::Unexpected("cannot open score file: " + std::string(path.data(), path.size()));
+        return loia::Unexpected(loia::String("cannot open score file: ") + path);
     }
-    return std::string(data->data(), data->size());
+    return loia::move(*data);
 }
 
-std::uint64_t peak_working_set_bytes() {
+loia::u64 peak_working_set_bytes() {
 #ifdef _WIN32
     PROCESS_MEMORY_COUNTERS_EX counters{};
     if (!GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS *>(&counters), sizeof(counters))) {
         return 0;
     }
-    return static_cast<std::uint64_t>(counters.PeakWorkingSetSize);
+    return static_cast<loia::u64>(counters.PeakWorkingSetSize);
 #else
     // VmHWM is the peak resident set size in KiB on Linux.
-    std::ifstream status("/proc/self/status");
-    std::string line;
-    while (std::getline(status, line)) {
-        if (line.rfind("VmHWM:", 0) == 0) {
-            return std::strtoull(line.c_str() + 6, nullptr, 10) * 1024ULL;
+    const auto status = loia::fs::read_file_string("/proc/self/status");
+    if (!status) {
+        return 0;
+    }
+    loia::StrView rest = status->view();
+    while (!rest.empty()) {
+        const auto nl = rest.find('\n');
+        const loia::StrView line = nl ? rest.substr(0, *nl) : rest;
+        if (const auto tail = line.strip_prefix("VmHWM:")) {
+            const loia::StrView trimmed = tail->trim_start();
+            loia::usize digits = 0;
+            while (digits < trimmed.size() && loia::is_ascii_digit(trimmed[digits])) ++digits;
+            if (const auto kib = loia::from_chars<loia::u64>(trimmed.substr(0, digits))) {
+                return *kib * 1024ULL;
+            }
+            return 0;
         }
+        if (!nl) break;
+        rest = rest.substr(*nl + 1);
     }
     return 0;
 #endif
@@ -154,14 +162,12 @@ std::uint64_t peak_working_set_bytes() {
 
 double seconds_since(loia::TimePoint start) { return (loia::SteadyClock::now() - start).as_s_f64(); }
 
-std::string to_std(loia::StrView value) { return std::string(value.data(), value.size()); }
-
 Json track_json(const music::EngineAudioTrackInfo &track) {
     return music::sorted_json_obj({
-        {"partId", to_std(track.part_id)},
-        {"instrumentId", to_std(track.instrument_id)},
-        {"partName", to_std(track.part_name)},
-        {"instrumentName", to_std(track.instrument_name)},
+        {"partId", track.part_id},
+        {"instrumentId", track.instrument_id},
+        {"partName", track.part_name},
+        {"instrumentName", track.instrument_name},
         {"chordSymbols", track.chord_symbols},
         {"partIndex", track.part_index},
     });
@@ -199,22 +205,22 @@ int main(int argc, char **argv) {
     out.set("ok", false);
 
     if (argc < 5) {
-        std::cerr << "Usage: engine_audio_probe ASSETS SOUNDFONT SCORE OUT.EXT"
-                     " [--no-repeats] [--mute-part N]\n";
+        loia::eprintln("Usage: engine_audio_probe ASSETS SOUNDFONT SCORE OUT.EXT"
+                       " [--no-repeats] [--mute-part N]");
         return 2;
     }
 
-    const std::string assets = argv[1];
-    const std::string soundfont = argv[2];
+    const loia::String assets = argv[1];
+    const loia::String soundfont = argv[2];
     const loia::String score_path(argv[3]);
     const loia::String output_path_value(argv[4]);
 
     bool use_repeats_value = true;
     bool capture_midi = false;
-    std::vector<int> mute_parts;
+    loia::Vec<int> mute_parts;
     int excerpt_id_value = -1;
     for (int i = 5; i < argc; ++i) {
-        const std::string arg = argv[i];
+        const loia::StrView arg = argv[i];
         if (arg == "--no-repeats") {
             use_repeats_value = false;
         } else if (arg == "--midi-events") {
@@ -222,35 +228,35 @@ int main(int argc, char **argv) {
         } else if (arg == "--mute-part" && i + 1 < argc) {
             const auto parsed = loia::from_chars<int>(argv[++i]);
             if (!parsed) {
-                std::cerr << "Invalid argument: --mute-part expects integer\n";
+                loia::eprintln("Invalid argument: --mute-part expects integer");
                 return 2;
             }
             mute_parts.push_back(*parsed);
         } else if (arg == "--excerpt" && i + 1 < argc) {
             const auto parsed = loia::from_chars<int>(argv[++i]);
             if (!parsed) {
-                std::cerr << "Invalid argument: --excerpt expects integer\n";
+                loia::eprintln("Invalid argument: --excerpt expects integer");
                 return 2;
             }
             excerpt_id_value = *parsed;
         } else {
-            std::cerr << "Unknown argument: " << arg << '\n';
+            loia::eprintln("Unknown argument: {}", arg);
             return 2;
         }
     }
 
-    const auto report_failure = [&](const std::string &message) {
+    const auto report_failure = [&](loia::StrView message) {
         out.set("ok", false);
         out.set("error", message);
         out.set("peakWorkingSetBytes", peak_working_set_bytes());
         out.set("peakWorkingSetMiB", peak_working_set_bytes() / (1024.0 * 1024.0));
-        std::cout << music::dump_json(Json(loia::move(out)), 2).c_str() << '\n';
+        loia::println("{}", music::dump_json(Json(loia::move(out)), 2));
         return 1;
     };
 
     out.set("assets", assets);
-    out.set("score", to_std(score_path));
-    out.set("output", to_std(output_path_value));
+    out.set("score", score_path);
+    out.set("output", output_path_value);
     out.set("repeats", use_repeats_value);
     out.set("excerptId", excerpt_id_value);
     loia::JsonArray mute_parts_json;
@@ -258,23 +264,23 @@ int main(int argc, char **argv) {
     out.set("muteParts", loia::move(mute_parts_json));
     const auto audio_format_res = audio_format_from_path(output_path_value);
     if (!audio_format_res) return report_failure(audio_format_res.error());
-    const std::string &audio_format = *audio_format_res;
+    const loia::String &audio_format = *audio_format_res;
     out.set("format", audio_format);
 
     const auto score_format_res = score_format_from_path(score_path);
     if (!score_format_res) return report_failure(score_format_res.error());
-    const std::string &score_format = *score_format_res;
+    const loia::String &score_format = *score_format_res;
     const auto score_bytes_res = read_file(score_path);
     if (!score_bytes_res) return report_failure(score_bytes_res.error());
-    const std::string &score_bytes = *score_bytes_res;
+    const loia::String &score_bytes = *score_bytes_res;
     out.set("scoreFormat", score_format);
 
     auto runtime_start = loia::SteadyClock::now();
     auto context_res = music::EngineContext::create(assets);
-    if (!context_res) return report_failure(to_std(context_res.error().message));
+    if (!context_res) return report_failure(context_res.error().message);
     music::EngineContext &context = **context_res;
     auto score = music::load_native_score(context, score_bytes, score_format);
-    if (!score) return report_failure(to_std(score.error().message));
+    if (!score) return report_failure(score.error().message);
     mu::engraving::MasterScore *master = (*score)->master_score();
     out.set("loadSeconds", seconds_since(runtime_start));
 
@@ -284,21 +290,20 @@ int main(int argc, char **argv) {
     out.set("engineSeconds", seconds_since(engine_start));
     loia::JsonObject soundfont_json = loia::JsonObject::sorted();
     soundfont_json.set("path", soundfont);
-    soundfont_json.set("resourceId", to_std(music::engine_soundfont_resource_id(context.audio())));
-    soundfont_json.set("uri", to_std(music::engine_soundfont_uri(context.audio())));
+    soundfont_json.set("resourceId", music::engine_soundfont_resource_id(context.audio()));
+    soundfont_json.set("uri", music::engine_soundfont_uri(context.audio()));
     soundfont_json.set("uriRoundTrip", false);
     if (!engine_ready) {
         out.set("soundfont", loia::move(soundfont_json));
-        return report_failure(bootstrap_error.empty() ? "engine initialisation failed" : bootstrap_error.c_str());
+        return report_failure(bootstrap_error.empty() ? loia::StrView("engine initialisation failed") : bootstrap_error.view());
     }
 
     {
         // Windows drive letters and non-ASCII names must survive
         // soundfont_uri_from_local_file()/soundfont_uri_to_local_file().
         const loia::String round_tripped = muse::audio::synth::soundfont_uri_to_local_file(music::engine_soundfont_uri(context.audio()));
-        const auto expected = engrave::fs::absolute(loia::StrView(soundfont.data(), soundfont.size()));
-        soundfont_json.set("uriRoundTrip", expected.has_value() && engrave::fs::path_equal(engrave::fs::lexically_normal(loia::StrView(
-                                                                                               round_tripped.data(), round_tripped.size())),
+        const auto expected = engrave::fs::absolute(soundfont);
+        soundfont_json.set("uriRoundTrip", expected.has_value() && engrave::fs::path_equal(engrave::fs::lexically_normal(round_tripped),
                                                                                            engrave::fs::lexically_normal(*expected)));
     }
     out.set("soundfont", loia::move(soundfont_json));
@@ -307,12 +312,12 @@ int main(int argc, char **argv) {
         // One excerpt per visible part when the file has none; existing
         // excerpts are left untouched.
         if (auto res = music::generate_score_excerpts(master); !res.has_value()) {
-            return report_failure(to_std(res.error().message));
+            return report_failure(res.error().message);
         }
     }
     out.set("excerptCount", master->excerpts().size());
     const auto tracks_res = music::engine_audio_tracks(master, excerpt_id_value);
-    if (!tracks_res) return report_failure(to_std(tracks_res.error().message));
+    if (!tracks_res) return report_failure(tracks_res.error().message);
     const loia::Vec<music::EngineAudioTrackInfo> &tracks = *tracks_res;
     out.set("trackCount", tracks.size());
 
@@ -325,24 +330,24 @@ int main(int argc, char **argv) {
     request.use_repeats = use_repeats_value;
     request.tracks.resize(tracks.size());
     for (const int mute_part : mute_parts) {
-        if (mute_part < 0 || static_cast<std::size_t>(mute_part) >= master->parts().size()) {
+        if (mute_part < 0 || static_cast<loia::usize>(mute_part) >= master->parts().size()) {
             return report_failure("--mute-part index is out of range");
         }
-        for (std::size_t index = 0; index < tracks.size(); ++index) {
-            if (tracks[index].part_index == static_cast<std::size_t>(mute_part)) {
+        for (loia::usize index = 0; index < tracks.size(); ++index) {
+            if (tracks[index].part_index == static_cast<loia::usize>(mute_part)) {
                 request.tracks[index].muted = true;
             }
         }
     }
 
     auto export_start = loia::SteadyClock::now();
-    std::size_t midi_event_count = 0;
+    loia::usize midi_event_count = 0;
     loia::JsonArray midi_events;
     if (capture_midi) {
-        constexpr std::size_t k_max_midi_events = 1000000;
+        constexpr loia::usize k_max_midi_events = 1000000;
         midi_events.reserve(4096);
         music::set_engine_audio_midi_event_hook(context.audio(),
-                                                [&midi_event_count, &midi_events](const muse::midi::Event &event, std::uint64_t frame) {
+                                                [&midi_event_count, &midi_events](const muse::midi::Event &event, loia::u64 frame) {
                                                     ++midi_event_count;
                                                     if (midi_events.size() < k_max_midi_events) {
                                                         loia::JsonObject json = midi_event_json(event);
@@ -362,7 +367,7 @@ int main(int argc, char **argv) {
     out.set("frames", result.frames);
     out.set("bytes", result.bytes);
     out.set("ok", result.ok);
-    out.set("error", to_std(result.error));
+    out.set("error", result.error);
     loia::JsonArray tracks_json;
     for (const music::EngineAudioTrackInfo &track : tracks) {
         tracks_json.push_back(track_json(track));
@@ -377,6 +382,6 @@ int main(int argc, char **argv) {
     out.set("peakWorkingSetMiB", peak_working_set_bytes() / (1024.0 * 1024.0));
 
     const Json out_json(loia::move(out));
-    std::cout << music::dump_json(out_json, 2).c_str() << '\n';
+    loia::println("{}", music::dump_json(out_json, 2));
     return music::json_as<bool>(out_json["ok"]) ? 0 : 1;
 }

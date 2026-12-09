@@ -22,10 +22,9 @@
 
 #pragma once
 
-#include <new>
-
 #include <loia/alloc.h>
 #include <loia/fn.h>
+#include <loia/new.h>
 #include <loia/traits.h>
 #include <loia/types.h>
 #include <loia/vec.h>
@@ -411,7 +410,7 @@ struct EngravingObject {
     static bool is_checkpoint_copy_active() noexcept;
     void clear_dom_links_for_rollback() noexcept;
 
-    static void operator delete(EngravingObject *ptr, std::destroying_delete_t) noexcept;
+    static void operator delete(EngravingObject *ptr, loia::DestroyingDeleteT) noexcept;
 
     static void operator delete(void *ptr) noexcept { ::operator delete(ptr); }
 

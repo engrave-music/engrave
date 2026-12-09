@@ -202,7 +202,7 @@ EngravingObject::~EngravingObject() {
     }
 }
 
-void EngravingObject::operator delete(EngravingObject *ptr, std::destroying_delete_t) noexcept { DestroyDispatch::destroy(ptr); }
+void EngravingObject::operator delete(EngravingObject *ptr, loia::DestroyingDeleteT) noexcept { DestroyDispatch::destroy(ptr); }
 
 void EngravingObject::attach_to_parent_list(EngravingObject *p, bool allow_measure_tuplet) {
     // Unpooled (stack/placement-new test) objects manage their own lifetime and have no DomId for pool-backed lists.

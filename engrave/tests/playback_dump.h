@@ -1,18 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-#include <algorithm>
-#include <bit>
-#include <cstdint>
-#include <string>
-#include <string_view>
-#include <vector>
-
+#include <loia/algo.h>
 #include <loia/fmt.h>
 #include <loia/io.h>
 #include <loia/string.h>
 #include <loia/tuple.h>
+#include <loia/types.h>
+#include <loia/utility.h>
 #include <loia/variant.h>
+#include <loia/vec.h>
 
 #include "global/types/text_ops.h"
 #include "mpe/flatevents.h"
@@ -21,9 +18,9 @@ namespace music::test {
 struct LegacyDump {
     loia::StrBuf &out;
 
-    void bits(float value) { loia::format_to(out, " f32:{:08x}", std::bit_cast<std::uint32_t>(value)); }
+    void bits(float value) { loia::format_to(out, " f32:{:08x}", loia::bit_cast<loia::u32>(value)); }
 
-    void bits(double value) { loia::format_to(out, " f64:{:016x}", std::bit_cast<std::uint64_t>(value)); }
+    void bits(double value) { loia::format_to(out, " f64:{:016x}", loia::bit_cast<loia::u64>(value)); }
 
     void text(const loia::String &value) {
         // Dump UTF-16 code units, including embedded NULs, without locale conversion.
@@ -108,7 +105,7 @@ struct LegacyDump {
         out.push_back('\n');
     }
 
-    void track_header(std::uint64_t id, const loia::String &instrument, const muse::mpe::PlaybackSetupData &s) {
+    void track_header(loia::u64 id, const loia::String &instrument, const muse::mpe::PlaybackSetupData &s) {
         loia::format_to(out, "track {}", id);
         text(instrument);
         loia::format_to(out, "\nsetup {} {}", static_cast<int>(s.category), s.supports_single_note_dynamics ? 1 : 0);
@@ -144,7 +141,7 @@ struct LegacyDump {
 struct FlatDump {
     loia::StrBuf &out;
 
-    void track(std::uint64_t id, const loia::String &instrument, const muse::mpe::TrackEvents &track) {
+    void track(loia::u64 id, const loia::String &instrument, const muse::mpe::TrackEvents &track) {
         using namespace muse::mpe;
         if (track.note_dumps.size() != track.notes.size()) loia::panic("dump A: a frozen note has no serialization");
         LegacyDump dump{out};
@@ -160,32 +157,32 @@ struct FlatDump {
 
         struct Entry {
             timestamp_t group;
-            std::uint32_t seq;
+            loia::u32 seq;
             Kind kind;
-            std::size_t index;
+            loia::usize index;
         };
 
-        std::vector<Entry> entries;
+        loia::Vec<Entry> entries;
         entries.reserve(track.notes.size() + track.cold.size() + track.empty_groups.size());
-        for (std::size_t i = 0; i < track.notes.size(); ++i)
+        for (loia::usize i = 0; i < track.notes.size(); ++i)
             entries.push_back({track.notes[i].group_timestamp, track.notes[i].seq, Kind::NOTE, i});
-        for (std::size_t i = 0; i < track.cold.size(); ++i)
+        for (loia::usize i = 0; i < track.cold.size(); ++i)
             entries.push_back({track.cold[i].group_timestamp, track.cold[i].seq, Kind::COLD, i});
-        for (std::size_t i = 0; i < track.empty_groups.size(); ++i)
+        for (loia::usize i = 0; i < track.empty_groups.size(); ++i)
             entries.push_back({track.empty_groups[i].group_timestamp, track.empty_groups[i].seq, Kind::EMPTY, i});
-        std::sort(entries.begin(), entries.end(),
-                  [](const Entry &a, const Entry &b) { return loia::tie(a.group, a.seq) < loia::tie(b.group, b.seq); });
+        loia::sort(entries.begin(), entries.end(),
+                   [](const Entry &a, const Entry &b) noexcept { return loia::tie(a.group, a.seq) < loia::tie(b.group, b.seq); });
 
-        std::size_t groups = 0;
-        for (std::size_t i = 0; i < entries.size(); ++i)
+        loia::usize groups = 0;
+        for (loia::usize i = 0; i < entries.size(); ++i)
             if (i == 0 || entries[i].group != entries[i - 1].group) ++groups;
         loia::format_to(out, "groups {}\n", groups);
-        for (std::size_t begin = 0; begin < entries.size();) {
-            std::size_t end = begin, events = 0;
+        for (loia::usize begin = 0; begin < entries.size();) {
+            loia::usize end = begin, events = 0;
             for (; end < entries.size() && entries[end].group == entries[begin].group; ++end)
                 if (entries[end].kind != Kind::EMPTY) ++events;
             loia::format_to(out, "group {} {}\n", entries[begin].group, events);
-            for (std::size_t i = begin; i < end; ++i) {
+            for (loia::usize i = begin; i < end; ++i) {
                 if (entries[i].kind == Kind::NOTE) {
                     const auto &dump_text = track.note_dumps[entries[i].index];
                     out.append(dump_text.data(), dump_text.size());

@@ -20,8 +20,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include <memory>
-
 #include <loia/algo.h>
 #include <loia/arc.h>
 #include <loia/initializer_list.h>
@@ -42,6 +40,7 @@
 #include "engraving/playback/playbackeventsrenderer.h"
 #include "mpe/tests/utils/articulationutils.h"
 #include "utils/scorerw.h"
+#include "utils/testutils.h"
 
 using namespace mu::engraving;
 using namespace muse;
@@ -91,8 +90,8 @@ struct EngravingPlaybackEventsRendererTests {
         reset_profile(loia::Span<const ArticulationType>(types.begin(), types.end()));
     }
 
-    static std::unique_ptr<MasterScore> read_score(const char *rel_path) {
-        return std::unique_ptr<MasterScore>(ScoreRW::read_score(k_data_dir + rel_path));
+    static DeletePtr<MasterScore> read_score(const char *rel_path) {
+        return DeletePtr<MasterScore>(ScoreRW::read_score(k_data_dir + rel_path));
     }
 
     static const ChordRest *first_chord_rest(const Score *score) {
