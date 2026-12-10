@@ -405,7 +405,7 @@ bool valid_xml_entity(loia::StrView text, loia::usize amp) noexcept {
 
 bool is_valid_xml_fragment(loia::StrView fragment) {
     if (fragment.find("]]>").has_value()) return false;
-    // pugixml accepts bare '&' under parse_default; validate entity syntax explicitly.
+    // loia.xml (pugixml core) accepts bare '&' under parse_default; validate entity syntax explicitly.
     for (loia::usize i = 0; i < fragment.size(); ++i) {
         if (fragment[i] == '&' && !valid_xml_entity(fragment, i)) return false;
     }

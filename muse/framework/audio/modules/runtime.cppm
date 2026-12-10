@@ -80,7 +80,7 @@ struct AllocationMetrics {
     inline static loia::Atomic<bool> enabled{false};
     inline static loia::Atomic<loia::u64> counts[phase_count][OP_COUNT]{};
 
-    static void count(Operation op) noexcept {
+    static inline void count(Operation op) noexcept {
         if (enabled.load(loia::MemoryOrder::Relaxed)) {
             const unsigned index = phase.load(loia::MemoryOrder::Relaxed);
             if (index >= phase_count) loia::panic("AllocationMetrics phase out of range");
@@ -162,7 +162,7 @@ struct PlaybackCapture {
     inline static loia::UniqueFn<void(loia::StrView) const> synth;
     inline static loia::HashMap<const void *, unsigned> ids;
 
-    static unsigned id(const void *source) {
+    static inline unsigned id(const void *source) {
         auto [it, inserted] = ids.emplace(source, static_cast<unsigned>(ids.size()));
         return it->second;
     }

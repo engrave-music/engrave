@@ -576,7 +576,6 @@ cc_module_library(
         ":muse_audio_internal_synth",
         ":muse_audio_reverb",
         ":muse_audio_reverb_dsp",
-        ":muse_audio_smooth",
         "@fluidsynth",
         "@lame",
         "@libflac",
