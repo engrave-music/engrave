@@ -73,7 +73,7 @@ void apply_metadata(mu::engraving::MasterScore *score, const CreateOptions &opti
 } // namespace
 
 namespace {
-EngineState *(*s_engine_impl_state_fn)(const void *) noexcept = nullptr;
+loia::Atomic<EngineState *(*)(const void *) noexcept> s_engine_impl_state_fn{nullptr};
 } // namespace
 
 struct Engine::Impl {
@@ -81,10 +81,13 @@ struct Engine::Impl {
     Result<loia::Box<Document>> open_input(loia::StrView bytes, const OpenOptions &options);
 };
 
-extern "C" void *engrave_internal_engine_impl_state(const void *engine_impl) noexcept { return s_engine_impl_state_fn(engine_impl); }
+extern "C" void *engrave_internal_engine_impl_state(const void *engine_impl) noexcept {
+    return s_engine_impl_state_fn.load(loia::MemoryOrder::Acquire)(engine_impl);
+}
 
 Engine::Engine(PrivateTag, loia::Box<Impl> impl) : impl_(loia::move(impl)) {
-    s_engine_impl_state_fn = [](const void *p) noexcept -> EngineState * { return static_cast<const Engine::Impl *>(p)->state.get(); };
+    s_engine_impl_state_fn.store([](const void *p) noexcept -> EngineState * { return static_cast<const Engine::Impl *>(p)->state.get(); },
+                                 loia::MemoryOrder::Release);
 }
 
 Result<loia::Box<Engine>> Engine::create(const EngineOptions &options) {

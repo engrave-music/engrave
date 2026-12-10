@@ -20,16 +20,24 @@ void check(bool condition, loia::StrView message) noexcept {
 }
 
 loia::Mutex<loia::Weak<EngineState>> &active_engine_mutex() noexcept {
-    static loia::Mutex<loia::Weak<EngineState>> mutex;
-    return mutex;
+    // Immortal singleton: global Engine/Document objects may run EngineState::release
+    // during __cxa_atexit teardown after function-local statics would be destroyed.
+    using ActiveMutex = loia::Mutex<loia::Weak<EngineState>>;
+    alignas(ActiveMutex) static unsigned char storage[sizeof(ActiveMutex)];
+    static loia::OnceFlag once;
+    static ActiveMutex *mutex = nullptr;
+    loia::call_once(once, [] { mutex = loia::construct_at(reinterpret_cast<ActiveMutex *>(storage)); });
+    return *mutex;
 }
 
 void EngineState::release(loia::Arc<EngineState> state) noexcept {
     // The weak slot expires before teardown starts. Keep startup excluded until
     // the final owner's reset finishes cleaning up process globals.
-    const auto active = active_engine_mutex().lock();
-    if (state.use_count() == 1)
+    auto active = active_engine_mutex().lock();
+    if (state.use_count() == 1) {
         check(!state->audio_job_active.load(loia::MemoryOrder::Acquire), "Engine destroyed while a PreparedAudio is still active");
+        *active = {};
+    }
     { auto doomed = loia::move(state); }
 }
 
