@@ -1390,13 +1390,15 @@ cc_module_library(
     deps = [
         ":engrave_api",
         ":engraving_dom_iface",
-        ":engraving_playback_iface",
         ":engraving_types_iface",
         ":muse_audio_iface",
         ":muse_global_iface",
         ":muse_mpe_iface",
         "@loia",
-    ],
+    ] + select({
+        "//bazel:playback_harness_enabled": [":engraving_playback_iface"],
+        "//conditions:default": [],
+    }),
 )
 
 cc_module_library(
