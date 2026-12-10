@@ -712,6 +712,60 @@ cc_module_library(
 )
 
 cc_module_library(
+    name = "engraving_playback_utils",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/playback_utils.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.playback:utils",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":engraving_dom_iface",
+        ":engraving_types_iface",
+        ":muse_global_iface",
+        ":muse_mpe_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "engraving_playback_context",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/playback_context.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.playback:context",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":engraving_dom_iface",
+        ":engraving_playback_utils",
+        ":engraving_types_iface",
+        ":muse_global_iface",
+        ":muse_mpe_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "engraving_playback_renderer_api",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/playback_renderer_api.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.playback:renderer_api",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":engraving_dom_iface",
+        ":engraving_playback_context",
+        ":engraving_playback_utils",
+        ":engraving_types_iface",
+        ":muse_global_iface",
+        ":muse_mpe_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
     name = "engraving_playback_iface",
     copts = ENGINE_COPTS,
     interface = "src/engraving/modules/playback.cppm",
@@ -719,15 +773,56 @@ cc_module_library(
     module_name = "engrave.engraving.playback",
     two_phase = True,
     deps = [
+        ":engraving_playback_context",
+        ":engraving_playback_renderer_api",
+        ":engraving_playback_utils",
+    ],
+)
+
+cc_module_library(
+    name = "engraving_playback_mapping",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/playback_mapping.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.playback:mapping",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
         ":engraving_dom_iface",
         ":engraving_types_iface",
-        ":muse_draw_iface",
         ":muse_global_iface",
         ":muse_mpe_iface",
         "@loia",
         "@loia//:initializer_list",
     ],
 )
+
+_PLAYBACK_IMPL_PARTITIONS = [
+    "filters",
+    "metaparsers",
+    "renderers",
+]
+
+[
+    cc_module_library(
+        name = "engraving_playback_" + part,
+        copts = ENGINE_COPTS,
+        interface = "src/engraving/modules/playback_%s.cppm" % part,
+        interface_copts = PURE_IFACE_COPTS,
+        module_name = "engrave.engraving.playback:" + part,
+        two_phase = True,
+        visibility = ["//visibility:private"],
+        deps = [
+            ":engraving_dom_iface",
+            ":engraving_playback_renderer_api",
+            ":engraving_types_iface",
+            ":muse_global_iface",
+            ":muse_mpe_iface",
+            "@loia",
+        ],
+    )
+    for part in _PLAYBACK_IMPL_PARTITIONS
+]
 
 # Engraving implementation targets (all 328 .cpp units; pure DAG against interfaces)
 
@@ -1125,6 +1220,9 @@ cc_module_library(
         "src/engraving/playback/renderers/tremolorenderer.cpp",
     ],
     copts = ENGINE_COPTS,
+    implementation_deps = [
+        ":engraving_playback_mapping",
+    ] + [":engraving_playback_" + part for part in _PLAYBACK_IMPL_PARTITIONS],
     deps = _ENGRAVING_ALL_IFACES,
 )
 
