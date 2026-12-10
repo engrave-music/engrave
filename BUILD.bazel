@@ -1088,16 +1088,109 @@ cc_module_library(
     ],
 )
 
+_IEX_GUITARPRO_BASE_DEPS = [
+    ":engraving_dom_iface",
+    ":engraving_rw_iface",
+    ":engraving_types_iface",
+    ":muse_global_iface",
+    "@loia",
+]
+
 cc_module_library(
-    name = "iex_guitarpro_iface",
+    name = "iex_guitarpro_continuous_iface",
     copts = ENGINE_COPTS,
-    interface = "src/importexport/guitarpro/modules/guitarpro.cppm",
-    module_name = "engrave.iex.guitarpro",
+    interface = "src/importexport/guitarpro/modules/guitarpro_continuous.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.iex.guitarpro:continuous",
     two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = _IEX_GUITARPRO_BASE_DEPS,
+)
+
+cc_module_library(
+    name = "iex_guitarpro_gtp_model_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/importexport/guitarpro/modules/guitarpro_gtp_model.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.iex.guitarpro:gtp_model",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = _IEX_GUITARPRO_BASE_DEPS,
+)
+
+cc_module_library(
+    name = "iex_guitarpro_bend_import_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/importexport/guitarpro/modules/guitarpro_bend_import.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.iex.guitarpro:bend_import",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = _IEX_GUITARPRO_BASE_DEPS,
+)
+
+cc_module_library(
+    name = "iex_guitarpro_drumset_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/importexport/guitarpro/modules/guitarpro_drumset.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.iex.guitarpro:drumset",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = _IEX_GUITARPRO_BASE_DEPS,
+)
+
+cc_module_library(
+    name = "iex_guitarpro_importptb_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/importexport/guitarpro/modules/guitarpro_importptb.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.iex.guitarpro:importptb",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = _IEX_GUITARPRO_BASE_DEPS,
+)
+
+cc_module_library(
+    name = "iex_guitarpro_utils_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/importexport/guitarpro/modules/guitarpro_utils.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.iex.guitarpro:utils",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = _IEX_GUITARPRO_BASE_DEPS,
+)
+
+cc_module_library(
+    name = "iex_guitarpro_gp67_builder_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/importexport/guitarpro/modules/guitarpro_gp67_builder.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.iex.guitarpro:gp67_builder",
+    two_phase = True,
+    visibility = ["//visibility:private"],
     deps = [
         ":engraving_dom_iface",
-        ":engraving_rw_iface",
         ":engraving_types_iface",
+        ":iex_guitarpro_gtp_model_iface",
+        ":muse_global_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "iex_guitarpro_gp67_xml_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/importexport/guitarpro/modules/guitarpro_gp67_xml.cppm",
+    module_name = "engrave.iex.guitarpro:gp67_xml",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":engraving_dom_iface",
+        ":engraving_types_iface",
+        ":iex_guitarpro_gp67_builder_iface",
+        ":iex_guitarpro_gtp_model_iface",
         ":muse_global_iface",
         "@loia",
         "@pugixml",
@@ -1105,13 +1198,67 @@ cc_module_library(
 )
 
 cc_module_library(
+    name = "iex_guitarpro_converter_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/importexport/guitarpro/modules/guitarpro_converter.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.iex.guitarpro:converter",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = _IEX_GUITARPRO_BASE_DEPS + [
+        ":iex_guitarpro_bend_import_iface",
+        ":iex_guitarpro_continuous_iface",
+        ":iex_guitarpro_gtp_model_iface",
+    ],
+)
+
+cc_module_library(
+    name = "iex_guitarpro_importgtp_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/importexport/guitarpro/modules/guitarpro_importgtp.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.iex.guitarpro:importgtp",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = _IEX_GUITARPRO_BASE_DEPS + [
+        ":iex_guitarpro_bend_import_iface",
+        ":iex_guitarpro_continuous_iface",
+        ":iex_guitarpro_gp67_builder_iface",
+        ":iex_guitarpro_gtp_model_iface",
+    ],
+)
+
+cc_module_library(
+    name = "iex_guitarpro_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/importexport/guitarpro/modules/guitarpro.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.iex.guitarpro",
+    two_phase = True,
+    deps = [
+        ":iex_guitarpro_bend_import_iface",
+        ":iex_guitarpro_continuous_iface",
+        ":iex_guitarpro_gp67_builder_iface",
+        ":iex_guitarpro_gtp_model_iface",
+        ":iex_guitarpro_importgtp_iface",
+    ],
+)
+
+cc_module_library(
     name = "iex_guitarpro_impl",
     srcs = glob(["src/importexport/guitarpro/**/*.cpp"]),
     copts = ENGINE_COPTS,
+    implementation_deps = [
+        ":iex_guitarpro_converter_iface",
+        ":iex_guitarpro_drumset_iface",
+        ":iex_guitarpro_gp67_xml_iface",
+        ":iex_guitarpro_importptb_iface",
+        ":iex_guitarpro_utils_iface",
+        "@pugixml",
+    ],
     deps = _ENGRAVING_ALL_IFACES + [
         ":iex_effects_iface",
         ":iex_guitarpro_iface",
-        "@pugixml",
     ],
 )
 

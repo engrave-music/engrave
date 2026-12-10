@@ -4,14 +4,16 @@ module;
 
 module engrave.iex.guitarpro;
 
+import :gp67_xml;
+
 import loia;
 import muse.global;
 
 using namespace muse;
 
 namespace mu::iex::guitarpro {
-loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::create_gp6_track(pugi::xml_node track_node,
-                                                                     [[maybe_unused]] pugi::xml_node version_node) {
+loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::Impl::create_gp6_track(pugi::xml_node track_node,
+                                                                           [[maybe_unused]] pugi::xml_node version_node) {
     static const auto s_unused_nodes = [] {
         using Set = loia::HashSet<loia::StrView>;
         const Set::value_type entries[] = {
@@ -75,7 +77,7 @@ loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::create_gp6_track(pugi::xml_n
     return loia::Pair{track_idx, loia::move(track)};
 }
 
-void GP67DomBuilder::set_up_instrument(pugi::xml_node track_child_node, GPTrack *track) {
+void GP67DomBuilder::Impl::set_up_instrument(pugi::xml_node track_child_node, GPTrack *track) {
     loia::String ref = xml_attr(track_child_node, "ref");
     track->set_instrument(ref);
     if (ref.ends_with("-gs") || ref.starts_with('2')) { // grand staff
@@ -90,7 +92,7 @@ void GP67DomBuilder::set_up_instrument(pugi::xml_node track_child_node, GPTrack 
     }
 }
 
-GPTrack::SoundAutomation GP67DomBuilder::read_rse_pick_up(pugi::xml_node bank_changes_node) const {
+GPTrack::SoundAutomation GP67DomBuilder::Impl::read_rse_pick_up(pugi::xml_node bank_changes_node) const {
     GPTrack::SoundAutomation result;
 
     result.bar = muse::text_ops::to_int(xml_attr(bank_changes_node, "barIndex"));

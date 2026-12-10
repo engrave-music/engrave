@@ -23,11 +23,12 @@
 module;
 
 #include <loia/macros/try.h>
-#include <pugixml.hpp>
 
 #include "muse/macros/global.h"
 
 module engrave.iex.guitarpro;
+
+import :converter;
 
 import loia;
 import muse.global;
@@ -348,19 +349,6 @@ void GuitarPro6::read_gpif(loia::Vec<loia::u8> *data) {
         return;
     }
 
-    pugi::xml_document dom_doc;
-    const pugi::xml_parse_result parse_result = dom_doc.load_buffer(data->data(), data->size());
-    if (!parse_result) {
-        LOGE() << muse::text_ops::from_utf8(parse_result.description());
-        set_read_error("Malformed Guitar Pro score.gpif");
-        return;
-    }
-    const pugi::xml_node dom_elem = dom_doc.document_element();
-    if (!dom_elem) {
-        set_read_error("Malformed Guitar Pro score.gpif");
-        return;
-    }
-
     auto builder = create_gp_dom_builder();
     if (!builder) {
         set_read_error("Unsupported Guitar Pro score.gpif");
@@ -368,7 +356,10 @@ void GuitarPro6::read_gpif(loia::Vec<loia::u8> *data) {
     }
 
     loia::DiagScope<loia::String> gpif_diag;
-    (*builder)->build_gp_dom_model(dom_elem);
+    if ((*builder)->build_from_gpif(*data) != GP67DomBuilder::BuildStatus::OK) {
+        set_read_error("Malformed Guitar Pro score.gpif");
+        return;
+    }
     if (const auto *err = gpif_diag.get_if()) {
         set_read_error(*err);
         gpif_diag.propagate();
