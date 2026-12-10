@@ -11,6 +11,7 @@ import muse.global;
 import muse.draw;
 import engrave.engraving.types;
 import engrave.engraving.dom;
+import :write_internal;
 
 extern "C++" {
 /*

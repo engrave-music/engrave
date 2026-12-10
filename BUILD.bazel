@@ -609,6 +609,59 @@ cc_module_library(
 )
 
 cc_module_library(
+    name = "engraving_rw_xml",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/rw_xml.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.rw:xml",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":engraving_dom_iface",
+        ":engraving_types_iface",
+        ":muse_draw_iface",
+        ":muse_global_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "engraving_rw_read",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/rw_read.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.rw:read",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":engraving_dom_iface",
+        ":engraving_rw_xml",
+        ":engraving_types_iface",
+        ":muse_global_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "engraving_rw_write",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/rw_write.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.rw:write",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":engrave_api",
+        ":engrave_testing",
+        ":engraving_dom_iface",
+        ":engraving_rw_xml",
+        ":engraving_types_iface",
+        ":muse_global_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
     name = "engraving_rw_iface",
     copts = ENGINE_COPTS,
     interface = "src/engraving/modules/rw.cppm",
@@ -616,11 +669,43 @@ cc_module_library(
     module_name = "engrave.engraving.rw",
     two_phase = True,
     deps = [
-        ":engrave_api",
-        ":engrave_testing",
+        ":engraving_rw_read",
+        ":engraving_rw_write",
+        ":engraving_rw_xml",
+    ],
+)
+
+cc_module_library(
+    name = "engraving_rw_read_internal",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/rw_read_internal.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.rw:read_internal",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
         ":engraving_dom_iface",
+        ":engraving_rw_read",
+        ":engraving_rw_xml",
         ":engraving_types_iface",
-        ":muse_draw_iface",
+        ":muse_global_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "engraving_rw_write_internal",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/rw_write_internal.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.rw:write_internal",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":engraving_dom_iface",
+        ":engraving_rw_write",
+        ":engraving_rw_xml",
+        ":engraving_types_iface",
         ":muse_global_iface",
         "@loia",
     ],
@@ -995,7 +1080,11 @@ cc_module_library(
         "src/engraving/rw/xmlwriter.cpp",
     ],
     copts = ENGINE_COPTS,
-    implementation_deps = ["@engrave_config//:muse_generated"],
+    implementation_deps = [
+        ":engraving_rw_read_internal",
+        ":engraving_rw_write_internal",
+        "@engrave_config//:muse_generated",
+    ],
     deps = _ENGRAVING_ALL_IFACES,
 )
 
