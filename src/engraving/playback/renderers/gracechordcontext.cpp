@@ -1,3 +1,12 @@
+module engrave.engraving.playback;
+
+import loia;
+import muse.global;
+import muse.draw;
+import muse.mpe;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,14 +28,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "gracechordcontext.h"
-
-#include <loia/algo.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-
-#include "playback/utils/expressionutils.h"
 
 using namespace mu::engraving;
 using namespace muse;

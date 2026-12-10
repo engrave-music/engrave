@@ -1,9 +1,8 @@
-#include <loia/algo.h>
-#include <loia/btree.h>
-#include <loia/flat_set.h>
-#include <loia/initializer_list.h>
+#include <loia/macros/test.h>
 
-#include "handles_test_fixture.h"
+import loia;
+import loia.test;
+import engrave.test_core;
 
 using namespace handles_test;
 

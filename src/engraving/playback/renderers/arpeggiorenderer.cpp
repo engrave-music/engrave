@@ -1,3 +1,15 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.playback;
+
+import loia;
+import muse.global;
+import muse.draw;
+import muse.mpe;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -20,15 +32,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "arpeggiorenderer.h"
-
-#include <loia/algo.h>
-#include <loia/flat_set.h>
-
-#include "dom/arpeggio.h"
-#include "dom/chord.h"
-#include "noterenderer.h"
-
 using namespace mu::engraving;
 using namespace muse;
 using namespace muse::mpe;
@@ -44,7 +47,7 @@ static bool is_direction_up(const mpe::ArticulationType type) {
     }
 }
 
-static usecs_t timestamp_offset_step(const RenderingContext &ctx, int step_count) {
+static muse::mpe::usecs_t timestamp_offset_step(const RenderingContext &ctx, int step_count) {
     constexpr int max_timestamp_offset_step = 60000;
     const int offset_step = ctx.nominal_duration / step_count;
 
@@ -77,7 +80,7 @@ void ArpeggioRenderer::do_render(const EngravingItem *item, const mpe::Articulat
     IF_ASSERT_FAILED(arpeggio) { return; }
 
     const int steps_count = static_cast<int>(chord->notes().size());
-    const usecs_t offset_step = timestamp_offset_step(ctx, steps_count);
+    const muse::mpe::usecs_t offset_step = timestamp_offset_step(ctx, steps_count);
     const double stretch = arpeggio->stretch();
 
     auto render_event = [&](const Note *note, const int step_number) {

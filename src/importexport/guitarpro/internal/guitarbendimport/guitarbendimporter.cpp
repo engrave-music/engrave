@@ -19,9 +19,10 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "guitarbendimporter.h"
 
-#include "engraving/dom/guitarbend.h"
+module engrave.iex.guitarpro;
+
+import engrave.engraving.dom;
 
 using namespace mu::engraving;
 

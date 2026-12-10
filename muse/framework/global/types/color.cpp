@@ -1,7 +1,6 @@
-#include "color.h"
+module muse.global;
 
-#include <loia/algo.h>
-#include <loia/types.h>
+import loia;
 
 namespace muse {
 static constexpr int from_hex(char c);

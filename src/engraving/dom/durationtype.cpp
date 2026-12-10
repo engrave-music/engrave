@@ -1,3 +1,16 @@
+module;
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+
+extern "C++" {
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,14 +32,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "durationtype.h"
-
-#include "log.h"
-#include "measure.h"
-#include "mscore.h"
-#include "note.h"
-#include "sig.h"
 
 using namespace mu;
 
@@ -692,3 +697,4 @@ bool TDuration::is_valid(Fraction f) {
     return t.is_valid() && (t.fraction() - f).numerator() == 0;
 }
 } // namespace mu::engraving
+} // extern "C++"

@@ -1,10 +1,6 @@
-#include <engrave/export_warning.h>
+module engrave;
 
-#include <loia/optional.h>
-#include <loia/string.h>
-#include <loia/utility.h>
-
-#include <engrave/handle.h>
+import loia;
 
 namespace engrave {
 ExportWarning::ExportWarning(loia::String input_code, loia::String input_message, loia::Optional<ElementId> source)

@@ -19,16 +19,16 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "mnxexporter.h"
 
-#include <loia/io.h>
+module;
 
-#include "engraving/dom/chord.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/score.h"
-#include "global/log.h"
-#include "internal/shared/mnxtypesconv.h"
+#include "muse/macros/global.h"
+
+module engrave.iex.mnx;
+
+import loia;
+import muse.global;
+import engrave.engraving.dom;
 
 using namespace mu::engraving;
 

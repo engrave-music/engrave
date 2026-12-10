@@ -15,24 +15,10 @@
 // success, 2 for a returned error (printed as "error: Code: message") and 3 for
 // an internal/I/O failure (printed as "exception: message").
 
-#include <loia/algo.h>
-#include <loia/charconv.h>
-#include <loia/env.h>
-#include <loia/expected.h>
-#include <loia/fmt.h>
-#include <loia/initializer_list.h>
-#include <loia/io.h>
-#include <loia/span.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/traits.h>
-#include <loia/utility.h>
-#include <loia/variant.h>
-#include <loia/vec.h>
-
-#include "engrave/src/score/json.h"
-#include <engrave/engrave.h>
-#include <engrave/fs.h>
+import loia;
+import engrave;
+import engrave.fs;
+import engrave.internal;
 
 namespace {
 namespace efs = engrave::fs;
@@ -300,8 +286,11 @@ int main(int argc, char **argv) {
         auto document = (*engine)->open(score);
         if (!document) return report_error(document.error());
         if (auto ok = efs::create_directories(out); !ok.is_ok()) return report_failure(ok.error().message);
-        for (const auto [kind, filename] : {loia::Pair{engrave::PositionKind::MEASURE, "measurePositions.json"},
-                                            loia::Pair{engrave::PositionKind::SEGMENT, "segmentPositions.json"}}) {
+        constexpr loia::Array<loia::Pair<engrave::PositionKind, const char *>, 2> kPosKinds = {
+            loia::Pair{engrave::PositionKind::MEASURE, "measurePositions.json"},
+            loia::Pair{engrave::PositionKind::SEGMENT, "segmentPositions.json"},
+        };
+        for (const auto [kind, filename] : kPosKinds) {
             const auto positions = (*document)->positions(kind);
             if (!positions) return report_failure(positions.error().message);
             loia::JsonObject result = loia::JsonObject::sorted();

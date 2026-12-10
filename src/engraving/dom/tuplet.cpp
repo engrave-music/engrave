@@ -1,3 +1,15 @@
+module;
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,24 +31,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "tuplet.h"
-
-#include <loia/algo.h>
-
-#include "beam.h"
-#include "chord.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/style/styletypes.h"
-#include "engravingitem.h"
-#include "factory.h"
-#include "log.h"
-#include "masterscore.h"
-#include "measure.h"
-#include "note.h"
-#include "rest.h"
-#include "score.h"
-#include "style/textstyle.h"
 
 using namespace mu;
 using namespace mu::engraving;

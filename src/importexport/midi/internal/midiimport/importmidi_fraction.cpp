@@ -19,13 +19,15 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "importmidi_fraction.h"
 
-#include <loia/algo.h>
-#include <loia/assert.h>
-#include <loia/limits.h>
+module;
 
-#include "engraving/dom/mscore.h"
+#include <loia/macros/assert.h>
+
+module engrave.iex.midi;
+
+import loia;
+import engrave.engraving.dom;
 
 namespace mu::iex::midi {
 #ifndef NDEBUG

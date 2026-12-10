@@ -19,18 +19,15 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "soundfontrepository.h"
 
-#include <loia/expected.h>
-#include <loia/fs.h>
-#include <loia/path.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/types.h>
-#include <loia/utility.h>
+module;
 
-#include "fluidsynth/fluidsoundfontparser.h"
-#include "log.h"
+#include "muse/macros/global.h"
+
+module muse.audio;
+
+import loia;
+import muse.global;
 
 using namespace muse;
 using namespace muse::audio;

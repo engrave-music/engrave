@@ -402,7 +402,7 @@ def _strip_cpp_comments_and_strings(text: str) -> str:
 
 
 def audit_production_includes(engine_source: Path) -> list[str]:
-    """Audit production C/C++ files under engrave/, muse/, src/, and bazel/pch/engraving_pch.h."""
+    """Audit production C/C++ files under engrave/, muse/, and src/."""
     root = engine_source.resolve()
     files: list[Path] = []
     for top in ("engrave", "muse", "src"):
@@ -417,11 +417,9 @@ def audit_production_includes(engine_source: Path) -> list[str]:
                 continue
             files.append(path)
 
-    pch = root / "bazel/pch/engraving_pch.h"
-    if pch.is_file():
-        files.append(pch)
-
     errors: list[str] = []
+    if (root / "bazel/pch").exists():
+        errors.append("bazel/pch/: legacy PCH directory must remain retired in the pure-module build")
     for source in files:
         rel_path = source.relative_to(root).as_posix()
         suffix = source.suffix.lower()
@@ -661,43 +659,56 @@ def main():
         return _compare_goldens(a, sources, platform, suffix, run, start)
 
     forbidden_tokens = re.compile(
-        r"\bmuse::|\bmu::|\bkors\b|\bnlohmann\b|\bglz::|\bloia::Json\w*\b|\bQt\b|\bQ[A-Z]\w*\b|\bstd::function\b"
+        r"\bmuse::|\bmu::|\bkors\b|\bnlohmann\b|\bglz::|\bloia::Json\w*\b|\bQt\b|\bQ[A-Z]\w*\b|\bstd::"
     )
     include_directive = re.compile(r'^\s*#\s*include\s*([<"])([^>"]+)[>"]', re.MULTILINE)
-    allowed_system_includes = frozenset(
+    import_directive = re.compile(r"^\s*(?:export\s+)?import\s+([^;\s]+)\s*;", re.MULTILINE)
+    allowed_engrave_imports = frozenset(
         {
-            "loia/box.h",
-            "loia/compare.h",
-            "loia/expected.h",
-            "loia/fn.h",
-            "loia/fs.h",
-            "loia/io_error.h",
-            "loia/optional.h",
-            "loia/path.h",
-            "loia/span.h",
-            "loia/str_view.h",
-            "loia/string.h",
-            "loia/tuple.h",
-            "loia/types.h",
-            "loia/utility.h",
-            "loia/variant.h",
-            "loia/vec.h",
+            "loia.compare",
+            "loia.containers.seq",
+            "loia.core",
+            "loia.mem",
+            "loia.text",
         }
     )
+    allowed_fs_imports = frozenset({"loia.core", "loia.sys", "loia.text"})
+    allowed_testing_imports = frozenset({"loia.core"})
 
     def check_headers():
-        public_root = a.engine_source / "engrave/include/engrave"
-        for header in sorted(public_root.rglob("*.h")):
-            text = header.read_text(encoding="utf-8")
-            token_match = forbidden_tokens.search(text)
+        legacy_include_root = a.engine_source / "engrave/include"
+        if legacy_include_root.is_dir():
+            stale_headers = sorted(legacy_include_root.rglob("*.h"))
+            if stale_headers:
+                raise RuntimeError(
+                    f"legacy public headers still present under {legacy_include_root}: {stale_headers[0]}"
+                )
+
+        public_root = a.engine_source / "engrave/modules"
+        modules = sorted(public_root.rglob("*.cppm")) if public_root.is_dir() else []
+        if not modules:
+            raise RuntimeError(f"no public module interfaces found under {public_root}")
+        for mod_file in modules:
+            text = mod_file.read_text(encoding="utf-8")
+            stripped = _strip_cpp_comments_and_strings(text)
+            token_match = forbidden_tokens.search(stripped)
             if token_match:
-                raise RuntimeError(f"public header leak in {header}: forbidden token {token_match.group(0)!r}")
-            for inc_match in include_directive.finditer(text):
-                delim, target = inc_match.group(1), inc_match.group(2)
-                if delim != "<" or (not target.startswith("engrave/") and target not in allowed_system_includes):
-                    raise RuntimeError(
-                        f"public header leak in {header}: forbidden include {inc_match.group(0).strip()}"
-                    )
+                raise RuntimeError(f"public module leak in {mod_file}: forbidden token {token_match.group(0)!r}")
+            for inc_match in include_directive.finditer(stripped):
+                raise RuntimeError(f"public module leak in {mod_file}: forbidden #include {inc_match.group(0).strip()}")
+            rel_name = mod_file.relative_to(public_root).as_posix()
+            if rel_name == "fs.cppm":
+                allowed = allowed_fs_imports
+            elif rel_name == "testing_write470.cppm":
+                allowed = allowed_testing_imports
+            else:
+                allowed = allowed_engrave_imports
+            for imp_match in import_directive.finditer(stripped):
+                target = imp_match.group(1)
+                if target.startswith(":") and rel_name not in {"fs.cppm", "testing_write470.cppm"}:
+                    continue
+                if target not in allowed:
+                    raise RuntimeError(f"public module leak in {mod_file}: forbidden import {target!r}")
         production_errors = audit_production_includes(a.engine_source)
         if production_errors:
             raise RuntimeError("production include hygiene violations:\n" + "\n".join(production_errors))

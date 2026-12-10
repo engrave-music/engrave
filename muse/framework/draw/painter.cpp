@@ -20,43 +20,23 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "painter.h"
+module;
 
 #include <cairo/cairo-ft.h>
 #include <cairo/cairo.h>
 #include <ft2build.h>
-#include <loia/algo.h>
-#include <loia/arc.h>
-#include <loia/array.h>
-#include <loia/box.h>
-#include <loia/effect.h>
-#include <loia/expected.h>
-#include <loia/flat_set.h>
-#include <loia/fmt.h>
-#include <loia/hash_map.h>
-#include <loia/limits.h>
-#include <loia/math.h>
-#include <loia/optional.h>
-#include <loia/span.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/traits.h>
-#include <loia/types.h>
-#include <loia/utf8.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
-
 #include FT_FREETYPE_H
-
 #include <hb-ft.h>
 #include <hb.h>
 
-#include "draw/internal/fontfaceutils.h"
-#include "draw_effects.h"
-#include "engrave/src/render/cairo_font_cache.h"
-#include "engrave/src/runtime/fonts_database.h"
-#include "global/types/text_ops.h"
-#include "log.h"
+#include "muse/macros/global.h"
+
+module muse.draw;
+
+import loia;
+import muse.global;
+
+#include "internal/fontfaceutils.inc"
 
 namespace muse::draw {
 namespace {

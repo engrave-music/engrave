@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "engraving/dom/flat_interval_index.h"
 
-#include <loia/algo.h>
-#include <loia/initializer_list.h>
-#include <loia/limits.h>
-#include <loia/rng.h>
-#include <loia/test.h>
-#include <loia/traits.h>
-#include <loia/vec.h>
+#include <loia/macros/test.h>
 
-#include "engraving/dom/spannermap.h"
+import loia;
+import loia.initializer_list;
+import loia.test;
+import engrave.engraving.dom;
 
-using namespace mu::engraving;
+using mu::engraving::FlatInterval;
+using mu::engraving::FlatIntervalIndex;
+using mu::engraving::Spanner;
+using mu::engraving::SpannerMap;
 
 namespace {
 

@@ -1,51 +1,18 @@
+module;
+#include <loia/macros/try.h>
+
+module engrave.engraving.rw;
+
+import loia;
+import engrave;
+import engrave.testing;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
+extern "C++" {
 // SPDX-License-Identifier: GPL-3.0-only
-#include "write470plan.h"
-
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/expected.h>
-#include <loia/fmt.h>
-#include <loia/limits.h>
-#include <loia/try.h>
-#include <loia/utility.h>
-
-#include "engraving/automation/automationdata.h"
-#include "engraving/dom/barline.h"
-#include "engraving/dom/beam.h"
-#include "engraving/dom/bracketitem.h"
-#include "engraving/dom/bsymbol.h"
-#include "engraving/dom/chordline.h"
-#include "engraving/dom/drumset.h"
-#include "engraving/dom/excerpt.h"
-#include "engraving/dom/guitarbend.h"
-#include "engraving/dom/instrchange.h"
-#include "engraving/dom/keysig.h"
-#include "engraving/dom/laissezvib.h"
-#include "engraving/dom/lyrics.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measurerepeat.h"
-#include "engraving/dom/ornament.h"
-#include "engraving/dom/partialtie.h"
-#include "engraving/dom/rangelock.h"
-#include "engraving/dom/slur.h"
-#include "engraving/dom/staffstate.h"
-#include "engraving/dom/stafftypechange.h"
-#include "engraving/infrastructure/domchildren.h"
-#include "engraving/style/styletypes.h"
-#include "engraving/types/typesconv.h"
-#include "global/io/writebudget.h"
-#include "global/serialization/xmlstreamreader.h"
-#include "global/types/text_ops.h"
-#include "write470_effects.h"
-#include "write470diagnostics.h"
-
-namespace engrave::testing {
-Write470Progress write470_progress() noexcept {
-    auto result = progress;
-    if (auto *budget = muse::io::active_write_budget) result.working_bytes = budget->charged;
-    return result;
-}
-} // namespace engrave::testing
 
 namespace mu::engraving::write {
 namespace {
@@ -1642,3 +1609,4 @@ loia::Optional<ExportWarning> &warning_identity_test_fault() {
     return fault;
 }
 } // namespace engrave::write470
+} // extern "C++"

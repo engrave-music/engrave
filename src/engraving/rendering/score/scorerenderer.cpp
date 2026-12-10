@@ -1,3 +1,12 @@
+module engrave.engraving.rendering;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
+extern "C++" {
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,24 +28,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "scorerenderer.h"
-
-#include "chordlayout.h"
-#include "dom/arpeggio.h"
-#include "dom/beam.h"
-#include "dom/chord.h"
-#include "dom/harmony.h"
-#include "dom/textlinebase.h"
-#include "headerfooterlayout.h"
-#include "horizontalspacing.h"
-#include "layoutcontext.h"
-#include "log.h"
-#include "paint.h"
-#include "scorelayout.h"
-#include "scorepageviewlayout.h"
-#include "slurtielayout.h"
-#include "textlayout.h"
-#include "tlayout.h"
 
 using namespace muse::draw;
 using namespace mu::engraving;
@@ -93,3 +84,4 @@ bool ScoreRenderer::score_has_timestamp_headers_footers(const Score *score) cons
 
     return HeaderFooterLayout::score_has_timestamp_headers_footers(score);
 }
+} // extern "C++"

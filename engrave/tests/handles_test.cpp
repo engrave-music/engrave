@@ -1,11 +1,17 @@
 #include <stdlib.h>
 
-#include <loia/algo.h>
-#include <loia/btree.h>
-#include <loia/hash_map.h>
-#include <loia/io.h>
+#include <loia/macros/test.h>
 
-#include "handles_test_fixture.h"
+import loia;
+import loia.test;
+import muse.global;
+import muse.draw;
+import engrave;
+import engrave.fs;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.internal;
+import engrave.test_core;
 
 using namespace handles_test;
 

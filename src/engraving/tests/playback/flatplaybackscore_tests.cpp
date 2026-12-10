@@ -1,28 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include <loia/arc.h>
-#include <loia/array.h>
-#include <loia/hash_map.h>
-#include <loia/limits.h>
-#include <loia/span.h>
-#include <loia/string.h>
-#include <loia/test.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
 
-#include "audio/engine/internal/synthesizers/fluidsynth/fluidsequencer.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/harmony.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/segment.h"
-#include "engraving/playback/flatplaybackscore.h"
-#include "engraving/playback/playbackeventsrenderer.h"
-#include "engraving/playback/playbackwalk.h"
-#include "global/types/text_ops.h"
-#include "utils/scorerw.h"
-#include "utils/testutils.h"
+#include <loia/macros/test.h>
+
+import loia;
+import loia.initializer_list;
+import engrave.engraving.types;
+import loia.test;
+import muse.global;
+import muse.mpe;
+import muse.audio;
+import engrave.engraving.dom;
+import engrave.engraving.playback;
+import engrave.engraving.test_utils;
 
 using namespace mu::engraving;
 using namespace muse;

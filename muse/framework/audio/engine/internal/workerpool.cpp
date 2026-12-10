@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "workerpool.h"
 
-#include <loia/algo.h>
-#include <loia/io.h>
-#include <loia/types.h>
-#include <loia/utility.h>
+module muse.audio;
+
+import loia;
+import muse.global;
 
 using namespace muse::audio::engine;
 

@@ -6,14 +6,13 @@
 #include <new>
 #include <stdlib.h>
 
+#include <loia/macros/test.h>
 #if defined(_WIN32)
 #include <malloc.h>
 #endif
 
-#include <loia/alloc.h>
-#include <loia/atomic.h>
-#include <loia/test.h>
-#include <loia/types.h>
+import loia;
+import loia.test;
 
 #ifndef __has_feature
 #define __has_feature(x) 0

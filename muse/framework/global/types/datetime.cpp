@@ -19,17 +19,16 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "datetime.h"
+
+module;
 
 #include <time.h>
 
-#include <loia/algo.h>
-#include <loia/assert.h>
-#include <loia/fmt.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/time.h>
-#include <loia/types.h>
+#include <loia/macros/assert.h>
+
+module muse.global;
+
+import loia;
 
 namespace muse {
 namespace {

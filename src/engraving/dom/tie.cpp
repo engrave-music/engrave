@@ -1,3 +1,14 @@
+module;
+#include <loia/macros/assert.h>
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.rendering;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,29 +30,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "tie.h"
-
-#include "accidental.h"
-#include "barline.h"
-#include "chord.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/rendering/score/scorerenderer.h"
-#include "factory.h"
-#include "laissezvib.h"
-#include "log.h"
-#include "masterscore.h"
-#include "measure.h"
-#include "note.h"
-#include "part.h"
-#include "partialtie.h"
-#include "repeatlist.h"
-#include "score.h"
-#include "staff.h"
-#include "stafftype.h"
-#include "system.h"
-#include "tiejumppointlist.h"
-#include "utils.h"
-#include "volta.h"
 
 using namespace mu;
 using namespace muse::draw;

@@ -19,13 +19,11 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "divedatacollector.h"
 
-#include <loia/utility.h>
+module engrave.iex.guitarpro;
 
-#include "diveinfoconverter.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/note.h"
+import loia;
+import engrave.engraving.dom;
 
 using namespace mu::engraving;
 

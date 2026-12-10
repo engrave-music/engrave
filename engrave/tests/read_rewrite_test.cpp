@@ -1,10 +1,9 @@
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/initializer_list.h>
-#include <loia/utility.h>
+#include <loia/macros/test.h>
 
-#include "engraving/editing/edittimesig.h"
-#include "read_test_fixture.h"
+import loia;
+import loia.test;
+import engrave.engraving.editing;
+import engrave.test_core;
 
 using namespace read_test;
 

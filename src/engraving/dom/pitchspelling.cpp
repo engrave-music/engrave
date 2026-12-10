@@ -1,3 +1,15 @@
+module;
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -23,17 +35,6 @@
 //  This file contains the implementation of an pitch spelling
 //  algorithmus from Emilios Cambouropoulos as published in:
 //  "Automatic Pitch Spelling: From Numbers to Sharps and Flats"
-
-#include "pitchspelling.h"
-
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/math.h>
-#include <loia/types.h>
-
-#include "global/types/text_ops.h"
-#include "key.h"
-#include "log.h"
 
 namespace mu::engraving {
 //---------------------------------------------------------

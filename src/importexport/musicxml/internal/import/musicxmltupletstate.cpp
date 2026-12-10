@@ -19,11 +19,16 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "musicxmltupletstate.h"
 
-#include "engraving/dom/tuplet.h"
-#include "internal/shared/musicxmltypes.h"
-#include "log.h"
+module;
+
+#include "muse/macros/global.h"
+
+module engrave.iex.musicxml;
+
+import loia;
+import muse.global;
+import engrave.engraving.dom;
 
 using namespace mu::engraving;
 using namespace mu::iex::musicxml;

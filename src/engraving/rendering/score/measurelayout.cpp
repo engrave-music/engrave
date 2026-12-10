@@ -1,3 +1,18 @@
+module;
+#include <loia/macros/assert.h>
+
+#include "engraving/macros.h"
+#include "muse/macros/global.h"
+
+module engrave.engraving.rendering;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.engraving.editing;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,61 +34,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "measurelayout.h"
-
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/btree.h>
-#include <loia/limits.h>
-#include <loia/types.h>
-#include <loia/vec.h>
-
-#include "arpeggiolayout.h"
-#include "beamlayout.h"
-#include "chordbracketlayout.h"
-#include "chordlayout.h"
-#include "dom/accidental.h"
-#include "dom/ambitus.h"
-#include "dom/barline.h"
-#include "dom/beam.h"
-#include "dom/factory.h"
-#include "dom/keysig.h"
-#include "dom/layoutbreak.h"
-#include "dom/lyrics.h"
-#include "dom/marker.h"
-#include "dom/measure.h"
-#include "dom/measurenumber.h"
-#include "dom/measurerepeat.h"
-#include "dom/mmrest.h"
-#include "dom/mmrestrange.h"
-#include "dom/parenthesis.h"
-#include "dom/part.h"
-#include "dom/score.h"
-#include "dom/spacer.h"
-#include "dom/staff.h"
-#include "dom/system.h"
-#include "dom/tie.h"
-#include "dom/timesig.h"
-#include "dom/tremolosinglechord.h"
-#include "dom/tremolotwochord.h"
-#include "dom/utils.h"
-#include "editing/editkeysig.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
-#include "global/types/text_ops.h"
-#include "horizontalspacing.h"
-#include "layoutcontext.h"
-#include "log.h"
-#include "mmrestlayout.h"
-#include "modifydom.h"
-#include "normalization/normalize.h"
-#include "parenthesislayout.h"
-#include "restlayout.h"
-#include "segmentlayout.h"
-#include "slurtielayout.h"
-#include "tlayout.h"
-#include "tremololayout.h"
-#include "types/typesconv.h"
 
 using namespace mu::engraving;
 using namespace mu::engraving::rtti;

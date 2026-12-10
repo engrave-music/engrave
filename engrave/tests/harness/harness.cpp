@@ -1,25 +1,14 @@
-#include "engrave/tests/harness/harness.h"
+module;
 
-#include <loia/algo.h>
-#include <loia/hash_map.h>
-#include <loia/io.h>
-#include <loia/test.h>
+#include <loia/macros/test.h>
 
-#include "engrave/src/api/handles.h"
-#include "engrave/src/api/pid_support.h"
-#include "engrave/src/api/state.h"
-#include "engrave/src/api/value_codec.h"
-#include "engrave/src/score/json.h"
-#include "engrave/src/score/score_semantic.h"
-#include "engrave/tests/core_test_env.h"
-#include "engraving/dom/engravingobject.h"
-#include "engraving/dom/excerpt.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/segment.h"
-#include "engraving/infrastructure/eidregister.h"
-#include <engrave/fs.h>
+module engrave.test_core;
+
+import loia;
+import loia.test;
+import engrave.fs;
+import engrave.engraving.dom;
+import engrave.internal;
 
 namespace engrave::harness {
 namespace {
@@ -75,7 +64,7 @@ bool register_cases(loia::Span<OpCase> group) {
 
 const loia::Vec<OpCase> &registered_cases() { return cases(); }
 
-MasterScore &master_of(Document &document) { return *DocumentAccess::master_score(document); }
+MasterScore &master_of(Document &document) { return *DocAccess::master_score(document); }
 
 loia::Vec<Score *> scores_of(Document &document) {
     const auto &list = master_of(document).score_list();

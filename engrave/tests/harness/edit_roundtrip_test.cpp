@@ -1,26 +1,11 @@
-#include <loia/algo.h>
-#include <loia/box.h>
-#include <loia/fmt.h>
-#include <loia/initializer_list.h>
-#include <loia/io.h>
-#include <loia/limits.h>
-#include <loia/optional.h>
-#include <loia/span.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/test.h>
-#include <loia/utility.h>
-#include <loia/variant.h>
-#include <loia/vec.h>
+#include <loia/macros/test.h>
 
-#include "engrave/src/api/state.h"
-#include "engrave/src/runtime/score_io.h"
-#include "engrave/tests/core_test_env.h"
-#include "engrave/tests/harness/harness.h"
-#include "engraving/dom/line.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/spanner.h"
-#include <engrave/fs.h>
+import loia;
+import loia.test;
+import engrave.fs;
+import engrave.engraving.dom;
+import engrave.internal;
+import engrave.test_core;
 
 namespace {
 
@@ -71,8 +56,8 @@ void erase_block(loia::String &xml, loia::StrView open_tag, loia::StrView close_
 }
 
 loia::String native_source(engrave::Document &document) {
-    auto exported = music::export_native_score(engrave::DocumentAccess::context(document), engrave::DocumentAccess::project(document),
-                                               "mscx", music::ExportOptions{.standalone_score = true, .transaction_snapshot = true});
+    auto exported = music::export_native_score(engrave::DocAccess::context(document), engrave::DocAccess::project(document), "mscx",
+                                               music::ExportOptions{.standalone_score = true, .transaction_snapshot = true});
     CHECK(exported, "{}", exported.error().message.c_str());
     return exported ? *exported : loia::String{};
 }

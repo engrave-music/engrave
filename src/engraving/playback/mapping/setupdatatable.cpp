@@ -1,5 +1,13 @@
+module engrave.engraving.playback;
+
+import loia;
+import muse.global;
+import muse.draw;
+import muse.mpe;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
 // SPDX-License-Identifier: GPL-3.0-only
-#include "setupdatatable.h"
 
 namespace mu::engraving {
 muse::mpe::PlaybackSetupData resolve_setup_data(loia::Span<const SetupDataEntry> entries, loia::StrView id) {

@@ -19,13 +19,14 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "buffer.h"
 
-#include <loia/algo.h>
-#include <loia/utility.h>
+module;
 
-#include "global/log.h"
-#include "writebudget.h"
+#include "muse/macros/global.h"
+
+module muse.global;
+
+import loia;
 
 using namespace muse;
 using namespace muse::io;

@@ -1,25 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
+
 #include <ft2build.h>
-#include <loia/io.h>
-#include <loia/math.h>
-#include <loia/span.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/thread.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
 #include FT_FREETYPE_H
 
-#include "draw/types/font.h"
-#include "engrave/src/api/state.h"
-#include "engrave/src/audio/engine_audio.h"
-#include "engrave/src/runtime/engine_context.h"
-#include "engrave/src/runtime/fonts_engine_proxy.h"
-#include "engrave/src/runtime/resource_filesystem.h"
-#include "engrave/src/runtime/runtime_assets.h"
-#include "engrave/src/score/json.h"
-#include <engrave/engine.h>
-#include <engrave/fs.h>
+import loia;
+import muse.global;
+import muse.draw;
+import engrave;
+import engrave.fs;
+import engrave.audio.internal;
+import engrave.internal;
 
 namespace {
 void expect(bool value, const char *message) {
@@ -86,7 +76,7 @@ int main(int argc, char **argv) {
     auto opened = public_engine->create_document(create);
     expect(bool(opened), "Cannot create public document for asset tests");
     auto document = loia::move(*opened);
-    auto &context = engrave::DocumentAccess::context(*document);
+    auto &context = engrave::DocAccess::context(*document);
     music::RuntimeAssets &assets = context.assets();
     music::RuntimeFontsEngine *engine = &assets.fonts_engine();
 

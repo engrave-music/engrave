@@ -1,3 +1,14 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import engrave;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,15 +30,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "mscreader.h"
-
-#include "engrave/src/runtime/resource_filesystem.h"
-#include "engraving/engravingerrors.h"
-#include "global/types/text_ops.h"
-#include "io/buffer.h"
-#include "log.h"
-#include "serialization/xmlstreamreader.h"
-#include "serialization/zipreader.h"
 
 //! NOTE The current implementation resolves files by extension.
 //! This will probably be changed in the future.

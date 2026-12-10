@@ -20,20 +20,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "articulationprofilesrepository.h"
+module;
 
-#include <loia/arc.h>
-#include <loia/flat_set.h>
-#include <loia/io_error.h>
-#include <loia/json.h>
-#include <loia/str_view.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+#include "muse/macros/global.h"
 
-#include "global/serialization/json_archive.h"
-#include "internal/articulationstringutils.h"
-#include "log.h"
+module muse.mpe;
+
+import loia;
+import muse.global;
 
 using namespace muse;
 using namespace muse::mpe;

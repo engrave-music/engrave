@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "audioservices.h"
+
+module muse.audio;
+
+import loia;
+import muse.global;
 
 using namespace muse::audio;
 using namespace muse::audio::engine;

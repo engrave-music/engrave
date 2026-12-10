@@ -1,3 +1,14 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import engrave;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,23 +30,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "image.h"
-
-#include <loia/fs.h>
-#include <loia/math.h>
-#include <loia/path.h>
-#include <loia/string.h>
-
-#include "draw/types/pixmap.h"
-#include "engrave/src/runtime/resource_filesystem.h"
-#include "global/types/text_ops.h"
-#include "imageStore.h"
-#include "log.h"
-#include "masterscore.h"
-#include "mscore.h"
-#include "score.h"
-#include "serialization/xmlstreamreader.h"
 
 using namespace mu;
 using namespace muse::draw;

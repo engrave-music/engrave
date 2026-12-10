@@ -1,7 +1,12 @@
-/* SPDX-License-Identifier: GPL-3.0-only */
-#include "layoutdatafactory.h"
+module engrave.engraving.rendering;
 
-#include "layoutdatadispatch.h"
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
+/* SPDX-License-Identifier: GPL-3.0-only */
 
 namespace mu::engraving::rendering::score {
 const EngravingItem::LayoutData &empty_layout_data(ElementType type) {

@@ -1,15 +1,16 @@
-#include "gp67dombuilder.h"
+module;
 
-#include <loia/btree.h>
-#include <loia/diag.h>
-#include <loia/hash_map.h>
-#include <loia/str_view.h>
-#include <loia/types.h>
-#include <loia/vec.h>
+#include <pugixml.hpp>
 
-#include "engraving/types/constants.h"
-#include "global/log.h"
-#include "importexport/import_effects.h"
+#include "muse/macros/global.h"
+
+module engrave.iex.guitarpro;
+
+import loia;
+import muse.global;
+import engrave;
+import engrave.engraving.types;
+import engrave.iex.effects;
 
 using namespace muse;
 

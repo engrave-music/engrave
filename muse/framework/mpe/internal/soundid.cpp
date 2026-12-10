@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "soundid.h"
 
-#include <loia/algo.h>
-#include <loia/hash_map.h>
+module muse.mpe;
+
+import loia;
+import muse.global;
 
 namespace muse::mpe {
 namespace {

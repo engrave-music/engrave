@@ -19,9 +19,11 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "fontmetrics.h"
 
-#include "global/types/text_ops.h"
+module muse.draw;
+
+import loia;
+import muse.global;
 
 using namespace muse;
 using namespace muse::draw;

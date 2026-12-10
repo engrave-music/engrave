@@ -19,29 +19,18 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "importmidi_tuplet.h"
 
-#include <loia/algo.h>
-#include <loia/btree.h>
-#include <loia/flat_set.h>
-#include <loia/hash_map.h>
-#include <loia/math.h>
-#include <loia/string.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+module;
 
-#include "engraving/dom/sig.h"
-#include "global/types/text_ops.h"
-#include "importmidi_chord.h"
-#include "importmidi_inner.h"
-#include "importmidi_operations.h"
-#include "importmidi_quant.h"
-#include "importmidi_timeline.h"
-#include "importmidi_tuplet_detect.h"
-#include "importmidi_tuplet_filter.h"
-#include "importmidi_tuplet_voice.h"
-#include "log.h"
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.iex.midi;
+
+import loia;
+import muse.global;
+import engrave.engraving.dom;
 
 namespace mu::iex::midi { namespace MidiTuplet {
 const loia::FlatMap<int, TupletLimits> &tuplets_limits() {

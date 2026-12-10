@@ -1,3 +1,15 @@
+module;
+#include "engraving/macros.h"
+#include "muse/macros/global.h"
+
+module engrave.engraving.rendering;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,16 +31,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "markerlayout.h"
-
-#include "../dom/barline.h"
-#include "../dom/marker.h"
-#include "../dom/measure.h"
-#include "autoplace.h"
-#include "layoutcontext.h"
-#include "log.h"
-#include "textlayout.h"
 
 using namespace mu::engraving::rendering::score;
 

@@ -1,3 +1,11 @@
+module engrave.engraving.editing;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,14 +27,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "inserttime.h"
-
-#include <loia/vec.h>
-
-#include "../dom/masterscore.h"
-#include "../dom/repeatlist.h"
-#include "../dom/spanner.h"
 
 void mu::engraving::apply_time_insertion(Score &score, Fraction tick, Fraction length, bool unmanaged) {
     if (unmanaged) {

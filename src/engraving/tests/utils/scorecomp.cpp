@@ -20,24 +20,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "scorecomp.h"
+module;
 
-#include <loia/algo.h>
-#include <loia/fmt.h>
-#include <loia/hash_map.h>
-#include <loia/io.h>
-#include <loia/span.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+#include "muse/macros/global.h"
 
-#include "engrave/src/runtime/resource_filesystem.h"
-#include "global/io/buffer.h"
-#include "global/serialization/textstream.h"
-#include "log.h"
-#include "scorerw.h"
+module engrave.engraving.test_utils;
+
+import loia;
+import muse.global;
 
 using namespace mu::engraving;
 using namespace muse;

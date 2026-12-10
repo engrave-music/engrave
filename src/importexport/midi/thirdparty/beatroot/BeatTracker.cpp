@@ -13,10 +13,9 @@
   COPYING included with this distribution for more information.
 */
 
-#include "BeatTracker.h"
-#include "Agent.h"
-#include "AgentList.h"
-#include "Induction.h"
+module engrave.iex.midi.beatroot;
+
+import loia;
 
 namespace BeatTracker {
 

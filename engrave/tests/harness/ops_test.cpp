@@ -1,50 +1,13 @@
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/box.h>
-#include <loia/hash_map.h>
-#include <loia/initializer_list.h>
-#include <loia/limits.h>
-#include <loia/optional.h>
-#include <loia/span.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/test.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/variant.h>
-#include <loia/vec.h>
+#include <loia/macros/test.h>
 
-#include "engrave/src/api/handles.h"
-#include "engrave/src/api/state.h"
-#include "engrave/src/runtime/score_io.h"
-#include "engrave/tests/core_test_env.h"
-#include "engrave/tests/harness/harness.h"
-#include "engraving/automation/tempovalues.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/chordline.h"
-#include "engraving/dom/chordlist.h"
-#include "engraving/dom/deadslapped.h"
-#include "engraving/dom/drumset.h"
-#include "engraving/dom/excerpt.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/harmony.h"
-#include "engraving/dom/instrument.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/mscore.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/rest.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/spanner.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/timesig.h"
-#include "engraving/editing/mutationsession.h"
-#include "engraving/infrastructure/mscreader.h"
-#include "global/io/buffer.h"
-#include "global/serialization/zipreader.h"
-#include "global/serialization/zipwriter.h"
-#include <engrave/fs.h>
+import loia;
+import loia.test;
+import muse.global;
+import engrave.fs;
+import engrave.engraving.dom;
+import engrave.engraving.editing;
+import engrave.internal;
+import engrave.test_core;
 
 namespace {
 
@@ -89,8 +52,8 @@ loia::Optional<loia::Box<engrave::Document>> make_doc(loia::StrView tmpl = "Treb
 }
 
 loia::String native_source(engrave::Document &document) {
-    auto exported = music::export_native_score(engrave::DocumentAccess::context(document), engrave::DocumentAccess::project(document),
-                                               "mscx", music::ExportOptions{.standalone_score = true, .transaction_snapshot = true});
+    auto exported = music::export_native_score(engrave::DocAccess::context(document), engrave::DocAccess::project(document), "mscx",
+                                               music::ExportOptions{.standalone_score = true, .transaction_snapshot = true});
     CHECK(exported, "{}", exported.error().message.c_str());
     return exported ? *exported : loia::String{};
 }
@@ -171,7 +134,7 @@ TEST("Checkpoint/LimitAndCancellationKeepExistingCheckpoint") {
     CHECK(*(*document)->export_score({.format = engrave::Format::MSCX}) == *mscx_before);
 
     // Byte-limit refusal also keeps original checkpoint intact.
-    auto &state = engrave::DocumentAccess::impl(**document);
+    auto &state = engrave::DocAccess::impl(**document);
     state.checkpoint_byte_limit = 1;
     const auto refused = (*document)->checkpoint("before");
     REQUIRE(!refused);
@@ -189,7 +152,7 @@ TEST("Checkpoint/OversizedCaptureStopsOnBudgetAndReplacesNameNearLimit") {
         REQUIRE(document);
         auto &master = master_of(**document);
         master.meta_tags()["large metadata"] = loia::String::repeated('&', 48 * 1024);
-        auto &state = engrave::DocumentAccess::impl(**document);
+        auto &state = engrave::DocAccess::impl(**document);
         state.checkpoint_byte_limit = 64 * 1024;
         int limited_polls = 0;
         const auto rejected = (*document)->checkpoint("large", [&] {
@@ -214,7 +177,7 @@ TEST("Checkpoint/OversizedCaptureStopsOnBudgetAndReplacesNameNearLimit") {
     {
         auto document = open_golden(kFixture);
         REQUIRE(document);
-        auto &state = engrave::DocumentAccess::impl(**document);
+        auto &state = engrave::DocAccess::impl(**document);
         state.checkpoint_byte_limit = 64 * 1024;
         mu::engraving::TempoValues tempo;
         for (int tick = 0; tick < 4096; ++tick) tempo.emplace_back(tick, 2.0 + (tick % 2));
@@ -236,7 +199,7 @@ TEST("Checkpoint/OversizedCaptureStopsOnBudgetAndReplacesNameNearLimit") {
     {
         auto document = open_golden(kFixture);
         REQUIRE(document);
-        const auto &state = engrave::DocumentAccess::impl(**document);
+        const auto &state = engrave::DocAccess::impl(**document);
         const auto baseline = state.capture_snapshot();
         REQUIRE(baseline);
         const loia::String name = loia::String::repeated('x', state.checkpoint_byte_limit - 3 * baseline->byte_count);
@@ -305,7 +268,7 @@ TEST("Checkpoint/PreservesWhitespaceRuntimeTempoSubToleranceOffsetAndInternalRes
         CHECK_NEAR(master_of(**document).tempo_timeline().utick2utime(1920), 8.0 / 9.0, 1e-9);
         CHECK(native_source(**document) == before);
 
-        auto &state = engrave::DocumentAccess::impl(**document);
+        auto &state = engrave::DocAccess::impl(**document);
         state.checkpoint_byte_limit = 0;
         const auto revision = (*document)->revision();
         const auto snapshot = state.capture_snapshot();
@@ -335,7 +298,7 @@ TEST("Checkpoint/RestoresSnapshotAbovePublicImportLimit") {
     }
     master_of(**document).meta_tags()["large metadata"] = loia::String(payload);
     REQUIRE((*document)->checkpoint("large"));
-    REQUIRE(engrave::DocumentAccess::impl(**document).checkpoints.front().snapshot.bytes.size() > 8u * 1024 * 1024);
+    REQUIRE(engrave::DocAccess::impl(**document).checkpoints.front().snapshot.bytes.size() > 8u * 1024 * 1024);
     master_of(**document).meta_tags()["large metadata"] = "changed";
     REQUIRE((*document)->restore_checkpoint("large"));
     CHECK(master_of(**document).meta_tags().at("large metadata") == payload);
@@ -345,7 +308,7 @@ TEST("Checkpoint/UnreadableExcerptLeavesTheLiveDocumentIntact") {
     auto document = open_golden("linked_parts.mscx");
     REQUIRE(document);
     REQUIRE((*document)->checkpoint("linked"));
-    auto &snapshot = engrave::DocumentAccess::impl(**document).checkpoints.front().snapshot;
+    auto &snapshot = engrave::DocAccess::impl(**document).checkpoints.front().snapshot;
     const auto before = native_source(**document);
     const auto revision = (*document)->revision();
     auto original =

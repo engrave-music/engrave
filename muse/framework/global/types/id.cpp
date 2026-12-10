@@ -20,10 +20,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "id.h"
+module muse.global;
 
-#include <loia/charconv.h>
-#include <loia/fmt.h>
+import loia;
 
 using namespace muse;
 

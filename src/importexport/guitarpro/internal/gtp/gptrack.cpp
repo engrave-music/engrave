@@ -1,4 +1,4 @@
-#include "gptrack.h"
+module engrave.iex.guitarpro;
 
 namespace mu::iex::guitarpro {
 void GPTrack::add_sound(Sound sound) {

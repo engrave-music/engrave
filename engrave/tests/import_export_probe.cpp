@@ -1,10 +1,7 @@
-#include <loia/io.h>
-
-#include "engrave/src/runtime/engine_context.h"
-#include "engrave/src/runtime/score_io.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/engravingproject.h"
-#include <engrave/fs.h>
+import loia;
+import engrave.fs;
+import engrave.engraving.dom;
+import engrave.internal;
 
 // Imports a MusicXML file, lays it out and exports MusicXML and MIDI through the
 // engine context.

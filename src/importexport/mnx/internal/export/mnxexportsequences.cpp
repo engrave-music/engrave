@@ -19,47 +19,17 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include <loia/algo.h>
-#include <loia/fmt.h>
-#include <loia/hash_map.h>
-#include <loia/math.h>
-#include <loia/optional.h>
-#include <loia/span.h>
-#include <loia/string.h>
-#include <loia/traits.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
 
-#include "engraving/dom/accidental.h"
-#include "engraving/dom/articulation.h"
-#include "engraving/dom/beam.h"
-#include "engraving/dom/breath.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/chordrest.h"
-#include "engraving/dom/engravingitem.h"
-#include "engraving/dom/instrument.h"
-#include "engraving/dom/key.h"
-#include "engraving/dom/lyrics.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/mscore.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/pitchspelling.h"
-#include "engraving/dom/rest.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/stafftype.h"
-#include "engraving/dom/tie.h"
-#include "engraving/dom/tiejumppointlist.h"
-#include "engraving/dom/tremolosinglechord.h"
-#include "engraving/dom/tremolotwochord.h"
-#include "engraving/dom/tuplet.h"
-#include "engraving/dom/utils.h"
-#include "engraving/editing/transpose.h"
-#include "internal/shared/mnxtypesconv.h"
-#include "log.h"
-#include "mnxexporter.h"
+module;
+
+#include "muse/macros/global.h"
+
+module engrave.iex.mnx;
+
+import loia;
+import muse.global;
+import engrave.engraving.dom;
+import engrave.engraving.editing;
 
 using namespace mu::engraving;
 

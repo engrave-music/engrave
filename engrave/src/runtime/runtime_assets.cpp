@@ -1,36 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Native runtime font services and retained asset storage.
-#include "runtime_assets.h"
+
+module;
 
 #include <ft2build.h>
-#include <loia/arc.h>
-#include <loia/atomic.h>
-#include <loia/box.h>
-#include <loia/expected.h>
-#include <loia/fmt.h>
-#include <loia/io.h>
-#include <loia/optional.h>
-#include <loia/rng.h>
-#include <loia/span.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/traits.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
-
-#include "engrave/src/render/cairo_font_cache.h"
-#include <engrave/fs.h>
 #include FT_FREETYPE_H
-
 #include <zlib.h>
 
-#include "draw/internal/fontprovider.h"
-#include "draw/internal/fontsdatabase.h"
-#include "draw/internal/fontsengine.h"
-#include "draw/types/fontstypes.h"
-#include "fonts_database.h"
-#include "fonts_engine_proxy.h"
-#include "global/types/text_ops.h"
+module muse.draw;
+
+import loia;
+import muse.global;
+import engrave.fs;
 
 namespace music {
 struct RuntimeCacheStore {

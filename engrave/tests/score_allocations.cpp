@@ -2,25 +2,16 @@
 // Windows counting probe only: patch the executable's UCRT import slots. Static
 // engine and codec objects are covered; allocations internal to external DLLs
 // (cairo, system libraries, CRT internals) are outside this accounting boundary.
+
 #include <new> // std::align_val_t / std::nothrow_t in the global operator new overloads
 #include <stdlib.h>
 
 #include <windows.h>
-#include <loia/algo.h>
-#include <loia/alloc.h>
-#include <loia/array.h>
-#include <loia/fmt.h>
-#include <loia/fs.h>
-#include <loia/io.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/time.h>
-#include <loia/types.h>
-#include <loia/utility.h>
 #include <malloc.h>
 
-#include <engrave/engrave.h>
-#include <engrave/fs.h>
+import loia;
+import engrave;
+import engrave.fs;
 
 struct Metrics {
     enum { OP_NEW, OP_DELETE, OP_MALLOC, OP_REALLOC, OP_FREE, OP_CALLOC, OP_ALIGNED_NEW };

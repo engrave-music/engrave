@@ -20,9 +20,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "vorbisdecoder.h"
+module;
 
 #include <stb/stb_vorbis.h>
+
+module muse.audio;
+
+import loia;
 
 int muse::audio::codec::decode_vorbis_memory(const unsigned char *mem, unsigned int len, short **output, unsigned int *channels,
                                              unsigned int *sample_rate) {

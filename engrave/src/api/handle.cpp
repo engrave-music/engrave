@@ -1,6 +1,7 @@
-#include <engrave/handle.h>
+module engrave;
 
-#include "engraving/infrastructure/eid.h"
+import engrave.engraving.types;
+import engrave.engraving.dom;
 
 namespace engrave {
 

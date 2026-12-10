@@ -1,9 +1,9 @@
-#include <loia/algo.h>
-#include <loia/initializer_list.h>
+#include <loia/macros/test.h>
 
-#include "engraving/dom/dummyparent.h"
-#include "engraving/dom/keysig.h"
-#include "handles_test_fixture.h"
+import loia;
+import loia.test;
+import engrave.engraving.dom;
+import engrave.test_core;
 
 using namespace handles_test;
 

@@ -20,19 +20,15 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include <loia/types.h>
+module;
 
-#include "engraving/dom/bracketitem.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/instrtemplate.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/stringtunings.h"
-#include "gtp/gp67dombuilder.h"
-#include "importgtp.h"
-#include "log.h"
-#include "serialization/zipreader.h"
+#include "muse/macros/global.h"
+
+module engrave.iex.guitarpro;
+
+import loia;
+import muse.global;
+import engrave.engraving.dom;
 
 using namespace muse;
 using namespace muse::io;

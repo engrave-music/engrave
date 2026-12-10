@@ -1,3 +1,16 @@
+module;
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.engraving.rendering;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,39 +32,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "stavesharinglayout.h"
-
-#include <loia/algo.h>
-#include <loia/btree.h>
-#include <loia/hash_map.h>
-#include <loia/limits.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-
-#include "dom/breath.h"
-#include "dom/chord.h"
-#include "dom/factory.h"
-#include "dom/hairpin.h"
-#include "dom/instrchange.h"
-#include "dom/keysig.h"
-#include "dom/measure.h"
-#include "dom/note.h"
-#include "dom/part.h"
-#include "dom/partialtie.h"
-#include "dom/pitchspelling.h"
-#include "dom/rest.h"
-#include "dom/score.h"
-#include "dom/sig.h"
-#include "dom/staff.h"
-#include "dom/system.h"
-#include "dom/timesig.h"
-#include "engraving/dom/dummyparent.h"
-#include "global/types/text_ops.h"
-#include "layoutdatastore.h"
-#include "measurelayout.h"
-#include "scorerenderer.h"
-#include "systemheaderlayout.h"
 
 using namespace mu::engraving;
 

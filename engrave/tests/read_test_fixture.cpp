@@ -1,13 +1,13 @@
-#include "read_test_fixture.h"
+module;
 
-#include <loia/algo.h>
-#include <loia/btree.h>
-#include <loia/flat_set.h>
-#include <loia/tuple.h>
-#include <loia/utility.h>
+#include <loia/macros/test.h>
 
-#include "engraving/dom/dummyparent.h"
-#include "engraving/infrastructure/domchildren.h"
+module engrave.test_core;
+
+import loia;
+import loia.test;
+import engrave.engraving.dom;
+import engrave.internal;
 
 namespace read_test {
 
@@ -72,7 +72,7 @@ loia::Optional<loia::Box<engrave::Document>> open_path(loia::StrView path) {
 }
 
 MasterScore &master_of(engrave::Document &document) {
-    MasterScore *master = engrave::DocumentAccess::master_score(document);
+    MasterScore *master = engrave::DocAccess::master_score(document);
     CHECK(master != nullptr);
     return *master;
 }
@@ -464,7 +464,7 @@ void expect_discard_rebuild_parity(engrave::Document &document, mu::engraving::S
         // Exercise page item queries while layout output still contains live shells.
         for (auto *page : score.pages()) loia::ignore = page->items(page->page_bounding_rect());
         const auto layouts = layout_count(score);
-        engrave::DocumentAccess::impl(document).discard_layout_output(score);
+        engrave::DocAccess::impl(document).discard_layout_output(score);
         CHECK(score.layout_data_store() == store);
         CHECK(store->size() == 0u);
         CHECK(score.layout_state.dirty);

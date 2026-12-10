@@ -1,3 +1,13 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,55 +29,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "utils.h"
-
-#include <loia/algo.h>
-#include <loia/btree.h>
-#include <loia/flat_set.h>
-#include <loia/hash_map.h>
-#include <loia/math.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-
-#include "accidental.h"
-#include "arpeggio.h"
-#include "barline.h"
-#include "chord.h"
-#include "chordrest.h"
-#include "clef.h"
-#include "containers.h"
-#include "drumset.h"
-#include "fret.h"
-#include "global/types/text_ops.h"
-#include "harmony.h"
-#include "keysig.h"
-#include "laissezvib.h"
-#include "log.h"
-#include "lyrics.h"
-#include "marker.h"
-#include "masterscore.h"
-#include "measure.h"
-#include "measurenumber.h"
-#include "measurerepeat.h"
-#include "note.h"
-#include "page.h"
-#include "parenthesis.h"
-#include "part.h"
-#include "partialtie.h"
-#include "pitchspelling.h"
-#include "playcounttext.h"
-#include "repeatlist.h"
-#include "rest.h"
-#include "score.h"
-#include "segment.h"
-#include "sig.h"
-#include "spanner.h"
-#include "staff.h"
-#include "system.h"
-#include "tremolosinglechord.h"
-#include "tremolotwochord.h"
-#include "tuplet.h"
 
 using namespace mu;
 

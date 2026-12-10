@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2021 MuseScore Limited and others
 
-#include <loia/arc.h>
-#include <loia/array.h>
-#include <loia/test.h>
-#include <loia/utility.h>
+#include <loia/macros/test.h>
 
-#include "mpe/events.h"
-#include "mpe/tests/utils/articulationutils.h"
+import loia;
+import loia.test;
+import muse.mpe;
+import muse.mpe.test_utils;
 
 using namespace muse::mpe;
 using namespace muse::mpe::tests;

@@ -1,21 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Adapted from partitioncloud/webmscore web/importexport/positionjsonwriter.cpp.
 // The pinned engine revision is the vendor/musescore submodule (docs/dev/fork.md).
-#include "score_positions.h"
 
-#include <loia/algo.h>
-#include <loia/limits.h>
-#include <loia/math.h>
-#include <loia/try.h>
-#include <loia/vec.h>
+module;
 
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/page.h"
-#include "engraving/dom/repeatlist.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/system.h"
+#include <loia/macros/try.h>
+
+module engrave.internal;
+
+import loia;
+import engrave.engraving.dom;
 
 namespace music {
 namespace {

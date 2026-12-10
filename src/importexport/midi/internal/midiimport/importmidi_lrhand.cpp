@@ -19,21 +19,14 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "importmidi_lrhand.h"
 
-#include <loia/btree.h>
-#include <loia/limits.h>
-#include <loia/math.h>
-#include <loia/optional.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+module;
 
-#include "importmidi_chord.h"
-#include "importmidi_fraction.h"
-#include "importmidi_inner.h"
-#include "importmidi_operations.h"
-#include "importmidi_timeline.h"
+#include <loia/macros/assert.h>
+
+module engrave.iex.midi;
+
+import loia;
 
 namespace mu::iex::midi { namespace LRHand {
 bool need_to_split(const MidiTimeline<MidiChord> &chords, GM1Program midi_program, bool is_drum_track) {

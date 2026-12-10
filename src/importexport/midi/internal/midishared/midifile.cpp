@@ -20,18 +20,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "midifile.h"
+module;
 
-#include <loia/algo.h>
-#include <loia/btree.h>
-#include <loia/limits.h>
-#include <loia/math.h>
-#include <loia/types.h>
-#include <loia/utility.h>
+#include "muse/macros/global.h"
 
-#include "containers.h"
-#include "global/io/writebudget.h"
-#include "log.h"
+module engrave.iex.midi;
+
+import loia;
+import muse.global;
 
 using namespace mu::engraving;
 

@@ -1,3 +1,17 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.rw;
+
+import loia;
+import engrave;
+import engrave.testing;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
+extern "C++" {
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,31 +33,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "mscloader.h"
-
-#include <loia/arc.h>
-#include <loia/path.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
-
-#include "../dom/excerpt.h"
-#include "../dom/imageStore.h"
-#include "../dom/masterscore.h"
-#include "../dom/ownedptr.h"
-#include "../engravingerrors.h"
-#include "../style/defaultstyle.h"
-#include "../types/constants.h"
-#include "../types/types.h"
-#include "compat/compatutils.h"
-#include "engraving/automation/automationdata.h"
-#include "engraving/automation/internal/automationrw.h"
-#include "global/io/buffer.h"
-#include "global/types/text_ops.h"
-#include "inoutdata.h"
-#include "log.h"
-#include "reader.h"
-#include "xmlreader.h"
 
 using namespace mu;
 using namespace muse;
@@ -244,3 +233,4 @@ EngravingResult<void> MscLoader::read_master_score(MasterScore *score, XmlReader
 
     return make_error(Err::FILE_CRITICALLY_CORRUPTED, e.error_string());
 }
+} // extern "C++"

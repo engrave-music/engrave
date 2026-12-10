@@ -1,3 +1,11 @@
+module engrave.engraving.rendering;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,14 +27,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "passresetlayoutdata.h"
-
-#include "dom/articulation.h"
-#include "dom/note.h"
-#include "dom/score.h"
-#include "infrastructure/domchildren.h"
-#include "layoutcontext.h"
-#include "layoutdatastore.h"
 
 using namespace mu::engraving;
 using namespace mu::engraving::rendering::score;

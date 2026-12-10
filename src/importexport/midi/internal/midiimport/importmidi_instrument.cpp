@@ -19,29 +19,12 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "importmidi_instrument.h"
 
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/btree.h>
-#include <loia/limits.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+module engrave.iex.midi;
 
-#include "engraving/dom/drumset.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/instrtemplate.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/staff.h"
-#include "engraving/editing/editstaffbrackets.h"
-#include "importmidi_chord.h"
-#include "importmidi_inner.h"
-#include "importmidi_operations.h"
-#include "internal/midishared/generalmidi.h"
+import loia;
+import engrave.engraving.dom;
+import engrave.engraving.editing;
 
 using namespace mu::engraving;
 

@@ -1,15 +1,12 @@
-/* SPDX-License-Identifier: GPL-3.0-only */
-#include <loia/array.h>
-#include <loia/box.h>
-#include <loia/hash_map.h>
-#include <loia/optional.h>
+module engrave.engraving.rendering;
 
-#include "dom/chord.h"
-#include "dom/dummyparent.h"
-#include "dom/score.h"
-#include "dom/segment.h"
-#include "infrastructure/domchildren.h"
-#include "rendering/score/layoutcontext.h"
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
+/* SPDX-License-Identifier: GPL-3.0-only */
 
 using namespace mu::engraving;
 using namespace mu::engraving::rendering::score;

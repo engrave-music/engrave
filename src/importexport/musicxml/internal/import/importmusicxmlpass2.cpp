@@ -20,103 +20,22 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "importmusicxmlpass2.h"
+module;
 
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/box.h>
-#include <loia/btree.h>
-#include <loia/charconv.h>
-#include <loia/hash_map.h>
-#include <loia/math.h>
-#include <loia/optional.h>
-#include <loia/span.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/types.h>
-#include <loia/utf8.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+#include <loia/macros/assert.h>
 
-#include "../shared/musicxmlfonthandler.h"
-#include "../shared/musicxmlsupport.h"
-#include "../shared/musicxmltypes.h"
-#include "containers.h"
-#include "engraving/dom/accidental.h"
-#include "engraving/dom/arpeggio.h"
-#include "engraving/dom/articulation.h"
-#include "engraving/dom/barline.h"
-#include "engraving/dom/beam.h"
-#include "engraving/dom/box.h"
-#include "engraving/dom/breath.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/chordline.h"
-#include "engraving/dom/chordlist.h"
-#include "engraving/dom/chordrest.h"
-#include "engraving/dom/drumset.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/dom/dynamic.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/fermata.h"
-#include "engraving/dom/figuredbass.h"
-#include "engraving/dom/fingering.h"
-#include "engraving/dom/fret.h"
-#include "engraving/dom/glissando.h"
-#include "engraving/dom/gradualtempochange.h"
-#include "engraving/dom/hairpin.h"
-#include "engraving/dom/hammeronpulloff.h"
-#include "engraving/dom/harmony.h"
-#include "engraving/dom/instrchange.h"
-#include "engraving/dom/instrtemplate.h"
-#include "engraving/dom/interval.h"
-#include "engraving/dom/jump.h"
-#include "engraving/dom/keysig.h"
-#include "engraving/dom/line.h"
-#include "engraving/dom/lyrics.h"
-#include "engraving/dom/marker.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/mscore.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/ottava.h"
-#include "engraving/dom/ownedptr.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/pedal.h"
-#include "engraving/dom/pitchspelling.h"
-#include "engraving/dom/rehearsalmark.h"
-#include "engraving/dom/rest.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/slur.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/stafftext.h"
-#include "engraving/dom/tapping.h"
-#include "engraving/dom/tempotext.h"
-#include "engraving/dom/textline.h"
-#include "engraving/dom/tie.h"
-#include "engraving/dom/timesig.h"
-#include "engraving/dom/tremolosinglechord.h"
-#include "engraving/dom/tremolotwochord.h"
-#include "engraving/dom/trill.h"
-#include "engraving/dom/tuplet.h"
-#include "engraving/dom/utils.h"
-#include "engraving/dom/volta.h"
-#include "engraving/editing/editmeasurerepeat.h"
-#include "engraving/editing/transpose.h"
-#include "engraving/engravingerrors.h"
-#include "engraving/internal/engravingfont.h"
-#include "engraving/internal/engravingfontsprovider.h"
-#include "engraving/rendering/score/scorerenderer.h"
-#include "engraving/rendering/score/tlayout.h"
-#include "engraving/types/symnames.h"
-#include "engraving/types/typesconv.h"
-#include "global/types/text_ops.h"
-#include "importexport/import_effects.h"
-#include "importexport/musicxml/internal/musicxmlconfiguration.h"
-#include "importmusicxmllogger.h"
-#include "importmusicxmlnoteduration.h"
-#include "importmusicxmlnotepitch.h"
-#include "importmusicxmlpass1.h"
-#include "importmusicxmltext.h"
-#include "log.h"
+#include "muse/macros/global.h"
+
+module engrave.iex.musicxml;
+
+import loia;
+import muse.global;
+import engrave;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.engraving.rendering;
+import engrave.engraving.editing;
+import engrave.iex.effects;
 
 using namespace muse;
 using namespace mu;

@@ -20,41 +20,17 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "exportmidi.h"
+module;
 
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/btree.h>
-#include <loia/flat_set.h>
-#include <loia/math.h>
-#include <loia/optional.h>
-#include <loia/span.h>
-#include <loia/string.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+#include "muse/macros/global.h"
 
-#include "engrave/src/runtime/resource_filesystem.h"
-#include "engraving/dom/chordrest.h"
-#include "engraving/dom/instrument.h"
-#include "engraving/dom/key.h"
-#include "engraving/dom/lyrics.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/rehearsalmark.h"
-#include "engraving/dom/repeatlist.h"
-#include "engraving/dom/sig.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/tempotimeline.h"
-#include "engraving/playback/flatplaybackscore.h"
-#include "engraving/playback/playbackwalk.h"
-#include "global/interpolation.h"
-#include "global/io/buffer.h"
-#include "global/io/writebudget.h"
-#include "log.h"
-#include "mpe/automationpoint.h"
-#include "mpe/flatevents.h"
-#include "mpe/mpetypes.h"
+module engrave.iex.midi;
+
+import loia;
+import muse.global;
+import muse.mpe;
+import engrave.engraving.dom;
+import engrave.engraving.playback;
 
 using namespace mu::engraving;
 

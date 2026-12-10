@@ -20,50 +20,21 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "importmusicxmlpass1.h"
+module;
 
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/btree.h>
-#include <loia/hash_map.h>
-#include <loia/io.h>
-#include <loia/math.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/types.h>
-#include <loia/utf8.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+#include "engraving/macros.h"
+#include "muse/macros/global.h"
 
-#include "../shared/musicxmlsupport.h"
-#include "../shared/musicxmltypes.h"
-#include "engraving/dom/box.h"
-#include "engraving/dom/bracketitem.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/layoutbreak.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/page.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/sig.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/text.h"
-#include "engraving/dom/timesig.h"
-#include "engraving/dom/utils.h"
-#include "engraving/editing/editstaffbrackets.h"
-#include "engraving/engravingerrors.h"
-#include "engraving/rendering/score/scorerenderer.h"
-#include "engraving/rendering/score/tlayout.h"
-#include "engraving/style/style.h"
-#include "engraving/style/textstyle.h"
-#include "engraving/types/symnames.h"
-#include "global/types/text_ops.h"
-#include "importexport/import_effects.h"
-#include "importexport/musicxml/internal/musicxmlconfiguration.h"
-#include "importmusicxmllogger.h"
-#include "importmusicxmlnoteduration.h"
-#include "log.h"
+module engrave.iex.musicxml;
+
+import loia;
+import muse.global;
+import engrave;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.engraving.rendering;
+import engrave.engraving.editing;
+import engrave.iex.effects;
 
 using namespace mu;
 using namespace muse;

@@ -19,14 +19,17 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "importmidi_operations.h"
 
-#include <loia/str_view.h>
+module;
 
-#include "engrave/src/runtime/resource_filesystem.h"
-#include "global/types/text_ops.h"
-#include "log.h"
-#include "serialization/xmlstreamreader.h"
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.iex.midi;
+
+import loia;
+import muse.global;
 
 namespace mu::iex::midi {
 MidiOperations::Data midi_import_operations;

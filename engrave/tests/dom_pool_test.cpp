@@ -1,57 +1,19 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
+#include <loia/macros/test.h>
 #if defined(__has_include) && __has_include(<__iterator/concepts.h>)
 #include <__iterator/concepts.h>
 #else
 #include <iterator>
 #endif
 
-#include <loia/hash_map.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/vec.h>
-
-#include "engraving/dom/accidental.h"
-#include "engraving/dom/arpeggio.h"
-#include "engraving/dom/articulation.h"
-#include "engraving/dom/beam.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/domid.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/dom/dynamic.h"
-#include "engraving/dom/excerpt.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/glissando.h"
-#include "engraving/dom/hairpin.h"
-#include "engraving/dom/jump.h"
-#include "engraving/dom/layoutbreak.h"
-#include "engraving/dom/lyrics.h"
-#include "engraving/dom/marker.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/measurenumber.h"
-#include "engraving/dom/mmrest.h"
-#include "engraving/dom/mmrestrange.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/page.h"
-#include "engraving/dom/parenthesis.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/rangelock.h"
-#include "engraving/dom/rest.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/slur.h"
-#include "engraving/dom/spacer.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/stafftext.h"
-#include "engraving/dom/system.h"
-#include "engraving/dom/tie.h"
-#include "engraving/dom/tuplet.h"
-#include "engraving/infrastructure/dompoolstore.h"
-#include "engraving/infrastructure/eidregister.h"
-#include "engraving/infrastructure/linkgrouppool.h"
-#include "engraving/infrastructure/sourcehandle.h"
-#include "engraving/infrastructure/typeddompool.h"
-#include "engraving/rendering/score/layoutdatastore.h"
-#include "read_test_fixture.h"
+import loia;
+import loia.test;
+import engrave;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.engraving.rendering;
+import engrave.test_core;
 
 using namespace read_test;
 using namespace mu::engraving;

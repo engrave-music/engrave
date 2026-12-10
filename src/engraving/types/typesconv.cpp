@@ -1,3 +1,13 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,24 +29,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "typesconv.h"
-
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/flat_set.h>
-#include <loia/hash_map.h>
-#include <loia/io.h>
-#include <loia/math.h>
-#include <loia/str_view.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
-
-#include "draw/types/drawtypes.h"
-#include "engraving/dom/guitarbend.h"
-#include "global/types/text_ops.h"
-#include "log.h"
-#include "symnames.h"
 
 using namespace mu;
 using namespace muse::draw;

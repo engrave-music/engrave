@@ -1,15 +1,9 @@
-#include <loia/algo.h>
-#include <loia/hash_map.h>
-#include <loia/initializer_list.h>
-#include <loia/io.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/time.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+#include <loia/macros/test.h>
 
-#include "importexport/midi/internal/midishared/midifile.h"
-#include "read_test_fixture.h"
+import loia;
+import loia.test;
+import engrave.iex.midi;
+import engrave.test_core;
 
 using namespace read_test;
 

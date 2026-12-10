@@ -1,20 +1,8 @@
-#include "engraving/dom/property.h"
+module engrave.internal;
 
-#include <loia/expected.h>
-#include <loia/fmt.h>
-#include <loia/optional.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/utility.h>
-
-#include "engrave/src/api/batch.h"
-#include "engrave/src/api/pid_support.h"
-#include "engrave/src/api/value_codec.h"
-#include "engraving/dom/engravingobject.h"
-#include "engraving/dom/score.h"
-#include "engraving/style/style.h"
-#include "engraving/style/styledef.h"
-#include "global/types/text_ops.h"
+import loia;
+import muse.global;
+import engrave.engraving.dom;
 
 namespace engrave::api {
 namespace {

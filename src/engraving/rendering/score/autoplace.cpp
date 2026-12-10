@@ -1,3 +1,15 @@
+module;
+#include "engraving/macros.h"
+#include "muse/macros/global.h"
+
+module engrave.engraving.rendering;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,22 +31,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "autoplace.h"
-
-#include <loia/flat_set.h>
-#include <loia/types.h>
-
-#include "dom/chordrest.h"
-#include "dom/harmony.h"
-#include "dom/lyrics.h"
-#include "dom/measure.h"
-#include "dom/score.h"
-#include "dom/segment.h"
-#include "dom/spanner.h"
-#include "dom/staff.h"
-#include "dom/system.h"
-#include "log.h"
-#include "style/style.h"
 
 using namespace muse;
 using namespace mu::engraving;

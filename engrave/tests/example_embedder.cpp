@@ -7,14 +7,11 @@
 // each of them to MSCZ, MusicXML, MXL and MIDI; every export is opened again.
 // Exits non-zero on the first failure.
 
-#include <loia/array.h>
-#include <loia/io.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-
-#include <engrave/engine.h>
-#include <engrave/engrave.h>
-#include <engrave/fs.h>
+import loia.core;
+import loia.text;
+import loia.sys;
+import engrave;
+import engrave.fs;
 
 namespace {
 

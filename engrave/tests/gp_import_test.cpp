@@ -10,38 +10,19 @@
 // file, the .gpx fixtures with their reference scores included, has to open.  The
 // reference MSCX files in that directory are not inputs and are skipped.
 
-#include <loia/algo.h>
-#include <loia/effect.h>
-#include <loia/flat_set.h>
-#include <loia/fmt.h>
-#include <loia/initializer_list.h>
-#include <loia/io.h>
-#include <loia/span.h>
-#include <loia/string.h>
-#include <loia/test.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+#include <loia/macros/test.h>
 
-#include "core_test_env.h"
-#include "engrave/src/api/state.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/engravingitem.h"
-#include "engraving/dom/glissando.h"
-#include "engraving/dom/lyrics.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/slur.h"
-#include "engraving/dom/spanner.h"
-#include "global/io/buffer.h"
-#include "global/serialization/zipwriter.h"
-#include "importexport/guitarpro/internal/importgtp.h"
-#include "importexport/import_effects.h"
-#include <engrave/engrave.h>
-#include <engrave/fs.h>
+import loia;
+import loia.test;
+import muse.global;
+import engrave;
+import engrave.engraving.types;
+import engrave.fs;
+import engrave.engraving.dom;
+import engrave.iex.effects;
+import engrave.iex.guitarpro;
+import engrave.internal;
+import engrave.test_core;
 
 namespace {
 
@@ -112,7 +93,7 @@ TEST("GuitarProImport/EveryTestDataFileOpensOrReturnsAnError") {
             continue;
         }
         ++opened;
-        mu::engraving::MasterScore *master = engrave::DocumentAccess::master_score(**document);
+        mu::engraving::MasterScore *master = engrave::DocAccess::master_score(**document);
         REQUIRE(master != nullptr, "a document without a score");
         CHECK(master->first_measure() != nullptr, "a score without a measure");
         CHECK(!master->parts().empty(), "a score without a part");
@@ -160,7 +141,7 @@ TEST("GuitarProImport/CreateSlideFindsPreviousChordAcrossOtherTracksAndSkipsMiss
 
     auto opened = g_engine->open(loia::as_bytes(loia::Span<const char>(xml.data(), xml.size())));
     REQUIRE(opened, "{}", opened.error().message.c_str());
-    MasterScore *master = engrave::DocumentAccess::master_score(**opened);
+    MasterScore *master = engrave::DocAccess::master_score(**opened);
     REQUIRE(master != nullptr);
     Measure *measure = master->first_measure();
     REQUIRE(measure != nullptr);
@@ -358,7 +339,7 @@ TEST("GuitarProImport/GP3SlidesImportAcrossInterveningStaffGraceNoteAndMissingPa
 
     auto opened = g_engine->open(gp3);
     REQUIRE(opened, "{}", opened.error().message.c_str());
-    MasterScore *master = engrave::DocumentAccess::master_score(**opened);
+    MasterScore *master = engrave::DocAccess::master_score(**opened);
     REQUIRE(master != nullptr);
     Measure *measure = master->first_measure();
     REQUIRE(measure != nullptr);
@@ -435,7 +416,7 @@ void expect_slide_layout(mu::engraving::MasterScore *master) {
 TEST("GuitarProImport/GP4ShiftSlidesReachTheNextTwoChordsOnTheirStringAndTrack") {
     auto opened = g_engine->open(slide_file(4));
     REQUIRE(opened, "{}", opened.error().message.c_str());
-    mu::engraving::MasterScore *master = engrave::DocumentAccess::master_score(**opened);
+    mu::engraving::MasterScore *master = engrave::DocAccess::master_score(**opened);
     REQUIRE(master != nullptr);
     expect_slide_layout(master);
     const loia::Vec<loia::String> expected =
@@ -447,7 +428,7 @@ TEST("GuitarProImport/GP4ShiftSlidesReachTheNextTwoChordsOnTheirStringAndTrack")
 TEST("GuitarProImport/GP5ShiftSlidesReachTheNextChordOnTheirStringAndTrack") {
     auto opened = g_engine->open(slide_file(5));
     REQUIRE(opened, "{}", opened.error().message.c_str());
-    mu::engraving::MasterScore *master = engrave::DocumentAccess::master_score(**opened);
+    mu::engraving::MasterScore *master = engrave::DocAccess::master_score(**opened);
     REQUIRE(master != nullptr);
     expect_slide_layout(master);
     const loia::Vec<loia::String> expected = loia::Vec<loia::String>::of("0 0 s2 f2 -> 0 960 s2 f4", "0 1440 s1 f5 -> 0 1920 s1 f7",
@@ -460,7 +441,7 @@ TEST("GuitarProImport/GP5LyricsWithCrLfAndDoubleSpacesPreserveBeatAlignment") {
     using namespace mu::engraving;
     auto opened = g_engine->open(slide_file(5, "foo\r\nbar  baz"));
     REQUIRE(opened, "{}", opened.error().message.c_str());
-    MasterScore *master = engrave::DocumentAccess::master_score(**opened);
+    MasterScore *master = engrave::DocAccess::master_score(**opened);
     REQUIRE(master != nullptr);
 
     loia::Vec<loia::Pair<int, loia::String>> placed;
@@ -671,7 +652,7 @@ TEST("GuitarProImport/GP7SkipMissingRhythmAndMissingBarPreservesTrackAlignment")
     auto skip_two = g_engine->open(two_track_bytes.span(), {.format = engrave::Format::GUITAR_PRO});
     REQUIRE(skip_two, "{}", skip_two.error().message.c_str());
 
-    mu::engraving::MasterScore *master = engrave::DocumentAccess::master_score(**skip_two);
+    mu::engraving::MasterScore *master = engrave::DocAccess::master_score(**skip_two);
     REQUIRE(master != nullptr);
     REQUIRE(master->nstaves() == 2u);
     const mu::engraving::Measure *m = master->first_measure();

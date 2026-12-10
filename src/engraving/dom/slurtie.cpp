@@ -1,3 +1,14 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.rendering;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,26 +30,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "slurtie.h"
-
-#include <loia/limits.h>
-#include <loia/types.h>
-
-#include "authoredoverride.h"
-#include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
-#include "engraving/rendering/score/scorerenderer.h"
-#include "hammeronpulloff.h"
-#include "laissezvib.h"
-#include "log.h"
-#include "note.h"
-#include "page.h"
-#include "partialtie.h"
-#include "score.h"
-#include "slur.h"
-#include "system.h"
-#include "tapping.h"
-#include "tie.h"
 
 using namespace mu;
 using namespace muse::draw;

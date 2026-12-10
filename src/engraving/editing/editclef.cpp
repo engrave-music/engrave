@@ -1,3 +1,14 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.editing;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,22 +30,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "editclef.h"
-
-#include "../dom/chord.h"
-#include "../dom/chordrest.h"
-#include "../dom/clef.h"
-#include "../dom/factory.h"
-#include "../dom/instrument.h"
-#include "../dom/measure.h"
-#include "../dom/note.h"
-#include "../dom/part.h"
-#include "../dom/score.h"
-#include "../dom/segment.h"
-#include "../dom/staff.h"
-#include "engraving/dom/dummyparent.h"
-#include "log.h"
 
 using namespace mu::engraving;
 

@@ -1,18 +1,11 @@
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/fmt.h>
-#include <loia/initializer_list.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/vec.h>
+#include <loia/macros/test.h>
 
-#include "engraving/dom/articulation.h"
-#include "engraving/dom/box.h"
-#include "engraving/dom/keysig.h"
-#include "engraving/engravingproject.h"
-#include "engraving/infrastructure/domchildren.h"
-#include "global/slab_pool.h"
-#include "read_test_fixture.h"
+import loia;
+import loia.test;
+import muse.global;
+import engrave.engraving.dom;
+import engrave.internal;
+import engrave.test_core;
 
 using namespace read_test;
 
@@ -377,7 +370,7 @@ TEST("LayoutDataStore/SingleOwnerChildrenLayoutCopiesAndSpannerTeardownStaySound
     auto *slur_warm = attach_slur(chords[0], chords[1]);
     auto *slur_cold = attach_slur(chords[2], chords[3]);
     spanner_master.ensure_layout();
-    engrave::DocumentAccess::impl(**spanner_doc).discard_layout_output(spanner_master);
+    engrave::DocAccess::impl(**spanner_doc).discard_layout_output(spanner_master);
     REQUIRE(spanner_master.layout_data_store()->size() == 0u);
 
     slur_cold->set_property(Pid::SPANNER_TICKS, Fraction(1, 8));

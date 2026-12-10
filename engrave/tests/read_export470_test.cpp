@@ -1,23 +1,13 @@
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/hash_map.h>
-#include <loia/initializer_list.h>
-#include <loia/optional.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+#include <loia/macros/test.h>
 #include <pugixml.hpp>
 
-#include "engraving/dom/bracketitem.h"
-#include "engraving/dom/chordlist.h"
-#include "engraving/dom/partialtie.h"
-#include "engraving/dom/textlinebase.h"
-#include "engraving/rw/write/write470plan.h"
-#include "global/containers.h"
-#include "global/io/writebudget.h"
-#include "read_test_fixture.h"
-#include "test_json.h"
+import loia;
+import loia.test;
+import muse.global;
+import engrave.engraving.dom;
+import engrave.engraving.rw;
+import engrave.test_json;
+import engrave.test_core;
 
 using namespace read_test;
 

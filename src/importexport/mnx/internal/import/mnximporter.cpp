@@ -19,48 +19,19 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "mnximporter.h"
 
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/box.h>
-#include <loia/fmt.h>
-#include <loia/hash_map.h>
-#include <loia/io.h>
-#include <loia/str_view.h>
-#include <loia/traits.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+module;
 
-#include "engraving/dom/barline.h"
-#include "engraving/dom/bracketitem.h"
-#include "engraving/dom/clef.h"
-#include "engraving/dom/drumset.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/instrtemplate.h"
-#include "engraving/dom/jump.h"
-#include "engraving/dom/keysig.h"
-#include "engraving/dom/marker.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/pitchspelling.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/sig.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/stafftype.h"
-#include "engraving/dom/tempotext.h"
-#include "engraving/dom/timesig.h"
-#include "engraving/dom/volta.h"
-#include "engraving/editing/editstaffbrackets.h"
-#include "engraving/editing/mutationsession.h"
-#include "engraving/types/symnames.h"
-#include "global/types/text_ops.h"
-#include "internal/shared/mnxtypesconv.h"
-#include "log.h"
-#include "model/layout.h"
-#include "model/music.h"
+#include "muse/macros/global.h"
+
+module engrave.iex.mnx;
+
+import loia;
+import muse.global;
+import engrave.mnx.model;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.engraving.editing;
 
 using namespace mu::engraving;
 

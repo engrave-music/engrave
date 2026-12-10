@@ -1,19 +1,11 @@
-#include <engrave/fs.h>
-
-#include <loia/array.h>
-#include <loia/fmt.h>
-#include <loia/rng.h>
-#include <loia/span.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
-
+#include <loia/macros/test.h>
 #ifndef _WIN32
 #include <unistd.h>
 #endif
 
-#include <loia/test.h>
+import loia;
+import loia.test;
+import engrave.fs;
 
 namespace {
 namespace efs = engrave::fs;

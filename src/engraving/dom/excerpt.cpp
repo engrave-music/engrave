@@ -1,3 +1,16 @@
+module;
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.editing;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,55 +32,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "excerpt.h"
-
-#include <loia/btree.h>
-#include <loia/flat_set.h>
-#include <loia/hash_map.h>
-#include <loia/types.h>
-#include <loia/vec.h>
-
-#include "../editing/addremoveelement.h"
-#include "../editing/mutationsession.h"
-#include "../editing/transpose.h"
-#include "barline.h"
-#include "beam.h"
-#include "box.h"
-#include "capo.h"
-#include "chord.h"
-#include "containers.h"
-#include "engraving/dom/dummyparent.h"
-#include "factory.h"
-#include "fret.h"
-#include "global/types/text_ops.h"
-#include "guitarbend.h"
-#include "harmony.h"
-#include "layoutbreak.h"
-#include "log.h"
-#include "lyrics.h"
-#include "masterscore.h"
-#include "measure.h"
-#include "note.h"
-#include "ornament.h"
-#include "page.h"
-#include "part.h"
-#include "partialtie.h"
-#include "rest.h"
-#include "score.h"
-#include "segment.h"
-#include "staff.h"
-#include "stafftype.h"
-#include "style/style.h"
-#include "system.h"
-#include "text.h"
-#include "textline.h"
-#include "tie.h"
-#include "tiemap.h"
-#include "tremolotwochord.h"
-#include "tuplet.h"
-#include "tupletmap.h"
-#include "utils.h"
 
 using namespace mu;
 using namespace mu::engraving;

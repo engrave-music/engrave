@@ -1,19 +1,9 @@
-#include <loia/io.h>
-#include <loia/str_view.h>
+module engrave;
 
-#include "engrave/src/api/state.h"
-#include <engrave/audio.h>
-#include <engrave/error.h>
-#include <engrave/output.h>
+import loia;
+import engrave.internal;
 
 namespace engrave {
-
-void check(bool condition, loia::StrView message) noexcept {
-    if (condition) [[likely]]
-        return;
-    loia::eprintln("engrave: contract violation: {}", message);
-    __builtin_abort();
-}
 
 loia::StrView to_string(ErrorCode code) noexcept {
     switch (code) {

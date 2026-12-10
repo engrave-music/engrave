@@ -19,17 +19,14 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "textstream.h"
 
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/charconv.h>
-#include <loia/span.h>
-#include <loia/types.h>
+module;
 
-#include "global/io/iodevice.h"
-#include "global/io/writebudget.h"
-#include "global/log.h"
+#include "muse/macros/global.h"
+
+module muse.global;
+
+import loia;
 
 using namespace muse;
 

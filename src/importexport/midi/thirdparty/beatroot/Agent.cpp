@@ -13,13 +13,9 @@
   COPYING included with this distribution for more information.
 */
 
-#include "Agent.h"
-#include "BeatTracker.h"
-#include "AgentList.h"
+module engrave.iex.midi.beatroot;
 
-#include <loia/math.h>
-#include <loia/types.h>
-#include <loia/utility.h>
+import loia;
 
 const double AgentParameters::DEFAULT_POST_MARGIN_FACTOR = 0.3;
 const double AgentParameters::DEFAULT_PRE_MARGIN_FACTOR = 0.15;

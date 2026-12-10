@@ -20,9 +20,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "musicxmlvoicedesc.h"
+module engrave.iex.musicxml;
 
-#include "global/types/text_ops.h"
+import muse.global;
 
 using namespace mu::engraving;
 using namespace mu::iex::musicxml;

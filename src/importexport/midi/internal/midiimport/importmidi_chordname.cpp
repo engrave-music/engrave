@@ -19,26 +19,11 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "importmidi_chordname.h"
 
-#include <loia/array.h>
-#include <loia/btree.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/types.h>
-#include <loia/vec.h>
+module engrave.iex.midi;
 
-#include "../midishared/midifile.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/harmony.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/staff.h"
-#include "importmidi_chord.h"
-#include "importmidi_fraction.h"
-#include "importmidi_inner.h"
-#include "importmidi_operations.h"
+import loia;
+import engrave.engraving.dom;
 
 // From XF Format Specifications V 2.01 (January 13, 1999, YAMAHA CORPORATION)
 

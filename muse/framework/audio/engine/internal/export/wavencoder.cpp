@@ -20,15 +20,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "wavencoder.h"
+module;
 
-#include <loia/limits.h>
-#include <loia/types.h>
-#include <loia/utility.h>
+#include "muse/macros/global.h"
 
-#include "../dsp/audiomathutils.h"
-#include "global/io/iodevice.h"
-#include "log.h"
+module muse.audio;
+
+import loia;
+import muse.global;
 
 namespace muse::audio::encode {
 namespace {

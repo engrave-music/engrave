@@ -1,49 +1,16 @@
+module;
+#include <loia/macros/assert.h>
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.editing;
+import engrave.engraving.playback;
+
 /* SPDX-License-Identifier: GPL-3.0-only */
-
-#include "scorecheckpoint.h"
-
-#include <loia/arc.h>
-#include <loia/array.h>
-#include <loia/assert.h>
-#include <loia/box.h>
-#include <loia/btree.h>
-#include <loia/hash_map.h>
-#include <loia/optional.h>
-#include <loia/string.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/variant.h>
-#include <loia/vec.h>
-
-#include "../automation/internal/scoreautomationcontroller.h"
-#include "../dom/excerpt.h"
-#include "../dom/harmony.h"
-#include "../dom/image.h"
-#include "../dom/instrchange.h"
-#include "../dom/instrument.h"
-#include "../dom/laissezvib.h"
-#include "../dom/masterscore.h"
-#include "../dom/measure.h"
-#include "../dom/note.h"
-#include "../dom/part.h"
-#include "../dom/partialtie.h"
-#include "../dom/rangelock.h"
-#include "../dom/repeatlist.h"
-#include "../dom/score.h"
-#include "../dom/scoreorder.h"
-#include "../dom/sharedpart.h"
-#include "../dom/sig.h"
-#include "../dom/spannermap.h"
-#include "../dom/staff.h"
-#include "../dom/staffstate.h"
-#include "../dom/stafftypechange.h"
-#include "../dom/tie.h"
-#include "../dom/tiejumppointlist.h"
-#include "../editing/mutationsession.h"
-#include "../rendering/score/layoutdatastore.h"
-#include "dompoolstore_impl.h"
-#include "eidregister.h"
-#include "linkgrouppool.h"
 
 namespace mu::engraving {
 

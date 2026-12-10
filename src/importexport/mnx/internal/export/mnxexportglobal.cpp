@@ -19,27 +19,16 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include <loia/math.h>
-#include <loia/optional.h>
-#include <loia/types.h>
-#include <loia/utility.h>
 
-#include "engraving/dom/barline.h"
-#include "engraving/dom/engravingitem.h"
-#include "engraving/dom/jump.h"
-#include "engraving/dom/key.h"
-#include "engraving/dom/layoutbreak.h"
-#include "engraving/dom/marker.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/measurebase.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/tempotext.h"
-#include "engraving/dom/timesig.h"
-#include "internal/shared/mnxtypesconv.h"
-#include "log.h"
-#include "mnxexporter.h"
+module;
+
+#include "muse/macros/global.h"
+
+module engrave.iex.mnx;
+
+import loia;
+import muse.global;
+import engrave.engraving.dom;
 
 using namespace mu::engraving;
 

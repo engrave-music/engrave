@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "layout.h"
 
-#include <loia/algo.h>
-#include <loia/str_view.h>
-#include <loia/utility.h>
-#include <loia/variant.h>
+module engrave.mnx.model;
+
+import loia;
 
 namespace mu::iex::mnxio::model {
 
@@ -23,7 +21,7 @@ loia::Optional<loia::Vec<StaffKey>> staff_keys(const Staff &staff) {
         const StaffKey key{source.part.str(), source.staff_or_default()};
         auto *it = loia::find_if(states.begin(), states.end(), [&](const State &state) { return state.key == key; });
         if (it == states.end()) {
-            states.push_back(State{.key = key});
+            states.push_back(State{.key = key, .voices = {}});
             it = states.end() - 1;
         }
         ++it->count;

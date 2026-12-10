@@ -20,14 +20,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "transform.h"
+module muse.draw;
 
-#include <loia/algo.h>
-#include <loia/math.h>
-#include <loia/types.h>
-
-#include "log.h"
-#include "painterpath.h"
+import loia;
+import muse.global;
 
 using namespace muse;
 using namespace muse::draw;

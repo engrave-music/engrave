@@ -1,19 +1,14 @@
+module;
+#include <loia/macros/assert.h>
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+
 /* SPDX-License-Identifier: GPL-3.0-only */
-
-#include "linkgrouppool.h"
-
-#include <loia/assert.h>
-#include <loia/io.h>
-#include <loia/limits.h>
-#include <loia/types.h>
-
-#include "../dom/engravingitem.h"
-#include "../dom/engravingobject.h"
-#include "../dom/masterscore.h"
-#include "../dom/measure.h"
-#include "../dom/score.h"
-#include "../dom/staff.h"
-#include "dompoolstore.h"
 
 namespace mu::engraving {
 

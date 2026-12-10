@@ -1,62 +1,10 @@
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/expected.h>
-#include <loia/hash.h>
-#include <loia/hash_map.h>
-#include <loia/math.h>
-#include <loia/optional.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/traits.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/variant.h>
-#include <loia/vec.h>
+module engrave;
 
-#include "engrave/src/api/handles.h"
-#include "engrave/src/api/state.h"
-#include "engraving/dom/arpeggio.h"
-#include "engraving/dom/articulation.h"
-#include "engraving/dom/barline.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/clef.h"
-#include "engraving/dom/drumset.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/dom/dynamic.h"
-#include "engraving/dom/fermata.h"
-#include "engraving/dom/fret.h"
-#include "engraving/dom/glissando.h"
-#include "engraving/dom/hairpin.h"
-#include "engraving/dom/harmony.h"
-#include "engraving/dom/instrument.h"
-#include "engraving/dom/keysig.h"
-#include "engraving/dom/lyrics.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/measurerepeat.h"
-#include "engraving/dom/mscore.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/ottava.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/pitchspelling.h"
-#include "engraving/dom/rest.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/slur.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/tempotext.h"
-#include "engraving/dom/text.h"
-#include "engraving/dom/tie.h"
-#include "engraving/dom/timesig.h"
-#include "engraving/dom/tremolosinglechord.h"
-#include "engraving/dom/tremolotwochord.h"
-#include "engraving/dom/trill.h"
-#include "engraving/dom/tuplet.h"
-#include "engraving/dom/volta.h"
-#include "engraving/engravingproject.h"
-#include "engraving/types/symnames.h"
-#include "engraving/types/typesconv.h"
-#include "global/types/text_ops.h"
-#include <engrave/music.h>
+import loia;
+import muse.global;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.internal;
 
 namespace engrave {
 namespace {
@@ -816,8 +764,8 @@ Result<void> read_spans(const Score &score, Tick begin, Tick end, const loia::Ve
 } // namespace
 
 Result<MusicWindow> Document::read_music(const MusicRange &range) const {
-    impl_->engine->check_thread();
-    auto selected = select_score(*impl_->project->master_score(), range.score);
+    DocAccess::impl(*this).engine->check_thread();
+    auto selected = select_score(*DocAccess::impl(*this).project->master_score(), range.score);
     if (!selected) return loia::Unexpected(loia::move(selected.error()));
     const auto &score = **selected;
     if (range.first_measure < 0 || range.measure_count <= 0)
@@ -845,7 +793,7 @@ Result<MusicWindow> Document::read_music(const MusicRange &range) const {
             Error{ErrorCode::INVALID_ARGUMENT, "count: window extends past score; expected a count within the remaining bars"});
     const auto count = loia::min(range.measure_count, remaining);
 
-    MusicWindow window{.score = range.score, .revision = impl_->revision};
+    MusicWindow window{.score = range.score, .revision = DocAccess::impl(*this).revision};
     const auto begin = measure->tick();
     auto end = begin;
     ReadBudget budget;

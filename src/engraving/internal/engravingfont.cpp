@@ -1,3 +1,15 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import loia.initializer_list;
+import engrave;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,29 +31,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "engravingfont.h"
-
-#include <loia/algo.h>
-#include <loia/flat_set.h>
-#include <loia/hash_map.h>
-#include <loia/initializer_list.h>
-#include <loia/io.h>
-#include <loia/json.h>
-#include <loia/types.h>
-#include <loia/vec.h>
-
-#include "../style/styledef.h"
-#include "dom/mscore.h"
-#include "draw/internal/fontprovider.h"
-#include "draw/painter.h"
-#include "engrave/src/runtime/resource_filesystem.h"
-#include "engraving/dom/mscore.h"
-#include "engraving/style/styletypes.h"
-#include "engravingfontsprovider.h"
-#include "global/types/text_ops.h"
-#include "log.h"
-#include "smufl.h"
-#include "types/symnames.h"
 
 using namespace mu;
 using namespace muse;

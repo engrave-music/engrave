@@ -10,32 +10,13 @@
 // into one temporary file in the engine's cache directory, which is then read
 // back in chunks and removed.
 
-#include <loia/atomic.h>
-#include <loia/box.h>
-#include <loia/env.h>
-#include <loia/expected.h>
-#include <loia/fmt.h>
-#include <loia/math.h>
-#include <loia/optional.h>
-#include <loia/span.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/traits.h>
-#include <loia/utility.h>
-#include <loia/variant.h>
-#include <loia/vec.h>
+module engrave;
 
-#include "engrave/src/api/handles.h"
-#include "engrave/src/api/state.h"
-#include "engrave/src/audio/engine_audio.h"
-#include "engrave/src/audio/score_audio.h"
-#include "engrave/src/runtime/score_io.h"
-#include "engraving/dom/excerpt.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/score.h"
-#include "engraving/engravingproject.h"
-#include <engrave/document.h>
-#include <engrave/fs.h>
+import loia;
+import engrave.fs;
+import engrave.engraving.dom;
+import engrave.audio.internal;
+import engrave.internal;
 
 namespace engrave {
 namespace {
@@ -150,14 +131,14 @@ loia::String excerpt_name_of(const music::ScoreProject &project, int excerpt_id)
 } // namespace
 
 Result<AudioTracks> Document::audio_tracks(const ScoreSel &selection) {
-    impl_->engine->check_thread();
-    MasterScore &master = *impl_->project->master_score();
+    DocAccess::impl(*this).engine->check_thread();
+    MasterScore &master = *DocAccess::impl(*this).project->master_score();
     const Result<int> excerpt_id = excerpt_id_of(master, selection);
     if (!excerpt_id) return loia::Unexpected(excerpt_id.error());
     const Result<mu::engraving::Score *> selected = select_score(master, selection);
     if (!selected) return loia::Unexpected(selected.error());
-    const Result<MixContext> context =
-        resolve_mix(impl_->audio_defaults, *excerpt_id, **selected, excerpt_name_of(impl_->project, *excerpt_id));
+    const Result<MixContext> context = resolve_mix(DocAccess::impl(*this).audio_defaults, *excerpt_id, **selected,
+                                                   excerpt_name_of(DocAccess::impl(*this).project, *excerpt_id));
     if (!context) return loia::Unexpected(context.error());
 
     AudioTracks result;
@@ -238,14 +219,14 @@ Result<AudioRenderResult> PreparedAudio::run(loia::StrView output_path, loia::Op
 }
 
 Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
-    impl_->engine->check_thread();
+    DocAccess::impl(*this).engine->check_thread();
     const auto format = engine_format(options.format);
     if (!format) return fail(ErrorCode::INVALID_ARGUMENT, "unrecognized audio format");
     if (options.cancelled && (*options.cancelled)()) return fail(ErrorCode::CANCELLED, "audio render cancelled");
-    EngineState &engine = *impl_->engine;
+    EngineState &engine = *DocAccess::impl(*this).engine;
     if (engine.audio_job_active.load(loia::MemoryOrder::Acquire))
         return fail(ErrorCode::RESOURCE_LIMIT, "another audio render is already active");
-    MasterScore &master = *impl_->project->master_score();
+    MasterScore &master = *DocAccess::impl(*this).project->master_score();
     const Result<int> excerpt_id = excerpt_id_of(master, options.score);
     if (!excerpt_id) return loia::Unexpected(excerpt_id.error());
     const Result<mu::engraving::Score *> selected = select_score(master, options.score);
@@ -275,8 +256,8 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
         return fail(ErrorCode::INVALID_ARGUMENT, "reverb_send must be in [0, 1]");
     if (const auto error = mix_error(options.master_volume_db, options.master_balance, "master")) return loia::Unexpected(*error);
 
-    const Result<MixContext> context =
-        resolve_mix(impl_->audio_defaults, *excerpt_id, **selected, excerpt_name_of(impl_->project, *excerpt_id));
+    const Result<MixContext> context = resolve_mix(DocAccess::impl(*this).audio_defaults, *excerpt_id, **selected,
+                                                   excerpt_name_of(DocAccess::impl(*this).project, *excerpt_id));
     if (!context) return loia::Unexpected(context.error());
 
     auto by_track = loia::Vec<const AudioTrackOptions *>::filled(context->tracks.size(), nullptr);
@@ -338,11 +319,12 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
 
     auto prepared = music::prepare_score_audio((*engine.context)->audio(), &master, request);
     if (!prepared) return render_failure(prepared.error());
-    return PreparedAudio(loia::make_box<PreparedAudio::Impl>(engine.audio_job_active, loia::move(*prepared), impl_->revision));
+    return PreparedAudio(
+        loia::make_box<PreparedAudio::Impl>(engine.audio_job_active, loia::move(*prepared), DocAccess::impl(*this).revision));
 }
 
 Result<AudioRenderResult> Document::render_audio(const AudioOptions &options, ByteSink sink) {
-    EngineState &engine = *impl_->engine;
+    EngineState &engine = *DocAccess::impl(*this).engine;
     engine.check_thread();
     loia::Optional<TempFile> file;
     loia::Optional<Result<AudioRenderResult>> rendered;

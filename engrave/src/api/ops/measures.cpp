@@ -1,34 +1,9 @@
+module engrave.internal;
 
-
-#include <loia/expected.h>
-#include <loia/fmt.h>
-#include <loia/limits.h>
-#include <loia/optional.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/traits.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-
-#include "engrave/src/api/batch.h"
-#include "engrave/src/api/value_codec.h"
-#include "engraving/dom/clef.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/dom/engravingitem.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/key.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/measurebase.h"
-#include "engraving/dom/mscore.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/timesig.h"
-#include "engraving/editing/editclef.h"
-#include "engraving/editing/editkeysig.h"
-#include "engraving/editing/edittimesig.h"
-#include "engraving/types/typesconv.h"
+import loia;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.engraving.editing;
 
 namespace engrave::api {
 namespace {

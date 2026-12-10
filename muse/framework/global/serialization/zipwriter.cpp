@@ -19,10 +19,10 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "zipwriter.h"
 
-#include "global/io/iodevice.h"
-#include "internal/zipcontainer.h"
+module muse.global;
+
+import loia;
 
 using namespace muse;
 

@@ -1,34 +1,11 @@
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+
 /* SPDX-License-Identifier: GPL-3.0-only */
-#include "authoredoverride.h"
-
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-
-#include "beam.h"
-#include "chord.h"
-#include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
-#include "engraving/style/styletypes.h"
-#include "engravingitem.h"
-#include "guitarbend.h"
-#include "hammeronpulloff.h"
-#include "line.h"
-#include "lyrics.h"
-#include "masterscore.h"
-#include "note.h"
-#include "parenthesis.h"
-#include "rest.h"
-#include "slurtie.h"
-#include "spanner.h"
-#include "stafftype.h"
-#include "style/style.h"
-#include "style/textstyle.h"
-#include "tapping.h"
-#include "textlinebase.h"
-#include "tremolotwochord.h"
-#include "tuplet.h"
-#include "valuetext.h"
 
 namespace mu::engraving {
 namespace {

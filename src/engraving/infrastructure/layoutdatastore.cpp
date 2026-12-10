@@ -1,27 +1,15 @@
+module;
+#include <loia/macros/assert.h>
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.rendering;
+
 /* SPDX-License-Identifier: GPL-3.0-only */
-#include "rendering/score/layoutdatastore.h"
-
-#include <loia/algo.h>
-#include <loia/assert.h>
-#include <loia/box.h>
-#include <loia/hash_map.h>
-#include <loia/io.h>
-#include <loia/optional.h>
-#include <loia/traits.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
-
-#include "dom/dummyparent.h"
-#include "dom/factory.h"
-#include "dom/masterscore.h"
-#include "dom/ownedptr.h"
-#include "dom/page.h"
-#include "dom/system.h"
-#include "global/slab_pool.h"
-#include "infrastructure/domchildren.h"
-#include "rendering/score/layoutdatadispatch.h"
-#include "rendering/score/scorerenderer.h"
 
 namespace mu::engraving::rendering::score {
 namespace {
@@ -691,6 +679,10 @@ void LayoutDataStore::discard_score_output() {
         output_.pages.clear();
     }
 }
+} // namespace mu::engraving::rendering::score
+
+extern "C++" {
+namespace mu::engraving::rendering::score {
 
 struct ScoreRenderer::ScratchLayouts {
     loia::Vec<loia::Box<LayoutDataStore>> stores;
@@ -730,3 +722,4 @@ void ScoreRenderer::release_layout_data_store(Score &score) {
     if (auto *store = score.layout_data_store()) store->detach_score();
 }
 } // namespace mu::engraving::rendering::score
+} // extern "C++"

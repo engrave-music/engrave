@@ -1,3 +1,16 @@
+module;
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+
+extern "C++" {
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,21 +32,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "groups.h"
-
-#include <loia/algo.h>
-#include <loia/hash_map.h>
-#include <loia/types.h>
-
-#include "chordrest.h"
-#include "durationtype.h"
-#include "log.h"
-#include "measure.h"
-#include "score.h"
-#include "staff.h"
-#include "timesig.h"
-#include "tuplet.h"
 
 using namespace mu;
 
@@ -396,3 +394,4 @@ void Groups::dump(const char *m) const {
     }
 }
 } // namespace mu::engraving
+} // extern "C++"

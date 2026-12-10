@@ -1,12 +1,11 @@
-#include <loia/initializer_list.h>
-#include <loia/test.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+#include <loia/macros/test.h>
 
-#include "engrave/tests/harness/harness.h"
-#include "engraving/dom/excerpt.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/style/style.h"
+import loia;
+import loia.test;
+import engrave;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.test_core;
 
 namespace {
 

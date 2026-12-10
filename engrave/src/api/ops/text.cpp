@@ -2,38 +2,12 @@
 // the generic Add that Factory::create_item and Score::add_element_linked make of one
 // (table-driven; a pair the table does not list is not an operation).
 
-#include <loia/expected.h>
-#include <loia/fmt.h>
-#include <loia/optional.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/traits.h>
-#include <loia/utf8.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+module engrave.internal;
 
-#include "engrave/src/api/batch.h"
-#include "engrave/src/api/pid_support.h"
-#include "engrave/src/api/value_codec.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/chordrest.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/dom/engravingitem.h"
-#include "engraving/dom/engravingobject.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/harmony.h"
-#include "engraving/dom/mscore.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/property.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/tempotext.h"
-#include "engraving/dom/textbase.h"
-#include "engraving/types/constants.h"
-#include "engraving/types/propertyvalue.h"
-#include "engraving/types/types.h"
-#include "engraving/types/typesconv.h"
-#include "global/types/text_ops.h"
+import loia;
+import muse.global;
+import engrave.engraving.types;
+import engrave.engraving.dom;
 
 namespace engrave::api {
 namespace {

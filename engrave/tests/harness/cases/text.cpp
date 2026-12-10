@@ -1,24 +1,9 @@
 // Evidence cases of AddText and Add.
 
-#include <loia/arc.h>
-#include <loia/math.h>
-
-#include "engrave/tests/harness/harness.h"
-#include "engraving/dom/articulation.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/dynamic.h"
-#include "engraving/dom/engravingitem.h"
-#include "engraving/dom/engravingobject.h"
-#include "engraving/dom/excerpt.h"
-#include "engraving/dom/fermata.h"
-#include "engraving/dom/lyrics.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/mscore.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/tempotext.h"
-#include "engraving/dom/textbase.h"
-#include "engraving/types/symnames.h"
-#include "engraving/types/typesconv.h"
+import loia;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.test_core;
 
 namespace engrave::harness { namespace {
 

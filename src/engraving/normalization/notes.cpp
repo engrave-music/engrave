@@ -1,12 +1,11 @@
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+
 // SPDX-License-Identifier: GPL-3.0-only
-#include "notes.h"
-
-#include <loia/vec.h>
-
-#include "dom/chord.h"
-#include "dom/measure.h"
-#include "dom/note.h"
-#include "dom/tie.h"
 
 using namespace mu::engraving;
 

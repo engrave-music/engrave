@@ -20,15 +20,15 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "musicxmlpart.h"
+module;
 
-#include <loia/algo.h>
-#include <loia/types.h>
+#include "muse/macros/global.h"
 
-#include "engraving/dom/interval.h"
-#include "engraving/dom/mscore.h"
-#include "global/types/text_ops.h"
-#include "log.h"
+module engrave.iex.musicxml;
+
+import loia;
+import muse.global;
+import engrave.engraving.dom;
 
 using namespace mu::engraving;
 using namespace mu::iex::musicxml;

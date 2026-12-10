@@ -1,6 +1,9 @@
-#include "dom/masterscore.h"
-#include "domchildren.h"
-#include "sourcehandle.h"
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
 
 namespace mu::engraving {
 

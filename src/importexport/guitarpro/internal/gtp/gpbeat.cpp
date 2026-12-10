@@ -1,6 +1,6 @@
-#include "gpbeat.h"
+module engrave.iex.guitarpro;
 
-#include <loia/algo.h>
+import loia;
 
 namespace mu::iex::guitarpro {
 loia::Pair<int, GPRhythm::RhytmType> GPBeat::lenth() const {

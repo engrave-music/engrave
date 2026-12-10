@@ -1,3 +1,13 @@
+module engrave.engraving.rw;
+
+import loia;
+import engrave;
+import engrave.testing;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,13 +29,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "staffwrite.h"
-
-#include "dom/measure.h"
-#include "dom/score.h"
-#include "dom/staff.h"
-#include "measurewrite.h"
-#include "twrite.h"
 
 using namespace mu::engraving;
 using namespace mu::engraving::write;

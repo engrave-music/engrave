@@ -19,21 +19,15 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "importmidi_tuplet_filter.h"
 
-#include <loia/algo.h>
-#include <loia/btree.h>
-#include <loia/hash_map.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+module;
 
-#include "engraving/dom/mscore.h"
-#include "importmidi_chord.h"
-#include "importmidi_inner.h"
-#include "importmidi_quant.h"
-#include "importmidi_tuplet.h"
-#include "importmidi_tuplet_voice.h"
+#include <loia/macros/assert.h>
+
+module engrave.iex.midi;
+
+import loia;
+import engrave.engraving.dom;
 
 namespace mu::iex::midi { namespace MidiTuplet {
 bool is_more_tuplet_voices_allowed(int voices_in_use, int available_voices) {

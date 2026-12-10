@@ -1,3 +1,10 @@
+module engrave.engraving.types;
+
+import loia;
+import muse.global;
+import muse.draw;
+import muse.mpe;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,10 +26,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "automationdata.h"
-
-#include <loia/utility.h>
 
 using namespace mu::engraving;
 

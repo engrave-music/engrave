@@ -1,3 +1,16 @@
+module;
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.editing;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,46 +32,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "engravingobject.h"
-
-#include <loia/algo.h>
-#include <loia/alloc.h>
-#include <loia/types.h>
-
-#include "../editing/addremoveelement.h"
-#include "beam.h"
-#include "bracketitem.h"
-#include "chord.h"
-#include "chordline.h"
-#include "destroydispatch.h"
-#include "dummyparent.h"
-#include "dynamic.h"
-#include "editing/mutationsession.h"
-#include "engraving/infrastructure/domchildren.h"
-#include "engraving/infrastructure/linkgrouppool.h"
-#include "engraving/style/styletypes.h"
-#include "engravingitem.h"
-#include "global/containers.h"
-#include "hairpin.h"
-#include "log.h"
-#include "masterscore.h"
-#include "measure.h"
-#include "mutationdispatch.h"
-#include "part.h"
-#include "propertydispatch.h"
-#include "score.h"
-#include "sharedpart.h"
-#include "spanner.h"
-#include "staff.h"
-#include "style/textstyle.h"
-#include "textbase.h"
-#include "textlinebase.h"
-#include "timesig.h"
-#include "treedispatch.h"
-#include "tremolotwochord.h"
-#include "tuplet.h"
-#include "types/typesconv.h"
 
 using namespace mu;
 using namespace mu::engraving;

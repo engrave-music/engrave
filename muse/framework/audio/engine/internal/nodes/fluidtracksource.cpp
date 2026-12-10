@@ -20,14 +20,17 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "fluidtracksource.h"
+module;
 
-#include <loia/span.h>
-#include <loia/string.h>
-#include <loia/try.h>
-#include <loia/utility.h>
+#include <loia/macros/try.h>
 
-#include "log.h"
+#include "muse/macros/global.h"
+
+module muse.audio;
+
+import loia;
+import muse.global;
+import muse.mpe;
 
 using namespace muse;
 using namespace muse::audio;

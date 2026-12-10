@@ -14,34 +14,18 @@
 // printed and midiEventsTruncated marks a longer stream. The probe prints one
 // JSON object on stdout; engine and engraving logs go to stderr.
 
-#include <loia/ascii.h>
-#include <loia/charconv.h>
-#include <loia/expected.h>
-#ifndef _WIN32
-#include <loia/fs.h>
-#endif
-#include <loia/io.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/time.h>
-#include <loia/types.h>
-#include <loia/vec.h>
-
-#include "audio/common/soundfonttypes.h"
-#include "engrave/src/audio/engine_audio.h"
-#include "engrave/src/runtime/engine_context.h"
-#include "engrave/src/runtime/score_io.h"
-#include "engrave/src/score/json.h"
-#include "engrave/src/score/score_excerpts.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/engravingproject.h"
-#include "test_json.h"
-#include <engrave/fs.h>
-
 #ifdef _WIN32
 #include <windows.h>
 #include <psapi.h>
 #endif
+
+import loia;
+import muse.audio;
+import engrave.fs;
+import engrave.engraving.dom;
+import engrave.audio.internal;
+import engrave.internal;
+import engrave.test_json;
 
 namespace {
 using Json = music::Json;

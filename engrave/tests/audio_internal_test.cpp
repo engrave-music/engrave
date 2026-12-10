@@ -4,60 +4,35 @@
 #include <fenv.h>
 #include <stdlib.h>
 
-#include <loia/algo.h>
-#include <loia/arc.h>
-#include <loia/atomic.h>
-#include <loia/box.h>
-#include <loia/btree.h>
-#include <loia/env.h>
-#include <loia/expected.h>
-#include <loia/fmt.h>
-#include <loia/math.h>
-#include <loia/optional.h>
-#include <loia/span.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/sync.h>
-#include <loia/thread.h>
-#include <loia/time.h>
-#include <loia/traits.h>
-#include <loia/tuple.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
-
+#include <loia/macros/test.h>
 #if defined(__SSE2__) || defined(_M_X64) || defined(_M_AMD64)
 #include <xmmintrin.h>
 #endif
 
-#include <loia/io.h>
-#include <loia/test.h>
-
-#include "audio/engine/internal/audioengineconfiguration.h"
-#include "audio/engine/internal/export/audioencoder.h"
-#include "audio/engine/internal/nodes/fluidtracksource.h"
-#include "audio/engine/internal/offlinecancellation.h"
-#include "audio/engine/internal/offlinerendersession.h"
-#include "audio/engine/internal/workerpool.h"
-#include "engrave/src/api/state.h"
-#include "engrave/src/audio/engine_audio.h"
-#include "engrave/src/score/score_excerpts.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "global/io/iodevice.h"
-#include "output_fixture.h"
-#include <engrave/fs.h>
+import loia;
+import loia.initializer_list;
+import engrave;
+import loia.test;
+import muse.global;
+import muse.mpe;
+import muse.audio;
+import engrave.fs;
+import engrave.engraving.dom;
+import engrave.audio.internal;
+import engrave.internal;
+import engrave.test_output;
 
 namespace {
 
 // Sets the thread count the way render_audio passes EngineOptions::audio_threads.
 void set_audio_threads(engrave::Document &document, int threads) {
-    auto &engine = *engrave::DocumentAccess::impl(document).engine;
+    auto &engine = *engrave::DocAccess::impl(document).engine;
     engine.audio_threads = threads;
     music::EngineAudioSetup setup;
     setup.sample_rate = engine.audio_sample_rate;
     setup.soundfonts = engine.soundfonts;
     setup.audio_threads = threads;
-    REQUIRE(music::initialize_engine_audio(engrave::DocumentAccess::context(document).audio(), setup));
+    REQUIRE(music::initialize_engine_audio(engrave::DocAccess::context(document).audio(), setup));
 }
 
 struct AutomaticAudioThreads {
@@ -103,8 +78,8 @@ TEST("AudioInternal/RenderAudioRestoresCallerDenormalState") {
     REQUIRE(opened);
     auto &document = **opened;
     REQUIRE(document.render_audio({}, [](loia::Span<const loia::u8>) {}));
-    auto &audio = engrave::DocumentAccess::context(document).audio();
-    auto *master = engrave::DocumentAccess::master_score(document);
+    auto &audio = engrave::DocAccess::context(document).audio();
+    auto *master = engrave::DocAccess::master_score(document);
     const auto output = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."),
                                           loia::format("engrave-denormal-{}.wav", loia::env::current_pid()));
     for (const auto entry_mode : {decltype(Fp::read()){0}, Fp::k_denormal_mask}) {
@@ -217,8 +192,8 @@ TEST("AudioInternal/FlatPlanConstructionFailureDestroysTracksAndRecovers") {
     const auto baseline = render();
     REQUIRE(!baseline.empty());
     REQUIRE(FluidTrack::live_instances() == 0);
-    auto &audio = engrave::DocumentAccess::context(document).audio();
-    auto *master = engrave::DocumentAccess::master_score(document);
+    auto &audio = engrave::DocAccess::context(document).audio();
+    auto *master = engrave::DocAccess::master_score(document);
     music::AudioRenderRequest request;
     request.output_path = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), "engrave-plan-fault.wav");
     for (int count : {0, 1}) {
@@ -306,7 +281,7 @@ TEST("AudioInternal/MeasurelessScorePreservesThreeSecondSilentTail") {
     auto opened = music::test::g_engine->open(music::test::corpus_file("ghost_note.mscx"));
     REQUIRE(opened);
     auto &document = **opened;
-    auto *master = engrave::DocumentAccess::master_score(document);
+    auto *master = engrave::DocAccess::master_score(document);
     master->delete_measures(master->first_measure(), master->last_measure());
     REQUIRE(master->first_measure() == nullptr);
     engrave::AudioOptions options;
@@ -574,7 +549,7 @@ TEST("AudioInternal/ParallelSynthesisIsBitIdenticalAcrossThreadCounts") {
         if (format == engrave::AudioFormat::WAV) wav_serial = loia::move(serial);
     }
     // Four threads did start, so the comparisons above covered the fan-out.
-    CHECK(music::engine_audio_worker_threads(engrave::DocumentAccess::context(document).audio()) >= 4u);
+    CHECK(music::engine_audio_worker_threads(engrave::DocAccess::context(document).audio()) >= 4u);
     set_audio_threads(document, 4);
     for (int repeat = 0; repeat < 2; ++repeat) REQUIRE(render_bytes(document, engrave::AudioFormat::WAV) == wav_serial, "{}", repeat);
 }
@@ -588,8 +563,8 @@ TEST("AudioInternal/MidiHookKeepsSynthesisSerialAndOrdered") {
     REQUIRE(opened);
     auto &document = **opened;
     const AutomaticAudioThreads restore{document};
-    auto &audio = engrave::DocumentAccess::context(document).audio();
-    auto *master = engrave::DocumentAccess::master_score(document);
+    auto &audio = engrave::DocAccess::context(document).audio();
+    auto *master = engrave::DocAccess::master_score(document);
     const auto path = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), "engrave-parallel-hook.wav");
     using Captured = loia::Tuple<loia::u32, loia::u32, loia::u64>;
     const auto capture = [&](int threads) {
@@ -639,7 +614,7 @@ TEST("AudioInternal/ParallelSynthesisMatchesSerialAcrossRoundingModesAndSrandSee
     REQUIRE(::fesetround(FE_TONEAREST) == 0);
     set_audio_threads(document, 4);
     REQUIRE(!render_bytes(document, engrave::AudioFormat::WAV).empty());
-    REQUIRE(music::engine_audio_worker_threads(engrave::DocumentAccess::context(document).audio()) >= 4u);
+    REQUIRE(music::engine_audio_worker_threads(engrave::DocAccess::context(document).audio()) >= 4u);
 
     for (const int mode : {FE_TOWARDZERO, FE_TONEAREST}) {
         REQUIRE(::fesetround(mode) == 0);
@@ -653,8 +628,8 @@ TEST("AudioInternal/ParallelSynthesisMatchesSerialAcrossRoundingModesAndSrandSee
     // Mutating rounding mode inside the cancellation callback during synthesis
     // must keep serial and parallel output bit-identical while preserving the
     // callback's rounding change on return.
-    auto &audio = engrave::DocumentAccess::context(document).audio();
-    auto *master = engrave::DocumentAccess::master_score(document);
+    auto &audio = engrave::DocAccess::context(document).audio();
+    auto *master = engrave::DocAccess::master_score(document);
     const auto path = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), "engrave-parallel-mid-round.wav");
     const auto render_with_mid_synthesis_flip = [&](int threads) {
         CHECK(::fesetround(FE_TONEAREST) == 0);
@@ -811,7 +786,7 @@ TEST("AudioInternal/AsyncEncodeAndOverlapMatchSerialForEveryFormat") {
         set_audio_threads(document, 4);
         CHECK(render_bytes(document, c.format, c.bit_depth) == serial, "format={} bit_depth={}", static_cast<int>(c.format), c.bit_depth);
     }
-    CHECK(music::engine_audio_worker_threads(engrave::DocumentAccess::context(document).audio()) >= 4u);
+    CHECK(music::engine_audio_worker_threads(engrave::DocAccess::context(document).audio()) >= 4u);
 }
 
 // Integer WAV samples are the float render converted by the PCM rule
@@ -853,8 +828,8 @@ TEST("AudioInternal/AsyncEncoderStaysOnOneThreadAndReportsFailures") {
     REQUIRE(opened);
     auto &document = **opened;
     const AutomaticAudioThreads restore{document};
-    auto &audio = engrave::DocumentAccess::context(document).audio();
-    auto *master = engrave::DocumentAccess::master_score(document);
+    auto &audio = engrave::DocAccess::context(document).audio();
+    auto *master = engrave::DocAccess::master_score(document);
     const auto path = temp_output("engrave-async-failures", ".wav");
     set_audio_threads(document, 4);
     const auto baseline = render_bytes(document, engrave::AudioFormat::WAV, 0);
@@ -945,8 +920,8 @@ TEST("AudioInternal/CancellationAcrossAllPhasesAndPublicationRecovers") {
     auto &document = **opened;
     const auto baseline = render_bytes(document, engrave::AudioFormat::WAV, 0);
     REQUIRE(baseline.size() > 1u << 20);
-    auto &audio = engrave::DocumentAccess::context(document).audio();
-    auto *master = engrave::DocumentAccess::master_score(document);
+    auto &audio = engrave::DocAccess::context(document).audio();
+    auto *master = engrave::DocAccess::master_score(document);
     const auto path = temp_output("engrave-cancel-phases", ".wav");
 
     // 1. Every internal pipeline phase polls on the owner thread, cleans up output, and recovers.
@@ -989,7 +964,7 @@ TEST("AudioInternal/CancellationAcrossAllPhasesAndPublicationRecovers") {
     }
 
     // 3. Public API: pre-publication cancel, mid-publication cancel, and cache cleanup.
-    const auto &state = *engrave::DocumentAccess::impl(document).engine;
+    const auto &state = *engrave::DocAccess::impl(document).engine;
     const auto check_cache_removed = [&] {
         const auto intermediate =
             engrave::fs::join(state.cache_dir, loia::format("engrave-audio-{}-{}.wav", loia::env::current_pid(), state.audio_render_index));
@@ -1040,8 +1015,8 @@ TEST("AudioInternal/ParallelAndAsyncEncodeCancellationDrainsAndReusesWorkers") {
     set_audio_threads(document, 4);
     const auto baseline = render_bytes(document, engrave::AudioFormat::WAV, 0);
     REQUIRE(!baseline.empty());
-    auto &audio = engrave::DocumentAccess::context(document).audio();
-    auto *master = engrave::DocumentAccess::master_score(document);
+    auto &audio = engrave::DocAccess::context(document).audio();
+    auto *master = engrave::DocAccess::master_score(document);
     const auto workers = music::engine_audio_worker_threads(audio);
     REQUIRE(workers >= 4u);
     const auto path = temp_output("engrave-async-cancel", ".wav");
@@ -1309,8 +1284,8 @@ TEST("AudioInternal/PreparedAudioHoldsTheEngineUntilDestroyed") {
     auto &document = **opened;
     const auto baseline = render_chars(document, {});
     REQUIRE(!baseline.empty());
-    auto &audio = engrave::DocumentAccess::context(document).audio();
-    const auto &engine = *engrave::DocumentAccess::impl(document).engine;
+    auto &audio = engrave::DocAccess::context(document).audio();
+    const auto &engine = *engrave::DocAccess::impl(document).engine;
     const RemoveFile output{temp_output("engrave-prepared-lane", ".wav")};
     {
         auto first = document.prepare_audio({});
@@ -1323,7 +1298,7 @@ TEST("AudioInternal/PreparedAudioHoldsTheEngineUntilDestroyed") {
         REQUIRE(!rendered);
         CHECK(rendered.error().code == engrave::ErrorCode::RESOURCE_LIMIT);
         // The driver refuses a second render and a setup change by itself.
-        const auto driver = music::prepare_score_audio(audio, engrave::DocumentAccess::master_score(document), {});
+        const auto driver = music::prepare_score_audio(audio, engrave::DocAccess::master_score(document), {});
         REQUIRE(!driver);
         CHECK(driver.error().failure == music::AudioRenderResult::Failure::RESOURCE_LIMIT);
         music::EngineAudioSetup setup;
@@ -1506,13 +1481,13 @@ TEST("AudioInternal/SkipsSynthInstantiationForMutedExcludedAndNoteFreeTracks") {
         open_options);
     REQUIRE(opened, "{}", opened.error().message.c_str());
     auto &document = **opened;
-    auto &audio = engrave::DocumentAccess::context(document).audio();
+    auto &audio = engrave::DocAccess::context(document).audio();
     // Ensure audio services and SoundFonts are initialized for direct prepare_score_audio calls.
     if (!music::engine_audio_initialized(audio)) {
         REQUIRE(document.render_audio({}, [](loia::Span<const loia::u8>) {}));
     }
 
-    auto *master = engrave::DocumentAccess::master_score(document);
+    auto *master = engrave::DocAccess::master_score(document);
     REQUIRE(music::generate_score_excerpts(master).has_value());
     const auto tracks_res = music::engine_audio_tracks(master);
     REQUIRE(tracks_res, "{}", tracks_res.error().message.c_str());
@@ -1643,8 +1618,8 @@ TEST("AudioInternal/AllMutedAndRestOnlyScoresEmitExactSilentAudioWithZeroSynths"
     REQUIRE(unmuted_result, "{}", unmuted_result.error().message.c_str());
     REQUIRE(unmuted_result->frames > 0u);
 
-    auto &audio = engrave::DocumentAccess::context(document).audio();
-    auto *master = engrave::DocumentAccess::master_score(document);
+    auto &audio = engrave::DocAccess::context(document).audio();
+    auto *master = engrave::DocAccess::master_score(document);
     const auto tracks_res = music::engine_audio_tracks(master);
     REQUIRE(tracks_res, "{}", tracks_res.error().message.c_str());
     const auto &tracks = *tracks_res;
@@ -1710,7 +1685,7 @@ TEST("AudioInternal/AllMutedAndRestOnlyScoresEmitExactSilentAudioWithZeroSynths"
         music::test::g_engine->open(loia::as_bytes(loia::Span<const char>(rest_only.data(), rest_only.size())), open_options);
     REQUIRE(opened_rest, "{}", opened_rest.error().message.c_str());
     auto &rest_doc = **opened_rest;
-    auto *rest_master = engrave::DocumentAccess::master_score(rest_doc);
+    auto *rest_master = engrave::DocAccess::master_score(rest_doc);
     auto prepared_rest = music::prepare_score_audio(audio, rest_master, {});
     REQUIRE(prepared_rest, "{}", prepared_rest.error().error.c_str());
     CHECK(prepared_rest->synth_track_count() == 0u);

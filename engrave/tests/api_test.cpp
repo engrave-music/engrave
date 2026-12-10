@@ -2,50 +2,21 @@
 //
 //   engrave_api_test --assets=<resources> [loia::test options]
 //
+
 #include <stdlib.h>
 
 #include <cairo/cairo.h>
-#include <loia/algo.h>
-#include <loia/box.h>
-#include <loia/hash_map.h>
-#include <loia/initializer_list.h>
-#include <loia/limits.h>
-#include <loia/optional.h>
-#include <loia/span.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/sync.h>
-#include <loia/test.h>
-#include <loia/thread.h>
-#include <loia/time.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+#include <loia/macros/test.h>
 
-#include "core_test_env.h"
-#include "draw/painter.h"
-#include "engrave/src/api/handles.h"
-#include "engrave/src/api/sniff.h"
-#include "engrave/src/runtime/engine_context.h"
-#include "engrave/src/runtime/runtime_assets.h"
-#include "engrave/tests/harness/harness.h"
-#include "engraving/dom/bend.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/drumset.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/mscore.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/pitchspelling.h"
-#include "engraving/dom/repeatlist.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/spanner.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/tie.h"
-#include "engraving/dom/volta.h"
-#include "global/types/text_ops.h"
-#include <engrave/engrave.h>
-#include <engrave/fs.h>
+import loia;
+import loia.test;
+import muse.global;
+import muse.draw;
+import engrave;
+import engrave.fs;
+import engrave.engraving.dom;
+import engrave.internal;
+import engrave.test_core;
 
 namespace {
 

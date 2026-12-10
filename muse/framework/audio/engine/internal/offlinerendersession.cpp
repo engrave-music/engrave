@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "offlinerendersession.h"
 
-#include <loia/algo.h>
-#include <loia/try.h>
-#include <loia/types.h>
-#include <loia/utility.h>
+module;
 
-#include "log.h"
-#include "offlinecancellation.h"
-#include "offlinetiming.h"
-#include "playbackcapture.h"
-#include "workerpool.h"
+#include <loia/macros/try.h>
+
+#include "muse/macros/global.h"
+
+module muse.audio;
+
+import loia;
+import muse.global;
+import muse.mpe;
+
 using namespace muse;
 using namespace muse::audio;
 using namespace muse::audio::engine;

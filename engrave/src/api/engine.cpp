@@ -1,42 +1,20 @@
-#include <engrave/engine.h>
+module;
 
-#include <loia/algo.h>
-#include <loia/arc.h>
-#include <loia/atomic.h>
-#include <loia/box.h>
-#include <loia/expected.h>
-#include <loia/fmt.h>
-#include <loia/hash_map.h>
-#include <loia/optional.h>
-#include <loia/span.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/sync.h>
-#include <loia/traits.h>
-#include <loia/try.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+#include <loia/macros/try.h>
 
-#include "engrave/src/api/handles.h"
-#include "engrave/src/api/mnx.h"
-#include "engrave/src/api/sniff.h"
-#include "engrave/src/api/state.h"
-#include "engrave/src/runtime/runtime_assets.h"
-#include "engrave/src/runtime/version.h"
-#include "engrave/src/score/json.h"
-#include "engraving/dom/drumset.h"
-#include "engraving/dom/instrtemplate.h"
-#include "engraving/dom/instrument.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/mscore.h"
-#include "engraving/dom/text.h"
-#include "engraving/engravingproject.h"
-#include "global/types/text_ops.h"
-#include <engrave/fs.h>
+module engrave;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.fs;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.internal;
+import engrave.audio.internal;
 
 namespace engrave {
 namespace {
-loia::Mutex<loia::Weak<EngineState>> s_active_engine;
 
 const char *backend_name(Format format) {
     switch (format) {
@@ -94,15 +72,19 @@ void apply_metadata(mu::engraving::MasterScore *score, const CreateOptions &opti
 }
 } // namespace
 
-Engine::Engine(PrivateTag, loia::Box<Impl> impl) : impl_(loia::move(impl)) {}
+namespace {
+EngineState *(*s_engine_impl_state_fn)(const void *) noexcept = nullptr;
+} // namespace
 
-void EngineState::release(loia::Arc<EngineState> state) noexcept {
-    // The weak slot expires before teardown starts. Keep startup excluded until
-    // the final owner's reset finishes cleaning up process globals.
-    const auto active = s_active_engine.lock();
-    if (state.use_count() == 1)
-        check(!state->audio_job_active.load(loia::MemoryOrder::Acquire), "Engine destroyed while a PreparedAudio is still active");
-    { auto doomed = loia::move(state); }
+struct Engine::Impl {
+    loia::Arc<EngineState> state;
+    Result<loia::Box<Document>> open_input(loia::StrView bytes, const OpenOptions &options);
+};
+
+extern "C" void *engrave_internal_engine_impl_state(const void *engine_impl) noexcept { return s_engine_impl_state_fn(engine_impl); }
+
+Engine::Engine(PrivateTag, loia::Box<Impl> impl) : impl_(loia::move(impl)) {
+    s_engine_impl_state_fn = [](const void *p) noexcept -> EngineState * { return static_cast<const Engine::Impl *>(p)->state.get(); };
 }
 
 Result<loia::Box<Engine>> Engine::create(const EngineOptions &options) {
@@ -125,7 +107,7 @@ Result<loia::Box<Engine>> Engine::create(const EngineOptions &options) {
         if (ext != ".sf2" && ext != ".sf3")
             return fail(ErrorCode::INVALID_ARGUMENT, "a SoundFont is an .sf2 or .sf3 file, not '" + soundfont + "'");
     }
-    auto active = s_active_engine.lock();
+    auto active = active_engine_mutex().lock();
     if (!active->expired()) return fail(ErrorCode::UNSUPPORTED, "an Engine or one of its Documents is still active");
 
     auto state = loia::make_arc<EngineState>();
@@ -308,7 +290,7 @@ Result<loia::Box<Document>> Engine::Impl::open_input(loia::StrView bytes, const 
         return fail(ErrorCode::INVALID_INPUT, "the score has malformed or duplicated element ids: " + repairs.front().message);
     }
     diagnostics.append_range(repairs.as_span());
-    return Document::Impl::make(state, loia::move(*project), loia::move(audio_defaults), loia::move(diagnostics));
+    return DocumentState::make(state, loia::move(*project), loia::move(audio_defaults), loia::move(diagnostics));
 }
 
 Result<loia::Box<Document>> Engine::open(loia::StrView file, const OpenOptions &options) {
@@ -362,7 +344,7 @@ Result<loia::Box<Document>> Engine::create_document(const CreateOptions &options
     }
     music::ScoreProject project = loia::move(*loaded);
     apply_metadata(project->master_score(), options);
-    return Document::Impl::make(impl_->state, loia::move(project), {}, {});
+    return DocumentState::make(impl_->state, loia::move(project), {}, {});
 }
 
 } // namespace engrave

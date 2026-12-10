@@ -20,7 +20,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "ivndecorrelation.h"
+module muse.audio;
+
+import loia;
 
 namespace muse::audio::fx {
 const float ivn15_ms[64][15] = {

@@ -1,3 +1,17 @@
+module;
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.rendering;
+import engrave.engraving.editing;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -24,88 +38,6 @@
  \file
  Implementation of class Score (partial).
 */
-
-#include "score.h"
-
-#include <loia/algo.h>
-#include <loia/flat_set.h>
-#include <loia/hash_map.h>
-#include <loia/io.h>
-#include <loia/math.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-
-#include "../rendering/paddingtable.h"
-#include "anchors.h"
-#include "beam.h"
-#include "box.h"
-#include "capo.h"
-#include "chord.h"
-#include "clef.h"
-#include "containers.h"
-#include "dummyparent.h"
-#include "editing/addremoveelement.h"
-#include "editing/editclef.h"
-#include "editing/editkeysig.h"
-#include "editing/editstaffbrackets.h"
-#include "editing/editstavesharing.h"
-#include "editing/mutationsession.h"
-#include "editing/transpose.h"
-#include "engraving/infrastructure/domchildren.h"
-#include "engraving/infrastructure/dompoolstore_impl.h"
-#include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
-#include "engraving/internal/engravingfont.h"
-#include "engraving/rendering/score/scorerenderer.h"
-#include "excerpt.h"
-#include "factory.h"
-#include "fret.h"
-#include "glissando.h"
-#include "global/types/text_ops.h"
-#include "guitarbend.h"
-#include "harmony.h"
-#include "imageStore.h"
-#include "instrchange.h"
-#include "instrtemplate.h"
-#include "key.h"
-#include "keysig.h"
-#include "log.h"
-#include "lyrics.h"
-#include "masterscore.h"
-#include "measure.h"
-#include "mscore.h"
-#include "note.h"
-#include "ottava.h"
-#include "page.h"
-#include "palmmute.h"
-#include "part.h"
-#include "partialtie.h"
-#include "pitchspelling.h"
-#include "rehearsalmark.h"
-#include "rendering/score/layoutdatastore.h"
-#include "repeatlist.h"
-#include "rest.h"
-#include "scoreorder.h"
-#include "segment.h"
-#include "sharedpart.h"
-#include "sig.h"
-#include "slur.h"
-#include "staff.h"
-#include "stafftextbase.h"
-#include "stafftype.h"
-#include "style/defaultstyle.h"
-#include "style/style.h"
-#include "synthesizerstate.h"
-#include "system.h"
-#include "systemdivider.h"
-#include "tempotext.h"
-#include "tempotimeline.h"
-#include "text.h"
-#include "tie.h"
-#include "tiemap.h"
-#include "timesig.h"
-#include "tuplet.h"
-#include "utils.h"
-#include "volta.h"
 
 using namespace mu;
 using namespace muse;

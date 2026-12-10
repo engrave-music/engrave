@@ -1,3 +1,17 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.rw;
+
+import loia;
+import engrave;
+import engrave.testing;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
+extern "C++" {
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,24 +33,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "xmlwriter.h"
-
-#include <loia/diag.h>
-#include <loia/span.h>
-#include <loia/types.h>
-#include <loia/utf8.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
-
-#include "dom/engravingitem.h"
-#include "dom/property.h"
-#include "global/io/buffer.h"
-#include "global/io/writebudget.h"
-#include "global/serialization/textstream.h"
-#include "global/types/text_ops.h"
-#include "log.h"
-#include "types/typesconv.h"
 
 using namespace mu;
 using namespace mu::engraving;
@@ -419,3 +415,4 @@ void XmlWriter::fail(loia::String message) {
 
 loia::String XmlWriter::xml_string(const loia::String &s) { return muse::text_ops::xml_escape(s); }
 } // namespace mu::engraving
+} // extern "C++"

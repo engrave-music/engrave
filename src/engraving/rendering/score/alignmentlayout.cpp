@@ -1,3 +1,14 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.rendering;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,25 +30,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "alignmentlayout.h"
-
-#include <loia/algo.h>
-#include <loia/btree.h>
-#include <loia/hash_map.h>
-
-#include "dom/chord.h"
-#include "dom/dynamic.h"
-#include "dom/expression.h"
-#include "dom/fret.h"
-#include "dom/hairpin.h"
-#include "dom/hammeronpulloff.h"
-#include "dom/harmony.h"
-#include "dom/system.h"
-#include "dom/tapping.h"
-#include "dom/text.h"
-#include "draw/fontmetrics.h"
-#include "systemlayout.h"
 
 namespace mu::engraving::rendering::score {
 void AlignmentLayout::align_items_group(const loia::Vec<EngravingItem *> &elements, const System *system) {

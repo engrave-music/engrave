@@ -1,3 +1,14 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.rendering;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,53 +30,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "line.h"
-
-#include <loia/algo.h>
-#include <loia/io.h>
-#include <loia/limits.h>
-#include <loia/math.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-
-#include "anchors.h"
-#include "authoredoverride.h"
-#include "barline.h"
-#include "chord.h"
-#include "containers.h"
-#include "dynamic.h"
-#include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
-#include "engraving/internal/engravingfont.h"
-#include "engraving/rendering/score/scorerenderer.h"
-#include "glissando.h"
-#include "gradualtempochange.h"
-#include "guitarbend.h"
-#include "hairpin.h"
-#include "harmonicmark.h"
-#include "letring.h"
-#include "log.h"
-#include "lyrics.h"
-#include "measure.h"
-#include "note.h"
-#include "noteline.h"
-#include "ottava.h"
-#include "page.h"
-#include "palmmute.h"
-#include "part.h"
-#include "pedal.h"
-#include "pickscrape.h"
-#include "rasgueado.h"
-#include "score.h"
-#include "segment.h"
-#include "staff.h"
-#include "system.h"
-#include "textline.h"
-#include "trill.h"
-#include "utils.h"
-#include "vibrato.h"
-#include "volta.h"
-#include "whammybar.h"
 
 using namespace mu;
 using namespace mu::engraving;

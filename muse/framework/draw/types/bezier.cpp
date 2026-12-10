@@ -20,9 +20,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "bezier.h"
+module muse.draw;
 
-#include "global/realfn.h"
+import loia;
+import muse.global;
 
 using namespace muse;
 using namespace muse::draw;

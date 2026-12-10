@@ -1,3 +1,14 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.editing;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,35 +30,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "editmeasures.h"
-
-#include <loia/types.h>
-#include <loia/vec.h>
-
-#include "../dom/chord.h"
-#include "../dom/chordrest.h"
-#include "../dom/clef.h"
-#include "../dom/engravingitem.h"
-#include "../dom/instrchange.h"
-#include "../dom/key.h"
-#include "../dom/keysig.h"
-#include "../dom/measure.h"
-#include "../dom/note.h"
-#include "../dom/page.h"
-#include "../dom/part.h"
-#include "../dom/repeatlist.h"
-#include "../dom/score.h"
-#include "../dom/segment.h"
-#include "../dom/spanner.h"
-#include "../dom/staff.h"
-#include "../dom/stafftypechange.h"
-#include "../dom/system.h"
-#include "../dom/tie.h"
-#include "../dom/utils.h"
-#include "dom/masterscore.h"
-#include "log.h"
-#include "rendering/score/layoutdatastore.h"
 
 using namespace muse;
 using namespace mu::engraving;

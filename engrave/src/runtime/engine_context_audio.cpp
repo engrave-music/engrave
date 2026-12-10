@@ -1,7 +1,7 @@
-#include <loia/box.h>
+module engrave.internal;
 
-#include "engine_context.h"
-#include "engrave/src/audio/engine_audio.h"
+import loia;
+import engrave.audio.internal;
 
 namespace music {
 EngineAudio &EngineContext::audio() const {

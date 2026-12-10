@@ -1,10 +1,9 @@
 // Focused export probe for the preserved independent 4.7.6 reader.
-#include <loia/io.h>
-#include <loia/str_view.h>
 
-#include "engrave/src/score/json.h"
-#include <engrave/engrave.h>
-#include <engrave/fs.h>
+import loia;
+import engrave;
+import engrave.fs;
+import engrave.internal;
 
 int main(int argc, char **argv) {
     if (argc != 6 && argc != 7) {

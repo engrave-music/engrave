@@ -1,18 +1,8 @@
-#include "sniff.h"
+module engrave.internal;
 
-#include <loia/algo.h>
-#include <loia/ascii.h>
-#include <loia/json.h>
-#include <loia/optional.h>
-#include <loia/span.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/traits.h>
-
-#include "global/io/byteview.h"
-#include "global/serialization/xmlstreamreader.h"
-#include "global/serialization/zipreader.h"
-#include <engrave/fs.h>
+import loia;
+import muse.global;
+import engrave.fs;
 
 namespace engrave {
 namespace {

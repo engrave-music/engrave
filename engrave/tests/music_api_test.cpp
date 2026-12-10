@@ -1,20 +1,9 @@
+#include <loia/macros/test.h>
 
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/box.h>
-#include <loia/expected.h>
-#include <loia/optional.h>
-#include <loia/span.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/test.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
-
-#include "engrave/tests/core_test_env.h"
-#include "engrave/tests/read_test_fixture.h"
-#include "engraving/dom/stafftext.h"
-#include "engraving/dom/tempotext.h"
+import loia;
+import loia.test;
+import engrave.engraving.dom;
+import engrave.test_core;
 
 namespace {
 using namespace engrave;

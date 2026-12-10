@@ -14,16 +14,10 @@
 // This uses the upstream initialization routine without allocating a detached
 // AddExcerpt undo command, and owns each created excerpt until addExcerpt().
 
-#include "score_excerpts.h"
+module engrave.internal;
 
-#include <loia/traits.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
-
-#include "engraving/dom/excerpt.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/score.h"
+import loia;
+import engrave.engraving.dom;
 
 namespace music {
 namespace {

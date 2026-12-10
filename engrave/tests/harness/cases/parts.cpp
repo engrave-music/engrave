@@ -1,17 +1,10 @@
 // Evidence cases of AddPart, RemovePart, AddStaff, RemoveStaff and
 // GenerateExcerpts.
 
-#include <loia/arc.h>
-
-#include "engrave/src/api/handles.h"
-#include "engrave/tests/harness/harness.h"
-#include "engraving/dom/excerpt.h"
-#include "engraving/dom/instrtemplate.h"
-#include "engraving/dom/instrument.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/staff.h"
+import loia;
+import engrave.engraving.dom;
+import engrave.internal;
+import engrave.test_core;
 
 namespace engrave::harness { namespace {
 

@@ -1,3 +1,11 @@
+module engrave.engraving.rendering;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,22 +27,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "chordbracketlayout.h"
-
-#include <loia/algo.h>
-#include <loia/math.h>
-#include <loia/utility.h>
-
-#include "chordlayout.h"
-#include "dom/chord.h"
-#include "dom/chordbracket.h"
-#include "dom/engravingitem.h"
-#include "dom/note.h"
-#include "dom/part.h"
-#include "dom/segment.h"
-#include "horizontalspacing.h"
-#include "tlayout.h"
 
 using namespace muse;
 using namespace mu::engraving;

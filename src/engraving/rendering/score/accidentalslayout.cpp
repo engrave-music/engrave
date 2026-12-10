@@ -1,3 +1,14 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.rendering;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-CLA-applies
@@ -19,25 +30,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "accidentalslayout.h"
-
-#include <loia/algo.h>
-#include <loia/btree.h>
-#include <loia/hash_map.h>
-#include <loia/limits.h>
-#include <loia/math.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-
-#include "../paddingtable.h"
-#include "dom/accidental.h"
-#include "dom/chord.h"
-#include "dom/note.h"
-#include "dom/score.h"
-#include "layoutcontext.h"
-#include "log.h"
-#include "shape.h"
-#include "tlayout.h"
 
 using namespace mu::engraving;
 using namespace mu::engraving::rendering::score;

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "music.h"
+module engrave.mnx.model;
 
-#include <loia/types.h>
-#include <music_theory/music_theory.hpp>
+import loia;
+
+#include "../thirdparty/music_theory/music_theory.hpp"
 
 namespace mu::iex::mnxio::model {
 

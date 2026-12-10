@@ -20,21 +20,19 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "flacencoder.h"
+module;
 
 #include <stdlib.h>
 
 #include <FLAC/metadata.h>
 #include <FLAC/stream_encoder.h>
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/types.h>
-#include <loia/vec.h>
 
-#include "../dsp/audiomathutils.h"
-#include "../offlinecancellation.h"
-#include "global/io/iodevice.h"
-#include "log.h"
+#include "muse/macros/global.h"
+
+module muse.audio;
+
+import loia;
+import muse.global;
 
 namespace muse::audio::encode {
 struct FlacMetadataGuard {

@@ -1,3 +1,14 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.editing;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,16 +30,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "editstyle.h"
-
-#include "../dom/chordlist.h"
-#include "../dom/score.h"
-#include "editing/editpagelocks.h"
-#include "editing/editsystemlocks.h"
-#include "editing/mutationsession.h"
-#include "engraving/internal/engravingfontsprovider.h"
-#include "log.h"
 
 using namespace mu::engraving;
 
@@ -53,6 +54,7 @@ static void change_chord_style(Score *score) {
     score->chord_list()->set_custom_chord_list(style.style_v(Sid::CHORD_STYLE).value<ChordStylePreset>() == ChordStylePreset::CUSTOM);
 }
 
+extern "C++" {
 void mu::engraving::apply_style_replacement(Score &owner, const MStyle &style, bool overlap) {
     auto *score = &owner;
     const double before_spatium = score->style().spatium();
@@ -89,6 +91,7 @@ bool mu::engraving::style_value_refreshes_chords(Sid id) {
         default: return false;
     }
 }
+} // extern "C++"
 
 static void change_style_value(Score *score, Sid idx, const PropertyValue &old_value, const PropertyValue &new_value) {
     score->style().set(idx, new_value);
@@ -109,6 +112,7 @@ static void change_style_value(Score *score, Sid idx, const PropertyValue &old_v
     }
 }
 
+extern "C++" {
 void mu::engraving::apply_style_values(Score &score, loia::Span<const StyleValue> values) {
     bool changed = false;
     for (const auto &value : values) {
@@ -119,6 +123,7 @@ void mu::engraving::apply_style_values(Score &score, loia::Span<const StyleValue
     }
     if (changed) score.style_changed();
 }
+} // extern "C++"
 
 //---------------------------------------------------------
 //   EditStyle

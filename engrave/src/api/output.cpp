@@ -1,31 +1,13 @@
-#include <loia/algo.h>
-#include <loia/atomic.h>
-#include <loia/expected.h>
-#include <loia/fmt.h>
-#include <loia/io.h>
-#include <loia/limits.h>
-#include <loia/optional.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/sync.h>
-#include <loia/thread.h>
-#include <loia/time.h>
-#include <loia/traits.h>
-#include <loia/try.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+module;
 
-#include "engrave/src/api/handles.h"
-#include "engrave/src/api/state.h"
-#include "engrave/src/render/score_render.h"
-#include "engrave/src/runtime/worker_threads.h"
-#include "engrave/src/score/export_options.h"
-#include "engrave/src/score/score_positions.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/score.h"
-#include "engraving/engravingproject.h"
-#include "global/pollwait.h"
-#include <engrave/document.h>
+#include <loia/macros/try.h>
+
+module engrave;
+
+import loia;
+import muse.global;
+import engrave.engraving.dom;
+import engrave.internal;
 
 namespace engrave {
 namespace {
@@ -223,29 +205,22 @@ loia::Optional<Result<RenderOutput>> render_png_pages(const music::EngineContext
 
 } // namespace
 
-namespace api {
-loia::UniqueFn<void() const> &on_png_encoders_joined_for_test() {
-    thread_local loia::UniqueFn<void() const> hook;
-    return hook;
-}
-} // namespace api
-
 Result<loia::i32> Document::page_count(const ScoreSel &selection) {
-    impl_->engine->check_thread();
-    const Result<mu::engraving::Score *> selected = select_score(*impl_->project->master_score(), selection);
+    DocAccess::impl(*this).engine->check_thread();
+    const Result<mu::engraving::Score *> selected = select_score(*DocAccess::impl(*this).project->master_score(), selection);
     if (!selected) return loia::Unexpected(selected.error());
-    impl_->ensure_layout(**selected);
+    DocAccess::impl(*this).ensure_layout(**selected);
     return static_cast<loia::i32>((*selected)->npages());
 }
 
 Result<RenderOutput> Document::render(const RenderOptions &options) {
-    impl_->engine->check_thread();
+    DocAccess::impl(*this).engine->check_thread();
     const char *format_name = backend_name(options.format);
     if (!format_name) return fail(ErrorCode::INVALID_ARGUMENT, "Unsupported render format");
-    const Result<mu::engraving::Score *> selected = select_score(*impl_->project->master_score(), options.score);
+    const Result<mu::engraving::Score *> selected = select_score(*DocAccess::impl(*this).project->master_score(), options.score);
     if (!selected) return loia::Unexpected(selected.error());
     mu::engraving::Score &score = **selected;
-    impl_->ensure_layout(score);
+    DocAccess::impl(*this).ensure_layout(score);
 
     if (options.dpi < min_render_dpi || options.dpi > max_render_dpi) {
         return fail(ErrorCode::INVALID_ARGUMENT,
@@ -275,7 +250,7 @@ Result<RenderOutput> Document::render(const RenderOptions &options) {
     RenderOutput output;
     if (options.format == RenderFormat::PDF) {
         backend.max_bytes = options.max_bytes;
-        auto data = music::render_score(**impl_->engine->context, &score, format, backend);
+        auto data = music::render_score(**DocAccess::impl(*this).engine->context, &score, format, backend);
         if (!data) return loia::Unexpected(loia::move(data.error()));
         output.document = bytes_of(*data);
         return output;
@@ -288,9 +263,11 @@ Result<RenderOutput> Document::render(const RenderOptions &options) {
                        (loia::SteadyClock::now() - started).as_s_f64());
     };
     if (options.format == RenderFormat::PNG && last > first) {
-        workers = loia::min(music::render_worker_threads(impl_->engine->audio_threads), static_cast<loia::usize>(last - first + 1));
+        workers = loia::min(music::render_worker_threads(DocAccess::impl(*this).engine->audio_threads),
+                            static_cast<loia::usize>(last - first + 1));
         if (workers > 1) {
-            if (auto encoded = render_png_pages(**impl_->engine->context, score, backend, first, last, workers, options.max_bytes)) {
+            if (auto encoded =
+                    render_png_pages(**DocAccess::impl(*this).engine->context, score, backend, first, last, workers, options.max_bytes)) {
                 if (*encoded) report_wall();
                 return loia::move(*encoded);
             }
@@ -302,7 +279,7 @@ Result<RenderOutput> Document::render(const RenderOptions &options) {
     for (loia::i32 page = first; page <= last; ++page) {
         backend.page = page;
         if (options.max_bytes) backend.max_bytes = *options.max_bytes - total_bytes;
-        auto data = music::render_score(**impl_->engine->context, &score, format, backend);
+        auto data = music::render_score(**DocAccess::impl(*this).engine->context, &score, format, backend);
         if (!data) return loia::Unexpected(loia::move(data.error()));
         total_bytes += data->size();
         output.pages.push_back(bytes_of(*data));
@@ -314,13 +291,13 @@ Result<RenderOutput> Document::render(const RenderOptions &options) {
 Result<Positions> Document::positions(PositionKind kind, const ScoreSel &selection) { return positions(kind, selection, {}); }
 
 Result<Positions> Document::positions(PositionKind kind, const ScoreSel &selection, const CaptureOptions &capture) {
-    impl_->engine->check_thread();
+    DocAccess::impl(*this).engine->check_thread();
     if (kind != PositionKind::MEASURE && kind != PositionKind::SEGMENT) return fail(ErrorCode::INVALID_ARGUMENT, "unknown position kind");
     const auto cancelled = [&] { return capture.cancelled && (*capture.cancelled)(); };
     if (cancelled()) return fail(ErrorCode::CANCELLED, "position capture cancelled");
-    const auto selected = select_score(*impl_->project->master_score(), selection);
+    const auto selected = select_score(*DocAccess::impl(*this).project->master_score(), selection);
     if (!selected) return loia::Unexpected(selected.error());
-    impl_->ensure_layout(**selected);
+    DocAccess::impl(*this).ensure_layout(**selected);
     if ((*selected)->npages() == 0) return fail(ErrorCode::INVALID_ARGUMENT, "the score has no pages");
 
     if (cancelled()) return fail(ErrorCode::CANCELLED, "position capture cancelled");

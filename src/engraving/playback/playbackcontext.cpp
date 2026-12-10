@@ -1,3 +1,17 @@
+module;
+#include <loia/macros/try.h>
+
+#include "muse/macros/global.h"
+
+module engrave.engraving.playback;
+
+import loia;
+import muse.global;
+import muse.draw;
+import muse.mpe;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,37 +33,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "playbackcontext.h"
-
-#include <loia/algo.h>
-#include <loia/arc.h>
-#include <loia/flat_set.h>
-#include <loia/math.h>
-#include <loia/try.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-
-#include "dom/lyrics.h"
-#include "dom/measure.h"
-#include "dom/measurerepeat.h"
-#include "dom/part.h"
-#include "dom/playtechannotation.h"
-#include "dom/repeatlist.h"
-#include "dom/score.h"
-#include "dom/segment.h"
-#include "dom/soundflag.h"
-#include "dom/staff.h"
-#include "dom/stafftext.h"
-#include "engraving/automation/automationdata.h"
-#include "global/checkedbuf.h"
-#include "global/containers.h"
-#include "global/realfn.h"
-#include "log.h"
-#include "playbackrelease.h"
-#include "types/constants.h"
-#include "utils/arrangementutils.h"
-#include "utils/expressionutils.h"
 
 using namespace mu::engraving;
 using namespace muse;
@@ -287,12 +270,14 @@ DynamicAutomationLayers PlaybackContext::dynamic_level_layers(const track_idx_t 
             if (curve->cbegin()->first > 0) {
                 AutomationPoint natural_point;
                 natural_point.value.out_value = real_t(::mu::engraving::natural_dynamic_level) / real_t(::muse::mpe::max_dynamic_level);
-                levels.emplace_hint(levels.end(), static_cast<usecs_t>(expanded_timeline.utick2utime(0) * 1000000), natural_point.value);
+                levels.emplace_hint(levels.end(), static_cast<muse::mpe::usecs_t>(expanded_timeline.utick2utime(0) * 1000000),
+                                    natural_point.value);
             }
 
             for (const auto &[tick, point] : *curve) {
                 if (checkpoint && (*checkpoint)()) return result;
-                levels.emplace_hint(levels.end(), static_cast<usecs_t>(expanded_timeline.utick2utime(tick) * 1000000), point.value);
+                levels.emplace_hint(levels.end(), static_cast<muse::mpe::usecs_t>(expanded_timeline.utick2utime(tick) * 1000000),
+                                    point.value);
             }
             entry = converted.emplace(curve, loia::make_arc<const DynamicAutomationMap>(loia::move(levels))).first;
         }

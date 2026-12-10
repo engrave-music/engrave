@@ -4,55 +4,13 @@
 // staves, the measures, the signatures - from the score code in
 // engrave/src/score/, so that a read says what the host's own tools said.
 
-#include <loia/algo.h>
-#include <loia/expected.h>
-#include <loia/fmt.h>
-#include <loia/hash_map.h>
-#include <loia/limits.h>
-#include <loia/math.h>
-#include <loia/optional.h>
-#include <loia/span.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/traits.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/variant.h>
-#include <loia/vec.h>
+module engrave;
 
-#include "engrave/src/api/handles.h"
-#include "engrave/src/api/pid_support.h"
-#include "engrave/src/api/state.h"
-#include "engrave/src/api/value_codec.h"
-#include "engrave/src/score/score_metadata.h"
-#include "engraving/dom/authoredoverride.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/engravingitem.h"
-#include "engraving/dom/engravingobject.h"
-#include "engraving/dom/excerpt.h"
-#include "engraving/dom/keysig.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/measurebase.h"
-#include "engraving/dom/page.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/property.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/spanner.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/stafftype.h"
-#include "engraving/dom/tempotext.h"
-#include "engraving/dom/textbase.h"
-#include "engraving/dom/timesig.h"
-#include "engraving/engravingproject.h"
-#include "engraving/internal/engravingconfiguration.h"
-#include "engraving/style/sid.h"
-#include "engraving/style/style.h"
-#include "engraving/types/constants.h"
-#include "engraving/types/typesconv.h"
-#include <engrave/document.h>
-#include <engrave/query.h>
+import loia;
+import muse.global;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.internal;
 
 namespace engrave {
 namespace {
@@ -738,8 +696,8 @@ Order order_of(const ElementInfo &element, int score) {
 } // namespace
 
 Result<Outline> Document::outline(const ScoreSel &selection) {
-    impl_->engine->check_thread();
-    MasterScore &master = *impl_->project->master_score();
+    DocAccess::impl(*this).engine->check_thread();
+    MasterScore &master = *DocAccess::impl(*this).project->master_score();
     const Result<Score *> selected = select_score(master, selection);
     if (!selected) return loia::Unexpected(selected.error());
     Score &score = **selected;
@@ -774,7 +732,7 @@ Result<Outline> Document::outline(const ScoreSel &selection) {
     outline.timesig = text("timesig");
     outline.mscore_version = text("mscoreVersion");
     outline.file_version = int_field("fileVersion");
-    outline.pages = current_pages(score, impl_->revision, impl_->engine->font_generation);
+    outline.pages = current_pages(score, DocAccess::impl(*this).revision, DocAccess::impl(*this).engine->font_generation);
     outline.measure_count = int_field("measures");
     outline.key = int_field("keysig");
     outline.duration = double_field("duration");
@@ -782,17 +740,17 @@ Result<Outline> Document::outline(const ScoreSel &selection) {
     fill_parts(outline, score);
     fill_measures(outline, score);
     fill_signatures(outline, score);
-    fill_excerpts(outline, master, impl_->revision, impl_->engine->font_generation);
+    fill_excerpts(outline, master, DocAccess::impl(*this).revision, DocAccess::impl(*this).engine->font_generation);
     return outline;
 }
 
 Result<QueryResult> Document::query(const Query &request) {
-    impl_->engine->check_thread();
-    MasterScore &master = *impl_->project->master_score();
+    DocAccess::impl(*this).engine->check_thread();
+    MasterScore &master = *DocAccess::impl(*this).project->master_score();
     const Result<Score *> selected = select_score(master, request.score);
     if (!selected) return loia::Unexpected(selected.error());
     Score &score = **selected;
-    if (request.layout_boxes) impl_->ensure_layout(score);
+    if (request.layout_boxes) DocAccess::impl(*this).ensure_layout(score);
 
     if (request.limit == 0) return fail(ErrorCode::INVALID_ARGUMENT, "a query limit is at least 1");
     if (request.limit > max_query_results) {
@@ -900,14 +858,14 @@ Result<QueryResult> Document::query(const Query &request) {
 }
 
 Result<loia::Vec<PropertyRead>> Document::get(const Ref &target, const loia::Vec<loia::String> &props) {
-    impl_->engine->check_thread();
-    MasterScore &master = *impl_->project->master_score();
+    DocAccess::impl(*this).engine->check_thread();
+    MasterScore &master = *DocAccess::impl(*this).project->master_score();
     if (const auto *address = loia::get_if<Address>(&target)) {
         if (const auto *spanner_seg = loia::get_if<SpannerSegmentAddress>(address)) {
             const auto spanner = resolve(master, spanner_seg->spanner);
             if (!spanner) return loia::Unexpected(spanner.error());
             if (!spanner->object->is_spanner()) return fail(ErrorCode::INVALID_ARGUMENT, "a spanner segment address names a spanner");
-            impl_->ensure_layout(*spanner->object->score());
+            DocAccess::impl(*this).ensure_layout(*spanner->object->score());
             const Result<ResolvedSpannerSegment> resolved = resolve_spanner_segment(master, *spanner_seg);
             if (!resolved) return loia::Unexpected(resolved.error());
             const loia::StrView type_name = mu::engraving::TConv::to_xml(resolved->segment_type);
@@ -940,7 +898,7 @@ Result<loia::Vec<PropertyRead>> Document::get(const Ref &target, const loia::Vec
                                 if constexpr (loia::SameAs<A, PageAddress> || loia::SameAs<A, SystemAddress>) {
                                     const auto selected = select_score(master, address.score);
                                     if (!selected) return fail(ErrorCode::STALE_HANDLE, selected.error().message);
-                                    impl_->ensure_layout(**selected);
+                                    DocAccess::impl(*this).ensure_layout(**selected);
                                 }
                                 return {};
                             },

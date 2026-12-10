@@ -1,6 +1,8 @@
-#include <loia/initializer_list.h>
+#include <loia/macros/test.h>
 
-#include "read_test_fixture.h"
+import loia;
+import loia.test;
+import engrave.test_core;
 
 using namespace read_test;
 

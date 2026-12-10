@@ -1,17 +1,14 @@
-#include "score_imports.h"
+module;
 
-#include <loia/diag.h>
-#include <loia/fmt.h>
-#include <loia/span.h>
-#include <loia/traits.h>
-#include <loia/try.h>
+#include <loia/macros/try.h>
 
-#include "engrave/src/runtime/resource_filesystem.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/editing/editstyle.h"
-#include "engraving/engravingerrors.h"
-#include "global/io/byteview.h"
-#include "importexport/guitarpro/internal/importgtp.h"
+module engrave.internal;
+
+import loia;
+import muse.global;
+import engrave.engraving.dom;
+import engrave.engraving.editing;
+import engrave.iex.guitarpro;
 
 namespace music {
 namespace {

@@ -1,8 +1,9 @@
-#include "chordbracket.h"
+module engrave.engraving.dom;
 
-#include "engraving/style/styletypes.h"
-#include "score.h"
-#include "style/style.h"
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
 
 namespace mu::engraving {
 static const ElementStyle chord_bracket_style = ElementStyle::of(StyledProperty{Sid::CHORD_BRACKET_HOOK_LEN, Pid::BRACKET_HOOK_LEN});

@@ -1,21 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Existing upstream project examples retain the repository GPL-3.0-only licence.
 
-#include <loia/span.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/test.h>
-#include <loia/vec.h>
+#include <loia/macros/test.h>
 
-#include "core_test_env.h"
-#include "engrave/src/api/state.h"
-#include "engrave/src/score/score_semantic.h"
-#include "engraving/dom/masterscore.h"
-#include "importexport/mnx/internal/export/mnxexporter.h"
-#include "model/document.h"
-#include "test_json.h"
-#include <engrave/engrave.h>
-#include <engrave/fs.h>
+import loia;
+import loia.test;
+import engrave;
+import engrave.fs;
+import engrave.mnx.model;
+import engrave.engraving.dom;
+import engrave.iex.mnx;
+import engrave.internal;
+import engrave.test_json;
+import engrave.test_core;
 
 namespace {
 auto &engine = engrave::test::core_env().engine;
@@ -23,7 +20,7 @@ auto &mnx_out = engrave::test::core_env().mnx_out;
 const loia::String data = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "src/importexport/mnx/tests/data/project_examples");
 using Json = music::Json;
 
-Json events(engrave::Document &doc) { return music::json_at(music::semantic_dump(engrave::DocumentAccess::master_score(doc)), "events"); }
+Json events(engrave::Document &doc) { return music::json_at(music::semantic_dump(engrave::DocAccess::master_score(doc)), "events"); }
 
 auto open_mnx(loia::StrView s) {
     return engine->open(loia::as_bytes(loia::Span<const char>(s.data(), s.size())), {.format = engrave::Format::MNX});
@@ -104,7 +101,7 @@ TEST("MnxImport/UpstreamSemanticReferences") {
 }
 
 Json core_content(engrave::Document &doc) {
-    const auto dump = music::semantic_dump(engrave::DocumentAccess::master_score(doc));
+    const auto dump = music::semantic_dump(engrave::DocAccess::master_score(doc));
     const auto &events_arr = music::json_at(dump, "events");
     loia::JsonArray notes, rests;
     for (loia::usize staff = 0; staff < events_arr.size(); ++staff)
@@ -140,7 +137,7 @@ TEST("MnxExport/SchemaAndCoreRoundtrip") {
         REQUIRE(opened, "{}", opened.error().message.c_str());
         const auto before = core_content(**opened);
         REQUIRE(!music::json_at(before, "notes").empty());
-        mu::iex::mnxio::MnxExporter exporter(engrave::DocumentAccess::master_score(**opened));
+        mu::iex::mnxio::MnxExporter exporter(engrave::DocAccess::master_score(**opened));
         const auto result = exporter.export_mnx();
         REQUIRE(result, "{}", result.error().c_str());
         const loia::String bytes = mu::iex::mnxio::model::write_document(exporter.document());
@@ -162,7 +159,7 @@ TEST("MnxExport/ProjectExamplesExportLoadableDocuments") {
         INFO("{}", loia::String(fname.data(), fname.size()));
         auto opened = engine->open(path);
         REQUIRE(opened, "{}", opened.error().message.c_str());
-        mu::iex::mnxio::MnxExporter exporter(engrave::DocumentAccess::master_score(**opened));
+        mu::iex::mnxio::MnxExporter exporter(engrave::DocAccess::master_score(**opened));
         REQUIRE(exporter.export_mnx());
         const auto reloaded = mu::iex::mnxio::model::load_document(mu::iex::mnxio::model::write_document(exporter.document()));
         CHECK(reloaded, "{}", (reloaded ? "" : reloaded.error().message.c_str()));

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "pollwait.h"
+
+module;
 
 #ifdef _WIN32
 #include <windows.h>
@@ -7,6 +8,10 @@
 #define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
 #endif
 #endif
+
+module muse.global;
+
+import loia;
 
 using namespace muse;
 

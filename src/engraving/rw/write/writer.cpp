@@ -1,3 +1,18 @@
+module;
+#include "engrave_version.h"
+#include "muse/macros/global.h"
+
+module engrave.engraving.rw;
+
+import loia;
+import engrave;
+import engrave.testing;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
+extern "C++" {
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,25 +34,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "writer.h"
-
-#include "../inoutdata.h"
-#include "../types/types.h"
-#include "../xmlwriter.h"
-#include "dom/chordlist.h"
-#include "dom/excerpt.h"
-#include "dom/masterscore.h"
-#include "dom/part.h"
-#include "dom/score.h"
-#include "dom/scoreorder.h"
-#include "dom/segment.h"
-#include "dom/staff.h"
-#include "engrave_version.h"
-#include "global/types/text_ops.h"
-#include "log.h"
-#include "staffwrite.h"
-#include "twrite.h"
-#include "write470plan.h"
 
 using namespace muse;
 using namespace mu::engraving;
@@ -328,3 +324,4 @@ void Writer::do_write_item(const EngravingItem *item, XmlWriter &xml) {
     WriteContext ctx(item->score(), /* clipboardMode = */ true);
     TWrite::write_item(item, xml, ctx);
 }
+} // extern "C++"

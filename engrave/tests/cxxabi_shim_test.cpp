@@ -1,17 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
+
 #include <new>
 #include <stdlib.h>
 
-#include <loia/array.h>
-#include <loia/atomic.h>
-#include <loia/io.h>
-#include <loia/sync.h>
-#include <loia/test.h>
-#include <loia/thread.h>
-#include <loia/time.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+#include <loia/macros/test.h>
+
+import loia;
+import loia.test;
 
 #ifndef __has_feature
 #define __has_feature(x) 0

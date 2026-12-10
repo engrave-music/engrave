@@ -1,7 +1,11 @@
-#include <loia/hash_map.h>
+module;
 
-#include "global/log.h"
-#include "gp67dombuilder.h"
+#include <pugixml.hpp>
+
+module engrave.iex.guitarpro;
+
+import loia;
+import muse.global;
 
 using namespace muse;
 

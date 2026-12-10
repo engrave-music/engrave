@@ -19,22 +19,17 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include <loia/algo.h>
 
-#include "engraving/dom/articulation.h"
-#include "engraving/dom/breath.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/property.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/tremolosinglechord.h"
-#include "engraving/types/symid.h"
-#include "internal/shared/mnxtypesconv.h"
-#include "log.h"
-#include "mnximporter.h"
+module;
+
+#include "muse/macros/global.h"
+
+module engrave.iex.mnx;
+
+import loia;
+import muse.global;
+import engrave.engraving.types;
+import engrave.engraving.dom;
 
 using namespace mu::engraving;
 

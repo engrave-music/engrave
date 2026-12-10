@@ -19,19 +19,14 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "xmlstreamwriter.h"
 
-#include <loia/algo.h>
-#include <loia/limits.h>
-#include <loia/span.h>
-#include <loia/types.h>
-#include <loia/utf8.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+module;
 
-#include "global/io/writebudget.h"
-#include "global/log.h"
-#include "textstream.h"
+#include "muse/macros/global.h"
+
+module muse.global;
+
+import loia;
 
 using namespace muse;
 

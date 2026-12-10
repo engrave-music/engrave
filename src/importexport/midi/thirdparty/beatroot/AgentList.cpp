@@ -13,11 +13,9 @@
   COPYING included with this distribution for more information.
 */
 
-#include "AgentList.h"
-#include "Agent.h"
+module engrave.iex.midi.beatroot;
 
-#include <loia/algo.h>
-#include <loia/math.h>
+import loia;
 
 bool AgentList::useAverageSalience = false;
 const double AgentList::DEFAULT_BI = 0.02;

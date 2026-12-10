@@ -1,3 +1,17 @@
+module;
+#include <loia/macros/assert.h>
+
+#include "engraving/macros.h"
+#include "muse/macros/global.h"
+
+module engrave.engraving.rendering;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,60 +33,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "pagelayout.h"
-
-#include <loia/algo.h>
-#include <loia/btree.h>
-#include <loia/optional.h>
-#include <loia/types.h>
-#include <loia/vec.h>
-
-#include "arpeggiolayout.h"
-#include "beamlayout.h"
-#include "chordbracketlayout.h"
-#include "chordlayout.h"
-#include "dom/barline.h"
-#include "dom/beam.h"
-#include "dom/box.h"
-#include "dom/bracketitem.h"
-#include "dom/chord.h"
-#include "dom/chordrest.h"
-#include "dom/durationelement.h"
-#include "dom/factory.h"
-#include "dom/fingering.h"
-#include "dom/hairpin.h"
-#include "dom/line.h"
-#include "dom/measure.h"
-#include "dom/measurebase.h"
-#include "dom/note.h"
-#include "dom/page.h"
-#include "dom/pedal.h"
-#include "dom/score.h"
-#include "dom/segment.h"
-#include "dom/slur.h"
-#include "dom/spacer.h"
-#include "dom/staff.h"
-#include "dom/system.h"
-#include "dom/tremolosinglechord.h"
-#include "dom/tremolotwochord.h"
-#include "dom/tuplet.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/internal/engravingconfiguration.h"
-#include "engraving/internal/engravingfont.h"
-#include "engraving/internal/engravingfontsprovider.h"
-#include "headerfooterlayout.h"
-#include "layoutdatastore.h"
-#include "log.h"
-#include "masklayout.h"
-#include "measurelayout.h"
-#include "realfn.h"
-#include "slurtielayout.h"
-#include "systemheaderlayout.h"
-#include "systemlayout.h"
-#include "tlayout.h"
-#include "tupletlayout.h"
-#include "types/symnames.h"
-#include "verticalgapdata.h"
 
 using namespace mu::engraving;
 using namespace mu::engraving::rendering::score;

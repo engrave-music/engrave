@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "playback_dump.h"
 
-#include <loia/fmt.h>
-#include <loia/io.h>
-#include <loia/span.h>
+import loia;
+import muse.mpe;
+import engrave.test_playback;
 
 int main() {
     using namespace muse::mpe;

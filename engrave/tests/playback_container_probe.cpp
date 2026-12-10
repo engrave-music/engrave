@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include <loia/dyn.h>
-#include <loia/flat_set.h>
-#include <loia/hash_map.h>
-#include <loia/io.h>
-#include <loia/traits.h>
-#include <loia/vec.h>
+
+import loia;
 
 namespace {
 void check(bool value) {

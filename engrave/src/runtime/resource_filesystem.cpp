@@ -1,10 +1,6 @@
-#include "resource_filesystem.h"
+module muse.global;
 
-#include <loia/algo.h>
-#include <loia/fmt.h>
-#include <loia/fs.h>
-#include <loia/path.h>
-#include <loia/utility.h>
+import loia;
 
 using namespace muse;
 using namespace muse::io;

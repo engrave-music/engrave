@@ -19,17 +19,18 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "importmidi_inner.h"
 
-#include <loia/ascii.h>
-#include <loia/utf8.h>
+module;
 
-#include "engraving/dom/durationtype.h"
-#include "engraving/dom/sig.h"
-#include "importmidi_chord.h"
-#include "importmidi_operations.h"
-#include "importmidi_timeline.h"
-#include "log.h"
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.iex.midi;
+
+import loia;
+import muse.global;
+import engrave.engraving.dom;
 
 namespace mu::iex::midi {
 MTrack::MTrack(const MTrack &other)

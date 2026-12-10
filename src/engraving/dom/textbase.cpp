@@ -1,3 +1,18 @@
+module;
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.rendering;
+import engrave.engraving.editing;
+import engrave.engraving.rw;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,36 +34,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "textbase.h"
-
-#include <loia/array.h>
-#include <loia/string.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
-
-#include "anchors.h"
-#include "draw/fontmetrics.h"
-#include "editing/mutationsession.h"
-#include "elementtypetraits.h"
-#include "engraving/internal/engravingfont.h"
-#include "engraving/rendering/score/scorerenderer.h"
-#include "engraving/style/styletypes.h"
-#include "harmony.h"
-#include "harppedaldiagram.h"
-#include "instrumentname.h"
-#include "log.h"
-#include "measure.h"
-#include "mmrestrange.h"
-#include "mscore.h"
-#include "ownedptr.h"
-#include "rendering/score/textlayout.h"
-#include "rw/xmlwriter.h"
-#include "score.h"
-#include "style/textstyle.h"
-#include "types/symnames.h"
-#include "valuetext.h"
 
 using namespace mu;
 using namespace muse::draw;

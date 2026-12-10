@@ -1,3 +1,17 @@
+module;
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.engraving.rendering;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
+extern "C++" {
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,14 +33,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "paddingtable.h"
-
-#include <loia/algo.h>
-#include <loia/types.h>
-
-#include "dom/engravingitem.h"
-#include "log.h"
-#include "style/style.h"
 
 using namespace mu::engraving;
 
@@ -406,3 +412,4 @@ void ClefParenPaddingTable::update(const MStyle &style) {
     paren_after_[ElementType::TIMESIG] = 0.2 * spatium;
     paren_after_[ElementType::PARENTHESIS] = 1.0 * spatium;
 }
+} // extern "C++"

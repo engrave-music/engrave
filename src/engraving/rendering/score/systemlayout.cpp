@@ -1,3 +1,17 @@
+module;
+#include <loia/macros/assert.h>
+
+#include "engraving/macros.h"
+#include "muse/macros/global.h"
+
+module engrave.engraving.rendering;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,76 +33,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "systemlayout.h"
-
-#include <loia/algo.h>
-#include <loia/btree.h>
-#include <loia/hash_map.h>
-#include <loia/limits.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-
-#include "alignmentlayout.h"
-#include "autoplace.h"
-#include "beamlayout.h"
-#include "beamtremololayout.h"
-#include "boxlayout.h"
-#include "chordlayout.h"
-#include "dom/barline.h"
-#include "dom/beam.h"
-#include "dom/box.h"
-#include "dom/bracketitem.h"
-#include "dom/chord.h"
-#include "dom/dynamic.h"
-#include "dom/factory.h"
-#include "dom/guitarbend.h"
-#include "dom/hammeronpulloff.h"
-#include "dom/instrumentname.h"
-#include "dom/layoutbreak.h"
-#include "dom/lyrics.h"
-#include "dom/measure.h"
-#include "dom/measurenumber.h"
-#include "dom/mmrest.h"
-#include "dom/mmrestrange.h"
-#include "dom/note.h"
-#include "dom/ornament.h"
-#include "dom/page.h"
-#include "dom/parenthesis.h"
-#include "dom/part.h"
-#include "dom/pedal.h"
-#include "dom/playcounttext.h"
-#include "dom/rest.h"
-#include "dom/score.h"
-#include "dom/slur.h"
-#include "dom/spacer.h"
-#include "dom/staff.h"
-#include "dom/system.h"
-#include "dom/tie.h"
-#include "dom/timesig.h"
-#include "dom/tremolosinglechord.h"
-#include "dom/tremolotwochord.h"
-#include "dom/tuplet.h"
-#include "dom/volta.h"
-#include "dom/whammybar.h"
-#include "dynamicslayout.h"
-#include "engraving/dom/dummyparent.h"
-#include "guitarbendlayout.h"
-#include "guitardivelayout.h"
-#include "harmonylayout.h"
-#include "horizontalspacing.h"
-#include "layoutdatastore.h"
-#include "log.h"
-#include "lyricslayout.h"
-#include "measurelayout.h"
-#include "mmrestlayout.h"
-#include "realfn.h"
-#include "restlayout.h"
-#include "slurtielayout.h"
-#include "stavesharinglayout.h"
-#include "style/defaultstyle.h"
-#include "systemheaderlayout.h"
-#include "tlayout.h"
-#include "tupletlayout.h"
 
 using namespace mu::engraving;
 using namespace mu::engraving::rendering::score;

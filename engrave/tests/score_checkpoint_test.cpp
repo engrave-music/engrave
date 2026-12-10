@@ -1,64 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-#include <loia/algo.h>
-#include <loia/box.h>
-#include <loia/flat_set.h>
-#include <loia/optional.h>
-#include <loia/span.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/test.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+#include <loia/macros/test.h>
 
-#include "engrave/src/api/handles.h"
-#include "engrave/src/api/state.h"
-#include "engrave/src/score/score_semantic.h"
-#include "engrave/tests/core_test_env.h"
-#include "engrave/tests/harness/harness.h"
-#include "engraving/automation/automationdata.h"
-#include "engraving/automation/automationtypes.h"
-#include "engraving/dom/accidental.h"
-#include "engraving/dom/beam.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/clef.h"
-#include "engraving/dom/domid.h"
-#include "engraving/dom/excerpt.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/hairpin.h"
-#include "engraving/dom/harmony.h"
-#include "engraving/dom/image.h"
-#include "engraving/dom/imageStore.h"
-#include "engraving/dom/instrchange.h"
-#include "engraving/dom/instrument.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/page.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/realizedharmony.h"
-#include "engraving/dom/rest.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/sig.h"
-#include "engraving/dom/slur.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/stafftext.h"
-#include "engraving/dom/stafftype.h"
-#include "engraving/dom/stafftypechange.h"
-#include "engraving/dom/tempotimeline.h"
-#include "engraving/dom/tie.h"
-#include "engraving/dom/tiejumppointlist.h"
-#include "engraving/dom/tuplet.h"
-#include "engraving/editing/mutationsession.h"
-#include "engraving/infrastructure/dompoolstore.h"
-#include "engraving/infrastructure/eidregister.h"
-#include "engraving/infrastructure/linkgrouppool.h"
-#include "engraving/infrastructure/scorecheckpoint.h"
-#include "engraving/infrastructure/typeddompool.h"
-#include "engraving/rendering/score/layoutdatastore.h"
-#include "engraving/style/style.h"
-#include "read_test_fixture.h"
+import loia;
+import loia.test;
+import engrave.engraving.dom;
+import engrave.engraving.rendering;
+import engrave.engraving.editing;
+import engrave.internal;
+import engrave.test_core;
 
 using namespace mu::engraving;
 using namespace read_test;
@@ -710,7 +660,7 @@ engrave::Op runtime_fail_op(loia::usize op_index = 0) {
 }
 
 loia::String native_source_bytes(engrave::Document &doc) {
-    auto exported = music::export_native_score(engrave::DocumentAccess::context(doc), engrave::DocumentAccess::project(doc), "mscx",
+    auto exported = music::export_native_score(engrave::DocAccess::context(doc), engrave::DocAccess::project(doc), "mscx",
                                                music::ExportOptions{.standalone_score = true, .transaction_snapshot = true});
     CHECK(exported, "{}", (exported ? "" : exported.error().message.c_str()));
     return exported ? loia::String(exported->data(), exported->size()) : loia::String{};
@@ -836,7 +786,7 @@ OracleState capture_oracle(engrave::Document &doc) {
     st.revision = doc.revision();
     st.source_revision = master.source_revision();
     st.saved_revision = master.saved_revision();
-    st.layout_store_count = engrave::DocumentAccess::impl(doc).layout_outputs.size();
+    st.layout_store_count = engrave::DocAccess::impl(doc).layout_outputs.size();
     return st;
 }
 

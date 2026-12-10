@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2023 MuseScore Limited and others
 
-#include <loia/test.h>
-#include <loia/vec.h>
+#include <loia/macros/test.h>
 
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/repeatlist.h"
-#include "global/types/text_ops.h"
-#include "utils/scorerw.h"
-#include "utils/testutils.h"
+import loia;
+import loia.test;
+import muse.global;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.engraving.test_utils;
 
 using namespace mu::engraving;
 

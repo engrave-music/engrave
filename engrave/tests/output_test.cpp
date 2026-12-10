@@ -4,28 +4,9 @@
 //
 // The audio tests are in audio_test.cpp and audio_internal_test.cpp; the Engine is shared.
 
-#include <loia/algo.h>
-#include <loia/box.h>
-#include <loia/env.h>
-#include <loia/io.h>
-#include <loia/span.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/test.h>
-#include <loia/thread.h>
-#include <loia/traits.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+module;
 
-#include "engrave/src/api/state.h"
-#include "engrave/src/score/json.h"
-#include "engrave/src/score/score_positions.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "output_fixture.h"
-#include "test_json.h"
-#include <engrave/engrave.h>
-
+#include <loia/macros/test.h>
 #ifdef _WIN32
 #include <process.h>
 #else
@@ -33,6 +14,15 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #endif
+
+module engrave.test_output;
+
+import loia;
+import loia.test;
+import engrave;
+import engrave.engraving.dom;
+import engrave.internal;
+import engrave.test_json;
 
 namespace music::test {
 
@@ -248,7 +238,7 @@ TEST("Output/ScorePositionsPreserveRepeatsCollapseMmRestAndRejectNull") {
 </score-partwise>)");
     REQUIRE(repeated);
     REQUIRE((*repeated)->page_count());
-    auto *score = engrave::DocumentAccess::master_score(**repeated);
+    auto *score = engrave::DocAccess::master_score(**repeated);
     constexpr bool bool_cases[] = {false, true};
     for (const bool expanded : bool_cases) {
         for (const bool segments : bool_cases) {
@@ -277,7 +267,7 @@ TEST("Output/ScorePositionsPreserveRepeatsCollapseMmRestAndRejectNull") {
 </part></score-partwise>)");
     REQUIRE(mmrest);
     REQUIRE((*mmrest)->page_count());
-    auto *mm_score = engrave::DocumentAccess::master_score(**mmrest);
+    auto *mm_score = engrave::DocAccess::master_score(**mmrest);
     auto *mm_first = mm_score->first_measure_mm();
     REQUIRE((mm_first && mm_first->is_mm_rest() && mm_first->mm_rest_count() == 4));
     auto *mm_next = mm_first->next_measure_mm();
@@ -301,7 +291,7 @@ TEST("Output/ScorePositionsPreserveRepeatsCollapseMmRestAndRejectNull") {
 // Sets the worker threads a render reads from EngineOptions::audio_threads, for one scope.
 struct RenderThreads {
     RenderThreads(engrave::Document &document, loia::i32 threads)
-        : engine(*engrave::DocumentAccess::impl(document).engine), saved(engine.audio_threads) {
+        : engine(*engrave::DocAccess::impl(document).engine), saved(engine.audio_threads) {
         engine.audio_threads = threads;
     }
 
@@ -710,7 +700,7 @@ TEST("RuntimeAssets/InitialEngineFontIsListedInMetadata") {
     CHECK(music::test::run_probe(arguments) == 0);
 }
 
-int main(int argc, char **argv) {
+extern "C++" int main(int argc, char **argv) {
     // The tests share one Engine, so they run serially unless a later `-j` among the forwarded flags overrides this default.
     static char jobs_flag[] = "-j";
     static char jobs_value[] = "1";

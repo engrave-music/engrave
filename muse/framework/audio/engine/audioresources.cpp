@@ -1,16 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "audioresources.h"
+
+module;
 
 #include <fluidsynth/engrave_hooks.h>
-#include <loia/fmt.h>
-#include <loia/str_view.h>
-#include <loia/sync.h>
-#include <loia/utility.h>
 
-#include "global/types/text_ops.h"
-#include "internal/codecs/vorbisdecoder.h"
-#include "internal/offlinecancellation.h"
-#include "internal/synthesizers/fluidsynth/sfcachedloader.h"
+module muse.audio;
+
+import loia;
+import muse.global;
+import muse.mpe;
 
 using namespace muse;
 using namespace muse::audio;
@@ -39,8 +37,7 @@ AudioResources::AudioResources() : cache(loia::make_box<SoundFontCache>()) {
             fluid_set_vorbis_decoder(&engrave_fluid_vorbis_decode);
         }
     }
-    previous_file_cache_bridge_ = file_cache_bridge;
-    file_cache_bridge = cache->get();
+    previous_file_cache_bridge_ = swap_file_cache_bridge(cache->get());
     repository.set_on_sound_fonts_changed([this] { refresh_audio_resources(*this); });
 }
 
@@ -61,7 +58,7 @@ AudioResources::~AudioResources() {
     // Only after the synths have released their references may the cached defsfonts
     // be deleted, followed by their sfont wrappers and finally their file streams.
     cache.reset();
-    file_cache_bridge = previous_file_cache_bridge_;
+    (void) swap_file_cache_bridge(previous_file_cache_bridge_);
 }
 
 AudioResourceMetaList muse::audio::engine::audio_resource_list(const AudioResources &owner) {

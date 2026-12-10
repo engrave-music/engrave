@@ -1,10 +1,13 @@
-#include "handles_test_fixture.h"
+module;
 
-#include <loia/btree.h>
-#include <loia/hash_map.h>
-#include <loia/io.h>
+#include <loia/macros/test.h>
 
-#include "global/types/text_ops.h"
+module engrave.test_core;
+
+import loia;
+import loia.test;
+import muse.global;
+import engrave.internal;
 
 namespace handles_test {
 
@@ -54,7 +57,7 @@ const char *class_name(IdClass value) {
 }
 
 MasterScore &master_of(engrave::Document &document) {
-    MasterScore *master = engrave::DocumentAccess::master_score(document);
+    MasterScore *master = engrave::DocAccess::master_score(document);
     CHECK(master != nullptr);
     return *master;
 }
@@ -154,7 +157,7 @@ loia::String export_mscx(engrave::Document &document, int excerpt_id) {
     music::ExportOptions options;
     options.excerpt_id = excerpt_id;
     auto exported =
-        music::export_native_score(engrave::DocumentAccess::context(document), engrave::DocumentAccess::project(document), "mscx", options);
+        music::export_native_score(engrave::DocAccess::context(document), engrave::DocAccess::project(document), "mscx", options);
     CHECK(exported, "{}", exported.error().message.c_str());
     return exported ? loia::String(*exported) : loia::String{};
 }
@@ -359,7 +362,7 @@ loia::Optional<loia::Box<engrave::Document>> open_with(ElementType type) {
         if (!written_by_engine(path)) continue;
         auto document = g_engine->open(path);
         if (!document) continue;
-        if (first_live(*engrave::DocumentAccess::master_score(**document), type)) return loia::move(*document);
+        if (first_live(*engrave::DocAccess::master_score(**document), type)) return loia::move(*document);
     }
     return loia::nullopt;
 }

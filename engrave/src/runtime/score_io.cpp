@@ -1,46 +1,17 @@
-#include "score_io.h"
+module;
 
-#include <loia/algo.h>
-#include <loia/fmt.h>
-#include <loia/span.h>
-#include <loia/string.h>
-#include <loia/try.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+#include <loia/macros/try.h>
 
-#include "engine_context.h"
-#include "engrave/src/io/score_imports.h"
-#include "engrave/src/render/score_render.h"
-#include "engrave/src/score/score_excerpts.h"
-#include "engrave/src/score/score_metadata.h"
-#include "engrave/src/score/score_positions.h"
-#include "engraving/dom/chordlist.h"
-#include "engraving/dom/excerpt.h"
-#include "engraving/dom/instrtemplate.h"
-#include "engraving/dom/instrument.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/score.h"
-#include "engraving/engravingerrors.h"
-#include "engraving/engravingproject.h"
-#include "engraving/rw/inoutdata.h"
-#include "engraving/rw/write/write470diagnostics.h"
-#include "engraving/rw/write/write470plan.h"
-#include "engraving/rw/write/writer.h"
-#include "engraving/rw/xmlwriter.h"
-#include "engraving/style/style.h"
-#include "global/io/buffer.h"
-#include "global/io/writebudget.h"
-#include "global/log.h"
-#include "global/serialization/xmlstreamreader.h"
-#include "global/serialization/zipreader.h"
-#include "global/serialization/zipwriter.h"
-#include "importexport/midi/internal/midiexport/exportmidi.h"
-#include "importexport/midi/internal/midiimport/importmidi.h"
-#include "importexport/musicxml/internal/export/exportmusicxml.h"
-#include "importexport/musicxml/internal/import/importmusicxml.h"
-#include <engrave/engine.h>
+module engrave.internal;
+
+import loia;
+import muse.global;
+import engrave;
+import engrave.testing;
+import engrave.engraving.dom;
+import engrave.engraving.rw;
+import engrave.iex.musicxml;
+import engrave.iex.midi;
 
 namespace music {
 using namespace muse;

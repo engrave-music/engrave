@@ -1,3 +1,17 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.rw;
+
+import loia;
+import engrave;
+import engrave.testing;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
+extern "C++" {
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,11 +33,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "readchordlisthook.h"
-
-#include "dom/score.h"
-#include "log.h"
-#include "style/style.h"
 
 using namespace mu::engraving::compat;
 using namespace mu::engraving;
@@ -83,3 +92,4 @@ void ReadChordListHook::validate() {
     // make sure we have a chordlist
     chord_list->check_chord_list(style);
 }
+} // extern "C++"

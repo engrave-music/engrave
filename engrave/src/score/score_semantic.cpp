@@ -1,68 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "score_semantic.h"
 
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/fmt.h>
-#include <loia/math.h>
-#include <loia/string.h>
-#include <loia/types.h>
-#include <loia/utf8.h>
-#include <loia/vec.h>
+module engrave.internal;
 
-#include "engraving/dom/accidental.h"
-#include "engraving/dom/arpeggio.h"
-#include "engraving/dom/articulation.h"
-#include "engraving/dom/barline.h"
-#include "engraving/dom/breath.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/chordline.h"
-#include "engraving/dom/clef.h"
-#include "engraving/dom/dynamic.h"
-#include "engraving/dom/excerpt.h"
-#include "engraving/dom/fermata.h"
-#include "engraving/dom/glissando.h"
-#include "engraving/dom/gradualtempochange.h"
-#include "engraving/dom/hairpin.h"
-#include "engraving/dom/harmony.h"
-#include "engraving/dom/instrument.h"
-#include "engraving/dom/jump.h"
-#include "engraving/dom/keysig.h"
-#include "engraving/dom/layoutbreak.h"
-#include "engraving/dom/lyrics.h"
-#include "engraving/dom/marker.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/measurerepeat.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/ottava.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/playtechannotation.h"
-#include "engraving/dom/repeatlist.h"
-#include "engraving/dom/rest.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/slurtie.h"
-#include "engraving/dom/spacer.h"
-#include "engraving/dom/spanner.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/stafftype.h"
-#include "engraving/dom/symbol.h"
-#include "engraving/dom/tapping.h"
-#include "engraving/dom/tempotext.h"
-#include "engraving/dom/tempotimeline.h"
-#include "engraving/dom/textbase.h"
-#include "engraving/dom/textlinebase.h"
-#include "engraving/dom/tie.h"
-#include "engraving/dom/timesig.h"
-#include "engraving/dom/tremolosinglechord.h"
-#include "engraving/dom/tremolotwochord.h"
-#include "engraving/dom/trill.h"
-#include "engraving/dom/tripletfeel.h"
-#include "engraving/dom/tuplet.h"
-#include "engraving/dom/vibrato.h"
-#include "engraving/dom/volta.h"
-#include "engraving/types/symnames.h"
-#include "engraving/types/typesconv.h"
+import loia;
+import engrave.engraving.types;
+import engrave.engraving.dom;
 
 using namespace mu::engraving;
 using json = music::Json;

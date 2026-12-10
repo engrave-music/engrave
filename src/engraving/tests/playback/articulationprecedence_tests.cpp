@@ -1,39 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-// Witnesses for the normalized articulation precedence (playback refactor step 1). Every case first
-// asserts that its input really contains the conflicting articulations, then checks the selected outcome.
+#include <loia/macros/test.h>
 
-#include <loia/algo.h>
-#include <loia/arc.h>
-#include <loia/initializer_list.h>
-#include <loia/optional.h>
-#include <loia/test.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
-
-#include "audio/engine/internal/synthesizers/fluidsynth/fluidsequencer.h"
-#include "audio/engine/internal/synthesizers/fluidsynth/soundmapping.h"
-#include "engrave/src/runtime/resource_filesystem.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/guitarbend.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/ornament.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/tremolosinglechord.h"
-#include "engraving/editing/mutationsession.h"
-#include "engraving/playback/metaparsers/chordarticulationsparser.h"
-#include "engraving/playback/playbackeventsrenderer.h"
-#include "engraving/playback/renderers/bendsrenderer.h"
-#include "engraving/playback/renderers/gracechordcontext.h"
-#include "engraving/playback/renderingcontext.h"
-#include "engraving/playback/utils/expressionutils.h"
-#include "mpe/internal/articulationprofilesrepository.h"
-#include "mpe/tests/utils/articulationutils.h"
-#include "utils/scorerw.h"
-#include "utils/testutils.h"
+import loia;
+import loia.initializer_list;
+import engrave.engraving.types;
+import loia.test;
+import muse.global;
+import muse.mpe;
+import muse.audio;
+import engrave.engraving.dom;
+import engrave.engraving.editing;
+import engrave.engraving.playback;
+import engrave.engraving.test_utils;
+import muse.mpe.test_utils;
 
 using namespace mu::engraving;
 using namespace muse;

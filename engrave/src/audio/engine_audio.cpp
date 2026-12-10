@@ -2,52 +2,20 @@
 //
 // Offline audio driver. See engine_audio.h for the lifetime/threading contract.
 
-#include "engine_audio.h"
+module;
 
-#include <loia/atomic.h>
-#include <loia/expected.h>
-#include <loia/flat_set.h>
-#include <loia/fmt.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/thread.h>
-#include <loia/try.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+#include <loia/macros/try.h>
 
-#include "audio/common/audioutils.h"
-#include "audio/common/soundfonttypes.h"
-#include "audio/engine/audioservices.h"
-#include "audio/engine/internal/denormalguard.h"
-#include "audio/engine/internal/export/soundtrackwriter.h"
-#include "audio/engine/internal/offlinecancellation.h"
-#include "audio/engine/internal/offlinerendersession.h"
-#include "audio/engine/internal/offlinetiming.h"
-#include "audio/engine/internal/playbackcapture.h"
-#include "audio/engine/internal/synthesizers/fluidsynth/fluidsoundfontparser.h"
-#include "audio/engine/internal/synthesizers/fluidsynth/fluidtrack.h"
-#include "audio/engine/internal/workerpool.h"
-#include "audio/engine/offlinerendersettings.h"
-#include "audio_output.h"
-#include "engrave/src/runtime/resource_filesystem.h"
-#include "engrave/src/runtime/worker_threads.h"
-#include "engrave/src/score/score_excerpts.h"
-#include "engraving/dom/excerpt.h"
-#include "engraving/dom/instrument.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/score.h"
-#include "engraving/playback/flatplaybackscore.h"
-#include "engraving/playback/playbackwalk.h"
-#include "flat_playback_capture.h"
-#include "global/io/iodevice.h"
-#include "global/io/streamfile.h"
-#include "global/types/text_ops.h"
-#include "log.h"
-#include "mpe/internal/articulationprofilesrepository.h"
-#include "score_audio.h"
-#include <engrave/fs.h>
+module engrave.audio.internal;
+
+import loia;
+import muse.global;
+import muse.mpe;
+import muse.audio;
+import engrave.fs;
+import engrave.engraving.dom;
+import engrave.engraving.playback;
+import engrave.internal;
 
 using namespace muse;
 using namespace muse::audio;

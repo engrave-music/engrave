@@ -1,12 +1,14 @@
-// SPDX-License-Identifier: GPL-3.0-only
-#include "mmrestsources.h"
+module engrave.engraving.rw;
 
-#include "engraving/dom/marker.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/measurenumber.h"
-#include "engraving/dom/mmrestrange.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/segment.h"
+import loia;
+import engrave;
+import engrave.testing;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
+// SPDX-License-Identifier: GPL-3.0-only
 
 namespace mu::engraving::rw {
 void restore_mm_rest_sources(Measure &source, Measure &legacy) {

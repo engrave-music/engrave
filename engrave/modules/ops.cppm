@@ -1,0 +1,323 @@
+export module engrave:ops;
+
+import :handle;
+import :value;
+import loia.containers.seq;
+import loia.core;
+import loia.text;
+
+export namespace engrave {
+
+// ---------------------------------------------------------------------------
+// Property and style operations
+// ---------------------------------------------------------------------------
+
+// Sets one property of an element. property is the catalogue's name
+// (PropInfo::name) and must be settable on the element's type; value must have
+// the property's kind. Propagation to linked copies depends on the property and
+// link state; a styled property stops following its style.
+struct SetProperty {
+    Ref target;
+    loia::String property;
+    Value value;
+};
+
+// Returns a property to its default: the style's value for a styled property,
+// which then follows the style again.
+struct ResetProperty {
+    Ref target;
+    loia::String property;
+};
+
+// Sets a style of the master score or of one excerpt. style is the style's
+// name (StyleInfo::name) and value must have its kind.
+struct SetStyle {
+    loia::Optional<ScoreSel> score; // unset inherits the batch scope, or the master for an unscoped batch
+    loia::String style;
+    Value value;
+};
+
+using PropertyOps = loia::Tuple<SetProperty, ResetProperty, SetStyle>;
+
+// ---------------------------------------------------------------------------
+// Note, chord, grace, and percussion operations
+// ---------------------------------------------------------------------------
+
+// A note to enter. tpc is the concert-pitch spelling the engine keeps as tpc1; the
+// written one follows the staff's transposition. Without it the key at the note's
+// position decides, as it does when the same pitch is played in.
+struct Pitch {
+    loia::i32 pitch = 0;
+    loia::Optional<loia::i32> tpc;
+};
+
+// Enters a chord, or a rest when there are no pitches, on the pitched staff and
+// voice named by a RelativePosition or ChordRest SegmentAddress. It is the
+// engine's note entry: what already holds the position is shortened or filled up with
+// rests, a duration that reaches past a barline is split there and tied, and a rest is
+// entered the same way. The operation reports the chord or rest first among what it
+// created (for an OpRef of a later operation), then its notes in input order.
+// Any continuation pieces follow in score order, each with its own notes.
+struct EnterNotes {
+    EditAddress at;
+    Fraction duration; // of a whole note, e.g. {1, 4} for a quarter
+    loia::Vec<Pitch> pitches;
+};
+
+// Native grace spellings with fixed values carry the written denominator in their name.
+// NOLINTNEXTLINE(readability-identifier-naming) -- Preserve the public GraceKind spelling.
+enum struct GraceKind { Appoggiatura, Acciaccatura, Grace4, Grace8After, Grace16, Grace16After, Grace32, Grace32After };
+
+struct GraceEntry {
+    GraceKind kind = GraceKind::Appoggiatura;
+    Fraction written_duration;
+    loia::Vec<Pitch> pitches;
+};
+
+// Adds a grace chord to a principal chord. Before- and after-graces play in
+// insertion order on their respective side. The result lists the new chord, then its notes.
+struct AddGraceChord {
+    Ref principal;
+    GraceEntry grace;
+    // For an after-grace on a held event, anchor to the piece ending at this score tick.
+    loia::Optional<Fraction> event_end;
+};
+
+struct DrumKey {
+    loia::i32 key = 0; // MIDI key in the staff's drumset
+};
+
+// An empty key list enters rests. Notes stay in the requested voice and in one
+// measure and tuplet. The first key determines the single stem direction of the chord.
+struct EnterDrums {
+    EntryAddress at;
+    Fraction duration;
+    loia::Vec<DrumKey> keys;
+};
+
+// Sets the pitch and the spelling of a note through the engine's own pitch change,
+// which reaches the note's linked copies in the other scores. A tied note changes on
+// its own, as it does when the score's pitch keys move it, and a note of a tablature
+// or of a drum set keeps its pitch: those are set with their fret, string or drum.
+struct SetPitch {
+    Ref note;
+    loia::i32 pitch = 0;
+    loia::Optional<loia::i32> tpc;
+};
+
+// Changes the length of a chord or of a rest: the freed time is filled with rests, and
+// a longer length is split at the barlines and tied.
+struct SetDuration {
+    Ref chord_rest;
+    Fraction duration;
+};
+
+// Removes an element the way Delete does in the score. What can be removed is the
+// engine's decision: a chord becomes a rest of its length, one note of a chord goes
+// alone, and a rest of the first voice stays.
+struct Remove {
+    Ref target;
+};
+
+using NoteOps = loia::Tuple<EnterNotes, SetPitch, SetDuration, Remove, AddGraceChord, EnterDrums>;
+
+// ---------------------------------------------------------------------------
+// Measure, signature, clef, and layout break operations
+// ---------------------------------------------------------------------------
+
+// Inserts measures or frames, before `before` or at the end of the score.  A measure
+// goes into every score of the document, a frame into the master only.  Every
+// inserted element is created in order, so OpRef{op, 0} is the first one.
+struct InsertMeasures {
+    loia::Optional<Ref> before;    // unset: after the last measure or frame
+    loia::i32 count = 0;           // at least one
+    loia::String kind = "Measure"; // "Measure", "VBox", "HBox", "TBox" or "FBox"
+};
+
+// Removes the measures from `first` to `last`, both included, and replaces their time
+// signature after the range the way the engine's own measure deletion does.  Frames
+// between the two go as well.
+struct RemoveMeasures {
+    Ref first, last; // both measures of one score, in score order
+};
+
+// Sets the time signature that starts at `measure` and holds until the next one.
+// The measures of that range are rewritten, so their ids may be replaced.
+struct SetTimeSig {
+    Ref measure;
+    Fraction sig; // numerator and denominator, both positive
+};
+
+// Sets the key signature at `measure`: on one staff, or on every staff of the score
+// when `staff` is unset.  Linked staves follow.
+struct SetKeySig {
+    Ref measure;
+    loia::i32 key = 0;         // accidentals, -7 (flats) to 7 (sharps)
+    loia::Optional<Ref> staff; // unset: every staff
+};
+
+// Puts a clef before the element at `at`: a staff and voice select it within the
+// segment.  Every staff the engine links to that one follows, since a clef belongs to
+// a staff and not to a voice.  A clef at the start of a measure that has one before it
+// goes at the end of that measure, as it does when it is dropped there in the editor.
+struct InsertClef {
+    EditAddress at;
+    loia::String clef; // a clef type token: "G", "F", "C3", "PERC", ...
+};
+
+// Turns one layout break of a measure or frame on or off: "line", "page", "section"
+// or "nobreak".  A break the new one replaces is turned off, as the editor does.  A
+// break set on a master measure stays in the master; a part keeps its own, so a break
+// for a part is set on the part's measure.
+struct SetLayoutBreak {
+    Ref measure;
+    loia::String kind;
+    bool on = false;
+};
+
+// Unset fields retain their values. A count of two restores the default pass count.
+struct SetRepeatBarlines {
+    Ref measure;
+    loia::Optional<bool> start;
+    loia::Optional<bool> end;
+    loia::Optional<loia::i32> count;
+};
+
+using MeasureOps = loia::Tuple<InsertMeasures, RemoveMeasures, SetTimeSig, SetKeySig, InsertClef, SetLayoutBreak, SetRepeatBarlines>;
+
+// ---------------------------------------------------------------------------
+// Parts, staves, and excerpts operations
+// ---------------------------------------------------------------------------
+
+// Adds a part from an instrument template (its id in instruments.xml) to the
+// master score, before the part the ref names, or at the end.
+struct AddPart {
+    loia::String instrument_id;
+    loia::Optional<Ref> before;
+};
+
+// Removes a part of the master score and its staves. The excerpts that exist for
+// the part go with it, and the excerpts that show it next to others lose it. A
+// part of an excerpt and a score's last part are refused.
+struct RemovePart {
+    Ref part;
+};
+
+// Appends a staff to a part, and a linked staff to every excerpt that shows it:
+// refused for a part an excerpt shows, because the linked staff does not survive a
+// save and a reopen.
+struct AddStaff {
+    Ref part;
+};
+
+// Removes a staff, and the staff each excerpt links to it. The last staff of a
+// part is refused: it goes with the part.
+struct RemoveStaff {
+    Ref staff;
+};
+
+struct GenerateExcerpts {
+    loia::Vec<Ref> parts;
+};
+
+using PartOps = loia::Tuple<AddPart, RemovePart, AddStaff, RemoveStaff, GenerateExcerpts>;
+
+// ---------------------------------------------------------------------------
+// Spanners, ties, and tuplets operations
+// ---------------------------------------------------------------------------
+
+// Adds a spanner of an element type (its name as describe() gives it: "Slur",
+// "HairPin", "Pedal", "TextLine", "Ottava", ...) from start to end. A slur spans
+// two chords or rests; a spanner the engine anchors to a segment starts at the
+// segment of start and ends at the segment of end, on the staff of start, and
+// reaches the linked staves the engine copies it to. The values in props are set
+// as SetProperty sets them, once the spanner is in the score.
+//
+// A type the engine creates some other way (a tie, a glissando, a volta) is
+// InvalidArgument: AddTie is the tie's operation.
+struct AddSpanner {
+    loia::String type;
+    Ref start;
+    Ref end;
+    loia::Vec<loia::Pair<loia::String, Value>> props;
+};
+
+struct MeasureEnd {
+    Ref measure;
+};
+
+// Places a segment-anchored line through the trailing edge of an authored measure.
+struct AddSpannerToBarEnd {
+    loia::String type;
+    Ref start;
+    MeasureEnd end;
+    loia::Vec<loia::Pair<loia::String, Value>> props;
+};
+
+// The bracket spans both named measures, even when they are the same measure.
+struct AddVolta {
+    Ref first_measure;
+    Ref last_measure;
+    loia::Vec<loia::i32> endings;
+    bool closed = true;
+};
+
+// Ties note to the next note of the same pitch in its voice, and to the tie jump
+// points when a repeat lies between them. It changes nothing else: EditRejected
+// when the note is already tied, when nothing follows it, or when the note it
+// would tie to already has a tie.
+//
+// The created tie takes a persisted id, so it appears in OpResult::created and
+// EditResult::created and can be addressed by id or OpRef.
+struct AddTie {
+    Ref note;
+    // An explicit destination must be a contiguous principal note of the same
+    // pitch and track. Existing continuation ties lead to the source piece.
+    loia::Optional<Ref> end_note;
+};
+
+// Divides every chord or rest from first to last into a tuplet of actual notes in
+// the time of normal: both name one voice, and the engine refuses a range that
+// crosses a barline or a parent tuplet (EditRejected). The tuplet's number and
+// bracket follow the score's style. The chord or rest it starts with is replaced
+// by the tuplet's first element, so its id is in the batch's replaced.
+struct AddTuplet {
+    Ref first;
+    Ref last;
+    loia::i32 actual = 3;
+    loia::i32 normal = 2;
+};
+
+using SpannerOps = loia::Tuple<AddSpanner, AddTie, AddTuplet, AddSpannerToBarEnd, AddVolta>;
+
+// ---------------------------------------------------------------------------
+// Text and generic add operations
+// ---------------------------------------------------------------------------
+
+// Adds text at the chord or rest named by a RelativePosition or ChordRest SegmentAddress.
+// The saved-score style names are "staff", "system", "tempo" and "lyrics_odd".
+// Lyrics follow the existing verses at the anchor. The text uses the engine's
+// markup (<sym>...</sym>, <b>, ...) and must be nonempty to receive a persistent ID.
+struct AddText {
+    EditAddress at;
+    loia::String style;
+    loia::String text;
+};
+
+// Adds the item a type names to the element or position the anchor names.  type and
+// props use the descriptions' names (Engine::describe), so a tempo text is "Tempo"
+// and a dynamic's kind is "DYNAMIC_TYPE".  Supported (anchor type, child type) pairs
+// are an articulation on a chord, and a fermata, dynamic, expression, staff text,
+// tempo text or harmony on a ChordRest segment.  Every other pair, and every other
+// type, is an InvalidArgument.  props are set as SetProperty
+// sets them; an articulation needs its "symbol" and a text its "text".
+// A Harmony requires nonempty initial text in props.
+struct Add {
+    Ref anchor;
+    loia::String type;
+    loia::Vec<loia::Pair<loia::String, Value>> props;
+};
+
+using TextOps = loia::Tuple<AddText, Add>;
+
+} // namespace engrave

@@ -1,3 +1,16 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.rw;
+
+import loia;
+import engrave;
+import engrave.testing;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,25 +32,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "connectorinforeader.h"
-
-#include "../../dom/chord.h"
-#include "../../dom/chordrest.h"
-#include "../../dom/engravingitem.h"
-#include "../../dom/factory.h"
-#include "../../dom/measure.h"
-#include "../../dom/note.h"
-#include "../../dom/noteline.h"
-#include "../../dom/score.h"
-#include "../../dom/spanner.h"
-#include "../../dom/staff.h"
-#include "../../dom/tie.h"
-#include "../../infrastructure/rtti.h"
-#include "../types/typesconv.h"
-#include "../xmlreader.h"
-#include "engraving/dom/dummyparent.h"
-#include "log.h"
-#include "tread.h"
 
 using namespace mu::engraving;
 using namespace mu::engraving::read;

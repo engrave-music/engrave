@@ -1,34 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include <loia/algo.h>
-#include <loia/box.h>
-#include <loia/charconv.h>
-#include <loia/fmt.h>
-#include <loia/fs.h>
-#include <loia/io.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/time.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
-
-#include "audio/engine/internal/offlinecancellation.h"
-#include "audio/engine/internal/offlinetiming.h"
-#include "audio/engine/internal/playbackcapture.h"
-#include "engrave/src/api/state.h"
-#include "engrave/src/audio/engine_audio.h"
-#include "engrave/src/audio/flat_playback_capture.h"
-#include "engrave/src/runtime/engine_context.h"
-#include "engrave/src/score/score_excerpts.h"
-#include "playback_dump.h"
-#include "playback_projection_flat.h"
-#include <engrave/engine.h>
-#include <engrave/fs.h>
 
 #ifdef _WIN32
 #include <windows.h>
 #include <psapi.h>
 #endif
+
+import loia;
+import muse.audio;
+import muse.mpe;
+import engrave;
+import engrave.fs;
+import engrave.engraving.playback;
+import engrave.audio.internal;
+import engrave.internal;
+import engrave.test_playback;
+
 #ifdef ENGRAVE_PLAYBACK_COUNTING
 void install_allocation_hooks();
 #endif
@@ -134,8 +120,8 @@ int export_probe(int argc, char **argv, loia::Optional<loia::Box<engrave::Engine
     }
     auto document = (*engine)->open(argv[3]);
     if (!document) return fail(document.error().message.c_str());
-    auto &context = engrave::DocumentAccess::context(**document);
-    auto *master = engrave::DocumentAccess::master_score(**document);
+    auto &context = engrave::DocAccess::context(**document);
+    auto *master = engrave::DocAccess::master_score(**document);
     loia::String error;
     if (!music::initialize_engine_audio(context.audio(), music::EngineAudioSetup{loia::Vec<loia::String>::of(loia::String(argv[2])), rate},
                                         &error))

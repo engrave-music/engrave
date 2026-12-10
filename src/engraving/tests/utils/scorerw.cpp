@@ -20,28 +20,18 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "scorerw.h"
+module;
 
-#include <loia/fmt.h>
-#include <loia/fs.h>
-#include <loia/io.h>
-#include <loia/path.h>
-#include <loia/rng.h>
-#include <loia/string.h>
+#include "muse/macros/global.h"
 
-#include "engrave/src/api/handles.h"
-#include "engrave/src/runtime/resource_filesystem.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/dom/factory.h"
-#include "engraving/infrastructure/mscreader.h"
-#include "engraving/rw/mscloader.h"
-#include "engraving/rw/reader.h"
-#include "engraving/rw/write/twrite.h"
-#include "engraving/rw/write/writer.h"
-#include "engraving/style/defaultstyle.h"
-#include "engraving/types/constants.h"
-#include "global/io/buffer.h"
-#include "log.h"
+module engrave.engraving.test_utils;
+
+import loia;
+import muse.global;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.engraving.rw;
+import engrave.internal;
 
 using namespace mu;
 using namespace muse::io;

@@ -20,6 +20,21 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+module;
+
+#include <loia/macros/assert.h>
+
+#include "engrave_version.h"
+#include "muse/macros/global.h"
+
+module engrave.iex.musicxml;
+
+import loia;
+import muse.global;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.engraving.rw;
+
 /**
  MusicXML export.
  */
@@ -32,119 +47,6 @@
 
 // TODO LVI 2011-10-30: determine how to report export errors.
 // Currently all output (both debug and error reports) are done using LOGD.
-
-#include "exportmusicxml.h"
-
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/assert.h>
-#include <loia/btree.h>
-#include <loia/hash_map.h>
-#include <loia/math.h>
-#include <loia/optional.h>
-#include <loia/path.h>
-#include <loia/span.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/types.h>
-#include <loia/utf8.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
-
-#include "../shared/musicxmlfonthandler.h"
-#include "../shared/musicxmlsupport.h"
-#include "../shared/musicxmltypes.h"
-#include "containers.h"
-#include "engrave/src/runtime/resource_filesystem.h"
-#include "engrave_version.h"
-#include "engraving/dom/accidental.h"
-#include "engraving/dom/arpeggio.h"
-#include "engraving/dom/articulation.h"
-#include "engraving/dom/barline.h"
-#include "engraving/dom/beam.h"
-#include "engraving/dom/box.h"
-#include "engraving/dom/breath.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/chordline.h"
-#include "engraving/dom/clef.h"
-#include "engraving/dom/drumset.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/dom/dynamic.h"
-#include "engraving/dom/engravingitem.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/fermata.h"
-#include "engraving/dom/figuredbass.h"
-#include "engraving/dom/fret.h"
-#include "engraving/dom/glissando.h"
-#include "engraving/dom/gradualtempochange.h"
-#include "engraving/dom/guitarbend.h"
-#include "engraving/dom/hairpin.h"
-#include "engraving/dom/hammeronpulloff.h"
-#include "engraving/dom/harmonicmark.h"
-#include "engraving/dom/harmony.h"
-#include "engraving/dom/harppedaldiagram.h"
-#include "engraving/dom/image.h"
-#include "engraving/dom/imageStore.h"
-#include "engraving/dom/instrchange.h"
-#include "engraving/dom/jump.h"
-#include "engraving/dom/key.h"
-#include "engraving/dom/keysig.h"
-#include "engraving/dom/laissezvib.h"
-#include "engraving/dom/layoutbreak.h"
-#include "engraving/dom/letring.h"
-#include "engraving/dom/lyrics.h"
-#include "engraving/dom/marker.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/measurerepeat.h"
-#include "engraving/dom/mscore.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/ornament.h"
-#include "engraving/dom/ottava.h"
-#include "engraving/dom/page.h"
-#include "engraving/dom/palmmute.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/pedal.h"
-#include "engraving/dom/pickscrape.h"
-#include "engraving/dom/pitchspelling.h"
-#include "engraving/dom/playtechannotation.h"
-#include "engraving/dom/rasgueado.h"
-#include "engraving/dom/rehearsalmark.h"
-#include "engraving/dom/rest.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/slur.h"
-#include "engraving/dom/spanner.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/stringdata.h"
-#include "engraving/dom/system.h"
-#include "engraving/dom/tapping.h"
-#include "engraving/dom/tempotext.h"
-#include "engraving/dom/text.h"
-#include "engraving/dom/textlinebase.h"
-#include "engraving/dom/tie.h"
-#include "engraving/dom/timesig.h"
-#include "engraving/dom/tremolosinglechord.h"
-#include "engraving/dom/tremolotwochord.h"
-#include "engraving/dom/trill.h"
-#include "engraving/dom/tuplet.h"
-#include "engraving/dom/utils.h"
-#include "engraving/dom/volta.h"
-#include "engraving/dom/whammybar.h"
-#include "engraving/internal/engravingconfiguration.h"
-#include "engraving/rw/xmlwriter.h"
-#include "engraving/style/style.h"
-#include "engraving/types/symnames.h"
-#include "engraving/types/typesconv.h"
-#include "global/realfn.h"
-#include "global/serialization/xmlstreamreader.h"
-#include "global/serialization/zipwriter.h"
-#include "global/types/datetime.h"
-#include "global/types/text_ops.h"
-#include "importexport/musicxml/internal/musicxmlconfiguration.h"
-#include "io/buffer.h"
-#include "io/iodevice.h"
-#include "log.h"
-#include "realfn.h"
 
 using namespace mu;
 using namespace muse;

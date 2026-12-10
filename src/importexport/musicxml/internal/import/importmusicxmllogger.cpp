@@ -20,13 +20,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "importmusicxmllogger.h"
+module;
 
-#include <loia/types.h>
+#include "muse/macros/global.h"
 
-#include "global/serialization/xmlstreamreader.h"
-#include "global/types/text_ops.h"
-#include "log.h"
+module engrave.iex.musicxml;
+
+import loia;
+import muse.global;
 
 using namespace muse;
 

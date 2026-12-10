@@ -20,33 +20,17 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "importmidi_clef.h"
+module;
 
-#include <loia/algo.h>
-#include <loia/limits.h>
-#include <loia/math.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+#include <loia/macros/assert.h>
 
-#include "engraving/dom/chord.h"
-#include "engraving/dom/chordrest.h"
-#include "engraving/dom/clef.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/dom/engravingitem.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/instrtemplate.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/sig.h"
-#include "engraving/dom/staff.h"
-#include "importmidi_fraction.h"
-#include "importmidi_meter.h"
-#include "importmidi_operations.h"
-#include "importmidi_tie.h"
-#include "log.h"
+#include "muse/macros/global.h"
+
+module engrave.iex.midi;
+
+import loia;
+import muse.global;
+import engrave.engraving.dom;
 
 using namespace mu::engraving;
 

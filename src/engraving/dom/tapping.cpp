@@ -1,3 +1,13 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,15 +29,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "tapping.h"
-
-#include "engraving/style/styletypes.h"
-#include "infrastructure/eidregister.h"
-#include "masterscore.h"
-#include "stafftype.h"
-#include "style/style.h"
-#include "text.h"
 
 namespace mu::engraving {
 Tapping::Tapping(DummyParentOr<ChordRest> parent) : Articulation(parent, ElementType::TAPPING) {}

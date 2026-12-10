@@ -19,26 +19,12 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "importmidi_key.h"
 
-#include <loia/algo.h>
-#include <loia/math.h>
-#include <loia/vec.h>
+module engrave.iex.midi;
 
-#include "engraving/dom/dummyparent.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/key.h"
-#include "engraving/dom/keylist.h"
-#include "engraving/dom/keysig.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/staff.h"
-#include "engraving/editing/transpose.h"
-#include "importmidi_chord.h"
-#include "importmidi_fraction.h"
-#include "importmidi_inner.h"
-#include "importmidi_operations.h"
+import loia;
+import engrave.engraving.dom;
+import engrave.engraving.editing;
 
 // This simple key detection algorithm is from thesis
 // "Inferring Score Level Musical Information From Low-Level Musical Data", 2004

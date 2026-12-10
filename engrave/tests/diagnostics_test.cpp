@@ -1,19 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
+
 #include <stdio.h>
+
+#include <loia/macros/test.h>
+
+#include "muse/macros/global.h"
 #if defined(_WIN32)
 #include <io.h>
 #else
 #include <unistd.h>
 #endif
 
-#include <loia/fmt.h>
-#include <loia/string.h>
-#include <loia/test.h>
-#include <loia/time.h>
-
-#include "log.h"
-#include "logger.h"
-#include <engrave/fs.h>
+import loia;
+import loia.test;
+import muse.global;
+import engrave.fs;
 
 namespace {
 

@@ -19,23 +19,19 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "importmidi_tempo.h"
 
-#include <loia/btree.h>
-#include <loia/math.h>
+module;
 
-#include "engraving/dom/dummyparent.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/tempotext.h"
-#include "engraving/types/constants.h"
-#include "global/log.h"
-#include "global/realfn.h"
-#include "global/types/text_ops.h"
-#include "importmidi_beat.h"
-#include "importmidi_inner.h"
-#include "importmidi_operations.h"
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.iex.midi;
+
+import loia;
+import muse.global;
+import engrave.engraving.types;
+import engrave.engraving.dom;
 
 using namespace mu::engraving;
 

@@ -1,3 +1,11 @@
+module engrave.engraving.editing;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,26 +27,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "transpose.h"
-
-#include <loia/btree.h>
-
-#include "../dom/chord.h"
-#include "../dom/factory.h"
-#include "../dom/fret.h"
-#include "../dom/harmony.h"
-#include "../dom/keysig.h"
-#include "../dom/measure.h"
-#include "../dom/note.h"
-#include "../dom/part.h"
-#include "../dom/score.h"
-#include "../dom/segment.h"
-#include "../dom/staff.h"
-#include "../dom/utils.h"
-#include "editkeysig.h"
-#include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
-#include "log.h"
 
 using namespace mu::engraving;
 

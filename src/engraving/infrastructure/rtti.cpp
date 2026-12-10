@@ -1,8 +1,9 @@
-#include "rtti.h"
+module engrave.engraving.dom;
 
-#include <loia/string.h>
-
-#include "global/asserts.h"
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
 
 namespace mu::engraving {
 void report_bad_cast(const char *from, const char *to, const char *file, int line) {

@@ -19,15 +19,10 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "zipreader.h"
 
-#include <loia/optional.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+module muse.global;
 
-#include "engrave/src/runtime/resource_filesystem.h"
-#include "global/io/buffer.h"
-#include "internal/zipcontainer.h"
+import loia;
 
 using namespace muse;
 using namespace muse::io;

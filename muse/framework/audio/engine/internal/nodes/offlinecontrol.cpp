@@ -20,11 +20,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "offlinecontrol.h"
+module muse.audio;
 
-#include <loia/types.h>
-
-#include "../dsp/audiomathutils.h"
+import loia;
+import muse.global;
 
 using namespace muse;
 using namespace muse::audio;

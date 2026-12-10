@@ -20,17 +20,19 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+module;
+
+#include "muse/macros/global.h"
+
+module engrave.iex.musicxml;
+
+import loia;
+import muse.global;
+import engrave.engraving.rw;
+
 /**
  MusicXML font handling support.
  */
-
-#include "musicxmlfonthandler.h"
-
-#include <loia/utf8.h>
-
-#include "engraving/rw/xmlwriter.h"
-#include "global/types/text_ops.h"
-#include "log.h"
 
 using namespace mu::engraving;
 

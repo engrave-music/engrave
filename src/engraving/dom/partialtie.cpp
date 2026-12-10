@@ -1,10 +1,9 @@
-#include "partialtie.h"
+module engrave.engraving.dom;
 
-#include "chord.h"
-#include "measure.h"
-#include "note.h"
-#include "score.h"
-#include "staff.h"
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
 
 namespace mu::engraving {
 PartialTie::PartialTie(DummyParentOr<Note> parent) : Tie(ElementType::PARTIAL_TIE, parent) {}

@@ -19,32 +19,18 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "importmidi_quant.h"
 
-#include <loia/algo.h>
-#include <loia/btree.h>
-#include <loia/hash_map.h>
-#include <loia/limits.h>
-#include <loia/math.h>
-#include <loia/ring.h>
-#include <loia/tuple.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+module;
 
-#include "engraving/dom/mscore.h"
-#include "engraving/dom/sig.h"
-#include "importmidi_beat.h"
-#include "importmidi_chord.h"
-#include "importmidi_fraction.h"
-#include "importmidi_inner.h"
-#include "importmidi_meter.h"
-#include "importmidi_operations.h"
-#include "importmidi_tempo.h"
-#include "importmidi_timeline.h"
-#include "importmidi_tuplet.h"
-#include "importmidi_voice.h"
-#include "log.h"
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.iex.midi;
+
+import loia;
+import muse.global;
+import engrave.engraving.dom;
 
 using namespace mu::engraving;
 

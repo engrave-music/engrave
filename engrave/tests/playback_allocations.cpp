@@ -2,17 +2,15 @@
 // Windows counting probe only: patch the executable's UCRT import slots. Static
 // engine and codec objects are covered; allocations internal to external DLLs
 // (cairo, system libraries, CRT internals) are outside this accounting boundary.
+
 #include <new> // std::align_val_t / std::nothrow_t in the global operator new overloads
 #include <stdlib.h>
 
 #include <windows.h>
-#include <loia/alloc.h>
-#include <loia/io.h>
-#include <loia/str_view.h>
-#include <loia/types.h>
 #include <malloc.h>
 
-#include "audio/engine/internal/playbackmetrics.h"
+import loia;
+import muse.audio;
 
 using Metrics = muse::audio::test::AllocationMetrics;
 

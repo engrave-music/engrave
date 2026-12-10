@@ -19,14 +19,15 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "fontsdatabase.h"
 
-#include <loia/io_error.h>
-#include <loia/types.h>
-#include <loia/utility.h>
+module;
 
-#include "engrave/src/runtime/resource_filesystem.h"
-#include "log.h"
+#include "muse/macros/global.h"
+
+module muse.draw;
+
+import loia;
+import muse.global;
 
 using namespace muse;
 using namespace muse::draw;

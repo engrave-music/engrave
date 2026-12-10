@@ -1,19 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <loia/limits.h>
-#include <loia/math.h>
-#include <loia/str_view.h>
-#include <loia/test.h>
-#include <loia/variant.h>
+#include <loia/macros/test.h>
 
-#include "engrave/tests/handles_test_fixture.h"
-#include "engraving/automation/automationdata.h"
-#include "engraving/automation/internal/automationrw.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/tempotimeline.h"
-#include "engraving/playback/playbackcontext.h"
-#include "engraving/types/constants.h"
+import loia;
+import loia.test;
+import muse.global;
+import muse.mpe;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.engraving.rw;
+import engrave.engraving.playback;
+import engrave.test_core;
 
 TEST("AutomationJson/ReadsLegacyFieldsAndWritesSixDecimalPlaces") {
     using namespace mu::engraving;

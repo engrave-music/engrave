@@ -19,27 +19,18 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "mnxtypesconv.h"
 
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/fmt.h>
-#include <loia/hash_map.h>
-#include <loia/types.h>
+module;
 
-#include "engraving/dom/clef.h"
-#include "engraving/dom/instrument.h"
-#include "engraving/dom/mscore.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/noteval.h"
-#include "engraving/dom/ottava.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/utils.h"
-#include "engraving/editing/transpose.h"
-#include "engraving/types/typesconv.h"
-#include "framework/global/containers.h"
-#include "log.h"
+#include "muse/macros/global.h"
+
+module engrave.iex.mnx;
+
+import loia;
+import muse.global;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.engraving.editing;
 
 using namespace mu::engraving;
 

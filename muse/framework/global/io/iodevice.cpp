@@ -19,11 +19,14 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "iodevice.h"
 
-#include <loia/utility.h>
+module;
 
-#include "log.h"
+#include "muse/macros/global.h"
+
+module muse.global;
+
+import loia;
 
 using namespace muse;
 using namespace muse::io;

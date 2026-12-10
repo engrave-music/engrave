@@ -20,68 +20,19 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "importmidi.h"
+module;
 
-#include <loia/algo.h>
-#include <loia/btree.h>
-#include <loia/span.h>
-#include <loia/string.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+#include <loia/macros/assert.h>
 
-#include "../midishared/midifile.h"
-#include "engraving/dom/articulation.h"
-#include "engraving/dom/barline.h"
-#include "engraving/dom/box.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/clef.h"
-#include "engraving/dom/drumset.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/key.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/pitchspelling.h"
-#include "engraving/dom/rest.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/sig.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/text.h"
-#include "engraving/dom/tie.h"
-#include "engraving/dom/timesig.h"
-#include "engraving/dom/tuplet.h"
-#include "engraving/dom/utils.h"
-#include "engraving/editing/transpose.h"
-#include "engraving/engravingerrors.h"
-#include "engraving/rw/xmlwriter.h"
-#include "importmidi_beat.h"
-#include "importmidi_chord.h"
-#include "importmidi_chordname.h"
-#include "importmidi_clef.h"
-#include "importmidi_drum.h"
-#include "importmidi_fraction.h"
-#include "importmidi_inner.h"
-#include "importmidi_instrument.h"
-#include "importmidi_key.h"
-#include "importmidi_lrhand.h"
-#include "importmidi_lyrics.h"
-#include "importmidi_meter.h"
-#include "importmidi_operations.h"
-#include "importmidi_quant.h"
-#include "importmidi_simplify.h"
-#include "importmidi_swing.h"
-#include "importmidi_tempo.h"
-#include "importmidi_tie.h"
-#include "importmidi_timeline.h"
-#include "importmidi_tuplet.h"
-#include "importmidi_tuplet_tonotes.h"
-#include "importmidi_voice.h"
-#include "internal/midishared/generalmidi.h"
-#include "io/byteview.h"
-#include "log.h"
+#include "muse/macros/global.h"
+
+module engrave.iex.midi;
+
+import loia;
+import muse.global;
+import engrave.engraving.dom;
+import engrave.engraving.editing;
+import engrave.engraving.rw;
 
 using namespace mu::engraving;
 

@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <loia/optional.h>
-#include <loia/span.h>
-#include <loia/test.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+#include <loia/macros/test.h>
 
-#include "audio/engine/internal/synthesizers/fluidsynth/soundmapping.h"
-#include "global/containers.h"
-#include "types/enumset.h"
+import loia;
+import loia.test;
+import muse.global;
+import muse.mpe;
+import muse.audio;
 
 using namespace muse;
 using namespace muse::mpe;

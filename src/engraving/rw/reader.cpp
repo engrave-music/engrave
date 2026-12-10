@@ -1,3 +1,17 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.rw;
+
+import loia;
+import engrave;
+import engrave.testing;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
+extern "C++" {
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,32 +33,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "reader.h"
-
-#include "compat/mmrestsources.h"
-#include "compat/readchordlisthook.h"
-#include "dom/chord.h"
-#include "dom/dummyparent.h"
-#include "dom/excerpt.h"
-#include "dom/factory.h"
-#include "dom/lyrics.h"
-#include "dom/masterscore.h"
-#include "dom/measure.h"
-#include "dom/part.h"
-#include "dom/score.h"
-#include "dom/scoreorder.h"
-#include "dom/sharedpart.h"
-#include "dom/spanner.h"
-#include "dom/staff.h"
-#include "dom/text.h"
-#include "dom/utils.h"
-#include "engravingerrors.h"
-#include "global/types/text_ops.h"
-#include "inoutdata.h"
-#include "log.h"
-#include "read/staffread.h"
-#include "read/tread.h"
-#include "style/defaultstyle.h"
 
 using namespace mu::engraving;
 using namespace mu::engraving::read;
@@ -318,3 +306,4 @@ void Reader::do_read_item(EngravingItem *item, XmlReader &xml) {
     ReadContext ctx(item->score(), format_version_, /* paste_mode = */ true);
     TRead::read_item(item, xml, ctx);
 }
+} // extern "C++"

@@ -20,10 +20,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "offlinesignal.h"
+module muse.audio;
 
-#include <loia/math.h>
-#include <loia/types.h>
+import loia;
 
 using namespace muse::audio;
 using namespace muse::audio::engine;

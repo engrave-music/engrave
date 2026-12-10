@@ -1,26 +1,9 @@
-#include <loia/algo.h>
-#include <loia/expected.h>
-#include <loia/fmt.h>
-#include <loia/optional.h>
-#include <loia/string.h>
-#include <loia/traits.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+module engrave.internal;
 
-#include "engrave/src/api/batch.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/dom/excerpt.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/instrtemplate.h"
-#include "engraving/dom/instrument.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/stafftype.h"
-#include "engraving/editing/editpart.h"
-#include "engraving/editing/mutationsession.h"
-#include "global/types/text_ops.h"
+import loia;
+import muse.global;
+import engrave.engraving.dom;
+import engrave.engraving.editing;
 
 namespace engrave::api {
 namespace {

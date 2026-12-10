@@ -19,19 +19,11 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "importmidi_meter.h"
 
-#include <loia/algo.h>
-#include <loia/btree.h>
-#include <loia/ring.h>
-#include <loia/vec.h>
+module engrave.iex.midi;
 
-#include "engraving/dom/durationtype.h"
-#include "engraving/dom/mscore.h"
-#include "importmidi_chord.h"
-#include "importmidi_fraction.h"
-#include "importmidi_inner.h"
-#include "importmidi_tuplet.h"
+import loia;
+import engrave.engraving.dom;
 
 namespace mu::iex::midi { namespace Meter {
 bool is_simple(const ReducedFraction &bar_fraction) // 2/2, 3/4, 4/4, ...

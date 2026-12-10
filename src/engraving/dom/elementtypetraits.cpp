@@ -1,12 +1,11 @@
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+
 /* SPDX-License-Identifier: GPL-3.0-only */
-
-#include "elementtypetraits.h"
-
-#include <loia/traits.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-
-#include "spanner.h"
 
 namespace mu::engraving {
 namespace {

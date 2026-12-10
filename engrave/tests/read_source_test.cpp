@@ -1,7 +1,9 @@
-#include <loia/initializer_list.h>
-#include <loia/utility.h>
+#include <loia/macros/test.h>
 
-#include "read_test_fixture.h"
+import loia;
+import loia.test;
+import engrave.internal;
+import engrave.test_core;
 
 using namespace read_test;
 
@@ -120,14 +122,14 @@ TEST("Read/SpannerSegmentAddressReadsAndRejectsEdits") {
         CHECK(edit_cold.error().code == engrave::ErrorCode::INVALID_ARGUMENT);
         CHECK(edit_cold.error().message.contains("layout builds this element"));
 
-        engrave::DocumentAccess::impl(document).discard_layout_output(master);
+        engrave::DocAccess::impl(document).discard_layout_output(master);
         const auto edit_after_discard = document.edit(
             {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::Address{engrave::SpannerSegmentAddress{id, 0}}, "visible", false})});
         REQUIRE(!edit_after_discard);
         CHECK(edit_after_discard.error().code == engrave::ErrorCode::INVALID_ARGUMENT);
         CHECK(edit_after_discard.error().message.contains("layout builds this element"));
 
-        engrave::DocumentAccess::impl(document).discard_layout_output(master);
+        engrave::DocAccess::impl(document).discard_layout_output(master);
         const auto edit_oob_cold = document.edit(
             {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::Address{engrave::SpannerSegmentAddress{id, 99}}, "visible", false})});
         REQUIRE(!edit_oob_cold);

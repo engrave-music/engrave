@@ -1,3 +1,14 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.rendering;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,25 +30,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "tremololayout.h"
-
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/math.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
-
-#include "beamtremololayout.h"
-#include "chordlayout.h"
-#include "dom/chord.h"
-#include "dom/measure.h"
-#include "dom/note.h"
-#include "dom/score.h"
-#include "dom/staff.h"
-#include "dom/tremolosinglechord.h"
-#include "dom/tremolotwochord.h"
-#include "global/types/number.h"
-#include "stemlayout.h"
 
 using namespace mu::engraving;
 using namespace mu::engraving::rendering::score;

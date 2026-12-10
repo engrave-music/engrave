@@ -20,21 +20,18 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "importmidi_tie.h"
+module;
 
-#include "engraving/dom/chord.h"
-#include "engraving/dom/chordrest.h"
-#include "engraving/dom/engravingitem.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/segment.h"
+#include "muse/macros/global.h"
+
+module engrave.iex.midi;
+
+import loia;
+import muse.global;
+import engrave.engraving.dom;
 
 #ifndef NDEBUG
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/staff.h"
 #endif
-
-#include "log.h"
 
 using namespace mu::engraving;
 

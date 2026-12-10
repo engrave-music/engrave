@@ -1,16 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "flatevents.h"
 
-#include <loia/algo.h>
-#include <loia/fn.h>
-#include <loia/io.h>
-#include <loia/limits.h>
-#include <loia/math.h>
-#include <loia/optional.h>
-#include <loia/span.h>
-#include <loia/types.h>
+module muse.mpe;
 
-#include "realfn.h"
+import loia;
+import muse.global;
 
 namespace muse::mpe {
 namespace {

@@ -1,10 +1,11 @@
-/* SPDX-License-Identifier: GPL-3.0-only */
-#include "valuetext.h"
+module engrave.engraving.dom;
 
-#include "engravingitem.h"
-#include "score.h"
-#include "staff.h"
-#include "style/style.h"
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+
+/* SPDX-License-Identifier: GPL-3.0-only */
 
 using namespace muse::draw;
 

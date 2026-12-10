@@ -1,24 +1,8 @@
-#include "engrave/src/api/value_codec.h"
+module engrave.internal;
 
-#include <loia/expected.h>
-#include <loia/fmt.h>
-#include <loia/limits.h>
-#include <loia/span.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/traits.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/variant.h>
-#include <loia/vec.h>
-
-#include "engraving/types/bps.h"
-#include "engraving/types/fraction.h"
-#include "engraving/types/propertyvalue.h"
-#include "engraving/types/spatium.h"
-#include "engraving/types/types.h"
-#include "engraving/types/typesconv.h"
-#include "global/types/text_ops.h"
+import loia;
+import muse.global;
+import engrave.engraving.types;
 
 using namespace mu::engraving;
 

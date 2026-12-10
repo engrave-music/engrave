@@ -1,3 +1,18 @@
+module;
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.rendering;
+import engrave.engraving.editing;
+import engrave.engraving.rw;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -25,71 +40,6 @@
  Implementation of EngravingItem, ElementList
 */
 
-#include "engravingitem.h"
-
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/math.h>
-#include <loia/types.h>
-
-#include "../editing/addremoveelement.h"
-#include "../editing/mutationsession.h"
-#include "beam.h"
-#include "box.h"
-#include "chord.h"
-#include "chordrest.h"
-#include "clef.h"
-#include "clonedispatch.h"
-#include "containers.h"
-#include "dummyparent.h"
-#include "dynamic.h"
-#include "elementtypetraits.h"
-#include "engraving/internal/engravingconfiguration.h"
-#include "engraving/internal/engravingfont.h"
-#include "engraving/rendering/score/layoutdatafactory.h"
-#include "engraving/rendering/score/layoutdatastore.h"
-#include "engraving/rendering/score/scorerenderer.h"
-#include "engraving/style/styletypes.h"
-#include "factory.h"
-#include "geometrydispatch.h"
-#include "global/types/text_ops.h"
-#include "hairpin.h"
-#include "harmony.h"
-#include "instrchange.h"
-#include "instrumentname.h"
-#include "keysig.h"
-#include "line.h"
-#include "log.h"
-#include "masterscore.h"
-#include "measure.h"
-#include "measurebase.h"
-#include "measurenumber.h"
-#include "measurerepeat.h"
-#include "mscore.h"
-#include "mutationdispatch.h"
-#include "note.h"
-#include "page.h"
-#include "parenthesis.h"
-#include "part.h"
-#include "rendering/score/autoplace.h"
-#include "rest.h"
-#include "rootitem.h"
-#include "rw/xmlreader.h"
-#include "score.h"
-#include "segment.h"
-#include "shape.h"
-#include "sig.h"
-#include "slurtie.h"
-#include "spanner.h"
-#include "staff.h"
-#include "stafftype.h"
-#include "style/textstyle.h"
-#include "system.h"
-#include "text.h"
-#include "textbase.h"
-#include "timesig.h"
-#include "treedispatch.h"
-#include "tuplet.h"
 #define LOG_PROP() \
     if (0) LOGD()
 

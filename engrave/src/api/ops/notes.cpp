@@ -1,41 +1,8 @@
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/expected.h>
-#include <loia/fmt.h>
-#include <loia/optional.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/traits.h>
-#include <loia/utility.h>
-#include <loia/variant.h>
-#include <loia/vec.h>
+module engrave.internal;
 
-#include "engrave/src/api/batch.h"
-#include "engrave/src/api/handles.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/drumset.h"
-#include "engraving/dom/durationtype.h"
-#include "engraving/dom/engravingitem.h"
-#include "engraving/dom/engravingobject.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/instrument.h"
-#include "engraving/dom/interval.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/mscore.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/noteval.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/pitchspelling.h"
-#include "engraving/dom/rest.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/tie.h"
-#include "engraving/dom/tuplet.h"
-#include "engraving/dom/utils.h"
-#include "engraving/editing/editnote.h"
-#include "engraving/editing/noteinput.h"
-#include "engraving/editing/transpose.h"
+import loia;
+import engrave.engraving.dom;
+import engrave.engraving.editing;
 
 namespace engrave::api {
 namespace {

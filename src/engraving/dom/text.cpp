@@ -1,3 +1,11 @@
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.rw;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,15 +27,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "text.h"
-
-#include "engraving/dom/dummyparent.h"
-#include "engraving/style/styletypes.h"
-#include "log.h"
-#include "rw/reader.h"
-#include "score.h"
-#include "types/constants.h"
 
 using namespace mu;
 using namespace mu::engraving;

@@ -13,12 +13,9 @@
   COPYING included with this distribution for more information.
 */
 
-#include "Induction.h"
-#include "Agent.h"
-#include "AgentList.h"
+module engrave.iex.midi.beatroot;
 
-#include <loia/math.h>
-#include <loia/vec.h>
+import loia;
 
 double Induction::clusterWidth = 0.025;
 double Induction::minIOI = 0.070;

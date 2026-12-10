@@ -5,25 +5,12 @@
 // process. This file keeps the deterministic track description and the MSCZ
 // audiosettings.json default mix.
 
-#include "score_audio.h"
+module engrave.audio.internal;
 
-#include <loia/algo.h>
-#include <loia/io.h>
-#include <loia/json.h>
-#include <loia/optional.h>
-#include <loia/span.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/traits.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
-
-#include "engraving/dom/instrument.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/score.h"
-#include "engraving/playback/playbackwalk.h"
-#include "global/io/byteview.h"
-#include "global/serialization/zipreader.h"
+import loia;
+import muse.global;
+import engrave.engraving.dom;
+import engrave.engraving.playback;
 
 namespace music {
 namespace {

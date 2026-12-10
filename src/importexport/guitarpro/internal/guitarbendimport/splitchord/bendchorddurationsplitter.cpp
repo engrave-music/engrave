@@ -19,14 +19,11 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "bendchorddurationsplitter.h"
 
-#include <loia/algo.h>
-#include <loia/limits.h>
-#include <loia/math.h>
-#include <loia/types.h>
+module engrave.iex.guitarpro;
 
-#include "log.h"
+import loia;
+import muse.global;
 
 using namespace mu::engraving;
 

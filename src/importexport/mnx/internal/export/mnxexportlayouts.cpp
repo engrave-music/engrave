@@ -19,22 +19,17 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include <loia/algo.h>
-#include <loia/optional.h>
-#include <loia/string.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
 
-#include "engraving/dom/barline.h"
-#include "engraving/dom/bracketitem.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/staff.h"
-#include "internal/shared/mnxtypesconv.h"
-#include "log.h"
-#include "mnxexporter.h"
-#include "model/layout.h"
+module;
+
+#include "muse/macros/global.h"
+
+module engrave.iex.mnx;
+
+import loia;
+import muse.global;
+import engrave.mnx.model;
+import engrave.engraving.dom;
 
 using namespace mu::engraving;
 

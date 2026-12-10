@@ -1,3 +1,15 @@
+module;
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -24,35 +36,6 @@
  \file
  Implementation of classes SysStaff and System.
 */
-
-#include "system.h"
-
-#include <loia/algo.h>
-#include <loia/types.h>
-
-#include "beam.h"
-#include "box.h"
-#include "bracketitem.h"
-#include "chordrest.h"
-#include "engraving/dom/dummyparent.h"
-#include "factory.h"
-#include "guitarbend.h"
-#include "line.h"
-#include "log.h"
-#include "measure.h"
-#include "mscore.h"
-#include "page.h"
-#include "part.h"
-#include "score.h"
-#include "segment.h"
-#include "slurtie.h"
-#include "spacer.h"
-#include "spanner.h"
-#include "staff.h"
-#include "style/style.h"
-#include "system.h"
-#include "systemdivider.h"
-#include "textlinebase.h"
 
 using namespace mu;
 using namespace mu::engraving;

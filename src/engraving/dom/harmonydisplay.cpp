@@ -1,10 +1,11 @@
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+
 // SPDX-License-Identifier: GPL-3.0-only
-#include "harmonydisplay.h"
-
-#include <loia/utility.h>
-
-#include "global/types/text_ops.h"
-#include "staff.h"
 
 using namespace mu::engraving;
 

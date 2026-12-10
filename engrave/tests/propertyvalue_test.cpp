@@ -1,28 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "engraving/types/propertyvalue.h"
 
-#include <loia/fmt.h>
-#include <loia/initializer_list.h>
-#include <loia/io.h>
-#include <loia/limits.h>
-#include <loia/string.h>
-#include <loia/test.h>
-#include <loia/traits.h>
-#include <loia/types.h>
-#include <loia/utf8.h>
-#include <loia/vec.h>
+#include <loia/macros/test.h>
 
-#include "engraving/dom/pitchspelling.h"
-#include "engraving/dom/textbase.h"
-#include "engraving/dom/utils.h"
-#include "engraving/types/fraction.h"
-#include "global/io/buffer.h"
-#include "global/types/text_ops.h"
-#include "importexport/musicxml/internal/import/importmusicxmltext.h"
-#include "importexport/musicxml/internal/shared/musicxmlfonthandler.h"
-#include "importexport/musicxml/internal/shared/musicxmlsupport.h"
-#include "serialization/xmlstreamreader.h"
-#include "serialization/xmlstreamwriter.h"
+import loia;
+import loia.initializer_list;
+import loia.test;
+import muse.global;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.iex.musicxml;
 
 using namespace mu::engraving;
 

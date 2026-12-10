@@ -1,3 +1,14 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.rw;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,19 +30,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "drumset.h"
-
-#include <loia/str_view.h>
-
-#include "articulation.h"
-#include "global/types/text_ops.h"
-#include "log.h"
-#include "rw/xmlreader.h"
-#include "rw/xmlwriter.h"
-#include "score.h"
-#include "types/symnames.h"
-#include "types/typesconv.h"
 
 using namespace mu;
 using namespace mu::engraving;

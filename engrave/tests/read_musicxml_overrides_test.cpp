@@ -1,4 +1,9 @@
-#include "read_test_fixture.h"
+#include <loia/macros/test.h>
+
+import loia;
+import loia.test;
+import engrave.internal;
+import engrave.test_core;
 
 using namespace read_test;
 
@@ -271,7 +276,7 @@ TEST("Read/MusicXmlDynamicsTableSmuflAndHyphenInference") {
     {
         auto seed = g_engine->open(as_bytes(dynamics_musicxml("", "")), {.format = engrave::Format::MUSIC_XML});
         REQUIRE(seed);
-        auto &config = const_cast<mu::iex::musicxml::MusicXmlConfiguration &>(engrave::DocumentAccess::context(**seed).music_xml());
+        auto &config = const_cast<mu::iex::musicxml::MusicXmlConfiguration &>(engrave::DocAccess::context(**seed).music_xml());
 
         struct RestoreInference {
             mu::iex::musicxml::MusicXmlConfiguration &config;
@@ -468,7 +473,7 @@ TEST("Read/AuthoredChildOverridesSurviveLayoutDiscardAndReopen") {
     REQUIRE(chord->stem() != nullptr);
     CHECK(chord->stem()->offset / master.style().spatium() == PointF(0.25, -0.5));
 
-    engrave::DocumentAccess::impl(document).discard_layout_output(master);
+    engrave::DocAccess::impl(document).discard_layout_output(master);
     CHECK(line->segments_empty());
     REQUIRE(set_child_override(*line, seg_key, Pid::OFFSET2, PointF(1.5, 0.0) * master.style().spatium(), PropertyFlags::NOSTYLE));
 

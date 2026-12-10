@@ -19,21 +19,19 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "zipcontainer.h"
+
+module;
 
 #include <time.h>
 
-#include <loia/algo.h>
-#include <loia/path.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/time.h>
-#include <loia/types.h>
-#include <loia/utility.h>
+#include <loia/macros/assert.h>
 #include <zlib.h>
 
-#include "global/io/writebudget.h"
-#include "log.h"
+#include "muse/macros/global.h"
+
+module muse.global;
+
+import loia;
 
 // Zip standard version for archives handled by this API
 // (actually, the only basic support of this version is implemented but it is enough for now)

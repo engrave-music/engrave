@@ -1,3 +1,17 @@
+module;
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.rendering;
+import engrave.engraving.editing;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,34 +33,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "harmony.h"
-
-#include <loia/types.h>
-#include <loia/vec.h>
-
-#include "../editing/transpose.h"
-#include "chordlist.h"
-#include "containers.h"
-#include "draw/fontmetrics.h"
-#include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
-#include "engraving/rendering/score/scorerenderer.h"
-#include "engraving/style/styletypes.h"
-#include "fret.h"
-#include "global/types/text_ops.h"
-#include "harmonydisplay.h"
-#include "log.h"
-#include "measure.h"
-#include "mscore.h"
-#include "parenthesis.h"
-#include "part.h"
-#include "pitchspelling.h"
-#include "repeatlist.h"
-#include "score.h"
-#include "segment.h"
-#include "staff.h"
-#include "textbase.h"
-#include "utils.h"
 
 using namespace mu;
 using namespace muse::draw;

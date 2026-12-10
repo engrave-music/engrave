@@ -1,3 +1,14 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.editing;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,64 +30,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include <loia/algo.h>
-#include <loia/flat_set.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
-
-#include "../dom/accidental.h"
-#include "../dom/barline.h"
-#include "../dom/box.h"
-#include "../dom/chord.h"
-#include "../dom/clef.h"
-#include "../dom/dynamic.h"
-#include "../dom/expression.h"
-#include "../dom/factory.h"
-#include "../dom/fingering.h"
-#include "../dom/fret.h"
-#include "../dom/guitarbend.h"
-#include "../dom/hammeronpulloff.h"
-#include "../dom/harmony.h"
-#include "../dom/harppedaldiagram.h"
-#include "../dom/instrchange.h"
-#include "../dom/instrumentname.h"
-#include "../dom/key.h"
-#include "../dom/keysig.h"
-#include "../dom/lyrics.h"
-#include "../dom/masterscore.h"
-#include "../dom/measure.h"
-#include "../dom/measurerepeat.h"
-#include "../dom/note.h"
-#include "../dom/part.h"
-#include "../dom/playcounttext.h"
-#include "../dom/rehearsalmark.h"
-#include "../dom/rest.h"
-#include "../dom/score.h"
-#include "../dom/segment.h"
-#include "../dom/sig.h"
-#include "../dom/staff.h"
-#include "../dom/stafftext.h"
-#include "../dom/sticking.h"
-#include "../dom/systemtext.h"
-#include "../dom/tapping.h"
-#include "../dom/tempotext.h"
-#include "../dom/text.h"
-#include "../dom/tie.h"
-#include "../dom/timesig.h"
-#include "../dom/tuplet.h"
-#include "../dom/utils.h"
-#include "editchord.h"
-#include "editkeysig.h"
-#include "editnote.h"
-#include "editrehearsalmark.h"
-#include "editstaffbrackets.h"
-#include "edittimesig.h"
-#include "engraving/dom/dummyparent.h"
-#include "log.h"
-#include "mutationsession.h"
-#include "transpose.h"
 
 namespace mu::engraving {
 

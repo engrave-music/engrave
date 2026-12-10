@@ -1,3 +1,14 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.rendering;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,19 +30,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "sharedpart.h"
-
-#include <loia/algo.h>
-#include <loia/fmt.h>
-#include <loia/hash_map.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-
-#include "global/types/text_ops.h"
-#include "rendering/score/layoutdatastore.h"
-#include "rendering/score/scorerenderer.h"
-#include "score.h"
-#include "staff.h"
 
 namespace mu::engraving {
 loia::String dump(const SharedTrackMap &map) {

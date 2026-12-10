@@ -5,26 +5,16 @@
 //   - mu::iex::OnImportDiagnostic
 
 #include <cairo/cairo.h>
-#include <loia/algo.h>
-#include <loia/arc.h>
-#include <loia/effect.h>
-#include <loia/optional.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/test.h>
-#include <loia/vec.h>
+#include <loia/macros/test.h>
 
-#include "draw/draw_effects.h"
-#include "draw/painter.h"
-#include "engrave/src/render/cairo_font_cache.h"
-#include "engrave/src/runtime/fonts_database.h"
-#include "engraving/infrastructure/mscwriter.h"
-#include "engraving/rw/write/write470_effects.h"
-#include "engraving/rw/write/writer.h"
-#include "global/io/buffer.h"
-#include "global/serialization/zipreader.h"
-#include "importexport/import_effects.h"
-#include "read_test_fixture.h"
+import loia;
+import loia.test;
+import muse.global;
+import muse.draw;
+import engrave.engraving.dom;
+import engrave.engraving.rw;
+import engrave.iex.effects;
+import engrave.test_core;
 
 using namespace read_test;
 

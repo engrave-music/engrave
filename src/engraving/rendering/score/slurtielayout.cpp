@@ -1,3 +1,17 @@
+module;
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.engraving.rendering;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.engraving.editing;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,43 +33,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "slurtielayout.h"
-
-#include <loia/algo.h>
-#include <loia/btree.h>
-#include <loia/flat_set.h>
-#include <loia/limits.h>
-#include <loia/math.h>
-#include <loia/small_vec.h>
-#include <loia/types.h>
-
-#include "chordlayout.h"
-#include "dom/chord.h"
-#include "dom/clef.h"
-#include "dom/engravingitem.h"
-#include "dom/guitarbend.h"
-#include "dom/laissezvib.h"
-#include "dom/measure.h"
-#include "dom/note.h"
-#include "dom/parenthesis.h"
-#include "dom/partialtie.h"
-#include "dom/score.h"
-#include "dom/slur.h"
-#include "dom/staff.h"
-#include "dom/stafftype.h"
-#include "dom/system.h"
-#include "dom/tapping.h"
-#include "dom/tie.h"
-#include "dom/tremolotwochord.h"
-#include "draw/types/transform.h"
-#include "editing/editchord.h"
-#include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
-#include "engraving/internal/engravingfont.h"
-#include "global/types/text_ops.h"
-#include "log.h"
-#include "stemlayout.h"
-#include "tlayout.h"
-#include "tremololayout.h"
 
 using namespace muse::draw;
 using namespace mu::engraving;

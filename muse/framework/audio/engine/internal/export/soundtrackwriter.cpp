@@ -20,28 +20,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "soundtrackwriter.h"
+module;
 
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/math.h>
-#include <loia/optional.h>
-#include <loia/sync.h>
-#include <loia/thread.h>
-#include <loia/time.h>
-#include <loia/traits.h>
-#include <loia/types.h>
-#include <loia/utility.h>
+#include "muse/macros/global.h"
 
-#include "../denormalguard.h"
-#include "../offlinecancellation.h"
-#include "../offlinetiming.h"
-#include "flacencoder.h"
-#include "global/pollwait.h"
-#include "log.h"
-#include "mp3encoder.h"
-#include "oggencoder.h"
-#include "wavencoder.h"
+module muse.audio;
+
+import loia;
+import muse.global;
 
 using namespace muse;
 using namespace muse::audio;

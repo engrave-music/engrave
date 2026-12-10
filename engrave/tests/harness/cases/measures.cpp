@@ -1,24 +1,10 @@
 // Evidence cases of InsertMeasures, RemoveMeasures, SetTimeSig, SetKeySig,
 // InsertClef and SetLayoutBreak.
 
-#include <loia/algo.h>
-#include <loia/arc.h>
-#include <loia/io.h>
-
-#include "engrave/tests/harness/harness.h"
-#include "engraving/dom/clef.h"
-#include "engraving/dom/engravingitem.h"
-#include "engraving/dom/keysig.h"
-#include "engraving/dom/layoutbreak.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/measurebase.h"
-#include "engraving/dom/mscore.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/timesig.h"
-#include "engraving/types/typesconv.h"
+import loia;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.test_core;
 
 namespace engrave::harness { namespace {
 

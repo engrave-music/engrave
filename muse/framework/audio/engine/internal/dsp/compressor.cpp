@@ -19,13 +19,11 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "compressor.h"
 
-#include <loia/algo.h>
-#include <loia/math.h>
+module muse.audio;
 
-#include "audiomathutils.h"
-#include "log.h"
+import loia;
+import muse.global;
 
 using namespace muse::audio;
 using namespace muse::audio::dsp;

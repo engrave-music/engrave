@@ -1,18 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include <loia/array.h>
-#include <loia/fmt.h>
-#include <loia/io.h>
-#include <loia/span.h>
-#include <loia/test.h>
-#include <loia/types.h>
-#include <loia/vec.h>
 
-#include "global/io/buffer.h"
-#include "global/serialization/internal/zipcontainer.h"
-#include "global/serialization/textstream.h"
-#include "global/serialization/xmlstreamreader.h"
-#include "global/serialization/xmlstreamwriter.h"
-#include "io/byteview.h"
+#include <loia/macros/test.h>
+
+import loia;
+import loia.test;
+import muse.global;
+import engrave.fs;
 
 static_assert(!__is_polymorphic(muse::TextStream));
 static_assert(!__is_polymorphic(muse::XmlStreamReader));
@@ -46,14 +39,6 @@ TEST("ByteView/EmptyInput") {
     CHECK(!view.seek(1));
     CHECK(view.read_all().empty());
 }
-
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/time.h>
-#include <loia/utility.h>
-
-#include "io/streamfile.h"
-#include <engrave/fs.h>
 
 TEST("StreamingFile/UnicodePathAndHeaderSeek") {
     const auto temp = engrave::fs::temp_directory_path();

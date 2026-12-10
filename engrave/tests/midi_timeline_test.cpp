@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <loia/algo.h>
-#include <loia/fmt.h>
-#include <loia/initializer_list.h>
-#include <loia/string.h>
-#include <loia/test.h>
-#include <loia/vec.h>
+#include <loia/macros/test.h>
 
-#include "importexport/midi/internal/midiimport/importmidi_timeline.h"
+import loia;
+import loia.initializer_list;
+import loia.test;
+import engrave.iex.midi;
 
 namespace {
 

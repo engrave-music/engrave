@@ -20,14 +20,16 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "painterpath.h"
+module;
 
-#include <loia/algo.h>
-#include <loia/assert.h>
-#include <loia/math.h>
-#include <loia/types.h>
+#include <loia/macros/assert.h>
 
-#include "log.h"
+#include "muse/macros/global.h"
+
+module muse.draw;
+
+import loia;
+import muse.global;
 
 namespace muse::draw {
 static constexpr double pi = 3.14159265358979323846;

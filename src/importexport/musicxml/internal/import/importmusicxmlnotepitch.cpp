@@ -20,19 +20,16 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "importmusicxmlnotepitch.h"
+module;
 
-#include <loia/math.h>
-#include <loia/str_view.h>
+#include "muse/macros/global.h"
 
-#include "../shared/musicxmlsupport.h"
-#include "draw/types/color.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/score.h"
-#include "global/types/text_ops.h"
-#include "importmusicxmllogger.h"
-#include "log.h"
+module engrave.iex.musicxml;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.dom;
 
 using namespace mu::engraving;
 

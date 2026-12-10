@@ -1,24 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <loia/box.h>
-#include <loia/initializer_list.h>
-#include <loia/str_view.h>
-#include <loia/test.h>
-#include <loia/types.h>
-#include <loia/vec.h>
+#include <loia/macros/test.h>
 
-#include "engraving/dom/dummyparent.h"
-#include "engraving/dom/dynamic.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/tempotext.h"
-#include "global/types/text_ops.h"
-#include "importexport/musicxml/internal/import/importmusicxmlpass1.h"
-#include "importexport/musicxml/internal/import/importmusicxmltext.h"
-#include "importexport/musicxml/internal/shared/musicxmlsupport.h"
-#include "utils/scorecomp.h"
-#include "utils/scorerw.h"
-#include "utils/testutils.h"
+import loia;
+import loia.initializer_list;
+import loia.test;
+import muse.global;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.iex.musicxml;
+import engrave.engraving.test_utils;
 
 using namespace mu::engraving;
 

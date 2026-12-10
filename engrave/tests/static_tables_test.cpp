@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/test.h>
-#include <loia/utility.h>
 
-#include "engraving/automation/dynamicvalues.h"
-#include "engraving/dom/pitchspelling.h"
-#include "engraving/types/symnames.h"
-#include "engraving/types/typesconv.h"
-#include "global/types/text_ops.h"
+#include <loia/macros/test.h>
+
+import loia;
+import loia.test;
+import muse.global;
+import engrave.engraving.types;
+import engrave.engraving.dom;
 
 using namespace mu::engraving;
 using loia::String;

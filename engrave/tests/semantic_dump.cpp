@@ -1,17 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Dev tool: print the format-independent semantic dump of a score file (musical content).
-#include <loia/io.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/vec.h>
 
-#include "engrave/src/runtime/engine_context.h"
-#include "engrave/src/runtime/score_io.h"
-#include "engrave/src/score/score_excerpts.h"
-#include "engrave/src/score/score_semantic.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/engravingproject.h"
-#include <engrave/fs.h>
+import loia;
+import engrave.fs;
+import engrave.engraving.dom;
+import engrave.internal;
 
 int main(int argc, char **argv) {
     loia::String format;

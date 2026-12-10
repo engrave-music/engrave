@@ -1,8 +1,11 @@
-#include "gpdrumsetresolver.h"
+module;
 
-#include <loia/types.h>
+#include "muse/macros/global.h"
 
-#include "log.h"
+module engrave.iex.guitarpro;
+
+import loia;
+import muse.global;
 
 namespace mu::iex::guitarpro {
 void GPDrumSetResolver::init_gp_drum() {

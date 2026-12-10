@@ -4,11 +4,8 @@
 // Musical output, encoder finalization and parity are checked by the public
 // output tests and engine_audio_probe.
 
-#include <loia/io.h>
-
-#include "audio/engine/audioservices.h"
-#include "audio/engine/internal/offlinerendersession.h"
-#include "audio/engine/offlinerendersettings.h"
+import loia;
+import muse.audio;
 
 int main() {
     muse::audio::engine::AudioResources resources;

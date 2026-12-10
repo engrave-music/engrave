@@ -1,3 +1,17 @@
+module;
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.rendering;
+import engrave.engraving.editing;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -24,57 +38,6 @@
  \file
  Implementation of class Note.
 */
-
-#include "note.h"
-
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/assert.h>
-#include <loia/math.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-
-#include "../editing/addremoveelement.h"
-#include "../editing/editchord.h"
-#include "../editing/editnote.h"
-#include "../editing/editparentheses.h"
-#include "../editing/mutationsession.h"
-#include "../editing/transpose.h"
-#include "accidental.h"
-#include "articulation.h"
-#include "bagpembell.h"
-#include "barline.h"
-#include "beam.h"
-#include "chord.h"
-#include "chordline.h"
-#include "drumset.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
-#include "engraving/internal/engravingfont.h"
-#include "factory.h"
-#include "fingering.h"
-#include "glissando.h"
-#include "guitarbend.h"
-#include "laissezvib.h"
-#include "line.h"
-#include "log.h"
-#include "masterscore.h"
-#include "measure.h"
-#include "noteline.h"
-#include "parenthesis.h"
-#include "part.h"
-#include "partialtie.h"
-#include "pitchspelling.h"
-#include "rendering/score/horizontalspacing.h"
-#include "score.h"
-#include "segment.h"
-#include "spanner.h"
-#include "staff.h"
-#include "stafftype.h"
-#include "stringdata.h"
-#include "tie.h"
-#include "utils.h"
-#include "volta.h"
 
 using namespace mu;
 using namespace muse::draw;

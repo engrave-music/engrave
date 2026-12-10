@@ -1,12 +1,10 @@
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/initializer_list.h>
-#include <loia/math.h>
+#include <loia/macros/test.h>
 
-#include "engraving/dom/chordline.h"
-#include "engraving/dom/fret.h"
-#include "engraving/dom/harppedaldiagram.h"
-#include "read_test_fixture.h"
+import loia;
+import loia.test;
+import engrave.engraving.dom;
+import engrave.internal;
+import engrave.test_core;
 
 using namespace read_test;
 
@@ -155,7 +153,7 @@ TEST("Read/ParenthesisAndStemOverridesSurviveLayoutAndReopen") {
     REQUIRE(!chord->layout_parentheses().empty());
     CHECK(chord->layout_parentheses().front().left.offset == muse::PointF(0.25, -0.5) * master.style().spatium());
     REQUIRE(chord->stem() != nullptr);
-    engrave::DocumentAccess::impl(**opened).discard_layout_output(master);
+    engrave::DocAccess::impl(**opened).discard_layout_output(master);
     CHECK(chord->layout_parentheses().empty());
 
     auto saved = (*opened)->export_score({.format = engrave::Format::MSCX, .native_version = "5.00"});

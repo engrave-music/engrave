@@ -1,11 +1,6 @@
 load("@bazel_skylib//rules:common_settings.bzl", "bool_flag")
 
-exports_files(
-    glob(["*"]) + [
-        "pch/engraving_pch.h",
-        "pch/test_pch.h",
-    ],
-)
+exports_files(glob(["*"]))
 
 config_setting(
     name = "opt_mode",
@@ -26,18 +21,6 @@ config_setting(
     name = "windows_pdb",
     constraint_values = ["@platforms//os:windows"],
     values = {"features": "generate_pdb_file"},
-    visibility = ["//visibility:public"],
-)
-
-bool_flag(
-    name = "pch",
-    build_setting_default = True,
-    visibility = ["//visibility:public"],
-)
-
-config_setting(
-    name = "pch_enabled",
-    flag_values = {":pch": "true"},
     visibility = ["//visibility:public"],
 )
 

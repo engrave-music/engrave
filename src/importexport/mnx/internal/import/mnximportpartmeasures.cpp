@@ -19,57 +19,18 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include <loia/algo.h>
-#include <loia/hash_map.h>
-#include <loia/optional.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/traits.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/variant.h>
-#include <loia/vec.h>
 
-#include "engraving/dom/accidental.h"
-#include "engraving/dom/arpeggio.h"
-#include "engraving/dom/barline.h"
-#include "engraving/dom/beam.h"
-#include "engraving/dom/bracketitem.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/drumset.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/dom/dynamic.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/hairpin.h"
-#include "engraving/dom/instrtemplate.h"
-#include "engraving/dom/keysig.h"
-#include "engraving/dom/laissezvib.h" // IWYU pragma: keep
-#include "engraving/dom/lyrics.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/measurerepeat.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/noteval.h"
-#include "engraving/dom/ottava.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/partialtie.h"
-#include "engraving/dom/pitchspelling.h"
-#include "engraving/dom/rest.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/slur.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/tie.h"
-#include "engraving/dom/tiejumppointlist.h"
-#include "engraving/dom/tremolotwochord.h"
-#include "engraving/dom/tuplet.h"
-#include "engraving/dom/utils.h"
-#include "engraving/dom/volta.h"
-#include "engraving/editing/editmeasurerepeat.h"
-#include "global/types/text_ops.h"
-#include "internal/shared/mnxtypesconv.h"
-#include "log.h"
-#include "mnximporter.h"
-#include "model/music.h"
-#include "model/walk.h"
+module;
+
+#include "muse/macros/global.h"
+
+module engrave.iex.mnx;
+
+import loia;
+import muse.global;
+import engrave.mnx.model;
+import engrave.engraving.dom;
+import engrave.engraving.editing;
 
 using namespace mu::engraving;
 

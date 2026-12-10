@@ -1,28 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 MuseScore Limited and others
 
-#include <loia/array.h>
-#include <loia/box.h>
-#include <loia/test.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+#include <loia/macros/test.h>
 
-#include "engrave/src/api/batch.h"
-#include "engrave/src/api/handles.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/staff.h"
-#include "engraving/editing/mutationsession.h"
-#include "engraving/infrastructure/mscreader.h"
-#include "engraving/infrastructure/mscwriter.h"
-#include "engraving/rw/mscloader.h"
-#include "engraving/rw/mscsaver.h"
-#include "engraving/tests/utils/scorerw.h"
-#include "global/io/buffer.h"
+import loia;
+import loia.test;
+import muse.global;
+import engrave;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.engraving.editing;
+import engrave.engraving.rw;
+import engrave.internal;
+import engrave.engraving.test_utils;
 
 using namespace mu::engraving;
 using namespace muse::io;

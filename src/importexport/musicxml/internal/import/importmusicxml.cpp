@@ -20,24 +20,16 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "importmusicxml.h"
+module;
 
-#include <loia/string.h>
-#include <loia/vec.h>
+#include "muse/macros/global.h"
 
-#include "engrave/src/runtime/resource_filesystem.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/score.h"
-#include "engraving/engravingerrors.h"
-#include "engraving/types/types.h"
-#include "global/serialization/xmlstreamreader.h"
-#include "global/serialization/zipreader.h"
-#include "importmusicxmllogger.h"
-#include "importmusicxmlpass1.h"
-#include "importmusicxmlpass2.h"
-#include "log.h"
-#include "musicxmlvalidation.h"
+module engrave.iex.musicxml;
+
+import loia;
+import muse.global;
+import engrave.engraving.types;
+import engrave.engraving.dom;
 
 using namespace muse;
 using namespace mu::engraving;

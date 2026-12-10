@@ -1,28 +1,13 @@
-#include "engine_context.h"
+module engrave.internal;
 
-#include <loia/atomic.h>
-#include <loia/io.h>
-
-#include "draw/fontmetrics.h"
-#include "engrave/src/runtime/fonts_database.h"
-#include "engraving/dom/drumset.h"
-#include "engraving/dom/figuredbass.h"
-#include "engraving/dom/fret.h"
-#include "engraving/dom/imageStore.h"
-#include "engraving/dom/instrtemplate.h"
-#include "engraving/dom/mscore.h"
-#include "engraving/dom/stafftype.h"
-#include "engraving/engravingservices.h"
-#include "engraving/infrastructure/smufl.h"
-#include "engraving/internal/engravingconfiguration.h"
-#include "engraving/internal/engravingfontsprovider.h"
-#include "engraving/rendering/score/scorerenderer.h"
-#include "engraving/style/defaultstyle.h"
-#include "importexport/musicxml/internal/musicxmlconfiguration.h"
-#include "mpe/internal/articulationprofilesrepository.h"
-#include "resource_filesystem.h"
-#include "runtime_assets.h"
-#include <engrave/fs.h>
+import loia;
+import muse.global;
+import muse.draw;
+import muse.mpe;
+import engrave.fs;
+import engrave.engraving.dom;
+import engrave.engraving.rendering;
+import engrave.iex.musicxml;
 
 namespace music {
 using namespace muse;

@@ -20,69 +20,18 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "importgtp.h"
+module;
 
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/diag.h>
-#include <loia/hash_map.h>
-#include <loia/math.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/types.h>
-#include <loia/utf8.h>
+#include "muse/macros/global.h"
 
-#include "engraving/dom/arpeggio.h"
-#include "engraving/dom/articulation.h"
-#include "engraving/dom/barline.h"
-#include "engraving/dom/bend.h"
-#include "engraving/dom/box.h"
-#include "engraving/dom/capo.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/chordline.h"
-#include "engraving/dom/clef.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/dom/dynamic.h"
-#include "engraving/dom/excerpt.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/fret.h"
-#include "engraving/dom/glissando.h"
-#include "engraving/dom/guitarbend.h"
-#include "engraving/dom/harmony.h"
-#include "engraving/dom/instrchange.h"
-#include "engraving/dom/instrtemplate.h"
-#include "engraving/dom/keysig.h"
-#include "engraving/dom/lyrics.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/measurebase.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/rehearsalmark.h"
-#include "engraving/dom/rest.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/slur.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/stafftext.h"
-#include "engraving/dom/stafftype.h"
-#include "engraving/dom/stringdata.h"
-#include "engraving/dom/stringtunings.h"
-#include "engraving/dom/tapping.h"
-#include "engraving/dom/tempotext.h"
-#include "engraving/dom/text.h"
-#include "engraving/dom/textline.h"
-#include "engraving/dom/tie.h"
-#include "engraving/dom/timesig.h"
-#include "engraving/dom/tuplet.h"
-#include "engraving/dom/volta.h"
-#include "engraving/editing/editchord.h"
-#include "engraving/rw/xmlwriter.h"
-#include "engraving/types/symid.h"
-#include "global/types/text_ops.h"
-#include "importptb.h"
-#include "internal/guitarprodrumset.h"
-#include "log.h"
-#include "utils.h"
+module engrave.iex.guitarpro;
+
+import loia;
+import muse.global;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.engraving.editing;
+import engrave.engraving.rw;
 
 using namespace muse;
 using namespace muse::io;

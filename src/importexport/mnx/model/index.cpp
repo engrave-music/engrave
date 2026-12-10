@@ -1,16 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Semantic rules ported from mnxdom's SemanticValidate.cpp and EntityMap (MIT, Robert
 // Patterson), restated over the generated model; see docs/mnx.md.
-#include "index.h"
 
-#include <loia/algo.h>
-#include <loia/fmt.h>
-#include <loia/hash_map.h>
-#include <loia/traits.h>
-#include <loia/utility.h>
-#include <loia/variant.h>
+module engrave.mnx.model;
 
-#include "music.h"
+import loia;
 
 namespace mu::iex::mnxio::model {
 

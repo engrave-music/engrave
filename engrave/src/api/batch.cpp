@@ -1,90 +1,10 @@
-#include "engrave/src/api/batch.h"
+module engrave.internal;
 
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/expected.h>
-#include <loia/fmt.h>
-#include <loia/limits.h>
-#include <loia/optional.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/traits.h>
-#include <loia/utility.h>
-#include <loia/variant.h>
-#include <loia/vec.h>
+import loia;
+import engrave.engraving.dom;
+import engrave.engraving.editing;
 
-#include "engrave/src/api/handles.h"
-#include "engrave/src/api/state.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/chordrest.h"
-#include "engraving/dom/engravingitem.h"
-#include "engraving/dom/engravingobject.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/mscore.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/tie.h"
-#include "engraving/editing/cmd.h"
-#include "engraving/editing/mutationsession.h"
-#include "engraving/engravingproject.h"
-#include "engraving/infrastructure/scorecheckpoint.h"
-
-namespace engrave {
-Result<EditResult> Document::edit(const Batch &batch, loia::Optional<loia::u64> expected_revision) {
-    return edit(batch, EditOptions{.expected_revision = expected_revision, .mode = EditMode::Prefix});
-}
-
-Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options) {
-    impl_->engine->check_thread();
-    loia::Optional<mu::engraving::ScoreCheckpoint> checkpoint;
-    loia::Optional<mu::engraving::ScopedDeferCleanupDetached> defer_cleanup;
-    loia::u64 saved_revision = impl_->revision;
-    const auto attempt = [&]() -> Result<EditResult> {
-        api::BatchGuard guard(*this);
-        if (auto admitted = guard.admit(options.expected_revision); !admitted) return loia::Unexpected(admitted.error());
-        auto steps = guard.prepare_batch(batch);
-        if (!steps) return loia::Unexpected(steps.error());
-        if (steps->empty() || options.mode == EditMode::Prefix) {
-            if (options.cancelled && (*options.cancelled)()) return loia::Unexpected(Error{ErrorCode::CANCELLED, "edit cancelled"});
-        } else if (options.mode == EditMode::Atomic) {
-            if (impl_->revision == loia::max_value<loia::u64>())
-                return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "document revision exhausted"});
-            auto &master = *impl_->project->master_score();
-            if (master.source_revision() == loia::max_value<loia::u64>())
-                return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine failed: source revision exhausted"});
-            if (options.cancelled && (*options.cancelled)()) return loia::Unexpected(Error{ErrorCode::CANCELLED, "edit cancelled"});
-            saved_revision = impl_->revision;
-            checkpoint.emplace(mu::engraving::ScoreCheckpoint::capture(master));
-            defer_cleanup.emplace(master.mutation_session());
-        }
-        return guard.execute(loia::move(*steps), options.mode);
-    };
-    if (options.mode == EditMode::Prefix) return attempt();
-
-    Result<EditResult> result = attempt();
-    if (result || !checkpoint) {
-        defer_cleanup.reset();
-        if (result && checkpoint) {
-            checkpoint.reset();
-            impl_->project->master_score()->mutation_session()->cleanup_detached();
-        }
-        return result;
-    }
-
-    // The guard, its closures and the registry diff must be gone before rollback
-    // restores the DOM they reference.
-    auto error = loia::move(result.error());
-    impl_->rollback_score_checkpoint(loia::move(*checkpoint), saved_revision);
-    error.poisoned = false;
-    error.applied_ops.clear();
-    if (!error.op_index) return loia::Unexpected(loia::move(error));
-    return EditResult{.rejection = BatchRejection{*error.op_index, loia::move(error)}, .revision = impl_->revision};
-}
-
-namespace api {
+namespace engrave { namespace api {
 namespace {
 using mu::engraving::EngravingObject;
 using mu::engraving::MasterScore;
@@ -510,10 +430,10 @@ void EditContext::prepare_semantics() {
     assign_missing_ids(master_);
 }
 
-BatchGuard::BatchGuard(Document &document) : document_(document), context_(*DocumentAccess::impl(document).project->master_score()) {}
+BatchGuard::BatchGuard(Document &document) : document_(document), context_(*DocAccess::impl(document).project->master_score()) {}
 
 Result<void> BatchGuard::admit(loia::Optional<loia::u64> expected_revision) const {
-    const auto &document = DocumentAccess::impl(document_);
+    const auto &document = DocAccess::impl(document_);
     if (document.poisoned) return fail(ErrorCode::POISONED, "restore_checkpoint or reopen the document before editing");
     if (expected_revision && *expected_revision != document.revision)
         return fail(ErrorCode::REVISION_CONFLICT,
@@ -566,7 +486,7 @@ Result<EditResult> BatchGuard::run(loia::Vec<Step> steps) {
 }
 
 Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
-    auto &document = DocumentAccess::impl(document_);
+    auto &document = DocAccess::impl(document_);
     EditResult result{.revision = document.revision};
     if (steps.empty()) return result;
     if (document.revision == loia::max_value<loia::u64>()) return fail(ErrorCode::RESOURCE_LIMIT, "document revision exhausted");
@@ -680,5 +600,4 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
     close_failed_batch();
     return report_failure(loia::move(*failure));
 }
-} // namespace api
-} // namespace engrave
+}} // namespace engrave::api

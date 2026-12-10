@@ -20,21 +20,17 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include <loia/algo.h>
-#include <loia/arc.h>
-#include <loia/initializer_list.h>
-#include <loia/optional.h>
-#include <loia/test.h>
-#include <loia/utility.h>
+#include <loia/macros/test.h>
 
-#include "engraving/dom/guitarbend.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/part.h"
-#include "engraving/playback/renderers/bendsrenderer.h"
-#include "engraving/playback/renderingcontext.h"
-#include "engraving/playback/utils/expressionutils.h"
-#include "mpe/tests/utils/articulationutils.h"
-#include "utils/scorerw.h"
+import loia;
+import loia.initializer_list;
+import muse.mpe;
+import engrave.engraving.types;
+import loia.test;
+import engrave.engraving.dom;
+import engrave.engraving.playback;
+import engrave.engraving.test_utils;
+import muse.mpe.test_utils;
 
 using namespace mu::engraving;
 using namespace muse;

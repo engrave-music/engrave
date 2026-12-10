@@ -1,7 +1,13 @@
-// SPDX-License-Identifier: GPL-3.0-only
-#include "noteemitter.h"
+module engrave.engraving.playback;
 
-#include "playback/renderingcontext.h"
+import loia;
+import muse.global;
+import muse.draw;
+import muse.mpe;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
+// SPDX-License-Identifier: GPL-3.0-only
 
 namespace mu::engraving {
 using namespace muse::mpe;

@@ -1,13 +1,12 @@
 #include <cairo/cairo.h>
-#include <loia/initializer_list.h>
-#include <loia/utf8.h>
-#include <loia/utility.h>
+#include <loia/macros/test.h>
 
-#include "draw/fontmetrics.h"
-#include "draw/painter.h"
-#include "engrave/src/runtime/runtime_assets.h"
-#include "global/types/text_ops.h"
-#include "read_test_fixture.h"
+import loia;
+import loia.test;
+import muse.global;
+import muse.draw;
+import engrave.internal;
+import engrave.test_core;
 
 using namespace read_test;
 
@@ -142,7 +141,7 @@ Ink ink_of(engrave::Document &document, const Draw &draw) {
     cairo_t *cr = cairo_create(surface);
     auto destroy_cr = loia::make_defer([&]() noexcept { cairo_destroy(cr); });
     {
-        Painter painter(cr, engrave::DocumentAccess::context(document).assets().cairo_fonts(), 72);
+        Painter painter(cr, engrave::DocAccess::context(document).assets().cairo_fonts(), 72);
         Font font("Edwin", Font::Type::TEXT);
         font.set_point_size_f(20.0 * 72.0 / 1200.0);
         painter.set_font(font);

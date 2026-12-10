@@ -1,3 +1,16 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.editing;
+import engrave.engraving.rw;
+import engrave.engraving.playback;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,40 +32,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "masterscore.h"
-
-#include <loia/algo.h>
-#include <loia/io.h>
-#include <loia/path.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-
-#include "automation/internal/scoreautomationcontroller.h"
-#include "barline.h"
-#include "clef.h"
-#include "editing/editkeysig.h"
-#include "editing/editmeasures.h"
-#include "editing/mutationsession.h"
-#include "engraving/dom/dummyparent.h"
-#include "engravingproject.h"
-#include "excerpt.h"
-#include "factory.h"
-#include "global/types/text_ops.h"
-#include "io/buffer.h"
-#include "key.h"
-#include "keysig.h"
-#include "log.h"
-#include "part.h"
-#include "repeatlist.h"
-#include "rest.h"
-#include "rw/mscloader.h"
-#include "rw/write/writer.h"
-#include "rw/xmlreader.h"
-#include "sig.h"
-#include "staff.h"
-#include "style/defaultstyle.h"
-#include "timesig.h"
-#include "types/datetime.h"
 
 using namespace mu;
 using namespace muse::io;

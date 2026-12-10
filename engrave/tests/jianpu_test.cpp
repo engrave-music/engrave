@@ -1,32 +1,16 @@
 // Jianpu (numbered notation): pitch spelling, key numbering, layout output on
 // a Jianpu staff, and round-trip/edit preservation.
 
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/fmt.h>
-#include <loia/initializer_list.h>
-#include <loia/io.h>
-#include <loia/limits.h>
-#include <loia/math.h>
-#include <loia/optional.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/tuple.h>
-#include <loia/vec.h>
+#include <loia/macros/test.h>
 
-#include "draw/fontmetrics.h"
-#include "engrave/src/score/score_semantic.h"
-#include "engraving/dom/beam.h"
-#include "engraving/dom/key.h"
-#include "engraving/dom/keysig.h"
-#include "engraving/dom/pitchspelling.h"
-#include "engraving/dom/rest.h"
-#include "engraving/dom/stafftype.h"
-#include "engraving/dom/utils.h"
-#include "engraving/infrastructure/shape.h"
-#include "engraving/rendering/score/beamtremololayout.h"
-#include "engraving/types/typesconv.h"
-#include "handles_test_fixture.h"
+import loia;
+import loia.test;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.engraving.rendering;
+import engrave.internal;
+import engrave.test_core;
 
 using namespace handles_test;
 using namespace mu::engraving;
@@ -527,7 +511,7 @@ TEST("Jianpu/RenderingLeavesTheSourceHandlesAndQueriesUntouched") {
 TEST("Jianpu/SvgDrawsTheFreeSansDigitsAndRests") {
     auto document = open_path(jianpu_fixture());
     REQUIRE(document);
-    const auto &fonts = engrave::DocumentAccess::context(**document).fonts_database();
+    const auto &fonts = engrave::DocAccess::context(**document).fonts_database();
     CHECK(fonts.actual_font(muse::draw::FontDataKey("FreeSans"), muse::draw::Font::Type::TABLATURE).family() ==
           muse::draw::Font::FontFamily("FreeSans"));
     const auto *type = master_of(**document).staff(0)->staff_type(Fraction(0, 1));

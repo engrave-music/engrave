@@ -1,13 +1,13 @@
+module engrave.engraving.playback;
+
+import loia;
+import muse.global;
+import muse.draw;
+import muse.mpe;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
 // SPDX-License-Identifier: GPL-3.0-only
-#include "flatplaybackscore.h"
-
-#include <loia/algo.h>
-#include <loia/arc.h>
-#include <loia/span.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-
-#include "playbackwalk.h"
 
 namespace mu::engraving {
 namespace {

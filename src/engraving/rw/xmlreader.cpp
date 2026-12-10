@@ -1,3 +1,19 @@
+module;
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.engraving.rw;
+
+import loia;
+import engrave;
+import engrave.testing;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
+extern "C++" {
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,11 +35,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "xmlreader.h"
-
-#include "global/types/text_ops.h"
-#include "log.h"
 
 using namespace mu;
 using namespace muse::draw;
@@ -212,3 +223,4 @@ loia::String XmlReader::read_xml() {
     return s;
 }
 } // namespace mu::engraving
+} // extern "C++"

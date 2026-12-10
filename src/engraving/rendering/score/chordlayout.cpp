@@ -1,3 +1,18 @@
+module;
+#include <loia/macros/assert.h>
+
+#include "engraving/macros.h"
+#include "muse/macros/global.h"
+
+module engrave.engraving.rendering;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.engraving.editing;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,67 +34,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "chordlayout.h"
-
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/btree.h>
-#include <loia/hash_map.h>
-#include <loia/limits.h>
-#include <loia/math.h>
-#include <loia/optional.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-
-#include "accidentalslayout.h"
-#include "arpeggiolayout.h"
-#include "autoplace.h"
-#include "beamlayout.h"
-#include "beamtremololayout.h"
-#include "containers.h"
-#include "dom/accidental.h"
-#include "dom/arpeggio.h"
-#include "dom/beam.h"
-#include "dom/chord.h"
-#include "dom/chordbracket.h"
-#include "dom/factory.h"
-#include "dom/fingering.h"
-#include "dom/glissando.h"
-#include "dom/guitarbend.h"
-#include "dom/lyrics.h"
-#include "dom/measure.h"
-#include "dom/note.h"
-#include "dom/noteline.h"
-#include "dom/ornament.h"
-#include "dom/page.h"
-#include "dom/parenthesis.h"
-#include "dom/part.h"
-#include "dom/pitchspelling.h"
-#include "dom/rest.h"
-#include "dom/score.h"
-#include "dom/segment.h"
-#include "dom/slur.h"
-#include "dom/staff.h"
-#include "dom/system.h"
-#include "dom/tie.h"
-#include "dom/tremolosinglechord.h"
-#include "dom/tremolotwochord.h"
-#include "dom/utils.h"
-#include "editing/editchord.h"
-#include "editing/navigation.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/rendering/paddingtable.h"
-#include "horizontalspacing.h"
-#include "layoutdatastore.h"
-#include "log.h"
-#include "normalization/notes.h"
-#include "parenthesislayout.h"
-#include "restlayout.h"
-#include "slurtielayout.h"
-#include "stemlayout.h"
-#include "systemlayout.h"
-#include "tlayout.h"
-#include "tremololayout.h"
 
 using namespace muse;
 using namespace mu::engraving;

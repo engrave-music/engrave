@@ -20,26 +20,18 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "fluidtrack.h"
+module;
 
 #include <fluidsynth.h>
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/atomic.h>
-#include <loia/fmt.h>
-#include <loia/optional.h>
-#include <loia/sync.h>
-#include <loia/try.h>
-#include <loia/types.h>
-#include <loia/utility.h>
+#include <loia/macros/try.h>
 
-#include "audio/common/audiotypes.h"
-#include "audio/engine/audioresources.h"
-#include "audio/engine/internal/offlinecancellation.h"
-#include "audio/engine/internal/offlinetiming.h"
-#include "audio/engine/internal/playbackcapture.h"
-#include "log.h"
-#include "sfcachedloader.h"
+#include "muse/macros/global.h"
+
+module muse.audio;
+
+import loia;
+import muse.global;
+import muse.mpe;
 
 using namespace muse;
 using namespace muse::midi;
@@ -69,7 +61,6 @@ static constexpr unsigned int fluid_audio_channels_count = ::fluid_audio_channel
 static constexpr bool staff_to_midiout_channel = true;
 
 struct muse::audio::synth::Fluid {
-    FluidLoaderData loader_data;
     fluid_settings_t *settings = nullptr;
     fluid_synth_t *synth = nullptr;
 
@@ -165,11 +156,7 @@ void FluidTrack::create_fluid_instance() {
     OfflineTimer timer(OfflineTiming::current().create);
     fluid_->synth = new_fluid_synth(fluid_->settings);
 
-    fluid_sfloader_t *sfloader = new_fluid_sfloader(load_sound_font, delete_fluid_sfloader);
-
-    fluid_->loader_data = {fluid_->settings, resources_.cache->get()};
-    fluid_sfloader_set_data(sfloader, &fluid_->loader_data);
-    fluid_synth_add_sfloader(fluid_->synth, sfloader);
+    install_cached_sfloader(fluid_->synth, fluid_->settings, resources_.cache->get());
 }
 
 void FluidTrack::do_flush_sound() {

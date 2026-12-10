@@ -1,3 +1,14 @@
+module engrave.engraving.rw;
+
+import loia;
+import engrave;
+import engrave.testing;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.engraving.editing;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,31 +30,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "compatutils.h"
-
-#include <loia/types.h>
-
-#include "dom/chord.h"
-#include "dom/image.h"
-#include "dom/instrchange.h"
-#include "dom/instrument.h"
-#include "dom/masterscore.h"
-#include "dom/measure.h"
-#include "dom/mscore.h"
-#include "dom/note.h"
-#include "dom/part.h"
-#include "dom/score.h"
-#include "dom/segment.h"
-#include "dom/staffstate.h"
-#include "dom/tempotext.h"
-#include "dom/textlinebase.h"
-#include "editing/editchord.h"
-#include "global/containers.h"
-#include "style/defaultstyle.h"
-#include "style/styledef.h"
-#include "style/textstyle.h"
-#include "types/types.h"
 
 using namespace mu::engraving;
 using namespace mu::engraving::compat;

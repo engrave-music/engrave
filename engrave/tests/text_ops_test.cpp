@@ -1,15 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "global/types/text_ops.h"
 
-#include <loia/array.h>
-#include <loia/ascii.h>
-#include <loia/limits.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/test.h>
-#include <loia/vec.h>
+#include <loia/macros/test.h>
 
-#include "global/containers.h"
+import loia;
+import loia.test;
+import muse.global;
 
 namespace text_ops = muse::text_ops;
 

@@ -19,24 +19,24 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "fontfaceft.h"
+
+module;
 
 #include <ft2build.h>
-#include <loia/array.h>
-#include <loia/hash_map.h>
-#include <loia/math.h>
-#include <loia/span.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-
 #include FT_FREETYPE_H
 #include FT_GLYPH_H
 #include FT_BBOX_H
 #include FT_TRUETYPE_TABLES_H
 #include <hb-ft.h>
 
-#include "fontfaceutils.h"
-#include "log.h"
+#include "muse/macros/global.h"
+
+module muse.draw;
+
+import loia;
+import muse.global;
+
+#include "fontfaceutils.inc"
 
 using namespace muse::draw;
 

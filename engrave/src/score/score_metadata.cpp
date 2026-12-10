@@ -20,6 +20,17 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+module;
+
+#include <loia/macros/try.h>
+
+module engrave.internal;
+
+import loia;
+import muse.global;
+import engrave.engraving.dom;
+import engrave.audio.internal;
+
 // Adapted for the native host from
 // webmscore-4.7.5-1 src/converter/internal/compat/notationmeta.cpp
 // (mu::converter::NotationMeta, Score* overload and helpers).
@@ -28,39 +39,6 @@
 // from source font size, alignment and order, without display positions.
 // Track descriptions include every InstrumentTrackId and the chord-symbol
 // pseudo track.
-
-#include "score_metadata.h"
-
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/flat_set.h>
-#include <loia/fmt.h>
-#include <loia/limits.h>
-#include <loia/math.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/traits.h>
-#include <loia/try.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
-
-#include "engrave/src/audio/score_audio.h"
-#include "engraving/dom/engravingitem.h"
-#include "engraving/dom/excerpt.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measurebase.h"
-#include "engraving/dom/mscore.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/tempotext.h"
-#include "engraving/dom/text.h"
-#include "engraving/dom/textbase.h"
-#include "engraving/dom/timesig.h"
-#include "engraving/style/style.h"
-#include "global/realfn.h"
-#include "global/types/text_ops.h"
 
 namespace music {
 namespace {

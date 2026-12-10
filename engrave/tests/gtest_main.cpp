@@ -1,8 +1,6 @@
-#include <loia/io.h>
-#include <loia/test.h>
-#include <loia/vec.h>
-
-#include "test_environment.h"
+import loia;
+import loia.test;
+import engrave.test_env;
 
 int main(int argc, char **argv) {
     if (auto err = music::test::setup_test_environment(&argc, argv); !err) {

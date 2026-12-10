@@ -20,13 +20,16 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "fluidsoundfontparser.h"
+module;
 
 #include <fluidsynth.h>
-#include <loia/path.h>
-#include <loia/utility.h>
 
 #include "fluid_defsfont_shim.h"
+
+module muse.audio;
+
+import loia;
+import muse.global;
 
 using namespace muse;
 using namespace muse::audio::synth;

@@ -1,3 +1,16 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import engrave;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.editing;
+import engrave.engraving.rw;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,38 +32,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "fret.h"
-
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/btree.h>
-#include <loia/hash_map.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
-
-#include "../editing/addremoveelement.h"
-#include "../editing/mutationsession.h"
-#include "anchors.h"
-#include "chord.h"
-#include "engrave/src/runtime/resource_filesystem.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/style/styletypes.h"
-#include "factory.h"
-#include "global/types/text_ops.h"
-#include "harmony.h"
-#include "log.h"
-#include "measure.h"
-#include "note.h"
-#include "pitchspelling.h"
-#include "rw/harmonytodiagramreader.h"
-#include "rw/read/tread.h"
-#include "score.h"
-#include "segment.h"
-#include "staff.h"
-#include "stringdata.h"
-#include "system.h"
 
 using namespace mu;
 using namespace muse::draw;

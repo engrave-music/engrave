@@ -1,3 +1,17 @@
+module;
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.editing;
+import engrave.engraving.rw;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -24,70 +38,6 @@
  \file
  Handling of several GUI commands.
 */
-
-#include <loia/algo.h>
-#include <loia/assert.h>
-#include <loia/flat_set.h>
-#include <loia/math.h>
-#include <loia/types.h>
-
-#include "../dom/accidental.h"
-#include "../dom/articulation.h"
-#include "../dom/barline.h"
-#include "../dom/box.h"
-#include "../dom/chord.h"
-#include "../dom/chordrest.h"
-#include "../dom/clef.h"
-#include "../dom/drumset.h"
-#include "../dom/durationtype.h"
-#include "../dom/dynamic.h"
-#include "../dom/factory.h"
-#include "../dom/glissando.h"
-#include "../dom/guitarbend.h"
-#include "../dom/hairpin.h"
-#include "../dom/harmony.h"
-#include "../dom/key.h"
-#include "../dom/laissezvib.h"
-#include "../dom/layoutbreak.h"
-#include "../dom/lyrics.h"
-#include "../dom/masterscore.h"
-#include "../dom/measure.h"
-#include "../dom/measurerepeat.h"
-#include "../dom/mscore.h"
-#include "../dom/note.h"
-#include "../dom/ornament.h"
-#include "../dom/page.h"
-#include "../dom/part.h"
-#include "../dom/pitchspelling.h"
-#include "../dom/rehearsalmark.h"
-#include "../dom/rest.h"
-#include "../dom/score.h"
-#include "../dom/segment.h"
-#include "../dom/sig.h"
-#include "../dom/slur.h"
-#include "../dom/spacer.h"
-#include "../dom/staff.h"
-#include "../dom/stafftype.h"
-#include "../dom/stafftypechange.h"
-#include "../dom/stringdata.h"
-#include "../dom/system.h"
-#include "../dom/tapping.h"
-#include "../dom/tie.h"
-#include "../dom/timesig.h"
-#include "../dom/tremolotwochord.h"
-#include "../dom/tuplet.h"
-#include "../dom/utils.h"
-#include "editchord.h"
-#include "editnote.h"
-#include "editpagelocks.h"
-#include "editspanner.h"
-#include "editsystemlocks.h"
-#include "engraving/dom/dummyparent.h"
-#include "log.h"
-#include "noteinput.h"
-#include "rw/xmlreader.h"
-#include "style/style.h"
-#include "transpose.h"
 
 using namespace muse::io;
 using namespace mu::engraving;

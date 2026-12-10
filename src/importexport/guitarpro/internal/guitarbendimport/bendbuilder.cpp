@@ -19,25 +19,16 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "bendbuilder.h"
 
-#include <loia/algo.h>
-#include <loia/types.h>
+module;
 
-#include "../utils.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/guitarbend.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/stringdata.h"
-#include "engraving/dom/tie.h"
-#include "engraving/dom/tuplet.h"
-#include "global/log.h"
+#include "muse/macros/global.h"
+
+module engrave.iex.guitarpro;
+
+import loia;
+import muse.global;
+import engrave.engraving.dom;
 
 using namespace mu::engraving;
 

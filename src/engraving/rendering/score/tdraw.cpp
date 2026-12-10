@@ -1,3 +1,17 @@
+module;
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.engraving.rendering;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.engraving.editing;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,117 +33,8 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "tdraw.h"
-
-#include <loia/algo.h>
-#include <loia/math.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
-
-#include "dom/accidental.h"
-#include "dom/ambitus.h"
-#include "dom/arpeggio.h"
-#include "dom/articulation.h"
-#include "dom/bagpembell.h"
-#include "dom/barline.h"
-#include "dom/beam.h"
-#include "dom/bend.h"
-#include "dom/breath.h"
-#include "dom/capo.h"
-#include "dom/chord.h"
-#include "dom/chordbracket.h"
-#include "dom/chordline.h"
-#include "dom/clef.h"
-#include "dom/deadslapped.h"
-#include "dom/dynamic.h"
-#include "dom/expression.h"
-#include "dom/fermata.h"
-#include "dom/figuredbass.h"
-#include "dom/fingering.h"
-#include "dom/fret.h"
-#include "dom/glissando.h"
-#include "dom/gradualtempochange.h"
-#include "dom/guitarbend.h"
-#include "dom/hairpin.h"
-#include "dom/hammeronpulloff.h"
-#include "dom/harmonicmark.h"
-#include "dom/harmony.h"
-#include "dom/harppedaldiagram.h"
-#include "dom/image.h"
-#include "dom/instrchange.h"
-#include "dom/instrumentname.h"
-#include "dom/jump.h"
-#include "dom/keysig.h"
-#include "dom/laissezvib.h"
-#include "dom/letring.h"
-#include "dom/lyrics.h"
-#include "dom/marker.h"
-#include "dom/measurenumber.h"
-#include "dom/measurerepeat.h"
-#include "dom/mmrest.h"
-#include "dom/mmrestrange.h"
-#include "dom/note.h"
-#include "dom/noteline.h"
-#include "dom/ornament.h"
-#include "dom/ottava.h"
-#include "dom/page.h"
-#include "dom/palmmute.h"
-#include "dom/parenthesis.h"
-#include "dom/part.h"
-#include "dom/partialtie.h"
-#include "dom/pedal.h"
-#include "dom/pickscrape.h"
-#include "dom/playcounttext.h"
-#include "dom/playtechannotation.h"
-#include "dom/rasgueado.h"
-#include "dom/rehearsalmark.h"
-#include "dom/rest.h"
-#include "dom/score.h"
-#include "dom/slur.h"
-#include "dom/staff.h"
-#include "dom/stafftext.h"
-#include "dom/stafftype.h"
-#include "dom/stavesharinglabel.h"
-#include "dom/sticking.h"
-#include "dom/stringtunings.h"
-#include "dom/symbol.h"
-#include "dom/systemdivider.h"
-#include "dom/systemtext.h"
-#include "dom/tapping.h"
-#include "dom/tempotext.h"
-#include "dom/text.h"
-#include "dom/textbase.h"
-#include "dom/textline.h"
-#include "dom/textlinebase.h"
-#include "dom/tie.h"
-#include "dom/timesig.h"
-#include "dom/tremolobar.h"
-#include "dom/tremolosinglechord.h"
-#include "dom/tremolotwochord.h"
-#include "dom/trill.h"
-#include "dom/tripletfeel.h"
-#include "dom/tuplet.h"
-#include "dom/valuetext.h"
-#include "dom/vibrato.h"
-#include "dom/volta.h"
-#include "dom/whammybar.h"
-#include "draw/fontmetrics.h"
-#include "draw/painter.h"
-#include "editing/navigation.h"
-#include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
-#include "global/types/text_ops.h"
-#include "infrastructure/rtti.h"
-#include "log.h"
-#include "stemlayout.h"
-#include "style/defaultstyle.h"
-#include "style/style.h"
 
 // dev
-#include "dom/chord.h"
-#include "dom/measure.h"
-#include "dom/segment.h"
-#include "dom/system.h"
 
 using namespace mu::engraving;
 using namespace mu::engraving::rtti;

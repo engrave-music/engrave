@@ -1,34 +1,10 @@
-#include <loia/algo.h>
-#include <loia/expected.h>
-#include <loia/flat_set.h>
-#include <loia/fmt.h>
-#include <loia/limits.h>
-#include <loia/optional.h>
-#include <loia/string.h>
-#include <loia/traits.h>
-#include <loia/utility.h>
-#include <loia/variant.h>
-#include <loia/vec.h>
+module engrave;
 
-#include "engrave/src/api/batch.h"
-#include "engrave/src/api/handles.h"
-#include "engrave/src/api/state.h"
-#include "engraving/dom/chordrest.h"
-#include "engraving/dom/drumset.h"
-#include "engraving/dom/durationtype.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/mscore.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/pitchspelling.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/sharedpart.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/timesig.h"
-#include "engraving/dom/tuplet.h"
-#include "engraving/editing/transpose.h"
-#include "engraving/engravingproject.h"
-#include <engrave/music.h>
+import loia;
+import engrave.engraving.dom;
+import engrave.engraving.types;
+import engrave.engraving.editing;
+import engrave.internal;
 
 namespace engrave {
 namespace {
@@ -502,9 +478,9 @@ Result<void> lower_lane(const PhraseLane &lane, const mu::engraving::Score &scor
 } // namespace
 
 Result<EditResult> Document::write_phrase(const Phrase &phrase, const EditOptions &options) {
-    impl_->engine->check_thread();
+    DocAccess::impl(*this).engine->check_thread();
     if (auto admitted = api::BatchGuard(*this).admit(options.expected_revision); !admitted) return loia::Unexpected(admitted.error());
-    auto &master = *impl_->project->master_score();
+    auto &master = *DocAccess::impl(*this).project->master_score();
     auto score = select_score(master, phrase.score);
     if (!score) return loia::Unexpected(loia::move(score.error()));
     if (phrase.lanes.empty()) return invalid("a phrase needs at least one lane");

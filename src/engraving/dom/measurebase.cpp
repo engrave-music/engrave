@@ -1,3 +1,16 @@
+module;
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.editing;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,26 +32,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "measurebase.h"
-
-#include <loia/algo.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-
-#include "../editing/editpagelocks.h"
-#include "../editing/editsystemlocks.h"
-#include "box.h"
-#include "engraving/dom/dummyparent.h"
-#include "factory.h"
-#include "layoutbreak.h"
-#include "log.h"
-#include "measure.h"
-#include "page.h"
-#include "score.h"
-#include "staff.h"
-#include "stafftypechange.h"
-#include "system.h"
 
 using namespace mu;
 using namespace mu::engraving;

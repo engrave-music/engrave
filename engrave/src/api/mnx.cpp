@@ -1,15 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "mnx.h"
 
-#include <loia/utility.h>
+module engrave.internal;
 
-#include "engrave/src/runtime/engine_context.h"
-#include "engraving/dom/instrument.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/mscore.h"
-#include "engraving/dom/part.h"
-#include "engraving/engravingproject.h"
-#include "importexport/mnx/internal/import/mnximporter.h"
+import loia;
+import engrave.engraving.dom;
+import engrave.mnx.model;
+import engrave.iex.mnx;
 
 namespace engrave {
 loia::Expected<music::ScoreProject, loia::String> open_mnx(music::EngineContext &context, loia::StrView bytes) {

@@ -1,19 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include <loia/algo.h>
-#include <loia/env.h>
-#include <loia/hash_map.h>
-#include <loia/io.h>
-#include <loia/span.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/test.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
 
-#include "core_test_env.h"
-#include "handles_test_fixture.h"
-#include "read_test_fixture.h"
-#include <engrave/fs.h>
+module engrave.test_core;
+
+import loia;
+import loia.test;
+import engrave.fs;
 
 namespace engrave::test {
 
@@ -81,7 +72,7 @@ engrave::Document &CoreTestEnv::ensure_describe_anchor() {
 
 } // namespace engrave::test
 
-int main(int argc, char **argv) {
+extern "C++" int main(int argc, char **argv) {
     // Handles/H13IdsWithDeterministicEngine spawns this binary with --deterministic;
     // clear inherited shard env vars so the single-test child always executes.
     for (int i = 1; i < argc; ++i) {

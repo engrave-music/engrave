@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "walk.h"
 
-#include <loia/traits.h>
-#include <loia/variant.h>
-#include <loia/vec.h>
+module engrave.mnx.model;
 
-#include "music.h"
+import loia;
 
 namespace mu::iex::mnxio::model {
 

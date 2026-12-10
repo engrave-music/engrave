@@ -1,27 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2021 MuseScore Limited and others
 
-#include <loia/initializer_list.h>
-#include <loia/test.h>
-#include <loia/vec.h>
+#include <loia/macros/test.h>
 
-#include "engraving/dom/chord.h"
-#include "engraving/dom/clef.h"
-#include "engraving/dom/dynamic.h"
-#include "engraving/dom/engravingitem.h"
-#include "engraving/dom/excerpt.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/spanner.h"
-#include "engraving/dom/staff.h"
-#include "engraving/editing/mutationsession.h"
-#include "utils/scorecomp.h"
-#include "utils/scorerw.h"
-#include "utils/testutils.h"
+import loia;
+import loia.initializer_list;
+import loia.test;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.engraving.editing;
+import engrave.engraving.test_utils;
 
 using namespace mu::engraving;
 

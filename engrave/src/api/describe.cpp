@@ -1,147 +1,24 @@
-#include <engrave/describe.h>
+// SPDX-License-Identifier: GPL-3.0-only
+module engrave;
 
-#include <loia/algo.h>
-#include <loia/expected.h>
-#include <loia/fmt.h>
-#include <loia/optional.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/traits.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
-
-#include "engrave/src/api/pid_support.h"
-#include "engrave/src/api/state.h"
-#include "engrave/src/api/value_codec.h"
-#include "engraving/dom/property.h"
-#include "engraving/style/styledef.h"
-#include "engraving/style/styletypes.h"
+import loia;
+import engrave.internal;
 
 namespace engrave {
-namespace {
-using mu::engraving::Pid;
-using mu::engraving::PropertyGroup;
-using mu::engraving::StyleDef;
-
-struct PidEntry {
-    Pid pid;
-    bool settable;
-};
-
-struct PidName {
-    Pid pid;
-    const char *name;
-};
-
-struct TypePids {
-    const char *type;
-    loia::usize first;
-    loia::usize count;
-};
-
-#include "engrave/src/api/pid_support.generated.inc"
-
-const TypePids *find_type_row(loia::StrView type) {
-    for (const TypePids &row : type_pids) {
-        if (loia::StrView(row.type) == type) return &row;
-    }
-    return nullptr;
-}
-
-loia::StrView group_name(PropertyGroup group) {
-    switch (group) {
-        case PropertyGroup::POSITION: return "position";
-        case PropertyGroup::TEXT: return "text";
-        case PropertyGroup::APPEARANCE: return "appearance";
-        case PropertyGroup::NONE: return "none";
-    }
-    return "none";
-}
-
-template <typename Info>
-void fill_value_shape(Info &info, api::PType type) {
-    info.kind = api::kind_of(type);
-    info.unit = api::unit_of(type);
-    for (const loia::StrView token : api::enum_tokens(type)) info.enum_tokens.emplace_back(token);
-}
-
-TypeInfo type_info(const TypePids &row) {
-    TypeInfo info{.type = row.type};
-    info.props.reserve(row.count);
-    for (loia::usize i = row.first; i < row.first + row.count; ++i) {
-        const PidEntry &entry = pid_support[i];
-        PropInfo prop;
-        prop.name = api::name_of(entry.pid);
-        fill_value_shape(prop, mu::engraving::property_type(entry.pid));
-        prop.settable = entry.settable;
-        prop.link = mu::engraving::property_link(entry.pid);
-        prop.group = group_name(mu::engraving::property_group(entry.pid));
-        info.props.push_back(loia::move(prop));
-    }
-    loia::sort(info.props.begin(), info.props.end(), [](const PropInfo &a, const PropInfo &b) noexcept { return a.name < b.name; });
-    return info;
-}
-} // namespace
-
-loia::StrView api::name_of(Pid pid) {
-
-    for (const PidName &row : pid_names)
-        if (row.pid == pid) return row.name;
-    return mu::engraving::property_name(pid);
-}
-
-Pid api::pid_of(loia::StrView name) {
-    for (int pid = 0; pid < int(Pid::END); ++pid)
-        if (name_of(Pid(pid)) == name) return Pid(pid);
-    return Pid::END;
-}
-
-bool api::has_type(loia::StrView type) { return find_type_row(type) != nullptr; }
-
-loia::Vec<Pid> api::pids_of(loia::StrView type) {
-    const TypePids *row = find_type_row(type);
-    if (!row) return {};
-    loia::Vec<Pid> pids;
-    pids.reserve(row->count);
-    for (loia::usize i = row->first; i < row->first + row->count; ++i) pids.push_back(pid_support[i].pid);
-    return pids;
-}
-
-loia::Optional<bool> api::settable(loia::StrView type, Pid pid) {
-    const TypePids *row = find_type_row(type);
-    if (!row) return loia::nullopt;
-    for (loia::usize i = row->first; i < row->first + row->count; ++i)
-        if (pid_support[i].pid == pid) return pid_support[i].settable;
-    return loia::nullopt;
-}
 
 loia::Vec<TypeInfo> Engine::describe() const {
-    impl_->state->check_thread();
-    loia::Vec<TypeInfo> types;
-    types.reserve(sizeof(type_pids) / sizeof(type_pids[0]));
-    for (const TypePids &row : type_pids) types.push_back(type_info(row));
-    return types;
+    DocAccess::engine_state_from_impl(impl_.get()).check_thread();
+    return api::describe_all();
 }
 
 Result<TypeInfo> Engine::describe(loia::StrView type) const {
-    impl_->state->check_thread();
-    const TypePids *row = find_type_row(type);
-    if (!row) return loia::Unexpected(Error{ErrorCode::NOT_FOUND, loia::format("no element type '{}'", type)});
-    return type_info(*row);
+    DocAccess::engine_state_from_impl(impl_.get()).check_thread();
+    return api::describe_type(type);
 }
 
 loia::Vec<StyleInfo> Engine::describe_styles() const {
-    impl_->state->check_thread();
-    loia::Vec<StyleInfo> styles;
-    styles.reserve(StyleDef::style_values.size());
-    for (const StyleDef::StyleValue &value : StyleDef::style_values) {
-        StyleInfo info;
-        info.name = value.xml_name;
-        fill_value_shape(info, value.value_type());
-        info.default_value = api::to_value(value.value_type(), value.default_value);
-        styles.push_back(loia::move(info));
-    }
-    return styles;
+    DocAccess::engine_state_from_impl(impl_.get()).check_thread();
+    return api::describe_styles();
 }
 
 } // namespace engrave

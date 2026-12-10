@@ -1,3 +1,16 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.playback;
+
+import loia;
+import muse.global;
+import muse.draw;
+import muse.mpe;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
+extern "C++" {
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,38 +32,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "scoreautomationcontroller.h"
-
-#include <loia/algo.h>
-#include <loia/arc.h>
-#include <loia/btree.h>
-#include <loia/hash_map.h>
-#include <loia/optional.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-
-#include "engraving/automation/automationdata.h"
-#include "engraving/automation/dynamicvalues.h"
-#include "engraving/automation/tempovalues.h"
-#include "engraving/dom/breath.h"
-#include "engraving/dom/dynamic.h"
-#include "engraving/dom/fermata.h"
-#include "engraving/dom/gradualtempochange.h"
-#include "engraving/dom/hairpin.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/measurerepeat.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/repeatlist.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/tempotext.h"
-#include "engraving/dom/volta.h"
-#include "engraving/types/constants.h"
-#include "global/containers.h"
-#include "global/log.h"
-#include "global/realfn.h"
 
 using namespace mu::engraving;
 
@@ -1438,3 +1419,4 @@ void ScoreAutomationController::mirror_to_measure_repeats(const RepeatSegment *t
         }
     }
 }
+} // extern "C++"

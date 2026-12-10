@@ -1,22 +1,12 @@
-#include "test_environment.h"
+// SPDX-License-Identifier: GPL-3.0-only
+module engrave.test_env;
 
-#include <loia/box.h>
-#include <loia/env.h>
-#include <loia/initializer_list.h>
-#include <loia/optional.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/types.h>
-#include <loia/vec.h>
-
-#include <engrave/fs.h>
-
+import loia;
+import engrave.fs;
 #if defined(TEST_HAS_ENGRAVING)
-#include "engrave/src/runtime/engine_context.h"
-#include "engraving/dom/mscore.h"
-#include "engraving/engravingservices.h"
-#include "engraving/internal/engravingconfiguration.h"
-#include "utils/scorerw.h"
+import engrave.engraving.dom;
+import engrave.internal;
+import engrave.engraving.test_utils;
 #endif
 
 namespace music::test {
@@ -63,8 +53,12 @@ loia::String find_assets_dir(loia::StrView hint) {
     }
 
     // 3. Relative paths from current working directory
-    for (const loia::StrView candidate :
-         {loia::StrView(".runtime/assets"), loia::StrView("../.runtime/assets"), loia::StrView("../../.runtime/assets")}) {
+    constexpr loia::Array<loia::StrView, 3> kAssetCandidates = {
+        loia::StrView(".runtime/assets"),
+        loia::StrView("../.runtime/assets"),
+        loia::StrView("../../.runtime/assets"),
+    };
+    for (const loia::StrView candidate : kAssetCandidates) {
         if (is_valid_assets_dir(candidate)) {
             return normalize_path(candidate);
         }
@@ -104,10 +98,14 @@ loia::String find_engraving_data_dir(loia::StrView hint) {
 #endif
 
     // 4. Relative paths from current working directory
-    for (const loia::StrView candidate :
-         {loia::StrView("src/engraving/tests"), loia::StrView("../src/engraving/tests"),
-          loia::StrView("vendor/engrave/src/engraving/tests"), loia::StrView("../vendor/engrave/src/engraving/tests"),
-          loia::StrView("../../vendor/engrave/src/engraving/tests")}) {
+    constexpr loia::Array<loia::StrView, 5> kDataCandidates = {
+        loia::StrView("src/engraving/tests"),
+        loia::StrView("../src/engraving/tests"),
+        loia::StrView("vendor/engrave/src/engraving/tests"),
+        loia::StrView("../vendor/engrave/src/engraving/tests"),
+        loia::StrView("../../vendor/engrave/src/engraving/tests"),
+    };
+    for (const loia::StrView candidate : kDataCandidates) {
         if (is_valid_engraving_data_dir(candidate)) {
             return normalize_path(candidate);
         }

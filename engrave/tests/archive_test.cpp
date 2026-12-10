@@ -1,13 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include <loia/io.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
 
-#include "engrave/src/score/json.h"
-#include "global/io/buffer.h"
-#include "global/serialization/zipreader.h"
-#include <engrave/fs.h>
+import loia;
+import muse.global;
+import engrave.fs;
+import engrave.internal;
 
 int main(int argc, char **argv) {
     auto fail = [](const char *msg) -> int {

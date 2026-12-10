@@ -24,13 +24,6 @@
 #ifndef MUSIC_THEORY_HPP
 #define MUSIC_THEORY_HPP
 
-#include <loia/array.h>
-#include <loia/io.h>
-#include <loia/math.h>
-#include <loia/optional.h>
-#include <loia/traits.h>
-#include <loia/vec.h>
-
 /*
 This header-only library has no dependencies and can be shared into any other library merely
 by including it.

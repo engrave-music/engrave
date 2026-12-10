@@ -1,27 +1,10 @@
 // Evidence cases of AddSpanner, AddTie and AddTuplet.
 
-#include <loia/algo.h>
-#include <loia/arc.h>
-#include <loia/flat_set.h>
-#include <loia/io.h>
-
-#include "engrave/src/api/handles.h"
-#include "engrave/src/api/pid_support.h"
-#include "engrave/src/api/value_codec.h"
-#include "engrave/tests/harness/harness.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/chordrest.h"
-#include "engraving/dom/durationtype.h"
-#include "engraving/dom/engravingobject.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/property.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/spanner.h"
-#include "engraving/dom/tie.h"
-#include "engraving/dom/tuplet.h"
-#include "engraving/dom/utils.h"
-#include "engraving/types/fraction.h"
+import loia;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.internal;
+import engrave.test_core;
 
 namespace engrave::harness { namespace {
 

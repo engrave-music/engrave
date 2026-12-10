@@ -20,21 +20,15 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "fluidsequencer.h"
+module;
 
-#include <loia/bitset.h>
-#include <loia/fmt.h>
-#include <loia/io.h>
-#include <loia/limits.h>
-#include <loia/math.h>
-#include <loia/optional.h>
-#include <loia/try.h>
-#include <loia/types.h>
+#include <loia/macros/try.h>
 
-#include "audio/engine/internal/offlinecancellation.h"
-#include "audio/engine/internal/playbackcapture.h"
-#include "global/interpolation.h"
-#include "log.h"
+module muse.audio;
+
+import loia;
+import muse.global;
+import muse.mpe;
 
 using namespace muse;
 using namespace muse::audio;

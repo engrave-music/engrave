@@ -19,10 +19,11 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "audioengineconfiguration.h"
 
-#include "audio/common/soundfonttypes.h"
-#include "log.h"
+module muse.audio;
+
+import loia;
+import muse.global;
 
 using namespace muse;
 using namespace muse::audio;

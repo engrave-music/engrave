@@ -9,39 +9,17 @@
 // The corpus is read with the library's own loader (music::load_native_score), not
 // through a Document, because the engine's objects are what the table is about.
 
-#include <loia/algo.h>
-#include <loia/fmt.h>
-#include <loia/hash_map.h>
-#include <loia/initializer_list.h>
-#include <loia/io.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/test.h>
-#include <loia/variant.h>
-#include <loia/vec.h>
+#include <loia/macros/test.h>
 
-#include "core_test_env.h"
-#include "engrave/src/api/pid_support.h"
-#include "engrave/src/api/sniff.h"
-#include "engrave/src/api/state.h"
-#include "engrave/src/api/value_codec.h"
-#include "engrave/src/runtime/score_io.h"
-#include "engraving/dom/engravingitem.h"
-#include "engraving/dom/excerpt.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/property.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/staff.h"
-#include "engraving/engravingproject.h"
-#include "engraving/style/styletypes.h"
-#include "engraving/types/groupnode.h"
-#include "engraving/types/pitchvalue.h"
-#include "engraving/types/typesconv.h"
-#include <engrave/engrave.h>
-#include <engrave/fs.h>
+import loia;
+import loia.test;
+import muse.draw;
+import engrave;
+import engrave.fs;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.internal;
+import engrave.test_core;
 
 namespace {
 
@@ -136,7 +114,7 @@ struct Corpus {
             unreadable.push_back(file);
             return;
         }
-        auto project = music::load_native_score(engrave::DocumentAccess::context(engrave::test::core_env().ensure_describe_anchor()), bytes,
+        auto project = music::load_native_score(engrave::DocAccess::context(engrave::test::core_env().ensure_describe_anchor()), bytes,
                                                 backend_name(*format));
         if (!project) {
             unreadable.push_back(file);

@@ -1,32 +1,12 @@
-#include "mutationsession.h"
+module engrave.engraving.editing;
 
-#include <loia/algo.h>
-#include <loia/limits.h>
-#include <loia/types.h>
-#include <loia/utility.h>
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.dom;
 
-#include "dom/beam.h"
-#include "dom/bracketitem.h"
-#include "dom/chord.h"
-#include "dom/chordline.h"
-#include "dom/excerpt.h"
-#include "dom/factory.h"
-#include "dom/fret.h"
-#include "dom/harmony.h"
-#include "dom/masterscore.h"
-#include "dom/measure.h"
-#include "dom/note.h"
-#include "dom/sharedpart.h"
-#include "dom/staff.h"
-#include "dom/stringtunings.h"
-#include "dom/textbase.h"
-#include "dom/textline.h"
-#include "dom/tremolotwochord.h"
-#include "editing/addremoveelement.h"
-#include "editing/editmeasures.h"
-#include "editing/editstaffbrackets.h"
-#include "editing/inserttime.h"
-
+extern "C++" {
 namespace mu::engraving {
 
 loia::Vec<EngravingObject *> compound_objects(EngravingObject *object) {
@@ -454,3 +434,4 @@ void MutationSession::end_for_rollback() {
     master_score_->cmd_state().reset();
 }
 } // namespace mu::engraving
+} // extern "C++"

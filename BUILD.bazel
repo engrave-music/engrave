@@ -1,6 +1,7 @@
 load("@engrave_config//:defs.bzl", "ENGRAVE_SOURCE_ROOT", "ENGRAVING_TESTS_DATA_ROOT")
-load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
-load("//bazel:defs.bzl", "ENGINE_COPTS", "ENGINE_LINKOPTS", "ENGINE_PLATFORM_DEFINES", "cc_pch", "pch_consumer_copts", "staged_binary_group", "win_manifest_library")
+load("@loia//bazel:cc_modules.bzl", "cc_module_binary", "cc_module_library", "cc_module_test")
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load("//bazel:defs.bzl", "ENGINE_COPTS", "ENGINE_LINKOPTS", "ENGINE_PLATFORM_DEFINES", "staged_binary_group", "win_manifest_library")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -8,6 +9,11 @@ exports_files([
     "version.cmake",
     "engrave/tests/utf8.manifest",
 ])
+
+PURE_IFACE_COPTS = [
+    "-nostdinc",
+    "-nostdinc++",
+]
 
 AUDIO_ENGINE_DEFINES = [
     "NO_GLIB",
@@ -25,6 +31,10 @@ WIN_MANIFEST_DEPS = select({
     "//conditions:default": [],
 })
 
+# ---------------------------------------------------------------------------
+# Layer 0: Runtime shims, defines, and public API modules
+# ---------------------------------------------------------------------------
+
 cc_library(
     name = "cxxabi_shim",
     srcs = ["engrave/src/runtime/cxxabi_shim.cpp"],
@@ -37,25 +47,153 @@ cc_library(
 )
 
 cc_library(
-    name = "public_headers",
-    hdrs = glob(["engrave/include/engrave/**/*.h"]),
-    includes = ["engrave/include"],
+    name = "engine_defines",
+    defines = ENGINE_PLATFORM_DEFINES,
+    visibility = ["//visibility:private"],
+)
+
+cc_module_library(
+    name = "engrave_fs",
+    copts = ENGINE_COPTS,
+    interface = "engrave/modules/fs.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.fs",
+    two_phase = True,
+    deps = [
+        ":cxxabi_shim",
+        "@loia//:core",
+        "@loia//:sys",
+        "@loia//:text",
+    ],
+)
+
+cc_module_library(
+    name = "engrave_testing",
+    copts = ENGINE_COPTS,
+    interface = "engrave/modules/testing_write470.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.testing",
+    deps = [
+        ":cxxabi_shim",
+        "@loia//:core",
+    ],
+)
+
+cc_module_library(
+    name = "engrave_api",
+    copts = ENGINE_COPTS,
+    interface = "engrave/modules/engrave.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave",
+    partitions = {
+        "engrave/modules/value.cppm": "engrave:value",
+        "engrave/modules/fn.cppm": "engrave:fn",
+        "engrave/modules/version.cppm": "engrave:version",
+        "engrave/modules/handle.cppm": "engrave:handle",
+        "engrave/modules/describe.cppm": "engrave:describe",
+        "engrave/modules/export_warning.cppm": "engrave:export_warning",
+        "engrave/modules/query.cppm": "engrave:query",
+        "engrave/modules/ops.cppm": "engrave:ops",
+        "engrave/modules/error.cppm": "engrave:error",
+        "engrave/modules/output.cppm": "engrave:output",
+        "engrave/modules/edit.cppm": "engrave:edit",
+        "engrave/modules/music.cppm": "engrave:music",
+        "engrave/modules/audio.cppm": "engrave:audio",
+        "engrave/modules/document.cppm": "engrave:document",
+        "engrave/modules/engine.cppm": "engrave:engine",
+    },
+    two_phase = True,
+    deps = [
+        ":cxxabi_shim",
+        "@loia//:compare",
+        "@loia//:containers_seq",
+        "@loia//:core",
+        "@loia//:mem",
+        "@loia//:text",
+    ],
+)
+
+# ---------------------------------------------------------------------------
+# Layer 1: MNX model & Muse framework modules (iface / impl split)
+# ---------------------------------------------------------------------------
+
+cc_module_library(
+    name = "mnx_model_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/importexport/mnx/model/mnx_model.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.mnx.model",
+    two_phase = True,
     deps = [
         ":cxxabi_shim",
         "@loia",
+        "@loia//:compare",
+        "@loia//:json_meta",
     ],
 )
 
-cc_library(
-    name = "engrave_fs",
+cc_module_library(
+    name = "mnx_model_codecs",
+    copts = ENGINE_COPTS,
+    interface = "src/importexport/mnx/model/document_codecs.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.mnx.model.codecs",
+    two_phase = True,
+    visibility = ["//visibility:private"],
     deps = [
-        ":public_headers",
+        ":mnx_model_iface",
+        "@loia",
+        "@loia//:reflect",
+    ],
+)
+
+cc_module_library(
+    name = "mnx_model",
+    srcs = [
+        "src/importexport/mnx/model/document_read.cpp",
+        "src/importexport/mnx/model/document_write.cpp",
+        "src/importexport/mnx/model/index.cpp",
+        "src/importexport/mnx/model/layout.cpp",
+        "src/importexport/mnx/model/music.cpp",
+        "src/importexport/mnx/model/walk.cpp",
+        "src/importexport/mnx/thirdparty/music_theory/music_theory.hpp",
+    ],
+    copts = ENGINE_COPTS,
+    implementation_deps = [
+        ":mnx_model_codecs",
+        "@loia//:reflect",
+    ],
+    deps = [
+        ":mnx_model_iface",
         "@loia",
     ],
 )
 
-cc_library(
-    name = "muse_global",
+cc_module_library(
+    name = "muse_global_iface",
+    hdrs = ["muse/macros/global.h"],
+    copts = ENGINE_COPTS,
+    includes = ["muse"],
+    interface = "muse/framework/global/modules/global.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.global",
+    partitions = {
+        "muse/framework/global/modules/base.cppm": "muse.global:base",
+        "muse/framework/global/modules/io.cppm": "muse.global:io",
+        "muse/framework/global/modules/serialization.cppm": "muse.global:serialization",
+    },
+    two_phase = True,
+    deps = [
+        ":cxxabi_shim",
+        ":engine_defines",
+        ":engrave_fs",
+        "@loia",
+        "@loia//:compare",
+    ],
+)
+
+cc_module_library(
+    name = "muse_global_impl",
     srcs = glob([
         "muse/framework/global/*.cpp",
         "muse/framework/global/io/*.cpp",
@@ -63,200 +201,78 @@ cc_library(
         "muse/framework/global/types/*.cpp",
         "muse/framework/global/internal/logger/*.cpp",
     ]) + ["engrave/src/runtime/resource_filesystem.cpp"],
-    hdrs = glob(
-        [
-            "muse/framework/global/**/*.h",
-            "muse/framework/global/**/*.hpp",
-        ],
-        allow_empty = True,
-    ) + ["engrave/src/runtime/resource_filesystem.h"],
     copts = ENGINE_COPTS,
-    defines = ENGINE_PLATFORM_DEFINES,
     implementation_deps = [
         "@pugixml",
-    ],
-    includes = [
-        ".",
-        "muse",
-        "muse/framework",
-        "muse/framework/global",
-        "src",
+        "@zlib",
     ],
     linkopts = ENGINE_LINKOPTS,
     deps = [
-        ":engrave_fs",
-        ":public_headers",
+        ":muse_global_iface",
         "@loia",
-        "@zlib",
     ],
 )
 
-cc_library(
-    name = "muse_draw",
-    srcs = glob(["muse/framework/draw/**/*.cpp"]),
-    hdrs = glob(
-        [
-            "muse/framework/draw/**/*.h",
-            "muse/framework/draw/**/*.hpp",
-        ],
-        allow_empty = True,
-    ) + [
-        "engrave/src/render/cairo_font_cache.h",
-        "engrave/src/runtime/fonts_database.h",
-        "engrave/src/runtime/fonts_engine_proxy.h",
-        "engrave/src/runtime/runtime_assets.h",
+cc_module_library(
+    name = "muse_mpe_iface",
+    copts = ENGINE_COPTS,
+    interface = "muse/framework/mpe/muse.mpe.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.mpe",
+    two_phase = True,
+    deps = [
+        ":muse_global_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "muse_mpe_impl",
+    srcs = glob(["muse/framework/mpe/internal/*.cpp"]),
+    copts = ENGINE_COPTS,
+    deps = [
+        ":muse_mpe_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "muse_draw_iface",
+    copts = ENGINE_COPTS,
+    interface = "muse/framework/draw/modules/draw.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.draw",
+    partitions = {
+        "muse/framework/draw/modules/types.cppm": "muse.draw:types",
+        "muse/framework/draw/modules/fonts.cppm": "muse.draw:fonts",
+    },
+    two_phase = True,
+    deps = [
+        ":muse_global_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "muse_draw_impl",
+    srcs = glob([
+        "muse/framework/draw/**/*.cpp",
+    ]) + [
+        "engrave/src/runtime/runtime_assets.cpp",
+        "muse/framework/draw/internal/fontfaceutils.inc",
     ],
     copts = ENGINE_COPTS,
-    includes = ["muse/framework/draw"],
-    deps = [
-        ":muse_global",
-        "@loia",
+    implementation_deps = [
         "@cairo",
         "@freetype",
         "@harfbuzz",
+        "@zlib",
     ],
-)
-
-cc_library(
-    name = "muse_mpe",
-    srcs = glob(["muse/framework/mpe/internal/*.cpp"]),
-    hdrs = glob(
-        [
-            "muse/framework/mpe/**/*.h",
-            "muse/framework/mpe/**/*.hpp",
-        ],
-        allow_empty = True,
-        exclude = ["muse/framework/mpe/tests/**"],
-    ),
-    copts = ENGINE_COPTS,
-    includes = ["muse/framework/mpe"],
     deps = [
-        ":muse_global",
+        ":muse_draw_iface",
+        ":muse_global_iface",
         "@loia",
     ],
-)
-
-cc_library(
-    name = "engraving_headers",
-    hdrs = glob(
-        [
-            "src/engraving/**/*.h",
-            "src/engraving/**/*.hpp",
-            "src/importexport/**/*.h",
-            "src/importexport/**/*.hpp",
-        ],
-        allow_empty = True,
-        exclude = ["src/engraving/tests/**"],
-    ),
-    includes = [
-        "src/engraving",
-        "src/engraving/infrastructure",
-    ],
-    textual_hdrs = glob(
-        [
-            "src/engraving/**/*.inc",
-            "src/engraving/**/*.ipp",
-        ],
-        allow_empty = True,
-    ),
-    deps = [
-        ":muse_draw",
-        ":muse_global",
-        ":muse_mpe",
-        "@loia",
-    ],
-)
-
-cc_pch(
-    name = "engraving_pch",
-    copts = ENGINE_COPTS,
-    header = "//bazel:pch/engraving_pch.h",
-    deps = [":engraving_headers"],
-)
-
-cc_library(
-    name = "engraving",
-    srcs = glob(
-        ["src/engraving/**/*.cpp"],
-        exclude = ["src/engraving/tests/**"],
-    ),
-    additional_compiler_inputs = select({
-        "//bazel:pch_enabled": [
-            ":engraving_pch",
-            "//bazel:pch/engraving_pch.h",
-        ],
-        "//conditions:default": [],
-    }),
-    copts = ENGINE_COPTS + select({
-        "//bazel:pch_enabled": pch_consumer_copts(":engraving_pch"),
-        "//conditions:default": [],
-    }),
-    implementation_deps = ["@engrave_config//:muse_generated"],
-    deps = [":engraving_headers"],
-)
-
-cc_library(
-    name = "iex_musicxml",
-    srcs = glob(["src/importexport/musicxml/**/*.cpp"]),
-    copts = ENGINE_COPTS,
-    implementation_deps = ["@engrave_config//:muse_generated"],
-    includes = ["src/importexport/musicxml"],
-    deps = [":engraving"],
-)
-
-cc_library(
-    name = "mnx_model",
-    srcs = glob(["src/importexport/mnx/model/*.cpp"]),
-    hdrs = glob(
-        [
-            "src/importexport/mnx/model/*.h",
-            "src/importexport/mnx/thirdparty/**/*.h",
-            "src/importexport/mnx/thirdparty/**/*.hpp",
-        ],
-        allow_empty = True,
-    ),
-    copts = ENGINE_COPTS,
-    includes = [
-        "src/importexport/mnx",
-        "src/importexport/mnx/thirdparty",
-    ],
-    deps = [
-        "@loia",
-    ],
-)
-
-cc_library(
-    name = "iex_mnx",
-    srcs = glob([
-        "src/importexport/mnx/internal/export/*.cpp",
-        "src/importexport/mnx/internal/import/*.cpp",
-        "src/importexport/mnx/internal/shared/*.cpp",
-    ]),
-    copts = ENGINE_COPTS,
-    includes = ["src/importexport/mnx"],
-    deps = [
-        ":engraving",
-        ":mnx_model",
-    ],
-)
-
-cc_library(
-    name = "iex_guitarpro",
-    srcs = glob(["src/importexport/guitarpro/**/*.cpp"]),
-    copts = ENGINE_COPTS,
-    includes = ["src/importexport/guitarpro"],
-    deps = [
-        ":engraving",
-        "@pugixml",
-    ],
-)
-
-cc_library(
-    name = "iex_midi",
-    srcs = glob(["src/importexport/midi/**/*.cpp"]),
-    copts = ENGINE_COPTS,
-    includes = ["src/importexport/midi"],
-    deps = [":engraving"],
 )
 
 cc_library(
@@ -294,50 +310,53 @@ cc_library(
     deps = ["@fluidsynth"],
 )
 
-cc_library(
-    name = "muse_audio_headers",
-    hdrs = glob(
-        [
-            "muse/framework/audio/**/*.h",
-            "muse/framework/audio/**/*.hpp",
-            "muse/framework/midi/**/*.h",
-            "muse/framework/midi/**/*.hpp",
-        ],
-        allow_empty = True,
-        exclude = ["muse/framework/audio/engine/internal/synthesizers/fluidsynth/fluid_defsfont_shim.h"],
-    ),
+cc_module_library(
+    name = "muse_audio_iface",
+    copts = ENGINE_COPTS,
     defines = AUDIO_ENGINE_DEFINES,
-    includes = [
-        "muse/framework/audio",
-        "muse/framework/audio/common",
-        "muse/framework/audio/engine",
-    ],
+    interface = "muse/framework/audio/modules/audio.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio",
+    partitions = {
+        "muse/framework/audio/modules/midi.cppm": "muse.audio:midi",
+        "muse/framework/audio/modules/common.cppm": "muse.audio:common",
+        "muse/framework/audio/modules/engine.cppm": "muse.audio:engine",
+    },
+    two_phase = True,
     deps = [
-        ":muse_global",
-        ":muse_mpe",
+        ":muse_global_iface",
+        ":muse_mpe_iface",
         "@loia",
-        "@fluidsynth",
+        "@loia//:initializer_list",
     ],
 )
 
-cc_library(
+cc_module_library(
     name = "muse_midi_sequencer",
     srcs = ["muse/framework/audio/engine/internal/synthesizers/fluidsynth/fluidsequencer.cpp"],
     copts = ENGINE_COPTS,
-    deps = [":muse_audio_headers"],
+    deps = [
+        ":muse_audio_iface",
+        ":muse_global_iface",
+        ":muse_mpe_iface",
+        "@loia",
+    ],
 )
 
-cc_library(
-    name = "muse_audio_engine",
+cc_module_library(
+    name = "muse_audio_impl",
     srcs = glob(
         [
             "muse/framework/audio/engine/*.cpp",
             "muse/framework/audio/engine/internal/**/*.cpp",
+            "muse/framework/audio/engine/internal/fx/reverb/simdtypes*.h",
         ],
         exclude = ["muse/framework/audio/engine/internal/synthesizers/fluidsynth/fluidsequencer.cpp"],
     ),
     copts = ENGINE_COPTS,
     implementation_deps = [
+        ":fluid_defsfont_shim",
+        "@fluidsynth",
         "@lame",
         "@libflac",
         "@libopus",
@@ -345,62 +364,879 @@ cc_library(
         "@stb_vorbis//:stb_vorbis",
     ],
     deps = [
-        ":fluid_defsfont_shim",
-        ":muse_audio_headers",
+        ":muse_audio_iface",
+        ":muse_global_iface",
         ":muse_midi_sequencer",
+        ":muse_mpe_iface",
+        "@loia",
     ],
 )
 
-cc_library(
+# ---------------------------------------------------------------------------
+# Layer 2: Engraving modules (pure DAG interfaces with parallel DOM leaves)
+# ---------------------------------------------------------------------------
+
+cc_module_library(
+    name = "engraving_types_iface",
+    hdrs = ["src/engraving/macros.h"],
+    copts = ENGINE_COPTS,
+    includes = ["src"],
+    interface = "src/engraving/modules/types.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.types",
+    two_phase = True,
+    deps = [
+        ":muse_draw_iface",
+        ":muse_global_iface",
+        ":muse_mpe_iface",
+        "@loia",
+        "@loia//:compare",
+    ],
+)
+
+cc_module_library(
+    name = "engraving_dom_infra",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/dom_infra.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:infra",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":engraving_types_iface",
+        ":muse_draw_iface",
+        ":muse_global_iface",
+        ":muse_mpe_iface",
+        "@loia",
+        "@loia//:new_ops",
+    ],
+)
+
+cc_module_library(
+    name = "engraving_dom_base",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/dom_base.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:base",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":engraving_dom_infra",
+        ":engraving_types_iface",
+        ":muse_draw_iface",
+        ":muse_global_iface",
+        ":muse_mpe_iface",
+        "@loia",
+        "@loia//:new_ops",
+    ],
+)
+
+cc_module_library(
+    name = "engraving_dom_mid",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/dom_mid.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:mid",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":engraving_dom_base",
+        ":engraving_dom_infra",
+        ":engraving_types_iface",
+        ":muse_draw_iface",
+        ":muse_global_iface",
+        ":muse_mpe_iface",
+        "@loia",
+    ],
+)
+
+[
+    cc_module_library(
+        name = "engraving_dom_leaf_" + shard,
+        copts = ENGINE_COPTS,
+        interface = "src/engraving/modules/dom_leaf_%s.cppm" % shard,
+        interface_copts = PURE_IFACE_COPTS,
+        module_name = "engrave.engraving.dom:leaf_" + shard,
+        two_phase = True,
+        visibility = ["//visibility:private"],
+        deps = [
+            ":engraving_dom_base",
+            ":engraving_dom_infra",
+            ":engraving_dom_mid",
+            ":engraving_types_iface",
+            ":muse_draw_iface",
+            ":muse_global_iface",
+            ":muse_mpe_iface",
+            "@loia",
+        ],
+    )
+    for shard in ["a", "b", "c", "d"]
+]
+
+cc_module_library(
+    name = "engraving_dom_score",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/dom_score.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:score",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":engraving_dom_base",
+        ":engraving_dom_infra",
+        ":engraving_dom_leaf_a",
+        ":engraving_dom_leaf_b",
+        ":engraving_dom_leaf_c",
+        ":engraving_dom_leaf_d",
+        ":engraving_dom_mid",
+        ":engraving_types_iface",
+        ":muse_draw_iface",
+        ":muse_global_iface",
+        ":muse_mpe_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "engraving_dom_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/dom.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom",
+    two_phase = True,
+    deps = [
+        ":engraving_dom_base",
+        ":engraving_dom_infra",
+        ":engraving_dom_leaf_a",
+        ":engraving_dom_leaf_b",
+        ":engraving_dom_leaf_c",
+        ":engraving_dom_leaf_d",
+        ":engraving_dom_mid",
+        ":engraving_dom_score",
+        ":engraving_types_iface",
+        ":muse_draw_iface",
+        ":muse_global_iface",
+        ":muse_mpe_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "engraving_rendering_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/rendering.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.rendering",
+    two_phase = True,
+    deps = [
+        ":engraving_dom_iface",
+        ":engraving_types_iface",
+        ":muse_draw_iface",
+        ":muse_global_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "engraving_editing_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/editing.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.editing",
+    two_phase = True,
+    deps = [
+        ":engraving_dom_iface",
+        ":engraving_types_iface",
+        ":muse_draw_iface",
+        ":muse_global_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "engraving_rw_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/rw.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.rw",
+    two_phase = True,
+    deps = [
+        ":engrave_api",
+        ":engrave_testing",
+        ":engraving_dom_iface",
+        ":engraving_types_iface",
+        ":muse_draw_iface",
+        ":muse_global_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "engraving_playback_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/playback.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.playback",
+    two_phase = True,
+    deps = [
+        ":engraving_dom_iface",
+        ":engraving_types_iface",
+        ":muse_draw_iface",
+        ":muse_global_iface",
+        ":muse_mpe_iface",
+        "@loia",
+        "@loia//:initializer_list",
+    ],
+)
+
+# Engraving implementation targets (all 328 .cpp units; pure DAG against interfaces)
+
+_ENGRAVING_ALL_IFACES = [
+    ":engrave_api",
+    ":engrave_testing",
+    ":engraving_dom_iface",
+    ":engraving_editing_iface",
+    ":engraving_playback_iface",
+    ":engraving_rendering_iface",
+    ":engraving_rw_iface",
+    ":engraving_types_iface",
+    ":muse_draw_iface",
+    ":muse_global_iface",
+    ":muse_mpe_iface",
+    "@loia",
+    "@loia//:initializer_list",
+]
+
+cc_module_library(
+    name = "engraving_types_impl",
+    srcs = [
+        "src/engraving/automation/automationdata.cpp",
+        "src/engraving/dom/property.cpp",
+        "src/engraving/infrastructure/eid.cpp",
+        "src/engraving/style/styledef.cpp",
+        "src/engraving/types/propertyvalue.cpp",
+        "src/engraving/types/symnames.cpp",
+    ],
+    copts = ENGINE_COPTS,
+    deps = _ENGRAVING_ALL_IFACES,
+)
+
+cc_module_library(
+    name = "engraving_dom_impl",
+    srcs = [
+        "src/engraving/dom/accidental.cpp",
+        "src/engraving/dom/ambitus.cpp",
+        "src/engraving/dom/anchors.cpp",
+        "src/engraving/dom/arpeggio.cpp",
+        "src/engraving/dom/articulation.cpp",
+        "src/engraving/dom/authoredoverride.cpp",
+        "src/engraving/dom/bagpembell.cpp",
+        "src/engraving/dom/barline.cpp",
+        "src/engraving/dom/beam.cpp",
+        "src/engraving/dom/beambase.cpp",
+        "src/engraving/dom/bend.cpp",
+        "src/engraving/dom/box.cpp",
+        "src/engraving/dom/bracketitem.cpp",
+        "src/engraving/dom/breath.cpp",
+        "src/engraving/dom/bsymbol.cpp",
+        "src/engraving/dom/capo.cpp",
+        "src/engraving/dom/check.cpp",
+        "src/engraving/dom/chord.cpp",
+        "src/engraving/dom/chordbracket.cpp",
+        "src/engraving/dom/chordline.cpp",
+        "src/engraving/dom/chordlist.cpp",
+        "src/engraving/dom/chordrest.cpp",
+        "src/engraving/dom/chordtextlinebase.cpp",
+        "src/engraving/dom/clef.cpp",
+        "src/engraving/dom/cleflist.cpp",
+        "src/engraving/dom/clonedispatch.cpp",
+        "src/engraving/dom/connector.cpp",
+        "src/engraving/dom/deadslapped.cpp",
+        "src/engraving/dom/destroydispatch.cpp",
+        "src/engraving/dom/drumset.cpp",
+        "src/engraving/dom/dummyparent.cpp",
+        "src/engraving/dom/durationelement.cpp",
+        "src/engraving/dom/durationtype.cpp",
+        "src/engraving/dom/dynamic.cpp",
+        "src/engraving/dom/elementmap.cpp",
+        "src/engraving/dom/elementtypetraits.cpp",
+        "src/engraving/dom/engravingitem.cpp",
+        "src/engraving/dom/engravingobject.cpp",
+        "src/engraving/dom/excerpt.cpp",
+        "src/engraving/dom/expression.cpp",
+        "src/engraving/dom/factory.cpp",
+        "src/engraving/dom/fermata.cpp",
+        "src/engraving/dom/figuredbass.cpp",
+        "src/engraving/dom/fingering.cpp",
+        "src/engraving/dom/fret.cpp",
+        "src/engraving/dom/geometrydispatch.cpp",
+        "src/engraving/dom/glissando.cpp",
+        "src/engraving/dom/gradualtempochange.cpp",
+        "src/engraving/dom/groups.cpp",
+        "src/engraving/dom/guitarbend.cpp",
+        "src/engraving/dom/hairpin.cpp",
+        "src/engraving/dom/hammeronpulloff.cpp",
+        "src/engraving/dom/harmonicmark.cpp",
+        "src/engraving/dom/harmony.cpp",
+        "src/engraving/dom/harmonydisplay.cpp",
+        "src/engraving/dom/harppedaldiagram.cpp",
+        "src/engraving/dom/image.cpp",
+        "src/engraving/dom/imageStore.cpp",
+        "src/engraving/dom/instrchange.cpp",
+        "src/engraving/dom/instrtemplate.cpp",
+        "src/engraving/dom/instrument.cpp",
+        "src/engraving/dom/instrumentname.cpp",
+        "src/engraving/dom/interval.cpp",
+        "src/engraving/dom/jump.cpp",
+        "src/engraving/dom/key.cpp",
+        "src/engraving/dom/keylist.cpp",
+        "src/engraving/dom/keysig.cpp",
+        "src/engraving/dom/laissezvib.cpp",
+        "src/engraving/dom/layoutbreak.cpp",
+        "src/engraving/dom/letring.cpp",
+        "src/engraving/dom/line.cpp",
+        "src/engraving/dom/location.cpp",
+        "src/engraving/dom/lyrics.cpp",
+        "src/engraving/dom/lyricsline.cpp",
+        "src/engraving/dom/marker.cpp",
+        "src/engraving/dom/masterscore.cpp",
+        "src/engraving/dom/measure.cpp",
+        "src/engraving/dom/measurebase.cpp",
+        "src/engraving/dom/measurenumber.cpp",
+        "src/engraving/dom/measurenumberbase.cpp",
+        "src/engraving/dom/measurerepeat.cpp",
+        "src/engraving/dom/midimapping.cpp",
+        "src/engraving/dom/mmrest.cpp",
+        "src/engraving/dom/mmrestrange.cpp",
+        "src/engraving/dom/mscore.cpp",
+        "src/engraving/dom/mutationdispatch.cpp",
+        "src/engraving/dom/note.cpp",
+        "src/engraving/dom/noteevent.cpp",
+        "src/engraving/dom/noteline.cpp",
+        "src/engraving/dom/ornament.cpp",
+        "src/engraving/dom/ottava.cpp",
+        "src/engraving/dom/page.cpp",
+        "src/engraving/dom/palmmute.cpp",
+        "src/engraving/dom/parenthesis.cpp",
+        "src/engraving/dom/part.cpp",
+        "src/engraving/dom/partialtie.cpp",
+        "src/engraving/dom/pedal.cpp",
+        "src/engraving/dom/pickscrape.cpp",
+        "src/engraving/dom/pitchspelling.cpp",
+        "src/engraving/dom/playcounttext.cpp",
+        "src/engraving/dom/playtechannotation.cpp",
+        "src/engraving/dom/propertydispatch.cpp",
+        "src/engraving/dom/range.cpp",
+        "src/engraving/dom/rangelock.cpp",
+        "src/engraving/dom/rasgueado.cpp",
+        "src/engraving/dom/realizedharmony.cpp",
+        "src/engraving/dom/rehearsalmark.cpp",
+        "src/engraving/dom/repeatlist.cpp",
+        "src/engraving/dom/rest.cpp",
+        "src/engraving/dom/rootitem.cpp",
+        "src/engraving/dom/score.cpp",
+        "src/engraving/dom/scoreorder.cpp",
+        "src/engraving/dom/segment.cpp",
+        "src/engraving/dom/segmentlist.cpp",
+        "src/engraving/dom/sharedpart.cpp",
+        "src/engraving/dom/sig.cpp",
+        "src/engraving/dom/slur.cpp",
+        "src/engraving/dom/slurtie.cpp",
+        "src/engraving/dom/soundflag.cpp",
+        "src/engraving/dom/spacer.cpp",
+        "src/engraving/dom/spanner.cpp",
+        "src/engraving/dom/spannermap.cpp",
+        "src/engraving/dom/staff.cpp",
+        "src/engraving/dom/staffstate.cpp",
+        "src/engraving/dom/stafftext.cpp",
+        "src/engraving/dom/stafftextbase.cpp",
+        "src/engraving/dom/stafftype.cpp",
+        "src/engraving/dom/stafftypechange.cpp",
+        "src/engraving/dom/stafftypelist.cpp",
+        "src/engraving/dom/stavesharinglabel.cpp",
+        "src/engraving/dom/sticking.cpp",
+        "src/engraving/dom/stringdata.cpp",
+        "src/engraving/dom/stringtunings.cpp",
+        "src/engraving/dom/swing.cpp",
+        "src/engraving/dom/symbol.cpp",
+        "src/engraving/dom/synthesizerstate.cpp",
+        "src/engraving/dom/system.cpp",
+        "src/engraving/dom/systemdivider.cpp",
+        "src/engraving/dom/systemtext.cpp",
+        "src/engraving/dom/tapping.cpp",
+        "src/engraving/dom/tempotext.cpp",
+        "src/engraving/dom/tempotimeline.cpp",
+        "src/engraving/dom/text.cpp",
+        "src/engraving/dom/textbase.cpp",
+        "src/engraving/dom/textline.cpp",
+        "src/engraving/dom/textlinebase.cpp",
+        "src/engraving/dom/tie.cpp",
+        "src/engraving/dom/tiejumppointlist.cpp",
+        "src/engraving/dom/timesig.cpp",
+        "src/engraving/dom/treedispatch.cpp",
+        "src/engraving/dom/tremolobar.cpp",
+        "src/engraving/dom/tremolosinglechord.cpp",
+        "src/engraving/dom/tremolotwochord.cpp",
+        "src/engraving/dom/trill.cpp",
+        "src/engraving/dom/tripletfeel.cpp",
+        "src/engraving/dom/tuplet.cpp",
+        "src/engraving/dom/utils.cpp",
+        "src/engraving/dom/valuetext.cpp",
+        "src/engraving/dom/vibrato.cpp",
+        "src/engraving/dom/volta.cpp",
+        "src/engraving/dom/whammybar.cpp",
+        "src/engraving/editing/cmd.cpp",
+        "src/engraving/editing/editaddremove.cpp",
+        "src/engraving/editing/editelement.cpp",
+        "src/engraving/editing/editmeasureops.cpp",
+        "src/engraving/editing/editrests.cpp",
+        "src/engraving/editing/editspannerops.cpp",
+        "src/engraving/editing/edittuplet.cpp",
+        "src/engraving/engravingproject.cpp",
+        "src/engraving/infrastructure/dompoolstore.cpp",
+        "src/engraving/infrastructure/dompoolstore_leaves.cpp",
+        "src/engraving/infrastructure/dompoolstore_snapshot.cpp",
+        "src/engraving/infrastructure/eidregister.cpp",
+        "src/engraving/infrastructure/layoutdatastore.cpp",
+        "src/engraving/infrastructure/linkgrouppool.cpp",
+        "src/engraving/infrastructure/mscreader.cpp",
+        "src/engraving/infrastructure/mscwriter.cpp",
+        "src/engraving/infrastructure/rtti.cpp",
+        "src/engraving/infrastructure/scorecheckpoint.cpp",
+        "src/engraving/infrastructure/shape.cpp",
+        "src/engraving/infrastructure/skyline.cpp",
+        "src/engraving/infrastructure/smufl.cpp",
+        "src/engraving/infrastructure/sourcemembership.cpp",
+        "src/engraving/internal/engravingconfiguration.cpp",
+        "src/engraving/internal/engravingfont.cpp",
+        "src/engraving/internal/engravingfontsprovider.cpp",
+        "src/engraving/normalization/normalize.cpp",
+        "src/engraving/normalization/notes.cpp",
+        "src/engraving/style/defaultstyle.cpp",
+        "src/engraving/style/pagestyle.cpp",
+        "src/engraving/style/style.cpp",
+        "src/engraving/style/textstyle.cpp",
+        "src/engraving/types/typesconv.cpp",
+    ],
+    copts = ENGINE_COPTS,
+    deps = _ENGRAVING_ALL_IFACES,
+)
+
+cc_module_library(
+    name = "engraving_rendering_impl",
+    srcs = [
+        "src/engraving/infrastructure/gracegroups.cpp",
+        "src/engraving/rendering/paddingtable.cpp",
+        "src/engraving/rendering/score/accidentalslayout.cpp",
+        "src/engraving/rendering/score/alignmentlayout.cpp",
+        "src/engraving/rendering/score/arpeggiolayout.cpp",
+        "src/engraving/rendering/score/autoplace.cpp",
+        "src/engraving/rendering/score/beamlayout.cpp",
+        "src/engraving/rendering/score/beamtremololayout.cpp",
+        "src/engraving/rendering/score/boxlayout.cpp",
+        "src/engraving/rendering/score/chordbracketlayout.cpp",
+        "src/engraving/rendering/score/chordlayout.cpp",
+        "src/engraving/rendering/score/dynamicslayout.cpp",
+        "src/engraving/rendering/score/guitarbendlayout.cpp",
+        "src/engraving/rendering/score/guitardivelayout.cpp",
+        "src/engraving/rendering/score/harmonylayout.cpp",
+        "src/engraving/rendering/score/headerfooterlayout.cpp",
+        "src/engraving/rendering/score/horizontalspacing.cpp",
+        "src/engraving/rendering/score/layoutcontext.cpp",
+        "src/engraving/rendering/score/layoutdatafactory.cpp",
+        "src/engraving/rendering/score/lyricslayout.cpp",
+        "src/engraving/rendering/score/markerlayout.cpp",
+        "src/engraving/rendering/score/masklayout.cpp",
+        "src/engraving/rendering/score/measurelayout.cpp",
+        "src/engraving/rendering/score/measurenumberlayout.cpp",
+        "src/engraving/rendering/score/mmrestlayout.cpp",
+        "src/engraving/rendering/score/modifydom.cpp",
+        "src/engraving/rendering/score/pagelayout.cpp",
+        "src/engraving/rendering/score/paint.cpp",
+        "src/engraving/rendering/score/parenthesislayout.cpp",
+        "src/engraving/rendering/score/passbase.cpp",
+        "src/engraving/rendering/score/passresetlayoutdata.cpp",
+        "src/engraving/rendering/score/restlayout.cpp",
+        "src/engraving/rendering/score/scorelayout.cpp",
+        "src/engraving/rendering/score/scorepageviewlayout.cpp",
+        "src/engraving/rendering/score/scorerenderer.cpp",
+        "src/engraving/rendering/score/segmentlayout.cpp",
+        "src/engraving/rendering/score/slurtielayout.cpp",
+        "src/engraving/rendering/score/stavesharinglayout.cpp",
+        "src/engraving/rendering/score/stemlayout.cpp",
+        "src/engraving/rendering/score/systemheaderlayout.cpp",
+        "src/engraving/rendering/score/systemlayout.cpp",
+        "src/engraving/rendering/score/tappinglayout.cpp",
+        "src/engraving/rendering/score/tdraw.cpp",
+        "src/engraving/rendering/score/textlayout.cpp",
+        "src/engraving/rendering/score/tlayout.cpp",
+        "src/engraving/rendering/score/tremololayout.cpp",
+        "src/engraving/rendering/score/tupletlayout.cpp",
+        "src/engraving/rendering/score/verticalgapdata.cpp",
+    ],
+    copts = ENGINE_COPTS,
+    deps = _ENGRAVING_ALL_IFACES,
+)
+
+cc_module_library(
+    name = "engraving_editing_impl",
+    srcs = [
+        "src/engraving/editing/addremoveelement.cpp",
+        "src/engraving/editing/editcapo.cpp",
+        "src/engraving/editing/editchord.cpp",
+        "src/engraving/editing/editclef.cpp",
+        "src/engraving/editing/editkeysig.cpp",
+        "src/engraving/editing/editmeasurerepeat.cpp",
+        "src/engraving/editing/editmeasures.cpp",
+        "src/engraving/editing/editnote.cpp",
+        "src/engraving/editing/editpagelocks.cpp",
+        "src/engraving/editing/editparentheses.cpp",
+        "src/engraving/editing/editpart.cpp",
+        "src/engraving/editing/editrehearsalmark.cpp",
+        "src/engraving/editing/editspanner.cpp",
+        "src/engraving/editing/editstaffbrackets.cpp",
+        "src/engraving/editing/editstavesharing.cpp",
+        "src/engraving/editing/editstyle.cpp",
+        "src/engraving/editing/editsystemlocks.cpp",
+        "src/engraving/editing/edittie.cpp",
+        "src/engraving/editing/edittimesig.cpp",
+        "src/engraving/editing/edittremolo.cpp",
+        "src/engraving/editing/editvisibility.cpp",
+        "src/engraving/editing/inserttime.cpp",
+        "src/engraving/editing/mutationsession.cpp",
+        "src/engraving/editing/navigation.cpp",
+        "src/engraving/editing/noteinput.cpp",
+        "src/engraving/editing/reset.cpp",
+        "src/engraving/editing/transpose.cpp",
+    ],
+    copts = ENGINE_COPTS,
+    deps = _ENGRAVING_ALL_IFACES,
+)
+
+cc_module_library(
+    name = "engraving_rw_impl",
+    srcs = [
+        "src/engraving/automation/internal/automationrw.cpp",
+        "src/engraving/rw/compat/compatutils.cpp",
+        "src/engraving/rw/compat/mmrestsources.cpp",
+        "src/engraving/rw/compat/readchordlisthook.cpp",
+        "src/engraving/rw/harmonytodiagramreader.cpp",
+        "src/engraving/rw/mscloader.cpp",
+        "src/engraving/rw/mscsaver.cpp",
+        "src/engraving/rw/read/connectorinforeader.cpp",
+        "src/engraving/rw/read/measureread.cpp",
+        "src/engraving/rw/read/readcontext.cpp",
+        "src/engraving/rw/read/staffread.cpp",
+        "src/engraving/rw/read/tread.cpp",
+        "src/engraving/rw/reader.cpp",
+        "src/engraving/rw/write/measurewrite.cpp",
+        "src/engraving/rw/write/staffwrite.cpp",
+        "src/engraving/rw/write/twrite.cpp",
+        "src/engraving/rw/write/write470plan.cpp",
+        "src/engraving/rw/write/writecontext.cpp",
+        "src/engraving/rw/write/writer.cpp",
+        "src/engraving/rw/xmlreader.cpp",
+        "src/engraving/rw/xmlwriter.cpp",
+    ],
+    copts = ENGINE_COPTS,
+    implementation_deps = ["@engrave_config//:muse_generated"],
+    deps = _ENGRAVING_ALL_IFACES,
+)
+
+cc_module_library(
+    name = "engraving_playback_impl",
+    srcs = [
+        "src/engraving/automation/internal/scoreautomationcontroller.cpp",
+        "src/engraving/playback/filters/chordfilter.cpp",
+        "src/engraving/playback/filters/internal/tremolofilter.cpp",
+        "src/engraving/playback/filters/spannerfilter.cpp",
+        "src/engraving/playback/flatplaybackscore.cpp",
+        "src/engraving/playback/mapping/keyboardssetupdataresolver.cpp",
+        "src/engraving/playback/mapping/percussionssetupdataresolver.cpp",
+        "src/engraving/playback/mapping/setupdatatable.cpp",
+        "src/engraving/playback/mapping/stringssetupdataresolver.cpp",
+        "src/engraving/playback/mapping/voicessetupdataresolver.cpp",
+        "src/engraving/playback/mapping/windssetupdataresolver.cpp",
+        "src/engraving/playback/metaparsers/chordarticulationsparser.cpp",
+        "src/engraving/playback/metaparsers/internal/annotationsmetaparser.cpp",
+        "src/engraving/playback/metaparsers/internal/arpeggiometaparser.cpp",
+        "src/engraving/playback/metaparsers/internal/chordlinemetaparser.cpp",
+        "src/engraving/playback/metaparsers/internal/gracenotesmetaparser.cpp",
+        "src/engraving/playback/metaparsers/internal/spannersmetaparser.cpp",
+        "src/engraving/playback/metaparsers/internal/symbolsmetaparser.cpp",
+        "src/engraving/playback/metaparsers/internal/tremolometaparser.cpp",
+        "src/engraving/playback/metaparsers/notearticulationsparser.cpp",
+        "src/engraving/playback/playbackcontext.cpp",
+        "src/engraving/playback/playbackeventsrenderer.cpp",
+        "src/engraving/playback/playbacksetupdataresolver.cpp",
+        "src/engraving/playback/renderers/arpeggiorenderer.cpp",
+        "src/engraving/playback/renderers/bendsrenderer.cpp",
+        "src/engraving/playback/renderers/chordarticulationsrenderer.cpp",
+        "src/engraving/playback/renderers/glissandosrenderer.cpp",
+        "src/engraving/playback/renderers/gracechordcontext.cpp",
+        "src/engraving/playback/renderers/noteemitter.cpp",
+        "src/engraving/playback/renderers/noterenderer.cpp",
+        "src/engraving/playback/renderers/ornamentsrenderer.cpp",
+        "src/engraving/playback/renderers/tremolorenderer.cpp",
+    ],
+    copts = ENGINE_COPTS,
+    deps = _ENGRAVING_ALL_IFACES,
+)
+
+cc_module_library(
+    name = "engrave_testing_impl",
+    srcs = [
+        "src/engraving/rw/write/write470_testing_impl.cpp",
+    ],
+    copts = ENGINE_COPTS,
+    deps = [
+        ":engrave_testing",
+        ":engraving_rw_iface",
+        ":muse_global_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "engraving",
+    deps = [
+        ":engrave_testing_impl",
+        ":engraving_dom_impl",
+        ":engraving_editing_impl",
+        ":engraving_playback_impl",
+        ":engraving_rendering_impl",
+        ":engraving_rw_impl",
+        ":engraving_types_impl",
+        ":muse_draw_impl",
+        ":muse_global_impl",
+        ":muse_mpe_impl",
+    ],
+)
+
+# ---------------------------------------------------------------------------
+# Layer 3: Import / Export modules (musicxml, mnx, guitarpro, midi, effects)
+# ---------------------------------------------------------------------------
+
+cc_module_library(
+    name = "iex_effects_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/importexport/import_effects.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.iex.effects",
+    deps = [
+        ":engrave_api",
+        "@loia//:core",
+    ],
+)
+
+cc_module_library(
+    name = "iex_musicxml_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/importexport/musicxml/modules/musicxml.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.iex.musicxml",
+    two_phase = True,
+    deps = [
+        ":engraving_dom_iface",
+        ":engraving_rw_iface",
+        ":engraving_types_iface",
+        ":muse_draw_iface",
+        ":muse_global_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "iex_musicxml_impl",
+    srcs = glob(["src/importexport/musicxml/**/*.cpp"]),
+    copts = ENGINE_COPTS,
+    implementation_deps = ["@engrave_config//:muse_generated"],
+    deps = _ENGRAVING_ALL_IFACES + [
+        ":iex_effects_iface",
+        ":iex_musicxml_iface",
+    ],
+)
+
+cc_module_library(
+    name = "iex_mnx_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/importexport/mnx/modules/mnx.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.iex.mnx",
+    two_phase = True,
+    deps = [
+        ":engraving_dom_iface",
+        ":engraving_types_iface",
+        ":mnx_model_iface",
+        ":muse_global_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "iex_mnx_impl",
+    srcs = glob([
+        "src/importexport/mnx/internal/export/*.cpp",
+        "src/importexport/mnx/internal/import/*.cpp",
+        "src/importexport/mnx/internal/shared/*.cpp",
+    ]),
+    copts = ENGINE_COPTS,
+    deps = _ENGRAVING_ALL_IFACES + [
+        ":iex_mnx_iface",
+        ":mnx_model",
+    ],
+)
+
+cc_module_library(
+    name = "iex_guitarpro_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/importexport/guitarpro/modules/guitarpro.cppm",
+    module_name = "engrave.iex.guitarpro",
+    two_phase = True,
+    deps = [
+        ":engraving_dom_iface",
+        ":engraving_rw_iface",
+        ":engraving_types_iface",
+        ":muse_global_iface",
+        "@loia",
+        "@pugixml",
+    ],
+)
+
+cc_module_library(
+    name = "iex_guitarpro_impl",
+    srcs = glob(["src/importexport/guitarpro/**/*.cpp"]),
+    copts = ENGINE_COPTS,
+    deps = _ENGRAVING_ALL_IFACES + [
+        ":iex_effects_iface",
+        ":iex_guitarpro_iface",
+        "@pugixml",
+    ],
+)
+
+cc_module_library(
+    name = "beatroot",
+    srcs = glob(["src/importexport/midi/thirdparty/beatroot/*.cpp"]),
+    copts = ENGINE_COPTS,
+    interface = "src/importexport/midi/thirdparty/beatroot/beatroot.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.iex.midi.beatroot",
+    visibility = ["//visibility:private"],
+    deps = ["@loia"],
+)
+
+cc_module_library(
+    name = "iex_midi_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/importexport/midi/modules/midi.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.iex.midi",
+    two_phase = True,
+    deps = [
+        ":engraving_dom_iface",
+        ":engraving_types_iface",
+        ":muse_global_iface",
+        ":muse_mpe_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "iex_midi_impl",
+    srcs = glob(
+        ["src/importexport/midi/**/*.cpp"],
+        exclude = ["src/importexport/midi/thirdparty/**"],
+    ),
+    copts = ENGINE_COPTS,
+    implementation_deps = [":beatroot"],
+    deps = _ENGRAVING_ALL_IFACES + [
+        ":iex_midi_iface",
+    ],
+)
+
+# ---------------------------------------------------------------------------
+# Layer 4: Engine internal & public leak-proof facade targets
+# ---------------------------------------------------------------------------
+
+cc_module_library(
+    name = "engrave_audio_internal_iface",
+    copts = ENGINE_COPTS,
+    interface = "engrave/src/modules/engrave_audio_internal.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.audio.internal",
+    two_phase = True,
+    deps = [
+        ":engrave_api",
+        ":engraving_dom_iface",
+        ":engraving_playback_iface",
+        ":engraving_types_iface",
+        ":muse_audio_iface",
+        ":muse_global_iface",
+        ":muse_mpe_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "engrave_internal_iface",
+    copts = ENGINE_COPTS,
+    interface = "engrave/src/modules/engrave_internal.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.internal",
+    two_phase = True,
+    deps = [
+        ":engrave_api",
+        ":engrave_audio_internal_iface",
+        ":engrave_fs",
+        ":engraving_dom_iface",
+        ":engraving_editing_iface",
+        ":engraving_playback_iface",
+        ":engraving_rendering_iface",
+        ":engraving_rw_iface",
+        ":engraving_types_iface",
+        ":iex_musicxml_iface",
+        ":muse_draw_iface",
+        ":muse_global_iface",
+        ":muse_mpe_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
     name = "engrave_core_internal",
     srcs = glob(
         ["engrave/src/**/*.cpp"],
         exclude = [
             "engrave/src/runtime/cxxabi_shim.cpp",
             "engrave/src/runtime/resource_filesystem.cpp",
+            "engrave/src/runtime/runtime_assets.cpp",
             "engrave/src/audio/engine_audio.cpp",
             "engrave/src/runtime/engine_context_audio.cpp",
             "engrave/src/api/audio.cpp",
             "engrave/src/api/soundfonts.cpp",
         ],
-    ),
-    hdrs = glob(
-        ["engrave/src/**/*.h"],
-        exclude = [
-            "engrave/src/api/sniff.h",
-            "engrave/src/audio/engine_audio.h",
-            "engrave/src/audio/flat_playback_capture.h",
-            "engrave/src/render/cairo_font_cache.h",
-            "engrave/src/runtime/fonts_database.h",
-            "engrave/src/runtime/fonts_engine_proxy.h",
-            "engrave/src/runtime/resource_filesystem.h",
-            "engrave/src/runtime/runtime_assets.h",
-            "engrave/src/score/json.h",
-        ],
-    ),
+    ) + ["engrave/src/api/pid_support.generated.inc"],
     copts = ENGINE_COPTS,
-    implementation_deps = ["@engrave_config//:muse_generated"],
-    textual_hdrs = glob(
-        ["engrave/src/**/*.inc"],
-        allow_empty = True,
-    ),
+    implementation_deps = [
+        "@cairo",
+        "@engrave_config//:muse_generated",
+    ],
     deps = [
+        ":engrave_api",
+        ":engrave_audio_internal_iface",
+        ":engrave_fs",
+        ":engrave_internal_iface",
         ":engraving",
-        ":iex_guitarpro",
-        ":iex_midi",
-        ":iex_mnx",
-        ":iex_musicxml",
-        ":muse_audio_headers",
-        ":muse_draw",
-        ":muse_global",
-        ":muse_mpe",
-        ":probe_internal_headers",
-        ":public_headers",
+        ":iex_effects_iface",
+        ":iex_guitarpro_impl",
+        ":iex_midi_impl",
+        ":iex_mnx_impl",
+        ":iex_musicxml_impl",
         "@loia",
     ],
 )
 
-cc_library(
+cc_module_library(
     name = "engrave_audio_internal",
     srcs = [
         "engrave/src/api/audio.cpp",
@@ -408,38 +1244,39 @@ cc_library(
         "engrave/src/audio/engine_audio.cpp",
         "engrave/src/runtime/engine_context_audio.cpp",
     ],
-    hdrs = [
-        "engrave/src/audio/engine_audio.h",
-        "engrave/src/audio/flat_playback_capture.h",
-    ],
     copts = ENGINE_COPTS,
     deps = [
+        ":engrave_audio_internal_iface",
         ":engrave_core_internal",
-        ":muse_audio_engine",
+        ":engrave_internal_iface",
+        ":muse_audio_impl",
         "@loia",
-        "@fluidsynth",
     ],
 )
 
-# Public @loia-only boundary: consumers only see engrave/include/.
-cc_library(
+# Public leak-proof boundary: downstream consumers (example_embedder, engrave-mcp)
+# see ONLY engrave_api + cxxabi_shim (ZERO internal PCMs or headers).
+cc_module_library(
     name = "engrave_core",
     implementation_deps = [":engrave_core_internal"],
     linkopts = ENGINE_LINKOPTS,
-    deps = [":public_headers"],
+    deps = [
+        ":cxxabi_shim",
+        ":engrave_api",
+    ],
 )
 
-cc_library(
+cc_module_library(
     name = "engrave_audio",
     implementation_deps = [":engrave_audio_internal"],
     linkopts = ENGINE_LINKOPTS,
     deps = [
+        ":engrave_api",
         ":engrave_core",
-        ":public_headers",
     ],
 )
 
-cc_library(
+cc_module_library(
     name = "engrave",
     deps = [
         ":engrave_audio",
@@ -448,60 +1285,121 @@ cc_library(
 )
 
 # ---------------------------------------------------------------------------
-# Engine test and probe targets
+# Engine test support modules and test / probe binaries
 # ---------------------------------------------------------------------------
 
-TEST_SOURCE_ROOT_DEFINE = 'ENGRAVE_TEST_SOURCE_ROOT=\\"%s\\"' % ENGRAVE_SOURCE_ROOT
+TEST_SOURCE_ROOT_DEFINE = 'ENGRAVE_TEST_SOURCE_ROOT="%s"' % ENGRAVE_SOURCE_ROOT
 
-ENGRAVING_DATA_ROOT_DEFINE = 'ENGRAVING_TESTS_DATA_ROOT=\\"%s\\"' % ENGRAVING_TESTS_DATA_ROOT
+ENGRAVING_DATA_ROOT_DEFINE = 'ENGRAVING_TESTS_DATA_ROOT="%s"' % ENGRAVING_TESTS_DATA_ROOT
 
-cc_library(
-    name = "test_harness_headers",
-    hdrs = glob(
-        [
-            "engrave/tests/**/*.h",
-            "muse/framework/mpe/tests/**/*.h",
-            "src/engraving/tests/**/*.h",
-        ],
-        allow_empty = True,
-    ),
-    includes = [
-        "engrave/tests",
-        "src/engraving/tests",
+cc_module_library(
+    name = "engrave_test_env_iface",
+    copts = ENGINE_COPTS,
+    interface = "engrave/tests/modules/test_env.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.test_env",
+    deps = [
+        ":cxxabi_shim",
+        "@loia",
     ],
-    deps = ["@loia"],
 )
 
-TEST_OPT_COPTS = select({
-    "//bazel:opt_mode": ["-O0"],
-    "//conditions:default": [],
-})
-
-cc_pch(
-    name = "test_pch",
-    copts = ENGINE_COPTS + TEST_OPT_COPTS,
-    header = "//bazel:pch/test_pch.h",
+cc_module_library(
+    name = "engrave_test_json_iface",
+    copts = ENGINE_COPTS,
+    interface = "engrave/tests/modules/test_json.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.test_json",
     deps = [
-        ":muse_global",
+        ":engrave_internal_iface",
         "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "engrave_test_playback_iface",
+    copts = ENGINE_COPTS,
+    interface = "engrave/tests/modules/test_playback.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.test_playback",
+    deps = [
+        ":engraving_dom_iface",
+        ":engraving_playback_iface",
+        ":engraving_types_iface",
+        ":muse_global_iface",
+        ":muse_mpe_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "engrave_test_core_iface",
+    copts = ENGINE_COPTS,
+    interface = "engrave/tests/modules/test_core.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.test_core",
+    two_phase = True,
+    deps = [
+        ":engrave_api",
+        ":engrave_fs",
+        ":engrave_internal_iface",
+        ":engrave_test_json_iface",
+        ":engrave_testing",
+        ":engraving_dom_iface",
+        ":engraving_editing_iface",
+        ":engraving_playback_iface",
+        ":engraving_rendering_iface",
+        ":engraving_rw_iface",
+        ":engraving_types_iface",
+        ":iex_musicxml_iface",
+        ":muse_draw_iface",
+        ":muse_global_iface",
+        "@loia",
+        "@loia//:initializer_list",
         "@loia//:test",
     ],
 )
 
-TEST_PCH_INPUTS = select({
-    "//bazel:pch_enabled": [
-        ":test_pch",
-        "//bazel:pch/test_pch.h",
+cc_module_library(
+    name = "engrave_test_output_iface",
+    copts = ENGINE_COPTS,
+    interface = "engrave/tests/modules/test_output.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.test_output",
+    deps = [
+        ":engrave_api",
+        ":engrave_fs",
+        "@loia",
     ],
-    "//conditions:default": [],
-})
+)
 
-TEST_PCH_COPTS = ENGINE_COPTS + TEST_OPT_COPTS + select({
-    "//bazel:pch_enabled": pch_consumer_copts(":test_pch"),
-    "//conditions:default": [],
-})
+cc_module_library(
+    name = "engraving_test_utils_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/tests/utils/test_utils.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.test_utils",
+    deps = [
+        ":engraving_dom_iface",
+        ":engraving_types_iface",
+        ":muse_global_iface",
+        "@loia",
+    ],
+)
 
-cc_binary(
+cc_module_library(
+    name = "mpe_test_utils_iface",
+    copts = ENGINE_COPTS,
+    interface = "muse/framework/mpe/tests/utils/articulation_utils.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.mpe.test_utils",
+    deps = [
+        ":muse_mpe_iface",
+        "@loia",
+    ],
+)
+
+cc_module_binary(
     name = "engraving_playback_tests",
     srcs = [
         "engrave/tests/gtest_main.cpp",
@@ -519,21 +1417,23 @@ cc_binary(
         "src/engraving/tests/utils/scorerw.cpp",
         "src/engraving/tests/utils/testutils.cpp",
     ],
-    additional_compiler_inputs = TEST_PCH_INPUTS,
-    copts = TEST_PCH_COPTS,
+    copts = ENGINE_COPTS,
     local_defines = [
         "TEST_HAS_ENGRAVING=1",
         ENGRAVING_DATA_ROOT_DEFINE,
     ],
     deps = [
         ":engrave_core_internal",
+        ":engrave_test_env_iface",
+        ":engraving_test_utils_iface",
+        ":mpe_test_utils_iface",
         ":muse_midi_sequencer",
-        ":test_harness_headers",
+        "@loia//:initializer_list",
         "@loia//:test",
     ] + WIN_MANIFEST_DEPS,
 )
 
-cc_binary(
+cc_module_binary(
     name = "mpe_tests",
     srcs = [
         "engrave/tests/gtest_main.cpp",
@@ -542,36 +1442,39 @@ cc_binary(
         "muse/framework/mpe/tests/multinotearticulationstest.cpp",
         "muse/framework/mpe/tests/singlenotearticulationstest.cpp",
     ],
-    additional_compiler_inputs = TEST_PCH_INPUTS,
-    copts = TEST_PCH_COPTS,
+    copts = ENGINE_COPTS,
     deps = [
-        ":muse_audio_headers",
-        ":muse_mpe",
-        ":test_harness_headers",
+        ":engrave_fs",
+        ":engrave_test_env_iface",
+        ":mpe_test_utils_iface",
+        ":muse_audio_iface",
+        ":muse_global_impl",
+        ":muse_mpe_impl",
         "@loia//:test",
     ] + WIN_MANIFEST_DEPS,
 )
 
-cc_binary(
+cc_module_binary(
     name = "archive_test",
     srcs = ["engrave/tests/archive_test.cpp"],
     copts = ENGINE_COPTS,
     deps = [
-        ":muse_global",
-        ":probe_internal_headers",
-        ":test_harness_headers",
+        ":engrave_fs",
+        ":engrave_internal_iface",
+        ":muse_global_impl",
         "@loia",
     ] + WIN_MANIFEST_DEPS,
 )
 
 [
-    cc_binary(
+    cc_module_binary(
         name = name,
         srcs = ["engrave/tests/%s.cpp" % name],
         copts = ENGINE_COPTS,
         deps = [
             ":engrave_core_internal",
-            ":test_harness_headers",
+            ":engrave_test_json_iface",
+            "@loia//:initializer_list",
         ] + WIN_MANIFEST_DEPS,
     )
     for name in [
@@ -582,18 +1485,18 @@ cc_binary(
     ]
 ]
 
-cc_binary(
+cc_module_binary(
     name = "assets_test",
     srcs = ["engrave/tests/assets_test.cpp"],
     copts = ENGINE_COPTS,
     deps = [
         ":engrave_audio_internal",
         ":engrave_core_internal",
-        ":test_harness_headers",
+        "@freetype",
     ] + WIN_MANIFEST_DEPS,
 )
 
-cc_binary(
+cc_module_binary(
     name = "engine_audio_probe",
     srcs = ["engrave/tests/engine_audio_probe.cpp"],
     copts = ENGINE_COPTS,
@@ -604,25 +1507,11 @@ cc_binary(
     deps = [
         ":engrave_audio_internal",
         ":engrave_core_internal",
-        ":test_harness_headers",
+        ":engrave_test_json_iface",
     ] + WIN_MANIFEST_DEPS,
 )
 
-cc_library(
-    name = "probe_internal_headers",
-    hdrs = [
-        "engrave/src/api/sniff.h",
-        "engrave/src/score/json.h",
-    ],
-    includes = ["."],
-    visibility = ["//visibility:private"],
-    deps = [
-        ":public_headers",
-        "@loia",
-    ],
-)
-
-cc_binary(
+cc_module_binary(
     name = "engrave_core_tests",
     srcs = [
         "engrave/tests/api_test.cpp",
@@ -663,60 +1552,66 @@ cc_binary(
         "engrave/tests/static_tables_test.cpp",
         "engrave/tests/text_ops_test.cpp",
     ] + glob(["engrave/tests/harness/**/*.cpp"]),
-    additional_compiler_inputs = TEST_PCH_INPUTS,
-    copts = TEST_PCH_COPTS,
+    copts = ENGINE_COPTS,
     local_defines = [TEST_SOURCE_ROOT_DEFINE],
     deps = [
         ":engrave_core_internal",
+        ":engrave_test_core_iface",
         ":mnx_model",
-        ":probe_internal_headers",
-        ":test_harness_headers",
         "@cairo",
+        "@loia//:initializer_list",
         "@loia//:test",
         "@pugixml",
         "@zlib",
     ] + WIN_MANIFEST_DEPS,
 )
 
-cc_binary(
+cc_module_binary(
     name = "engrave_output_test",
     srcs = [
         "engrave/tests/audio_internal_test.cpp",
         "engrave/tests/audio_test.cpp",
         "engrave/tests/output_test.cpp",
     ],
-    additional_compiler_inputs = TEST_PCH_INPUTS,
-    copts = TEST_PCH_COPTS,
+    copts = ENGINE_COPTS,
     local_defines = [TEST_SOURCE_ROOT_DEFINE],
     deps = [
         ":engrave_audio_internal",
         ":engrave_core_internal",
-        ":test_harness_headers",
+        ":engrave_test_json_iface",
+        ":engrave_test_output_iface",
+        "@loia//:initializer_list",
         "@loia//:test",
         "@zlib",
     ] + WIN_MANIFEST_DEPS,
 )
 
-cc_binary(
+cc_module_binary(
     name = "engrave_output_probe",
     srcs = ["engrave/tests/output_probe.cpp"],
     copts = ENGINE_COPTS,
     deps = [
         ":engrave",
-        ":probe_internal_headers",
-        ":test_harness_headers",
+        ":engrave_fs",
+        ":engrave_internal_iface",
     ] + WIN_MANIFEST_DEPS,
 )
 
-# Strict public-header leak check: compiles with ONLY public_headers in scope.
-cc_binary(
+# Strict public-module leak check: compiles with ONLY public modules in scope.
+cc_module_binary(
     name = "example_embedder",
     srcs = ["engrave/tests/example_embedder.cpp"],
     copts = ENGINE_COPTS,
-    deps = [":engrave_core"],
+    deps = [
+        ":engrave_core",
+        ":engrave_fs",
+        "@loia//:core",
+        "@loia//:sys",
+        "@loia//:text",
+    ],
 )
 
-cc_test(
+cc_module_test(
     name = "cxxabi_partial_override_test",
     srcs = ["engrave/tests/cxxabi_partial_override_test.cpp"],
     copts = ENGINE_COPTS,
@@ -727,13 +1622,14 @@ cc_test(
     ] + WIN_MANIFEST_DEPS,
 )
 
-cc_binary(
+cc_module_binary(
     name = "audio_engine_link_check",
     srcs = ["engrave/tests/audio_engine_link_check.cpp"],
     copts = ENGINE_COPTS,
     deps = [
-        ":muse_audio_engine",
-        ":test_harness_headers",
+        ":muse_audio_impl",
+        ":muse_global_impl",
+        ":muse_mpe_impl",
     ] + WIN_MANIFEST_DEPS,
 )
 
@@ -757,7 +1653,7 @@ staged_binary_group(
 )
 
 # Opt-in playback harness and allocation probes (manual; build with --//bazel:playback_harness=true where needed).
-cc_binary(
+cc_module_binary(
     name = "playback_probe",
     srcs = ["engrave/tests/playback_probe.cpp"],
     copts = ENGINE_COPTS,
@@ -766,7 +1662,7 @@ cc_binary(
         "//conditions:default": [],
     }),
     local_defines = [
-        'ENGRAVE_PLAYBACK_BUILD_MODE=\\"bazel\\"',
+        'ENGRAVE_PLAYBACK_BUILD_MODE="bazel"',
     ],
     tags = ["manual"],
     target_compatible_with = select({
@@ -776,11 +1672,11 @@ cc_binary(
     deps = [
         ":engrave_audio_internal",
         ":engrave_core_internal",
-        ":test_harness_headers",
+        ":engrave_test_playback_iface",
     ] + WIN_MANIFEST_DEPS,
 )
 
-cc_binary(
+cc_module_binary(
     name = "playback_counting_probe",
     srcs = [
         "engrave/tests/playback_allocations.cpp",
@@ -793,7 +1689,7 @@ cc_binary(
     }),
     local_defines = [
         "ENGRAVE_PLAYBACK_COUNTING",
-        'ENGRAVE_PLAYBACK_BUILD_MODE=\\"bazel\\"',
+        'ENGRAVE_PLAYBACK_BUILD_MODE="bazel"',
     ],
     tags = ["manual"],
     target_compatible_with = [
@@ -805,11 +1701,11 @@ cc_binary(
     deps = [
         ":engrave_audio_internal",
         ":engrave_core_internal",
-        ":test_harness_headers",
+        ":engrave_test_playback_iface",
     ] + WIN_MANIFEST_DEPS,
 )
 
-cc_binary(
+cc_module_binary(
     name = "playback_dump_test",
     srcs = ["engrave/tests/playback_dump_test.cpp"],
     copts = ENGINE_COPTS,
@@ -820,11 +1716,11 @@ cc_binary(
     }),
     deps = [
         ":engrave_core_internal",
-        ":test_harness_headers",
+        ":engrave_test_playback_iface",
     ] + WIN_MANIFEST_DEPS,
 )
 
-cc_binary(
+cc_module_binary(
     name = "playback_container_probe",
     srcs = ["engrave/tests/playback_container_probe.cpp"],
     copts = ENGINE_COPTS,
@@ -839,7 +1735,7 @@ cc_binary(
     ],
 )
 
-cc_binary(
+cc_module_binary(
     name = "score_allocations",
     srcs = ["engrave/tests/score_allocations.cpp"],
     copts = ENGINE_COPTS,
@@ -847,11 +1743,10 @@ cc_binary(
     target_compatible_with = ["@platforms//os:windows"],
     deps = [
         ":engrave_core_internal",
-        ":test_harness_headers",
     ] + WIN_MANIFEST_DEPS,
 )
 
-cc_binary(
+cc_module_binary(
     name = "score_timing",
     srcs = ["engrave/tests/score_allocations.cpp"],
     copts = ENGINE_COPTS,
@@ -860,6 +1755,5 @@ cc_binary(
     target_compatible_with = ["@platforms//os:windows"],
     deps = [
         ":engrave_core_internal",
-        ":test_harness_headers",
     ] + WIN_MANIFEST_DEPS,
 )

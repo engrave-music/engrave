@@ -19,41 +19,17 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "importptb.h"
 
-#include <loia/algo.h>
-#include <loia/assert.h>
-#include <loia/diag.h>
-#include <loia/fmt.h>
-#include <loia/math.h>
-#include <loia/types.h>
-#include <loia/utf8.h>
-#include <loia/utility.h>
+module;
 
-#include "engraving/dom/articulation.h"
-#include "engraving/dom/bend.h"
-#include "engraving/dom/box.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/clef.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/instrument.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/palmmute.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/rehearsalmark.h"
-#include "engraving/dom/rest.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/tempotext.h"
-#include "engraving/dom/text.h"
-#include "engraving/dom/tie.h"
-#include "engraving/dom/timesig.h"
-#include "engraving/dom/tuplet.h"
-#include "engraving/types/symid.h"
-#include "global/types/text_ops.h"
-#include "log.h"
+#include "muse/macros/global.h"
+
+module engrave.iex.guitarpro;
+
+import loia;
+import muse.global;
+import engrave.engraving.types;
+import engrave.engraving.dom;
 
 using namespace mu::engraving;
 

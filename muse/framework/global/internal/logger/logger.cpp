@@ -21,17 +21,14 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
-#include "global/logger.h"
+module;
 
 #include <stdarg.h>
 #include <stdio.h>
 
-#include <loia/atomic.h>
-#include <loia/fmt.h>
-#include <loia/sync.h>
-#include <loia/utility.h>
+module muse.global;
 
-#include "global/asserts.h"
+import loia;
 
 namespace muse::logger {
 namespace {

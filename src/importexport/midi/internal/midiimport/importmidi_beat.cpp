@@ -19,27 +19,16 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "importmidi_beat.h"
 
-#include "thirdparty/beatroot/BeatTracker.h"
-#include <loia/btree.h>
-#include <loia/limits.h>
-#include <loia/math.h>
-#include <loia/span.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+module;
 
-#include "engraving/dom/mscore.h"
-#include "engraving/dom/sig.h"
-#include "importmidi_chord.h"
-#include "importmidi_fraction.h"
-#include "importmidi_inner.h"
-#include "importmidi_meter.h"
-#include "importmidi_operations.h"
-#include "importmidi_quant.h"
-#include "importmidi_tempo.h"
-#include "importmidi_timeline.h"
+#include <loia/macros/assert.h>
+
+module engrave.iex.midi;
+
+import loia;
+import engrave.engraving.dom;
+import engrave.iex.midi.beatroot;
 
 namespace mu::iex::midi { namespace MidiBeat {
 int beats_in_bar(const ReducedFraction &bar_fraction) {

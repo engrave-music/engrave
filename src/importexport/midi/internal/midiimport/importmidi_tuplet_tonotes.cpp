@@ -19,22 +19,19 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "importmidi_tuplet_tonotes.h"
 
-#include "engraving/dom/chordrest.h"
-#include "engraving/dom/durationelement.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/mscore.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/tuplet.h"
-#include "engraving/types/fraction.h"
-#include "importmidi_fraction.h"
-#include "importmidi_inner.h"
-#include "importmidi_timeline.h"
-#include "importmidi_tuplet.h"
-#include "log.h"
+module;
+
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.iex.midi;
+
+import loia;
+import muse.global;
+import engrave.engraving.types;
+import engrave.engraving.dom;
 
 using namespace mu::engraving;
 

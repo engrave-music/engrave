@@ -20,18 +20,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "importmusicxmlnoteduration.h"
+module engrave.iex.musicxml;
 
-#include <loia/math.h>
-#include <loia/str_view.h>
-
-#include "engraving/dom/interval.h"
-#include "engraving/types/fraction.h"
-#include "engraving/types/typesconv.h"
-#include "global/types/text_ops.h"
-#include "importmusicxmllogger.h"
-#include "importmusicxmlpass1.h"
-#include "log.h"
+import loia;
+import muse.global;
+import engrave.engraving.types;
+import engrave.engraving.dom;
 
 using namespace mu::engraving;
 

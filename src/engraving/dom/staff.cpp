@@ -1,3 +1,16 @@
+module;
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.editing;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -20,42 +33,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "staff.h"
-
-#include <loia/algo.h>
-#include <loia/btree.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-
-#include "../editing/editcapo.h"
-#include "../editing/editstaffbrackets.h"
-#include "../editing/transpose.h"
-#include "barline.h"
-#include "clef.h"
-#include "cleflist.h"
-#include "containers.h"
-#include "editing/transpose.h"
-#include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
-#include "excerpt.h"
-#include "factory.h"
-#include "instrtemplate.h"
-#include "masterscore.h"
-#include "measure.h"
-#include "mscore.h"
-#include "note.h"
-#include "ottava.h"
-#include "part.h"
-#include "score.h"
-#include "segment.h"
-#include "sharedpart.h"
-#include "stafftype.h"
-#include "timesig.h"
-#include "types/typesconv.h"
-#include "utils.h"
-
 // #define DEBUG_CLEFS
-
-#include "log.h"
 
 using namespace mu;
 using namespace mu::engraving;

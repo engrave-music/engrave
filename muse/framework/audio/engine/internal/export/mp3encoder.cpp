@@ -20,20 +20,19 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "mp3encoder.h"
+module;
 
 #ifdef SYSTEM_LAME
 #include <lame/lame.h>
 #else
 #include "lame.h"
 #endif
+#include "muse/macros/global.h"
 
-#include <loia/fmt.h>
-#include <loia/math.h>
-#include <loia/types.h>
+module muse.audio;
 
-#include "global/io/iodevice.h"
-#include "log.h"
+import loia;
+import muse.global;
 
 using namespace muse::audio;
 using namespace muse::audio::encode;

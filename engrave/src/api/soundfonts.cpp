@@ -1,17 +1,14 @@
-#include <loia/expected.h>
-#include <loia/string.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+module engrave;
 
-#include "engrave/src/audio/engine_audio.h"
-#include "engrave/src/runtime/runtime_assets.h"
-#include "state.h"
-#include <engrave/engine.h>
-#include <engrave/fs.h>
+import loia;
+import muse.draw;
+import engrave.fs;
+import engrave.audio.internal;
+import engrave.internal;
 
 namespace engrave {
 Result<void> Engine::set_soundfonts(const loia::Vec<loia::String> &files) {
-    impl_->state->check_thread();
+    DocAccess::engine_state_from_impl(impl_.get()).check_thread();
     loia::Vec<loia::String> retained;
     retained.reserve(files.size());
     for (const auto &file : files) {
@@ -22,7 +19,7 @@ Result<void> Engine::set_soundfonts(const loia::Vec<loia::String> &files) {
         if (!abs) {
             return loia::Unexpected(Error{ErrorCode::INVALID_INPUT, abs.error().message});
         }
-        auto frozen = (*impl_->state->context)->assets().freeze_sound_font(*abs);
+        auto frozen = (*DocAccess::engine_state_from_impl(impl_.get()).context)->assets().freeze_sound_font(*abs);
         if (!frozen) {
             return loia::Unexpected(Error{ErrorCode::INVALID_INPUT, loia::move(frozen.error())});
         }
@@ -34,7 +31,7 @@ Result<void> Engine::set_soundfonts(const loia::Vec<loia::String> &files) {
             return loia::Unexpected(Error{ErrorCode::INVALID_INPUT, error});
         }
     }
-    impl_->state->soundfonts.swap(retained);
+    DocAccess::engine_state_from_impl(impl_.get()).soundfonts.swap(retained);
     return {};
 }
 

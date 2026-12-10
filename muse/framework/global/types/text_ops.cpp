@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#include "text_ops.h"
 
-#include <loia/charconv.h>
-#include <loia/fmt.h>
-#include <loia/utility.h>
+module;
 
-#include "log.h"
+#include "muse/macros/global.h"
+
+module muse.global;
+
+import loia;
 
 namespace muse::text_ops {
 

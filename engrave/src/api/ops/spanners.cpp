@@ -1,40 +1,9 @@
-#include <loia/algo.h>
-#include <loia/expected.h>
-#include <loia/fmt.h>
-#include <loia/optional.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/traits.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+module engrave.internal;
 
-#include "engrave/src/api/batch.h"
-#include "engrave/src/api/pid_support.h"
-#include "engrave/src/api/value_codec.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/chordrest.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/dom/durationtype.h"
-#include "engraving/dom/engravingitem.h"
-#include "engraving/dom/engravingobject.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/property.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/slur.h"
-#include "engraving/dom/spanner.h"
-#include "engraving/dom/tie.h"
-#include "engraving/dom/tuplet.h"
-#include "engraving/dom/utils.h"
-#include "engraving/dom/volta.h"
-#include "engraving/style/style.h"
-#include "engraving/style/styledef.h"
-#include "engraving/types/fraction.h"
-#include "engraving/types/typesconv.h"
-#include "global/types/text_ops.h"
+import loia;
+import muse.global;
+import engrave.engraving.types;
+import engrave.engraving.dom;
 
 namespace engrave::api {
 namespace {

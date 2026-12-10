@@ -1,3 +1,11 @@
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.editing;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -24,19 +32,6 @@
  \file
  Implementation of classes Clef (partial) and ClefList (complete).
 */
-
-#include "clef.h"
-
-#include "../editing/editclef.h"
-#include "../editing/mutationsession.h"
-#include "ambitus.h"
-#include "factory.h"
-#include "instrument.h"
-#include "measure.h"
-#include "part.h"
-#include "score.h"
-#include "segment.h"
-#include "staff.h"
 
 using namespace mu;
 using namespace mu::engraving;

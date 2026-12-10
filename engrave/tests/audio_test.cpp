@@ -10,29 +10,19 @@
 // choice reach the renderer, the reverb switch changes the mix, options are
 // validated, and D4 holds: a second render in this process equals a fresh one.
 
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/box.h>
-#include <loia/fmt.h>
-#include <loia/initializer_list.h>
-#include <loia/math.h>
-#include <loia/optional.h>
-#include <loia/span.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/test.h>
-#include <loia/traits.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+#include <loia/macros/test.h>
 
-#include "engrave/src/api/state.h"
-#include "engrave/src/audio/score_audio.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/rendering/score/scorerenderer.h"
-#include "global/io/buffer.h"
-#include "global/serialization/zipwriter.h"
-#include "output_fixture.h"
-#include <engrave/engrave.h>
+import loia;
+import loia.initializer_list;
+import engrave.fs;
+import loia.test;
+import muse.global;
+import engrave;
+import engrave.engraving.dom;
+import engrave.engraving.rendering;
+import engrave.audio.internal;
+import engrave.internal;
+import engrave.test_output;
 
 namespace music::test::detail {
 
@@ -185,7 +175,7 @@ TEST("Audio/UnrenderedEditsMidiAudioAndSemanticReadsMatchEagerOutput") {
         }
         const auto eager_audio = detail::render_audio(**eager, {});
         REQUIRE(!eager_audio.bytes.empty());
-        auto &master = *engrave::DocumentAccess::master_score(**deferred);
+        auto &master = *engrave::DocAccess::master_score(**deferred);
         const auto revision = (*deferred)->revision();
         const bool repeat_view = master.expand_repeats();
         Spy spy;
@@ -597,7 +587,7 @@ TEST("Audio/ScoreAudioMixDefaultsDosGuardsForceMuteAndInstrumentChange") {
     const auto changed_path = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "src/engraving/tests/instrumentchange_data/change-ref.mscx");
     auto changed = music::test::g_engine->open(changed_path);
     REQUIRE(changed, "{}", changed.error().message.c_str());
-    const auto tracks = music::score_audio_track_info(engrave::DocumentAccess::master_score(**changed));
+    const auto tracks = music::score_audio_track_info(engrave::DocAccess::master_score(**changed));
     REQUIRE(tracks.size() == 3u);
     CHECK(tracks[0].part_id == tracks[1].part_id);
     CHECK(tracks[0].instrument_id != tracks[1].instrument_id);

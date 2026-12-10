@@ -1,3 +1,16 @@
+module;
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.editing;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -24,65 +37,6 @@
  \file
  Implementation of most part of class Measure.
 */
-
-#include "measure.h"
-
-#include <loia/algo.h>
-#include <loia/btree.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-
-#include "../editing/editclef.h"
-#include "../editing/editkeysig.h"
-#include "../editing/editmeasurerepeat.h"
-#include "../editing/editmeasures.h"
-#include "../editing/editstaffbrackets.h"
-#include "../editing/editsystemlocks.h"
-#include "../editing/edittimesig.h"
-#include "../editing/inserttime.h"
-#include "../editing/mutationsession.h"
-#include "accidental.h"
-#include "anchors.h"
-#include "barline.h"
-#include "beam.h"
-#include "bracketitem.h"
-#include "chord.h"
-#include "clef.h"
-#include "durationelement.h"
-#include "engraving/dom/dummyparent.h"
-#include "factory.h"
-#include "key.h"
-#include "keysig.h"
-#include "log.h"
-#include "marker.h"
-#include "masterscore.h"
-#include "measure.h"
-#include "measurenumber.h"
-#include "measurerepeat.h"
-#include "mmrestrange.h"
-#include "note.h"
-#include "page.h"
-#include "part.h"
-#include "pitchspelling.h"
-#include "playcounttext.h"
-#include "rendering/score/layoutdatastore.h"
-#include "rest.h"
-#include "score.h"
-#include "segment.h"
-#include "sig.h"
-#include "spacer.h"
-#include "staff.h"
-#include "stafftype.h"
-#include "stafftypechange.h"
-#include "system.h"
-#include "tie.h"
-#include "tiemap.h"
-#include "timesig.h"
-#include "tremolosinglechord.h"
-#include "tremolotwochord.h"
-#include "tuplet.h"
-#include "tupletmap.h"
-#include "utils.h"
 
 using namespace mu;
 using namespace mu::engraving;

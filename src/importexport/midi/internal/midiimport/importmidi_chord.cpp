@@ -19,25 +19,18 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "importmidi_chord.h"
 
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/btree.h>
-#include <loia/flat_set.h>
-#include <loia/math.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+module;
 
-#include "engraving/dom/sig.h"
-#include "global/containers.h"
-#include "importmidi_chord.h"
-#include "importmidi_inner.h"
-#include "importmidi_operations.h"
-#include "importmidi_quant.h"
-#include "importmidi_timeline.h"
-#include "log.h"
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.iex.midi;
+
+import loia;
+import muse.global;
+import engrave.engraving.dom;
 
 namespace mu::iex::midi { namespace MChord {
 bool is_grand_staff_program(GM1Program program) {

@@ -19,23 +19,16 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "continiouselementsbuilder.h"
 
-#include <loia/hash_map.h>
-#include <loia/string.h>
-#include <loia/utility.h>
+module;
 
-#include "engraving/dom/chord.h"
-#include "engraving/dom/chordrest.h"
-#include "engraving/dom/dummyparent.h"
-#include "engraving/dom/factory.h"
-#include "engraving/dom/hairpin.h"
-#include "engraving/dom/ottava.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/textline.h"
-#include "engraving/dom/trill.h"
-#include "engraving/dom/vibrato.h"
-#include "log.h"
+#include "muse/macros/global.h"
+
+module engrave.iex.guitarpro;
+
+import loia;
+import muse.global;
+import engrave.engraving.dom;
 
 using namespace mu::engraving;
 

@@ -1,39 +1,12 @@
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.editing;
+
 // SPDX-License-Identifier: GPL-3.0-only
-#include "normalize.h"
-
-#include <loia/algo.h>
-#include <loia/types.h>
-#include <loia/vec.h>
-
-#include "dom/box.h"
-#include "dom/chord.h"
-#include "dom/clef.h"
-#include "dom/fret.h"
-#include "dom/glissando.h"
-#include "dom/guitarbend.h"
-#include "dom/harmony.h"
-#include "dom/keysig.h"
-#include "dom/layoutbreak.h"
-#include "dom/lyrics.h"
-#include "dom/masterscore.h"
-#include "dom/measure.h"
-#include "dom/note.h"
-#include "dom/noteline.h"
-#include "dom/ornament.h"
-#include "dom/part.h"
-#include "dom/score.h"
-#include "dom/segment.h"
-#include "dom/slur.h"
-#include "dom/spannermap.h"
-#include "dom/staff.h"
-#include "dom/stafftype.h"
-#include "dom/tie.h"
-#include "dom/timesig.h"
-#include "dom/trill.h"
-#include "dom/utils.h"
-#include "editing/addremoveelement.h"
-#include "editing/mutationsession.h"
-#include "notes.h"
 
 using namespace mu::engraving;
 

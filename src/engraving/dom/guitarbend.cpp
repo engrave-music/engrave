@@ -1,3 +1,14 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.editing;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,34 +30,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "guitarbend.h"
-
-#include <loia/algo.h>
-#include <loia/math.h>
-#include <loia/types.h>
-
-#include "../editing/editnote.h"
-#include "../editing/navigation.h"
-#include "../editing/noteinput.h"
-#include "../editing/transpose.h"
-#include "accidental.h"
-#include "authoredoverride.h"
-#include "chord.h"
-#include "engraving/internal/engravingconfiguration.h" // IWYU pragma: keep
-#include "engraving/style/styletypes.h"
-#include "global/types/text_ops.h"
-#include "log.h"
-#include "measure.h"
-#include "note.h"
-#include "part.h"
-#include "rest.h"
-#include "score.h"
-#include "staff.h"
-#include "system.h"
-#include "tie.h"
-#include "utils.h"
-#include "whammybar.h"
 
 namespace mu::engraving {
 /****************************************

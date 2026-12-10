@@ -19,14 +19,16 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "testutils.h"
 
-#include <loia/test.h>
+module;
 
-#include "engraving/dom/excerpt.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/score.h"
+#include <loia/macros/test.h>
+
+module engrave.engraving.test_utils;
+
+import loia;
+import loia.test;
+import engrave.engraving.dom;
 
 using namespace mu::engraving;
 

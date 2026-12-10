@@ -1,8 +1,13 @@
-#include <loia/initializer_list.h>
-#include <loia/string.h>
-#include <loia/vec.h>
+#include <loia/macros/test.h>
 
-#include "handles_test_fixture.h"
+import loia;
+import loia.test;
+import muse.global;
+import engrave;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.engraving.rw;
+import engrave.test_core;
 
 using namespace handles_test;
 

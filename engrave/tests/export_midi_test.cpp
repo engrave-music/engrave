@@ -1,36 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-#include <loia/algo.h>
-#include <loia/box.h>
-#include <loia/btree.h>
-#include <loia/hash_map.h>
-#include <loia/optional.h>
-#include <loia/span.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/test.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+#include <loia/macros/test.h>
 
-#include "core_test_env.h"
-#include "engrave/src/api/state.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/guitarbend.h"
-#include "engraving/dom/instrument.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/tempotimeline.h"
-#include "engraving/playback/flatplaybackscore.h"
-#include "global/io/buffer.h"
-#include "importexport/midi/internal/midiimport/importmidi_chord.h"
-#include "importexport/midi/internal/midiimport/importmidi_inner.h"
-#include "importexport/midi/internal/midiimport/importmidi_tuplet_voice.h"
-#include "importexport/midi/internal/midishared/midifile.h"
-#include <engrave/engrave.h>
+import loia;
+import loia.test;
+import muse.global;
+import engrave;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.engraving.playback;
+import engrave.iex.midi;
+import engrave.internal;
+import engrave.test_core;
 
 namespace {
 
@@ -204,7 +185,7 @@ TEST("ExportMidi/ConcurrentGuitarBendsIsolateOnDynamicMelodicChannelsAndScaleWit
 
     auto doc = open_mscx(mscx);
     REQUIRE(doc);
-    MasterScore *master = engrave::DocumentAccess::master_score(**doc);
+    MasterScore *master = engrave::DocAccess::master_score(**doc);
     REQUIRE(master != nullptr);
     auto note_at = [&](int tick, track_idx_t track) -> Note * {
         Segment *seg = master->tick2segment(Fraction::from_ticks(tick), true, SegmentType::CHORD_REST);
@@ -320,7 +301,7 @@ TEST("ExportMidi/WriteBudgetRejectsDuringPlaybackScoreConstruction") {
     CHECK(rejected.error().code == engrave::ErrorCode::RESOURCE_LIMIT);
 
     // Direct builder check: aborting on the first growth callback stops before walking notes.
-    MasterScore *master = engrave::DocumentAccess::master_score(doc);
+    MasterScore *master = engrave::DocAccess::master_score(doc);
     REQUIRE(master != nullptr);
 
     loia::u64 first_charge = 0;
@@ -414,7 +395,7 @@ TEST("ExportMidi/TempoMultiplierMatchesTempoTimelineElapsedTime") {
 
     auto doc = open_mscx(mscx);
     REQUIRE(doc);
-    MasterScore *master = engrave::DocumentAccess::master_score(**doc);
+    MasterScore *master = engrave::DocAccess::master_score(**doc);
     REQUIRE(master != nullptr);
     REQUIRE(master->set_tempo_multiplier(BeatsPerSecond(2.0)));
 
@@ -466,7 +447,7 @@ TEST("ExportMidi/MultiPortArticulationChannelRoutesToMatchingPortTrack") {
 
     auto doc = open_mscx(mscx);
     REQUIRE(doc);
-    MasterScore *master = engrave::DocumentAccess::master_score(**doc);
+    MasterScore *master = engrave::DocAccess::master_score(**doc);
     REQUIRE(master != nullptr);
     REQUIRE(master->parts().size() == 1u);
     Part *part = master->parts()[0];
@@ -503,14 +484,6 @@ TEST("ExportMidi/MultiPortArticulationChannelRoutesToMatchingPortTrack") {
 }
 
 } // namespace
-
-namespace mu::iex::midi::MidiTuplet {
-void set_voices_from_prev_bars(loia::Vec<TiedTuplet> &back_tied_tuplets, loia::Vec<TupletInfo> &tuplets,
-                               loia::BTreeSet<int> &pending_tuplets, const loia::HashSet<MidiEventId> &pending_non_tuplets,
-                               loia::BTreeMap<int, loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>>> &tuplet_intervals,
-                               loia::BTreeMap<int, loia::Vec<loia::Pair<ReducedFraction, ReducedFraction>>> &back_tuplet_intervals,
-                               MidiTimeline<MidiChord> &chords, const ReducedFraction &basic_quant, const ReducedFraction &bar_start);
-} // namespace mu::iex::midi::MidiTuplet
 
 namespace {
 

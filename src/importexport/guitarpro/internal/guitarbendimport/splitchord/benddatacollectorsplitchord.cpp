@@ -19,20 +19,16 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "benddatacollectorsplitchord.h"
 
-#include <loia/btree.h>
-#include <loia/types.h>
-#include <loia/utility.h>
+module;
 
-#include "../bendinfoconverter.h"
-#include "bendchorddurationsplitter.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/tie.h"
-#include "engraving/dom/tuplet.h"
-#include "log.h"
+#include "muse/macros/global.h"
+
+module engrave.iex.guitarpro;
+
+import loia;
+import muse.global;
+import engrave.engraving.dom;
 
 using namespace mu::engraving;
 

@@ -20,11 +20,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "guitarprodrumset.h"
+module engrave.iex.guitarpro;
 
-#include "engraving/dom/drumset.h"
-#include "engraving/dom/instrument.h"
-#include "engraving/types/typesconv.h"
+import engrave.engraving.types;
+import engrave.engraving.dom;
 
 namespace mu::iex::guitarpro::drumset {
 //---------------------------------------------------------

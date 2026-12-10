@@ -1,41 +1,8 @@
-#include "engrave/src/api/handles.h"
+module engrave.internal;
 
-#include <loia/algo.h>
-#include <loia/expected.h>
-#include <loia/fmt.h>
-#include <loia/hash_map.h>
-#include <loia/limits.h>
-#include <loia/optional.h>
-#include <loia/span.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/traits.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/variant.h>
-#include <loia/vec.h>
-
-#include "engrave/src/api/state.h"
-#include "engraving/dom/beam.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/engravingitem.h"
-#include "engraving/dom/masterscore.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/measurenumber.h"
-#include "engraving/dom/mmrestrange.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/page.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/spacer.h"
-#include "engraving/dom/spanner.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/system.h"
-#include "engraving/dom/textbase.h"
-#include "engraving/dom/tie.h"
-#include "engraving/editing/mutationsession.h"
-#include "engraving/infrastructure/eidregister.h"
+import loia;
+import engrave.engraving.dom;
+import engrave.engraving.editing;
 
 namespace engrave {
 namespace {

@@ -1,18 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The MNX document model: every MNX test input reads, round-trips and indexes; reading rejects
 // schema violations with a located error, and indexing rejects semantic ones.
-#include <loia/algo.h>
-#include <loia/str_view.h>
-#include <loia/string.h>
-#include <loia/test.h>
-#include <loia/utility.h>
-#include <loia/variant.h>
-#include <loia/vec.h>
 
-#include "model/document.h"
-#include "model/index.h"
-#include "model/layout.h"
-#include <engrave/fs.h>
+#include <loia/macros/test.h>
+
+import loia;
+import loia.test;
+import engrave.fs;
+import engrave.mnx.model;
 
 namespace model = mu::iex::mnxio::model;
 

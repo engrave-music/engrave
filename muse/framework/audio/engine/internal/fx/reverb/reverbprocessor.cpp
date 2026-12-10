@@ -20,26 +20,18 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "reverbprocessor.h"
+module;
 
-#include <loia/algo.h>
-#include <loia/aligned.h>
-#include <loia/assert.h>
-#include <loia/math.h>
-#include <loia/try.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-#include <loia/vec.h>
+#include <loia/macros/assert.h>
+#include <loia/macros/try.h>
 
-#include "allpassdispersion.h"
-#include "allpassmodulateddelay.h"
-#include "iirbiquadfilter.h"
-#include "ivndecorrelation.h"
-#include "reverbfilters.h"
-#include "reverbmatrices.h"
-#include "sampledelay.h"
+#include "muse/macros/global.h"
 #include "simdtypes.h"
-#include "smoothgain.h"
+
+module muse.audio;
+
+import loia;
+import muse.global;
 
 namespace muse::audio::fx {
 float from_decibel(float d_b) { return loia::pow(10.f, d_b / 20.f); }

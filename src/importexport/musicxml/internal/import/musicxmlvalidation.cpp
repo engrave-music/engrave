@@ -20,7 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "musicxmlvalidation.h"
+module engrave.iex.musicxml;
 
 using namespace mu;
 using namespace mu::iex::musicxml;

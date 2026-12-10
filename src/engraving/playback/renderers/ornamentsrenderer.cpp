@@ -1,3 +1,15 @@
+module;
+#include "muse/macros/global.h"
+
+module engrave.engraving.playback;
+
+import loia;
+import muse.global;
+import muse.draw;
+import muse.mpe;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,22 +31,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "ornamentsrenderer.h"
-
-#include <loia/algo.h>
-#include <loia/math.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-
-#include "dom/ornament.h"
-#include "dom/utils.h"
-#include "noteemitter.h"
-#include "noterenderer.h"
-#include "playback/metaparsers/notearticulationsparser.h"
-#include "playback/utils/expressionutils.h"
-#include "playback/utils/sortedtable.h"
-#include "realfn.h"
 
 using namespace mu::engraving;
 using namespace muse;

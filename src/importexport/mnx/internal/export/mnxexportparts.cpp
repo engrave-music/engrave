@@ -19,47 +19,18 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include <loia/algo.h>
-#include <loia/fmt.h>
-#include <loia/hash_map.h>
-#include <loia/optional.h>
-#include <loia/span.h>
-#include <loia/string.h>
-#include <loia/traits.h>
-#include <loia/types.h>
-#include <loia/utf8.h>
-#include <loia/utility.h>
-#include <loia/variant.h>
-#include <loia/vec.h>
 
-#include "engraving/dom/arpeggio.h"
-#include "engraving/dom/chord.h"
-#include "engraving/dom/clef.h"
-#include "engraving/dom/drumset.h"
-#include "engraving/dom/dynamic.h"
-#include "engraving/dom/engravingitem.h"
-#include "engraving/dom/hairpin.h"
-#include "engraving/dom/instrument.h"
-#include "engraving/dom/interval.h"
-#include "engraving/dom/measure.h"
-#include "engraving/dom/mscore.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/ottava.h"
-#include "engraving/dom/part.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/segment.h"
-#include "engraving/dom/slur.h"
-#include "engraving/dom/spanner.h"
-#include "engraving/dom/spannermap.h"
-#include "engraving/dom/staff.h"
-#include "engraving/dom/stafftype.h"
-#include "engraving/dom/volta.h"
-#include "engraving/editing/transpose.h"
-#include "engraving/types/symnames.h"
-#include "global/types/text_ops.h"
-#include "internal/shared/mnxtypesconv.h"
-#include "log.h"
-#include "mnxexporter.h"
+module;
+
+#include "muse/macros/global.h"
+
+module engrave.iex.mnx;
+
+import loia;
+import muse.global;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+import engrave.engraving.editing;
 
 using namespace mu::engraving;
 

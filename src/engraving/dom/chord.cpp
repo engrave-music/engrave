@@ -1,3 +1,16 @@
+module;
+#include <loia/macros/assert.h>
+
+#include "muse/macros/global.h"
+
+module engrave.engraving.dom;
+
+import loia;
+import muse.global;
+import muse.draw;
+import engrave.engraving.types;
+import engrave.engraving.editing;
+
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -19,60 +32,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "chord.h"
-
-#include <loia/algo.h>
-#include <loia/array.h>
-#include <loia/flat_set.h>
-#include <loia/io.h>
-#include <loia/types.h>
-#include <loia/utility.h>
-
-#include "../editing/addremoveelement.h"
-#include "../editing/editchord.h"
-#include "../editing/editnote.h"
-#include "../editing/editvisibility.h"
-#include "../editing/mutationsession.h"
-#include "../editing/navigation.h"
-#include "accidental.h"
-#include "arpeggio.h"
-#include "articulation.h"
-#include "beam.h"
-#include "chordbracket.h"
-#include "chordline.h"
-#include "containers.h"
-#include "dom/parenthesis.h"
-#include "drumset.h"
-#include "engraving/dom/dummyparent.h"
-#include "factory.h"
-#include "guitarbend.h"
-#include "infrastructure/eidregister.h"
-#include "key.h"
-#include "log.h"
-#include "masterscore.h"
-#include "measure.h"
-#include "mscore.h"
-#include "note.h"
-#include "noteevent.h"
-#include "noteline.h"
-#include "ornament.h"
-#include "part.h"
-#include "rendering/score/layoutdatastore.h"
-#include "rest.h"
-#include "score.h"
-#include "segment.h"
-#include "staff.h"
-#include "stafftype.h"
-#include "stringdata.h"
-#include "system.h"
-#include "tapping.h"
-#include "tie.h"
-#include "tremolosinglechord.h"
-#include "tremolotwochord.h"
-#include "trill.h"
-#include "tuplet.h"
-#include "utils.h"
 
 using namespace mu;
 using namespace mu::engraving;

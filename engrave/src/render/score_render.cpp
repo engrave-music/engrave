@@ -1,22 +1,15 @@
-#include "score_render.h"
+module;
 
 #include <cairo/cairo-pdf.h>
 #include <cairo/cairo-svg.h>
 #include <cairo/cairo.h>
-#include <loia/algo.h>
-#include <loia/atomic.h>
-#include <loia/env.h>
-#include <loia/io.h>
-#include <loia/math.h>
-#include <loia/time.h>
-#include <loia/utility.h>
 
-#include "draw/painter.h"
-#include "engrave/src/runtime/engine_context.h"
-#include "engrave/src/runtime/runtime_assets.h"
-#include "engraving/dom/mscore.h"
-#include "engraving/dom/score.h"
-#include "engraving/rendering/score/scorerenderer.h"
+module engrave.internal;
+
+import loia;
+import muse.draw;
+import engrave.engraving.dom;
+import engrave.engraving.rendering;
 
 namespace music {
 namespace {
