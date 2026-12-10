@@ -30,6 +30,9 @@ module;
 
 module muse.audio;
 
+import :smooth;
+import :reverb;
+import :reverb_dsp;
 import loia;
 import muse.global;
 

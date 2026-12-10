@@ -312,22 +312,230 @@ cc_library(
 )
 
 cc_module_library(
+    name = "muse_audio_midi",
+    copts = ENGINE_COPTS,
+    interface = "muse/framework/audio/modules/midi.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio:midi",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":muse_global_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "muse_audio_smooth",
+    copts = ENGINE_COPTS,
+    interface = "muse/framework/audio/modules/smooth.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio:smooth",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = ["@loia"],
+)
+
+cc_module_library(
+    name = "muse_audio_types",
+    copts = ENGINE_COPTS,
+    interface = "muse/framework/audio/modules/types.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio:types",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":muse_audio_midi",
+        ":muse_global_iface",
+        ":muse_mpe_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "muse_audio_soundmapping",
+    copts = ENGINE_COPTS,
+    interface = "muse/framework/audio/modules/soundmapping.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio:soundmapping",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":muse_audio_midi",
+        ":muse_mpe_iface",
+        "@loia",
+        "@loia//:initializer_list",
+    ],
+)
+
+cc_module_library(
+    name = "muse_audio_runtime",
+    copts = ENGINE_COPTS,
+    interface = "muse/framework/audio/modules/runtime.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio:runtime",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":muse_audio_types",
+        ":muse_global_iface",
+        ":muse_mpe_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "muse_audio_resources",
+    copts = ENGINE_COPTS,
+    interface = "muse/framework/audio/modules/resources.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio:resources",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":muse_audio_midi",
+        ":muse_audio_types",
+        ":muse_global_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "muse_audio_sequencer",
+    copts = ENGINE_COPTS,
+    interface = "muse/framework/audio/modules/sequencer.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio:sequencer",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":muse_audio_midi",
+        ":muse_audio_soundmapping",
+        ":muse_audio_types",
+        ":muse_global_iface",
+        ":muse_mpe_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "muse_audio_engine",
+    copts = ENGINE_COPTS,
+    interface = "muse/framework/audio/modules/engine.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio:engine",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":muse_audio_midi",
+        ":muse_audio_resources",
+        ":muse_audio_runtime",
+        ":muse_audio_sequencer",
+        ":muse_audio_smooth",
+        ":muse_audio_types",
+        ":muse_global_iface",
+        ":muse_mpe_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
     name = "muse_audio_iface",
+    srcs = [
+        "muse/framework/audio/engine/internal/audiotypes.cpp",
+        "muse/framework/audio/engine/internal/midievent.cpp",
+        "muse/framework/audio/engine/internal/offlinetiming.cpp",
+        "muse/framework/audio/engine/internal/synthesizers/fluidsynth/soundmapping.cpp",
+    ],
     copts = ENGINE_COPTS,
     interface = "muse/framework/audio/modules/audio.cppm",
     interface_copts = PURE_IFACE_COPTS,
     module_name = "muse.audio",
-    partitions = {
-        "muse/framework/audio/modules/midi.cppm": "muse.audio:midi",
-        "muse/framework/audio/modules/common.cppm": "muse.audio:common",
-        "muse/framework/audio/modules/engine.cppm": "muse.audio:engine",
-    },
     two_phase = True,
     deps = [
+        ":muse_audio_engine",
+        ":muse_audio_midi",
+        ":muse_audio_resources",
+        ":muse_audio_runtime",
+        ":muse_audio_sequencer",
+        ":muse_audio_soundmapping",
+        ":muse_audio_types",
         ":muse_global_iface",
         ":muse_mpe_iface",
         "@loia",
         "@loia//:initializer_list",
+    ],
+)
+
+cc_module_library(
+    name = "muse_audio_dsp",
+    copts = ENGINE_COPTS,
+    interface = "muse/framework/audio/modules/dsp.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio:dsp",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":muse_audio_types",
+        ":muse_global_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "muse_audio_encoders",
+    copts = ENGINE_COPTS,
+    interface = "muse/framework/audio/modules/encoders.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio:encoders",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":muse_audio_types",
+        ":muse_global_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "muse_audio_internal_synth",
+    copts = ENGINE_COPTS,
+    interface = "muse/framework/audio/modules/internal_synth.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio:internal_synth",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = ["@loia"],
+)
+
+cc_module_library(
+    name = "muse_audio_reverb",
+    copts = ENGINE_COPTS,
+    interface = "muse/framework/audio/modules/reverb.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio:reverb",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":muse_audio_types",
+        ":muse_global_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "muse_audio_reverb_dsp",
+    copts = ENGINE_COPTS,
+    interface = "muse/framework/audio/modules/reverb_dsp.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "muse.audio:reverb_dsp",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":muse_audio_reverb",
+        ":muse_audio_smooth",
+        ":muse_global_iface",
+        "@loia",
     ],
 )
 
@@ -351,11 +559,23 @@ cc_module_library(
             "muse/framework/audio/engine/internal/**/*.cpp",
             "muse/framework/audio/engine/internal/fx/reverb/simdtypes*.h",
         ],
-        exclude = ["muse/framework/audio/engine/internal/synthesizers/fluidsynth/fluidsequencer.cpp"],
+        exclude = [
+            "muse/framework/audio/engine/internal/audiotypes.cpp",
+            "muse/framework/audio/engine/internal/midievent.cpp",
+            "muse/framework/audio/engine/internal/offlinetiming.cpp",
+            "muse/framework/audio/engine/internal/synthesizers/fluidsynth/fluidsequencer.cpp",
+            "muse/framework/audio/engine/internal/synthesizers/fluidsynth/soundmapping.cpp",
+        ],
     ),
     copts = ENGINE_COPTS,
     implementation_deps = [
         ":fluid_defsfont_shim",
+        ":muse_audio_dsp",
+        ":muse_audio_encoders",
+        ":muse_audio_internal_synth",
+        ":muse_audio_reverb",
+        ":muse_audio_reverb_dsp",
+        ":muse_audio_smooth",
         "@fluidsynth",
         "@lame",
         "@libflac",

@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: GPL-3.0-only
+module muse.audio:internal_synth;
+
+import loia;
+
+namespace muse::audio::synth {
+
+struct SoundFontCache {
+    SoundFontCache();
+    ~SoundFontCache();
+    SoundFontCache(const SoundFontCache &) = delete;
+    SoundFontCache &operator=(const SoundFontCache &) = delete;
+
+    void clear_unused();
+
+private:
+    struct Impl;
+    loia::Box<Impl> impl_;
+    friend struct SoundFontCacheAccess;
+};
+
+SoundFontCache *swap_file_cache_bridge(SoundFontCache *next) noexcept;
+void install_cached_sfloader(void *synth, void *settings, SoundFontCache *cache);
+
+} // namespace muse::audio::synth

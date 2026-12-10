@@ -22,6 +22,7 @@
 
 module muse.audio;
 
+import :reverb;
 import loia;
 
 namespace muse::audio::fx {

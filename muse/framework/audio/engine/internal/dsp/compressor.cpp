@@ -22,6 +22,7 @@
 
 module muse.audio;
 
+import :dsp;
 import loia;
 import muse.global;
 

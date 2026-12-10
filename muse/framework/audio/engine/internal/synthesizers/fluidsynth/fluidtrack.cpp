@@ -29,6 +29,7 @@ module;
 
 module muse.audio;
 
+import :internal_synth;
 import loia;
 import muse.global;
 import muse.mpe;
