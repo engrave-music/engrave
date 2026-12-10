@@ -1,9 +1,13 @@
-module engrave.engraving.dom;
+module engrave.engraving.dom:impl_pagestyle;
 
 import loia;
 import muse.global;
 import muse.draw;
 import engrave.engraving.types;
+import :fwd;
+import :infra_id;
+import :infra_geom;
+import :infra_style;
 
 /*
  * SPDX-License-Identifier: GPL-3.0-only

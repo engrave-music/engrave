@@ -1,9 +1,11 @@
-module engrave.engraving.dom;
+module engrave.engraving.dom:impl_mscore;
 
 import loia;
 import muse.global;
 import muse.draw;
 import engrave.engraving.types;
+import :fwd;
+import :infra_id;
 
 /*
  * SPDX-License-Identifier: GPL-3.0-only

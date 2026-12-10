@@ -1,9 +1,24 @@
-module engrave.engraving.dom;
+module engrave.engraving.dom:impl_systemdivider;
 
 import loia;
 import muse.global;
 import muse.draw;
 import engrave.engraving.types;
+import :fwd;
+import :infra_id;
+import :infra_geom;
+import :infra_pool;
+import :infra_style;
+import :infra_rhythm;
+import :infra_harmony;
+import :infra_staff;
+import :object;
+import :item_bases;
+import :measure;
+import :chord_note;
+import :text;
+import :staff;
+import :page_layout;
 
 /*
  * SPDX-License-Identifier: GPL-3.0-only
