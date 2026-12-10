@@ -166,4 +166,14 @@ private:
     bool play_chord_line_ = true;
     NoteId note_{};
 };
+
+inline ChordLine *to_chord_line(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_chord_line());
+    return static_cast<ChordLine *>(e);
+}
+
+inline const ChordLine *to_chord_line(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_chord_line());
+    return static_cast<const ChordLine *>(e);
+}
 } // namespace mu::engraving

@@ -346,4 +346,14 @@ private:
 
     AutoOnOff show_measure_numbers_ = AutoOnOff::AUTO;
 };
+
+inline Staff *to_staff(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_staff());
+    return static_cast<Staff *>(e);
+}
+
+inline const Staff *to_staff(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_staff());
+    return static_cast<const Staff *>(e);
+}
 } // namespace mu::engraving

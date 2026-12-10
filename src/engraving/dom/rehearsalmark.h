@@ -53,4 +53,14 @@ private:
 
     Type type_ = Type::MAIN;
 };
+
+inline RehearsalMark *to_rehearsal_mark(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_rehearsal_mark());
+    return static_cast<RehearsalMark *>(e);
+}
+
+inline const RehearsalMark *to_rehearsal_mark(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_rehearsal_mark());
+    return static_cast<const RehearsalMark *>(e);
+}
 } // namespace mu::engraving

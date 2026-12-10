@@ -44,4 +44,14 @@ public:
 
     Measure *measure() const { return (Measure *) ownership_parent()->ownership_parent(); }
 };
+
+inline Sticking *to_sticking(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_sticking());
+    return static_cast<Sticking *>(e);
+}
+
+inline const Sticking *to_sticking(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_sticking());
+    return static_cast<const Sticking *>(e);
+}
 } // namespace mu::engraving

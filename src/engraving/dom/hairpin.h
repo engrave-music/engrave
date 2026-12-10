@@ -28,6 +28,7 @@
 #include "textlinebase.h"
 
 namespace mu::engraving {
+struct Dynamic;
 struct Hairpin;
 
 enum class HairpinType : signed char { INVALID = -1, CRESC_HAIRPIN, DIM_HAIRPIN, CRESC_LINE, DIM_LINE };
@@ -143,4 +144,14 @@ private:
     bool snap_to_item_before_ = true;
     bool snap_to_item_after_ = true;
 };
+
+inline Hairpin *to_hairpin(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_hairpin());
+    return static_cast<Hairpin *>(e);
+}
+
+inline const Hairpin *to_hairpin(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_hairpin());
+    return static_cast<const Hairpin *>(e);
+}
 } // namespace mu::engraving

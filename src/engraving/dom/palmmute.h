@@ -39,4 +39,14 @@ public:
 protected:
     friend struct PalmMuteLine;
 };
+
+inline PalmMute *to_palm_mute(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_palm_mute());
+    return static_cast<PalmMute *>(e);
+}
+
+inline const PalmMute *to_palm_mute(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_palm_mute());
+    return static_cast<const PalmMute *>(e);
+}
 } // namespace mu::engraving

@@ -27,6 +27,7 @@
 #include "../../dom/articulation.h"
 
 namespace mu::engraving {
+struct Image;
 struct MasterScore;
 } // namespace mu::engraving
 

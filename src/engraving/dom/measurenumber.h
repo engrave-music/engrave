@@ -39,4 +39,14 @@ public:
 
     bool is_system_object_below_bottom_staff_impl() const;
 };
+
+inline MeasureNumber *to_measure_number(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_measure_number());
+    return static_cast<MeasureNumber *>(e);
+}
+
+inline const MeasureNumber *to_measure_number(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_measure_number());
+    return static_cast<const MeasureNumber *>(e);
+}
 } // namespace mu::engraving

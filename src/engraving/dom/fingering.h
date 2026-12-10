@@ -25,6 +25,7 @@
 #include <loia/optional.h>
 
 #include "../types/types.h"
+#include "note.h"
 #include "textbase.h"
 
 namespace mu::engraving {
@@ -61,4 +62,14 @@ public:
 
     bool is_on_cross_beam_side() const;
 };
+
+inline Fingering *to_fingering(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_fingering());
+    return static_cast<Fingering *>(e);
+}
+
+inline const Fingering *to_fingering(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_fingering());
+    return static_cast<const Fingering *>(e);
+}
 } // namespace mu::engraving

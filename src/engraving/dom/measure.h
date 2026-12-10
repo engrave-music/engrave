@@ -40,6 +40,7 @@ struct MeasureWrite;
 
 namespace mu::engraving {
 struct AccidentalState;
+struct BarLine;
 struct Chord;
 struct ChordRest;
 struct MMRestRange;
@@ -561,4 +562,14 @@ private:
     MeasureNumberMode measure_number_mode_ = MeasureNumberMode::AUTO;
     bool break_multi_measure_rest_ = false;
 };
+
+inline Measure *to_measure(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_measure());
+    return static_cast<Measure *>(e);
+}
+
+inline const Measure *to_measure(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_measure());
+    return static_cast<const Measure *>(e);
+}
 } // namespace mu::engraving

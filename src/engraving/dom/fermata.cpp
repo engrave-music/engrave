@@ -41,6 +41,9 @@ using namespace mu;
 using namespace mu::engraving;
 
 namespace mu::engraving {
+
+Segment *Fermata::segment() const { return to_segment(ownership_parent()); }
+
 //---------------------------------------------------------
 //   fermataStyle
 //---------------------------------------------------------

@@ -38,9 +38,10 @@ namespace mu::engraving {
 struct Box;
 struct LayoutBreak;
 struct Measure;
+struct Page;
+struct RangeLock;
 struct Score;
 struct System;
-struct RangeLock;
 
 enum class Repeat : char { NONE = 0, END = 1, START = 2, MEASURE = 4, JUMP = 8 };
 
@@ -214,6 +215,16 @@ private:
 
     Fraction tick_ = Fraction(0, 1);
 };
+
+inline MeasureBase *to_measure_base(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_measure_base());
+    return static_cast<MeasureBase *>(e);
+}
+
+inline const MeasureBase *to_measure_base(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_measure_base());
+    return static_cast<const MeasureBase *>(e);
+}
 
 struct MeasureBaseList {
     explicit MeasureBaseList(Score *owner = nullptr);

@@ -72,7 +72,7 @@ using ProgramMapping = loia::FlatMap<SoundMappingKey, midi::Programs>;
 static_assert(loia::is_trivially_copyable_v<ArticulationMapping::value_type>);
 static_assert(loia::is_trivially_relocatable_v<ProgramMapping>);
 
-static const ProgramMapping &mapping_by_category(const mpe::SoundCategory category) {
+inline const ProgramMapping &mapping_by_category(const mpe::SoundCategory category) {
     static const ProgramMapping keyboards_mappings = [] {
         const ProgramMapping::value_type entries[] = {
             {{mpe::SoundId::CELESTA, {}}, {midi::Program(0, 8)}},
@@ -1068,13 +1068,13 @@ inline const ArticulationMapping &articulation_sounds(const mpe::PlaybackSetupDa
     return empty;
 }
 
-static const mpe::ArticulationTypeSet sustain_pedal_cc_supported_types{mpe::ArticulationType::PEDAL};
+inline const mpe::ArticulationTypeSet sustain_pedal_cc_supported_types{mpe::ArticulationType::PEDAL};
 
-static const mpe::ArticulationTypeSet sostenuto_pedal_cc_supported_types{
+inline const mpe::ArticulationTypeSet sostenuto_pedal_cc_supported_types{
     mpe::ArticulationType::LAISSEZ_VIBRER,
 };
 
-static const mpe::ArticulationTypeSet bend_supported_types = {
+inline const mpe::ArticulationTypeSet bend_supported_types = {
     mpe::ArticulationType::BRASS_BEND,     mpe::ArticulationType::MULTIBEND,
     mpe::ArticulationType::SLIDE_OUT_UP,   mpe::ArticulationType::CONTINUOUS_GLISSANDO,
     mpe::ArticulationType::FALL,           mpe::ArticulationType::QUICK_FALL,

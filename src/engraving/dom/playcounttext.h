@@ -24,9 +24,12 @@
 
 #include <loia/string.h>
 
+#include "segment.h"
 #include "textbase.h"
 
 namespace mu::engraving {
+struct BarLine;
+
 struct PlayCountText final : TextBase {
 private:
     DECLARE_CLASSOF(ElementType::PLAY_COUNT_TEXT)
@@ -55,4 +58,14 @@ private:
     AutoCustomHide play_count_text_setting_ = AutoCustomHide::AUTO;
     loia::String play_count_custom_text_ = "";
 };
+
+inline PlayCountText *to_play_count_text(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_play_count_text());
+    return static_cast<PlayCountText *>(e);
+}
+
+inline const PlayCountText *to_play_count_text(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_play_count_text());
+    return static_cast<const PlayCountText *>(e);
+}
 } // namespace mu::engraving

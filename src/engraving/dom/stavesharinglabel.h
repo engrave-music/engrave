@@ -31,4 +31,14 @@ private:
 public:
     StaveSharingLabel(DummyParentOr<Segment> parent, TextStyleType tid = TextStyleType::STAVE_SHARING);
 };
+
+inline StaveSharingLabel *to_stave_sharing_label(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_stave_sharing_label());
+    return static_cast<StaveSharingLabel *>(e);
+}
+
+inline const StaveSharingLabel *to_stave_sharing_label(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_stave_sharing_label());
+    return static_cast<const StaveSharingLabel *>(e);
+}
 } // namespace mu::engraving

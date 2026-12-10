@@ -63,7 +63,7 @@ struct GpDrumSet {
     loia::u8 num_lines;
 };
 
-static const auto perc_staff_lines_from_instrument = [] {
+inline const auto perc_staff_lines_from_instrument = [] {
     using Map = loia::HashMap<loia::StrView, GpDrumSet>;
     const Map::value_type entries[] = {
         {"Agogo", {"Agogo", DrumSetType::AGOGO, 2}},

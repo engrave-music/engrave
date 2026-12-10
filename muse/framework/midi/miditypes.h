@@ -40,10 +40,10 @@ using note_idx_t = loia::u8;
 using TempoMap = loia::BTreeMap<tick_t, tempo_t>;
 using Events = loia::BTreeMap<tick_t, loia::Vec<Event>>;
 
-static constexpr int modwheel_controller = 1;
-static constexpr int expression_controller = 11;
-static constexpr int sustain_pedal_controller = 64;
-static constexpr int sostenuto_pedal_controller = 66;
+inline constexpr int modwheel_controller = 1;
+inline constexpr int expression_controller = 11;
+inline constexpr int sustain_pedal_controller = 64;
+inline constexpr int sostenuto_pedal_controller = 66;
 
 struct Program {
     Program(bank_t b = 0, program_t p = 0) : bank(b), program(p) {}

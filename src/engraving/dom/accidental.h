@@ -320,5 +320,15 @@ private:
     int stacking_order_offset_ = 0;
 };
 
+inline Accidental *to_accidental(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_accidental());
+    return static_cast<Accidental *>(e);
+}
+
+inline const Accidental *to_accidental(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_accidental());
+    return static_cast<const Accidental *>(e);
+}
+
 extern AccidentalVal sym2accidental_val(SymId id);
 } // namespace mu::engraving

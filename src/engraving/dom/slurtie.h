@@ -250,4 +250,14 @@ private:
     SlurStyleType style_type_ = SlurStyleType::UNDEFINED;
     AutoOnOff mask_slur_tie_ = AutoOnOff::AUTO;
 };
+
+inline SlurTie *to_slur_tie(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_slur_tie());
+    return static_cast<SlurTie *>(e);
+}
+
+inline const SlurTie *to_slur_tie(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_slur_tie());
+    return static_cast<const SlurTie *>(e);
+}
 } // namespace mu::engraving

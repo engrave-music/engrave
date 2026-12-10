@@ -31,8 +31,8 @@
 namespace muse::draw {
 using glyph_idx_t = loia::u32;
 
-static constexpr double dpi_f = 5.0;
-static constexpr double dpi = 72.0 * ::muse::draw::dpi_f;
+inline constexpr double dpi_f = 5.0;
+inline constexpr double dpi = 72.0 * ::muse::draw::dpi_f;
 
 struct FontDataKey {
     FontDataKey() = default;

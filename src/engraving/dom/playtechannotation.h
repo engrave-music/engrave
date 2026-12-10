@@ -51,4 +51,14 @@ private:
     PlayingTechniqueType technique_type_ = PlayingTechniqueType::UNDEFINED;
     bool play_play_tech_annotation_ = true;
 };
+
+inline PlayTechAnnotation *to_play_tech_annotation(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_play_tech_annotation());
+    return static_cast<PlayTechAnnotation *>(e);
+}
+
+inline const PlayTechAnnotation *to_play_tech_annotation(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_play_tech_annotation());
+    return static_cast<const PlayTechAnnotation *>(e);
+}
 } // namespace mu::engraving

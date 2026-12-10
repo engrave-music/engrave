@@ -25,10 +25,12 @@
 #include <loia/vec.h>
 
 #include "instrument.h"
+#include "segment.h"
 #include "textbase.h"
 
 namespace mu::engraving {
 struct Clef;
+struct KeySig;
 
 struct InstrumentChange final : TextBase {
 private:
@@ -66,4 +68,14 @@ private:
     Instrument *instrument_ = nullptr; // Staff holds ownership if part of score
     bool init_ = false;                // Set if the instrument has been set by the user, as there is no other way to tell.
 };
+
+inline InstrumentChange *to_instrument_change(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_instrument_change());
+    return static_cast<InstrumentChange *>(e);
+}
+
+inline const InstrumentChange *to_instrument_change(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_instrument_change());
+    return static_cast<const InstrumentChange *>(e);
+}
 } // namespace mu::engraving

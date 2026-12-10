@@ -54,4 +54,14 @@ private:
     DirectionV hook_pos_ = DirectionV::AUTO; // AUTO == both up and down hooks
     bool right_side_ = false;
 };
+
+inline ChordBracket *to_chord_bracket(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_chord_bracket());
+    return static_cast<ChordBracket *>(e);
+}
+
+inline const ChordBracket *to_chord_bracket(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_chord_bracket());
+    return static_cast<const ChordBracket *>(e);
+}
 } // namespace mu::engraving

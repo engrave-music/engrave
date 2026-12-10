@@ -205,4 +205,14 @@ private:
 
     NumberStyle number_style_;
 };
+
+inline Tuplet *to_tuplet(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_tuplet());
+    return static_cast<Tuplet *>(e);
+}
+
+inline const Tuplet *to_tuplet(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_tuplet());
+    return static_cast<const Tuplet *>(e);
+}
 } // namespace mu::engraving

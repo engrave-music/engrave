@@ -335,6 +335,13 @@ EngravingItem::EngravingItem(ElementType type, const EngravingItem &e, bool link
     }
 }
 
+Staff *EngravingItem::staff() const noexcept {
+    if (!has_staff() || score_->no_staves()) {
+        return nullptr;
+    }
+    return score_->staff(staff_idx());
+}
+
 void EngravingItem::clear_dom_links_for_rollback() noexcept {
     left_parenthesis_ = {};
     right_parenthesis_ = {};

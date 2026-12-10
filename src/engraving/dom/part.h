@@ -259,4 +259,14 @@ private:
 
     SharedPartId shared_part_{};
 };
+
+inline Part *to_part(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_part());
+    return static_cast<Part *>(e);
+}
+
+inline const Part *to_part(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_part());
+    return static_cast<const Part *>(e);
+}
 } // namespace mu::engraving

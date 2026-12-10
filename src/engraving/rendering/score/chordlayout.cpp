@@ -49,6 +49,7 @@
 #include "dom/lyrics.h"
 #include "dom/measure.h"
 #include "dom/note.h"
+#include "dom/noteline.h"
 #include "dom/ornament.h"
 #include "dom/page.h"
 #include "dom/parenthesis.h"

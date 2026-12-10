@@ -23,10 +23,12 @@
 
 #include <loia/optional.h>
 
+#include "segment.h"
 #include "textbase.h"
 
 namespace mu::engraving {
 struct Dynamic;
+struct StaffText;
 
 struct Expression final : TextBase {
 private:
@@ -61,4 +63,14 @@ public:
 
     void reset_impl();
 };
+
+inline Expression *to_expression(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_expression());
+    return static_cast<Expression *>(e);
+}
+
+inline const Expression *to_expression(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_expression());
+    return static_cast<const Expression *>(e);
+}
 } // namespace mu::engraving

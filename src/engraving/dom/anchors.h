@@ -27,6 +27,7 @@
 
 namespace mu::engraving {
 struct Factory;
+struct FiguredBass;
 
 struct EditTimeTickAnchors {
 
@@ -68,4 +69,14 @@ public:
     };
     DECLARE_LAYOUTDATA_METHODS(TimeTickAnchor)
 };
+
+inline TimeTickAnchor *to_time_tick_anchor(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_time_tick_anchor());
+    return static_cast<TimeTickAnchor *>(e);
+}
+
+inline const TimeTickAnchor *to_time_tick_anchor(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_time_tick_anchor());
+    return static_cast<const TimeTickAnchor *>(e);
+}
 } // namespace mu::engraving

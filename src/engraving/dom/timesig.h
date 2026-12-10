@@ -157,4 +157,14 @@ private:
     bool show_courtesy_sig_ = false;
     bool large_parentheses_ = false;
 };
+
+inline TimeSig *to_time_sig(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_time_sig());
+    return static_cast<TimeSig *>(e);
+}
+
+inline const TimeSig *to_time_sig(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_time_sig());
+    return static_cast<const TimeSig *>(e);
+}
 } // namespace mu::engraving

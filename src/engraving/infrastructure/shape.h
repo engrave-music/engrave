@@ -218,7 +218,7 @@ loia::String dump(const Shape &sh);
 //   intersects
 //---------------------------------------------------------
 
-inline static bool intersects(double a, double b, double c, double d, double min_clearance = 0.0) {
+inline bool intersects(double a, double b, double c, double d, double min_clearance = 0.0) {
     if (a == b || c == d) {
         return false;
     }

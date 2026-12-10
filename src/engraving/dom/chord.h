@@ -44,6 +44,7 @@ namespace mu::engraving {
 struct AccidentalState;
 struct Arpeggio;
 struct Chord;
+struct ChordLine;
 struct EngravingFont;
 struct Note;
 struct NoteEventList;
@@ -708,4 +709,14 @@ private:
 
     loia::Vec<ArticulationId> articulations_;
 };
+
+inline Chord *to_chord(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_chord());
+    return static_cast<Chord *>(e);
+}
+
+inline const Chord *to_chord(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_chord());
+    return static_cast<const Chord *>(e);
+}
 } // namespace mu::engraving

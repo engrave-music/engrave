@@ -23,6 +23,7 @@
 
 #include <loia/io.h>
 
+#include "engraving/dom/chord.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/score.h"

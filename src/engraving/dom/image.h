@@ -149,4 +149,14 @@ private:
 
     ImageType image_type_ = ImageType::NONE;
 };
+
+inline Image *to_image(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_image());
+    return static_cast<Image *>(e);
+}
+
+inline const Image *to_image(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_image());
+    return static_cast<const Image *>(e);
+}
 } // namespace mu::engraving

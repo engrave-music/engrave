@@ -41,7 +41,7 @@ struct OttavaDefault {
 };
 
 // order is important, should be the same as OttavaType
-static constexpr OttavaDefault ottava_default[] = {
+inline constexpr OttavaDefault ottava_default[] = {
     {OttavaType::OTTAVA_8VA, 12, "8va"},    {OttavaType::OTTAVA_8VB, -12, "8vb"},  {OttavaType::OTTAVA_15MA, 24, "15ma"},
     {OttavaType::OTTAVA_15MB, -24, "15mb"}, {OttavaType::OTTAVA_22MA, 36, "22ma"}, {OttavaType::OTTAVA_22MB, -36, "22mb"},
 };
@@ -86,4 +86,14 @@ private:
     OttavaType ottava_type_ = OttavaType::OTTAVA_8VA;
     bool numbers_only_ = false;
 };
+
+inline Ottava *to_ottava(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_ottava());
+    return static_cast<Ottava *>(e);
+}
+
+inline const Ottava *to_ottava(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_ottava());
+    return static_cast<const Ottava *>(e);
+}
 } // namespace mu::engraving

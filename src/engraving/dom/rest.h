@@ -170,4 +170,14 @@ private:
 
     bool align_with_other_rests_ = true;
 };
+
+inline Rest *to_rest(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_rest_family());
+    return static_cast<Rest *>(e);
+}
+
+inline const Rest *to_rest(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_rest_family());
+    return static_cast<const Rest *>(e);
+}
 } // namespace mu::engraving

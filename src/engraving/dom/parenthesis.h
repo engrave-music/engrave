@@ -24,6 +24,7 @@
 #include "draw/types/color.h"
 #include "draw/types/painterpath.h"
 #include "engravingitem.h"
+#include "segment.h"
 
 namespace mu::engraving {
 struct ParenthesisData {
@@ -97,4 +98,14 @@ public:
 private:
     bool follow_parent_color_ = false;
 };
+
+inline Parenthesis *to_parenthesis(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_parenthesis());
+    return static_cast<Parenthesis *>(e);
+}
+
+inline const Parenthesis *to_parenthesis(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_parenthesis());
+    return static_cast<const Parenthesis *>(e);
+}
 } // namespace mu::engraving

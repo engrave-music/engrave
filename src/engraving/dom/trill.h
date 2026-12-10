@@ -105,4 +105,14 @@ private:
     OrnamentStyle ornament_style_ = OrnamentStyle::DEFAULT; // for use in ornaments such as trill
     OrnamentId ornament_{};
 };
+
+inline Trill *to_trill(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_trill());
+    return static_cast<Trill *>(e);
+}
+
+inline const Trill *to_trill(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_trill());
+    return static_cast<const Trill *>(e);
+}
 } // namespace mu::engraving

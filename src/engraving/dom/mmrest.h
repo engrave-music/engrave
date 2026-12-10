@@ -72,4 +72,14 @@ private:
     Spatium number_offset_ = 0.0_sp; // vertical offset of number relative to its style position
     bool number_visible_ = false;    // show or hide number
 };
+
+inline MMRest *to_mm_rest(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_mm_rest());
+    return static_cast<MMRest *>(e);
+}
+
+inline const MMRest *to_mm_rest(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_mm_rest());
+    return static_cast<const MMRest *>(e);
+}
 } // namespace mu::engraving

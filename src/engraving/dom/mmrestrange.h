@@ -45,4 +45,14 @@ public:
 
     void set_xml_text_impl(const loia::String &);
 };
+
+inline MMRestRange *to_mm_rest_range(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_mm_rest_range());
+    return static_cast<MMRestRange *>(e);
+}
+
+inline const MMRestRange *to_mm_rest_range(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_mm_rest_range());
+    return static_cast<const MMRestRange *>(e);
+}
 } // namespace mu::engraving

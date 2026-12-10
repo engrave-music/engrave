@@ -50,4 +50,14 @@ private:
 
     DeadSlapped(Rest *parent);
 };
+
+inline DeadSlapped *to_dead_slapped(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_dead_slapped());
+    return static_cast<DeadSlapped *>(e);
+}
+
+inline const DeadSlapped *to_dead_slapped(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_dead_slapped());
+    return static_cast<const DeadSlapped *>(e);
+}
 } // namespace mu::engraving

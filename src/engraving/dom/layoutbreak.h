@@ -96,4 +96,14 @@ private:
     bool show_courtesy_ = false;
     LayoutBreakType layout_break_type_ = LayoutBreakType::NOBREAK;
 };
+
+inline LayoutBreak *to_layout_break(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_layout_break());
+    return static_cast<LayoutBreak *>(e);
+}
+
+inline const LayoutBreak *to_layout_break(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_layout_break());
+    return static_cast<const LayoutBreak *>(e);
+}
 } // namespace mu::engraving

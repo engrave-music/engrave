@@ -86,4 +86,14 @@ private:
 
     loia::Optional<bool> is_harp_gliss_ = loia::nullopt;
 };
+
+inline Glissando *to_glissando(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_glissando());
+    return static_cast<Glissando *>(e);
+}
+
+inline const Glissando *to_glissando(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_glissando());
+    return static_cast<const Glissando *>(e);
+}
 } // namespace mu::engraving

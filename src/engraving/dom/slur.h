@@ -86,4 +86,14 @@ private:
 
     StemFloated stem_floated_; // end point position is attached to stem but floated towards the note
 };
+
+inline Slur *to_slur(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_slur());
+    return static_cast<Slur *>(e);
+}
+
+inline const Slur *to_slur(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_slur());
+    return static_cast<const Slur *>(e);
+}
 } // namespace mu::engraving

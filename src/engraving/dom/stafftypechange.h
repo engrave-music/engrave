@@ -23,6 +23,7 @@
 #pragma once
 
 #include "engravingitem.h"
+#include "measure.h"
 
 namespace mu::engraving {
 struct StaffType;
@@ -74,4 +75,14 @@ private:
     bool owns_staff_type_ = false;
     double lw_ = 0.0;
 };
+
+inline StaffTypeChange *to_staff_type_change(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_staff_type_change());
+    return static_cast<StaffTypeChange *>(e);
+}
+
+inline const StaffTypeChange *to_staff_type_change(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_staff_type_change());
+    return static_cast<const StaffTypeChange *>(e);
+}
 } // namespace mu::engraving

@@ -41,9 +41,9 @@ struct TextBase;
 struct TextBlock;
 struct ValueTextFontParams;
 
-static constexpr double subscript_size = 0.6;
-static constexpr double subscript_offset = 0.5;    // of x-height
-static constexpr double superscript_offset = -0.9; // of x-height
+inline constexpr double subscript_size = 0.6;
+inline constexpr double subscript_offset = 0.5;    // of x-height
+inline constexpr double superscript_offset = -0.9; // of x-height
 
 enum class FrameType : char { NO_FRAME, RECTANGLE, CIRCLE };
 
@@ -464,5 +464,15 @@ private:
 
     double text_angle_ = 0.0;
 };
+
+inline TextBase *to_text_base(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_text_base());
+    return static_cast<TextBase *>(e);
+}
+
+inline const TextBase *to_text_base(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_text_base());
+    return static_cast<const TextBase *>(e);
+}
 
 } // namespace mu::engraving

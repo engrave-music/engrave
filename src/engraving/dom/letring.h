@@ -35,4 +35,14 @@ public:
     PropertyValue property_default_impl(Pid property_id) const;
     Sid get_property_style_impl(Pid) const;
 };
+
+inline LetRing *to_let_ring(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_let_ring());
+    return static_cast<LetRing *>(e);
+}
+
+inline const LetRing *to_let_ring(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_let_ring());
+    return static_cast<const LetRing *>(e);
+}
 } // namespace mu::engraving

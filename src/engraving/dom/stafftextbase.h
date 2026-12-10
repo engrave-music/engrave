@@ -99,4 +99,14 @@ private:
     bool swing_ = false;
     int capo_ = 0;
 };
+
+inline StaffTextBase *to_staff_text_base(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_staff_text_base());
+    return static_cast<StaffTextBase *>(e);
+}
+
+inline const StaffTextBase *to_staff_text_base(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_staff_text_base());
+    return static_cast<const StaffTextBase *>(e);
+}
 } // namespace mu::engraving

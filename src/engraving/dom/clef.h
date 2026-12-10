@@ -33,7 +33,7 @@ namespace mu::engraving {
 struct Factory;
 struct Segment;
 
-static const int no_clef = -1000;
+inline const int no_clef = -1000;
 
 struct ClefTypeList {
     ClefType concert_clef = ClefType::G;
@@ -165,4 +165,14 @@ private:
     ClefToBarlinePosition clef_to_barline_position_ = ClefToBarlinePosition::AUTO;
     ClefTypeList clef_types_ = ClefType::INVALID;
 };
+
+inline Clef *to_clef(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_clef());
+    return static_cast<Clef *>(e);
+}
+
+inline const Clef *to_clef(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_clef());
+    return static_cast<const Clef *>(e);
+}
 } // namespace mu::engraving

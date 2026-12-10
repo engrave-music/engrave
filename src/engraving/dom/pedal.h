@@ -50,4 +50,14 @@ public:
 
     friend struct PedalLine;
 };
+
+inline Pedal *to_pedal(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_pedal());
+    return static_cast<Pedal *>(e);
+}
+
+inline const Pedal *to_pedal(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_pedal());
+    return static_cast<const Pedal *>(e);
+}
 } // namespace mu::engraving

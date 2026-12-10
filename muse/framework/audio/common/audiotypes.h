@@ -69,18 +69,18 @@ using aux_channel_idx_t = loia::u8;
 
 using PlaybackSetupData = mpe::PlaybackSetupData;
 
-static constexpr TrackId invalid_track_id = -1;
-static constexpr TrackId master_track_id = 0;
+inline constexpr TrackId invalid_track_id = -1;
+inline constexpr TrackId master_track_id = 0;
 
-static constexpr char default_device_id[] = "default";
+inline constexpr char default_device_id[] = "default";
 
 #ifdef _WIN32
-static constexpr samples_t minimum_buffer_size = 256;
+inline constexpr samples_t minimum_buffer_size = 256;
 #else
-static constexpr samples_t minimum_buffer_size = 128;
+inline constexpr samples_t minimum_buffer_size = 128;
 #endif
 
-static constexpr samples_t maximum_buffer_size = 4096;
+inline constexpr samples_t maximum_buffer_size = 4096;
 
 struct OutputSpec {
     sample_rate_t sample_rate = 0;
@@ -262,8 +262,8 @@ inline AudioResourceType resource_type_from_string(loia::StrView name) {
 
 inline bool is_resource_type(const AudioResourceMeta &meta, AudioResourceType type) { return resource_type_from_string(meta.type) == type; }
 
-static const loia::String playback_setup_data_attribute("playbackSetupData");
-static const loia::String has_native_editor_support_attribute("hasNativeEditorSupport");
+inline const loia::String playback_setup_data_attribute("playbackSetupData");
+inline const loia::String has_native_editor_support_attribute("hasNativeEditorSupport");
 
 inline bool has_native_editor_support(const AudioResourceMeta &meta) {
     return bool_attribute(meta, ::muse::audio::has_native_editor_support_attribute);
@@ -281,7 +281,7 @@ inline const loia::HashMap<AudioResourceType, loia::String> resource_type_map = 
     return Map::from_span(entries);
 }();
 
-static const AudioResourceId muse_reverb_id("Muse Reverb");
+inline const AudioResourceId muse_reverb_id("Muse Reverb");
 
 enum class AudioFxType {
     UNDEFINED = -1,
@@ -377,10 +377,10 @@ struct AuxSendParams {
 
 using AuxSendsParams = loia::Vec<AuxSendParams>;
 
-static constexpr volume_db_t volume_db_min = volume_db_t::make(-60.f);
-static constexpr volume_db_t volume_db_max = volume_db_t::make(12.f);
-static constexpr balance_t balance_min = balance_t::make(-1.f);
-static constexpr balance_t balance_max = balance_t::make(1.f);
+inline constexpr volume_db_t volume_db_min = volume_db_t::make(-60.f);
+inline constexpr volume_db_t volume_db_max = volume_db_t::make(12.f);
+inline constexpr balance_t balance_min = balance_t::make(-1.f);
+inline constexpr balance_t balance_max = balance_t::make(1.f);
 
 struct ControlParams {
     AutomatableValue<volume_db_t> volume;
@@ -453,7 +453,7 @@ struct AudioDevice {
 using AudioDeviceList = loia::Vec<AudioDevice>;
 
 using SoundPresetAttributes = loia::FlatMap<loia::String, loia::String>;
-static const loia::String playing_techniques_attribute("playing_techniques");
+inline const loia::String playing_techniques_attribute("playing_techniques");
 
 struct SoundPreset {
     loia::String code;

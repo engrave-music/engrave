@@ -56,4 +56,14 @@ private:
 
     TripletFeelType triplet_feel_type_ = TripletFeelType::NONE;
 };
+
+inline TripletFeel *to_triplet_feel(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_triplet_feel());
+    return static_cast<TripletFeel *>(e);
+}
+
+inline const TripletFeel *to_triplet_feel(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_triplet_feel());
+    return static_cast<const TripletFeel *>(e);
+}
 } // namespace mu::engraving

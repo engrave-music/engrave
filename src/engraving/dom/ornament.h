@@ -117,4 +117,14 @@ private:
 
     AccidentalId trill_old_compat_accidental_{}; // used temporarily to map old (i.e. pre-4.1) trill accidentals
 };
+
+inline Ornament *to_ornament(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_ornament());
+    return static_cast<Ornament *>(e);
+}
+
+inline const Ornament *to_ornament(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_ornament());
+    return static_cast<const Ornament *>(e);
+}
 } // namespace mu::engraving

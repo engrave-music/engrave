@@ -29,6 +29,7 @@
 #include <loia/types.h>
 #include <loia/vec.h>
 
+#include "chordrest.h"
 #include "engravingitem.h"
 #include "mscore.h"
 
@@ -604,4 +605,14 @@ private:
     loia::Vec<Shape> shapes_;                         // size = staves
     double spacing_ = 0;
 };
+
+inline Segment *to_segment(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_segment());
+    return static_cast<Segment *>(e);
+}
+
+inline const Segment *to_segment(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_segment());
+    return static_cast<const Segment *>(e);
+}
 } // namespace mu::engraving

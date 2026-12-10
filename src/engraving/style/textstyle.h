@@ -63,7 +63,7 @@ struct TextStyleProperty {
     Pid pid;
 };
 
-constexpr loia::usize text_style_size = 16;
+inline constexpr loia::usize text_style_size = 16;
 
 struct TextStyle {
     loia::Array<TextStyleProperty, ::mu::engraving::text_style_size> properties;

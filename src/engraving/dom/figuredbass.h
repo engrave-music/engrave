@@ -70,7 +70,7 @@ FiguredBass might require formatting (discouraged, but might be necessary for ve
 and it is edited (via the normalized text); so it is derived from Text.
 ---------------------------------------------------------*/
 
-constexpr int fbi_digit_none = -1;
+inline constexpr int fbi_digit_none = -1;
 
 ///   One line of a figured bass indication
 //
@@ -194,6 +194,16 @@ private:
     Parenthesis parenth_[5];              // each of the parenthesis: before, between and after parts
 };
 
+inline FiguredBassItem *to_figured_bass_item(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_figured_bass_item());
+    return static_cast<FiguredBassItem *>(e);
+}
+
+inline const FiguredBassItem *to_figured_bass_item(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_figured_bass_item());
+    return static_cast<const FiguredBassItem *>(e);
+}
+
 struct FiguredBassFont {
     loia::String family;
     loia::String display_name;
@@ -311,4 +321,14 @@ private:
     Fraction ticks_;      // the duration (used for cont. lines and for multiple F.B.
                           // under the same note)
 };
+
+inline FiguredBass *to_figured_bass(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_figured_bass());
+    return static_cast<FiguredBass *>(e);
+}
+
+inline const FiguredBass *to_figured_bass(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_figured_bass());
+    return static_cast<const FiguredBass *>(e);
+}
 } // namespace mu::engraving

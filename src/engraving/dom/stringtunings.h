@@ -67,4 +67,14 @@ private:
     bool no_string_visible_ = false;
     loia::Optional<int> strings_number_;
 };
+
+inline StringTunings *to_string_tunings(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_string_tunings());
+    return static_cast<StringTunings *>(e);
+}
+
+inline const StringTunings *to_string_tunings(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_string_tunings());
+    return static_cast<const StringTunings *>(e);
+}
 } // namespace mu::engraving

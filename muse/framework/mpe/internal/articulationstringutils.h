@@ -30,7 +30,7 @@
 #include "mpe/mpetypes.h"
 
 namespace muse::mpe {
-static const loia::HashMap<ArticulationFamily, loia::StrView> articulation_family_names = [] {
+inline const loia::HashMap<ArticulationFamily, loia::StrView> articulation_family_names = [] {
     using Map = loia::HashMap<ArticulationFamily, loia::StrView>;
     const Map::value_type entries[] = {
         {ArticulationFamily::UNDEFINED, "Undefined"},
@@ -43,7 +43,7 @@ static const loia::HashMap<ArticulationFamily, loia::StrView> articulation_famil
     return Map::from_span(entries);
 }();
 
-static const loia::HashMap<ArticulationType, loia::StrView> articulation_type_names = [] {
+inline const loia::HashMap<ArticulationType, loia::StrView> articulation_type_names = [] {
     using Map = loia::HashMap<ArticulationType, loia::StrView>;
     const Map::value_type entries[] = {
         {ArticulationType::UNDEFINED, "Undefined"},

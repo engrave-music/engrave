@@ -127,4 +127,14 @@ private:
     bool hide_naturals_; // used in layout to override score style (needed for the Continuous panel)
     KeySigEvent sig_;
 };
+
+inline KeySig *to_key_sig(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_key_sig());
+    return static_cast<KeySig *>(e);
+}
+
+inline const KeySig *to_key_sig(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_key_sig());
+    return static_cast<const KeySig *>(e);
+}
 } // namespace mu::engraving

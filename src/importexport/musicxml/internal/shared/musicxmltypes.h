@@ -33,7 +33,7 @@ struct Arpeggio;
 } // namespace mu::engraving
 
 namespace mu::iex::musicxml {
-const int max_number_level = 16; // maximum number of overlapping MusicXML objects
+inline const int max_number_level = 16; // maximum number of overlapping MusicXML objects
 
 enum class MusicXmlExporterSoftware : char { DOLET6, DOLET8, DORICO, FINALE, NOTEFLIGHT, SIBELIUS, OTHER };
 

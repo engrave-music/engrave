@@ -24,6 +24,7 @@
 
 #include "chordrest.h"
 #include "editing/mutationsession.h"
+#include "measure.h"
 #include "measurerepeat.h"
 #include "property.h"
 #include "score.h"
@@ -34,6 +35,19 @@ using namespace mu;
 using namespace mu::engraving;
 
 namespace mu::engraving {
+
+Measure *DurationElement::measure() const {
+    if (is_chord()) {
+        EngravingObject *e = ownership_parent();
+        for (; e && !e->is_measure(); e = e->ownership_parent()) {}
+        return to_measure(e);
+    }
+    if (is_rest_family()) {
+        return ownership_parent() ? to_measure(ownership_parent()->ownership_parent()) : nullptr;
+    }
+    return to_measure(ownership_parent());
+}
+
 //---------------------------------------------------------
 //   DurationElement
 //---------------------------------------------------------

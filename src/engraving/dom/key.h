@@ -130,9 +130,9 @@ private:
 ///   Contains a state for every absolute staff line.
 //---------------------------------------------------------
 
-static const int tie_context_constant = 0x10;
-static const int min_acc_state = 0;
-static const int max_acc_state = 75;
+inline const int tie_context_constant = 0x10;
+inline const int min_acc_state = 0;
+inline const int max_acc_state = 75;
 
 struct AccidentalState {
     AccidentalState() {}

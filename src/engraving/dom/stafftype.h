@@ -42,16 +42,16 @@ struct Staff;
 //   TablatureFont
 //---------------------------------------------------------
 
-constexpr int num_of_digitfrets = 100;       // the max fret number which can be rendered with numbers
-constexpr int num_of_letterfrets = 17;       // the max fret number which can be rendered with letters
-constexpr int num_of_bassstring_slashes = 5; // the max number of slashes supported for French bass strings notation
-                                             // (currently, only 3 slashes are used at most; another two are
-                                             // foreseen for future customizability)
+inline constexpr int num_of_digitfrets = 100;       // the max fret number which can be rendered with numbers
+inline constexpr int num_of_letterfrets = 17;       // the max fret number which can be rendered with letters
+inline constexpr int num_of_bassstring_slashes = 5; // the max number of slashes supported for French bass strings notation
+                                                    // (currently, only 3 slashes are used at most; another two are
+                                                    // foreseen for future customizability)
 
 // default values for 'grid'-like beaming to use with value symbols in stemless TAB
-constexpr Spatium grid_beam_def_width = 0.25_sp; // all values in sp
-constexpr Spatium grid_stem_def_height = 1.75_sp;
-constexpr Spatium grid_stem_def_width = 0.125_sp;
+inline constexpr Spatium grid_beam_def_width = 0.25_sp; // all values in sp
+inline constexpr Spatium grid_stem_def_height = 1.75_sp;
+inline constexpr Spatium grid_stem_def_width = 0.125_sp;
 
 struct TablatureFretFont {
     TablatureFretFont();

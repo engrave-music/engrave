@@ -28,7 +28,7 @@
 #include "global/containers.h"
 
 namespace mu::engraving {
-static constexpr loia::usize voices = 4;
+inline constexpr loia::usize voices = 4;
 
 inline constexpr track_idx_t staff2track(staff_idx_t staff_idx, voice_idx_t voice_idx = 0) {
     return staff_idx != muse::nidx ? staff_idx * ::mu::engraving::voices + voice_idx : muse::nidx;
@@ -46,23 +46,23 @@ inline constexpr bool is_up_voice(voice_idx_t voice_idx) { return !(voice_idx & 
 
 inline constexpr bool is_down_voice(voice_idx_t voice_idx) { return voice_idx & 1; }
 
-static constexpr int max_headers = 3;
-static constexpr int max_footers = 3;
+inline constexpr int max_headers = 3;
+inline constexpr int max_footers = 3;
 
 // UNIVERSAL UNITS
-static constexpr double inch = 25.4; // millimitres per inch
-static constexpr double ppi = 72.0;  // typographical points per inch
+inline constexpr double inch = 25.4; // millimitres per inch
+inline constexpr double ppi = 72.0;  // typographical points per inch
 
 // INTERNAL DRAWING UNITS
-static constexpr double dpi = 1200;
-static constexpr double dpmm = ::mu::engraving::dpi / ::mu::engraving::inch;
+inline constexpr double dpi = 1200;
+inline constexpr double dpmm = ::mu::engraving::dpi / ::mu::engraving::inch;
 
-static constexpr int max_staves = 4;
+inline constexpr int max_staves = 4;
 
-static constexpr int invalid_string_index = -1; // no ordinal for a physical string (0 = topmost in instrument)
-static constexpr int invalid_fret_index = -1;   // no ordinal for a fret
+inline constexpr int invalid_string_index = -1; // no ordinal for a physical string (0 = topmost in instrument)
+inline constexpr int invalid_fret_index = -1;   // no ordinal for a fret
 
-static constexpr muse::ID invalid_id = 0;
+inline constexpr muse::ID invalid_id = 0;
 
 //---------------------------------------------------------
 //   TransposeDirection

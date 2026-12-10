@@ -25,6 +25,8 @@
 #include <loia/string.h>
 
 #include "durationtype.h"
+#include "measure.h"
+#include "segment.h"
 #include "textbase.h"
 
 namespace mu::engraving {
@@ -114,4 +116,14 @@ protected:
     bool is_relative_ = false;
     bool align_right_of_rehearsal_mark_ = true;
 };
+
+inline TempoText *to_tempo_text(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_tempo_text());
+    return static_cast<TempoText *>(e);
+}
+
+inline const TempoText *to_tempo_text(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_tempo_text());
+    return static_cast<const TempoText *>(e);
+}
 } // namespace mu::engraving

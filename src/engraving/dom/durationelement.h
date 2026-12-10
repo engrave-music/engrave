@@ -46,17 +46,7 @@ public:
         EngravingItem::clear_dom_links_for_rollback();
     }
 
-    Measure *measure() const {
-        if (is_chord()) {
-            EngravingObject *e = ownership_parent();
-            for (; e && !e->is_measure(); e = e->ownership_parent()) {}
-            return to_measure(e);
-        }
-        if (is_rest_family()) {
-            return ownership_parent() ? to_measure(ownership_parent()->ownership_parent()) : nullptr;
-        }
-        return to_measure(ownership_parent());
-    }
+    Measure *measure() const;
 
     void read_add_tuplet(Tuplet *t);
 
@@ -104,4 +94,14 @@ private:
     Fraction duration_;
     TupletId tuplet_{};
 };
+
+inline DurationElement *to_duration_element(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_duration_element());
+    return static_cast<DurationElement *>(e);
+}
+
+inline const DurationElement *to_duration_element(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_duration_element());
+    return static_cast<const DurationElement *>(e);
+}
 } // namespace mu::engraving

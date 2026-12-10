@@ -402,6 +402,16 @@ private:
     double system_height_ = 0.0;
 };
 
+inline System *to_system(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_system());
+    return static_cast<System *>(e);
+}
+
+inline const System *to_system(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_system());
+    return static_cast<const System *>(e);
+}
+
 typedef loia::Vec<System *>::iterator iSystem;
 typedef loia::Vec<System *>::const_iterator ciSystem;
 } // namespace mu::engraving

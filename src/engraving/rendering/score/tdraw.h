@@ -30,6 +30,7 @@ struct Accidental;
 struct Ambitus;
 struct Arpeggio;
 struct Articulation;
+struct NoteHead;
 
 struct BagpipeEmbellishment;
 struct BarLine;

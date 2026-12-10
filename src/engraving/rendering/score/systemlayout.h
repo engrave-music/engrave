@@ -49,6 +49,7 @@ struct MeasureNumber;
 struct MMRest;
 struct MMRestRange;
 struct Parenthesis;
+struct PlayCountText;
 struct RehearsalMark;
 struct Score;
 struct Segment;

@@ -27,6 +27,7 @@
 #include <loia/vec.h>
 
 #include "../types/types.h"
+#include "measure.h"
 #include "textbase.h"
 
 namespace mu::engraving {
@@ -77,6 +78,16 @@ private:
     loia::String continue_at_;
     bool play_repeats_ = false;
 };
+
+inline Jump *to_jump(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_jump());
+    return static_cast<Jump *>(e);
+}
+
+inline const Jump *to_jump(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_jump());
+    return static_cast<const Jump *>(e);
+}
 
 struct JumpTypeTableItem {
     JumpType type;

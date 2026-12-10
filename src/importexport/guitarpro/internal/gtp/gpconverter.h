@@ -21,6 +21,10 @@
 #include "gpmasterbar.h"
 #include "gpmastertracks.h"
 
+namespace mu::engraving {
+struct Volta;
+} // namespace mu::engraving
+
 namespace mu::iex::guitarpro {
 
 struct GPConverter {

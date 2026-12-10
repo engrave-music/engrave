@@ -212,4 +212,14 @@ private:
     Fraction ticks_ = Fraction(0, 1);
     track_idx_t track2_ = muse::nidx;
 };
+
+inline Spanner *to_spanner(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_spanner());
+    return static_cast<Spanner *>(e);
+}
+
+inline const Spanner *to_spanner(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_spanner());
+    return static_cast<const Spanner *>(e);
+}
 } // namespace mu::engraving

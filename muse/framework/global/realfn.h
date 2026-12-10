@@ -28,10 +28,10 @@
 
 namespace muse {
 // default
-constexpr double default_compare_double_epsilon(1000000000.0);
-constexpr double default_compare_double_null(0.000000001);
-constexpr float default_compare_float_epsilon(1000000.0);
-constexpr float default_compare_float_null(0.000001F);
+inline constexpr double default_compare_double_epsilon(1000000000.0);
+inline constexpr double default_compare_double_null(0.000000001);
+inline constexpr float default_compare_float_epsilon(1000000.0);
+inline constexpr float default_compare_float_null(0.000001F);
 
 // use
 inline double compare_double_epsilon_value(::muse::default_compare_double_epsilon);

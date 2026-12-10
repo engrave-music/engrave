@@ -49,4 +49,14 @@ public:
 private:
     Spatium min_length_ = 2.0_sp;
 };
+
+inline LaissezVib *to_laissez_vib(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_laissez_vib());
+    return static_cast<LaissezVib *>(e);
+}
+
+inline const LaissezVib *to_laissez_vib(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_laissez_vib());
+    return static_cast<const LaissezVib *>(e);
+}
 } // namespace mu::engraving

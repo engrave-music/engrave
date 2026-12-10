@@ -77,4 +77,14 @@ private:
 
     Instrument *instrument_ = nullptr;
 };
+
+inline StaffState *to_staff_state(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_staff_state());
+    return static_cast<StaffState *>(e);
+}
+
+inline const StaffState *to_staff_state(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_staff_state());
+    return static_cast<const StaffState *>(e);
+}
 } // namespace mu::engraving

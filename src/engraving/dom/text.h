@@ -51,4 +51,14 @@ public:
 
     bool collect_for_drawing_impl() const;
 };
+
+inline Text *to_text(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_text());
+    return static_cast<Text *>(e);
+}
+
+inline const Text *to_text(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_text());
+    return static_cast<const Text *>(e);
+}
 } // namespace mu::engraving

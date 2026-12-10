@@ -35,4 +35,14 @@ public:
     PropertyValue property_default_impl(Pid property_id) const;
     Sid get_property_style_impl(Pid) const;
 };
+
+inline Rasgueado *to_rasgueado(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_rasgueado());
+    return static_cast<Rasgueado *>(e);
+}
+
+inline const Rasgueado *to_rasgueado(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_rasgueado());
+    return static_cast<const Rasgueado *>(e);
+}
 } // namespace mu::engraving

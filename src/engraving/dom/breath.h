@@ -71,4 +71,14 @@ private:
     double pause_ = 0.0;
     SymId sym_id_ = SymId::BREATH_MARK_COMMA;
 };
+
+inline Breath *to_breath(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_breath());
+    return static_cast<Breath *>(e);
+}
+
+inline const Breath *to_breath(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_breath());
+    return static_cast<const Breath *>(e);
+}
 } // namespace mu::engraving

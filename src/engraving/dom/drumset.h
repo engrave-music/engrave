@@ -82,7 +82,7 @@ struct DrumInstrument {
     }
 };
 
-static const int drum_instruments = 128;
+inline const int drum_instruments = 128;
 
 //---------------------------------------------------------
 //   Drumset

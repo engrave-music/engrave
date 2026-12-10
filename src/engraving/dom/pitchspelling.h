@@ -32,9 +32,9 @@ struct MidiNote;
 struct Note;
 enum class Key : signed char;
 
-static constexpr int invalid_pitch = -1;
-static constexpr int min_pitch = 0;
-static constexpr int max_pitch = 127;
+inline constexpr int invalid_pitch = -1;
+inline constexpr int min_pitch = 0;
+inline constexpr int max_pitch = 127;
 
 // a list of tpc's, with legal ranges, not really an enum, so no way to convert into a class
 enum Tpc : signed char {
@@ -92,16 +92,16 @@ enum Tpc : signed char {
     TPC_MAX = TPC_B_SSS
 };
 
-static constexpr int tpc_delta_semitone = 7;    // the delta in tpc value to go 1 semitone up or down
-static constexpr int tpc_delta_enharmonic = 12; // the delta in tpc value to reach the next (or prev) enharmonic spelling
+inline constexpr int tpc_delta_semitone = 7;    // the delta in tpc value to go 1 semitone up or down
+inline constexpr int tpc_delta_enharmonic = 12; // the delta in tpc value to reach the next (or prev) enharmonic spelling
 //static constexpr int TPC_FIRST_STEP       = 3;  // the step of the first valid tpc (= F = step 3)
-static constexpr int pitch_delta_octave = 12; // the delta in pitch value to go 1 octave up or down
-static constexpr int step_delta_octave = 7;   // the number of steps in an octave
+inline constexpr int pitch_delta_octave = 12; // the delta in pitch value to go 1 octave up or down
+inline constexpr int step_delta_octave = 7;   // the number of steps in an octave
 //static constexpr int STEP_DELTA_TPC       = 4;  // the number of steps in a tpc step (= a fifth = 4 steps)
-static constexpr int tpcs_per_step = (Tpc::TPC_MAX - Tpc::TPC_MIN + 1) / ::mu::engraving::step_delta_octave;
-static constexpr int min_step = ::mu::engraving::min_pitch * ::mu::engraving::step_delta_octave / ::mu::engraving::pitch_delta_octave;
-static constexpr int max_step = ::mu::engraving::max_pitch * ::mu::engraving::step_delta_octave / ::mu::engraving::pitch_delta_octave;
-static constexpr int key_to_tpc_offset = (int) Tpc::TPC_C - (int) Key::C;
+inline constexpr int tpcs_per_step = (Tpc::TPC_MAX - Tpc::TPC_MIN + 1) / ::mu::engraving::step_delta_octave;
+inline constexpr int min_step = ::mu::engraving::min_pitch * ::mu::engraving::step_delta_octave / ::mu::engraving::pitch_delta_octave;
+inline constexpr int max_step = ::mu::engraving::max_pitch * ::mu::engraving::step_delta_octave / ::mu::engraving::pitch_delta_octave;
+inline constexpr int key_to_tpc_offset = (int) Tpc::TPC_C - (int) Key::C;
 
 //---------------------------------------------------------
 //   pitch2tpc
@@ -174,11 +174,11 @@ extern Key tpc2_key(int tpc);
 //   tpc2alter
 //---------------------------------------------------------
 
-inline static AccidentalVal tpc2alter(int tpc) {
+inline AccidentalVal tpc2alter(int tpc) {
     return AccidentalVal(((tpc - Tpc::TPC_MIN) / ::mu::engraving::tpc_delta_semitone) + int(AccidentalVal::MIN));
 }
 
-inline static int playing_octave(int pitch, int tpc) {
+inline int playing_octave(int pitch, int tpc) {
     return ((pitch - static_cast<int>(tpc2alter(tpc))) / ::mu::engraving::pitch_delta_octave) - 1;
 }
 

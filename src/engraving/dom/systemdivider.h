@@ -27,6 +27,7 @@
 #include "symbol.h"
 
 namespace mu::engraving {
+struct System;
 //---------------------------------------------------------
 //   SystemDivider
 //---------------------------------------------------------
@@ -47,10 +48,7 @@ public:
 
     void set_divider_type(SystemDividerType v);
 
-    System *system() const {
-        auto *parent = ownership_parent();
-        return parent && parent->is_system() ? to_system(parent) : nullptr;
-    }
+    System *system() const;
 
     loia::Optional<SymId> authored_sym() const { return authored_sym_; }
 
@@ -70,4 +68,14 @@ private:
     SystemDividerType divider_type_ = SystemDividerType::LEFT;
     loia::Optional<SymId> authored_sym_;
 };
+
+inline SystemDivider *to_system_divider(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_system_divider());
+    return static_cast<SystemDivider *>(e);
+}
+
+inline const SystemDivider *to_system_divider(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_system_divider());
+    return static_cast<const SystemDivider *>(e);
+}
 } // namespace mu::engraving

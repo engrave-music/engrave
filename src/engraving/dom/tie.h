@@ -101,4 +101,14 @@ protected:
     TieJumpPoint *jump_point_ = nullptr;
     TieJumpPointList *start_tie_jump_points() const;
 };
+
+inline Tie *to_tie(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_tie());
+    return static_cast<Tie *>(e);
+}
+
+inline const Tie *to_tie(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_tie());
+    return static_cast<const Tie *>(e);
+}
 } // namespace mu::engraving

@@ -24,6 +24,7 @@
 
 #include "draw/types/painterpath.h"
 #include "engravingitem.h"
+#include "measure.h"
 
 namespace mu::engraving {
 struct Factory;
@@ -78,4 +79,14 @@ private:
     SpacerType spacer_type_ = SpacerType::UP;
     Spatium gap_;
 };
+
+inline Spacer *to_spacer(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_spacer());
+    return static_cast<Spacer *>(e);
+}
+
+inline const Spacer *to_spacer(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_spacer());
+    return static_cast<const Spacer *>(e);
+}
 } // namespace mu::engraving

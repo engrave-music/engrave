@@ -90,4 +90,14 @@ private:
     int num_measures_ = 0;
     Spatium number_offset_ = 0.0_sp; // vertical offset of number relative to its style position
 };
+
+inline MeasureRepeat *to_measure_repeat(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_measure_repeat());
+    return static_cast<MeasureRepeat *>(e);
+}
+
+inline const MeasureRepeat *to_measure_repeat(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_measure_repeat());
+    return static_cast<const MeasureRepeat *>(e);
+}
 } // namespace mu::engraving

@@ -46,6 +46,8 @@ struct Accidental;
 struct AccidentalState;
 struct Chord;
 struct Factory;
+struct LaissezVib;
+struct PartialTie;
 struct Score;
 struct Spanner;
 struct StaffType;
@@ -55,7 +57,7 @@ enum class AccidentalType : unsigned char;
 enum class NoteType : unsigned char;
 struct NoteParenthesisInfo;
 
-static constexpr int max_dots = 4;
+inline constexpr int max_dots = 4;
 
 // LINE ATTACHMENT POINT
 // Represents the attachment point of any line (tie, slur, glissando...)
@@ -90,7 +92,17 @@ public:
     NoteHeadGroup head_group() const;
 };
 
-static const int invalid_line = -10000;
+inline NoteHead *to_note_head(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_note_head());
+    return static_cast<NoteHead *>(e);
+}
+
+inline const NoteHead *to_note_head(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_note_head());
+    return static_cast<const NoteHead *>(e);
+}
+
+inline const int invalid_line = -10000;
 
 ///    Graphic representation of a note.
 //
@@ -639,4 +651,14 @@ private:
 
     TieJumpPointList jump_points_{this};
 };
+
+inline Note *to_note(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_note());
+    return static_cast<Note *>(e);
+}
+
+inline const Note *to_note(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_note());
+    return static_cast<const Note *>(e);
+}
 } // namespace mu::engraving

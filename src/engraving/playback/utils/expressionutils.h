@@ -29,7 +29,7 @@
 #include "playback/utils/sortedtable.h"
 
 namespace mu::engraving {
-constexpr muse::mpe::dynamic_level_t natural_dynamic_level = muse::mpe::dynamic_level_from_type(muse::mpe::DynamicType::NATURAL);
+inline constexpr muse::mpe::dynamic_level_t natural_dynamic_level = muse::mpe::dynamic_level_from_type(muse::mpe::DynamicType::NATURAL);
 
 inline const auto ordinary_dynamic_levels = mu::engraving::make_sorted_table<DynamicType, muse::mpe::dynamic_level_t>(
     {{DynamicType::N, muse::mpe::dynamic_level_from_type(muse::mpe::DynamicType::PPPPPPPPP)},
@@ -147,7 +147,7 @@ inline muse::mpe::ArticulationType articulation_from_play_tech_type(const Playin
     return muse::mpe::ArticulationType::UNDEFINED;
 }
 
-static const muse::mpe::ArticulationTypeSet grace_note_articulation_types{
+inline const muse::mpe::ArticulationTypeSet grace_note_articulation_types{
     muse::mpe::ArticulationType::ACCIACCATURA,
     muse::mpe::ArticulationType::POST_APPOGGIATURA,
     muse::mpe::ArticulationType::PRE_APPOGGIATURA,

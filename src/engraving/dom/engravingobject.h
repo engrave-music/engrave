@@ -22,13 +22,13 @@
 
 #pragma once
 
-#include <loia/alloc.h>
 #include <loia/fn.h>
 #include <loia/new.h>
 #include <loia/traits.h>
 #include <loia/types.h>
 #include <loia/vec.h>
 
+#include "../infrastructure/dompoolstore.h"
 #include "../infrastructure/eid.h"
 #include "../infrastructure/rtti.h" // IWYU pragma: export
 #include "../infrastructure/sourcehandle.h"
@@ -41,123 +41,12 @@
 #include "smalllinklist.h"
 
 namespace mu::engraving {
-struct Accidental;
-struct Ambitus;
-struct Arpeggio;
-struct Articulation;
-struct BSymbol;
-struct BagpipeEmbellishment;
-struct BarLine;
-struct Beam;
-struct Bend;
-struct Box;
-struct BracketItem;
-struct Breath;
-struct Chord;
-struct ChordBracket;
-struct ChordLine;
-struct ChordRest;
-struct Clef;
-struct Capo;
-struct DeadSlapped;
 struct DummyParent;
-struct DurationElement;
-struct Dynamic;
-struct Expression;
 struct EngravingItem;
 struct EngravingObject;
-struct FBox;
-struct FSymbol;
-struct Fermata;
-struct FiguredBass;
-struct FiguredBassItem;
-struct Fingering;
-struct FretDiagram;
-struct Glissando;
-struct GradualTempoChange;
-struct GuitarBend;
-struct HBox;
-struct Hairpin;
-struct HammerOnPullOff;
-struct HarmonicMark;
-struct Harmony;
-struct HarpPedalDiagram;
-struct Image;
-struct InstrumentChange;
-struct InstrumentName;
-struct Jump;
-struct KeySig;
-struct LayoutBreak;
-struct LaissezVib;
-struct LetRing;
-struct Lyrics;
-struct LyricsLine;
-struct MMRest;
-struct MMRestRange;
-struct Marker;
 struct MasterScore;
-struct Measure;
-struct MeasureBase;
-struct MeasureNumber;
-struct MeasureRepeat;
 struct MStyle;
-struct Note;
-struct NoteHead;
-struct NoteLine;
-struct Ornament;
-struct Ottava;
-struct Page;
-struct PalmMute;
-struct Parenthesis;
-struct Part;
-struct PartialLyricsLine;
-struct PartialTie;
-struct Pedal;
-struct PickScrape;
-struct PlayCountText;
-struct PlayTechAnnotation;
-struct Rasgueado;
-struct RehearsalMark;
-struct Rest;
 struct Score;
-struct Segment;
-struct SharedPart;
-struct SLine;
-struct Slur;
-struct SlurTie;
-struct Spacer;
-struct Spanner;
-struct Staff;
-struct StaffState;
-struct StaffText;
-struct StaveSharingLabel;
-struct StaffTextBase;
-struct StaffTypeChange;
-struct Sticking;
-struct StringTunings;
-struct Symbol;
-struct System;
-struct SystemDivider;
-struct SystemText;
-struct SoundFlag;
-struct Tapping;
-struct TBox;
-struct TempoText;
-struct Text;
-struct TextBase;
-struct TextLine;
-struct TextLineBase;
-struct Tie;
-struct TimeSig;
-struct TimeTickAnchor;
-struct TremoloBar;
-struct Trill;
-struct TripletFeel;
-struct Tuplet;
-struct VBox;
-struct Vibrato;
-struct Volta;
-struct WhammyBar;
 
 struct LinkGroupPool;
 struct CheckpointAccess;
@@ -226,15 +115,8 @@ struct PropertyFlagsStorage {
     constexpr PropertyFlagsStorage() noexcept = default;
 
     PropertyFlagsStorage(const PropertyFlagsStorage &other) {
-        if (other.is_heap()) {
-            const loia::u64 *src = other.heap_ptr();
-            const loia::usize count = static_cast<loia::usize>(src[0]);
-            const loia::usize words = word_count_for(count);
-            loia::u64 *dst = alloc_heap(count);
-            for (loia::usize w = 0; w < words; ++w) {
-                dst[1u + w] = src[1u + w];
-            }
-            raw_ = static_cast<loia::u64>(reinterpret_cast<loia::uptr>(dst));
+        if (other.is_heap()) [[unlikely]] {
+            raw_ = copy_heap(other.heap_ptr());
         } else {
             raw_ = other.raw_;
         }
@@ -246,28 +128,9 @@ struct PropertyFlagsStorage {
         if (this == &other) {
             return *this;
         }
-        if (other.is_heap()) {
-            const loia::u64 *src = other.heap_ptr();
-            const loia::usize count = static_cast<loia::usize>(src[0]);
-            const loia::usize words = word_count_for(count);
-            loia::u64 *dst = nullptr;
-            if (is_heap() && word_count_for(static_cast<loia::usize>(heap_ptr()[0])) == words) {
-                dst = heap_ptr();
-                dst[0] = static_cast<loia::u64>(count);
-            } else {
-                dst = alloc_heap(count);
-                if (is_heap()) {
-                    free_heap(heap_ptr());
-                }
-            }
-            for (loia::usize w = 0; w < words; ++w) {
-                dst[1u + w] = src[1u + w];
-            }
-            raw_ = static_cast<loia::u64>(reinterpret_cast<loia::uptr>(dst));
+        if (other.is_heap() || is_heap()) [[unlikely]] {
+            assign_from_heap(other);
         } else {
-            if (is_heap()) {
-                free_heap(heap_ptr());
-            }
             raw_ = other.raw_;
         }
         return *this;
@@ -277,7 +140,7 @@ struct PropertyFlagsStorage {
         if (this == &other) {
             return *this;
         }
-        if (is_heap()) {
+        if (is_heap()) [[unlikely]] {
             free_heap(heap_ptr());
         }
         raw_ = other.raw_;
@@ -286,7 +149,7 @@ struct PropertyFlagsStorage {
     }
 
     ~PropertyFlagsStorage() noexcept {
-        if (is_heap()) {
+        if (is_heap()) [[unlikely]] {
             free_heap(heap_ptr());
         }
     }
@@ -298,42 +161,18 @@ struct PropertyFlagsStorage {
     bool empty() const noexcept { return raw_ == 0; }
 
     void reset(loia::usize count, PropertyFlags fill = PropertyFlags::STYLED) {
-        const loia::u64 fill_bits = static_cast<loia::u64>(static_cast<loia::u8>(fill)) & loia::u64{3};
-        const loia::u64 word_pattern = loia::u64{0x5555555555555555ULL} * fill_bits;
-        if (count == 0) {
-            if (is_heap()) {
-                free_heap(heap_ptr());
+        if (count <= inline_capacity && !is_heap()) [[likely]] {
+            if (count == 0) {
+                raw_ = 0;
+                return;
             }
-            raw_ = 0;
-            return;
-        }
-        if (count <= inline_capacity) {
-            if (is_heap()) {
-                free_heap(heap_ptr());
-            }
+            const loia::u64 fill_bits = static_cast<loia::u64>(static_cast<loia::u8>(fill)) & loia::u64{3};
+            const loia::u64 word_pattern = loia::u64{0x5555555555555555ULL} * fill_bits;
             const loia::u64 mask = (loia::u64{1} << (2u * count)) - loia::u64{1};
             raw_ = ((word_pattern & mask) << 1u) | loia::u64{1};
             return;
         }
-        const loia::usize words = word_count_for(count);
-        loia::u64 *data = nullptr;
-        if (is_heap() && word_count_for(static_cast<loia::usize>(heap_ptr()[0])) == words) {
-            data = heap_ptr();
-            data[0] = static_cast<loia::u64>(count);
-        } else {
-            data = alloc_heap(count);
-            if (is_heap()) {
-                free_heap(heap_ptr());
-            }
-            raw_ = static_cast<loia::u64>(reinterpret_cast<loia::uptr>(data));
-        }
-        for (loia::usize w = 0; w < words; ++w) {
-            data[1u + w] = word_pattern;
-        }
-        const loia::usize tail = count % flags_per_word;
-        if (tail != 0) {
-            data[words] &= (loia::u64{1} << (2u * tail)) - loia::u64{1};
-        }
+        reset_slow(count, fill);
     }
 
     PropertyFlags get(loia::usize index) const noexcept {
@@ -375,20 +214,11 @@ struct PropertyFlagsStorage {
 private:
     static constexpr loia::usize word_count_for(loia::usize count) noexcept { return (count + flags_per_word - 1u) / flags_per_word; }
 
-    static loia::u64 *alloc_heap(loia::usize count) {
-        const loia::usize total_words = 1u + word_count_for(count);
-        auto *data = static_cast<loia::u64 *>(loia::alloc_bytes(total_words * sizeof(loia::u64), alignof(loia::u64)));
-        if (!data) {
-            loia::oom_abort();
-        }
-        data[0] = static_cast<loia::u64>(count);
-        return data;
-    }
-
-    static void free_heap(loia::u64 *data) noexcept {
-        const loia::usize total_words = 1u + word_count_for(static_cast<loia::usize>(data[0]));
-        loia::free_bytes(data, total_words * sizeof(loia::u64), alignof(loia::u64));
-    }
+    static loia::u64 copy_heap(const loia::u64 *src);
+    void assign_from_heap(const PropertyFlagsStorage &other);
+    void reset_slow(loia::usize count, PropertyFlags fill);
+    static loia::u64 *alloc_heap(loia::usize count);
+    static void free_heap(loia::u64 *data) noexcept;
 
     loia::u64 *heap_ptr() const noexcept { return reinterpret_cast<loia::u64 *>(static_cast<loia::uptr>(raw_)); }
 
@@ -488,11 +318,11 @@ struct EngravingObject {
 
     Score *score() const noexcept { return score_; }
 
-    inline MasterScore *master_score() const;
+    MasterScore *master_score() const;
 
     bool on_same_score(const EngravingObject *other) const noexcept { return score_ == other->score_; }
 
-    inline const MStyle &style() const;
+    const MStyle &style() const;
 
     EngravingObject *property_delegate(Pid id) const;
     PropertyValue get_property(Pid id) const;
@@ -706,117 +536,203 @@ public:
 
     SmallLinkList link_list_for_property_propagation_impl() const { return link_list(); }
 
-    //---------------------------------------------------
-    // check type
-    //
-    // Example for ChordRest:
-    //
-    //    bool             isChordRest()
-    //---------------------------------------------------
+    bool is_note() const { return type() == ElementType::NOTE; }
 
-#define CONVERT(predicate, kind) \
-    bool predicate() const { return type() == ElementType::kind; }
+    bool is_rest() const { return type() == ElementType::REST; }
 
-    CONVERT(is_note, NOTE)
-    CONVERT(is_rest, REST)
-    CONVERT(is_mm_rest, MMREST)
-    CONVERT(is_dead_slapped, DEAD_SLAPPED)
-    CONVERT(is_chord, CHORD)
-    CONVERT(is_bar_line, BAR_LINE)
-    CONVERT(is_articulation, ARTICULATION)
-    CONVERT(is_ornament, ORNAMENT)
-    CONVERT(is_fermata, FERMATA)
-    CONVERT(is_marker, MARKER)
-    CONVERT(is_clef, CLEF)
-    CONVERT(is_key_sig, KEYSIG)
-    CONVERT(is_time_sig, TIMESIG)
-    CONVERT(is_measure, MEASURE)
-    CONVERT(is_tempo_text, TEMPO_TEXT)
-    CONVERT(is_breath, BREATH)
-    CONVERT(is_h_box, HBOX)
-    CONVERT(is_v_box, VBOX)
-    CONVERT(is_t_box, TBOX)
-    CONVERT(is_f_box, FBOX)
-    CONVERT(is_glissando, GLISSANDO)
-    CONVERT(is_guitar_bend, GUITAR_BEND)
-    CONVERT(is_system_divider, SYSTEM_DIVIDER)
-    CONVERT(is_rehearsal_mark, REHEARSAL_MARK)
-    CONVERT(is_triplet_feel, TRIPLET_FEEL)
-    CONVERT(is_harmony, HARMONY)
-    CONVERT(is_volta, VOLTA)
-    CONVERT(is_jump, JUMP)
-    CONVERT(is_ottava, OTTAVA)
-    CONVERT(is_layout_break, LAYOUT_BREAK)
-    CONVERT(is_segment, SEGMENT)
-    CONVERT(is_system, SYSTEM)
-    CONVERT(is_lyrics, LYRICS)
-    CONVERT(is_beam, BEAM)
-    CONVERT(is_laissez_vib, LAISSEZ_VIB)
-    CONVERT(is_partial_tie, PARTIAL_TIE)
-    CONVERT(is_spacer, SPACER)
-    CONVERT(is_ambitus, AMBITUS)
-    CONVERT(is_instrument_change, INSTRUMENT_CHANGE)
-    CONVERT(is_staff_type_change, STAFFTYPE_CHANGE)
-    CONVERT(is_hairpin, HAIRPIN)
-    CONVERT(is_bend, BEND)
-    CONVERT(is_tremolo_bar, TREMOLOBAR)
-    CONVERT(is_measure_repeat, MEASURE_REPEAT)
-    CONVERT(is_tuplet, TUPLET)
-    CONVERT(is_dynamic, DYNAMIC)
-    CONVERT(is_expression, EXPRESSION)
-    CONVERT(is_instrument_name, INSTRUMENT_NAME)
-    CONVERT(is_accidental, ACCIDENTAL)
-    CONVERT(is_text_line, TEXTLINE)
-    CONVERT(is_pedal, PEDAL)
-    CONVERT(is_note_line, NOTELINE)
-    CONVERT(is_trill, TRILL)
-    CONVERT(is_let_ring, LET_RING)
-    CONVERT(is_gradual_tempo_change, GRADUAL_TEMPO_CHANGE)
-    CONVERT(is_vibrato, VIBRATO)
-    CONVERT(is_palm_mute, PALM_MUTE)
-    CONVERT(is_whammy_bar, WHAMMY_BAR)
-    CONVERT(is_rasgueado, RASGUEADO)
-    CONVERT(is_harmonic_mark, HARMONIC_MARK)
-    CONVERT(is_pick_scrape, PICK_SCRAPE)
-    CONVERT(is_symbol, SYMBOL)
-    CONVERT(is_f_symbol, FSYMBOL)
-    CONVERT(is_fingering, FINGERING)
-    CONVERT(is_note_head, NOTEHEAD)
-    CONVERT(is_partial_lyrics_line, PARTIAL_LYRICSLINE)
-    CONVERT(is_figured_bass, FIGURED_BASS)
-    CONVERT(is_figured_bass_item, FIGURED_BASS_ITEM)
-    CONVERT(is_staff_state, STAFF_STATE)
-    CONVERT(is_arpeggio, ARPEGGIO)
-    CONVERT(is_chord_bracket, CHORD_BRACKET)
-    CONVERT(is_image, IMAGE)
-    CONVERT(is_chord_line, CHORDLINE)
-    CONVERT(is_fret_diagram, FRET_DIAGRAM)
-    CONVERT(is_harp_pedal_diagram, HARP_DIAGRAM)
-    CONVERT(is_page, PAGE)
-    CONVERT(is_text, TEXT)
-    CONVERT(is_measure_number, MEASURE_NUMBER)
-    CONVERT(is_mm_rest_range, MMREST_RANGE)
-    CONVERT(is_staff_text, STAFF_TEXT)
-    CONVERT(is_stave_sharing_label, STAVE_SHARING_LABEL)
-    CONVERT(is_system_text, SYSTEM_TEXT)
-    CONVERT(is_sound_flag, SOUND_FLAG)
-    CONVERT(is_play_count_text, PLAY_COUNT_TEXT)
-    CONVERT(is_play_tech_annotation, PLAYTECH_ANNOTATION)
-    CONVERT(is_capo, CAPO)
-    CONVERT(is_bracket_item, BRACKET_ITEM)
-    CONVERT(is_score, SCORE)
-    CONVERT(is_staff, STAFF)
-    CONVERT(is_part, PART)
-    CONVERT(is_shared_part, SHARED_PART)
-    CONVERT(is_bagpipe_embellishment, BAGPIPE_EMBELLISHMENT)
-    CONVERT(is_sticking, STICKING)
-    CONVERT(is_string_tunings, STRING_TUNINGS)
-    CONVERT(is_time_tick_anchor, TIME_TICK_ANCHOR)
-    CONVERT(is_parenthesis, PARENTHESIS)
-    CONVERT(is_tapping_text, TAPPING_TEXT)
-    CONVERT(is_hammer_on_pull_off, HAMMER_ON_PULL_OFF)
-    CONVERT(is_tapping, TAPPING)
-#undef CONVERT
+    bool is_mm_rest() const { return type() == ElementType::MMREST; }
+
+    bool is_dead_slapped() const { return type() == ElementType::DEAD_SLAPPED; }
+
+    bool is_chord() const { return type() == ElementType::CHORD; }
+
+    bool is_bar_line() const { return type() == ElementType::BAR_LINE; }
+
+    bool is_articulation() const { return type() == ElementType::ARTICULATION; }
+
+    bool is_ornament() const { return type() == ElementType::ORNAMENT; }
+
+    bool is_fermata() const { return type() == ElementType::FERMATA; }
+
+    bool is_marker() const { return type() == ElementType::MARKER; }
+
+    bool is_clef() const { return type() == ElementType::CLEF; }
+
+    bool is_key_sig() const { return type() == ElementType::KEYSIG; }
+
+    bool is_time_sig() const { return type() == ElementType::TIMESIG; }
+
+    bool is_measure() const { return type() == ElementType::MEASURE; }
+
+    bool is_tempo_text() const { return type() == ElementType::TEMPO_TEXT; }
+
+    bool is_breath() const { return type() == ElementType::BREATH; }
+
+    bool is_h_box() const { return type() == ElementType::HBOX; }
+
+    bool is_v_box() const { return type() == ElementType::VBOX; }
+
+    bool is_t_box() const { return type() == ElementType::TBOX; }
+
+    bool is_f_box() const { return type() == ElementType::FBOX; }
+
+    bool is_glissando() const { return type() == ElementType::GLISSANDO; }
+
+    bool is_guitar_bend() const { return type() == ElementType::GUITAR_BEND; }
+
+    bool is_system_divider() const { return type() == ElementType::SYSTEM_DIVIDER; }
+
+    bool is_rehearsal_mark() const { return type() == ElementType::REHEARSAL_MARK; }
+
+    bool is_triplet_feel() const { return type() == ElementType::TRIPLET_FEEL; }
+
+    bool is_harmony() const { return type() == ElementType::HARMONY; }
+
+    bool is_volta() const { return type() == ElementType::VOLTA; }
+
+    bool is_jump() const { return type() == ElementType::JUMP; }
+
+    bool is_ottava() const { return type() == ElementType::OTTAVA; }
+
+    bool is_layout_break() const { return type() == ElementType::LAYOUT_BREAK; }
+
+    bool is_segment() const { return type() == ElementType::SEGMENT; }
+
+    bool is_system() const { return type() == ElementType::SYSTEM; }
+
+    bool is_lyrics() const { return type() == ElementType::LYRICS; }
+
+    bool is_beam() const { return type() == ElementType::BEAM; }
+
+    bool is_laissez_vib() const { return type() == ElementType::LAISSEZ_VIB; }
+
+    bool is_partial_tie() const { return type() == ElementType::PARTIAL_TIE; }
+
+    bool is_spacer() const { return type() == ElementType::SPACER; }
+
+    bool is_ambitus() const { return type() == ElementType::AMBITUS; }
+
+    bool is_instrument_change() const { return type() == ElementType::INSTRUMENT_CHANGE; }
+
+    bool is_staff_type_change() const { return type() == ElementType::STAFFTYPE_CHANGE; }
+
+    bool is_hairpin() const { return type() == ElementType::HAIRPIN; }
+
+    bool is_bend() const { return type() == ElementType::BEND; }
+
+    bool is_tremolo_bar() const { return type() == ElementType::TREMOLOBAR; }
+
+    bool is_measure_repeat() const { return type() == ElementType::MEASURE_REPEAT; }
+
+    bool is_tuplet() const { return type() == ElementType::TUPLET; }
+
+    bool is_dynamic() const { return type() == ElementType::DYNAMIC; }
+
+    bool is_expression() const { return type() == ElementType::EXPRESSION; }
+
+    bool is_instrument_name() const { return type() == ElementType::INSTRUMENT_NAME; }
+
+    bool is_accidental() const { return type() == ElementType::ACCIDENTAL; }
+
+    bool is_text_line() const { return type() == ElementType::TEXTLINE; }
+
+    bool is_pedal() const { return type() == ElementType::PEDAL; }
+
+    bool is_note_line() const { return type() == ElementType::NOTELINE; }
+
+    bool is_trill() const { return type() == ElementType::TRILL; }
+
+    bool is_let_ring() const { return type() == ElementType::LET_RING; }
+
+    bool is_gradual_tempo_change() const { return type() == ElementType::GRADUAL_TEMPO_CHANGE; }
+
+    bool is_vibrato() const { return type() == ElementType::VIBRATO; }
+
+    bool is_palm_mute() const { return type() == ElementType::PALM_MUTE; }
+
+    bool is_whammy_bar() const { return type() == ElementType::WHAMMY_BAR; }
+
+    bool is_rasgueado() const { return type() == ElementType::RASGUEADO; }
+
+    bool is_harmonic_mark() const { return type() == ElementType::HARMONIC_MARK; }
+
+    bool is_pick_scrape() const { return type() == ElementType::PICK_SCRAPE; }
+
+    bool is_symbol() const { return type() == ElementType::SYMBOL; }
+
+    bool is_f_symbol() const { return type() == ElementType::FSYMBOL; }
+
+    bool is_fingering() const { return type() == ElementType::FINGERING; }
+
+    bool is_note_head() const { return type() == ElementType::NOTEHEAD; }
+
+    bool is_partial_lyrics_line() const { return type() == ElementType::PARTIAL_LYRICSLINE; }
+
+    bool is_figured_bass() const { return type() == ElementType::FIGURED_BASS; }
+
+    bool is_figured_bass_item() const { return type() == ElementType::FIGURED_BASS_ITEM; }
+
+    bool is_staff_state() const { return type() == ElementType::STAFF_STATE; }
+
+    bool is_arpeggio() const { return type() == ElementType::ARPEGGIO; }
+
+    bool is_chord_bracket() const { return type() == ElementType::CHORD_BRACKET; }
+
+    bool is_image() const { return type() == ElementType::IMAGE; }
+
+    bool is_chord_line() const { return type() == ElementType::CHORDLINE; }
+
+    bool is_fret_diagram() const { return type() == ElementType::FRET_DIAGRAM; }
+
+    bool is_harp_pedal_diagram() const { return type() == ElementType::HARP_DIAGRAM; }
+
+    bool is_page() const { return type() == ElementType::PAGE; }
+
+    bool is_text() const { return type() == ElementType::TEXT; }
+
+    bool is_measure_number() const { return type() == ElementType::MEASURE_NUMBER; }
+
+    bool is_mm_rest_range() const { return type() == ElementType::MMREST_RANGE; }
+
+    bool is_staff_text() const { return type() == ElementType::STAFF_TEXT; }
+
+    bool is_stave_sharing_label() const { return type() == ElementType::STAVE_SHARING_LABEL; }
+
+    bool is_system_text() const { return type() == ElementType::SYSTEM_TEXT; }
+
+    bool is_sound_flag() const { return type() == ElementType::SOUND_FLAG; }
+
+    bool is_play_count_text() const { return type() == ElementType::PLAY_COUNT_TEXT; }
+
+    bool is_play_tech_annotation() const { return type() == ElementType::PLAYTECH_ANNOTATION; }
+
+    bool is_capo() const { return type() == ElementType::CAPO; }
+
+    bool is_bracket_item() const { return type() == ElementType::BRACKET_ITEM; }
+
+    bool is_score() const { return type() == ElementType::SCORE; }
+
+    bool is_staff() const { return type() == ElementType::STAFF; }
+
+    bool is_part() const { return type() == ElementType::PART; }
+
+    bool is_shared_part() const { return type() == ElementType::SHARED_PART; }
+
+    bool is_bagpipe_embellishment() const { return type() == ElementType::BAGPIPE_EMBELLISHMENT; }
+
+    bool is_sticking() const { return type() == ElementType::STICKING; }
+
+    bool is_string_tunings() const { return type() == ElementType::STRING_TUNINGS; }
+
+    bool is_time_tick_anchor() const { return type() == ElementType::TIME_TICK_ANCHOR; }
+
+    bool is_parenthesis() const { return type() == ElementType::PARENTHESIS; }
+
+    bool is_tapping_text() const { return type() == ElementType::TAPPING_TEXT; }
+
+    bool is_hammer_on_pull_off() const { return type() == ElementType::HAMMER_ON_PULL_OFF; }
+
+    bool is_tapping() const { return type() == ElementType::TAPPING; }
 
     bool is_engraving_item() const noexcept { return element_type_traits(type_).is_engraving_item; }
 
@@ -863,168 +779,14 @@ public:
     bool is_articulation_or_fermata() const { return is_articulation_family() || is_fermata(); }
 };
 
+template <typename T>
+T *EngravingObject::resolve(DomHandle<T> h) const noexcept {
+    return resolve_dom_handle(score_, h);
+}
+
 template <typename... ParentTypes>
 template <typename T>
 T *DummyParentOr<ParentTypes...>::as() const {
     return parent_ && !parent_->is_type(ElementType::DUMMY) ? static_cast<T *>(parent_) : nullptr;
 }
-
-//---------------------------------------------------
-// safe casting of EngravingObject
-//
-// Example for ChordRest:
-//
-//    ChordRest* toChordRest(EngravingItem* e)
-//---------------------------------------------------
-
-static inline Rest *to_rest(EngravingObject *e) {
-    LOIA_DEBUG_ASSERT(!e || e->is_rest_family());
-    return (Rest *) e;
-}
-
-static inline const Rest *to_rest(const EngravingObject *e) {
-    LOIA_DEBUG_ASSERT(!e || e->is_rest_family());
-    return (const Rest *) e;
-}
-
-static inline Articulation *to_articulation(EngravingObject *e) {
-    LOIA_DEBUG_ASSERT(!e || e->is_articulation_family());
-    return (Articulation *) e;
-}
-
-static inline const Articulation *to_articulation(const EngravingObject *e) {
-    LOIA_DEBUG_ASSERT(!e || e->is_articulation_family());
-    return (const Articulation *) e;
-}
-
-static inline Arpeggio *to_arpeggio(EngravingObject *e) {
-    LOIA_DEBUG_ASSERT(!e || e->is_arpeggio() || e->is_chord_bracket());
-    return (Arpeggio *) e;
-}
-
-static inline const Arpeggio *to_arpeggio(const EngravingObject *e) {
-    LOIA_DEBUG_ASSERT(!e || e->is_arpeggio() || e->is_chord_bracket());
-    return (const Arpeggio *) e;
-}
-
-#define CONVERT(a, cast_name, predicate)                         \
-    static inline a *cast_name(EngravingObject *e) {             \
-        LOIA_DEBUG_ASSERT(!e || e->predicate());                 \
-        return (a *) e;                                          \
-    }                                                            \
-    static inline const a *cast_name(const EngravingObject *e) { \
-        LOIA_DEBUG_ASSERT(!e || e->predicate());                 \
-        return (const a *) e;                                    \
-    }
-
-CONVERT(EngravingItem, to_engraving_item, is_engraving_item)
-CONVERT(Note, to_note, is_note)
-CONVERT(Chord, to_chord, is_chord)
-CONVERT(BarLine, to_bar_line, is_bar_line)
-CONVERT(Ornament, to_ornament, is_ornament)
-CONVERT(Fermata, to_fermata, is_fermata)
-CONVERT(Marker, to_marker, is_marker)
-CONVERT(Clef, to_clef, is_clef)
-CONVERT(KeySig, to_key_sig, is_key_sig)
-CONVERT(TimeSig, to_time_sig, is_time_sig)
-CONVERT(Measure, to_measure, is_measure)
-CONVERT(MeasureBase, to_measure_base, is_measure_base)
-CONVERT(DurationElement, to_duration_element, is_duration_element)
-CONVERT(ChordRest, to_chord_rest, is_chord_rest)
-CONVERT(TempoText, to_tempo_text, is_tempo_text)
-CONVERT(Breath, to_breath, is_breath)
-CONVERT(Box, to_box, is_box)
-CONVERT(HBox, to_h_box, is_h_box)
-CONVERT(VBox, to_v_box, is_v_box)
-CONVERT(TBox, to_t_box, is_t_box)
-CONVERT(FBox, to_f_box, is_f_box)
-CONVERT(Spanner, to_spanner, is_spanner)
-CONVERT(Glissando, to_glissando, is_glissando)
-CONVERT(GuitarBend, to_guitar_bend, is_guitar_bend)
-CONVERT(SystemDivider, to_system_divider, is_system_divider)
-CONVERT(RehearsalMark, to_rehearsal_mark, is_rehearsal_mark)
-CONVERT(Bend, to_bend, is_bend)
-CONVERT(TripletFeel, to_triplet_feel, is_triplet_feel)
-CONVERT(Harmony, to_harmony, is_harmony)
-CONVERT(Jump, to_jump, is_jump)
-CONVERT(StaffText, to_staff_text, is_staff_text)
-CONVERT(StaveSharingLabel, to_stave_sharing_label, is_stave_sharing_label);
-CONVERT(StaffTextBase, to_staff_text_base, is_staff_text_base)
-CONVERT(TextBase, to_text_base, is_text_base)
-CONVERT(TextLineBase, to_text_line_base, is_text_line_base)
-CONVERT(PlayCountText, to_play_count_text, is_play_count_text)
-CONVERT(PlayTechAnnotation, to_play_tech_annotation, is_play_tech_annotation)
-CONVERT(Capo, to_capo, is_capo)
-CONVERT(Ottava, to_ottava, is_ottava)
-CONVERT(LayoutBreak, to_layout_break, is_layout_break)
-CONVERT(Segment, to_segment, is_segment)
-CONVERT(System, to_system, is_system)
-CONVERT(Lyrics, to_lyrics, is_lyrics)
-CONVERT(Beam, to_beam, is_beam)
-CONVERT(SLine, to_s_line, is_s_line)
-CONVERT(Slur, to_slur, is_slur)
-CONVERT(Tie, to_tie, is_tie)
-CONVERT(SlurTie, to_slur_tie, is_slur_tie)
-CONVERT(Spacer, to_spacer, is_spacer)
-CONVERT(Ambitus, to_ambitus, is_ambitus)
-CONVERT(InstrumentChange, to_instrument_change, is_instrument_change)
-CONVERT(StaffTypeChange, to_staff_type_change, is_staff_type_change)
-CONVERT(Text, to_text, is_text)
-CONVERT(MeasureNumber, to_measure_number, is_measure_number)
-CONVERT(MMRestRange, to_mm_rest_range, is_mm_rest_range)
-CONVERT(Hairpin, to_hairpin, is_hairpin)
-CONVERT(TremoloBar, to_tremolo_bar, is_tremolo_bar)
-CONVERT(MeasureRepeat, to_measure_repeat, is_measure_repeat)
-CONVERT(MMRest, to_mm_rest, is_mm_rest)
-CONVERT(Tuplet, to_tuplet, is_tuplet)
-CONVERT(Dynamic, to_dynamic, is_dynamic)
-CONVERT(Expression, to_expression, is_expression)
-CONVERT(InstrumentName, to_instrument_name, is_instrument_name)
-CONVERT(Accidental, to_accidental, is_accidental)
-CONVERT(TextLine, to_text_line, is_text_line)
-CONVERT(Pedal, to_pedal, is_pedal)
-CONVERT(Volta, to_volta, is_volta)
-CONVERT(NoteLine, to_note_line, is_note_line)
-CONVERT(Trill, to_trill, is_trill)
-CONVERT(LetRing, to_let_ring, is_let_ring)
-CONVERT(GradualTempoChange, to_gradual_tempo_change, is_gradual_tempo_change)
-CONVERT(Vibrato, to_vibrato, is_vibrato)
-CONVERT(PalmMute, to_palm_mute, is_palm_mute)
-CONVERT(WhammyBar, to_whammy_bar, is_whammy_bar)
-CONVERT(Rasgueado, to_rasgueado, is_rasgueado)
-CONVERT(HarmonicMark, to_harmonic_mark, is_harmonic_mark)
-CONVERT(PickScrape, to_pick_scrape, is_pick_scrape)
-CONVERT(Symbol, to_symbol, is_symbol)
-CONVERT(FSymbol, to_f_symbol, is_f_symbol)
-CONVERT(BSymbol, to_b_symbol, is_b_symbol)
-CONVERT(Fingering, to_fingering, is_fingering)
-CONVERT(NoteHead, to_note_head, is_note_head)
-CONVERT(LyricsLine, to_lyrics_line, is_lyrics_line)
-CONVERT(FiguredBass, to_figured_bass, is_figured_bass)
-CONVERT(FiguredBassItem, to_figured_bass_item, is_figured_bass_item)
-CONVERT(StaffState, to_staff_state, is_staff_state)
-CONVERT(ChordBracket, to_chord_bracket, is_chord_bracket)
-CONVERT(Image, to_image, is_image)
-CONVERT(ChordLine, to_chord_line, is_chord_line)
-CONVERT(FretDiagram, to_fret_diagram, is_fret_diagram)
-CONVERT(HarpPedalDiagram, to_harp_pedal_diagram, is_harp_pedal_diagram)
-CONVERT(Page, to_page, is_page)
-CONVERT(SystemText, to_system_text, is_system_text)
-CONVERT(BracketItem, to_bracket_item, is_bracket_item)
-CONVERT(Staff, to_staff, is_staff)
-CONVERT(Part, to_part, is_part)
-CONVERT(SharedPart, to_shared_part, is_shared_part)
-CONVERT(BagpipeEmbellishment, to_bagpipe_embellishment, is_bagpipe_embellishment)
-CONVERT(Sticking, to_sticking, is_sticking)
-CONVERT(DeadSlapped, to_dead_slapped, is_dead_slapped)
-CONVERT(StringTunings, to_string_tunings, is_string_tunings)
-CONVERT(SoundFlag, to_sound_flag, is_sound_flag)
-CONVERT(TimeTickAnchor, to_time_tick_anchor, is_time_tick_anchor)
-CONVERT(LaissezVib, to_laissez_vib, is_laissez_vib)
-CONVERT(PartialTie, to_partial_tie, is_partial_tie)
-CONVERT(PartialLyricsLine, to_partial_lyrics_line, is_partial_lyrics_line)
-CONVERT(Parenthesis, to_parenthesis, is_parenthesis)
-CONVERT(HammerOnPullOff, to_hammer_on_pull_off, is_hammer_on_pull_off)
-CONVERT(Tapping, to_tapping, is_tapping)
-#undef CONVERT
 } // namespace mu::engraving

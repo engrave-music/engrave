@@ -66,6 +66,7 @@
 #include "stafftype.h"
 #include "stringdata.h"
 #include "system.h"
+#include "tapping.h"
 #include "tie.h"
 #include "tremolosinglechord.h"
 #include "tremolotwochord.h"

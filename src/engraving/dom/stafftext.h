@@ -63,4 +63,14 @@ private:
 
     SoundFlagId sound_flag_{};
 };
+
+inline StaffText *to_staff_text(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_staff_text());
+    return static_cast<StaffText *>(e);
+}
+
+inline const StaffText *to_staff_text(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_staff_text());
+    return static_cast<const StaffText *>(e);
+}
 } // namespace mu::engraving

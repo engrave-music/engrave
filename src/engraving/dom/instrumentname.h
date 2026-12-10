@@ -50,7 +50,7 @@ public:
 
     void set_instrument_name_role(InstrumentNameRole v) { instrument_name_role_ = v; }
 
-    System *system() const { return to_system(ownership_parent()); }
+    System *system() const;
 
     SysStaff *sys_staff() const { return sys_staff_; }
 
@@ -84,4 +84,14 @@ private:
     InstrumentNameRole instrument_name_role_ = InstrumentNameRole::PART;
     SysStaff *sys_staff_ = nullptr;
 };
+
+inline InstrumentName *to_instrument_name(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_instrument_name());
+    return static_cast<InstrumentName *>(e);
+}
+
+inline const InstrumentName *to_instrument_name(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_instrument_name());
+    return static_cast<const InstrumentName *>(e);
+}
 } // namespace mu::engraving

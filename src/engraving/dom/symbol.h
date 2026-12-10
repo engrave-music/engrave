@@ -88,6 +88,16 @@ protected:
     double sym_angle_ = 0.0;
 };
 
+inline Symbol *to_symbol(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_symbol());
+    return static_cast<Symbol *>(e);
+}
+
+inline const Symbol *to_symbol(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_symbol());
+    return static_cast<const Symbol *>(e);
+}
+
 //---------------------------------------------------------
 //   @@ FSymbol
 ///    Symbol constructed from a font glyph (i.e. a text character or emoji).
@@ -119,4 +129,14 @@ private:
     muse::draw::Font font_;
     char32_t code_ = 0; // character code point (Unicode)
 };
+
+inline FSymbol *to_f_symbol(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_f_symbol());
+    return static_cast<FSymbol *>(e);
+}
+
+inline const FSymbol *to_f_symbol(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_f_symbol());
+    return static_cast<const FSymbol *>(e);
+}
 } // namespace mu::engraving

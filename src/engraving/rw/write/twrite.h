@@ -28,8 +28,13 @@
 #include "writecontext.h"
 
 namespace mu::engraving {
-struct EngravingItem;
+struct ChordBracket;
 struct ElementList;
+struct EngravingItem;
+struct LaissezVib;
+struct PartialLyricsLine;
+struct PartialTie;
+struct PlayCountText;
 
 struct Accidental;
 struct Ambitus;

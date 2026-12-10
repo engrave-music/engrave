@@ -235,7 +235,7 @@ enum class ElementType : unsigned char {
     MAXTYPE
 };
 
-constexpr loia::usize tot_element_types = static_cast<loia::usize>(ElementType::MAXTYPE);
+inline constexpr loia::usize tot_element_types = static_cast<loia::usize>(ElementType::MAXTYPE);
 
 // Items must be added here to enable autoplace
 // Add new types to the appropriate group below as needed
@@ -765,7 +765,7 @@ struct OrnamentInterval {
     bool is_perfect() const { return is_perfect_step(step); }
 };
 
-static const OrnamentInterval default_ornament_interval = OrnamentInterval(IntervalStep::SECOND, IntervalType::AUTO);
+inline const OrnamentInterval default_ornament_interval = OrnamentInterval(IntervalStep::SECOND, IntervalType::AUTO);
 
 enum class OrnamentShowAccidental : unsigned char {
     DEFAULT,
@@ -1117,7 +1117,8 @@ enum class MarkerType : unsigned char {
 };
 
 enum class StaffGroup : unsigned char { STANDARD, PERCUSSION, TAB, JIANPU };
-constexpr int staff_group_max = int(StaffGroup::JIANPU) + 1; // out of enum to avoid compiler complains about not handled switch cases
+inline constexpr int staff_group_max =
+    int(StaffGroup::JIANPU) + 1; // out of enum to avoid compiler complains about not handled switch cases
 
 // keep in sync with the _presets initialization in StaffType::initStaffTypes() and _defaultPreset for legacy scores
 enum class StaffTypes : signed char {
@@ -1236,19 +1237,19 @@ enum class Key : signed char {
     DELTA_ENHARMONIC = 12
 };
 
-static inline bool operator<(Key a, Key b) { return static_cast<int>(a) < static_cast<int>(b); }
+inline bool operator<(Key a, Key b) { return static_cast<int>(a) < static_cast<int>(b); }
 
-static inline bool operator>(Key a, Key b) { return static_cast<int>(a) > static_cast<int>(b); }
+inline bool operator>(Key a, Key b) { return static_cast<int>(a) > static_cast<int>(b); }
 
-static inline bool operator>(Key a, int b) { return static_cast<int>(a) > b; }
+inline bool operator>(Key a, int b) { return static_cast<int>(a) > b; }
 
-static inline bool operator<(Key a, int b) { return static_cast<int>(a) < b; }
+inline bool operator<(Key a, int b) { return static_cast<int>(a) < b; }
 
-static inline bool operator==(const Key a, const Key b) { return int(a) == int(b); }
+inline bool operator==(const Key a, const Key b) { return int(a) == int(b); }
 
-static inline Key operator+=(Key &a, const Key &b) { return a = Key(static_cast<int>(a) + static_cast<int>(b)); }
+inline Key operator+=(Key &a, const Key &b) { return a = Key(static_cast<int>(a) + static_cast<int>(b)); }
 
-static inline Key operator-=(Key &a, const Key &b) { return a = Key(static_cast<int>(a) - static_cast<int>(b)); }
+inline Key operator-=(Key &a, const Key &b) { return a = Key(static_cast<int>(a) - static_cast<int>(b)); }
 
 enum class PreferSharpFlat : char { NONE, SHARPS, FLATS, AUTO };
 

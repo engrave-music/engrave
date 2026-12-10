@@ -42,6 +42,7 @@
 #include "dom/dynamic.h"
 #include "dom/factory.h"
 #include "dom/guitarbend.h"
+#include "dom/hammeronpulloff.h"
 #include "dom/instrumentname.h"
 #include "dom/layoutbreak.h"
 #include "dom/lyrics.h"

@@ -232,4 +232,14 @@ private:
 
     loia::Pair<Sid, Sid> show_on_tab_styles_ = {Sid::NOSTYLE, Sid::NOSTYLE};
 };
+
+inline Articulation *to_articulation(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_articulation_family());
+    return static_cast<Articulation *>(e);
+}
+
+inline const Articulation *to_articulation(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_articulation_family());
+    return static_cast<const Articulation *>(e);
+}
 } // namespace mu::engraving

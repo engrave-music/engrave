@@ -60,4 +60,14 @@ public:
 private:
     VibratoType vibrato_type_ = VibratoType::GUITAR_VIBRATO;
 };
+
+inline Vibrato *to_vibrato(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_vibrato());
+    return static_cast<Vibrato *>(e);
+}
+
+inline const Vibrato *to_vibrato(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_vibrato());
+    return static_cast<const Vibrato *>(e);
+}
 } // namespace mu::engraving

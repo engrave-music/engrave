@@ -307,4 +307,14 @@ private:
     bool show_fingering_ = false;
     loia::Vec<int> fingering_ = loia::Vec<int>::filled(strings_, 0);
 };
+
+inline FretDiagram *to_fret_diagram(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_fret_diagram());
+    return static_cast<FretDiagram *>(e);
+}
+
+inline const FretDiagram *to_fret_diagram(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_fret_diagram());
+    return static_cast<const FretDiagram *>(e);
+}
 } // namespace mu::engraving

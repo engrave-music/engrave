@@ -69,10 +69,12 @@ struct Writer;
 } // namespace mu::engraving::write
 
 namespace mu::engraving {
-struct ScoreOrder;
-struct PaddingTables;
+struct BarLine;
 struct DummyParent;
+struct FBox;
 struct GuitarBend;
+struct PaddingTables;
+struct ScoreOrder;
 enum class GuitarBendType : unsigned char;
 struct StringTunings;
 struct StringData;
@@ -601,39 +603,18 @@ public:
 
     DomPoolStore *layout_dom_pool() const noexcept { return layout_dom_pool_; }
 
-    [[gnu::noinline]] Score *resolve_score_slot(DomId id) const noexcept;
+    Score *resolve_score_slot(DomId id) const noexcept;
 
     template <typename T>
     T *resolve(DomHandle<T> h) const noexcept {
-        if (h.is_null()) [[unlikely]]
-            return nullptr;
-        if constexpr (loia::is_same_v<T, MasterScore>) {
-            if (h.id.type() == ElementType::SCORE) {
-                Score *sc = resolve_score_slot(h.id);
-                return sc && sc->is_master() ? static_cast<T *>(sc) : nullptr;
-            }
-            return nullptr;
-        } else if constexpr (loia::is_same_v<T, Score>) {
-            return h.id.type() == ElementType::SCORE ? resolve_score_slot(h.id) : nullptr;
-        } else {
-            if constexpr (loia::is_same_v<T, EngravingObject>) {
-                if (h.id.type() == ElementType::SCORE) [[unlikely]] {
-                    return resolve_score_slot(h.id);
-                }
-            }
-            const DomPoolStore *pool = h.id.is_layout_pool() ? layout_dom_pool_ : dom_pool_;
-            return pool ? pool->get_unchecked(h) : nullptr;
-        }
+        return resolve_dom_handle(this, h);
     }
 
     EngravingObject *resolve_object(DomId id) const noexcept {
-        if (id.is_null()) [[unlikely]]
+        if (id.is_null()) [[unlikely]] {
             return nullptr;
-        if (id.type() == ElementType::SCORE) [[unlikely]] {
-            return resolve_score_slot(id);
         }
-        const DomPoolStore *pool = id.is_layout_pool() ? layout_dom_pool_ : dom_pool_;
-        return pool ? pool->get_object_unchecked(id) : nullptr;
+        return resolve_dom_object(this, id);
     }
 
     LinkGroupPool *link_pool() const noexcept { return link_pool_; }
@@ -967,35 +948,14 @@ struct ScopedLayoutAllocation {
     ScopedLayoutAllocation &operator=(const ScopedLayoutAllocation &) = delete;
 };
 
-static inline Score *to_score(EngravingObject *e) {
+inline Score *to_score(EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_score());
     return static_cast<Score *>(e);
 }
 
-static inline const Score *to_score(const EngravingObject *e) {
+inline const Score *to_score(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_score());
     return static_cast<const Score *>(e);
-}
-
-template <typename T>
-inline T *resolve_dom_handle(const Score *score, DomHandle<T> h) noexcept {
-    return score ? score->resolve(h) : nullptr;
-}
-
-template <typename T>
-inline T *EngravingObject::resolve(DomHandle<T> h) const noexcept {
-    return score_ ? score_->resolve(h) : nullptr;
-}
-
-inline MasterScore *EngravingObject::master_score() const { return score_->master_score(); }
-
-inline const MStyle &EngravingObject::style() const { return score_->style(); }
-
-inline Staff *EngravingItem::staff() const noexcept {
-    if (!has_staff() || score_->no_staves()) {
-        return nullptr;
-    }
-    return score_->staff(staff_idx());
 }
 
 struct ScoreLoad {

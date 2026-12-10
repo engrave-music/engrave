@@ -46,4 +46,14 @@ protected:
     SystemText(ElementType type, const SystemText &st);
     PropertyValue property_default_impl(Pid id) const;
 };
+
+inline SystemText *to_system_text(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_system_text());
+    return static_cast<SystemText *>(e);
+}
+
+inline const SystemText *to_system_text(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_system_text());
+    return static_cast<const SystemText *>(e);
+}
 } // namespace mu::engraving

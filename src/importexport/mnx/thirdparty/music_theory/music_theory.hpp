@@ -40,17 +40,17 @@ by including it.
 /// @brief A dependency-free, header-only collection of useful functions for music theory
 namespace music_theory {
 
-constexpr int STANDARD_NUMBER_OF_STAFFLINES = 5; ///< The standard number of lines on a staff.
-constexpr int STANDARD_DIATONIC_STEPS = 7; ///< currently this is the only supported number of diatonic steps.
-constexpr int STANDARD_12EDO_STEPS = 12;   ///< this can be overriden when constructing a @ref Transposer instance.
+inline constexpr int STANDARD_NUMBER_OF_STAFFLINES = 5; ///< The standard number of lines on a staff.
+inline constexpr int STANDARD_DIATONIC_STEPS = 7; ///< currently this is the only supported number of diatonic steps.
+inline constexpr int STANDARD_12EDO_STEPS = 12;   ///< this can be overriden when constructing a @ref Transposer instance.
 
-constexpr loia::Array<int, STANDARD_DIATONIC_STEPS> MAJOR_KEYMAP = { 0, 2, 4, 5, 7, 9, 11 };     ///< keymap for 12-EDO major keys
-constexpr loia::Array<int, STANDARD_DIATONIC_STEPS> MINOR_KEYMAP = { 0, 2, 3, 5, 7, 8, 10 };     ///< keymap for 12-EDO minor keys
+inline constexpr loia::Array<int, STANDARD_DIATONIC_STEPS> MAJOR_KEYMAP = { 0, 2, 4, 5, 7, 9, 11 };     ///< keymap for 12-EDO major keys
+inline constexpr loia::Array<int, STANDARD_DIATONIC_STEPS> MINOR_KEYMAP = { 0, 2, 3, 5, 7, 8, 10 };     ///< keymap for 12-EDO minor keys
 
 /// @brief Array of chromatic intervals. Each member array contains
 ///     - the number of fifths to add, which is also the key signature adjustment for the interval
 ///     - the number of octaves to subtract
-constexpr loia::Array<loia::Array<int, 2>, STANDARD_DIATONIC_STEPS> DIATONIC_INTERVAL_ADJUSTMENTS = { {
+inline constexpr loia::Array<loia::Array<int, 2>, STANDARD_DIATONIC_STEPS> DIATONIC_INTERVAL_ADJUSTMENTS = { {
     { 0,  0 },  // unison
     { 2, -1 },  // second
     { 4, -2 },  // third
@@ -97,7 +97,7 @@ struct Pitch
     int alteration{};    ///< The alteration relative to the natural note name, in EDO divisions.
 };
 
-static constexpr loia::Array<music_theory::NoteName, music_theory::STANDARD_DIATONIC_STEPS> noteNames = {
+inline constexpr loia::Array<music_theory::NoteName, music_theory::STANDARD_DIATONIC_STEPS> noteNames = {
     NoteName::C, NoteName::D, NoteName::E, NoteName::F, NoteName::G, NoteName::A, NoteName::B
 };
 

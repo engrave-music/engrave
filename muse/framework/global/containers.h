@@ -32,7 +32,7 @@
 #include "sortedrange.h"
 
 namespace muse {
-static constexpr loia::usize nidx = static_cast<loia::usize>(-1);
+inline constexpr loia::usize nidx = static_cast<loia::usize>(-1);
 
 // loia::Vec
 template <typename T>

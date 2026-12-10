@@ -60,7 +60,7 @@ public:
     PropertyValue property_default_impl(Pid) const;
     void reset_property_impl(Pid id);
 
-    Segment *segment() const { return to_segment(ownership_parent()); }
+    Segment *segment() const;
 
     Measure *measure() const;
     System *system() const;
@@ -88,4 +88,14 @@ private:
     double time_stretch_ = -1.0;
     bool play_ = true;
 };
+
+inline Fermata *to_fermata(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_fermata());
+    return static_cast<Fermata *>(e);
+}
+
+inline const Fermata *to_fermata(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_fermata());
+    return static_cast<const Fermata *>(e);
+}
 } // namespace mu::engraving

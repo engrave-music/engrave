@@ -35,6 +35,9 @@ using namespace mu;
 using namespace mu::engraving;
 
 namespace mu::engraving {
+
+System *InstrumentName::system() const { return to_system(ownership_parent()); }
+
 //---------------------------------------------------------
 //   longInstrumentStyle
 //---------------------------------------------------------

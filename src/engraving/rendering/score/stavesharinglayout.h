@@ -32,6 +32,10 @@
 #include "dom/stavesharinglabel.h"
 #include "layoutcontext.h"
 
+namespace mu::engraving {
+struct InstrumentChange;
+} // namespace mu::engraving
+
 namespace mu::engraving::rendering::score {
 struct StaveSharingLayout {
     static bool update_stave_sharing_for_full_system(MeasureBase *first_mb, MeasureBase *last_mb, LayoutContext &ctx,

@@ -31,6 +31,7 @@
 #include "property.h"
 
 namespace mu::engraving {
+struct FretDiagram;
 //   virtual base class for frames "boxes"
 
 struct Box : MeasureBase {
@@ -109,6 +110,16 @@ private:
     bool is_auto_size_enabled_ = true;
 };
 
+inline Box *to_box(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_box());
+    return static_cast<Box *>(e);
+}
+
+inline const Box *to_box(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_box());
+    return static_cast<const Box *>(e);
+}
+
 //   horizontal frame
 
 struct HBox final : Box {
@@ -131,6 +142,16 @@ public:
 private:
     bool create_system_header_ = true;
 };
+
+inline HBox *to_h_box(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_h_box());
+    return static_cast<HBox *>(e);
+}
+
+inline const HBox *to_h_box(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_h_box());
+    return static_cast<const HBox *>(e);
+}
 
 //   vertical frame
 
@@ -163,6 +184,16 @@ private:
     Spatium padding_to_notation_above_;
     Spatium padding_to_notation_below_;
 };
+
+inline VBox *to_v_box(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_v_box());
+    return static_cast<VBox *>(e);
+}
+
+inline const VBox *to_v_box(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_v_box());
+    return static_cast<const VBox *>(e);
+}
 
 //   frame containing fret diagrams
 
@@ -220,6 +251,16 @@ private:
     loia::Vec<loia::String> diagrams_order_in_score_;
 };
 
+inline FBox *to_f_box(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_f_box());
+    return static_cast<FBox *>(e);
+}
+
+inline const FBox *to_f_box(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_f_box());
+    return static_cast<const FBox *>(e);
+}
+
 //   Text frame.
 
 struct Text;
@@ -250,4 +291,14 @@ public:
 private:
     TextId text_{};
 };
+
+inline TBox *to_t_box(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_t_box());
+    return static_cast<TBox *>(e);
+}
+
+inline const TBox *to_t_box(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_t_box());
+    return static_cast<const TBox *>(e);
+}
 } // namespace mu::engraving

@@ -49,4 +49,14 @@ private:
     loia::Vec<HopoTextRegion> compute_hopo_text_regions(Chord *start_chord, Chord *end_chord) const;
     void resolve_start_end_notes(Note **start_note, Note **end_note, Chord *start_chord, Chord *end_chord, bool is_tab_staff) const;
 };
+
+inline HammerOnPullOff *to_hammer_on_pull_off(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_hammer_on_pull_off());
+    return static_cast<HammerOnPullOff *>(e);
+}
+
+inline const HammerOnPullOff *to_hammer_on_pull_off(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_hammer_on_pull_off());
+    return static_cast<const HammerOnPullOff *>(e);
+}
 } // namespace mu::engraving

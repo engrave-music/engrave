@@ -110,6 +110,16 @@ private:
     TappingHand hand_ = TappingHand::INVALID;
 };
 
+inline Tapping *to_tapping(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_tapping());
+    return static_cast<Tapping *>(e);
+}
+
+inline const Tapping *to_tapping(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_tapping());
+    return static_cast<const Tapping *>(e);
+}
+
 struct TappingText final : TextBase {
 private:
     DECLARE_CLASSOF(ElementType::TAPPING_TEXT)

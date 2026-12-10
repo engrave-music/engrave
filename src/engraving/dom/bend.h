@@ -27,6 +27,7 @@
 #include "../types/types.h"
 #include "draw/types/font.h"
 #include "engravingitem.h"
+#include "note.h"
 
 namespace mu::engraving {
 struct Note;
@@ -113,4 +114,14 @@ private:
     FontStyle font_style_ = FontStyle::UNDEFINED;
     Spatium line_width_;
 };
+
+inline Bend *to_bend(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_bend());
+    return static_cast<Bend *>(e);
+}
+
+inline const Bend *to_bend(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_bend());
+    return static_cast<const Bend *>(e);
+}
 } // namespace mu::engraving

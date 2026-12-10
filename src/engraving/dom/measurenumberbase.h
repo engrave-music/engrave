@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include "measure.h"
 #include "textbase.h"
 
 namespace mu::engraving {

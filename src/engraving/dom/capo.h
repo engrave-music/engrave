@@ -52,4 +52,14 @@ private:
     CapoParams params_;
     bool should_automatically_generate_text_ = true;
 };
+
+inline Capo *to_capo(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_capo());
+    return static_cast<Capo *>(e);
+}
+
+inline const Capo *to_capo(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_capo());
+    return static_cast<const Capo *>(e);
+}
 } // namespace mu::engraving

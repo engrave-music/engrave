@@ -67,4 +67,14 @@ private:
 
     bool align_right_of_rehearsal_mark_ = true;
 };
+
+inline GradualTempoChange *to_gradual_tempo_change(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_gradual_tempo_change());
+    return static_cast<GradualTempoChange *>(e);
+}
+
+inline const GradualTempoChange *to_gradual_tempo_change(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_gradual_tempo_change());
+    return static_cast<const GradualTempoChange *>(e);
+}
 } // namespace mu::engraving

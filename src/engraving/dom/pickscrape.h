@@ -35,4 +35,14 @@ public:
     PropertyValue property_default_impl(Pid property_id) const;
     Sid get_property_style_impl(Pid) const;
 };
+
+inline PickScrape *to_pick_scrape(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_pick_scrape());
+    return static_cast<PickScrape *>(e);
+}
+
+inline const PickScrape *to_pick_scrape(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_pick_scrape());
+    return static_cast<const PickScrape *>(e);
+}
 } // namespace mu::engraving

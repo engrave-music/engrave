@@ -118,4 +118,14 @@ private:
 
     double stretch_ = 1.0;
 };
+
+inline Arpeggio *to_arpeggio(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_arpeggio() || e->is_chord_bracket());
+    return static_cast<Arpeggio *>(e);
+}
+
+inline const Arpeggio *to_arpeggio(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_arpeggio() || e->is_chord_bracket());
+    return static_cast<const Arpeggio *>(e);
+}
 } // namespace mu::engraving

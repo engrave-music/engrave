@@ -61,4 +61,14 @@ private:
     bool play_ = true;
     bool apply_to_all_staves_ = true;
 };
+
+inline SoundFlag *to_sound_flag(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_sound_flag());
+    return static_cast<SoundFlag *>(e);
+}
+
+inline const SoundFlag *to_sound_flag(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_sound_flag());
+    return static_cast<const SoundFlag *>(e);
+}
 } // namespace mu::engraving

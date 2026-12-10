@@ -86,6 +86,16 @@ private:
     bool center_on_symbol_ = true;
 };
 
+inline Marker *to_marker(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_marker());
+    return static_cast<Marker *>(e);
+}
+
+inline const Marker *to_marker(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_marker());
+    return static_cast<const Marker *>(e);
+}
+
 struct MarkerTypeTableItem {
     MarkerType type;
     loia::StrView text;

@@ -102,4 +102,14 @@ private:
     bool enabled_ = true;
     loia::Vec<PartId> origin_parts_;
 };
+
+inline SharedPart *to_shared_part(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_shared_part());
+    return static_cast<SharedPart *>(e);
+}
+
+inline const SharedPart *to_shared_part(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_shared_part());
+    return static_cast<const SharedPart *>(e);
+}
 } // namespace mu::engraving

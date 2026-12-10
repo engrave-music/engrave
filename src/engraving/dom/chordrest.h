@@ -32,6 +32,7 @@
 #include "fermata.h"
 
 namespace mu::engraving {
+struct Breath;
 enum class CrossMeasure : signed char { UNKNOWN = -1, NONE = 0, FIRST, SECOND };
 
 struct Articulation;
@@ -76,18 +77,7 @@ public:
 
     void unlink_tracked_impl();
 
-    Segment *segment() const noexcept {
-        const ObjectId p = parent_id();
-        if (p.type() == ElementType::SEGMENT) {
-            return resolve_dom_handle(score_, DomHandle<Segment>{p.id});
-        }
-        if (is_chord()) {
-            EngravingObject *e = ownership_parent();
-            for (; e && !e->is_segment(); e = e->ownership_parent()) {}
-            return to_segment(e);
-        }
-        return nullptr;
-    }
+    Segment *segment() const noexcept;
 
     void set_beam_mode(BeamMode m) { beam_mode_ = m; }
 
@@ -287,4 +277,14 @@ private:
     int staff_move_ = 0;        // -1, 0, +1, used for crossbeaming
     int stored_staff_move_ = 0; // used to remember and re-apply staff move if needed
 };
+
+inline ChordRest *to_chord_rest(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_chord_rest());
+    return static_cast<ChordRest *>(e);
+}
+
+inline const ChordRest *to_chord_rest(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_chord_rest());
+    return static_cast<const ChordRest *>(e);
+}
 } // namespace mu::engraving

@@ -35,7 +35,7 @@ struct Chord;
 } // namespace mu::engraving
 
 namespace mu::iex::guitarpro {
-constexpr int gp_pitch_per_quartertone = 25;
+inline constexpr int gp_pitch_per_quartertone = 25;
 
 // ---- shared types ----
 

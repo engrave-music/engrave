@@ -40,4 +40,14 @@ private:
 
     loia::String text_;
 };
+
+inline HarmonicMark *to_harmonic_mark(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_harmonic_mark());
+    return static_cast<HarmonicMark *>(e);
+}
+
+inline const HarmonicMark *to_harmonic_mark(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_harmonic_mark());
+    return static_cast<const HarmonicMark *>(e);
+}
 } // namespace mu::engraving

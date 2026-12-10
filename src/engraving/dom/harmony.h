@@ -39,6 +39,7 @@
 
 namespace mu::engraving {
 struct ChordDescription;
+struct FretDiagram;
 struct ParsedChord;
 struct Score;
 
@@ -511,4 +512,14 @@ private:
     loia::String font_family_ = "";
     FontStyle font_style_;
 };
+
+inline Harmony *to_harmony(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_harmony());
+    return static_cast<Harmony *>(e);
+}
+
+inline const Harmony *to_harmony(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_harmony());
+    return static_cast<const Harmony *>(e);
+}
 } // namespace mu::engraving

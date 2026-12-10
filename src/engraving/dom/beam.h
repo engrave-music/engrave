@@ -251,4 +251,14 @@ private:
     loia::Vec<NotePosition> note_positions_;
     loia::Vec<TremAnchor> trem_anchors_;
 };
+
+inline Beam *to_beam(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_beam());
+    return static_cast<Beam *>(e);
+}
+
+inline const Beam *to_beam(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_beam());
+    return static_cast<const Beam *>(e);
+}
 } // namespace mu::engraving

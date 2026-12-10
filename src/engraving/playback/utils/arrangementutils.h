@@ -87,17 +87,17 @@ inline int ticks_from_tempo_and_duration(const double beats_per_second, const mu
     return (duration * beats_per_second * ticks_per_beat) / 1000000;
 }
 
-static constexpr int crotchet_ticks = Constants::division;
-static constexpr int quaver_ticks = Constants::division / 2;
-static constexpr int semiquaver_ticks = Constants::division / 4;
-static constexpr int demisemiquaver_ticks = Constants::division / 8;
+inline constexpr int crotchet_ticks = Constants::division;
+inline constexpr int quaver_ticks = Constants::division / 2;
+inline constexpr int semiquaver_ticks = Constants::division / 4;
+inline constexpr int demisemiquaver_ticks = Constants::division / 8;
 
-static const double prestissimo_bps_bound = muse::real_round(200 /*bpm*/ / 60.f /*secs*/, 2);
-static const double presto_bps_bound = muse::real_round(168 /*bpm*/ / 60.f /*secs*/, 2);
-static const double allegro_bps_bound = muse::real_round(120 /*bpm*/ / 60.f /*secs*/, 2);
-static const double moderato_bps_bound = muse::real_round(108 /*bpm*/ / 60.f /*secs*/, 2);
-static const double andante_bps_bound = muse::real_round(76 /*bpm*/ / 60.f /*secs*/, 2);
-static const double adagio_bps_bound = muse::real_round(66 /*bpm*/ / 60.f /*secs*/, 2);
-static const double lento_bps_bound = muse::real_round(40 /*bpm*/ / 60.f /*secs*/, 2);
-static const double grave_bps_bound = muse::real_round(20 /*bpm*/ / 60.f /*secs*/, 2);
+inline const double prestissimo_bps_bound = muse::real_round(200 /*bpm*/ / 60.f /*secs*/, 2);
+inline const double presto_bps_bound = muse::real_round(168 /*bpm*/ / 60.f /*secs*/, 2);
+inline const double allegro_bps_bound = muse::real_round(120 /*bpm*/ / 60.f /*secs*/, 2);
+inline const double moderato_bps_bound = muse::real_round(108 /*bpm*/ / 60.f /*secs*/, 2);
+inline const double andante_bps_bound = muse::real_round(76 /*bpm*/ / 60.f /*secs*/, 2);
+inline const double adagio_bps_bound = muse::real_round(66 /*bpm*/ / 60.f /*secs*/, 2);
+inline const double lento_bps_bound = muse::real_round(40 /*bpm*/ / 60.f /*secs*/, 2);
+inline const double grave_bps_bound = muse::real_round(20 /*bpm*/ / 60.f /*secs*/, 2);
 } // namespace mu::engraving

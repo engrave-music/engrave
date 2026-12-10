@@ -148,4 +148,14 @@ private:
     loia::Array<Text *, ::mu::engraving::max_headers> header_texts_{};
     loia::Array<Text *, ::mu::engraving::max_footers> footer_texts_{};
 };
+
+inline Page *to_page(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_page());
+    return static_cast<Page *>(e);
+}
+
+inline const Page *to_page(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_page());
+    return static_cast<const Page *>(e);
+}
 } // namespace mu::engraving

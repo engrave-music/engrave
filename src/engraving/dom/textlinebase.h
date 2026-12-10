@@ -142,5 +142,15 @@ public:
     void reset_impl();
 };
 
+inline TextLineBase *to_text_line_base(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_text_line_base());
+    return static_cast<TextLineBase *>(e);
+}
+
+inline const TextLineBase *to_text_line_base(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_text_line_base());
+    return static_cast<const TextLineBase *>(e);
+}
+
 inline bool is_system_text_line(const EngravingItem *element) { return element && element->is_text_line_base() && element->system_flag(); }
 } // namespace mu::engraving

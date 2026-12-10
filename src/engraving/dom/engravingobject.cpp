@@ -23,6 +23,7 @@
 #include "engravingobject.h"
 
 #include <loia/algo.h>
+#include <loia/alloc.h>
 #include <loia/types.h>
 
 #include "../editing/addremoveelement.h"
@@ -65,6 +66,101 @@ using namespace mu::engraving;
 namespace mu::engraving {
 static_assert(!__is_polymorphic(EngravingObject));
 static_assert(sizeof(EngravingObject) == 48, "EngravingObject size must not grow");
+
+loia::u64 PropertyFlagsStorage::copy_heap(const loia::u64 *src) {
+    const loia::usize count = static_cast<loia::usize>(src[0]);
+    const loia::usize words = word_count_for(count);
+    loia::u64 *dst = alloc_heap(count);
+    for (loia::usize w = 0; w < words; ++w) {
+        dst[1u + w] = src[1u + w];
+    }
+    return static_cast<loia::u64>(reinterpret_cast<loia::uptr>(dst));
+}
+
+void PropertyFlagsStorage::assign_from_heap(const PropertyFlagsStorage &other) {
+    if (other.is_heap()) {
+        const loia::u64 *src = other.heap_ptr();
+        const loia::usize count = static_cast<loia::usize>(src[0]);
+        const loia::usize words = word_count_for(count);
+        loia::u64 *dst = nullptr;
+        if (is_heap() && word_count_for(static_cast<loia::usize>(heap_ptr()[0])) == words) {
+            dst = heap_ptr();
+            dst[0] = static_cast<loia::u64>(count);
+        } else {
+            dst = alloc_heap(count);
+            if (is_heap()) {
+                free_heap(heap_ptr());
+            }
+        }
+        for (loia::usize w = 0; w < words; ++w) {
+            dst[1u + w] = src[1u + w];
+        }
+        raw_ = static_cast<loia::u64>(reinterpret_cast<loia::uptr>(dst));
+    } else {
+        if (is_heap()) {
+            free_heap(heap_ptr());
+        }
+        raw_ = other.raw_;
+    }
+}
+
+void PropertyFlagsStorage::reset_slow(loia::usize count, PropertyFlags fill) {
+    const loia::u64 fill_bits = static_cast<loia::u64>(static_cast<loia::u8>(fill)) & loia::u64{3};
+    const loia::u64 word_pattern = loia::u64{0x5555555555555555ULL} * fill_bits;
+    if (count == 0) {
+        if (is_heap()) {
+            free_heap(heap_ptr());
+        }
+        raw_ = 0;
+        return;
+    }
+    if (count <= inline_capacity) {
+        if (is_heap()) {
+            free_heap(heap_ptr());
+        }
+        const loia::u64 mask = (loia::u64{1} << (2u * count)) - loia::u64{1};
+        raw_ = ((word_pattern & mask) << 1u) | loia::u64{1};
+        return;
+    }
+    const loia::usize words = word_count_for(count);
+    loia::u64 *data = nullptr;
+    if (is_heap() && word_count_for(static_cast<loia::usize>(heap_ptr()[0])) == words) {
+        data = heap_ptr();
+        data[0] = static_cast<loia::u64>(count);
+    } else {
+        data = alloc_heap(count);
+        if (is_heap()) {
+            free_heap(heap_ptr());
+        }
+        raw_ = static_cast<loia::u64>(reinterpret_cast<loia::uptr>(data));
+    }
+    for (loia::usize w = 0; w < words; ++w) {
+        data[1u + w] = word_pattern;
+    }
+    const loia::usize tail = count % flags_per_word;
+    if (tail != 0) {
+        data[words] &= (loia::u64{1} << (2u * tail)) - loia::u64{1};
+    }
+}
+
+loia::u64 *PropertyFlagsStorage::alloc_heap(loia::usize count) {
+    const loia::usize total_words = 1u + word_count_for(count);
+    auto *data = static_cast<loia::u64 *>(loia::alloc_bytes(total_words * sizeof(loia::u64), alignof(loia::u64)));
+    if (!data) {
+        loia::oom_abort();
+    }
+    data[0] = static_cast<loia::u64>(count);
+    return data;
+}
+
+void PropertyFlagsStorage::free_heap(loia::u64 *data) noexcept {
+    const loia::usize total_words = 1u + word_count_for(static_cast<loia::usize>(data[0]));
+    loia::free_bytes(data, total_words * sizeof(loia::u64), alignof(loia::u64));
+}
+
+MasterScore *EngravingObject::master_score() const { return score_->master_score(); }
+
+const MStyle &EngravingObject::style() const { return score_->style(); }
 
 bool EngravingObject::is_inherently_layout_owned(ElementType type, const EngravingObject *parent) noexcept {
     switch (type) {

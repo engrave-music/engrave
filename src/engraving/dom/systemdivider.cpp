@@ -31,6 +31,12 @@ using namespace mu;
 using namespace mu::engraving;
 
 namespace mu::engraving {
+
+System *SystemDivider::system() const {
+    auto *parent = ownership_parent();
+    return parent && parent->is_system() ? to_system(parent) : nullptr;
+}
+
 //---------------------------------------------------------
 //   SystemDivider
 //---------------------------------------------------------

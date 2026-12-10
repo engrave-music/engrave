@@ -55,6 +55,7 @@
 #include "score.h"
 #include "staff.h"
 #include "staffstate.h"
+#include "stringtunings.h"
 #include "system.h"
 #include "timesig.h"
 #include "tuplet.h"

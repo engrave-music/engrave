@@ -65,13 +65,13 @@ struct Slur;
 } // namespace mu::engraving
 
 namespace mu::iex::guitarpro {
-static constexpr int gp_max_lyric_lines = 5;
-static constexpr int gp_max_track_number = 32;
-static constexpr int gp_max_string_number = 7;
-static constexpr int gp_default_percussion_channel = 9;
-static constexpr int gp_invalid_keysig = 127;
-static constexpr int gp_volta_binary = 1;
-static constexpr int gp_volta_flags = 2;
+inline constexpr int gp_max_lyric_lines = 5;
+inline constexpr int gp_max_track_number = 32;
+inline constexpr int gp_max_string_number = 7;
+inline constexpr int gp_default_percussion_channel = 9;
+inline constexpr int gp_invalid_keysig = 127;
+inline constexpr int gp_volta_binary = 1;
+inline constexpr int gp_volta_flags = 2;
 
 mu::engraving::Err import_gtp(mu::engraving::MasterScore *score, muse::io::IODevice *io, bool experimental);
 

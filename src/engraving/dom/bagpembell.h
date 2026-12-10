@@ -105,4 +105,14 @@ private:
 
     EmbellishmentType embel_type_;
 };
+
+inline BagpipeEmbellishment *to_bagpipe_embellishment(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_bagpipe_embellishment());
+    return static_cast<BagpipeEmbellishment *>(e);
+}
+
+inline const BagpipeEmbellishment *to_bagpipe_embellishment(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_bagpipe_embellishment());
+    return static_cast<const BagpipeEmbellishment *>(e);
+}
 } // namespace mu::engraving

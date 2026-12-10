@@ -49,10 +49,10 @@ namespace muse::mpe {
 // common
 using usecs_t = loia::i64; // microseconds
 using percentage_t = loia::i32;
-constexpr percentage_t one_percent = 100;
-constexpr percentage_t fifty_percent = ::muse::mpe::one_percent * 50;
-constexpr percentage_t hundred_percent = ::muse::mpe::one_percent * 100;
-constexpr percentage_t ten_percent = ::muse::mpe::one_percent * 10;
+inline constexpr percentage_t one_percent = 100;
+inline constexpr percentage_t fifty_percent = ::muse::mpe::one_percent * 50;
+inline constexpr percentage_t hundred_percent = ::muse::mpe::one_percent * 100;
+inline constexpr percentage_t ten_percent = ::muse::mpe::one_percent * 10;
 
 constexpr inline float percentage_to_factor(const percentage_t percents) {
     return static_cast<float>(percents) / static_cast<float>(::muse::mpe::hundred_percent);
@@ -70,14 +70,14 @@ using voice_layer_idx_t = loia::u8;
 using staff_layer_idx_t = loia::u32;
 using layer_idx_t = loia::u32;
 
-static constexpr duration_t infinite_duration = loia::max_value<duration_t>();
+inline constexpr duration_t infinite_duration = loia::max_value<duration_t>();
 
 struct TimestampAndDuration {
     timestamp_t timestamp = 0;
     duration_t duration = 0;
 };
 
-static constexpr voice_layer_idx_t max_voices = 4;
+inline constexpr voice_layer_idx_t max_voices = 4;
 
 constexpr inline layer_idx_t make_layer_idx(const staff_layer_idx_t staff_idx, const voice_layer_idx_t voice_idx) {
     return staff_idx * ::muse::mpe::max_voices + voice_idx;
@@ -166,16 +166,16 @@ enum class PitchClass : signed char {
     B = 11
 };
 
-constexpr int steps_per_octave = 12;
+inline constexpr int steps_per_octave = 12;
 
 using octave_t = loia::i8;
 using pitch_level_t = percentage_t;
 using PitchCurve = ValuesCurve<pitch_level_t>;
 
-constexpr pitch_level_t pitch_level_step = 50;
-constexpr pitch_level_t max_pitch_level = ::muse::mpe::hundred_percent;
+inline constexpr pitch_level_t pitch_level_step = 50;
+inline constexpr pitch_level_t max_pitch_level = ::muse::mpe::hundred_percent;
 
-constexpr int zero_pitch_level_midi_equivalent = 12; // C0 in MIDI standard
+inline constexpr int zero_pitch_level_midi_equivalent = 12; // C0 in MIDI standard
 
 constexpr inline pitch_level_t pitch_level(const PitchClass pitch_class, const octave_t octave) {
     return (::muse::mpe::pitch_level_step * ::muse::mpe::steps_per_octave * octave) +
@@ -377,12 +377,12 @@ inline bool is_ranged_articulation(const ArticulationType type) {
     return type == ArticulationType::LEGATO || type == ArticulationType::PEDAL || type == ArticulationType::MULTIBEND;
 }
 
-static const loia::String ordinary_playing_technique_code("ordinary_technique");
+inline const loia::String ordinary_playing_technique_code("ordinary_technique");
 
 using dynamic_level_t = percentage_t;
-constexpr dynamic_level_t max_dynamic_level = ::muse::mpe::hundred_percent;
-constexpr dynamic_level_t min_dynamic_level = 0;
-constexpr dynamic_level_t dynamic_level_step = 5 * ::muse::mpe::one_percent;
+inline constexpr dynamic_level_t max_dynamic_level = ::muse::mpe::hundred_percent;
+inline constexpr dynamic_level_t min_dynamic_level = 0;
+inline constexpr dynamic_level_t dynamic_level_step = 5 * ::muse::mpe::one_percent;
 
 inline dynamic_level_t dynamic_level_from_normalized(const real_t normalized) {
     return static_cast<dynamic_level_t>(loia::lround(normalized.raw() * ::muse::mpe::max_dynamic_level));

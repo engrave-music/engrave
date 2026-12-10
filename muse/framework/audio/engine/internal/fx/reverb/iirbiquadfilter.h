@@ -33,8 +33,6 @@
  */
 
 namespace muse::audio::fx { namespace IirBiquadFilter {
-namespace { // private methods
-
 template <typename T>
 T inline sq(T x) {
     return x * x;
@@ -79,7 +77,6 @@ inline void biquad_coeffs_for_phi_coeffs(const loia::Array<double, 3> &C, double
     c1 = 0.5 * (loia::sqrt(C[0]) - loia::sqrt(C[1]));
     c2 = -0.25 * C[2] / c0;
 }
-} // namespace
 
 template <typename T>
 struct Coeffs {

@@ -92,4 +92,14 @@ private:
     bool show_text_ = true;
     bool show_bracket_ = true;
 };
+
+inline BracketItem *to_bracket_item(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_bracket_item());
+    return static_cast<BracketItem *>(e);
+}
+
+inline const BracketItem *to_bracket_item(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_bracket_item());
+    return static_cast<const BracketItem *>(e);
+}
 } // namespace mu::engraving

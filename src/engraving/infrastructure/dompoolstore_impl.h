@@ -133,38 +133,47 @@ struct DomPoolSnapshotTraits<T, loia::enable_if_t<loia::is_base_of_v<EngravingOb
     static void before_destroy(T &obj) noexcept { obj.clear_dom_links_for_rollback(); }
 };
 
-struct DomPoolStore::Pools {
-    explicit Pools(bool layout_pool) noexcept
-        : is_layout_pool(layout_pool)
-#define ENGRAVE_DOM_POOL_TYPE(Type, Tag, ChunkSize, IsLeaf) , pool_##Tag(ElementType::Tag, layout_pool)
-#include "dompooltypes.inc"
-#undef ENGRAVE_DOM_POOL_TYPE
-    {
+template <typename Entry>
+struct DomPoolSlot {
+    explicit DomPoolSlot(bool layout_pool) noexcept : pool(Entry::type, layout_pool) {}
+
+    TypedDomPool<typename Entry::Type, Entry::chunk_size> pool;
+};
+
+template <typename Registry>
+struct DomPoolSet;
+
+// One base per registry entry: a flat pack expansion instead of recursive instantiation over 105 types.
+// Pools are constructed in registry order and destroyed in reverse.
+template <typename... Entries>
+struct DomPoolSet<DomPoolRegistry<Entries...>> : DomPoolSlot<Entries>... {
+    explicit DomPoolSet(bool layout_pool) noexcept : DomPoolSlot<Entries>(layout_pool)... {}
+
+    template <typename Fn>
+    void for_each_slot(Fn &&fn) {
+        (fn(static_cast<DomPoolSlot<Entries> &>(*this)), ...);
     }
 
-    bool is_layout_pool = false;
-#define ENGRAVE_DOM_POOL_TYPE(Type, Tag, ChunkSize, IsLeaf) TypedDomPool<Type, ChunkSize> pool_##Tag;
-#include "dompooltypes.inc"
-#undef ENGRAVE_DOM_POOL_TYPE
+    template <typename Fn>
+    void for_each_slot(Fn &&fn) const {
+        (fn(static_cast<const DomPoolSlot<Entries> &>(*this)), ...);
+    }
+};
+
+struct DomPoolStore::Pools : DomPoolSet<PooledDomTypes> {
+    using DomPoolSet::DomPoolSet;
 
     template <typename T>
     auto &typed() noexcept {
         static_assert(DomPoolTypeTraits<T>::is_pooled, "Type is not registered in DomPoolStore");
-        return typed_impl(static_cast<T *>(nullptr));
+        return static_cast<DomPoolSlot<decltype(PooledDomTypes::entry_for(DomPoolTypeTag<T>{}))> &>(*this).pool;
     }
 
     template <typename T>
     const auto &typed() const noexcept {
         static_assert(DomPoolTypeTraits<T>::is_pooled, "Type is not registered in DomPoolStore");
-        return typed_impl(static_cast<const T *>(nullptr));
+        return static_cast<const DomPoolSlot<decltype(PooledDomTypes::entry_for(DomPoolTypeTag<T>{}))> &>(*this).pool;
     }
-
-private:
-#define ENGRAVE_DOM_POOL_TYPE(Type, Tag, ChunkSize, IsLeaf)                           \
-    TypedDomPool<Type, ChunkSize> &typed_impl(Type *) noexcept { return pool_##Tag; } \
-    const TypedDomPool<Type, ChunkSize> &typed_impl(const Type *) const noexcept { return pool_##Tag; }
-#include "dompooltypes.inc"
-#undef ENGRAVE_DOM_POOL_TYPE
 };
 
 template <typename T, typename ConstructFn>

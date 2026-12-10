@@ -69,4 +69,14 @@ public:
 private:
     loia::Vec<int> endings_;
 };
+
+inline Volta *to_volta(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_volta());
+    return static_cast<Volta *>(e);
+}
+
+inline const Volta *to_volta(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_volta());
+    return static_cast<const Volta *>(e);
+}
 } // namespace mu::engraving

@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include "note.h"
 #include "tie.h"
 
 namespace mu::engraving {
@@ -54,4 +55,14 @@ public:
 
     Note *start_note_impl() const;
 };
+
+inline PartialTie *to_partial_tie(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_partial_tie());
+    return static_cast<PartialTie *>(e);
+}
+
+inline const PartialTie *to_partial_tie(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_partial_tie());
+    return static_cast<const PartialTie *>(e);
+}
 } // namespace mu::engraving

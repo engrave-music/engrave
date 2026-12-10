@@ -47,4 +47,14 @@ public:
     bool set_property_impl(Pid id, const PropertyValue &);
     PropertyValue get_property_impl(Pid id) const;
 };
+
+inline TextLine *to_text_line(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_text_line());
+    return static_cast<TextLine *>(e);
+}
+
+inline const TextLine *to_text_line(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_text_line());
+    return static_cast<const TextLine *>(e);
+}
 } // namespace mu::engraving

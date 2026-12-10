@@ -34,6 +34,7 @@ struct Painter;
 } // namespace muse::draw
 
 namespace mu::engraving {
+struct Expression;
 struct Measure;
 struct Segment;
 
@@ -169,4 +170,14 @@ private:
     double left_drag_offset_ = 0.0;
     double right_drag_offset_ = 0.0;
 };
+
+inline Dynamic *to_dynamic(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_dynamic());
+    return static_cast<Dynamic *>(e);
+}
+
+inline const Dynamic *to_dynamic(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_dynamic());
+    return static_cast<const Dynamic *>(e);
+}
 } // namespace mu::engraving

@@ -35,6 +35,7 @@
 
 namespace mu::engraving {
 struct Note;
+struct WhammyBar;
 
 enum class GuitarBendType : unsigned char {
     BEND,
@@ -235,4 +236,14 @@ private:
     bool is_slack_ = false;
     loia::Optional<float> target_time_factor_;
 };
+
+inline GuitarBend *to_guitar_bend(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_guitar_bend());
+    return static_cast<GuitarBend *>(e);
+}
+
+inline const GuitarBend *to_guitar_bend(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_guitar_bend());
+    return static_cast<const GuitarBend *>(e);
+}
 } // namespace mu::engraving

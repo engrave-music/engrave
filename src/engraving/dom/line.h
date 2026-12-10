@@ -164,4 +164,14 @@ private:
     double dash_gap_len_ = 5.0;
     bool diagonal_ = false;
 };
+
+inline SLine *to_s_line(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_s_line());
+    return static_cast<SLine *>(e);
+}
+
+inline const SLine *to_s_line(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_s_line());
+    return static_cast<const SLine *>(e);
+}
 } // namespace mu::engraving

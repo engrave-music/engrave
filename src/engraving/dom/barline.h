@@ -26,27 +26,29 @@
 #include <loia/optional.h>
 
 #include "engravingitem.h"
+#include "measure.h"
+#include "segment.h"
 
 namespace mu::engraving {
 struct Factory;
-struct Segment;
+struct PlayCountText;
 
-static constexpr int min_barline_fromto_dist = 2;
-static constexpr int min_barline_span_fromto = -2;
+inline constexpr int min_barline_fromto_dist = 2;
+inline constexpr int min_barline_span_fromto = -2;
 
 // bar line span for 1-line staves is special: goes from 2sp above the line to 2sp below the line;
-static constexpr int barline_span_1_linestaff_from = -4;
-static constexpr int barline_span_1_linestaff_to = 4;
+inline constexpr int barline_span_1_linestaff_from = -4;
+inline constexpr int barline_span_1_linestaff_to = 4;
 
 // data for some preset bar line span types
-static constexpr int barline_span_tic_k1_from = -1;
-static constexpr int barline_span_tic_k1_to = -7;
-static constexpr int barline_span_tic_k2_from = -2;
-static constexpr int barline_span_tic_k2_to = -6;
-static constexpr int barline_span_shor_t1_from = 2;
-static constexpr int barline_span_shor_t1_to = -2;
-static constexpr int barline_span_shor_t2_from = 1;
-static constexpr int barline_span_shor_t2_to = -1;
+inline constexpr int barline_span_tic_k1_from = -1;
+inline constexpr int barline_span_tic_k1_to = -7;
+inline constexpr int barline_span_tic_k2_from = -2;
+inline constexpr int barline_span_tic_k2_to = -6;
+inline constexpr int barline_span_shor_t1_from = 2;
+inline constexpr int barline_span_shor_t1_to = -2;
+inline constexpr int barline_span_shor_t2_from = 1;
+inline constexpr int barline_span_shor_t2_to = -1;
 
 //
 //   @P barLineType  enum  (BarLineType.NORMAL, .DOUBLE, .START_REPEAT, .END_REPEAT, .BROKEN, .END, .END_START_REPEAT, .DOTTED)
@@ -149,4 +151,14 @@ private:
 
     int play_count_ = -1; // For use during copy & paste
 };
+
+inline BarLine *to_bar_line(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_bar_line());
+    return static_cast<BarLine *>(e);
+}
+
+inline const BarLine *to_bar_line(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_bar_line());
+    return static_cast<const BarLine *>(e);
+}
 } // namespace mu::engraving

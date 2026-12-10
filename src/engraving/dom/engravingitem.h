@@ -54,6 +54,7 @@ struct LayoutDataStore;
 
 namespace mu::engraving {
 struct EngravingConfiguration;
+struct System;
 
 template <typename T>
 inline void dump(const ld_field<T> &f, loia::String &out) {
@@ -555,7 +556,7 @@ public:
     staff_idx_t v_staff_idx_impl() const;
     voice_idx_t voice() const;
     void set_voice(voice_idx_t v);
-    inline Staff *staff() const noexcept;
+    Staff *staff() const noexcept;
 
     bool has_staff() const noexcept { return track_ != muse::nidx; }
 
@@ -864,6 +865,16 @@ private:
     void set_has_left_parenthesis(bool v, bool add_to_linked = true, bool generated = false);
     void set_has_right_parenthesis(bool v, bool add_to_linked = true, bool generated = false);
 };
+
+inline EngravingItem *to_engraving_item(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_engraving_item());
+    return static_cast<EngravingItem *>(e);
+}
+
+inline const EngravingItem *to_engraving_item(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_engraving_item());
+    return static_cast<const EngravingItem *>(e);
+}
 
 static_assert(!__is_polymorphic(EngravingItem));
 static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) <= 136);

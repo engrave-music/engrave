@@ -50,4 +50,14 @@ public:
 private:
     NoteLineEndPlacement line_end_placement_ = NoteLineEndPlacement::OFFSET_ENDS;
 };
+
+inline NoteLine *to_note_line(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_note_line());
+    return static_cast<NoteLine *>(e);
+}
+
+inline const NoteLine *to_note_line(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_note_line());
+    return static_cast<const NoteLine *>(e);
+}
 } // namespace mu::engraving

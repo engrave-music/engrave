@@ -38,6 +38,7 @@
 #include "../dom/system.h"
 #include "../dom/tremolotwochord.h"
 #include "chordlayout.h"
+#include "engraving/dom/beam.h"
 #include "log.h"
 #include "stemlayout.h"
 #include "tlayout.h"

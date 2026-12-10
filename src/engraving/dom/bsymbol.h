@@ -72,4 +72,14 @@ private:
     loia::Vec<ItemId> leafs_;
     Align align_ = {AlignH::LEFT, AlignV::BASELINE};
 };
+
+inline BSymbol *to_b_symbol(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_b_symbol());
+    return static_cast<BSymbol *>(e);
+}
+
+inline const BSymbol *to_b_symbol(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_b_symbol());
+    return static_cast<const BSymbol *>(e);
+}
 } // namespace mu::engraving

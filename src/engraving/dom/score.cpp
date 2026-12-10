@@ -3141,31 +3141,4 @@ void Score::set_loop_boundary_tick(LoopBoundaryType type, Fraction tick) { maste
 int ScoreLoad::loading_ = 0;
 
 Score *Score::resolve_score_slot(DomId id) const noexcept { return score_slots_ ? score_slots_->get(id) : nullptr; }
-
-template EngravingObject *resolve_dom_handle<EngravingObject>(const Score *, DomHandle<EngravingObject>) noexcept;
-template EngravingItem *resolve_dom_handle<EngravingItem>(const Score *, DomHandle<EngravingItem>) noexcept;
-template Note *resolve_dom_handle<Note>(const Score *, DomHandle<Note>) noexcept;
-template Chord *resolve_dom_handle<Chord>(const Score *, DomHandle<Chord>) noexcept;
-template Articulation *resolve_dom_handle<Articulation>(const Score *, DomHandle<Articulation>) noexcept;
-template Lyrics *resolve_dom_handle<Lyrics>(const Score *, DomHandle<Lyrics>) noexcept;
-template LyricsLine *resolve_dom_handle<LyricsLine>(const Score *, DomHandle<LyricsLine>) noexcept;
-template Accidental *resolve_dom_handle<Accidental>(const Score *, DomHandle<Accidental>) noexcept;
-template Arpeggio *resolve_dom_handle<Arpeggio>(const Score *, DomHandle<Arpeggio>) noexcept;
-template Beam *resolve_dom_handle<Beam>(const Score *, DomHandle<Beam>) noexcept;
-template Tie *resolve_dom_handle<Tie>(const Score *, DomHandle<Tie>) noexcept;
-template TremoloTwoChord *resolve_dom_handle<TremoloTwoChord>(const Score *, DomHandle<TremoloTwoChord>) noexcept;
-template TremoloSingleChord *resolve_dom_handle<TremoloSingleChord>(const Score *, DomHandle<TremoloSingleChord>) noexcept;
-template Parenthesis *resolve_dom_handle<Parenthesis>(const Score *, DomHandle<Parenthesis>) noexcept;
-template FiguredBassItem *resolve_dom_handle<FiguredBassItem>(const Score *, DomHandle<FiguredBassItem>) noexcept;
-template Staff *resolve_dom_handle<Staff>(const Score *, DomHandle<Staff>) noexcept;
-template Part *resolve_dom_handle<Part>(const Score *, DomHandle<Part>) noexcept;
-template SharedPart *resolve_dom_handle<SharedPart>(const Score *, DomHandle<SharedPart>) noexcept;
-template BracketItem *resolve_dom_handle<BracketItem>(const Score *, DomHandle<BracketItem>) noexcept;
-template MeasureBase *resolve_dom_handle<MeasureBase>(const Score *, DomHandle<MeasureBase>) noexcept;
-template Measure *resolve_dom_handle<Measure>(const Score *, DomHandle<Measure>) noexcept;
-template MeasureNumber *resolve_dom_handle<MeasureNumber>(const Score *, DomHandle<MeasureNumber>) noexcept;
-template MMRestRange *resolve_dom_handle<MMRestRange>(const Score *, DomHandle<MMRestRange>) noexcept;
-template Spacer *resolve_dom_handle<Spacer>(const Score *, DomHandle<Spacer>) noexcept;
-template Segment *resolve_dom_handle<Segment>(const Score *, DomHandle<Segment>) noexcept;
-template Tuplet *resolve_dom_handle<Tuplet>(const Score *, DomHandle<Tuplet>) noexcept;
 } // namespace mu::engraving

@@ -35,4 +35,14 @@ public:
     PropertyValue property_default_impl(Pid property_id) const;
     Sid get_property_style_impl(Pid) const;
 };
+
+inline WhammyBar *to_whammy_bar(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_whammy_bar());
+    return static_cast<WhammyBar *>(e);
+}
+
+inline const WhammyBar *to_whammy_bar(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_whammy_bar());
+    return static_cast<const WhammyBar *>(e);
+}
 } // namespace mu::engraving

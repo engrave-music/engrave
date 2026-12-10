@@ -157,4 +157,14 @@ private:
     int top_pitch_ = ::mu::engraving::invalid_pitch, bottom_pitch_ = ::mu::engraving::invalid_pitch;
     int top_tpc_ = Tpc::TPC_INVALID, bottom_tpc_ = Tpc::TPC_INVALID;
 };
+
+inline Ambitus *to_ambitus(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_ambitus());
+    return static_cast<Ambitus *>(e);
+}
+
+inline const Ambitus *to_ambitus(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_ambitus());
+    return static_cast<const Ambitus *>(e);
+}
 } // namespace mu::engraving

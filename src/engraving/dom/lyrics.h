@@ -26,7 +26,10 @@
 #include <loia/vec.h>
 
 #include "../types/types.h"
+#include "chordrest.h"
 #include "line.h"
+#include "measure.h"
+#include "segment.h"
 #include "textbase.h"
 
 namespace mu::engraving {
@@ -132,6 +135,16 @@ private:
     bool avoid_barlines_ = true;
 };
 
+inline Lyrics *to_lyrics(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_lyrics());
+    return static_cast<Lyrics *>(e);
+}
+
+inline const Lyrics *to_lyrics(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_lyrics());
+    return static_cast<const Lyrics *>(e);
+}
+
 //---------------------------------------------------------
 //   LyricsLine
 ///   \cond PLUGIN_API \private \endcond
@@ -191,6 +204,16 @@ protected:
     LyricsId next_lyrics_{};
 };
 
+inline LyricsLine *to_lyrics_line(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_lyrics_line());
+    return static_cast<LyricsLine *>(e);
+}
+
+inline const LyricsLine *to_lyrics_line(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_lyrics_line());
+    return static_cast<const LyricsLine *>(e);
+}
+
 struct PartialLyricsLine final : LyricsLine {
 private:
     DECLARE_CLASSOF(ElementType::PARTIAL_LYRICSLINE)
@@ -230,4 +253,14 @@ private:
     int verse_ = 0;
     AutoOnOff center_between_staves_ = AutoOnOff::AUTO;
 };
+
+inline PartialLyricsLine *to_partial_lyrics_line(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_partial_lyrics_line());
+    return static_cast<PartialLyricsLine *>(e);
+}
+
+inline const PartialLyricsLine *to_partial_lyrics_line(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_partial_lyrics_line());
+    return static_cast<const PartialLyricsLine *>(e);
+}
 } // namespace mu::engraving

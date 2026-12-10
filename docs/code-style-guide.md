@@ -98,6 +98,10 @@ Use `#pragma once` (never `#ifndef` include guards). Group includes in the follo
 #include "global/serialization/xmlstreamreader.h"
 ```
 
+- **No translation-unit-local entities in headers**: Namespace-scope functions and variables in headers are `inline` (`inline constexpr` for constants), never `static`, and headers never open an anonymous namespace. Internal linkage in a header is a TU-local exposure that blocks C++ modules.
+- **Casts travel with the type**: A `to_<type>()` downcast is defined right after its type in that type's header as a `static_cast`. Code that casts includes the type's header; a header that would need an include cycle for it defines the accessor out of line instead.
+- **No late definitions**: Do not define a member of one type at the bottom of another type's header to dodge include order. Move the body to a `.cpp` or make the dependency explicit. DOM handles resolve through `resolve_dom_handle()` (`infrastructure/dompoolstore.h`), which needs neither `Score` nor a leaf type to be complete.
+
 ## Unused Values, Assertions, and Error Handling
 
 - **Unused values**: Mark intentionally unused parameters/variables with `[[maybe_unused]]`. Discard `[[nodiscard]]` return values explicitly with `loia::ignore = expr;`, never `(void)` casts.

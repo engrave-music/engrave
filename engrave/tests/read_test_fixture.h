@@ -156,7 +156,7 @@ using engrave::PropertyRead;
 using mu::engraving::MasterScore;
 
 // A whole note in the engine's ticks, which is what a Fraction in the API counts.
-constexpr loia::i64 whole_note_ticks = 4 * mu::engraving::Constants::division;
+inline constexpr loia::i64 whole_note_ticks = 4 * mu::engraving::Constants::division;
 extern loia::String g_assets;
 extern loia::Vec<loia::String> g_corpus;
 extern engrave::Engine *g_engine;
@@ -290,9 +290,9 @@ void query_rows(loia::Span<const engrave::ElementInfo> elements, loia::BTreeMult
 /// set.
 void expect_same_rows(const loia::BTreeMultiSet<Row> &expected, const loia::BTreeMultiSet<Row> &actual, loia::StrView what);
 
-constexpr loia::StrView compared_types[] = {"Chord", "Rest", "MeasureRepeat", "Note", "Clef", "KeySig", "TimeSig"};
+inline constexpr loia::StrView compared_types[] = {"Chord", "Rest", "MeasureRepeat", "Note", "Clef", "KeySig", "TimeSig"};
 
-constexpr loia::StrView compared_props[] = {"pitch", "timesig", "concertKey"};
+inline constexpr loia::StrView compared_props[] = {"pitch", "timesig", "concertKey"};
 loia::Vec<loia::String> names(loia::Span<const loia::StrView> values);
 /// Every element of the comparison's types in one score, asked for measure window by
 /// measure window so that a large score stays under the result cap, and page by page
@@ -305,7 +305,7 @@ loia::Optional<loia::Box<engrave::Document>> open_with(loia::StrView type);
 
 loia::u64 layout_count(const mu::engraving::Score &score);
 
-constexpr loia::StrView repeat_edit_xml = R"(<score-partwise version="4.0">
+inline constexpr loia::StrView repeat_edit_xml = R"(<score-partwise version="4.0">
 <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
 <part id="P1"><measure number="1"><attributes><divisions>1</divisions>
 <time><beats>4</beats><beat-type>4</beat-type></time></attributes>

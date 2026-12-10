@@ -65,6 +65,20 @@ using namespace mu;
 using namespace mu::engraving;
 
 namespace mu::engraving {
+
+Segment *ChordRest::segment() const noexcept {
+    const ObjectId p = parent_id();
+    if (p.type() == ElementType::SEGMENT) {
+        return resolve_dom_handle(score_, DomHandle<Segment>{p.id});
+    }
+    if (is_chord()) {
+        EngravingObject *e = ownership_parent();
+        for (; e && !e->is_segment(); e = e->ownership_parent()) {}
+        return to_segment(e);
+    }
+    return nullptr;
+}
+
 const loia::Vec<ChordRest::JianpuDurationLineData> &ChordRest::jianpu_duration_lines() const {
     static const loia::Vec<JianpuDurationLineData> empty;
     return has_layout_data() ? ldata()->jianpu_duration_lines : empty;

@@ -82,4 +82,14 @@ private:
 
     PitchValues points_;
 };
+
+inline TremoloBar *to_tremolo_bar(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_tremolo_bar());
+    return static_cast<TremoloBar *>(e);
+}
+
+inline const TremoloBar *to_tremolo_bar(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_tremolo_bar());
+    return static_cast<const TremoloBar *>(e);
+}
 } // namespace mu::engraving

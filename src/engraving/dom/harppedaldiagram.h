@@ -43,7 +43,7 @@ enum class PedalPosition : unsigned char {
 enum HarpStringType : unsigned char { D, C, B, E, F, G, A };
 
 // Number of strings per octave on a harp
-static constexpr int harp_string_no = 7;
+inline constexpr int harp_string_no = 7;
 
 struct HarpPedalDiagram final : TextBase {
 private:
@@ -88,4 +88,14 @@ private:
 
     bool is_diagram_ = true;
 };
+
+inline HarpPedalDiagram *to_harp_pedal_diagram(EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_harp_pedal_diagram());
+    return static_cast<HarpPedalDiagram *>(e);
+}
+
+inline const HarpPedalDiagram *to_harp_pedal_diagram(const EngravingObject *e) {
+    LOIA_DEBUG_ASSERT(!e || e->is_harp_pedal_diagram());
+    return static_cast<const HarpPedalDiagram *>(e);
+}
 } // namespace mu::engraving
