@@ -22,6 +22,8 @@
 
 module muse.audio;
 
+import :dsp;
+import :smooth;
 import loia;
 import muse.global;
 

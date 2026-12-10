@@ -31,6 +31,7 @@ module;
 
 module muse.audio;
 
+import :encoders;
 import loia;
 import muse.global;
 

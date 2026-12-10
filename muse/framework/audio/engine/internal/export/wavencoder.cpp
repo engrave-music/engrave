@@ -26,6 +26,8 @@ module;
 
 module muse.audio;
 
+import :dsp;
+import :encoders;
 import loia;
 import muse.global;
 

@@ -8,6 +8,7 @@ module;
 
 module muse.audio;
 
+import :reverb;
 import loia;
 import muse.global;
 import muse.mpe;
@@ -15,6 +16,11 @@ import muse.mpe;
 using namespace muse;
 using namespace muse::audio;
 using namespace muse::audio::engine;
+
+OfflineRenderSession::Track::Track() = default;
+OfflineRenderSession::Track::~Track() = default;
+OfflineRenderSession::Track::Track(Track &&) noexcept = default;
+OfflineRenderSession::Track &OfflineRenderSession::Track::operator=(Track &&) noexcept = default;
 
 #ifdef ENGRAVE_PLAYBACK_HARNESS
 thread_local int OfflineRenderSession::fail_after_tracks = -1;

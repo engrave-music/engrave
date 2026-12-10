@@ -39,6 +39,286 @@ using namespace muse::mpe;
 static constexpr loia::u32 ctrl_on = 127;
 static constexpr loia::u32 ctrl_off = 0;
 
+loia::Expected<void, StoreLimit> FluidSequencer::load(const mpe::TrackEvents &events) {
+    OfflineCancellation::SequencerScope phase;
+    invalidate_chunk_plan();
+    const auto reset_all = [&] {
+        dynamic_layers_.clear();
+        dynamic_points_.clear();
+        main_stream_events_.clear();
+        seek_main_timeline();
+    };
+    const auto copy = [](auto &destination, const auto &source) -> loia::Expected<bool, StoreLimit> {
+        destination.clear();
+        if (const auto reserved = mpe::try_reserve_checked(destination, source.size()); !reserved) {
+            return loia::Unexpected(reserved.error());
+        }
+        for (loia::usize i = 0; i < source.size(); ++i) {
+            if (i % 4096 == 4095 && OfflineCancellation::requested()) return false;
+            if (!mpe::try_emplace_checked(destination, source[i])) {
+                return loia::Unexpected(StoreLimit{});
+            }
+        }
+        return true;
+    };
+    const auto copied_layers = copy(dynamic_layers_, events.dynamic_layers);
+    if (!copied_layers.has_value()) {
+        reset_all();
+        return loia::Unexpected(copied_layers.error());
+    }
+    if (!*copied_layers) {
+        reset_all();
+        return {};
+    }
+    const auto copied_points = copy(dynamic_points_, events.dynamic_points);
+    if (!copied_points.has_value()) {
+        reset_all();
+        return loia::Unexpected(copied_points.error());
+    }
+    if (!*copied_points) {
+        reset_all();
+        return {};
+    }
+
+    return update_main_stream_events(events);
+}
+
+loia::Expected<void, StoreLimit> FluidSequencer::advance(const msecs_t next_msecs, Buf<ChunkSlice> &plan) {
+    plan.clear();
+
+    if (!is_active_) {
+        if (!try_emplace_checked(plan, ChunkSlice{0, 0, 0, TimelineStream::OFF})) {
+            return loia::Unexpected(StoreLimit{});
+        }
+        return {};
+    }
+
+    // Empty sequence means to continue the previous sequence
+    if (!try_emplace_checked(plan, ChunkSlice{playback_position_.raw(), main_stream_events_.cursor, 0, TimelineStream::MAIN})) {
+        return loia::Unexpected(StoreLimit{});
+    }
+    playback_position_ += next_msecs;
+
+    if (main_stream_events_.cursor >= main_stream_events_.events.size()) {
+        return {};
+    }
+
+    return collect_slices(main_stream_events_, TimelineStream::MAIN, playback_position_.raw(), plan);
+}
+
+loia::Expected<loia::Span<const ChunkSlice>, StoreLimit> FluidSequencer::move_playback_forward(const msecs_t next_msecs) {
+    if (const auto res = advance(next_msecs, chunk_plan_); !res) {
+        chunk_plan_valid_ = false;
+        return loia::Unexpected(res.error());
+    }
+    chunk_plan_valid_ = true;
+    return chunk_plan_.as_span();
+}
+
+loia::Expected<loia::Span<const TimedMidiEvent>, StoreLimit> FluidSequencer::slice_events(const ChunkSlice &slice) const {
+    if (!chunk_plan_valid_) {
+        return loia::Unexpected(StoreLimit{"slice plan was invalidated by a sequencer state transition"});
+    }
+    if (slice.stream == TimelineStream::OFF) {
+        if (slice.first != 0 || slice.count != 0) {
+            return loia::Unexpected(StoreLimit{"slice range exceeds timeline size"});
+        }
+        return loia::Span<const TimedMidiEvent>{};
+    }
+    const auto &events = main_stream_events_.events;
+    const auto end = try_checked_grow<TimedMidiEvent>(slice.first, slice.count);
+    if (!end) {
+        return loia::Unexpected(end.error());
+    }
+    if (*end > events.size()) {
+        return loia::Unexpected(StoreLimit{"slice range exceeds timeline size"});
+    }
+    return loia::Span<const TimedMidiEvent>{events.data() + slice.first, slice.count};
+}
+
+template <class T, class Key>
+loia::Expected<bool, StoreLimit> FluidSequencer::bounded_stable_sort_by(Buf<T> &events, Key &&key) {
+    OfflineCancellation::SequencerScope phase;
+    constexpr loia::u32 k_block_size = k_sort_block_size;
+    if (OfflineCancellation::requested()) {
+        return false;
+    }
+    const auto total = static_cast<loia::u32>(events.size());
+    if (total <= 1) {
+        return true;
+    }
+
+    const auto by_key = [&key](const T &lhs, const T &rhs) noexcept { return key(lhs) < key(rhs); };
+
+    Buf<T> scratch;
+    const loia::u32 initial_scratch = loia::min(total, k_block_size);
+    if (const auto reserved = try_reserve_checked(scratch, total > k_block_size ? total : initial_scratch); !reserved) {
+        return loia::Unexpected(reserved.error());
+    }
+    scratch.resize(initial_scratch);
+
+    for (loia::u32 offset = 0; offset < total;) {
+        if (offset > 0 && OfflineCancellation::requested()) {
+            return false;
+        }
+        const loia::u32 block_end = next_sort_block_end(offset, total);
+        loia::stable_sort(events.begin() + offset, events.begin() + block_end, scratch.begin(), by_key);
+        offset = block_end;
+    }
+
+    if (OfflineCancellation::requested()) {
+        return false;
+    }
+    if (total <= k_block_size) {
+        return true;
+    }
+
+    loia::u32 merge_steps = 0;
+    for (loia::u64 width = k_block_size; width < total; width *= 2) {
+        scratch.clear();
+        for (loia::u64 left = 0; left < total; left += 2 * width) {
+            const auto mid = static_cast<loia::u32>(loia::min<loia::u64>(left + width, total));
+            const auto right = static_cast<loia::u32>(loia::min<loia::u64>(left + 2 * width, total));
+            auto i = static_cast<loia::u32>(left);
+            loia::u32 j = mid;
+            while (i < mid && j < right) {
+                if (++merge_steps >= k_block_size) {
+                    merge_steps = 0;
+                    if (OfflineCancellation::requested()) {
+                        return false;
+                    }
+                }
+                if (key(events[j]) < key(events[i])) {
+                    if (!try_emplace_checked(scratch, events[j++])) {
+                        return loia::Unexpected(StoreLimit{});
+                    }
+                } else {
+                    if (!try_emplace_checked(scratch, events[i++])) {
+                        return loia::Unexpected(StoreLimit{});
+                    }
+                }
+            }
+            while (i < mid) {
+                if (++merge_steps >= k_block_size) {
+                    merge_steps = 0;
+                    if (OfflineCancellation::requested()) {
+                        return false;
+                    }
+                }
+                if (!try_emplace_checked(scratch, events[i++])) {
+                    return loia::Unexpected(StoreLimit{});
+                }
+            }
+            while (j < right) {
+                if (++merge_steps >= k_block_size) {
+                    merge_steps = 0;
+                    if (OfflineCancellation::requested()) {
+                        return false;
+                    }
+                }
+                if (!try_emplace_checked(scratch, events[j++])) {
+                    return loia::Unexpected(StoreLimit{});
+                }
+            }
+        }
+        loia::swap(events, scratch);
+    }
+    return true;
+}
+
+loia::Expected<bool, StoreLimit> FluidSequencer::bounded_stable_sort(MidiTimeline &timeline) {
+    const auto sorted = bounded_stable_sort_by(timeline.events, [](const TimedMidiEvent &entry) { return entry.timestamp; });
+    if (!sorted.has_value() || !*sorted) {
+        timeline.clear();
+    }
+    return sorted;
+}
+
+bool FluidSequencer::dedup_timeline(MidiTimeline &timeline) {
+    OfflineCancellation::SequencerScope phase;
+    constexpr loia::u32 k_poll_stride = 4096;
+    if (OfflineCancellation::requested()) {
+        timeline.clear();
+        return false;
+    }
+    auto &events = timeline.events;
+    const auto total = static_cast<loia::u32>(events.size());
+    if (total <= 1) {
+        return true;
+    }
+
+    loia::HashSet<CcKey, CcKeyHash> seen;
+    loia::u32 write = 0;
+    loia::u32 work = 0;
+
+    for (loia::u32 bucket_start = 0; bucket_start < total;) {
+        const mpe::timestamp_t bucket_time = events[bucket_start].timestamp;
+        seen.clear();
+
+        loia::u32 i = bucket_start;
+        for (; i < total && events[i].timestamp == bucket_time; ++i) {
+            if (++work >= k_poll_stride) {
+                work = 0;
+                if (OfflineCancellation::requested()) {
+                    timeline.clear();
+                    return false;
+                }
+            }
+            const midi::Event &ev = events[i].event;
+            if (is_dedup_eligible_cc(ev)) {
+                const CcKey key{ev.opcode(), ev.channel(), ev.index(), ev.data()};
+                if (!seen.insert(key).second) {
+                    continue;
+                }
+            }
+            if (write != i) {
+                events[write] = events[i];
+            }
+            ++write;
+        }
+        bucket_start = i;
+    }
+
+    events.resize(write);
+    return true;
+}
+
+loia::Expected<void, StoreLimit> FluidSequencer::collect_slices(MidiTimeline &timeline, const TimelineStream stream,
+                                                                const mpe::timestamp_t limit, Buf<ChunkSlice> &plan) {
+    const auto total = static_cast<loia::u32>(timeline.events.size());
+    while (timeline.cursor < total && timeline.events[timeline.cursor].timestamp <= limit) {
+        if (OfflineCancellation::requested()) return {};
+        const mpe::timestamp_t at = timeline.events[timeline.cursor].timestamp;
+        const loia::u32 first = timeline.cursor;
+        while (timeline.cursor < total && timeline.events[timeline.cursor].timestamp == at) {
+            if (OfflineCancellation::requested()) return {};
+            ++timeline.cursor;
+        }
+        const loia::u32 count = timeline.cursor - first;
+        if (plan.back().at == at) {
+            if (plan.back().count == 0) {
+                plan.back().first = first;
+            }
+            const auto new_count = try_checked_grow<TimedMidiEvent>(plan.back().count, count);
+            if (!new_count) {
+                return loia::Unexpected(new_count.error());
+            }
+            plan.back().count = *new_count;
+            if (const auto end = try_checked_grow<TimedMidiEvent>(plan.back().first, plan.back().count); !end) {
+                return loia::Unexpected(end.error());
+            }
+        } else {
+            if (const auto end = try_checked_grow<TimedMidiEvent>(first, count); !end) {
+                return loia::Unexpected(end.error());
+            }
+            if (!try_emplace_checked(plan, ChunkSlice{at, first, count, stream})) {
+                return loia::Unexpected(StoreLimit{});
+            }
+        }
+    }
+    return {};
+}
+
 void FluidSequencer::init(const PlaybackSetupData &setup_data, const loia::Optional<midi::Program> &program_override,
                           bool use_dynamic_events, const channel_t max_channels) {
 

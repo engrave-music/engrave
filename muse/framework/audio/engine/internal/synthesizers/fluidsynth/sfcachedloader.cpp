@@ -9,6 +9,7 @@ module;
 
 module muse.audio;
 
+import :internal_synth;
 import loia;
 
 namespace muse::audio::synth {

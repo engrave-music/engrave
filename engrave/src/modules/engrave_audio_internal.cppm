@@ -8,9 +8,10 @@ import muse.audio;
 import engrave;
 import engrave.engraving.types;
 import engrave.engraving.dom;
+#ifdef ENGRAVE_PLAYBACK_HARNESS
 import engrave.engraving.playback;
+#endif
 
-// --- engrave/src/audio/audio_mix.h ---
 export namespace music {
 
 // Per-track output values used by both the score-facing mix API and the
@@ -66,7 +67,6 @@ inline bool is_neutral_mix(const AudioMix &mix) noexcept {
 
 } // namespace music
 
-// --- engrave/src/audio/audio_output.h ---
 export namespace music {
 
 // Encoded audio families and their hard cap. Non-audio exports keep the
@@ -105,7 +105,6 @@ inline loia::u64 projected_audio_bytes(AudioOutputCodec codec, double duration_s
 
 } // namespace music
 
-// --- engrave/src/audio/score_audio.h ---
 export namespace music {
 
 // One MuseScore playback track (an InstrumentTrackId), in deterministic score
@@ -235,9 +234,6 @@ AudioMix score_audio_default_mix(const ScoreAudioMixDefaults &defaults, loia::Sp
 
 } // namespace music
 
-// --- engrave/src/audio/engine_audio.h ---
-// SPDX-License-Identifier: GPL-3.0-only
-//
 // Offline driver for the retained audio graph, synthesizers and encoders.
 // Services are initialized directly; no RPC channel or controller is installed.
 //
@@ -512,9 +508,6 @@ struct EngineAudioTrackInfo {
 engrave::Result<loia::Vec<EngineAudioTrackInfo>> engine_audio_tracks(mu::engraving::MasterScore *master, int excerpt_id = -1);
 
 } // namespace music
-
-// --- engrave/src/audio/flat_playback_capture.h ---
-// SPDX-License-Identifier: GPL-3.0-only
 
 // Test-only capture around the flat MPE store of an export (playback DoD steps 4b-4c). This header and
 // every call site are absent from ordinary production builds.

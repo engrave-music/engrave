@@ -6,6 +6,8 @@ module;
 
 module muse.audio;
 
+import :dsp;
+import :internal_synth;
 import loia;
 import muse.global;
 import muse.mpe;

@@ -26,6 +26,7 @@ module;
 
 module muse.audio;
 
+import :dsp;
 import loia;
 
 int muse::audio::codec::decode_vorbis_memory(const unsigned char *mem, unsigned int len, short **output, unsigned int *channels,
