@@ -10,7 +10,6 @@ import muse.global;
 import muse.draw;
 import engrave.engraving.types;
 
-extern "C++" {
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -394,4 +393,3 @@ void Groups::dump(const char *m) const {
     }
 }
 } // namespace mu::engraving
-} // extern "C++"

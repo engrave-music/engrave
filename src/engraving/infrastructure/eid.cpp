@@ -1,7 +1,7 @@
 module;
 #include "muse/macros/global.h"
 
-module engrave.engraving.types;
+module engrave.engraving.types.core;
 
 import loia;
 import muse.global;

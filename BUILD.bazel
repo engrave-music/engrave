@@ -378,6 +378,103 @@ cc_module_library(
 # ---------------------------------------------------------------------------
 
 cc_module_library(
+    name = "engraving_types_symid",
+    srcs = ["src/engraving/types/symnames.cpp"],
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/types_symid.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.types.symid",
+    two_phase = True,
+    deps = [
+        ":muse_draw_iface",
+        ":muse_global_iface",
+        ":muse_mpe_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "engraving_types_sid",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/types_sid.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.types.sid",
+    two_phase = True,
+    deps = ["@loia"],
+)
+
+cc_module_library(
+    name = "engraving_types_core",
+    srcs = [
+        "src/engraving/engravingerrors.cpp",
+        "src/engraving/infrastructure/eid.cpp",
+    ],
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/types_core.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.types.core",
+    two_phase = True,
+    deps = [
+        ":muse_draw_iface",
+        ":muse_global_iface",
+        ":muse_mpe_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "engraving_types_units",
+    srcs = ["src/engraving/types/fraction.cpp"],
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/types_units.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.types.units",
+    two_phase = True,
+    deps = [
+        ":muse_global_iface",
+        "@loia",
+        "@loia//:compare",
+    ],
+)
+
+cc_module_library(
+    name = "engraving_types_automation",
+    srcs = ["src/engraving/automation/automationdata.cpp"],
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/types_automation.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.types.automation",
+    two_phase = True,
+    deps = [
+        ":engraving_types_core",
+        ":muse_draw_iface",
+        ":muse_global_iface",
+        ":muse_mpe_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "engraving_types_property",
+    srcs = ["src/engraving/types/propertyvalue.cpp"],
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/types_property.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.types.property",
+    two_phase = True,
+    deps = [
+        ":engraving_types_core",
+        ":engraving_types_sid",
+        ":engraving_types_symid",
+        ":engraving_types_units",
+        ":muse_draw_iface",
+        ":muse_global_iface",
+        ":muse_mpe_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
     name = "engraving_types_iface",
     hdrs = ["src/engraving/macros.h"],
     copts = ENGINE_COPTS,
@@ -387,6 +484,12 @@ cc_module_library(
     module_name = "engrave.engraving.types",
     two_phase = True,
     deps = [
+        ":engraving_types_automation",
+        ":engraving_types_core",
+        ":engraving_types_property",
+        ":engraving_types_sid",
+        ":engraving_types_symid",
+        ":engraving_types_units",
         ":muse_draw_iface",
         ":muse_global_iface",
         ":muse_mpe_iface",
@@ -611,12 +714,8 @@ _ENGRAVING_ALL_IFACES = [
 cc_module_library(
     name = "engraving_types_impl",
     srcs = [
-        "src/engraving/automation/automationdata.cpp",
         "src/engraving/dom/property.cpp",
-        "src/engraving/infrastructure/eid.cpp",
         "src/engraving/style/styledef.cpp",
-        "src/engraving/types/propertyvalue.cpp",
-        "src/engraving/types/symnames.cpp",
     ],
     copts = ENGINE_COPTS,
     deps = _ENGRAVING_ALL_IFACES,

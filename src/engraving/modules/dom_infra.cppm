@@ -44,6 +44,20 @@ export extern "C++" {
 
 } // extern "C++"
 
+export namespace mu::engraving {
+// Map from origin track to shared track
+using SharedTrackMap = loia::BTreeMap<track_idx_t, track_idx_t>;
+
+struct RenderedStaveSharingState {
+    SharedTrackMap shared_track_map;
+    bool is_user_map_valid = false;
+    bool capacity_exhausted = false;
+    bool operator==(const RenderedStaveSharingState &) const noexcept = default;
+};
+
+using RenderedStaveSharingStates = loia::FlatMap<Fraction, RenderedStaveSharingState>;
+} // namespace mu::engraving
+
 // --- src/engraving/dom/authoredoverride.h ---
 /* SPDX-License-Identifier: GPL-3.0-only */
 
@@ -65,6 +79,7 @@ struct SLine;
 struct SlurTieSegmentData;
 struct Tapping;
 struct TappingHalfSlurData;
+struct TDuration;
 struct ValueTextData;
 class EIDRegister;
 
@@ -6148,8 +6163,7 @@ using NoteValList = loia::Vec<NoteVal>;
 } // namespace mu::engraving
 
 // --- src/engraving/dom/durationtype.h ---
-export extern "C++" {
-    /*
+/*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
  *
@@ -6171,102 +6185,101 @@ export extern "C++" {
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-    namespace mu::engraving {
+export namespace mu::engraving {
 
-    //---------------------------------------------------------
-    //   TDuration
-    //---------------------------------------------------------
+//---------------------------------------------------------
+//   TDuration
+//---------------------------------------------------------
 
-    struct TDuration {
-        inline TDuration() : val_(DurationType::V_INVALID), dots_(0) {}
+struct TDuration {
+    inline TDuration() : val_(DurationType::V_INVALID), dots_(0) {}
 
-        TDuration(const Fraction &l, bool truncate = false, int max_dots = 4, DurationType max_type = DurationType::V_LONG);
+    TDuration(const Fraction &l, bool truncate = false, int max_dots = 4, DurationType max_type = DurationType::V_LONG);
 
-        inline TDuration(DurationType t) : val_(t), dots_(0) {}
+    inline TDuration(DurationType t) : val_(t), dots_(0) {}
 
-        inline TDuration(DurationTypeWithDots t) : val_(t.type), dots_(t.dots) {}
+    inline TDuration(DurationTypeWithDots t) : val_(t.type), dots_(t.dots) {}
 
-        inline DurationType type() const { return val_; }
+    inline DurationType type() const { return val_; }
 
-        inline DurationTypeWithDots type_with_dots() const { return DurationTypeWithDots(val_, dots_); }
+    inline DurationTypeWithDots type_with_dots() const { return DurationTypeWithDots(val_, dots_); }
 
-        inline bool is_valid() const { return val_ != DurationType::V_INVALID; }
+    inline bool is_valid() const { return val_ != DurationType::V_INVALID; }
 
-        inline bool is_zero() const { return val_ == DurationType::V_ZERO; }
+    inline bool is_zero() const { return val_ == DurationType::V_ZERO; }
 
-        inline bool is_measure() const { return val_ == DurationType::V_MEASURE; }
+    inline bool is_measure() const { return val_ == DurationType::V_MEASURE; }
 
-        void set_val(int tick);
-        void set_type(DurationType t);
+    void set_val(int tick);
+    void set_type(DurationType t);
 
-        Fraction ticks() const;
+    Fraction ticks() const;
 
-        bool operator==(const TDuration &t) const noexcept = default;
+    bool operator==(const TDuration &t) const noexcept = default;
 
-        inline bool operator==(const DurationType &t) const noexcept { return t == val_; }
+    inline bool operator==(const DurationType &t) const noexcept { return t == val_; }
 
-        inline loia::StrongOrdering operator<=>(const TDuration &t) const noexcept {
-            if (auto c = t.val_ <=> val_; c != 0) return c;
-            return dots_ <=> t.dots_;
-        }
+    inline loia::StrongOrdering operator<=>(const TDuration &t) const noexcept {
+        if (auto c = t.val_ <=> val_; c != 0) return c;
+        return dots_ <=> t.dots_;
+    }
 
-        TDuration &operator-=(const TDuration &t);
+    TDuration &operator-=(const TDuration &t);
 
-        inline TDuration operator-(const TDuration &t) const { return TDuration(*this) -= t; }
+    inline TDuration operator-(const TDuration &t) const { return TDuration(*this) -= t; }
 
-        TDuration &operator+=(const TDuration &t);
+    TDuration &operator+=(const TDuration &t);
 
-        inline TDuration operator+(const TDuration &t) const { return TDuration(*this) += t; }
+    inline TDuration operator+(const TDuration &t) const { return TDuration(*this) += t; }
 
-        NoteHeadType head_type() const;
-        int hooks() const;
-        bool has_stem() const;
+    NoteHeadType head_type() const;
+    int hooks() const;
+    bool has_stem() const;
 
-        inline TDuration shift(int n_steps) const {
-            TDuration d(type());
-            d.shift_type(n_steps);
-            return d;
-        } // dots are not retained
+    inline TDuration shift(int n_steps) const {
+        TDuration d(type());
+        d.shift_type(n_steps);
+        return d;
+    } // dots are not retained
 
-        inline TDuration shift_retain_dots(int n_steps, bool step_dotted = false) const {
-            TDuration d(type());
-            d.set_dots(dots_);
-            d.shift_type(n_steps, step_dotted);
-            return d;
-        }
+    inline TDuration shift_retain_dots(int n_steps, bool step_dotted = false) const {
+        TDuration d(type());
+        d.set_dots(dots_);
+        d.shift_type(n_steps, step_dotted);
+        return d;
+    }
 
-        inline int dots() const { return dots_; }
+    inline int dots() const { return dots_; }
 
-        void set_dots(int v);
-        Fraction fraction() const;
-        static bool is_valid(Fraction f);
+    void set_dots(int v);
+    Fraction fraction() const;
+    static bool is_valid(Fraction f);
 
-    private:
-        void shift_type(int n_steps, bool step_dotted = false);
-        void truncate_to_fraction(const Fraction &l, int max_dots);
-        bool set_dots_to_fit_fraction(const Fraction &l, int max_dots);
+private:
+    void shift_type(int n_steps, bool step_dotted = false);
+    void truncate_to_fraction(const Fraction &l, int max_dots);
+    bool set_dots_to_fit_fraction(const Fraction &l, int max_dots);
 
-        DurationType val_ = DurationType::V_INVALID;
-        int dots_ = 0;
-    };
+    DurationType val_ = DurationType::V_INVALID;
+    int dots_ = 0;
+};
 
-    loia::Vec<TDuration> to_duration_list(Fraction l, bool use_dots, int max_dots = 4, bool print_rest_remains = true);
-    loia::Vec<TDuration> to_rhythmic_duration_list(const Fraction &l, bool is_rest, Fraction rtick_start, const TimeSigFrac &nominal,
-                                                   Measure *msr, int max_dots, const Fraction &time_stretch = Fraction(1, 1));
+loia::Vec<TDuration> to_duration_list(Fraction l, bool use_dots, int max_dots = 4, bool print_rest_remains = true);
+loia::Vec<TDuration> to_rhythmic_duration_list(const Fraction &l, bool is_rest, Fraction rtick_start, const TimeSigFrac &nominal,
+                                               Measure *msr, int max_dots, const Fraction &time_stretch = Fraction(1, 1));
 
-    bool force_rhythmic_split(bool is_rest, BeatType start_beat, BeatType end_beat, int beats_crossed, BeatType strongest_beat_crossed,
-                              const TimeSigFrac &nominal);
-    bool force_rhythmic_split_simple(bool is_rest, BeatType start_beat, BeatType end_beat, int beats_crossed,
-                                     BeatType strongest_beat_crossed);
-    bool force_rhythmic_split_compound(bool is_rest, BeatType start_beat, BeatType end_beat, int beats_crossed,
-                                       BeatType strongest_beat_crossed);
+bool force_rhythmic_split(bool is_rest, BeatType start_beat, BeatType end_beat, int beats_crossed, BeatType strongest_beat_crossed,
+                          const TimeSigFrac &nominal);
+bool force_rhythmic_split_simple(bool is_rest, BeatType start_beat, BeatType end_beat, int beats_crossed,
+                                 BeatType strongest_beat_crossed);
+bool force_rhythmic_split_compound(bool is_rest, BeatType start_beat, BeatType end_beat, int beats_crossed,
+                                   BeatType strongest_beat_crossed);
 
-    void populate_rhythmic_list(loia::Vec<TDuration> *d_list, const Fraction &l, bool is_rest, const Fraction &rtick_start,
-                                const TimeSigFrac &nominal, int max_dots);
-    void split_compound_beats_for_list(loia::Vec<TDuration> *d_list, const Fraction &l, bool is_rest, const Fraction &rtick_start,
-                                       const TimeSigFrac &nominal, int max_dots);
-    } // namespace mu::engraving
-} // extern "C++"
+void populate_rhythmic_list(loia::Vec<TDuration> *d_list, const Fraction &l, bool is_rest, const Fraction &rtick_start,
+                            const TimeSigFrac &nominal, int max_dots);
+void split_compound_beats_for_list(loia::Vec<TDuration> *d_list, const Fraction &l, bool is_rest, const Fraction &rtick_start,
+                                   const TimeSigFrac &nominal, int max_dots);
+} // namespace mu::engraving
 
 // --- src/engraving/infrastructure/linkgrouppool.h ---
 /* SPDX-License-Identifier: GPL-3.0-only */
@@ -8780,8 +8793,7 @@ private:
 } // namespace mu::engraving
 
 // --- src/engraving/dom/groups.h ---
-export extern "C++" {
-    /*
+/*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
  *
@@ -8803,53 +8815,52 @@ export extern "C++" {
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-    namespace mu::engraving {
+export namespace mu::engraving {
 
-    //---------------------------------------------------------
-    //   @@ Groups
-    ///    GroupNodes must be sorted by tick
-    //---------------------------------------------------------
+//---------------------------------------------------------
+//   @@ Groups
+///    GroupNodes must be sorted by tick
+//---------------------------------------------------------
 
-    struct Groups {
-        inline Groups() {}
+struct Groups {
+    inline Groups() {}
 
-        inline Groups(const GroupNodes &nodes) : nodes_(nodes) {}
+    inline Groups(const GroupNodes &nodes) : nodes_(nodes) {}
 
-        inline const GroupNodes &nodes() const { return nodes_; }
+    inline const GroupNodes &nodes() const { return nodes_; }
 
-        inline bool empty() const { return nodes_.empty(); }
+    inline bool empty() const { return nodes_.empty(); }
 
-        inline void add_node(const GroupNode &n) { nodes_.push_back(n); }
+    inline void add_node(const GroupNode &n) { nodes_.push_back(n); }
 
-        BeamMode beam_mode(int tick, DurationType d) const;
-        void add_stop(int pos, DurationType d, BeamMode bm);
+    BeamMode beam_mode(int tick, DurationType d) const;
+    void add_stop(int pos, DurationType d, BeamMode bm);
 
-        inline bool operator==(const Groups &g) const noexcept {
-            if (g.nodes_.size() != nodes_.size()) {
+    inline bool operator==(const Groups &g) const noexcept {
+        if (g.nodes_.size() != nodes_.size()) {
+            return false;
+        }
+        for (loia::usize i = 0; i < nodes_.size(); ++i) {
+            if (!(g.nodes_[i] == nodes_[i])) {
                 return false;
             }
-            for (loia::usize i = 0; i < nodes_.size(); ++i) {
-                if (!(g.nodes_[i] == nodes_[i])) {
-                    return false;
-                }
-            }
-            return true;
         }
+        return true;
+    }
 
-        void dump(const char *) const;
+    void dump(const char *) const;
 
-        static const Groups &endings(const Fraction &f);
-        static BeamMode base_beam_mode(const ChordRest *cr, const ChordRest *prev = 0);
-        static BeamMode base_beam_mode(const ChordRest *cr, const ChordRest *prev, TDuration duration);
-        static BeamMode grace_beam_mode(const ChordRest *cr);
-        static BeamMode actual_beam_mode(const ChordRest *cr, const ChordRest *prev);
-        static BeamMode actual_beam_mode(const ChordRest *cr, const ChordRest *prev, const loia::HashMap<int, TDuration> *beat_subdivision);
+    static const Groups &endings(const Fraction &f);
+    static BeamMode base_beam_mode(const ChordRest *cr, const ChordRest *prev = 0);
+    static BeamMode base_beam_mode(const ChordRest *cr, const ChordRest *prev, TDuration duration);
+    static BeamMode grace_beam_mode(const ChordRest *cr);
+    static BeamMode actual_beam_mode(const ChordRest *cr, const ChordRest *prev);
+    static BeamMode actual_beam_mode(const ChordRest *cr, const ChordRest *prev, const loia::HashMap<int, TDuration> *beat_subdivision);
 
-    private:
-        GroupNodes nodes_;
-    };
-    } // namespace mu::engraving
-} // extern "C++"
+private:
+    GroupNodes nodes_;
+};
+} // namespace mu::engraving
 
 // --- src/engraving/dom/stafftypelist.h ---
 /*

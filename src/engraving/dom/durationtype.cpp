@@ -10,7 +10,6 @@ import muse.global;
 import muse.draw;
 import engrave.engraving.types;
 
-extern "C++" {
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -697,4 +696,3 @@ bool TDuration::is_valid(Fraction f) {
     return t.is_valid() && (t.fraction() - f).numerator() == 0;
 }
 } // namespace mu::engraving
-} // extern "C++"
