@@ -7,6 +7,7 @@ import muse.global;
 import muse.draw;
 import engrave.engraving.types;
 import engrave.engraving.dom;
+import :write_internal;
 
 /*
  * SPDX-License-Identifier: GPL-3.0-only

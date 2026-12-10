@@ -25,15 +25,13 @@ struct DocumentAccess {
     }
 };
 
-extern "C" void *engrave_internal_document_state(const void *doc) noexcept {
-    return const_cast<DocumentState *>(&DocumentAccess::state(*static_cast<const Document *>(doc)));
-}
+extern "C++" {
+DocumentState &DocAccess::impl(Document &document) noexcept { return DocumentAccess::state(document); }
 
-extern "C" void engrave_internal_box_document(void *out_doc_box, void *in_state_box) {
-    auto &out = *static_cast<loia::Optional<loia::Box<Document>> *>(out_doc_box);
-    auto &st = *static_cast<loia::Box<DocumentState> *>(in_state_box);
-    out = DocumentAccess::make(loia::move(st));
-}
+const DocumentState &DocAccess::impl(const Document &document) noexcept { return DocumentAccess::state(document); }
+
+loia::Box<Document> DocAccess::make_document(loia::Box<DocumentState> state) { return DocumentAccess::make(loia::move(state)); }
+} // extern "C++"
 
 Document::Document(PrivateTag, loia::Box<Impl> impl) : impl_(loia::move(impl)) {}
 

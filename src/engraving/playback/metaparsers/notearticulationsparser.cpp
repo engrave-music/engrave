@@ -9,6 +9,7 @@ import muse.draw;
 import muse.mpe;
 import engrave.engraving.types;
 import engrave.engraving.dom;
+import :metaparsers;
 
 /*
  * SPDX-License-Identifier: GPL-3.0-only
@@ -35,6 +36,40 @@ import engrave.engraving.dom;
 using namespace mu::engraving;
 using namespace muse;
 using namespace muse::mpe;
+
+namespace {
+muse::mpe::ArticulationType articulation_from_play_tech_type(const PlayingTechniqueType technique) {
+    switch (technique) {
+        case PlayingTechniqueType::NATURAL: return muse::mpe::ArticulationType::STANDARD;
+        case PlayingTechniqueType::PIZZICATO: return muse::mpe::ArticulationType::PIZZICATO;
+        case PlayingTechniqueType::OPEN: return muse::mpe::ArticulationType::OPEN;
+        case PlayingTechniqueType::MUTE: return muse::mpe::ArticulationType::MUTE;
+        case PlayingTechniqueType::TREMOLO: return muse::mpe::ArticulationType::TREMOLO64TH;
+        case PlayingTechniqueType::DETACHE: return muse::mpe::ArticulationType::DETACHE;
+        case PlayingTechniqueType::MARTELE: return muse::mpe::ArticulationType::MARTELE;
+        case PlayingTechniqueType::COL_LEGNO: return muse::mpe::ArticulationType::COL_LEGNO;
+        case PlayingTechniqueType::SUL_PONTICELLO: return muse::mpe::ArticulationType::SUL_PONT;
+        case PlayingTechniqueType::SUL_TASTO: return muse::mpe::ArticulationType::SUL_TASTO;
+        case PlayingTechniqueType::DISTORTION: return muse::mpe::ArticulationType::DISTORTION;
+        case PlayingTechniqueType::OVERDRIVE: return muse::mpe::ArticulationType::OVERDRIVE;
+        case PlayingTechniqueType::HARMONICS: return muse::mpe::ArticulationType::HARMONIC;
+        case PlayingTechniqueType::JAZZ_TONE: return muse::mpe::ArticulationType::JAZZ_TONE;
+        case PlayingTechniqueType::VIBRATO: return muse::mpe::ArticulationType::VIBRATO;
+        case PlayingTechniqueType::LEGATO: return muse::mpe::ArticulationType::LEGATO;
+        case PlayingTechniqueType::HANDBELLS_SWING: return muse::mpe::ArticulationType::SWING;
+        case PlayingTechniqueType::HANDBELLS_SWING_UP: return muse::mpe::ArticulationType::SWING;
+        case PlayingTechniqueType::HANDBELLS_SWING_DOWN: return muse::mpe::ArticulationType::SWING;
+        case PlayingTechniqueType::HANDBELLS_ECHO1: return muse::mpe::ArticulationType::ECHO;
+        case PlayingTechniqueType::HANDBELLS_ECHO2: return muse::mpe::ArticulationType::ECHO;
+        case PlayingTechniqueType::HANDBELLS_LV: return muse::mpe::ArticulationType::PEDAL;
+        case PlayingTechniqueType::HANDBELLS_DAMP: return muse::mpe::ArticulationType::STANDARD;
+        case PlayingTechniqueType::HANDBELLS_R: return muse::mpe::ArticulationType::RING;
+        case PlayingTechniqueType::UNDEFINED: return muse::mpe::ArticulationType::UNDEFINED;
+    }
+
+    return muse::mpe::ArticulationType::UNDEFINED;
+}
+} // namespace
 
 void NoteArticulationsParser::build_note_articulation_map(const Note *note, const RenderingContext &ctx, mpe::ArticulationMap &result) {
     if (!note || !ctx.is_valid()) {

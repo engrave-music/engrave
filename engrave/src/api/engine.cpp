@@ -78,10 +78,12 @@ struct Engine::Impl {
 };
 
 struct EngineAccess {
-    static EngineState *impl_state(const void *engine_impl) noexcept { return static_cast<const Engine::Impl *>(engine_impl)->state.get(); }
+    static inline EngineState &state(const Engine &engine) noexcept { return *engine.impl_->state; }
 };
 
-extern "C" void *engrave_internal_engine_impl_state(const void *engine_impl) noexcept { return EngineAccess::impl_state(engine_impl); }
+extern "C++" {
+EngineState &DocAccess::engine_state(const Engine &engine) noexcept { return EngineAccess::state(engine); }
+} // extern "C++"
 
 Engine::Engine(PrivateTag, loia::Box<Impl> impl) : impl_(loia::move(impl)) {}
 

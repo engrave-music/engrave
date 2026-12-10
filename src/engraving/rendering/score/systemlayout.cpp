@@ -11,6 +11,10 @@ import muse.global;
 import muse.draw;
 import engrave.engraving.types;
 import engrave.engraving.dom;
+import :spacing;
+import :items;
+import :text;
+import :system;
 
 /*
  * SPDX-License-Identifier: GPL-3.0-only

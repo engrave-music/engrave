@@ -9,6 +9,7 @@ import muse.draw;
 import muse.mpe;
 import engrave.engraving.types;
 import engrave.engraving.dom;
+import :metaparsers;
 
 /*
  * SPDX-License-Identifier: GPL-3.0-only

@@ -99,9 +99,7 @@ loia::Box<Document> DocumentState::make(const loia::Arc<EngineState> &engine, mu
     // Every path that produces a document (open, create, and later a restore) hands
     // out ids here, so that an element always has one before a caller can name it.
     assign_missing_ids(*state->project->master_score());
-    loia::Optional<loia::Box<Document>> boxed;
-    engrave_internal_box_document(&boxed, &state);
-    return loia::move(*boxed);
+    return DocAccess::make_document(loia::move(state));
 }
 
 void DocumentState::bind_layout_boundary(mu::engraving::MasterScore &master, LayoutOutputs &outputs) {
@@ -269,3 +267,17 @@ void DocumentState::rollback_score_checkpoint(mu::engraving::ScoreCheckpoint che
 }
 
 } // namespace engrave
+
+namespace music {
+
+loia::usize render_worker_threads(int configured) {
+    if (const auto text = loia::env::get("ENGRAVE_AUDIO_THREADS")) {
+        const auto value = loia::from_chars<loia::i64>(loia::StrView(*text));
+        if (value && *value > 0) configured = static_cast<int>(loia::min<loia::i64>(*value, static_cast<loia::i64>(k_max_worker_threads)));
+    }
+    if (configured > 0) return loia::min<loia::usize>(static_cast<loia::usize>(configured), k_max_worker_threads);
+    const loia::u32 cores = loia::Thread::hardware_concurrency();
+    return loia::clamp<loia::usize>(cores > 1 ? cores - 1 : 1, 1, 8);
+}
+
+} // namespace music

@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: GPL-3.0-only
+export module engrave.engraving.editing:notation;
+
+import loia;
+import muse.global;
+import engrave.engraving.types;
+import engrave.engraving.dom;
+
+export namespace mu::engraving {
+
+struct EditCapo {
+    static void update_notation_for_capo_change(const CapoParams &old_params, const CapoParams &new_params, const Staff *staff,
+                                                int start_tick, int end_tick);
+
+private:
+    struct UpdateCtx {
+        const Staff *staff = nullptr;
+        const StringData *string_data = nullptr;
+        CapoParams params = {};
+        int note_offset = 0;
+        bool update_ignored_strings = false;
+        bool possible_fret_conflict = false;
+    };
+
+    static void apply_capo_transpose(int start_tick, int end_tick, UpdateCtx &ctx);
+    static void update(Note *note, const UpdateCtx &ctx);
+    static void update_string(Note *note, const UpdateCtx &ctx);
+
+    static void handle_mode_change(const CapoParams &old_params, const CapoParams &new_params, int start_tick, int end_tick,
+                                   UpdateCtx &ctx);
+    static void handle_fret_change(const CapoParams &old_params, const CapoParams &new_params, int start_tick, int end_tick,
+                                   UpdateCtx &ctx);
+    static void handle_string_changed(const CapoParams &new_params, int start_tick, int end_tick, UpdateCtx &ctx);
+    static void handle_active_changed(const CapoParams &new_params, int start_tick, int end_tick, UpdateCtx &ctx);
+};
+
+struct EditChord {
+    static void add_chord_parentheses(Chord *chord, loia::Vec<Note *> notes, bool add_to_linked = true, bool generated = false);
+    static void remove_chord_parentheses(Chord *chord, loia::Vec<Note *> notes, bool add_to_linked = true, bool generated = false);
+
+    static bool toggle_articulation(Score *score, EngravingItem *el, Articulation *a);
+
+private:
+    static void add_parentheses_to_notes(Chord *chord, loia::Vec<Note *> notes, bool add_to_linked = true, bool generated = false);
+    static void remove_parentheses_from_note(Chord *chord, Note *note, const NoteParenthesisInfo *group, bool remove_from_linked = true);
+    static void clear_parenthesis_group(Chord *chord, loia::Vec<Note *> notes, const NoteParenthesisInfo *group,
+                                        bool remove_from_linked = true);
+};
+
+void apply_change_span_arpeggio(Chord *chord, Arpeggio *span_arp);
+void apply_add_note_parenthesis_info(Chord *chord, NoteParenthesisInfo note_paren_info);
+void apply_remove_note_parenthesis_info(Chord *chord, const NoteParenthesisInfo *note_paren_info);
+void apply_remove_single_note_parentheses(Chord *chord, Note *note, const NoteParenthesisInfo *group);
+
+struct EditNote {
+    static void change_accidental(Score *score, Note *note, AccidentalType accidental);
+    static void change_pitch(Score *score, Note *note, int pitch, int tpc1, int tpc2);
+
+private:
+    static void change_accidental2(Note *n, int pitch, int tpc);
+};
+
+struct EditParentheses {
+    static void add_parentheses_to_notes(const loia::Vec<Note *> &notes);
+};
+
+void apply_change_spanner_elements(Spanner *s, EngravingItem *se, EngravingItem *ee);
+void apply_change_start_end_spanner(Spanner *sp, EngravingItem *s, EngravingItem *e);
+
+void apply_change_tie_jump_point_active(TieJumpPointList *jump_point_list, loia::String id, bool active);
+
+void apply_move_tremolo(Score *s, Fraction c1, Fraction c2, TremoloTwoChord *tr, track_idx_t t);
+
+struct ChordRestNavigateOptions {
+    bool skip_grace = false;
+    bool skip_measure_repeat_rests = true;
+    bool disable_over_repeats = false;
+};
+
+struct Navigation {
+    static ChordRest *next_chord_rest(const ChordRest *cr, const ChordRestNavigateOptions &options = {});
+    static ChordRest *prev_chord_rest(const ChordRest *cr, const ChordRestNavigateOptions &options = {});
+    static Lyrics *last_lyrics_in_measure(const Segment *seg, const staff_idx_t staff_idx, const int no, const PlacementV &placement);
+    static Lyrics *prev_lyrics(const Lyrics *lyrics);
+    static Lyrics *next_lyrics(const Lyrics *lyrics);
+};
+
+struct NoteInput {
+    static Note *add_note_to_chord(Score *score, Chord *chord, const NoteVal &note_val, bool force_accidental = false,
+                                   const loia::FlatSet<SymId> &articulation_ids = {});
+};
+
+struct Transpose {
+    static void transpose_keys(Score *score, staff_idx_t staff_start, staff_idx_t staff_end, const Fraction &ts, const Fraction &tick_end,
+                               bool flip);
+
+    static void transposition_changed(Score *score, Part *part, Interval old_v, Fraction tick_start = {0, 1}, Fraction tick_end = {-1, 1});
+
+    static Key transpose_key(Key old_key, const Interval &interval, PreferSharpFlat prefer = PreferSharpFlat::NONE);
+    static int transpose_tpc(int tpc, Interval interval, bool use_double_sharps_flats);
+
+    static void transpose_harmony(Harmony *harmony, Interval interval, bool double_sharp_flat = true);
+    static void do_transpose_harmony(Harmony *harmony, Interval interval, bool double_sharp_flat = true);
+};
+
+} // namespace mu::engraving
