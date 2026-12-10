@@ -573,6 +573,31 @@ _RENDERING_IMPL_PARTITIONS = [
     for part in _RENDERING_IMPL_PARTITIONS
 ]
 
+_EDITING_PARTITIONS = [
+    "session",
+    "notation",
+    "structure",
+]
+
+[
+    cc_module_library(
+        name = "engraving_editing_" + part,
+        copts = ENGINE_COPTS,
+        interface = "src/engraving/modules/editing_%s.cppm" % part,
+        interface_copts = PURE_IFACE_COPTS,
+        module_name = "engrave.engraving.editing:" + part,
+        two_phase = True,
+        visibility = ["//visibility:private"],
+        deps = [
+            ":engraving_dom_iface",
+            ":engraving_types_iface",
+            ":muse_global_iface",
+            "@loia",
+        ],
+    )
+    for part in _EDITING_PARTITIONS
+]
+
 cc_module_library(
     name = "engraving_editing_iface",
     copts = ENGINE_COPTS,
@@ -580,13 +605,7 @@ cc_module_library(
     interface_copts = PURE_IFACE_COPTS,
     module_name = "engrave.engraving.editing",
     two_phase = True,
-    deps = [
-        ":engraving_dom_iface",
-        ":engraving_types_iface",
-        ":muse_draw_iface",
-        ":muse_global_iface",
-        "@loia",
-    ],
+    deps = [":engraving_editing_" + part for part in _EDITING_PARTITIONS],
 )
 
 cc_module_library(
