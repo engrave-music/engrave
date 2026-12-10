@@ -7,4 +7,5 @@ export import :soundmapping;
 export import :runtime;
 export import :resources;
 export import :sequencer;
+export import :smooth;
 export import :engine;

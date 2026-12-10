@@ -458,6 +458,7 @@ cc_module_library(
         ":muse_audio_resources",
         ":muse_audio_runtime",
         ":muse_audio_sequencer",
+        ":muse_audio_smooth",
         ":muse_audio_soundmapping",
         ":muse_audio_types",
         ":muse_global_iface",
