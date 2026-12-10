@@ -1031,12 +1031,24 @@ cc_module_library(
 )
 
 cc_module_library(
-    name = "iex_musicxml_iface",
+    name = "iex_musicxml_config_iface",
     copts = ENGINE_COPTS,
-    interface = "src/importexport/musicxml/modules/musicxml.cppm",
+    interface = "src/importexport/musicxml/modules/musicxml_config.cppm",
     interface_copts = PURE_IFACE_COPTS,
-    module_name = "engrave.iex.musicxml",
+    module_name = "engrave.iex.musicxml:config",
     two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = ["@loia"],
+)
+
+cc_module_library(
+    name = "iex_musicxml_text_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/importexport/musicxml/modules/musicxml_text.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.iex.musicxml:text",
+    two_phase = True,
+    visibility = ["//visibility:private"],
     deps = [
         ":engraving_dom_iface",
         ":engraving_rw_iface",
@@ -1048,10 +1060,107 @@ cc_module_library(
 )
 
 cc_module_library(
+    name = "iex_musicxml_io_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/importexport/musicxml/modules/musicxml_io.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.iex.musicxml:io",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":engraving_dom_iface",
+        ":engraving_rw_iface",
+        ":engraving_types_iface",
+        ":iex_musicxml_config_iface",
+        ":muse_draw_iface",
+        ":muse_global_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "iex_musicxml_common_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/importexport/musicxml/modules/musicxml_common.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.iex.musicxml:common",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":engraving_dom_iface",
+        ":engraving_rw_iface",
+        ":engraving_types_iface",
+        ":muse_draw_iface",
+        ":muse_global_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "iex_musicxml_pass1_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/importexport/musicxml/modules/musicxml_pass1.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.iex.musicxml:pass1",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":engraving_dom_iface",
+        ":engraving_rw_iface",
+        ":engraving_types_iface",
+        ":iex_musicxml_common_iface",
+        ":iex_musicxml_config_iface",
+        ":muse_draw_iface",
+        ":muse_global_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "iex_musicxml_pass2_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/importexport/musicxml/modules/musicxml_pass2.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.iex.musicxml:pass2",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":engraving_dom_iface",
+        ":engraving_rw_iface",
+        ":engraving_types_iface",
+        ":iex_musicxml_common_iface",
+        ":iex_musicxml_config_iface",
+        ":iex_musicxml_pass1_iface",
+        ":muse_draw_iface",
+        ":muse_global_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "iex_musicxml_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/importexport/musicxml/modules/musicxml.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.iex.musicxml",
+    two_phase = True,
+    deps = [
+        ":iex_musicxml_config_iface",
+        ":iex_musicxml_io_iface",
+        ":iex_musicxml_text_iface",
+    ],
+)
+
+cc_module_library(
     name = "iex_musicxml_impl",
     srcs = glob(["src/importexport/musicxml/**/*.cpp"]),
     copts = ENGINE_COPTS,
-    implementation_deps = ["@engrave_config//:muse_generated"],
+    implementation_deps = [
+        ":iex_musicxml_common_iface",
+        ":iex_musicxml_pass1_iface",
+        ":iex_musicxml_pass2_iface",
+        "@engrave_config//:muse_generated",
+    ],
     deps = _ENGRAVING_ALL_IFACES + [
         ":iex_effects_iface",
         ":iex_musicxml_iface",

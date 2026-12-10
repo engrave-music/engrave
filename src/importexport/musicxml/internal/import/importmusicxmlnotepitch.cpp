@@ -26,6 +26,9 @@ module;
 
 module engrave.iex.musicxml;
 
+import :common;
+import :pass1;
+
 import loia;
 import muse.global;
 import muse.draw;

@@ -29,6 +29,8 @@ module;
 
 module engrave.iex.musicxml;
 
+import :common;
+
 import loia;
 import muse.global;
 import engrave.engraving.types;
