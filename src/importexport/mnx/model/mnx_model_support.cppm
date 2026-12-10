@@ -5,11 +5,9 @@ import loia;
 import loia.json_meta;
 import loia.compare;
 
-// === model_support ===
-// SPDX-License-Identifier: GPL-3.0-only
-// Hand-written types used by the generated MNX model (mnx_model.h).
-// JSON codecs for MNX types live privately in document.cpp so non-codec MNX TUs
-// do not pull <loia/json.h> or <loia/json_reflect.h>.
+// Hand-written types used by the generated MNX schema (:schema).
+// JSON codecs live privately in engrave.mnx.model.codecs so non-codec MNX TUs
+// do not import loia.reflect.
 
 export namespace mu::iex::mnxio::model {
 
@@ -417,13 +415,7 @@ constexpr loia::StrView enum_name(Enum value) noexcept {
     return loia::StrView(loia::JsonEnum<Enum>::table[0].first);
 }
 
-} // namespace mu::iex::mnxio::model
-
-// === rational ===
-// SPDX-License-Identifier: GPL-3.0-only
 // Exact rational numbers for MNX durations and rhythmic positions.
-
-export namespace mu::iex::mnxio::model {
 
 // A reduced fraction with a positive denominator. build_index rejects documents whose
 // durations or positions are not bounded (|terms| < 2^31), so one operation on two values
@@ -481,4 +473,3 @@ struct Rational {
 };
 
 } // namespace mu::iex::mnxio::model
-

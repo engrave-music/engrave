@@ -6,11 +6,9 @@ export import :schema;
 
 import loia;
 
-// === music ===
-// SPDX-License-Identifier: GPL-3.0-only
-// Musical values computed from MNX model objects: durations, time signatures and pitches.
-
 export namespace mu::iex::mnxio::model {
+
+// Musical values computed from MNX model objects: durations, time signatures and pitches.
 
 // The length of a note value in whole notes (a quarter is 1/4), dots included.
 Rational duration_of(const NoteValue &value);
@@ -50,14 +48,8 @@ int transposed_key(const PartTransposition &transposition, int concert_fifths);
 // `concert_fifths`. Without a transposition the written pitch is the stored pitch.
 SpelledPitch written_pitch(const Note &note, const loia::Optional<PartTransposition> &transposition, int concert_fifths);
 
-} // namespace mu::iex::mnxio::model
-
-// === layout ===
-// SPDX-License-Identifier: GPL-3.0-only
 // System layouts flattened into staff and group spans. Ported from mnxdom's LayoutHelpers.h
 // (MIT, Robert Patterson).
-
-export namespace mu::iex::mnxio::model {
 
 // A staff of a part.
 struct StaffKey {
@@ -109,14 +101,8 @@ loia::Vec<LayoutSpan> default_layout_spans(const Root &root);
 // The layout that shows every part staff once, in part order, if there is one.
 const SystemLayout *full_score_layout(const Root &root);
 
-} // namespace mu::iex::mnxio::model
-
-// === walk ===
-// SPDX-License-Identifier: GPL-3.0-only
 // Walking a sequence's content with MNX timing. Ported from mnxdom's WalkSequenceContent.h
 // (MIT, Robert Patterson).
-
-export namespace mu::iex::mnxio::model {
 
 struct WalkContext {
     Rational elapsed;      // metric time from the start of the sequence
@@ -151,14 +137,8 @@ struct WalkHooks {
 // The document must have passed build_index. Returns false if a hook stopped the walk.
 bool walk_sequence(const Sequence &sequence, const Rational &full_measure_length, const WalkHooks &hooks, WalkContext *context = nullptr);
 
-} // namespace mu::iex::mnxio::model
-
-// === index ===
-// SPDX-License-Identifier: GPL-3.0-only
 // The semantic index of an MNX document: the rules the schema cannot express, and the lookups
 // the importer needs (see docs/mnx.md).
-
-export namespace mu::iex::mnxio::model {
 
 enum struct Severity : loia::u8 {
     ERROR,   // the document cannot be imported
@@ -271,13 +251,7 @@ const Key *current_key(const Root &root, const Index &index, loia::u32 measure);
 // The bar length at a global measure: its current time signature, or 4/4 without one.
 Rational measure_length(const Root &root, const Index &index, loia::u32 measure);
 
-} // namespace mu::iex::mnxio::model
-
-// === document ===
-// SPDX-License-Identifier: GPL-3.0-only
 // Reading and writing MNX documents (see docs/mnx.md).
-
-export namespace mu::iex::mnxio::model {
 
 // Why a text is not an MNX document: invalid JSON or a schema violation.
 struct ReadError {
