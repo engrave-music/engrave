@@ -43,7 +43,6 @@ ENGINE_COPTS = [
     "@platforms//os:windows": [],
     "//conditions:default": [
         "-fPIC",
-        "-pthread",
     ],
 })
 

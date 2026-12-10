@@ -38,7 +38,10 @@ WIN_MANIFEST_DEPS = select({
 cc_library(
     name = "cxxabi_shim",
     srcs = ["engrave/src/runtime/cxxabi_shim.cpp"],
-    copts = ENGINE_COPTS + ["-nostdinc++"],
+    copts = ENGINE_COPTS + ["-nostdinc++"] + select({
+        "@platforms//os:windows": [],
+        "//conditions:default": ["-pthread"],
+    }),
     linkopts = select({
         "@platforms//os:windows": [],
         "//conditions:default": ["-pthread"],
