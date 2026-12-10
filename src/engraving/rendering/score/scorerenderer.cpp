@@ -5,6 +5,9 @@ import muse.global;
 import muse.draw;
 import engrave.engraving.types;
 import engrave.engraving.dom;
+import :text;
+import :system;
+import :paint;
 
 extern "C++" {
 /*

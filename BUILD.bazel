@@ -523,12 +523,13 @@ cc_module_library(
 )
 
 cc_module_library(
-    name = "engraving_rendering_iface",
+    name = "engraving_rendering_api",
     copts = ENGINE_COPTS,
-    interface = "src/engraving/modules/rendering.cppm",
+    interface = "src/engraving/modules/rendering_api.cppm",
     interface_copts = PURE_IFACE_COPTS,
-    module_name = "engrave.engraving.rendering",
+    module_name = "engrave.engraving.rendering:api",
     two_phase = True,
+    visibility = ["//visibility:private"],
     deps = [
         ":engraving_dom_iface",
         ":engraving_types_iface",
@@ -537,6 +538,40 @@ cc_module_library(
         "@loia",
     ],
 )
+
+cc_module_library(
+    name = "engraving_rendering_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/rendering.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.rendering",
+    two_phase = True,
+    deps = [":engraving_rendering_api"],
+)
+
+# Implementation partitions: imported only by rendering implementation units, so
+# editing them never invalidates importers of engrave.engraving.rendering.
+_RENDERING_IMPL_PARTITIONS = [
+    "spacing",
+    "items",
+    "text",
+    "system",
+    "paint",
+]
+
+[
+    cc_module_library(
+        name = "engraving_rendering_" + part,
+        copts = ENGINE_COPTS,
+        interface = "src/engraving/modules/rendering_%s.cppm" % part,
+        interface_copts = PURE_IFACE_COPTS,
+        module_name = "engrave.engraving.rendering:" + part,
+        two_phase = True,
+        visibility = ["//visibility:private"],
+        deps = [":engraving_rendering_api"],
+    )
+    for part in _RENDERING_IMPL_PARTITIONS
+]
 
 cc_module_library(
     name = "engraving_editing_iface",
@@ -876,6 +911,7 @@ cc_module_library(
         "src/engraving/rendering/score/verticalgapdata.cpp",
     ],
     copts = ENGINE_COPTS,
+    implementation_deps = [":engraving_rendering_" + part for part in _RENDERING_IMPL_PARTITIONS],
     deps = _ENGRAVING_ALL_IFACES,
 )
 
