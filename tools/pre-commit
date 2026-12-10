@@ -17,7 +17,19 @@ def main():
         path = Path(name)
         if path.parts[0] not in {"engrave", "src", "muse"} or "thirdparty" in path.parts:
             continue
-        if path.suffix.lower() not in {".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx"}:
+        if path.suffix.lower() not in {
+            ".c",
+            ".cc",
+            ".cpp",
+            ".cxx",
+            ".h",
+            ".hh",
+            ".hpp",
+            ".hxx",
+            ".cppm",
+            ".ixx",
+            ".ccm",
+        }:
             continue
         blob = subprocess.check_output(["git", "show", ":" + name])
         result = subprocess.run(

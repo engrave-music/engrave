@@ -101,7 +101,7 @@ def _stage_bep_outputs(bep_path: Path, out_dir: Path) -> None:
             continue
         if os.name != "nt":
             shared_library = src.suffix == ".so" or ".so." in src.name
-            if not shared_library and (src.suffix in {".a", ".o", ".h", ".pch"} or not os.access(src, os.X_OK)):
+            if not shared_library and (src.suffix in {".a", ".o", ".h", ".pch", ".pcm"} or not os.access(src, os.X_OK)):
                 continue
         name = src.name.casefold() if os.name == "nt" else src.name
         if name in staged_names:
@@ -135,10 +135,17 @@ _PRODUCTION_SOURCE_EXTENSIONS = frozenset(
         ".mm",
         ".ixx",
         ".cppm",
+        ".ccm",
     }
 )
 _PRODUCTION_HEADER_EXTENSIONS = frozenset({".h", ".hh", ".hpp", ".hxx", ".inl"})
+_PRODUCTION_MODULE_INTERFACE_EXTENSIONS = frozenset({".cppm", ".ixx", ".ccm"})
+_PRODUCTION_INTERFACE_EXTENSIONS = _PRODUCTION_HEADER_EXTENSIONS | _PRODUCTION_MODULE_INTERFACE_EXTENSIONS
 _PRODUCTION_INCLUDE_DIRECTIVE = re.compile(r'^\s*#\s*include\s*(?:<([^>]+)>|"([^"]+)")')
+_FORBIDDEN_PRODUCTION_IMPORT_RE = re.compile(
+    r"^\s*(?:export\s+)?import\s+(?:std(?:\.compat)?\s*;|<[^>]+>\s*;)",
+    re.MULTILINE,
+)
 
 # C++ STL headers, <c*> C-wrapper headers, and banned C integer/limit headers
 # (replaced by @loia headers in engine production code).
@@ -417,7 +424,8 @@ def audit_production_includes(engine_source: Path) -> list[str]:
     errors: list[str] = []
     for source in files:
         rel_path = source.relative_to(root).as_posix()
-        is_header = source.suffix.lower() in _PRODUCTION_HEADER_EXTENSIONS
+        suffix = source.suffix.lower()
+        is_interface = suffix in _PRODUCTION_INTERFACE_EXTENSIONS
         text = source.read_text(encoding="utf-8", errors="replace")
         for lineno, line in enumerate(text.splitlines(), 1):
             match = _PRODUCTION_INCLUDE_DIRECTIVE.match(line)
@@ -428,15 +436,21 @@ def audit_production_includes(engine_source: Path) -> list[str]:
                 errors.append(f"{rel_path}:{lineno}: forbidden std/C header {target!r}")
                 continue
             lower_target = target.casefold()
-            if is_header and (
+            if is_interface and (
                 lower_target in _FORBIDDEN_HEADER_OS_HEADERS or lower_target.startswith(_FORBIDDEN_HEADER_OS_PREFIXES)
             ):
-                errors.append(f"{rel_path}:{lineno}: OS/platform header {target!r} must not be included from a header")
-        if "dynamic_cast" in text or "typeid" in text:
+                kind = "module interface" if suffix in _PRODUCTION_MODULE_INTERFACE_EXTENSIONS else "header"
+                errors.append(f"{rel_path}:{lineno}: OS/platform header {target!r} must not be included from a {kind}")
+        if "dynamic_cast" in text or "typeid" in text or "import" in text:
             stripped = _strip_cpp_comments_and_strings(text)
             for rtti_match in _FORBIDDEN_PRODUCTION_RTTI_RE.finditer(stripped):
                 lineno = stripped.count("\n", 0, rtti_match.start()) + 1
                 errors.append(f"{rel_path}:{lineno}: forbidden RTTI construct {rtti_match.group(0)!r} (-fno-rtti)")
+            for imp_match in _FORBIDDEN_PRODUCTION_IMPORT_RE.finditer(stripped):
+                lineno = stripped.count("\n", 0, imp_match.start()) + 1
+                errors.append(
+                    f"{rel_path}:{lineno}: forbidden module import {imp_match.group(0).strip()!r} (no std/header-unit imports)"
+                )
     return errors
 
 
