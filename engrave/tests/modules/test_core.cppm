@@ -23,7 +23,6 @@ export import engrave.iex.musicxml;
 export import engrave.internal;
 export import engrave.test_json;
 
-// --- engrave/tests/core_test_env.h ---
 // SPDX-License-Identifier: GPL-3.0-only
 
 export namespace engrave::test {
@@ -50,7 +49,6 @@ CoreTestEnv &core_env();
 
 } // namespace engrave::test
 
-// --- engrave/tests/harness/harness.h ---
 export namespace engrave::harness {
 
 template <typename... Ops>
@@ -107,7 +105,6 @@ loia::Optional<loia::Box<Document>> reopen_doc(Document &document, Format format
 
 } // namespace engrave::harness
 
-// --- engrave/tests/handles_test_fixture.h ---
 // Element handles: the inventory (H1), the ids a score has after open and create
 // (H2), what survives a save and a replay (H3, H4), linked parts (H5), deletion and
 // replacement (H7, H8), hostile ids in the input (H9, H10), stale handles (H11),
@@ -302,7 +299,6 @@ void expect_repaired(loia::StrView text);
 
 } // namespace handles_test
 
-// --- engrave/tests/read_test_fixture.h ---
 // The read API: outline(), query() and get(), against the score code, which walks
 // the same score independently.
 //

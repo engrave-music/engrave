@@ -6,7 +6,6 @@ import muse.global;
 import engrave.engraving.types;
 import engrave.engraving.dom;
 
-// --- src/engraving/tests/utils/scorecomp.h ---
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -37,7 +36,6 @@ struct ScoreComp {
 };
 } // namespace mu::engraving
 
-// --- src/engraving/tests/utils/scorerw.h ---
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -93,7 +91,6 @@ private:
 };
 } // namespace mu::engraving
 
-// --- src/engraving/tests/utils/testutils.h ---
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies

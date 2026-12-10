@@ -8,7 +8,6 @@ import engrave.engraving.types;
 import engrave.engraving.dom;
 import engrave.engraving.playback;
 
-// --- engrave/tests/playback_dump.h ---
 // SPDX-License-Identifier: GPL-3.0-only
 
 export namespace music::test {
@@ -193,7 +192,6 @@ struct FlatDump {
 };
 } // namespace music::test
 
-// --- engrave/tests/playback_projection_flat.h ---
 // SPDX-License-Identifier: GPL-3.0-only
 
 // Dump B reconstructs groups from the records' (group key, emission ordinal)
