@@ -1,8 +1,8 @@
 #include <loia/macros/test.h>
-#include <pugixml.hpp>
 
 import loia;
 import loia.test;
+import loia.xml;
 import muse.global;
 import engrave.engraving.dom;
 import engrave.engraving.rw;
@@ -21,20 +21,22 @@ loia::String golden_file(loia::StrView name) {
     return engrave::fs::join(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden"), name);
 }
 
-struct StringXmlWriter : pugi::xml_writer {
-    loia::StrBuf out;
+loia::String save_xml(const loia::XmlDocument &doc) { return doc.to_string(); }
 
-    void write(const void *data, loia::usize size) override { out.append(static_cast<const char *>(data), size); }
-};
-
-loia::String save_xml(const pugi::xml_document &doc) {
-    StringXmlWriter writer;
-    doc.save(writer);
-    return writer.out.take();
+bool parse_export(loia::XmlDocument &xml, const engrave::ExportOutput &result) {
+    return bool(xml.load(loia::Span<const loia::u8>(result.bytes.data(), result.bytes.size())));
 }
 
-bool parse_export(pugi::xml_document &xml, const engrave::ExportOutput &result) {
-    return bool(xml.load_buffer(result.bytes.data(), result.bytes.size()));
+loia::XmlNode find_by_eid(loia::XmlNode root, loia::StrView tag, loia::StrView eid_val) {
+    return root.find_node([&](loia::XmlNode n) { return n.name() == tag && n.child_value("eid") == eid_val; });
+}
+
+loia::XmlNode find_child_with_attr(loia::XmlNode parent, loia::StrView tag, loia::StrView attr, loia::StrView val) {
+    return parent.find_child([&](loia::XmlNode n) { return n.name() == tag && n.attribute(attr).value() == val; });
+}
+
+loia::XmlNode find_descendant_with_attr(loia::XmlNode root, loia::StrView tag, loia::StrView attr, loia::StrView val) {
+    return root.find_node([&](loia::XmlNode n) { return n.name() == tag && n.attribute(attr).value() == val; });
 }
 
 loia::String replace_once(loia::String text, loia::StrView from, loia::StrView to) {
@@ -90,8 +92,8 @@ loia::HashMap<loia::String, loia::String> zip_entries(loia::Span<const loia::u8>
     return result;
 }
 
-void use_full_staff_in_lower_excerpt(pugi::xml_node master) {
-    auto lower = master.select_node("Score[eid='I_I']").node();
+void use_full_staff_in_lower_excerpt(loia::XmlNode master) {
+    auto lower = master.find_child([](loia::XmlNode n) { return n.name() == "Score" && n.child_value("eid") == "I_I"; });
     lower.remove_child("Tracklist");
     auto m = lower.child("Staff").child("Measure");
     m.prepend_child("voice").append_child("Rest").append_child("durationType").text().set("measure");
@@ -103,7 +105,7 @@ engrave::Result<engrave::ExportOutput> export_470(engrave::Document &doc, engrav
     return doc.export_score_with_warnings({.format = format, .score = score, .native_version = "4.70"});
 }
 
-engrave::Result<engrave::ExportOutput> export_470_parsed(engrave::Document &doc, pugi::xml_document &xml) {
+engrave::Result<engrave::ExportOutput> export_470_parsed(engrave::Document &doc, loia::XmlDocument &xml) {
     auto out = export_470(doc);
     if (out) {
         CHECK(out->warnings.empty());
@@ -554,9 +556,9 @@ TEST("Export470/FeatureRefusalsAndDormantFieldHandling") {
         auto doc = g_engine->open(
             as_bytes(connector_score(R"(<Measure><voice><Chord><durationType>whole</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note>
 <ChordLine><subtype>1</subtype><straight>1</straight><o1 x="0" y="0"/><o2 x="0.5" y="1"/><o3 x="0.25" y="-1"/><o4 x="0" y="0"/></ChordLine></Chord></voice></Measure>)")));
-        pugi::xml_document xml;
+        loia::XmlDocument xml;
         REQUIRE((doc && export_470_parsed(**doc, xml)));
-        const auto line = xml.select_node("//ChordLine").node();
+        const auto line = xml.find_descendant("ChordLine");
         CHECK(line.child("straight").text().as_bool());
         for (const auto *f : {"o1", "o2", "o3", "o4"}) CHECK(!line.child(f));
     }
@@ -565,25 +567,25 @@ TEST("Export470/FeatureRefusalsAndDormantFieldHandling") {
             R"(<Measure><voice><Chord><durationType>half</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord><Chord><durationType>half</durationType><Note><pitch>61</pitch><tpc>21</tpc></Note></Chord></voice></Measure>)",
             kRestMeasure,
             R"(<PartialLyricsLine><eid>D_D</eid><track>0</track><startTick>0/1</startTick><ticks>1/2</ticks><centerBetweenStaves>auto</centerBetweenStaves></PartialLyricsLine>)")));
-        pugi::xml_document xml;
+        loia::XmlDocument xml;
         REQUIRE((doc && export_470_parsed(**doc, xml)));
-        CHECK(!(xml.select_node("//PartialLyricsLine").node().child("centerBetweenStaves")));
+        CHECK(!(xml.find_descendant("PartialLyricsLine").child("centerBetweenStaves")));
     }
     {
         auto doc = g_engine->open(as_bytes(lyric_xml("off", false)));
-        pugi::xml_document xml;
+        loia::XmlDocument xml;
         REQUIRE((doc && export_470_parsed(**doc, xml)));
-        CHECK(loia::StrView(xml.select_node("//Lyrics/centerBetweenStaves").node().child_value()) == loia::StrView("off"));
+        CHECK(xml.find_descendant("Lyrics").child("centerBetweenStaves").child_value() == loia::StrView("off"));
     }
     {
         auto doc = g_engine->open(as_bytes(connector_score(
             kRestMeasure, kRestMeasure,
             R"(<Pedal><eid>D_D</eid><track>0</track><track2>0</track2><startTick>0/1</startTick><ticks>1/2</ticks><beginText>Ped.</beginText><textSizeIsSpatiumDependent>0</textSizeIsSpatiumDependent></Pedal>)")));
-        pugi::xml_document xml;
+        loia::XmlDocument xml;
         REQUIRE(doc);
         const auto out = export_470_parsed(**doc, xml);
         REQUIRE(out);
-        CHECK(xml.select_node("//Pedal/textSizeIsSpatiumDependent").node().text().as_int(-1) == 0);
+        CHECK(xml.find_descendant("Pedal").child("textSizeIsSpatiumDependent").text().as_int(-1) == 0);
         auto re = g_engine->open(out->bytes);
         REQUIRE(re);
         const auto *item = master_of(**re).eid_register()->item_from_eid(EID::from_std_string(loia::StrView("D_D")));
@@ -1062,16 +1064,16 @@ TEST("Export470/ParenthesisGroupsOrdinalsAndAliasCycles") {
         const auto &aliases = plan.scores.at(&master_of(**doc)).parenthesis_aliases;
         CHECK(aliases.at(eid("H8nahz86XqJ_Ys2trOYZj5I")) == eid("xuRxhYhEgwC_JMh0LQIeg2P"));
         CHECK(aliases.at(eid("iEjnNoEEXWC_5VNFDO4DGYE")) == eid("elgMPb24DwF_uHOs8mN13FO"));
-        pugi::xml_document xml;
+        loia::XmlDocument xml;
         REQUIRE(export_470_parsed(**doc, xml));
-        const auto groups = xml.select_nodes("//NoteParenGroup");
+        const auto groups = xml.find_descendants("NoteParenGroup");
         REQUIRE(groups.size() == 2u);
-        const auto left = groups[0].node().child("Parenthesis"), right = left.next_sibling("Parenthesis");
-        CHECK(loia::StrView(left.child_value("eid")) == loia::StrView("xuRxhYhEgwC_JMh0LQIeg2P"));
-        CHECK(loia::StrView(right.child_value("eid")) == loia::StrView("elgMPb24DwF_uHOs8mN13FO"));
-        const auto linked = groups[1].node().child("Parenthesis");
-        CHECK(loia::StrView(linked.child_value("linkedTo")) == loia::StrView(left.child_value("eid")));
-        CHECK(loia::StrView(linked.next_sibling("Parenthesis").child_value("linkedTo")) == loia::StrView(right.child_value("eid")));
+        const auto left = groups[0].child("Parenthesis"), right = left.next_sibling("Parenthesis");
+        CHECK(left.child_value("eid") == loia::StrView("xuRxhYhEgwC_JMh0LQIeg2P"));
+        CHECK(right.child_value("eid") == loia::StrView("elgMPb24DwF_uHOs8mN13FO"));
+        const auto linked = groups[1].child("Parenthesis");
+        CHECK(linked.child_value("linkedTo") == left.child_value("eid"));
+        CHECK(linked.next_sibling("Parenthesis").child_value("linkedTo") == right.child_value("eid"));
     }
 
     // Overlapping NoteParenGroups sharing a note are refused.
@@ -1097,9 +1099,9 @@ TEST("Export470/ParenthesisGroupsOrdinalsAndAliasCycles") {
                     "Note><Note><eid>E_E</eid><pitch>60</pitch><tpc>14</tpc></Note>") +
             "<NoteParenGroup><Notes><NoteEID>E_E</NoteEID></Notes></NoteParenGroup></Chord></voice></Measure>";
         auto doc = g_engine->open(as_bytes(drums ? percussion_score(body, kTwoDrums) : connector_score(body)));
-        pugi::xml_document xml;
+        loia::XmlDocument xml;
         REQUIRE((doc && export_470_parsed(**doc, xml)));
-        CHECK(xml.select_node("//NoteParenGroup/Notes/NoteIdx").node().text().as_int(-1) == (drums ? 1 : 2));
+        CHECK(xml.find_descendant("NoteParenGroup").child("Notes").child("NoteIdx").text().as_int(-1) == (drums ? 1 : 2));
     }
 
     // Percussion unisons with incoming partial ties (unambiguous -> NoteIdx 0; ambiguous -> refused).
@@ -1122,23 +1124,35 @@ TEST("Export470/ParenthesisGroupsOrdinalsAndAliasCycles") {
         if (ambiguous) {
             expect_470_refused(**doc, "percussion unisons with ambiguous incoming ties");
         } else {
-            pugi::xml_document xml;
+            loia::XmlDocument xml;
             REQUIRE(export_470_parsed(**doc, xml));
-            REQUIRE(xml.select_node("//Note[eid='E_E']/PartialTie[partialSpannerDirection='incoming']"));
-            CHECK(xml.select_node("//NoteParenGroup/Notes/NoteIdx").node().text().as_int(-1) == 0);
+            REQUIRE(find_by_eid(xml, "Note", "E_E").find_child([](loia::XmlNode n) {
+                return n.name() == "PartialTie" && n.child_value("partialSpannerDirection") == "incoming";
+            }));
+            CHECK(xml.find_descendant("NoteParenGroup").child("Notes").child("NoteIdx").text().as_int(-1) == 0);
         }
     }
 
     // Percussion full tie endpoints (incoming vs outgoing).
     for (const bool incoming : {false, true}) {
         auto doc = open_path(write470_sibling(incoming ? "percussion_paren_incoming_tie.mscx" : "percussion_paren_outgoing_tie.mscx"));
-        pugi::xml_document xml;
+        loia::XmlDocument xml;
         REQUIRE(doc);
         const auto out = export_470_parsed(**doc, xml);
         REQUIRE(out);
-        CHECK(xml.select_node("//NoteParenGroup/Notes/NoteIdx").node().text().as_int(-1) == (incoming ? 0 : 1));
-        CHECK(xml.select_node("//Note[eid='D_D']/Spanner[@type='Tie']/next/location/notes").node().text().as_int() == (incoming ? 1 : -1));
-        CHECK(xml.select_node("//Note[eid='F_F']/Spanner[@type='Tie']/prev/location/notes").node().text().as_int() == (incoming ? -1 : 1));
+        CHECK(xml.find_descendant("NoteParenGroup").child("Notes").child("NoteIdx").text().as_int(-1) == (incoming ? 0 : 1));
+        CHECK(find_child_with_attr(find_by_eid(xml, "Note", "D_D"), "Spanner", "type", "Tie")
+                  .child("next")
+                  .child("location")
+                  .child("notes")
+                  .text()
+                  .as_int() == (incoming ? 1 : -1));
+        CHECK(find_child_with_attr(find_by_eid(xml, "Note", "F_F"), "Spanner", "type", "Tie")
+                  .child("prev")
+                  .child("location")
+                  .child("notes")
+                  .text()
+                  .as_int() == (incoming ? -1 : 1));
         auto re = g_engine->open(out->bytes);
         REQUIRE(re);
         const auto *reg = master_of(**re).eid_register();
@@ -1158,11 +1172,11 @@ TEST("Export470/ParenthesisGroupsOrdinalsAndAliasCycles") {
                 kRestMeasure, starts_percussion ? "pitched" : "percussion"),
             R"(<Drum pitch="36"><name>Bass Drum</name><head>normal</head><line>-1</line></Drum><Drum pitch="42"><name>Hi-Hat</name><head>cross</head><line>7</line></Drum>)",
             starts_percussion)));
-        pugi::xml_document xml;
+        loia::XmlDocument xml;
         REQUIRE(doc);
         const auto out = export_470_parsed(**doc, xml);
         REQUIRE(out);
-        CHECK(xml.select_node("//NoteParenGroup/Notes/NoteIdx").node().text().as_int(-1) == (starts_percussion ? 0 : 1));
+        CHECK(xml.find_descendant("NoteParenGroup").child("Notes").child("NoteIdx").text().as_int(-1) == (starts_percussion ? 0 : 1));
         auto re = g_engine->open(out->bytes);
         REQUIRE(re);
         const auto *reg = master_of(**re).eid_register();
@@ -1193,14 +1207,14 @@ TEST("Export470/ParenthesisGroupsOrdinalsAndAliasCycles") {
             CHECK(aliases.find(eid("P_A")) == aliases.end());
         else
             CHECK(aliases.at(eid("P_C")) == eid("P_A"));
-        pugi::xml_document xml;
+        loia::XmlDocument xml;
         const auto out = export_470_parsed(**doc, xml);
         REQUIRE(out);
         if (cycle) {
-            const auto groups = xml.select_nodes("//NoteParenGroup");
+            const auto groups = xml.find_descendants("NoteParenGroup");
             REQUIRE(groups.size() == 2u);
-            CHECK(loia::StrView(groups[0].node().child("Parenthesis").child_value("eid")) == loia::StrView("P_A"));
-            CHECK(loia::StrView(groups[1].node().child("Parenthesis").child_value("linkedTo")) == loia::StrView("P_A"));
+            CHECK(groups[0].child("Parenthesis").child_value("eid") == loia::StrView("P_A"));
+            CHECK(groups[1].child("Parenthesis").child_value("linkedTo") == loia::StrView("P_A"));
         }
         REQUIRE(g_engine->open(out->bytes));
     }
@@ -1220,34 +1234,43 @@ TEST("Export470/CustomChordListAndArchiveSidecar") {
         REQUIRE(doc);
         const auto cur = (*doc)->export_score_with_warnings({.format = engrave::Format::MSCZ, .native_version = "5.00"});
         REQUIRE(cur);
-        pugi::xml_document cur_xml;
+        loia::XmlDocument cur_xml;
         const auto cur_sidecar = read_sidecar(*cur);
-        REQUIRE(cur_xml.load_buffer(cur_sidecar.data(), cur_sidecar.size()));
-        CHECK(loia::StrView(cur_xml.child("museScore").attribute("version").value()) == loia::StrView("5.00"));
-        CHECK(loia::StrView(cur_xml.select_node("/museScore/token[name='engraveAccidental']").node().attribute("class").value()) ==
-              loia::StrView("accidental"));
+        REQUIRE(cur_xml.load(loia::Span<const loia::u8>(cur_sidecar.data(), cur_sidecar.size())));
+        CHECK(cur_xml.child("museScore").attribute("version").value() == loia::StrView("5.00"));
+        CHECK(cur_xml.child("museScore")
+                  .find_child([](loia::XmlNode n) { return n.name() == "token" && n.child_value("name") == "engraveAccidental"; })
+                  .attribute("class")
+                  .value() == loia::StrView("accidental"));
 
         for (auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
             const auto out = export_470(**doc, format);
             REQUIRE(out);
             CHECK(out->warnings.empty());
-            pugi::xml_document xml;
-            pugi::xml_node root;
+            loia::XmlDocument xml;
+            loia::XmlNode root;
             if (format == engrave::Format::MSCX) {
                 REQUIRE(parse_export(xml, *out));
                 root = xml.child("museScore").child("Score").child("Style").child("ChordList");
             } else {
                 const auto sc = read_sidecar(*out);
-                REQUIRE(xml.load_buffer(sc.data(), sc.size()));
+                REQUIRE(xml.load(loia::Span<const loia::u8>(sc.data(), sc.size())));
                 root = xml.child("museScore");
-                CHECK(loia::StrView(root.attribute("version").value()) == loia::StrView("4.70"));
+                CHECK(root.attribute("version").value() == loia::StrView("4.70"));
             }
             REQUIRE(root);
-            CHECK(loia::StrView(root.child("renderRoot").child_value()) == loia::StrView(":n :a"));
-            CHECK(loia::StrView(root.select_node("font/sym[@name='diamond']").node().attribute("value").value()) == loia::StrView("◇"));
-            CHECK(loia::StrView(root.select_node("font[sym/@name='engraveAccidentalGlyph']").node().attribute("family").value()) ==
-                  loia::StrView(format == engrave::Format::MSCX ? "ScoreText" : "Leland Text"));
-            CHECK(loia::StrView(root.select_node("chord[@id='801']/name").node().child_value()) == loia::StrView("altDiamond"));
+            CHECK(root.child("renderRoot").child_value() == loia::StrView(":n :a"));
+            CHECK(root.find_node([](loia::XmlNode n) {
+                          return n.name() == "sym" && n.parent().name() == "font" && n.attribute("name").value() == "diamond";
+                      })
+                      .attribute("value")
+                      .value() == loia::StrView("◇"));
+            CHECK(root.find_child([](loia::XmlNode n) {
+                          return n.name() == "font" && static_cast<bool>(find_child_with_attr(n, "sym", "name", "engraveAccidentalGlyph"));
+                      })
+                      .attribute("family")
+                      .value() == loia::StrView(format == engrave::Format::MSCX ? "ScoreText" : "Leland Text"));
+            CHECK(find_child_with_attr(root, "chord", "id", "801").child("name").child_value() == loia::StrView("altDiamond"));
             auto re = g_engine->open(out->bytes, {.format = format});
             REQUIRE(re);
             const auto &list = *master_of(**re).chord_list();
@@ -1263,12 +1286,31 @@ TEST("Export470/CustomChordListAndArchiveSidecar") {
         const auto base = export_470(**doc, engrave::Format::MSCZ);
         REQUIRE(base);
         const auto orig_sidecar = read_sidecar(*base);
-        for (const auto *xpath : {"/museScore/font/sym[@name='triangle']", "/museScore/token[@class='accidental'][name='#']",
-                                  "/museScore/font[@class='type']"}) {
-            INFO("{}", xpath);
-            pugi::xml_document xml;
-            REQUIRE(xml.load_buffer(orig_sidecar.data(), orig_sidecar.size()));
-            const auto node = xml.select_node(xpath).node();
+        const auto find_preset = [](const loia::XmlDocument &doc, int kind) -> loia::XmlNode {
+            const auto ms = doc.child("museScore");
+            if (kind == 0) {
+                for (auto font : ms.children("font")) {
+                    if (auto sym = find_child_with_attr(font, "sym", "name", "triangle")) return sym;
+                }
+                return {};
+            }
+            if (kind == 1) {
+                return ms.find_child([](loia::XmlNode n) {
+                    return n.name() == "token" && n.attribute("class").value() == "accidental" && n.child_value("name") == "#";
+                });
+            }
+            return find_child_with_attr(ms, "font", "class", "type");
+        };
+        constexpr loia::StrView preset_labels[] = {
+            "/museScore/font/sym[@name='triangle']",
+            "/museScore/token[@class='accidental'][name='#']",
+            "/museScore/font[@class='type']",
+        };
+        for (int kind = 0; kind < 3; ++kind) {
+            INFO("{}", preset_labels[kind]);
+            loia::XmlDocument xml;
+            REQUIRE(xml.load(loia::Span<const loia::u8>(orig_sidecar.data(), orig_sidecar.size())));
+            const auto node = find_preset(xml, kind);
             REQUIRE(node.parent().remove_child(node));
             auto bytes = as_bytes(save_xml(xml));
             auto buf = muse::io::Buffer::opened(muse::io::IODevice::READ_ONLY, &bytes);
@@ -1279,8 +1321,8 @@ TEST("Export470/CustomChordListAndArchiveSidecar") {
             const auto arch = export_470(**doc, engrave::Format::MSCZ);
             REQUIRE(arch);
             const auto sc = read_sidecar(*arch);
-            REQUIRE(xml.load_buffer(sc.data(), sc.size()));
-            CHECK(!xml.select_node(xpath));
+            REQUIRE(xml.load(loia::Span<const loia::u8>(sc.data(), sc.size())));
+            CHECK(!find_preset(xml, kind));
             REQUIRE(g_engine->open(arch->bytes, {.format = engrave::Format::MSCZ}));
         }
     }
@@ -1308,13 +1350,13 @@ TEST("Export470/CustomChordListAndArchiveSidecar") {
         master_of(**doc2).chord_list()->at(801)->render_list.push_back(RenderAction::move_text_width("diamond"));
         expect_470_refused(**doc2, "custom chord list");
 
-        pugi::xml_document xml;
-        REQUIRE(xml.load_string(read_text(write470_sibling("custom_chordlist.mscx")).c_str()));
+        loia::XmlDocument xml;
+        REQUIRE(xml.load(read_text(write470_sibling("custom_chordlist.mscx"))));
         const auto score = xml.child("museScore").child("Score");
         auto chords = score.child("Style").child("ChordList");
         chords.remove_children();
         constexpr loia::StrView font = R"(<font family="Edwin"><sym name="diamond" value="◇"/></font>)";
-        REQUIRE(chords.append_buffer(font.data(), font.size()));
+        REQUIRE(chords.append_buffer(font));
         score.child("Staff").child("Measure").child("voice").remove_child("Harmony");
         auto doc3 = g_engine->open(as_bytes(save_xml(xml)));
         REQUIRE((doc3 && master_of(**doc3).chord_list()->empty()));
@@ -1392,12 +1434,16 @@ TEST("Export470/NotationTemplatesBraceColorAndExcerptTracklists") {
         auto src = replace_once(connector_score(kRestMeasure), "version=\"5.00\"", "version=\"4.70\"");
         insert_before(src, "</Staff>", loia::format(R"(<bracket type="1" span="2" col="0" visible="1" color="{}"/>)", color));
         auto doc = g_engine->open(as_bytes(src));
-        pugi::xml_document xml;
+        loia::XmlDocument xml;
         REQUIRE(doc);
         const auto out = export_470_parsed(**doc, xml);
         REQUIRE(out);
-        CHECK(loia::StrView(xml.select_node("//Part/Staff/bracket[@type='1'][@span='2']").node().attribute("color").value()) ==
-              loia::StrView(color));
+        CHECK(xml.find_node([](loia::XmlNode n) {
+                     return n.name() == "bracket" && n.parent().name() == "Staff" && n.parent().parent().name() == "Part" &&
+                            n.attribute("type").value() == "1" && n.attribute("span").value() == "2";
+                 })
+                  .attribute("color")
+                  .value() == loia::StrView(color));
         auto re = g_engine->open(out->bytes);
         REQUIRE(re);
         const auto &brackets = master_of(**re).brackets(0);
@@ -1420,8 +1466,8 @@ TEST("Export470/NotationTemplatesBraceColorAndExcerptTracklists") {
         REQUIRE(!standalone.refusal);
         CHECK(standalone.scores.at(lower).legacy_excerpt_tracks.empty());
 
-        pugi::xml_document xml;
-        REQUIRE(xml.load_string(read_text(write470_sibling("attached_tracklists.mscx")).c_str()));
+        loia::XmlDocument xml;
+        REQUIRE(xml.load(read_text(write470_sibling("attached_tracklists.mscx"))));
         use_full_staff_in_lower_excerpt(xml.child("museScore").child("Score"));
         auto doc = g_engine->open(as_bytes(save_xml(xml)));
         REQUIRE(doc);
@@ -1469,19 +1515,19 @@ TEST("Export470/ReconstructsCrossMeasureStaffVoiceGraceAndUnisonEndpoints") {
     auto *found = loia::find(unisons.begin(), unisons.end(), EngravingObject::dom_handle(target));
     REQUIRE(found != unisons.end());
     loia::swap(*found, unisons[1]);
-    pugi::xml_document xml;
+    loia::XmlDocument xml;
     const auto legacy = export_470_parsed(**doc, xml);
     REQUIRE(legacy, "{}", legacy.error().message.c_str());
-    const auto tie = xml.select_node("//Note[eid='E_E']/Spanner[@type='Tie']/next/location").node();
+    const auto tie = find_child_with_attr(find_by_eid(xml, "Note", "E_E"), "Spanner", "type", "Tie").child("next").child("location");
     REQUIRE(tie);
     CHECK(tie.child("staves").text().as_int() == 1);
     CHECK(tie.child("voices").text().as_int() == 1);
     CHECK(tie.child("measures").text().as_int() == 1);
     CHECK(tie.child("notes").text().as_int() == 2);
-    const auto rev = xml.select_node("//Note[eid='I_I']/Spanner[@type='Tie']/prev/location").node();
+    const auto rev = find_child_with_attr(find_by_eid(xml, "Note", "I_I"), "Spanner", "type", "Tie").child("prev").child("location");
     CHECK(rev.child("grace").text().as_int(-1) == 0);
     CHECK(rev.child("notes").text().as_int() == -2);
-    const auto slur = xml.select_node("//Chord[eid='F_F']/Spanner[@type='Slur']/next/location").node();
+    const auto slur = find_child_with_attr(find_by_eid(xml, "Chord", "F_F"), "Spanner", "type", "Slur").child("next").child("location");
     CHECK(slur.child("staves").text().as_int() == 1);
     CHECK(slur.child("voices").text().as_int() == 1);
     CHECK(slur.child("measures").text().as_int() == 1);
@@ -1508,11 +1554,11 @@ TEST("Export470/CursorInteriorMovesMeasureRepeatAndStaffTypeOrdinals") {
         const auto note = [&](loia::StrView id) { return to_note(src.eid_register()->item_from_eid(EID::from_std_string(id))); };
         CHECK(plan.scores.at(&src).note_connectors.at(note("C_C")).front().relative_destination.note() == 1);
         CHECK(plan.scores.at(&src).note_paren_groups.at(note("E_E")->chord()).front().note_indices == (loia::Vec<int>::of(1)));
-        pugi::xml_document xml;
+        loia::XmlDocument xml;
         const auto out = export_470_parsed(**doc, xml);
         REQUIRE(out);
-        CHECK(xml.select_node("//Note[eid='C_C']/Spanner/next/location/notes").node().text().as_int(-1) == 1);
-        CHECK(xml.select_node("//NoteParenGroup/Notes/NoteIdx").node().text().as_int(-1) == 1);
+        CHECK(find_by_eid(xml, "Note", "C_C").child("Spanner").child("next").child("location").child("notes").text().as_int(-1) == 1);
+        CHECK(xml.find_descendant("NoteParenGroup").child("Notes").child("NoteIdx").text().as_int(-1) == 1);
         auto re = g_engine->open(out->bytes);
         REQUIRE(re);
         const auto *reg = master_of(**re).eid_register();
@@ -1547,19 +1593,23 @@ TEST("Export470/CursorInteriorMovesMeasureRepeatAndStaffTypeOrdinals") {
         partial->authored_overrides.set_carrier({seg, ElementType::SLUR_SEGMENT});
         partial->authored_overrides.set({seg, Pid::SLUR_UOFF1, muse::PointF(0.5, -1)});
         master.add_spanner(partial, false);
-        pugi::xml_document xml;
+        loia::XmlDocument xml;
         const auto legacy = export_470_parsed(**doc, xml);
         REQUIRE(legacy);
-        auto first = xml.select_node("//Score/Staff[@id='1']/Measure").node().child("voice");
+        auto first = find_child_with_attr(xml.find_descendant("Score"), "Staff", "id", "1").child("Measure").child("voice");
         auto second = first.next_sibling("voice"), third = second.next_sibling("voice");
         REQUIRE(third);
         CHECK(!second.first_child());
         CHECK(third.first_child().child("timeTick").text().as_int() == 1);
-        const auto start = first.select_node("Spanner[@type='HairPin'][next]").node();
-        CHECK(loia::StrView(start.previous_sibling().child_value("fractions")) == loia::StrView("-3/8"));
-        CHECK(loia::StrView(start.next_sibling().child_value("fractions")) == loia::StrView("3/8"));
-        const auto slur = first.select_node("Chord[eid='D_D']/Spanner[@type='Slur'][next]").node();
-        CHECK(loia::StrView(slur.child("Slur").child_value("partialSpannerDirection")) == loia::StrView("outgoing"));
+        const auto start = first.find_child([](loia::XmlNode n) {
+            return n.name() == "Spanner" && n.attribute("type").value() == "HairPin" && static_cast<bool>(n.child("next"));
+        });
+        CHECK(start.previous_sibling().child_value("fractions") == loia::StrView("-3/8"));
+        CHECK(start.next_sibling().child_value("fractions") == loia::StrView("3/8"));
+        const auto slur = find_by_eid(first, "Chord", "D_D").find_child([](loia::XmlNode n) {
+            return n.name() == "Spanner" && n.attribute("type").value() == "Slur" && static_cast<bool>(n.child("next"));
+        });
+        CHECK(slur.child("Slur").child_value("partialSpannerDirection") == loia::StrView("outgoing"));
         CHECK(slur.child("Slur").child("SlurSegment").attribute("no"));
         auto re = g_engine->open(legacy->bytes);
         REQUIRE(re);
@@ -1574,14 +1624,22 @@ TEST("Export470/CursorInteriorMovesMeasureRepeatAndStaffTypeOrdinals") {
 <Measure><eid>G_G</eid><measureRepeatCount>1</measureRepeatCount><voice><MeasureRepeat><eid>H_H</eid><subtype>1</subtype><durationType>measure</durationType></MeasureRepeat></voice></Measure>)",
             loia::format("{}{}", kRestMeasure, kRestMeasure),
             R"(<HairPin><eid>I_I</eid><subtype>0</subtype><track>0</track><track2>0</track2><startTick>1/1</startTick><ticks>1/2</ticks></HairPin>)")));
-        pugi::xml_document xml;
+        loia::XmlDocument xml;
         REQUIRE(doc);
         const auto legacy = export_470_parsed(**doc, xml);
         REQUIRE(legacy);
-        const auto loc =
-            xml.select_node("//Staff[@id='1']/Measure[2]/voice/location[following-sibling::Spanner[@type='HairPin'][prev]]").node();
+        const auto m2_voice = find_descendant_with_attr(xml, "Staff", "id", "1").child("Measure").next_sibling("Measure").child("voice");
+        const auto loc = m2_voice.find_child([](loia::XmlNode n) {
+            if (n.name() != "location") return false;
+            for (auto sib = n.next_sibling(); sib; sib = sib.next_sibling()) {
+                if (sib.name() == "Spanner" && sib.attribute("type").value() == "HairPin" && static_cast<bool>(sib.child("prev"))) {
+                    return true;
+                }
+            }
+            return false;
+        });
         REQUIRE(loc);
-        CHECK(loia::StrView(loc.child_value("fractions")) == loia::StrView("-1/2"));
+        CHECK(loc.child_value("fractions") == loia::StrView("-1/2"));
         auto re = g_engine->open(legacy->bytes);
         REQUIRE(re);
         const auto *hp = master_of(**re).eid_register()->item_from_eid(EID::from_std_string(loia::StrView("I_I")));
@@ -1612,9 +1670,9 @@ TEST("Export470/GuitarBendsLinkedStartsSpannerSegmentsAndVoltaEnds") {
             if (i == 8) {
                 expect_470_refused(**doc, "GuitarBend/guitarBendType", "B470_UNSUPPORTED_FEATURE", {}, true);
             } else {
-                pugi::xml_document xml;
+                loia::XmlDocument xml;
                 REQUIRE(export_470_parsed(**doc, xml));
-                const auto node = xml.select_node(loia::format("//GuitarBend[eid='{}']", bend_eid).c_str()).node();
+                const auto node = find_by_eid(xml, "GuitarBend", bend_eid);
                 REQUIRE(node);
                 CHECK(node.child("guitarBendType").text().as_int(-1) == (static_cast<int>(i)));
             }
@@ -1624,31 +1682,38 @@ TEST("Export470/GuitarBendsLinkedStartsSpannerSegmentsAndVoltaEnds") {
 
     // Linked Pedal starts rebase to first emitted member; standalone excerpt keeps internal link.
     {
-        pugi::xml_document source;
+        loia::XmlDocument source;
         const auto fixture = read_text(write470_sibling("attached_tracklists.mscx"));
-        REQUIRE(source.load_buffer(fixture.data(), fixture.size()));
+        REQUIRE(source.load(fixture));
         auto master = source.child("museScore").child("Score");
         use_full_staff_in_lower_excerpt(master);
         auto excerpt = master.child("Score");
         for (auto s : {master, excerpt, excerpt.next_sibling("Score")})
-            for (auto st : s.children("Staff")) REQUIRE(st.append_buffer(kRestMeasure.data(), kRestMeasure.size()));
+            for (auto st : s.children("Staff")) REQUIRE(st.append_buffer(kRestMeasure));
         constexpr loia::StrView m_sp =
             R"(<Pedal><eid>L_L</eid><track>0</track><track2>0</track2><startTick>1/1</startTick><ticks>1/2</ticks></Pedal><Pedal><eid>M_M</eid><linkedTo>L_L</linkedTo><track>1</track><track2>1</track2><startTick>0/1</startTick><ticks>1/2</ticks></Pedal>)";
         constexpr loia::StrView e_sp =
             R"(<Pedal><eid>N_N</eid><linkedTo>L_L</linkedTo><track>0</track><track2>0</track2><startTick>0/1</startTick><ticks>1/2</ticks></Pedal><Pedal><eid>O_O</eid><linkedTo>L_L</linkedTo><track>1</track><track2>1</track2><startTick>0/1</startTick><ticks>1/2</ticks></Pedal>)";
         REQUIRE(master.insert_child_before("SpannerMap", excerpt)
-                    .append_buffer(m_sp.data(), m_sp.size(), pugi::parse_default | pugi::parse_fragment));
-        REQUIRE(excerpt.append_child("SpannerMap").append_buffer(e_sp.data(), e_sp.size(), pugi::parse_default | pugi::parse_fragment));
+                    .append_buffer(m_sp, loia::xml_parse::default_flags | loia::xml_parse::fragment));
+        REQUIRE(excerpt.append_child("SpannerMap").append_buffer(e_sp, loia::xml_parse::default_flags | loia::xml_parse::fragment));
         auto doc = g_engine->open(as_bytes(save_xml(source)));
-        pugi::xml_document xml;
+        loia::XmlDocument xml;
         REQUIRE(doc);
         const auto legacy = export_470_parsed(**doc, xml);
         REQUIRE(legacy);
-        const auto starts = xml.select_nodes("/museScore/Score/Staff//Spanner[@type='Pedal']/Pedal");
+        loia::Vec<loia::XmlNode> starts;
+        for (auto st : xml.child("museScore").child("Score").children("Staff")) {
+            for (auto n : st.find_nodes([](loia::XmlNode x) {
+                     return x.name() == "Pedal" && x.parent().name() == "Spanner" && x.parent().attribute("type").value() == "Pedal";
+                 })) {
+                starts.push_back(n);
+            }
+        }
         REQUIRE(starts.size() == 2u);
-        CHECK(loia::StrView(starts[0].node().child_value("eid")) == loia::StrView("M_M"));
-        CHECK(!(starts[0].node().child("linkedTo")));
-        CHECK(loia::StrView(starts[1].node().child_value("linkedTo")) == loia::StrView("M_M"));
+        CHECK(starts[0].child_value("eid") == loia::StrView("M_M"));
+        CHECK(!(starts[0].child("linkedTo")));
+        CHECK(starts[1].child_value("linkedTo") == loia::StrView("M_M"));
         auto re = g_engine->open(legacy->bytes);
         REQUIRE(re);
         const auto find = [](const MasterScore &s, loia::StrView id) { return s.eid_register()->item_from_eid(EID::from_std_string(id)); };
@@ -1679,19 +1744,19 @@ TEST("Export470/GuitarBendsLinkedStartsSpannerSegmentsAndVoltaEnds") {
                     has_subtype ? "<subtype>3</subtype>" : ""));
             insert_before(src, "<Division>", R"(<Style><pedalPosBelow x="0" y="0"/></Style>)");
             auto doc = g_engine->open(as_bytes(src));
-            pugi::xml_document xml;
+            loia::XmlDocument xml;
             REQUIRE(doc);
             const auto out = export_470_parsed(**doc, xml);
             REQUIRE(out);
-            const auto segs = xml.select_nodes("//Pedal/Segment");
+            const auto segs = xml.find_nodes([](loia::XmlNode n) { return n.name() == "Segment" && n.parent().name() == "Pedal"; });
             REQUIRE(segs.size() == 3u);
             for (loia::usize i = 0; i < 3u; ++i) {
-                CHECK(!(segs[i].node().attribute("no")));
+                CHECK(!(segs[i].attribute("no")));
                 if (i < 2 || has_subtype)
-                    CHECK(segs[i].node().child("subtype").text().as_int() == (static_cast<int>(i + 1)));
+                    CHECK(segs[i].child("subtype").text().as_int() == (static_cast<int>(i + 1)));
                 else
-                    CHECK(!(segs[i].node().child("subtype")));
-                CHECK(bool(segs[i].node().child("offset")) == (i == 2));
+                    CHECK(!(segs[i].child("subtype")));
+                CHECK(bool(segs[i].child("offset")) == (i == 2));
             }
             auto re = g_engine->open(out->bytes);
             REQUIRE(re);
@@ -1714,19 +1779,18 @@ TEST("Export470/GuitarBendsLinkedStartsSpannerSegmentsAndVoltaEnds") {
          loia::Array{loia::Pair{"layout_elements.mscx", "Glissando"}, loia::Pair{"coverage.musicxml", "LaissezVib"},
                      loia::Pair{"repeat_with_2_voltas.mscx", "Volta"}}) {
         auto doc = open_path(golden_file(file));
-        pugi::xml_document xml;
+        loia::XmlDocument xml;
         REQUIRE(doc);
         const auto out = export_470_parsed(**doc, xml);
         REQUIRE(out);
-        const auto bodies = xml.select_nodes((loia::String("//") + tag).c_str());
+        const auto bodies = xml.find_descendants(tag);
         REQUIRE(!bodies.empty());
-        for (const auto body : bodies) {
-            const auto n = body.node();
+        for (const auto n : bodies) {
             if (loia::StrView(tag) == "LaissezVib")
-                CHECK(loia::StrView(n.parent().name()) == loia::StrView("Note"));
+                CHECK(n.parent().name() == loia::StrView("Note"));
             else {
-                CHECK(loia::StrView(n.parent().attribute("type").value()) == loia::StrView(tag));
-                CHECK(loia::StrView(n.parent().parent().name()) == loia::StrView(loia::StrView(tag) == "Volta" ? "voice" : "Note"));
+                CHECK(n.parent().attribute("type").value() == loia::StrView(tag));
+                CHECK(n.parent().parent().name() == loia::StrView(loia::StrView(tag) == "Volta" ? "voice" : "Note"));
             }
         }
         auto re = g_engine->open(out->bytes);
@@ -1746,14 +1810,17 @@ TEST("Export470/GuitarBendsLinkedStartsSpannerSegmentsAndVoltaEnds") {
             R"(<Measure><eid>D_D</eid><voice><Rest><durationType>measure</durationType></Rest></voice></Measure><Measure><eid>E_E</eid><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>)",
             loia::format("{}{}", kRestMeasure, kRestMeasure),
             R"(<Volta><eid>F_F</eid><startElement>D_D</startElement><endElement>D_D</endElement><track>0</track><endings>1</endings></Volta><Volta><eid>G_G</eid><startElement>E_E</startElement><endElement>E_E</endElement><track>0</track><endings>2</endings></Volta>)")));
-        pugi::xml_document xml;
+        loia::XmlDocument xml;
         REQUIRE(doc);
         const auto out = export_470_parsed(**doc, xml);
         REQUIRE(out);
-        const auto ends = xml.select_nodes("//voice/Spanner[@type='Volta'][prev]");
+        const auto ends = xml.find_nodes([](loia::XmlNode n) {
+            return n.name() == "Spanner" && n.parent().name() == "voice" && n.attribute("type").value() == "Volta" &&
+                   static_cast<bool>(n.child("prev"));
+        });
         REQUIRE(ends.size() == 2u);
-        CHECK(ends[0].node().child("prev").child("location").child("measures").text().as_int() == -1);
-        CHECK(loia::StrView(ends[1].node().child("prev").child("location").child_value("fractions")) == loia::StrView("-1/1"));
+        CHECK(ends[0].child("prev").child("location").child("measures").text().as_int() == -1);
+        CHECK(ends[1].child("prev").child("location").child_value("fractions") == loia::StrView("-1/1"));
         auto re = g_engine->open(out->bytes);
         REQUIRE(re);
         const auto *reg = master_of(**re).eid_register();
@@ -1789,7 +1856,7 @@ TEST("Export470/EscapesCustomInstrumentNameFormatAndPreservesRichMarkup") {
          }) {
         INFO("{}", loia::String(c.emitted));
         auto doc = g_engine->open(as_bytes(make_score(c.fmt, c.long_name)));
-        pugi::xml_document xml;
+        loia::XmlDocument xml;
         REQUIRE(doc);
         const auto legacy = export_470_parsed(**doc, xml);
         REQUIRE(legacy);

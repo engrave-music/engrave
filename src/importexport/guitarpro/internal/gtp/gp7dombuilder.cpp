@@ -1,16 +1,13 @@
-module;
-
-#include <pugixml.hpp>
-
 module engrave.iex.guitarpro;
 
 import loia;
+import loia.xml;
 import muse.global;
 
 using namespace muse;
 
 namespace mu::iex::guitarpro {
-loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::create_gp7_track(pugi::xml_node track_node, pugi::xml_node version_node) {
+loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::create_gp7_track(loia::XmlNode track_node, loia::XmlNode version_node) {
     static const auto s_unused = [] {
         using Set = loia::HashSet<loia::StrView>;
         const Set::value_type entries[] = {"Color",
@@ -32,7 +29,7 @@ loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::create_gp7_track(pugi::xml_n
 
     int track_idx = muse::text_ops::to_int(xml_attr(track_node, "id"));
     auto track = loia::make_box<GPTrack>(track_idx);
-    pugi::xml_node track_child_node = track_node.first_child();
+    loia::XmlNode track_child_node = track_node.first_child();
     loia::String version = xml_text(version_node);
 
     while (track_child_node) {
@@ -49,7 +46,7 @@ loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::create_gp7_track(pugi::xml_n
             track->set_short_name(xml_text(track_child_node));
         } else if (node_name == "Sounds") {
             int programm = read_midi_programm(track_child_node);
-            pugi::xml_node sound_node = track_child_node.first_child();
+            loia::XmlNode sound_node = track_child_node.first_child();
             while (sound_node) {
                 GPTrack::Sound sound = read_sounds(sound_node);
                 track->add_sound(sound);
@@ -58,10 +55,10 @@ loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::create_gp7_track(pugi::xml_n
             }
             track->set_programm(programm);
         } else if (node_name == "Staves") {
-            pugi::xml_node staff_node = track_child_node.first_child();
+            loia::XmlNode staff_node = track_child_node.first_child();
             int staff_count = 0;
             while (staff_node) {
-                pugi::xml_node property_node = staff_node.first_child();
+                loia::XmlNode property_node = staff_node.first_child();
                 // there is a bug in gp v 7.0.0
                 // All parts marked to use flat for tuning string,
                 // but in real world gp uses tuning presets
@@ -72,21 +69,21 @@ loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::create_gp7_track(pugi::xml_n
             }
             track->set_staff_count(staff_count);
         } else if (node_name == "NotationPatch") {
-            pugi::xml_node inner_node = track_child_node.child("LineCount");
+            loia::XmlNode inner_node = track_child_node.child("LineCount");
             if (inner_node) {
                 track->set_line_count(muse::text_ops::to_int(xml_text(inner_node)));
             }
         } else if (node_name == "Transpose") {
-            pugi::xml_node octave_node = track_child_node.child("Octave");
+            loia::XmlNode octave_node = track_child_node.child("Octave");
             int octave = muse::text_ops::to_int(xml_text(octave_node));
-            pugi::xml_node chromatic_node = track_child_node.child("Chromatic");
+            loia::XmlNode chromatic_node = track_child_node.child("Chromatic");
             int chromatic = muse::text_ops::to_int(xml_text(chromatic_node));
             int transpose = 12 * octave + chromatic;
             track->set_transpose(transpose);
         } else if (node_name == "Lyrics") {
             read_lyrics(track_child_node, track.get());
         } else if (node_name == "Automations") {
-            pugi::xml_node automation_node = track_child_node.first_child();
+            loia::XmlNode automation_node = track_child_node.first_child();
             while (automation_node) {
                 GPTrack::SoundAutomation automation = read_track_automation(automation_node);
                 if (!automation.type.empty()) {
@@ -104,19 +101,19 @@ loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::create_gp7_track(pugi::xml_n
     return loia::Pair{track_idx, loia::move(track)};
 }
 
-int GP67DomBuilder::read_midi_channel(pugi::xml_node track_child_node) const {
+int GP67DomBuilder::read_midi_channel(loia::XmlNode track_child_node) const {
     int channel = muse::text_ops::to_int(xml_text(track_child_node.child("PrimaryChannel")));
 
     return channel;
 }
 
-int GP67DomBuilder::read_midi_programm(pugi::xml_node track_child_node) const {
+int GP67DomBuilder::read_midi_programm(loia::XmlNode track_child_node) const {
     int programm = muse::text_ops::to_int(xml_text(track_child_node.first_child().child("MIDI").child("Program")));
 
     return programm;
 }
 
-GPTrack::Sound GP67DomBuilder::read_sounds(pugi::xml_node sound_node) const {
+GPTrack::Sound GP67DomBuilder::read_sounds(loia::XmlNode sound_node) const {
     GPTrack::Sound result;
 
     result.programm = muse::text_ops::to_int(xml_text(sound_node.child("MIDI").child("Program")));
@@ -128,7 +125,7 @@ GPTrack::Sound GP67DomBuilder::read_sounds(pugi::xml_node sound_node) const {
     return result;
 }
 
-GPTrack::SoundAutomation GP67DomBuilder::read_track_automation(pugi::xml_node automation_node) const {
+GPTrack::SoundAutomation GP67DomBuilder::read_track_automation(loia::XmlNode automation_node) const {
     GPTrack::SoundAutomation result;
 
     loia::String type = xml_text(automation_node.child("Type"));

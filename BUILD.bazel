@@ -204,7 +204,7 @@ cc_module_library(
     ]) + ["engrave/src/runtime/resource_filesystem.cpp"],
     copts = ENGINE_COPTS,
     implementation_deps = [
-        "@pugixml",
+        "@loia//:xml",
         "@zlib",
     ],
     linkopts = ENGINE_LINKOPTS,
@@ -1100,7 +1100,7 @@ cc_module_library(
         ":engraving_types_iface",
         ":muse_global_iface",
         "@loia",
-        "@pugixml",
+        "@loia//:xml",
     ],
 )
 
@@ -1111,7 +1111,7 @@ cc_module_library(
     deps = _ENGRAVING_ALL_IFACES + [
         ":iex_effects_iface",
         ":iex_guitarpro_iface",
-        "@pugixml",
+        "@loia//:xml",
     ],
 )
 
@@ -1566,7 +1566,7 @@ cc_module_binary(
         "@cairo",
         "@loia//:initializer_list",
         "@loia//:test",
-        "@pugixml",
+        "@loia//:xml",
         "@zlib",
     ] + WIN_MANIFEST_DEPS,
 )
