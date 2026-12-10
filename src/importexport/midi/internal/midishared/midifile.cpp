@@ -32,7 +32,7 @@ import muse.global;
 using namespace mu::engraving;
 
 namespace {
-bool valid_meta_length(uchar type, int length) {
+bool valid_meta_length(mu::iex::midi::uchar type, int length) {
     switch (type) {
         case META_EOT: return length == 0;
         case META_TEMPO: return length == 3;

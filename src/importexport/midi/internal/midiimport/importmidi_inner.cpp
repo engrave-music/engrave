@@ -28,6 +28,9 @@ module;
 
 module engrave.iex.midi;
 
+import :meter_quant;
+import :operations;
+
 import loia;
 import muse.global;
 import engrave.engraving.dom;
