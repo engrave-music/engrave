@@ -39,8 +39,8 @@ struct LayoutOptions {
     bool is_show_v_box = true;
     double note_head_width = 0.0;
 
-    bool is_mode(LayoutMode m) const { return mode == m; }
+    inline bool is_mode(LayoutMode m) const { return mode == m; }
 
-    bool is_linear_mode() const { return mode == LayoutMode::LINE || mode == LayoutMode::HORIZONTAL_FIXED; }
+    inline bool is_linear_mode() const { return mode == LayoutMode::LINE || mode == LayoutMode::HORIZONTAL_FIXED; }
 };
 } // namespace mu::engraving

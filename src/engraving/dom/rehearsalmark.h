@@ -38,13 +38,13 @@ public:
 
     RehearsalMark(DummyParentOr<Segment> parent);
 
-    Segment *segment() const { return (Segment *) ownership_parent(); }
+    inline Segment *segment() const { return (Segment *) ownership_parent(); }
 
     PropertyValue property_default_impl(Pid id) const;
 
     void set_type(Type type);
 
-    Type type() const { return type_; }
+    inline Type type() const { return type_; }
 
     void style_changed_impl();
 

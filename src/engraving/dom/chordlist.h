@@ -60,17 +60,17 @@ enum class HDegreeType : char { UNDEF, ADD, ALTER, SUBTRACT };
 struct HDegree {
     HDegree() = default;
 
-    HDegree(int v, int a, HDegreeType t) {
+    inline HDegree(int v, int a, HDegreeType t) {
         value_ = v;
         alter_ = a;
         type_ = t;
     }
 
-    int value() const { return value_; }
+    inline int value() const { return value_; }
 
-    int alter() const { return alter_; }
+    inline int alter() const { return alter_; }
 
-    HDegreeType type() const { return type_; }
+    inline HDegreeType type() const { return type_; }
 
     loia::String text() const;
 
@@ -87,31 +87,31 @@ private:
 struct HChord {
     HChord() = default;
 
-    HChord(int k) { keys_ = k; }
+    inline HChord(int k) { keys_ = k; }
 
     HChord(int a, int b, int c = -1, int d = -1, int e = -1, int f = -1, int g = -1, int h = -1, int i = -1, int k = -1, int l = -1);
     HChord(const loia::String &);
 
     void rotate(int semi_tones);
 
-    bool contains(int key) const // key in chord?
+    inline bool contains(int key) const // key in chord?
     {
         return (1 << (key % 12)) & keys_;
     }
 
-    HChord &operator+=(int key) {
+    inline HChord &operator+=(int key) {
         keys_ |= (1 << (key % 12));
         return *this;
     }
 
-    HChord &operator-=(int key) {
+    inline HChord &operator-=(int key) {
         keys_ &= ~(1 << (key % 12));
         return *this;
     }
 
-    bool operator==(const HChord &o) const noexcept { return keys_ == o.keys_; }
+    inline bool operator==(const HChord &o) const noexcept { return keys_ == o.keys_; }
 
-    int get_keys() const { return keys_; }
+    inline int get_keys() const { return keys_; }
 
     void print() const;
 
@@ -134,11 +134,11 @@ private:
 struct RenderActionSet {
     RenderActionSet() noexcept = default;
 
-    RenderActionSet(loia::String s, bool render_text = true) noexcept : text_(loia::move(s)), render_text_(render_text) {}
+    inline RenderActionSet(loia::String s, bool render_text = true) noexcept : text_(loia::move(s)), render_text_(render_text) {}
 
-    const loia::String &text() const noexcept { return text_; }
+    inline const loia::String &text() const noexcept { return text_; }
 
-    bool render_text() const noexcept { return render_text_; }
+    inline bool render_text() const noexcept { return render_text_; }
 
     bool operator==(const RenderActionSet &) const noexcept = default;
 
@@ -150,17 +150,17 @@ private:
 struct RenderActionMove {
     RenderActionMove() noexcept = default;
 
-    RenderActionMove(double movex, double movey, bool scaled = false) noexcept : vec_(PointF(movex, movey)), scaled_(scaled) {}
+    inline RenderActionMove(double movex, double movey, bool scaled = false) noexcept : vec_(PointF(movex, movey)), scaled_(scaled) {}
 
-    double x() const noexcept { return vec_.x(); }
+    inline double x() const noexcept { return vec_.x(); }
 
-    double y() const noexcept { return vec_.y(); }
+    inline double y() const noexcept { return vec_.y(); }
 
-    PointF vec() const noexcept { return vec_; }
+    inline PointF vec() const noexcept { return vec_; }
 
-    bool scaled() const noexcept { return scaled_; }
+    inline bool scaled() const noexcept { return scaled_; }
 
-    bool operator==(const RenderActionMove &o) const noexcept { return vec_ == o.vec_ && scaled_ == o.scaled_; }
+    inline bool operator==(const RenderActionMove &o) const noexcept { return vec_ == o.vec_ && scaled_ == o.scaled_; }
 
 private:
     PointF vec_ = PointF(0.0, 0.0);
@@ -170,11 +170,11 @@ private:
 struct RenderActionMoveXHeight {
     RenderActionMoveXHeight() noexcept = default;
 
-    RenderActionMoveXHeight(bool up, bool scaled = false) noexcept : up_(up), scaled_(scaled) {}
+    inline RenderActionMoveXHeight(bool up, bool scaled = false) noexcept : up_(up), scaled_(scaled) {}
 
-    bool up() const noexcept { return up_; }
+    inline bool up() const noexcept { return up_; }
 
-    bool scaled() const noexcept { return scaled_; }
+    inline bool scaled() const noexcept { return scaled_; }
 
     bool operator==(const RenderActionMoveXHeight &) const noexcept = default;
 
@@ -190,11 +190,11 @@ struct RenderActionPush {
 struct RenderActionPop {
     RenderActionPop() noexcept = default;
 
-    RenderActionPop(bool popx, bool popy) noexcept : popx_(popx), popy_(popy) {}
+    inline RenderActionPop(bool popx, bool popy) noexcept : popx_(popx), popy_(popy) {}
 
-    bool pop_x() const noexcept { return popx_; }
+    inline bool pop_x() const noexcept { return popx_; }
 
-    bool pop_y() const noexcept { return popy_; }
+    inline bool pop_y() const noexcept { return popy_; }
 
     bool operator==(const RenderActionPop &) const noexcept = default;
 
@@ -218,9 +218,9 @@ struct RenderActionStopHAlign {
 struct RenderActionScale {
     RenderActionScale() noexcept = default;
 
-    RenderActionScale(double scale) noexcept : scale_(scale) {}
+    inline RenderActionScale(double scale) noexcept : scale_(scale) {}
 
-    double scale() const noexcept { return scale_; }
+    inline double scale() const noexcept { return scale_; }
 
     bool operator==(const RenderActionScale &) const noexcept = default;
 
@@ -231,9 +231,9 @@ private:
 struct RenderActionParen {
     RenderActionParen() noexcept = default;
 
-    explicit RenderActionParen(DirectionH direction) noexcept : direction_(direction) {}
+    inline explicit RenderActionParen(DirectionH direction) noexcept : direction_(direction) {}
 
-    DirectionH direction() const noexcept { return direction_; }
+    inline DirectionH direction() const noexcept { return direction_; }
 
     bool operator==(const RenderActionParen &) const noexcept = default;
 
@@ -249,63 +249,63 @@ struct RenderAction {
 
     RenderAction() noexcept = default;
 
-    RenderAction(RenderActionSet a) noexcept : payload_(loia::move(a)) {}
+    inline RenderAction(RenderActionSet a) noexcept : payload_(loia::move(a)) {}
 
-    RenderAction(RenderActionMove a) noexcept : payload_(a) {}
+    inline RenderAction(RenderActionMove a) noexcept : payload_(a) {}
 
-    RenderAction(RenderActionMoveXHeight a) noexcept : payload_(a) {}
+    inline RenderAction(RenderActionMoveXHeight a) noexcept : payload_(a) {}
 
-    RenderAction(RenderActionPush a) noexcept : payload_(a) {}
+    inline RenderAction(RenderActionPush a) noexcept : payload_(a) {}
 
-    RenderAction(RenderActionPop a) noexcept : payload_(a) {}
+    inline RenderAction(RenderActionPop a) noexcept : payload_(a) {}
 
-    RenderAction(RenderActionNote a) noexcept : payload_(a) {}
+    inline RenderAction(RenderActionNote a) noexcept : payload_(a) {}
 
-    RenderAction(RenderActionAccidental a) noexcept : payload_(a) {}
+    inline RenderAction(RenderActionAccidental a) noexcept : payload_(a) {}
 
-    RenderAction(RenderActionStopHAlign a) noexcept : payload_(a) {}
+    inline RenderAction(RenderActionStopHAlign a) noexcept : payload_(a) {}
 
-    RenderAction(RenderActionScale a) noexcept : payload_(a) {}
+    inline RenderAction(RenderActionScale a) noexcept : payload_(a) {}
 
-    RenderAction(RenderActionParen a) noexcept : payload_(a) {}
+    inline RenderAction(RenderActionParen a) noexcept : payload_(a) {}
 
-    static RenderAction set(loia::String s) noexcept { return RenderActionSet(loia::move(s), true); }
+    static inline RenderAction set(loia::String s) noexcept { return RenderActionSet(loia::move(s), true); }
 
-    static RenderAction move_text_width(loia::String s) noexcept { return RenderActionSet(loia::move(s), false); }
+    static inline RenderAction move_text_width(loia::String s) noexcept { return RenderActionSet(loia::move(s), false); }
 
-    static RenderAction move(double movex, double movey) noexcept { return RenderActionMove(movex, movey, false); }
+    static inline RenderAction move(double movex, double movey) noexcept { return RenderActionMove(movex, movey, false); }
 
-    static RenderAction move_scaled(double movex, double movey) noexcept { return RenderActionMove(movex, movey, true); }
+    static inline RenderAction move_scaled(double movex, double movey) noexcept { return RenderActionMove(movex, movey, true); }
 
-    static RenderAction move_x_height(bool up) noexcept { return RenderActionMoveXHeight(up, false); }
+    static inline RenderAction move_x_height(bool up) noexcept { return RenderActionMoveXHeight(up, false); }
 
-    static RenderAction move_x_height_scaled(bool up) noexcept { return RenderActionMoveXHeight(up, true); }
+    static inline RenderAction move_x_height_scaled(bool up) noexcept { return RenderActionMoveXHeight(up, true); }
 
-    static RenderAction push() noexcept { return RenderActionPush{}; }
+    static inline RenderAction push() noexcept { return RenderActionPush{}; }
 
-    static RenderAction pop() noexcept { return RenderActionPop(true, true); }
+    static inline RenderAction pop() noexcept { return RenderActionPop(true, true); }
 
-    static RenderAction pop_x() noexcept { return RenderActionPop(true, false); }
+    static inline RenderAction pop_x() noexcept { return RenderActionPop(true, false); }
 
-    static RenderAction pop_y() noexcept { return RenderActionPop(false, true); }
+    static inline RenderAction pop_y() noexcept { return RenderActionPop(false, true); }
 
-    static RenderAction note() noexcept { return RenderActionNote{}; }
+    static inline RenderAction note() noexcept { return RenderActionNote{}; }
 
-    static RenderAction accidental() noexcept { return RenderActionAccidental{}; }
+    static inline RenderAction accidental() noexcept { return RenderActionAccidental{}; }
 
-    static RenderAction stop_h_align() noexcept { return RenderActionStopHAlign{}; }
+    static inline RenderAction stop_h_align() noexcept { return RenderActionStopHAlign{}; }
 
-    static RenderAction scale(double s) noexcept { return RenderActionScale(s); }
+    static inline RenderAction scale(double s) noexcept { return RenderActionScale(s); }
 
-    static RenderAction paren_left() noexcept { return RenderActionParen(DirectionH::LEFT); }
+    static inline RenderAction paren_left() noexcept { return RenderActionParen(DirectionH::LEFT); }
 
-    static RenderAction paren_right() noexcept { return RenderActionParen(DirectionH::RIGHT); }
+    static inline RenderAction paren_right() noexcept { return RenderActionParen(DirectionH::RIGHT); }
 
-    RenderActionType action_type() const noexcept { return static_cast<RenderActionType>(payload_.index()); }
+    inline RenderActionType action_type() const noexcept { return static_cast<RenderActionType>(payload_.index()); }
 
-    const Payload &payload() const noexcept { return payload_; }
+    inline const Payload &payload() const noexcept { return payload_; }
 
-    Payload &payload() noexcept { return payload_; }
+    inline Payload &payload() noexcept { return payload_; }
 
     template <typename T>
     const T *get_if() const noexcept {
@@ -324,7 +324,7 @@ struct RenderAction {
 
     void print() const;
 
-    bool operator==(const RenderAction &o) const noexcept { return payload_ == o.payload_; }
+    inline bool operator==(const RenderAction &o) const noexcept { return payload_ == o.payload_; }
 
 private:
     static void print(RenderActionType type, const loia::String &info);
@@ -346,7 +346,7 @@ struct ChordToken {
     void read(XmlReader &);
     void write(XmlWriter &) const;
 
-    bool is_valid() const { return !names.empty(); }
+    inline bool is_valid() const { return !names.empty(); }
 };
 
 //---------------------------------------------------------
@@ -364,37 +364,37 @@ struct ParsedChord {
                           const loia::Vec<HDegree> &, const ChordList *);
     const loia::Vec<RenderAction> &render_list(const ChordList *cl, bool stacked);
 
-    bool parseable() const { return parseable_; }
+    inline bool parseable() const { return parseable_; }
 
-    bool understandable() const { return understandable_; }
+    inline bool understandable() const { return understandable_; }
 
-    const loia::String &name() const { return name_; }
+    inline const loia::String &name() const { return name_; }
 
-    const loia::String &quality() const { return quality_; }
+    inline const loia::String &quality() const { return quality_; }
 
-    const loia::String &extension() const { return extension_; }
+    inline const loia::String &extension() const { return extension_; }
 
-    const loia::String &modifiers() const { return modifiers_; }
+    inline const loia::String &modifiers() const { return modifiers_; }
 
-    const loia::Vec<loia::String> &modifier_list() const { return modifier_list_; }
+    inline const loia::Vec<loia::String> &modifier_list() const { return modifier_list_; }
 
-    const loia::String &xml_kind() const { return xml_kind_; }
+    inline const loia::String &xml_kind() const { return xml_kind_; }
 
-    const loia::String &xml_text() const { return xml_text_; }
+    inline const loia::String &xml_text() const { return xml_text_; }
 
-    const loia::String &xml_symbols() const { return xml_symbols_; }
+    inline const loia::String &xml_symbols() const { return xml_symbols_; }
 
-    const loia::String &xml_parens() const { return xml_parens_; }
+    inline const loia::String &xml_parens() const { return xml_parens_; }
 
-    const loia::Vec<loia::String> &xml_degrees() const { return xml_degrees_; }
+    inline const loia::Vec<loia::String> &xml_degrees() const { return xml_degrees_; }
 
-    int keys() const { return chord_.get_keys(); }
+    inline int keys() const { return chord_.get_keys(); }
 
-    const loia::String &handle() const { return handle_; }
+    inline const loia::String &handle() const { return handle_; }
 
-    operator loia::String() const { return handle_; }
+    inline operator loia::String() const { return handle_; }
 
-    bool operator==(const ParsedChord &c) const noexcept { return this->handle_ == c.handle_; }
+    inline bool operator==(const ParsedChord &c) const noexcept { return this->handle_ == c.handle_; }
 
 private:
     void configure(const ChordList *);
@@ -443,12 +443,12 @@ struct ChordDescription {
     bool render_list_generated = false;
     bool export_ok = false;
 
-    ChordDescription() {}
+    inline ChordDescription() {}
 
     ChordDescription(int);
     ChordDescription(const loia::String &);
 
-    loia::String quality() const { return quality_; }
+    inline loia::String quality() const { return quality_; }
 
     void complete(ParsedChord *pc, const ChordList *);
     void read(XmlReader &);
@@ -469,7 +469,7 @@ struct ChordSymbol {
     loia::String value;
     char32_t code = 0;
 
-    bool is_valid() const { return font_idx != -1; }
+    inline bool is_valid() const { return font_idx != -1; }
 };
 
 //---------------------------------------------------------
@@ -495,7 +495,7 @@ struct ChordDescriptions : loia::BTreeMap<int, loia::Box<ChordDescription>> {
     ChordDescriptions(const ChordDescriptions &);
     ChordDescriptions(ChordDescriptions &&) = default;
 
-    ChordDescriptions &operator=(ChordDescriptions other) {
+    inline ChordDescriptions &operator=(ChordDescriptions other) {
         swap(other);
         return *this;
     }
@@ -513,19 +513,19 @@ public:
     loia::Vec<ChordToken> chord_token_list;
     static int private_id;
 
-    bool auto_adjust() const { return auto_adjust_; }
+    inline bool auto_adjust() const { return auto_adjust_; }
 
-    double nominal_mag() const { return nmag_; }
+    inline double nominal_mag() const { return nmag_; }
 
-    double nominal_adjust() const { return nadjust_; }
+    inline double nominal_adjust() const { return nadjust_; }
 
-    bool stack_modifiers() const { return stack_modifiers_; }
+    inline bool stack_modifiers() const { return stack_modifiers_; }
 
-    bool exclude_mods_h_align() const { return exclude_mods_h_align_; }
+    inline bool exclude_mods_h_align() const { return exclude_mods_h_align_; }
 
-    double stacked_modifier_mag() const { return stackedmmag_; }
+    inline double stacked_modifier_mag() const { return stackedmmag_; }
 
-    const ChordStylePreset &chord_preset() const { return chord_preset_; }
+    inline const ChordStylePreset &chord_preset() const { return chord_preset_; }
 
     void configure_auto_adjust(double emag = 1.0, double eadjust = 0.0, double mmag = 1.0, double madjust = 0.0, double stackedmmag = 0.0,
                                bool stack_modifiers = false, bool exclude_mods_h_align = false, loia::String symbol_font = "",
@@ -553,7 +553,7 @@ public:
 
     bool loaded() const;
 
-    bool has_symbols() const { return !symbols_.empty(); }
+    inline bool has_symbols() const { return !symbols_.empty(); }
 
     void unload();
 
@@ -561,9 +561,9 @@ public:
     ChordSymbol symbol(const loia::String &s) const;
     ChordToken token(const loia::String &s, ChordTokenClass) const;
 
-    void set_custom_chord_list(bool t) { custom_chord_list_ = t; }
+    inline void set_custom_chord_list(bool t) { custom_chord_list_ = t; }
 
-    bool custom_chord_list() const { return custom_chord_list_; }
+    inline bool custom_chord_list() const { return custom_chord_list_; }
 
 private:
 

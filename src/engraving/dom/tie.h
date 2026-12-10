@@ -46,11 +46,11 @@ public:
 
     void set_end_note(Note *note);
 
-    void set_end_note_impl(Note *note) { set_end_element((EngravingItem *) note); }
+    inline void set_end_note_impl(Note *note) { set_end_element((EngravingItem *) note); }
 
-    bool is_inside() const { return is_inside_; }
+    inline bool is_inside() const { return is_inside_; }
 
-    void set_is_inside(bool val) { is_inside_ = val; }
+    inline void set_is_inside(bool val) { is_inside_ = val; }
 
     bool is_outer_tie_of_chord(Grip start_or_end) const;
     bool has_tied_second_inside() const;
@@ -64,9 +64,9 @@ public:
     double min_shoulder_height() const;
     double max_shoulder_height() const;
 
-    const TiePlacement &tie_placement() const { return tie_placement_; }
+    inline const TiePlacement &tie_placement() const { return tie_placement_; }
 
-    void set_tie_placement(const TiePlacement &val) { tie_placement_ = val; }
+    inline void set_tie_placement(const TiePlacement &val) { tie_placement_ = val; }
 
     // Outgoing ties before repeats
     void update_possible_jump_points();
@@ -80,11 +80,11 @@ public:
     const TieJumpPointList *tie_jump_points_impl() const;
 
     // Incoming ties after repeats
-    void set_jump_point(TieJumpPoint *jump_point) { jump_point_ = jump_point; }
+    inline void set_jump_point(TieJumpPoint *jump_point) { jump_point_ = jump_point; }
 
     void update_start_tie_on_removal();
 
-    TieJumpPoint *jump_point() const { return jump_point_; }
+    inline TieJumpPoint *jump_point() const { return jump_point_; }
 
     Tie *start_tie() const;
 

@@ -111,48 +111,48 @@ public:
     bool starts_with_parenthesis() const;
 
     // specific API
-    const FiguredBass *figured_bass() const { return (FiguredBass *) (ownership_parent()); }
+    inline const FiguredBass *figured_bass() const { return (FiguredBass *) (ownership_parent()); }
 
     bool parse(loia::String &text);
 
     // getters / setters
-    int ord() const { return ord_; }
+    inline int ord() const { return ord_; }
 
-    Modifier prefix() const { return prefix_; }
+    inline Modifier prefix() const { return prefix_; }
 
-    void set_prefix(const Modifier &v) { prefix_ = v; }
+    inline void set_prefix(const Modifier &v) { prefix_ = v; }
 
-    int digit() const { return digit_; }
+    inline int digit() const { return digit_; }
 
-    void set_digit(int val) { digit_ = val; }
+    inline void set_digit(int val) { digit_ = val; }
 
-    Modifier suffix() const { return suffix_; }
+    inline Modifier suffix() const { return suffix_; }
 
-    void set_suffix(const Modifier &v) { suffix_ = v; }
+    inline void set_suffix(const Modifier &v) { suffix_ = v; }
 
-    ContLine cont_line() const { return cont_line_; }
+    inline ContLine cont_line() const { return cont_line_; }
 
-    void set_cont_line(const ContLine &v) { cont_line_ = v; }
+    inline void set_cont_line(const ContLine &v) { cont_line_ = v; }
 
-    Parenthesis parenth1() const { return parenth_[0]; }
+    inline Parenthesis parenth1() const { return parenth_[0]; }
 
-    Parenthesis parenth2() const { return parenth_[1]; }
+    inline Parenthesis parenth2() const { return parenth_[1]; }
 
-    Parenthesis parenth3() const { return parenth_[2]; }
+    inline Parenthesis parenth3() const { return parenth_[2]; }
 
-    Parenthesis parenth4() const { return parenth_[3]; }
+    inline Parenthesis parenth4() const { return parenth_[3]; }
 
-    Parenthesis parenth5() const { return parenth_[4]; }
+    inline Parenthesis parenth5() const { return parenth_[4]; }
 
-    void set_parenth1(Parenthesis v) { parenth_[0] = v; }
+    inline void set_parenth1(Parenthesis v) { parenth_[0] = v; }
 
-    void set_parenth2(Parenthesis v) { parenth_[1] = v; }
+    inline void set_parenth2(Parenthesis v) { parenth_[1] = v; }
 
-    void set_parenth3(Parenthesis v) { parenth_[2] = v; }
+    inline void set_parenth3(Parenthesis v) { parenth_[2] = v; }
 
-    void set_parenth4(Parenthesis v) { parenth_[3] = v; }
+    inline void set_parenth4(Parenthesis v) { parenth_[3] = v; }
 
-    void set_parenth5(Parenthesis v) { parenth_[4] = v; }
+    inline void set_parenth5(Parenthesis v) { parenth_[4] = v; }
 
     loia::String normalized_text() const;
 
@@ -235,7 +235,7 @@ public:
 
     ~FiguredBass();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         items_.clear();
         EngravingItem::clear_dom_links_for_rollback();
     }
@@ -253,15 +253,15 @@ public:
     void set_visible_impl(bool f);
     void regenerate_text();
 
-    bool on_note() const { return on_note_; }
+    inline bool on_note() const { return on_note_; }
 
-    void set_on_note(bool val) { on_note_ = val; }
+    inline void set_on_note(bool val) { on_note_ = val; }
 
-    Segment *segment() const { return (Segment *) (ownership_parent()); }
+    inline Segment *segment() const { return (Segment *) (ownership_parent()); }
 
-    const Fraction &ticks() const { return ticks_; }
+    inline const Fraction &ticks() const { return ticks_; }
 
-    void set_ticks(const Fraction &v) { ticks_ = v; }
+    inline void set_ticks(const Fraction &v) { ticks_ = v; }
 
     double additional_cont_line_x(double page_pos_y) const; // returns the X coord (in page coord) of cont. line at pagePosY, if any
     FiguredBass *next_figured_bass() const;                 // returns next *adjacent* f.b. item, if any
@@ -270,16 +270,16 @@ public:
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid) const;
 
-    loia::usize items_count() const { return items_.size(); }
+    inline loia::usize items_count() const { return items_.size(); }
 
-    void append_item(FiguredBassItem *item) {
+    inline void append_item(FiguredBassItem *item) {
         LOIA_DEBUG_ASSERT(item && !item->dom_id().is_null());
         items_.push_back(EngravingObject::dom_handle(item));
     }
 
-    DomHandleRange<FiguredBassItem> items() const noexcept { return DomHandleRange<FiguredBassItem>(score(), items_.as_span()); }
+    inline DomHandleRange<FiguredBassItem> items() const noexcept { return DomHandleRange<FiguredBassItem>(score(), items_.as_span()); }
 
-    const loia::Vec<FiguredBassItemId> &item_ids() const noexcept { return items_; }
+    inline const loia::Vec<FiguredBassItemId> &item_ids() const noexcept { return items_; }
 
     void clear_items();
     void add_item_to_linked(FiguredBassItem *item);
@@ -293,7 +293,7 @@ public:
         loia::Vec<double> line_lengths;   // lengths of duration indicator lines (in raster units)
         double printed_line_length = 0.0; // the length of lines actually printed (i.e. continuation lines)
 
-        double line_length(loia::usize idx) const {
+        inline double line_length(loia::usize idx) const {
             if (idx < line_lengths.size()) {
                 return line_lengths[idx];
             }

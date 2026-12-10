@@ -45,15 +45,15 @@ public:
 
     double mag_impl() const;
 
-    void set_sym_id(SymId id) { sym_id_ = id; }
+    inline void set_sym_id(SymId id) { sym_id_ = id; }
 
-    SymId sym_id() const { return sym_id_; }
+    inline SymId sym_id() const { return sym_id_; }
 
-    double pause() const { return pause_; }
+    inline double pause() const { return pause_; }
 
-    void set_pause(double v) { pause_ = v; }
+    inline void set_pause(double v) { pause_ = v; }
 
-    Segment *segment() const { return (Segment *) ownership_parent(); }
+    inline Segment *segment() const { return (Segment *) ownership_parent(); }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);

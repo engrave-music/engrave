@@ -52,7 +52,7 @@ inline bool is_playback_chord_symbols_track(const InstrumentTrackId &track_id) {
 
 //! One part's context, applied to each of the part's tracks
 struct PlaybackPartData {
-    explicit PlaybackPartData(loia::Optional<loia::FnRef<bool()>> checkpoint = loia::nullopt) : checkpoint_(checkpoint) {}
+    inline explicit PlaybackPartData(loia::Optional<loia::FnRef<bool()>> checkpoint = loia::nullopt) : checkpoint_(checkpoint) {}
 
     template <class F>
         requires(!loia::is_lvalue_reference_v<F> && !loia::SameAs<loia::remove_cvref_t<F>, loia::Optional<loia::FnRef<bool()>>> &&
@@ -62,9 +62,9 @@ struct PlaybackPartData {
     PlaybackPartData(const PlaybackPartData &) = delete;
     PlaybackPartData &operator=(const PlaybackPartData &) = delete;
 
-    ~PlaybackPartData() { loia::ignore = release(); }
+    inline ~PlaybackPartData() { loia::ignore = release(); }
 
-    bool release() {
+    inline bool release() {
         if (sound_presets.empty() && text_articulations.empty() && syllables.empty()) return true;
         return release_playback_polled(checkpoint_, [&](const auto &step) {
             drain_playback_back(sound_presets, step);

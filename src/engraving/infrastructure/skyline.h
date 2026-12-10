@@ -38,13 +38,13 @@ struct Segment;
 //---------------------------------------------------------
 
 struct SkylineLine {
-    SkylineLine(bool n) : is_north_(n) {}
+    inline SkylineLine(bool n) : is_north_(n) {}
 
     void add(const ShapeElement &r);
 
-    void add(const RectF &r, EngravingItem *item) { add(ShapeElement(r, item)); }
+    inline void add(const RectF &r, EngravingItem *item) { add(ShapeElement(r, item)); }
 
-    void add(const RectF &r, const EngravingItem *item, ElementType type, bool ignore_for_layout = false, bool visible = true) {
+    inline void add(const RectF &r, const EngravingItem *item, ElementType type, bool ignore_for_layout = false, bool visible = true) {
         add(ShapeElement(r, item, type, ignore_for_layout, visible));
     }
 
@@ -73,11 +73,11 @@ struct SkylineLine {
     double top(double start_x = -loia::max_value<double>(), double end_x = loia::max_value<double>());
     double bottom(double start_x = -loia::max_value<double>(), double end_x = loia::max_value<double>());
 
-    bool is_north() const { return is_north_; }
+    inline bool is_north() const { return is_north_; }
 
-    const loia::Vec<ShapeElement> &elements() const { return shape_.elements(); }
+    inline const loia::Vec<ShapeElement> &elements() const { return shape_.elements(); }
 
-    loia::Vec<ShapeElement> &elements() { return shape_.elements(); }
+    inline loia::Vec<ShapeElement> &elements() { return shape_.elements(); }
 
 private:
     double staff_lines_top_at_x(double x) const;
@@ -91,12 +91,12 @@ private:
         double top = 0.0;
         double bottom = 0.0;
 
-        StaffLineEdge(double t, double b) : top(t), bottom(b) {}
+        inline StaffLineEdge(double t, double b) : top(t), bottom(b) {}
     };
 
     loia::BTreeMap<double, StaffLineEdge> staff_line_edges_;
 
-    bool has_valid_staff_line_edges() const { return !staff_line_edges_.empty(); }
+    inline bool has_valid_staff_line_edges() const { return !staff_line_edges_.empty(); }
 };
 
 //---------------------------------------------------------
@@ -109,15 +109,15 @@ private:
     SkylineLine south_value;
 
 public:
-    Skyline() : north_value(true), south_value(false) {}
+    inline Skyline() : north_value(true), south_value(false) {}
 
     void clear();
     void add(const Shape &s);
     void add(const ShapeElement &r);
 
-    void add(const RectF &r, EngravingItem *item) { add(ShapeElement(r, item)); }
+    inline void add(const RectF &r, EngravingItem *item) { add(ShapeElement(r, item)); }
 
-    void add(const RectF &r, const EngravingItem *item, ElementType type, bool ignore_for_layout = false, bool visible = true) {
+    inline void add(const RectF &r, const EngravingItem *item, ElementType type, bool ignore_for_layout = false, bool visible = true) {
         add(ShapeElement(r, item, type, ignore_for_layout, visible));
     }
 
@@ -125,12 +125,12 @@ public:
     // item-by-item similar to what we do for horizontal spacing)
     double min_distance(const Skyline &, double min_horizontal_clearance = 0.0) const;
 
-    SkylineLine &north() { return north_value; }
+    inline SkylineLine &north() { return north_value; }
 
-    SkylineLine &south() { return south_value; }
+    inline SkylineLine &south() { return south_value; }
 
-    const SkylineLine &north() const { return north_value; }
+    inline const SkylineLine &north() const { return north_value; }
 
-    const SkylineLine &south() const { return south_value; }
+    inline const SkylineLine &south() const { return south_value; }
 };
 } // namespace mu::engraving

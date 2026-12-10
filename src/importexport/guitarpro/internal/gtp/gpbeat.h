@@ -77,7 +77,7 @@ struct GPBeat {
     enum class BeamMode { AUTO, JOINED, BROKEN, BROKEN2, BROKEN2_JOINED };
 
     struct {
-        bool operator()(const loia::Arc<GPNote> &a, const loia::Arc<GPNote> &b) const noexcept {
+        inline bool operator()(const loia::Arc<GPNote> &a, const loia::Arc<GPNote> &b) const noexcept {
             auto a_pitch = a->midi_pitch().octave * 12 + a->midi_pitch().tone;
             auto b_pitch = b->midi_pitch().octave * 12 + b->midi_pitch().tone;
             return a_pitch > b_pitch;
@@ -86,164 +86,164 @@ struct GPBeat {
 
     using Whammy = GPNote::Bend;
 
-    void add_gp_note(const loia::Arc<GPNote> &n) { notes_value.push_back(n); }
+    inline void add_gp_note(const loia::Arc<GPNote> &n) { notes_value.push_back(n); }
 
     void sort_gp_notes();
 
-    void add_gp_rhythm(const loia::Arc<GPRhythm> &n) { rhythm = n; }
+    inline void add_gp_rhythm(const loia::Arc<GPRhythm> &n) { rhythm = n; }
 
-    void set_dynamic(GPBeat::DynamicType t) { dynamic_value = t; }
+    inline void set_dynamic(GPBeat::DynamicType t) { dynamic_value = t; }
 
-    void set_legato_type(GPBeat::LegatoType t) { legato = t; }
+    inline void set_legato_type(GPBeat::LegatoType t) { legato = t; }
 
-    void set_ottava_type(GPBeat::OttavaType input_ottava_type) { ottava_type_value = input_ottava_type; }
+    inline void set_ottava_type(GPBeat::OttavaType input_ottava_type) { ottava_type_value = input_ottava_type; }
 
-    GPBeat::OttavaType ottava_type() const { return ottava_type_value; }
+    inline GPBeat::OttavaType ottava_type() const { return ottava_type_value; }
 
-    bool is_rest() const { return notes_value.empty(); }
+    inline bool is_rest() const { return notes_value.empty(); }
 
-    DynamicType dynamic() const { return dynamic_value; }
+    inline DynamicType dynamic() const { return dynamic_value; }
 
-    LegatoType legato_type() const { return legato; }
+    inline LegatoType legato_type() const { return legato; }
 
-    bool has_rhythm() const noexcept { return rhythm.has_value(); }
+    inline bool has_rhythm() const noexcept { return rhythm.has_value(); }
 
     loia::Pair<int, GPRhythm::RhytmType> lenth() const;
     GPRhythm::Tuplet tuplet() const;
 
-    void set_let_ring(bool input_let_ring) { let_ring_value = input_let_ring; }
+    inline void set_let_ring(bool input_let_ring) { let_ring_value = input_let_ring; }
 
-    bool let_ring() const { return let_ring_value; }
+    inline bool let_ring() const { return let_ring_value; }
 
-    void set_palm_mute(bool input_palm_mute) { palm_mute_value = input_palm_mute; }
+    inline void set_palm_mute(bool input_palm_mute) { palm_mute_value = input_palm_mute; }
 
-    bool palm_mute() const { return palm_mute_value; }
+    inline bool palm_mute() const { return palm_mute_value; }
 
-    void set_trill(bool trill) { trill_value = trill; }
+    inline void set_trill(bool trill) { trill_value = trill; }
 
-    bool trill() const { return trill_value; }
+    inline bool trill() const { return trill_value; }
 
     void add_harmonic_mark_type(GPBeat::HarmonicMarkType type);
 
-    bool harmonic_mark_artificial() const { return harmonic_mark_info.artificial; }
+    inline bool harmonic_mark_artificial() const { return harmonic_mark_info.artificial; }
 
-    bool harmonic_mark_pinch() const { return harmonic_mark_info.pinch; }
+    inline bool harmonic_mark_pinch() const { return harmonic_mark_info.pinch; }
 
-    bool harmonic_mark_tap() const { return harmonic_mark_info.tap; }
+    inline bool harmonic_mark_tap() const { return harmonic_mark_info.tap; }
 
-    bool harmonic_mark_semi() const { return harmonic_mark_info.semi; }
+    inline bool harmonic_mark_semi() const { return harmonic_mark_info.semi; }
 
-    bool harmonic_mark_feedback() const { return harmonic_mark_info.feedback; }
+    inline bool harmonic_mark_feedback() const { return harmonic_mark_info.feedback; }
 
-    void set_tapping_hand(TappingHand hand) { tapping_hand_value = hand; }
+    inline void set_tapping_hand(TappingHand hand) { tapping_hand_value = hand; }
 
-    TappingHand tapping_hand() const { return tapping_hand_value; }
+    inline TappingHand tapping_hand() const { return tapping_hand_value; }
 
-    void set_slapped(bool s) { slapped_value = s; }
+    inline void set_slapped(bool s) { slapped_value = s; }
 
-    bool slapped() const { return slapped_value; }
+    inline bool slapped() const { return slapped_value; }
 
-    void set_popped(bool s) { popped_value = s; }
+    inline void set_popped(bool s) { popped_value = s; }
 
-    bool popped() const { return popped_value; }
+    inline bool popped() const { return popped_value; }
 
-    void set_arpeggio(Arpeggio ar) { arpeggio_value = ar; }
+    inline void set_arpeggio(Arpeggio ar) { arpeggio_value = ar; }
 
-    Arpeggio arpeggio() const { return arpeggio_value; }
+    inline Arpeggio arpeggio() const { return arpeggio_value; }
 
-    void set_arpeggio_stretch(double input_arpeggio_stretch) { arpeggio_stretch_value = input_arpeggio_stretch; }
+    inline void set_arpeggio_stretch(double input_arpeggio_stretch) { arpeggio_stretch_value = input_arpeggio_stretch; }
 
-    double arpeggio_stretch() const { return arpeggio_stretch_value; }
+    inline double arpeggio_stretch() const { return arpeggio_stretch_value; }
 
-    void set_brush(Brush br) { brush_value = br; }
+    inline void set_brush(Brush br) { brush_value = br; }
 
-    Brush brush() const { return brush_value; }
+    inline Brush brush() const { return brush_value; }
 
-    void set_grace_notes(GraceNotes gn) { grace_notes_value = gn; }
+    inline void set_grace_notes(GraceNotes gn) { grace_notes_value = gn; }
 
-    GraceNotes grace_notes() const { return grace_notes_value; }
+    inline GraceNotes grace_notes() const { return grace_notes_value; }
 
-    void set_free_text(const loia::String &s) { free_text_value = s; }
+    inline void set_free_text(const loia::String &s) { free_text_value = s; }
 
-    const loia::String &free_text() const { return free_text_value; }
+    inline const loia::String &free_text() const { return free_text_value; }
 
-    void set_time(int t) { time_value = t; }
+    inline void set_time(int t) { time_value = t; }
 
-    int time() const { return time_value; }
+    inline int time() const { return time_value; }
 
-    void set_vibrato_w_trem_bar(VibratoWTremBar v) { vibrato_w_trem_bar_value = v; }
+    inline void set_vibrato_w_trem_bar(VibratoWTremBar v) { vibrato_w_trem_bar_value = v; }
 
-    VibratoWTremBar vibrato_w_trem_bar() const { return vibrato_w_trem_bar_value; }
+    inline VibratoWTremBar vibrato_w_trem_bar() const { return vibrato_w_trem_bar_value; }
 
-    void set_vibrato_left_hand(VibratoLeftHand v) { vibrato_left_hand_value = v; }
+    inline void set_vibrato_left_hand(VibratoLeftHand v) { vibrato_left_hand_value = v; }
 
-    VibratoLeftHand vibrato_left_hand() const { return vibrato_left_hand_value; }
+    inline VibratoLeftHand vibrato_left_hand() const { return vibrato_left_hand_value; }
 
-    void set_fadding(Fadding f) { fadding_value = f; }
+    inline void set_fadding(Fadding f) { fadding_value = f; }
 
-    Fadding fadding() const { return fadding_value; }
+    inline Fadding fadding() const { return fadding_value; }
 
-    void set_hairpin(Hairpin h) { hairpin_value = h; }
+    inline void set_hairpin(Hairpin h) { hairpin_value = h; }
 
-    Hairpin hairpin() const { return hairpin_value; }
+    inline Hairpin hairpin() const { return hairpin_value; }
 
-    void set_rasgueado(Rasgueado r) { rasgueado_value = r; }
+    inline void set_rasgueado(Rasgueado r) { rasgueado_value = r; }
 
-    Rasgueado rasgueado() const { return rasgueado_value; }
+    inline Rasgueado rasgueado() const { return rasgueado_value; }
 
-    void set_pick_stroke(PickStroke p) { pick_stroke_value = p; }
+    inline void set_pick_stroke(PickStroke p) { pick_stroke_value = p; }
 
-    PickStroke pick_stroke() const { return pick_stroke_value; }
+    inline PickStroke pick_stroke() const { return pick_stroke_value; }
 
-    void set_tremolo(Tremolo tr) { tremolo_value = tr; }
+    inline void set_tremolo(Tremolo tr) { tremolo_value = tr; }
 
-    Tremolo tremolo() const { return tremolo_value; }
+    inline Tremolo tremolo() const { return tremolo_value; }
 
-    void set_wah(Wah w) { wah_value = w; }
+    inline void set_wah(Wah w) { wah_value = w; }
 
-    Wah wah() const { return wah_value; }
+    inline Wah wah() const { return wah_value; }
 
-    void set_golpe(Golpe g) { golpe_ = g; }
+    inline void set_golpe(Golpe g) { golpe_ = g; }
 
-    Golpe golpe() const { return golpe_; }
+    inline Golpe golpe() const { return golpe_; }
 
-    void set_barre_fret(int v) { barre_value.fret = v; }
+    inline void set_barre_fret(int v) { barre_value.fret = v; }
 
-    void set_barre_string(int v) { barre_value.string = v; }
+    inline void set_barre_string(int v) { barre_value.string = v; }
 
-    Barre barre() const { return barre_value; }
+    inline Barre barre() const { return barre_value; }
 
-    void set_id(int id) { id_value = id; }
+    inline void set_id(int id) { id_value = id; }
 
-    int id() const { return id_value; }
+    inline int id() const { return id_value; }
 
-    void set_whammy(const Whammy &whammy) { whammy_ = whammy; }
+    inline void set_whammy(const Whammy &whammy) { whammy_ = whammy; }
 
-    const Whammy &whammy() const { return whammy_; }
+    inline const Whammy &whammy() const { return whammy_; }
 
-    bool has_whammy() const { return !whammy_.is_empty(); }
+    inline bool has_whammy() const { return !whammy_.is_empty(); }
 
-    void set_pick_scrape(bool pick_scrape) { pick_scrape_ = pick_scrape; }
+    inline void set_pick_scrape(bool pick_scrape) { pick_scrape_ = pick_scrape; }
 
-    bool pick_scrape() const { return pick_scrape_; }
+    inline bool pick_scrape() const { return pick_scrape_; }
 
-    void set_dead_slapped(bool dead_slapped) { dead_slapped_ = dead_slapped; }
+    inline void set_dead_slapped(bool dead_slapped) { dead_slapped_ = dead_slapped; }
 
-    bool dead_slapped() const { return dead_slapped_; }
+    inline bool dead_slapped() const { return dead_slapped_; }
 
-    void set_stem_orientation_up(bool up) { stem_orientation_.up = up; }
+    inline void set_stem_orientation_up(bool up) { stem_orientation_.up = up; }
 
-    void set_stem_orientation_user_defined(bool user_defined) { stem_orientation_.user_defined = user_defined; }
+    inline void set_stem_orientation_user_defined(bool user_defined) { stem_orientation_.user_defined = user_defined; }
 
-    bool stem_orientation_up() const { return stem_orientation_.up; }
+    inline bool stem_orientation_up() const { return stem_orientation_.up; }
 
-    bool stem_orientation_user_defined() const { return stem_orientation_.user_defined; }
+    inline bool stem_orientation_user_defined() const { return stem_orientation_.user_defined; }
 
-    void set_beam_mode(BeamMode mode) { beam_mode_ = mode; }
+    inline void set_beam_mode(BeamMode mode) { beam_mode_ = mode; }
 
-    BeamMode beam_mode() const { return beam_mode_; }
+    inline BeamMode beam_mode() const { return beam_mode_; }
 
-    const loia::Vec<loia::Arc<GPNote>> &notes() const { return notes_value; }
+    inline const loia::Vec<loia::Arc<GPNote>> &notes() const { return notes_value; }
 
     //! NOTE In GP version 6.2.0+ already arranged lyrics are written into bits, so the lyrics field of the beat is enough.
     //! In earlier versions of GP, there was no arrangement of lyrics by bits,
@@ -254,11 +254,11 @@ struct GPBeat {
 
     using Key = loia::Pair<loia::i32, loia::i32>;
 
-    void set_lyrics(const loia::String &ly) { set_lyrics(-1, -1, ly); }
+    inline void set_lyrics(const loia::String &ly) { set_lyrics(-1, -1, ly); }
 
-    void set_lyrics(loia::i32 ti, loia::i32 mi, const loia::String &ly) { lyrics_value.insert_or_assign(Key(ti, mi), ly); }
+    inline void set_lyrics(loia::i32 ti, loia::i32 mi, const loia::String &ly) { lyrics_value.insert_or_assign(Key(ti, mi), ly); }
 
-    loia::String lyrics(loia::i32 ti = -1, loia::i32 mi = -1) const {
+    inline loia::String lyrics(loia::i32 ti = -1, loia::i32 mi = -1) const {
         Key key(ti, mi);
         auto it = lyrics_value.find(key);
         if (it == lyrics_value.end()) {
@@ -271,11 +271,11 @@ struct GPBeat {
     }
 
     //! NOTE Same problem as with lyrics
-    void set_diagram_idx(int idx) { set_diagram_idx(-1, -1, idx); }
+    inline void set_diagram_idx(int idx) { set_diagram_idx(-1, -1, idx); }
 
-    void set_diagram_idx(loia::i32 ti, loia::i32 mi, int idx) { diagram_idx_value[Key(ti, mi)] = idx; }
+    inline void set_diagram_idx(loia::i32 ti, loia::i32 mi, int idx) { diagram_idx_value[Key(ti, mi)] = idx; }
 
-    int diagram_idx(loia::i32 ti = -1, loia::i32 mi = -1) const {
+    inline int diagram_idx(loia::i32 ti = -1, loia::i32 mi = -1) const {
         Key key(ti, mi);
         if (diagram_idx_value.find(key) == diagram_idx_value.end()) {
             if (ti != -1 && mi != -1) {

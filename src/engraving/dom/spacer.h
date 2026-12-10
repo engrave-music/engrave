@@ -46,17 +46,17 @@ private:
 
 public:
 
-    Measure *measure() const { return to_measure(ownership_parent()); }
+    inline Measure *measure() const { return to_measure(ownership_parent()); }
 
-    SpacerType spacer_type() const { return spacer_type_; }
+    inline SpacerType spacer_type() const { return spacer_type_; }
 
-    void set_spacer_type(SpacerType t) { spacer_type_ = t; }
+    inline void set_spacer_type(SpacerType t) { spacer_type_ = t; }
 
     void set_gap(Spatium sp);
 
-    Spatium gap() const { return gap_; }
+    inline Spatium gap() const { return gap_; }
 
-    double absolute_gap() const { return absolute_from_spatium(gap_); }
+    inline double absolute_gap() const { return absolute_from_spatium(gap_); }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);

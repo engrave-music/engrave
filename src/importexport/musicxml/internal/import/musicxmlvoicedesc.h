@@ -40,45 +40,45 @@ struct VoiceDesc {
     void incr_chord_rests(int s);
     int number_chord_rests() const;
 
-    int number_chord_rests(int s) const { return (s >= 0 && s < engraving::max_staves) ? chord_rests_[s] : 0; }
+    inline int number_chord_rests(int s) const { return (s >= 0 && s < engraving::max_staves) ? chord_rests_[s] : 0; }
 
     int preferred_staff() const; // Determine preferred staff for this voice
 
-    void set_staff(int s) {
+    inline void set_staff(int s) {
         if (s >= 0) {
             staff_ = s;
         }
     }
 
-    int staff() const { return staff_; }
+    inline int staff() const { return staff_; }
 
-    void set_voice(int v) {
+    inline void set_voice(int v) {
         if (v >= 0) {
             voice_ = v;
         }
     }
 
-    int voice() const { return voice_; }
+    inline int voice() const { return voice_; }
 
-    void set_voice(int s, int v) {
+    inline void set_voice(int s, int v) {
         if (s >= 0 && s < engraving::max_staves) {
             voices_[s] = v;
         }
     }
 
-    int voice(int s) const { return (s >= 0 && s < engraving::max_staves) ? voices_[s] : -1; }
+    inline int voice(int s) const { return (s >= 0 && s < engraving::max_staves) ? voices_[s] : -1; }
 
-    void set_overlap(bool b) { overlaps_ = b; }
+    inline void set_overlap(bool b) { overlaps_ = b; }
 
-    bool overlaps() const { return overlaps_; }
+    inline bool overlaps() const { return overlaps_; }
 
-    void set_staff_alloc(int s, int i) {
+    inline void set_staff_alloc(int s, int i) {
         if (s >= 0 && s < engraving::max_staves) {
             staff_alloc_[s] = i;
         }
     }
 
-    int staff_alloc(int s) const { return (s >= 0 && s < engraving::max_staves) ? staff_alloc_[s] : -1; }
+    inline int staff_alloc(int s) const { return (s >= 0 && s < engraving::max_staves) ? staff_alloc_[s] : -1; }
 
     loia::String to_string() const;
 private:

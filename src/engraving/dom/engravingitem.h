@@ -43,9 +43,9 @@ namespace muse::draw {
 struct Painter;
 } // namespace muse::draw
 
-#define DECLARE_LAYOUTDATA_METHODS(Class)                                                                      \
-    const LayoutData *ldata() const { return static_cast<const Class::LayoutData *>(EngravingItem::ldata()); } \
-    LayoutData *mutldata() { return static_cast<Class::LayoutData *>(EngravingItem::mutldata()); }
+#define DECLARE_LAYOUTDATA_METHODS(Class)                                                                             \
+    inline const LayoutData *ldata() const { return static_cast<const Class::LayoutData *>(EngravingItem::ldata()); } \
+    inline LayoutData *mutldata() { return static_cast<Class::LayoutData *>(EngravingItem::mutldata()); }
 
 namespace mu::engraving::rendering::score {
 struct ScoreRenderer;
@@ -128,9 +128,9 @@ struct SnapNode {
     EngravingItem *item = nullptr;
     loia::u32 seg_idx = no_segment;
 
-    bool is_segment() const noexcept { return seg_idx != no_segment; }
+    inline bool is_segment() const noexcept { return seg_idx != no_segment; }
 
-    explicit operator bool() const noexcept { return item != nullptr; }
+    inline explicit operator bool() const noexcept { return item != nullptr; }
 
     bool operator==(const SnapNode &) const noexcept = default;
 };
@@ -158,7 +158,7 @@ struct ItemLayoutData {
 
     // Non-virtual: Articulation::LayoutData shadows reset() for ARTICULATION, ORNAMENT, and TAPPING.
     // Generic EngravingItem* callers must dispatch explicitly (see passresetlayoutdata.cpp).
-    void reset() {
+    inline void reset() {
         clear_shape();
         clear_mask();
         //! NOTE Temporary removed, have problems, need investigation
@@ -167,43 +167,45 @@ struct ItemLayoutData {
 
     // Non-virtual: shadowed by Accidental::LayoutData and BeamBase::LayoutData (BEAM, TREMOLO_TWOCHORD).
     // Generic EngravingItem* callers must dispatch explicitly (see measurelayout.cpp).
-    bool is_valid() const { return has_shape_ && shape_.bbox().is_valid(); }
+    inline bool is_valid() const { return has_shape_ && shape_.bbox().is_valid(); }
 
-    bool is_skip_draw() const { return is_skip_draw_; }
+    inline bool is_skip_draw() const { return is_skip_draw_; }
 
-    void set_is_skip_draw(bool val) { is_skip_draw_ = val; }
+    inline void set_is_skip_draw(bool val) { is_skip_draw_ = val; }
 
-    double mag() const { return mag_; }
+    inline double mag() const { return mag_; }
 
-    void set_mag(double val) { mag_ = val; }
+    inline void set_mag(double val) { mag_ = val; }
 
-    bool is_set_pos() const { return has_pos_; }
+    inline bool is_set_pos() const { return has_pos_; }
 
-    const PointF &pos([[maybe_unused]] LdAccess mode = LdAccess::CHECK) const { return pos_; }
+    inline const PointF &pos([[maybe_unused]] LdAccess mode = LdAccess::CHECK) const { return pos_; }
 
-    void set_pos(const PointF &p) { do_set_pos(p.x(), p.y()); }
+    inline void set_pos(const PointF &p) { do_set_pos(p.x(), p.y()); }
 
-    void set_pos(double x, double y) { do_set_pos(x, y); }
+    inline void set_pos(double x, double y) { do_set_pos(x, y); }
 
-    void set_pos_x(double x) { do_set_pos(x, pos(LdAccess::MAYBE_NOTINITED).y()); }
+    inline void set_pos_x(double x) { do_set_pos(x, pos(LdAccess::MAYBE_NOTINITED).y()); }
 
-    void set_pos_y(double y) { do_set_pos(pos(LdAccess::MAYBE_NOTINITED).x(), y); }
+    inline void set_pos_y(double y) { do_set_pos(pos(LdAccess::MAYBE_NOTINITED).x(), y); }
 
-    void move(const PointF &p) { do_set_pos(pos(LdAccess::MAYBE_NOTINITED).x() + p.x(), pos(LdAccess::MAYBE_NOTINITED).y() + p.y()); }
+    inline void move(const PointF &p) {
+        do_set_pos(pos(LdAccess::MAYBE_NOTINITED).x() + p.x(), pos(LdAccess::MAYBE_NOTINITED).y() + p.y());
+    }
 
-    void move_x(double x) { do_set_pos(pos(LdAccess::MAYBE_NOTINITED).x() + x, pos(LdAccess::MAYBE_NOTINITED).y()); }
+    inline void move_x(double x) { do_set_pos(pos(LdAccess::MAYBE_NOTINITED).x() + x, pos(LdAccess::MAYBE_NOTINITED).y()); }
 
-    void move_y(double y) { do_set_pos(pos(LdAccess::MAYBE_NOTINITED).x(), pos(LdAccess::MAYBE_NOTINITED).y() + y); }
+    inline void move_y(double y) { do_set_pos(pos(LdAccess::MAYBE_NOTINITED).x(), pos(LdAccess::MAYBE_NOTINITED).y() + y); }
 
-    bool is_set_bbox() const { return has_shape_; }
+    inline bool is_set_bbox() const { return has_shape_; }
 
-    void clear_bbox() { clear_shape(); }
+    inline void clear_bbox() { clear_shape(); }
 
     RectF bbox(LdAccess mode = LdAccess::CHECK) const;
 
-    bool is_set_shape() const { return has_shape_; }
+    inline bool is_set_shape() const { return has_shape_; }
 
-    void clear_shape() {
+    inline void clear_shape() {
         shape_ = Shape();
         has_shape_ = false;
     }
@@ -218,9 +220,9 @@ struct ItemLayoutData {
 
     void set_bbox(const RectF &r);
 
-    void set_bbox(double x, double y, double w, double h) { set_bbox(RectF(x, y, w, h)); }
+    inline void set_bbox(double x, double y, double w, double h) { set_bbox(RectF(x, y, w, h)); }
 
-    void add_bbox(const RectF &r) {
+    inline void add_bbox(const RectF &r) {
         DO_ASSERT(!loia::is_nan(r.x()) && !loia::is_inf(r.x()));
         DO_ASSERT(!loia::is_nan(r.y()) && !loia::is_inf(r.y()));
         DO_ASSERT(!loia::is_nan(r.width()) && !loia::is_inf(r.width()));
@@ -230,13 +232,13 @@ struct ItemLayoutData {
         mut_shape().add_b_box(r);
     }
 
-    void set_height(double v) {
+    inline void set_height(double v) {
         RectF r = bbox();
         r.set_height(v);
         set_bbox(r);
     }
 
-    void set_width(double v) {
+    inline void set_width(double v) {
 #ifndef NDEBUG
         set_width_debug_hook(v);
 #endif
@@ -245,39 +247,39 @@ struct ItemLayoutData {
         set_bbox(r);
     }
 
-    bool is_set_mask() const { return has_mask_; }
+    inline bool is_set_mask() const { return has_mask_; }
 
-    void clear_mask() {
+    inline void clear_mask() {
         mask_.clear();
         has_mask_ = false;
     }
 
-    void set_mask(loia::Vec<RectF> m) {
+    inline void set_mask(loia::Vec<RectF> m) {
         mask_ = loia::move(m);
         has_mask_ = true;
     }
 
-    const loia::Vec<RectF> &mask() const { return mask_; }
+    inline const loia::Vec<RectF> &mask() const { return mask_; }
 
     void connect_snapped_before(SnapNode before);
     void disconnect_snapped_before();
     void connect_snapped_after(SnapNode after);
     void disconnect_snapped_after();
 
-    void disconnect_snapped_items() {
+    inline void disconnect_snapped_items() {
         disconnect_snapped_before();
         disconnect_snapped_after();
     }
 
-    SnapNode snapped_before() const noexcept { return {snapped_before_item_, decode_snap_seg(snapped_before_seg_)}; }
+    inline SnapNode snapped_before() const noexcept { return {snapped_before_item_, decode_snap_seg(snapped_before_seg_)}; }
 
-    SnapNode snapped_after() const noexcept { return {snapped_after_item_, decode_snap_seg(snapped_after_seg_)}; }
+    inline SnapNode snapped_after() const noexcept { return {snapped_after_item_, decode_snap_seg(snapped_after_seg_)}; }
 
     void dump(loia::String &out) const;
 
 protected:
 
-    void sup_dump([[maybe_unused]] loia::String &out) const {}
+    inline void sup_dump([[maybe_unused]] loia::String &out) const {}
 
 #ifndef NDEBUG
     void do_set_pos_debug_hook(double x, double y);
@@ -295,12 +297,12 @@ protected:
 
     Shape &mut_shape();
 
-    loia::Vec<RectF> &mut_mask() {
+    inline loia::Vec<RectF> &mut_mask() {
         has_mask_ = true;
         return mask_;
     }
 
-    bool is_shape_composite() const { return has_shape_ && shape_.is_composite(); }
+    inline bool is_shape_composite() const { return has_shape_ && shape_.is_composite(); }
 
 private:
 
@@ -332,12 +334,12 @@ protected:
         return v == SnapNode::no_segment ? k_no_snap_seg : static_cast<loia::u16>(v);
     }
 
-    void set_snapped_before_raw(SnapNode v) noexcept {
+    inline void set_snapped_before_raw(SnapNode v) noexcept {
         snapped_before_item_ = v.item;
         snapped_before_seg_ = encode_snap_seg(v.seg_idx);
     }
 
-    void set_snapped_after_raw(SnapNode v) noexcept {
+    inline void set_snapped_after_raw(SnapNode v) noexcept {
         snapped_after_item_ = v.item;
         snapped_after_seg_ = encode_snap_seg(v.seg_idx);
     }
@@ -407,7 +409,7 @@ public:
 
     //! Item-typed variant of ownershipParent(); additionally null when the
     //! owner is not an item.
-    EngravingItem *ownership_parent_item() const noexcept {
+    inline EngravingItem *ownership_parent_item() const noexcept {
         EngravingObject *p = ownership_parent();
         return (p && p->is_engraving_item()) ? static_cast<EngravingItem *>(p) : nullptr;
     }
@@ -420,9 +422,9 @@ public:
     static void notify_layout_parent_observer(const EngravingItem *item) noexcept;
 
     // A display-only clone; it never owns source identity or semantic caches.
-    bool is_layout_copy() const { return flag(ElementFlag::LAYOUT_COPY); }
+    inline bool is_layout_copy() const { return flag(ElementFlag::LAYOUT_COPY); }
 
-    void set_layout_copy(bool value) {
+    inline void set_layout_copy(bool value) {
         if (value) LOIA_DEBUG_ASSERT(is_layout_owned());
         set_flag(ElementFlag::LAYOUT_COPY, value);
     }
@@ -442,7 +444,7 @@ public:
     //!     For example: notes->chord, chords->beam, etc.
     EngravingItem *element_base() const;
 
-    EngravingItem *element_base_impl() const { return const_cast<EngravingItem *>(this); }
+    inline EngravingItem *element_base_impl() const { return const_cast<EngravingItem *>(this); }
 
     double spatium() const;
     double default_spatium() const;
@@ -465,15 +467,15 @@ public:
 
     inline bool flag(ElementFlag f) const { return flags_ & f; }
 
-    bool visible() const { return !flag(ElementFlag::INVISIBLE); }
+    inline bool visible() const { return !flag(ElementFlag::INVISIBLE); }
 
     void set_visible(bool f);
     void set_visible_impl(bool f);
     bool display_visible() const;
 
-    bool size_is_spatium_dependent_impl() const { return !flag(ElementFlag::SIZE_SPATIUM_DEPENDENT); }
+    inline bool size_is_spatium_dependent_impl() const { return !flag(ElementFlag::SIZE_SPATIUM_DEPENDENT); }
 
-    void set_size_is_spatium_dependent(bool v) { set_flag(ElementFlag::SIZE_SPATIUM_DEPENDENT, !v); }
+    inline void set_size_is_spatium_dependent(bool v) { set_flag(ElementFlag::SIZE_SPATIUM_DEPENDENT, !v); }
 
     bool offset_is_spatium_dependent_impl() const;
 
@@ -484,21 +486,21 @@ public:
     PlacementV placement() const;
     PlacementV placement_impl() const;
 
-    void set_placement(PlacementV val) { set_flag(ElementFlag::PLACE_ABOVE, !bool(val)); }
+    inline void set_placement(PlacementV val) { set_flag(ElementFlag::PLACE_ABOVE, !bool(val)); }
 
-    bool place_above() const { return placement() == PlacementV::ABOVE; }
+    inline bool place_above() const { return placement() == PlacementV::ABOVE; }
 
-    bool place_below() const { return placement() == PlacementV::BELOW; }
+    inline bool place_below() const { return placement() == PlacementV::BELOW; }
 
     bool place_multiple() const;
 
-    bool generated() const { return flag(ElementFlag::GENERATED); }
+    inline bool generated() const { return flag(ElementFlag::GENERATED); }
 
-    void set_generated(bool val) { set_flag(ElementFlag::GENERATED, val); }
+    inline void set_generated(bool val) { set_flag(ElementFlag::GENERATED, val); }
 
-    Spatium min_distance() const { return min_distance_; }
+    inline Spatium min_distance() const { return min_distance_; }
 
-    void set_min_distance(Spatium v) { min_distance_ = v; }
+    inline void set_min_distance(Spatium v) { min_distance_ = v; }
 
     PointF system_pos() const;
     PointF page_pos() const; ///< position in page coordinates
@@ -508,23 +510,23 @@ public:
     double page_x() const;
     double canvas_x() const;
 
-    PointF map_from_canvas(const PointF &p) const { return p - canvas_pos(); }
+    inline PointF map_from_canvas(const PointF &p) const { return p - canvas_pos(); }
 
-    PointF map_to_canvas(const PointF &p) const { return p + canvas_pos(); }
+    inline PointF map_to_canvas(const PointF &p) const { return p + canvas_pos(); }
 
-    const PointF &offset() const { return offset_; }
+    inline const PointF &offset() const { return offset_; }
 
     void set_offset(const PointF &o);
 
-    void set_offset_impl(const PointF &o) { offset_ = o; }
+    inline void set_offset_impl(const PointF &o) { offset_ = o; }
 
-    void set_offset(double x, double y) { offset_.set_x(x), offset_.set_y(y); }
+    inline void set_offset(double x, double y) { offset_.set_x(x), offset_.set_y(y); }
 
-    PointF &roffset() { return offset_; }
+    inline PointF &roffset() { return offset_; }
 
-    real_t &rxoffset() { return offset_.rx(); }
+    inline real_t &rxoffset() { return offset_.rx(); }
 
-    real_t &ryoffset() { return offset_.ry(); }
+    inline real_t &ryoffset() { return offset_.ry(); }
 
     Fraction tick() const;
     Fraction tick_impl() const;
@@ -533,7 +535,7 @@ public:
 
     Fraction beat() const;
 
-    bool is_nudged() const { return !offset_.is_null(); }
+    inline bool is_nudged() const { return !offset_.is_null(); }
 
     bool intersects(const RectF &r) const;
 
@@ -544,7 +546,7 @@ public:
     int z() const;
     void set_z(int val);
 
-    void set_z_impl(int val) { z_ = val; }
+    inline void set_z_impl(int val) { z_ = val; }
 
     staff_idx_t staff_idx() const;
     void set_staff_idx(staff_idx_t val);
@@ -558,7 +560,7 @@ public:
     void set_voice(voice_idx_t v);
     Staff *staff() const noexcept;
 
-    bool has_staff() const noexcept { return track_ != muse::nidx; }
+    inline bool has_staff() const noexcept { return track_ != muse::nidx; }
 
     const StaffType *staff_type() const;
     bool on_tab_staff() const;
@@ -573,11 +575,11 @@ public:
 
     void added();
 
-    void added_impl() {}
+    inline void added_impl() {}
 
     void removed();
 
-    void removed_impl() {}
+    inline void removed_impl() {}
 
     void change(EngravingItem *o, EngravingItem *n);
     void change_impl(EngravingItem *o, EngravingItem *n);
@@ -614,44 +616,46 @@ public:
 
     double absolute_from_spatium(const Spatium &sp) const;
 
-    double absolute_from_spatium_impl(const Spatium &sp) const { return sp.val() * spatium(); }
+    inline double absolute_from_spatium_impl(const Spatium &sp) const { return sp.val() * spatium(); }
 
     bool system_flag() const;
 
-    bool system_flag_impl() const { return flag(ElementFlag::SYSTEM); }
+    inline bool system_flag_impl() const { return flag(ElementFlag::SYSTEM); }
 
-    void set_system_flag(bool v) const { set_flag(ElementFlag::SYSTEM, v); }
+    inline void set_system_flag(bool v) const { set_flag(ElementFlag::SYSTEM, v); }
 
     bool is_system_object_below_bottom_staff() const;
     bool is_system_object_below_bottom_staff_impl() const;
 
-    bool header() const { return flag(ElementFlag::HEADER); }
+    inline bool header() const { return flag(ElementFlag::HEADER); }
 
-    void set_header(bool v) { set_flag(ElementFlag::HEADER, v); }
+    inline void set_header(bool v) { set_flag(ElementFlag::HEADER, v); }
 
-    bool trailer() const { return flag(ElementFlag::TRAILER); }
+    inline bool trailer() const { return flag(ElementFlag::TRAILER); }
 
-    void set_trailer(bool val) { set_flag(ElementFlag::TRAILER, val); }
+    inline void set_trailer(bool val) { set_flag(ElementFlag::TRAILER, val); }
 
-    bool composition() const { return flag(ElementFlag::COMPOSITION); }
+    inline bool composition() const { return flag(ElementFlag::COMPOSITION); }
 
-    void set_composition(bool v) const { set_flag(ElementFlag::COMPOSITION, v); }
+    inline void set_composition(bool v) const { set_flag(ElementFlag::COMPOSITION, v); }
 
-    bool enabled() const { return flag(ElementFlag::ENABLED); }
+    inline bool enabled() const { return flag(ElementFlag::ENABLED); }
 
-    void set_enabled(bool val) { set_flag(ElementFlag::ENABLED, val); }
+    inline void set_enabled(bool val) { set_flag(ElementFlag::ENABLED, val); }
 
     bool autoplace() const;
 
     void set_autoplace(bool v);
 
-    void set_autoplace_impl(bool v) { set_flag(ElementFlag::NO_AUTOPLACE, !v); }
+    inline void set_autoplace_impl(bool v) { set_flag(ElementFlag::NO_AUTOPLACE, !v); }
 
-    bool add_to_skyline() const { return !(flags_ & (ElementFlag::INVISIBLE | ElementFlag::NO_AUTOPLACE)) && !ldata()->is_skip_draw(); }
+    inline bool add_to_skyline() const {
+        return !(flags_ & (ElementFlag::INVISIBLE | ElementFlag::NO_AUTOPLACE)) && !ldata()->is_skip_draw();
+    }
 
-    bool exclude_vertical_align() const { return exclude_vertical_align_; }
+    inline bool exclude_vertical_align() const { return exclude_vertical_align_; }
 
-    void set_exclude_vertical_align(bool v) { exclude_vertical_align_ = v; }
+    inline void set_exclude_vertical_align(bool v) { exclude_vertical_align_ = v; }
 
     PropertyValue get_property_impl(Pid) const;
     bool set_property_impl(Pid, const PropertyValue &);
@@ -694,13 +698,13 @@ public:
 
     Parenthesis *paren(const DirectionH &dir) const;
 
-    Parenthesis *left_paren() const noexcept { return resolve_dom_handle(score_, left_parenthesis_); }
+    inline Parenthesis *left_paren() const noexcept { return resolve_dom_handle(score_, left_parenthesis_); }
 
-    Parenthesis *right_paren() const noexcept { return resolve_dom_handle(score_, right_parenthesis_); }
+    inline Parenthesis *right_paren() const noexcept { return resolve_dom_handle(score_, right_parenthesis_); }
 
-    ParenthesisId left_paren_id() const noexcept { return left_parenthesis_; }
+    inline ParenthesisId left_paren_id() const noexcept { return left_parenthesis_; }
 
-    ParenthesisId right_paren_id() const noexcept { return right_parenthesis_; }
+    inline ParenthesisId right_paren_id() const noexcept { return right_parenthesis_; }
 
     void set_left_paren(Parenthesis *paren);
 
@@ -725,28 +729,28 @@ public:
     double mag_impl() const;
 
     // Storage belongs only to elements explicitly touched by layout/mutators.
-    bool has_layout_data() const { return layout_data_ != nullptr; }
+    inline bool has_layout_data() const { return layout_data_ != nullptr; }
 
     bool is_layout_data_current() const;
 
     void scan_connected_items_in_snapping_chain(const System *system, loia::FnRef<void(SnapNode)> func) const;
 
-    Shape shape(LdAccess mode = LdAccess::CHECK) const { return ldata()->shape(mode); }
+    inline Shape shape(LdAccess mode = LdAccess::CHECK) const { return ldata()->shape(mode); }
 
-    void append_shape(Shape &dst, const PointF &offset) const { ldata()->append_shape(dst, offset); }
+    inline void append_shape(Shape &dst, const PointF &offset) const { ldata()->append_shape(dst, offset); }
 
     double base_line() const;
 
-    double base_line_impl() const { return -height(); }
+    inline double base_line_impl() const { return -height(); }
 
-    RectF page_bounding_rect(LdAccess mode = LdAccess::CHECK) const { return ldata()->bbox(mode).translated(page_pos()); }
+    inline RectF page_bounding_rect(LdAccess mode = LdAccess::CHECK) const { return ldata()->bbox(mode).translated(page_pos()); }
 
-    RectF canvas_bounding_rect(LdAccess mode = LdAccess::CHECK) const { return ldata()->bbox(mode).translated(canvas_pos()); }
+    inline RectF canvas_bounding_rect(LdAccess mode = LdAccess::CHECK) const { return ldata()->bbox(mode).translated(canvas_pos()); }
 
     PointF staff_offset() const;
     PointF staff_offset_impl() const;
 
-    double staff_offset_y() const { return staff_offset().y(); }
+    inline double staff_offset_y() const { return staff_offset().y(); }
 
     bool is_property_linked_to_master(Pid id) const;
     bool is_property_linked_to_master_impl(Pid id) const;
@@ -779,32 +783,32 @@ public:
     const Staff *staff_to_center_against(bool above, const System *system = nullptr) const;
 
     //! --- Old Interface ---
-    void setbbox(const RectF &r) { mutldata()->set_bbox(r); }
+    inline void setbbox(const RectF &r) { mutldata()->set_bbox(r); }
 
-    double height() const { return ldata()->bbox().height(); }
+    inline double height() const { return ldata()->bbox().height(); }
 
-    void set_height(double v) { mutldata()->set_height(v); }
+    inline void set_height(double v) { mutldata()->set_height(v); }
 
-    double width(LdAccess mode = LdAccess::CHECK) const { return ldata()->bbox(mode).width(); }
+    inline double width(LdAccess mode = LdAccess::CHECK) const { return ldata()->bbox(mode).width(); }
 
-    void set_width(double v) { mutldata()->set_width(v); }
+    inline void set_width(double v) { mutldata()->set_width(v); }
 
-    const PointF pos() const { return ldata()->pos() + offset_; }
+    inline const PointF pos() const { return ldata()->pos() + offset_; }
 
-    double x() const {
+    inline double x() const {
         const double layout_x = ldata()->pos().x();
         return is_segment() ? layout_x : layout_x + offset_.x();
     }
 
-    double y() const { return ldata()->pos().y() + offset_.y(); }
+    inline double y() const { return ldata()->pos().y() + offset_.y(); }
 
-    void set_pos(double x, double y) { mutldata()->set_pos(x, y); }
+    inline void set_pos(double x, double y) { mutldata()->set_pos(x, y); }
 
-    void set_pos(const PointF &p) { set_pos(p.x(), p.y()); }
+    inline void set_pos(const PointF &p) { set_pos(p.x(), p.y()); }
 
     void move(const PointF &s);
 
-    void move_impl(const PointF &s) { mutldata()->move(s); }
+    inline void move_impl(const PointF &s) { mutldata()->move(s); }
 
     bool allow_time_anchor() const;
 
@@ -826,7 +830,7 @@ protected:
     EngravingItem(ElementType type, const EngravingItem &, bool link = false);
     void release_layout_data();
 
-    rendering::score::LayoutDataStore *bound_layout_store() const noexcept { return layout_store_; }
+    inline rendering::score::LayoutDataStore *bound_layout_store() const noexcept { return layout_store_; }
 
     int z_ = 0;
     Color color_; // element color attribute
@@ -894,7 +898,7 @@ private:
 
 struct ElementList : loia::Vec<EngravingItem *> {
 public:
-    ElementList() {}
+    inline ElementList() {}
 
     bool remove(EngravingItem *);
     void replace(EngravingItem *old, EngravingItem *n);
@@ -908,7 +912,7 @@ template <>
 struct Hash<mu::engraving::SnapNode> {
     using is_avalanching = void;
 
-    [[nodiscard]] u64 operator()(const mu::engraving::SnapNode &node) const noexcept {
+    [[nodiscard]] inline u64 operator()(const mu::engraving::SnapNode &node) const noexcept {
         return hash_combine(hash_u64(reinterpret_cast<uptr>(node.item)), hash_u64(node.seg_idx));
     }
 };

@@ -40,9 +40,9 @@ private:
 public:
     Sticking(DummyParentOr<Segment> parent);
 
-    Segment *segment() const { return (Segment *) ownership_parent(); }
+    inline Segment *segment() const { return (Segment *) ownership_parent(); }
 
-    Measure *measure() const { return (Measure *) ownership_parent()->ownership_parent(); }
+    inline Measure *measure() const { return (Measure *) ownership_parent()->ownership_parent(); }
 };
 
 inline Sticking *to_sticking(EngravingObject *e) {

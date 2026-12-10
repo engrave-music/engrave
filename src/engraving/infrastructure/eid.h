@@ -35,14 +35,14 @@ struct EID {
     // 2 * uint64_t as base64 + separator
     static constexpr loia::usize max_str_size = 2 * ::mu::engraving::EID::max_uin_t64_bas_e64_size + 1;
 
-    bool is_valid() const { return first_ != ::mu::engraving::EID::invalid_value || second_ != ::mu::engraving::EID::invalid_value; }
+    inline bool is_valid() const { return first_ != ::mu::engraving::EID::invalid_value || second_ != ::mu::engraving::EID::invalid_value; }
 
     inline bool operator==(const EID &other) const noexcept { return first_ == other.first_ && second_ == other.second_; }
 
     // The two values the text form encodes; 0xFFFFFFFFFFFFFFFF is INVALID.
-    loia::u64 first() const { return first_; }
+    inline loia::u64 first() const { return first_; }
 
-    loia::u64 second() const { return second_; }
+    inline loia::u64 second() const { return second_; }
 
     char *to_chars(char *first, char *last) const;
     loia::String to_string() const;
@@ -52,13 +52,13 @@ struct EID {
     // into the half) and shifted the excess bits of a longer half out.
     static EID from_string(loia::StrView v);
 
-    static EID from_std_string(loia::StrView v) { return from_string(v); }
+    static inline EID from_std_string(loia::StrView v) { return from_string(v); }
 
-    static EID from_parts(loia::u64 first, loia::u64 second) { return EID(first, second); }
+    static inline EID from_parts(loia::u64 first, loia::u64 second) { return EID(first, second); }
 
     static EID new_unique();
 
-    static EID invalid() { return EID(::mu::engraving::EID::invalid_value, ::mu::engraving::EID::invalid_value); }
+    static inline EID invalid() { return EID(::mu::engraving::EID::invalid_value, ::mu::engraving::EID::invalid_value); }
 
     // FOR UNIT TESTING
     static EID new_unique_test_mode(loia::u64 &max_val);
@@ -67,7 +67,7 @@ struct EID {
 private:
     EID() = delete;
 
-    EID(loia::u64 f, loia::u64 s) : first_(f), second_(s) {}
+    inline EID(loia::u64 f, loia::u64 s) : first_(f), second_(s) {}
 
     static constexpr loia::u64 invalid_value = loia::u64(-1);
 
@@ -83,7 +83,7 @@ template <>
 struct Hash<mu::engraving::EID> {
     using is_avalanching = void;
 
-    [[nodiscard]] u64 operator()(const mu::engraving::EID &eid) const noexcept {
+    [[nodiscard]] inline u64 operator()(const mu::engraving::EID &eid) const noexcept {
         return hash_combine(hash_u64(eid.first_), hash_u64(eid.second_));
     }
 };

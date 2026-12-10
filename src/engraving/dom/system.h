@@ -54,46 +54,46 @@ struct Spanner;
 ///  One staff in a System.
 
 struct SysStaff {
-    SysStaff() {}
+    inline SysStaff() {}
 
     ~SysStaff();
 
-    const loia::FlatMap<InstrumentNameRole, InstrumentName *> &instrument_names() const { return instrument_names_; }
+    inline const loia::FlatMap<InstrumentNameRole, InstrumentName *> &instrument_names() const { return instrument_names_; }
 
     InstrumentName *name(InstrumentNameRole role) const;
     void add_instrument_name(InstrumentName *n);
     void remove_instrument_name(InstrumentNameRole role);
 
-    const RectF &bbox() const { return bbox_; }
+    inline const RectF &bbox() const { return bbox_; }
 
-    RectF &bbox() { return bbox_; }
+    inline RectF &bbox() { return bbox_; }
 
-    void setbbox(const RectF &r) { bbox_ = r; }
+    inline void setbbox(const RectF &r) { bbox_ = r; }
 
-    void setbbox(double x, double y, double w, double h) { bbox_.set_rect(x, y, w, h); }
+    inline void setbbox(double x, double y, double w, double h) { bbox_.set_rect(x, y, w, h); }
 
-    double y() const { return bbox_.y() + y_off_; }
+    inline double y() const { return bbox_.y() + y_off_; }
 
-    void set_y_off(double offset) { y_off_ = offset; }
+    inline void set_y_off(double offset) { y_off_ = offset; }
 
-    double y_offset() const { return y_off_; }
+    inline double y_offset() const { return y_off_; }
 
     double y_bottom() const;
 
     void save_layout();
     void restore_layout();
 
-    double continuous_dist() const { return continuous_dist_; }
+    inline double continuous_dist() const { return continuous_dist_; }
 
-    void set_continuous_dist(double val) { continuous_dist_ = val; }
+    inline void set_continuous_dist(double val) { continuous_dist_ = val; }
 
-    bool show() const { return show_; }
+    inline bool show() const { return show_; }
 
-    void set_show(bool v) { show_ = v; }
+    inline void set_show(bool v) { show_ = v; }
 
-    const Skyline &skyline() const { return skyline_; }
+    inline const Skyline &skyline() const { return skyline_; }
 
-    Skyline &skyline() { return skyline_; }
+    inline Skyline &skyline() { return skyline_; }
 
 private:
     loia::FlatMap<InstrumentNameRole, InstrumentName *> instrument_names_;
@@ -118,7 +118,7 @@ private:
 public:
     ~System();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         page_ = nullptr;
         segment_refs_.clear();
         ml_.clear();
@@ -136,9 +136,9 @@ public:
     void remove_last_measure();
 
     //! The page this system is currently laid out on; null if not placed.
-    Page *page() const { return page_; }
+    inline Page *page() const { return page_; }
 
-    void set_page(Page *p) { page_ = p; }
+    inline void set_page(Page *p) { page_ = p; }
 
     EngravingItem *layout_parent_impl() const;
 
@@ -149,9 +149,9 @@ public:
 
     void clear(); ///< Clear measure list.
 
-    loia::Vec<SysStaff *> &staves() { return staves_; }
+    inline loia::Vec<SysStaff *> &staves() { return staves_; }
 
-    const loia::Vec<SysStaff *> &staves() const { return staves_; }
+    inline const loia::Vec<SysStaff *> &staves() const { return staves_; }
 
     double staff_ypage(staff_idx_t staff_idx) const;
     double staff_canvas_ypage(staff_idx_t staff_idx) const;
@@ -167,15 +167,15 @@ public:
     Fraction snap(const Fraction &tick, const PointF p) const;
     Fraction snap_note(const Fraction &tick, const PointF p, int staff) const;
 
-    const loia::Vec<MeasureBase *> &measures() const { return ml_; }
+    inline const loia::Vec<MeasureBase *> &measures() const { return ml_; }
 
-    loia::Vec<MeasureBase *> &measures() { return ml_; }
+    inline loia::Vec<MeasureBase *> &measures() { return ml_; }
 
-    MeasureBase *measure(int idx) { return ml_[idx]; }
+    inline MeasureBase *measure(int idx) { return ml_[idx]; }
 
-    MeasureBase *first() const { return ml_.front(); }
+    inline MeasureBase *first() const { return ml_.front(); }
 
-    MeasureBase *last() const { return ml_.back(); }
+    inline MeasureBase *last() const { return ml_.back(); }
 
     Measure *first_measure() const;
     Measure *last_measure() const;
@@ -183,13 +183,13 @@ public:
 
     MeasureBase *next_measure(const MeasureBase *) const;
 
-    double left_margin() const { return left_margin_; }
+    inline double left_margin() const { return left_margin_; }
 
-    void set_left_margin(double val) { left_margin_ = val; }
+    inline void set_left_margin(double val) { left_margin_ = val; }
 
-    double system_height() const { return system_height_; }
+    inline double system_height() const { return system_height_; }
 
-    void set_system_height(double h) { system_height_ = h; }
+    inline void set_system_height(double h) { system_height_ = h; }
 
     Box *vbox() const;
 
@@ -222,22 +222,22 @@ public:
         bool has_bracket_height = false;
         OwnedPtr<Text> text;
 
-        BracketType bracket_type() const { return bi->bracket_type(); }
+        inline BracketType bracket_type() const { return bi->bracket_type(); }
 
-        loia::usize column() const { return bi->column(); }
+        inline loia::usize column() const { return bi->column(); }
 
-        loia::usize span() const { return bi->bracket_span(); }
+        inline loia::usize span() const { return bi->bracket_span(); }
 
         Fraction tick() const;
         double spatium(const Score *score) const;
         void set_staff_span(const System *system, const MStyle &style, loia::usize a, loia::usize b);
         void sync_text_pos() const;
 
-        bool intersects(const BracketData &other) const noexcept {
+        inline bool intersects(const BracketData &other) const noexcept {
             return first_staff <= other.last_staff && last_staff >= other.first_staff;
         }
 
-        bool contains(staff_idx_t staff_idx) const noexcept { return staff_idx >= first_staff && staff_idx <= last_staff; }
+        inline bool contains(staff_idx_t staff_idx) const noexcept { return staff_idx >= first_staff && staff_idx <= last_staff; }
     };
 
     struct SystemDividerLayout {
@@ -254,12 +254,12 @@ public:
         track_idx_t track = muse::nidx;
         bool visible = true;
 
-        PointF effective_pos() const noexcept { return pos + offset; }
+        inline PointF effective_pos() const noexcept { return pos + offset; }
     };
 
-    const loia::Vec<BracketData> &brackets() const { return brackets_; }
+    inline const loia::Vec<BracketData> &brackets() const { return brackets_; }
 
-    loia::Vec<BracketData> &brackets() { return brackets_; }
+    inline loia::Vec<BracketData> &brackets() { return brackets_; }
 
     struct SpannerSegmentRef {
         Spanner *spanner = nullptr;
@@ -269,7 +269,7 @@ public:
         bool operator==(const SpannerSegmentRef &) const noexcept = default;
     };
 
-    const loia::Vec<SpannerSegmentRef> &segment_refs() const {
+    inline const loia::Vec<SpannerSegmentRef> &segment_refs() const {
         static const loia::Vec<SpannerSegmentRef> empty;
         return is_layout_data_current() ? segment_refs_ : empty;
     }
@@ -280,13 +280,13 @@ public:
     void remove_spanner_refs(Spanner *spanner, ElementType seg_type) noexcept;
     void remap_segment_ref(Spanner *spanner, loia::u32 old_idx, loia::u32 new_idx, ElementType seg_type = ElementType::INVALID) noexcept;
 
-    const SystemDividerLayout *system_divider_left() const { return system_divider_left_ ? &*system_divider_left_ : nullptr; }
+    inline const SystemDividerLayout *system_divider_left() const { return system_divider_left_ ? &*system_divider_left_ : nullptr; }
 
-    const SystemDividerLayout *system_divider_right() const { return system_divider_right_ ? &*system_divider_right_ : nullptr; }
+    inline const SystemDividerLayout *system_divider_right() const { return system_divider_right_ ? &*system_divider_right_ : nullptr; }
 
-    loia::Optional<SystemDividerLayout> &mut_system_divider_left() { return system_divider_left_; }
+    inline loia::Optional<SystemDividerLayout> &mut_system_divider_left() { return system_divider_left_; }
 
-    loia::Optional<SystemDividerLayout> &mut_system_divider_right() { return system_divider_right_; }
+    inline loia::Optional<SystemDividerLayout> &mut_system_divider_right() { return system_divider_right_; }
 
     double min_top() const;
     double min_bottom() const;
@@ -299,18 +299,18 @@ public:
     ChordRest *last_chord_rest(track_idx_t track) const;
     ChordRest *first_chord_rest(track_idx_t track) const;
 
-    bool has_fixed_down_distance() const { return fixed_down_distance_; }
+    inline bool has_fixed_down_distance() const { return fixed_down_distance_; }
 
-    void set_fixed_down_distance(bool val) const { fixed_down_distance_ = val; }
+    inline void set_fixed_down_distance(bool val) const { fixed_down_distance_ = val; }
 
     staff_idx_t first_visible_staff() const;
     staff_idx_t next_visible_staff(staff_idx_t) const;
     staff_idx_t prev_visible_staff(staff_idx_t) const;
     staff_idx_t last_visible_staff() const;
 
-    double distance() const { return distance_; }
+    inline double distance() const { return distance_; }
 
-    void set_distance(double d) { distance_ = d; }
+    inline void set_distance(double d) { distance_ = d; }
 
     staff_idx_t first_sys_staff_of_part(const Part *part) const;
     staff_idx_t first_visible_sys_staff_of_part(const Part *part) const;
@@ -326,41 +326,41 @@ public:
 
     struct LayoutData : public EngravingItem::LayoutData {
     public:
-        bool use_long_names() const { return use_long_names_; }
+        inline bool use_long_names() const { return use_long_names_; }
 
-        void set_use_long_names(bool v) { use_long_names_ = v; }
+        inline void set_use_long_names(bool v) { use_long_names_ = v; }
 
-        double instrument_name_offset() const { return instrument_name_offset_; }
+        inline double instrument_name_offset() const { return instrument_name_offset_; }
 
-        void set_instrument_name_offset(double v) { instrument_name_offset_ = v; }
+        inline void set_instrument_name_offset(double v) { instrument_name_offset_ = v; }
 
-        double first_column_width() const { return first_column_width_; }
+        inline double first_column_width() const { return first_column_width_; }
 
-        void set_first_column_width(double v) { first_column_width_ = v; }
+        inline void set_first_column_width(double v) { first_column_width_ = v; }
 
-        double second_column_width() const { return second_column_width_; }
+        inline double second_column_width() const { return second_column_width_; }
 
-        void set_second_column_width(double v) { second_column_width_ = v; }
+        inline void set_second_column_width(double v) { second_column_width_ = v; }
 
-        double total_names_width() const { return total_names_width_; }
+        inline double total_names_width() const { return total_names_width_; }
 
-        void set_total_names_width(double v) { total_names_width_ = v; }
+        inline void set_total_names_width(double v) { total_names_width_ = v; }
 
-        const loia::FlatMap<staff_idx_t, double> &group_brackets_width() const { return group_brackets_width_; }
+        inline const loia::FlatMap<staff_idx_t, double> &group_brackets_width() const { return group_brackets_width_; }
 
-        void set_group_brackets_width_at_staff_idx(staff_idx_t i, double w) { group_brackets_width_[i] = w; }
+        inline void set_group_brackets_width_at_staff_idx(staff_idx_t i, double w) { group_brackets_width_[i] = w; }
 
-        double group_brackets_width_at_staff_idx(staff_idx_t i) const {
+        inline double group_brackets_width_at_staff_idx(staff_idx_t i) const {
             return group_brackets_width_.count(i) ? group_brackets_width_.at(i) : 0.0;
         }
 
-        void clear_group_brackets_width() { group_brackets_width_.clear(); }
+        inline void clear_group_brackets_width() { group_brackets_width_.clear(); }
 
-        const loia::FlatMap<Part *, InstrumentName *> &parts_with_group_name() const { return parts_with_group_name_; }
+        inline const loia::FlatMap<Part *, InstrumentName *> &parts_with_group_name() const { return parts_with_group_name_; }
 
-        void add_part_with_group_names(Part *p, InstrumentName *n) { parts_with_group_name_.emplace(p, n); }
+        inline void add_part_with_group_names(Part *p, InstrumentName *n) { parts_with_group_name_.emplace(p, n); }
 
-        void clear_parts_with_group_names() { parts_with_group_name_.clear(); }
+        inline void clear_parts_with_group_names() { parts_with_group_name_.clear(); }
 
     private:
         bool use_long_names_ = false;

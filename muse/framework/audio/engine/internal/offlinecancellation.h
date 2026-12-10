@@ -21,48 +21,48 @@ public:
     private:
         Phase previous = loia::exchange(phase, Phase::EVENT_RELEASE);
     public:
-        ~EventReleaseScope() { phase = previous; }
+        inline ~EventReleaseScope() { phase = previous; }
     };
 
     struct SequencerScope {
     private:
         Phase previous = loia::exchange(phase, Phase::SEQUENCER);
     public:
-        ~SequencerScope() { phase = previous; }
+        inline ~SequencerScope() { phase = previous; }
     };
 
     struct EncodingScope {
     private:
         Phase previous = loia::exchange(phase, Phase::ENCODING);
     public:
-        ~EncodingScope() { phase = previous; }
+        inline ~EncodingScope() { phase = previous; }
     };
 
     struct ModelScope {
     private:
         Phase previous = loia::exchange(phase, Phase::PLAYBACK_MODEL);
     public:
-        ~ModelScope() { phase = previous; }
+        inline ~ModelScope() { phase = previous; }
     };
 
     struct SynthesisScope {
     private:
         Phase previous = loia::exchange(phase, Phase::SYNTHESIS);
     public:
-        ~SynthesisScope() { phase = previous; }
+        inline ~SynthesisScope() { phase = previous; }
     };
 
-    explicit OfflineCancellation(loia::FnRef<bool() const> poll) : previous_(loia::exchange(s_poll, poll)) {}
+    inline explicit OfflineCancellation(loia::FnRef<bool() const> poll) : previous_(loia::exchange(s_poll, poll)) {}
 
     template <class F>
         requires(!loia::is_lvalue_reference_v<F> && !loia::SameAs<loia::remove_cvref_t<F>, loia::FnRef<bool() const>>)
     explicit OfflineCancellation(F &&) = delete;
 
-    ~OfflineCancellation() { s_poll = previous_; }
+    inline ~OfflineCancellation() { s_poll = previous_; }
 
     OfflineCancellation(const OfflineCancellation &) = delete;
     OfflineCancellation &operator=(const OfflineCancellation &) = delete;
 
-    static bool requested() { return s_poll && (*s_poll)(); }
+    static inline bool requested() { return s_poll && (*s_poll)(); }
 };
 } // namespace muse::audio

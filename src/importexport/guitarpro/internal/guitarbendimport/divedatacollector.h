@@ -36,7 +36,7 @@ struct DiveDataCollector {
 
     void collect_dive_data(const mu::engraving::Chord *chord, const mu::engraving::PitchValues &pitch_values);
 
-    DiveDataContext &context() { return ctx_; }
+    inline DiveDataContext &context() { return ctx_; }
 
 private:
     struct PrevWhammy {

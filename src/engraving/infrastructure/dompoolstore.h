@@ -185,7 +185,7 @@ struct DomPoolSnapshot {
     DomPoolSnapshot(const DomPoolSnapshot &) = delete;
     DomPoolSnapshot &operator=(const DomPoolSnapshot &) = delete;
 
-    explicit operator bool() const noexcept { return data_.has_value(); }
+    inline explicit operator bool() const noexcept { return data_.has_value(); }
 
 private:
     friend struct DomPoolStore;
@@ -200,9 +200,9 @@ struct DomPoolStore {
     DomPoolStore(const DomPoolStore &) = delete;
     DomPoolStore &operator=(const DomPoolStore &) = delete;
 
-    DomPoolKind pool_kind() const noexcept { return pool_kind_; }
+    inline DomPoolKind pool_kind() const noexcept { return pool_kind_; }
 
-    bool is_layout_pool() const noexcept { return pool_kind_ == DomPoolKind::LayoutPool; }
+    inline bool is_layout_pool() const noexcept { return pool_kind_ == DomPoolKind::LayoutPool; }
 
     template <typename T, typename ConstructFn>
     T *alloc_with(ConstructFn &&construct_fn);
@@ -256,12 +256,12 @@ struct DomPoolStore {
         return views_[static_cast<unsigned char>(DomPoolTypeTraits<T>::type)];
     }
 
-    const PoolLookupView *views() const noexcept { return views_.data(); }
+    inline const PoolLookupView *views() const noexcept { return views_.data(); }
 
 private:
-    Pools &pools() noexcept { return *pools_; }
+    inline Pools &pools() noexcept { return *pools_; }
 
-    const Pools &pools() const noexcept { return *pools_; }
+    inline const Pools &pools() const noexcept { return *pools_; }
 
     // 256-entry direct table eliminates bounds checks on the 8-bit DomId::type() tag;
     // unbound/sentinel slots stay zero-initialized (next_fresh == 0 -> nullptr).

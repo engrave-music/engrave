@@ -30,17 +30,17 @@
 
 namespace muse::audio::fx {
 struct SparseFirFilter {
-    SparseFirFilter() {}
+    inline SparseFirFilter() {}
 
-    void reset() { buffer_.reset(); }
+    inline void reset() { buffer_.reset(); }
 
-    void set_format(int max_block_size, int max_impulse_offset) {
+    inline void set_format(int max_block_size, int max_impulse_offset) {
         buffer_.set_size(max_block_size + max_impulse_offset + 1);
         block_size_ = max_block_size;
         max_allowed_offset_ = max_impulse_offset;
     }
 
-    void process_block(const float *signal_in, float *signal_out, int n) {
+    inline void process_block(const float *signal_in, float *signal_out, int n) {
         LOIA_DEBUG_ASSERT(n <= block_size_);
         LOIA_DEBUG_ASSERT(impulses_.size() > 0);
 
@@ -54,7 +54,7 @@ struct SparseFirFilter {
         buffer_.advance(n);
     }
 
-    float process_sample(float smp) {
+    inline float process_sample(float smp) {
         buffer_.write_offset0(smp);
 
         smp = 0.f;
@@ -66,9 +66,9 @@ struct SparseFirFilter {
         return smp;
     }
 
-    void clear_impulses() { impulses_.clear(); }
+    inline void clear_impulses() { impulses_.clear(); }
 
-    void append_impulse(int offset, float value) {
+    inline void append_impulse(int offset, float value) {
         LOIA_DEBUG_ASSERT(offset >= 0 && offset <= max_allowed_offset_);
 
         impulses_.push_back({offset, value});

@@ -45,37 +45,37 @@ public:
 
     void set_layout_break_type(LayoutBreakType);
 
-    LayoutBreakType layout_break_type() const { return layout_break_type_; }
+    inline LayoutBreakType layout_break_type() const { return layout_break_type_; }
 
-    MeasureBase *measure() const { return (MeasureBase *) ownership_parent(); }
+    inline MeasureBase *measure() const { return (MeasureBase *) ownership_parent(); }
 
-    double pause() const { return pause_; }
+    inline double pause() const { return pause_; }
 
-    void set_pause(double v) { pause_ = v; }
+    inline void set_pause(double v) { pause_ = v; }
 
-    bool start_with_long_names() const { return start_with_long_names_; }
+    inline bool start_with_long_names() const { return start_with_long_names_; }
 
-    void set_start_with_long_names(bool v) { start_with_long_names_ = v; }
+    inline void set_start_with_long_names(bool v) { start_with_long_names_ = v; }
 
-    bool start_with_measure_one() const { return start_with_measure_one_; }
+    inline bool start_with_measure_one() const { return start_with_measure_one_; }
 
-    void set_start_with_measure_one(bool v) { start_with_measure_one_ = v; }
+    inline void set_start_with_measure_one(bool v) { start_with_measure_one_ = v; }
 
-    bool first_system_indentation() const { return first_system_indentation_; }
+    inline bool first_system_indentation() const { return first_system_indentation_; }
 
-    void set_first_system_indentation(bool v) { first_system_indentation_ = v; }
+    inline void set_first_system_indentation(bool v) { first_system_indentation_ = v; }
 
-    bool show_courtesy() const { return show_courtesy_; }
+    inline bool show_courtesy() const { return show_courtesy_; }
 
-    void set_show_courtesy(bool v) { show_courtesy_ = v; }
+    inline void set_show_courtesy(bool v) { show_courtesy_ = v; }
 
-    bool is_page_break() const { return layout_break_type_ == LayoutBreakType::PAGE; }
+    inline bool is_page_break() const { return layout_break_type_ == LayoutBreakType::PAGE; }
 
-    bool is_line_break() const { return layout_break_type_ == LayoutBreakType::LINE; }
+    inline bool is_line_break() const { return layout_break_type_ == LayoutBreakType::LINE; }
 
-    bool is_section_break() const { return layout_break_type_ == LayoutBreakType::SECTION; }
+    inline bool is_section_break() const { return layout_break_type_ == LayoutBreakType::SECTION; }
 
-    bool is_no_break() const { return layout_break_type_ == LayoutBreakType::NOBREAK; }
+    inline bool is_no_break() const { return layout_break_type_ == LayoutBreakType::NOBREAK; }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);

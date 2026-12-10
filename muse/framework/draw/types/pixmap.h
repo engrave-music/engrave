@@ -32,25 +32,25 @@ struct Pixmap {
 
     Pixmap() = default;
 
-    Pixmap(Size size) : size_(size) {}
+    inline Pixmap(Size size) : size_(size) {}
 
-    Pixmap(loia::Vec<loia::u8> data, Size size) : size_(size), data_(loia::move(data)) { key_ = do_key(data_.data(), data_.size()); }
+    inline Pixmap(loia::Vec<loia::u8> data, Size size) : size_(size), data_(loia::move(data)) { key_ = do_key(data_.data(), data_.size()); }
 
-    Pixmap(int w, int h) : size_(Size(w, h)) {}
+    inline Pixmap(int w, int h) : size_(Size(w, h)) {}
 
-    int width() const { return size_.width(); }
+    inline int width() const { return size_.width(); }
 
-    int height() const { return size_.height(); }
+    inline int height() const { return size_.height(); }
 
-    Size size() const { return size_; }
+    inline Size size() const { return size_; }
 
-    const loia::Vec<loia::u8> &data() const { return data_; }
+    inline const loia::Vec<loia::u8> &data() const { return data_; }
 
-    bool is_null() const { return data_.empty(); }
+    inline bool is_null() const { return data_.empty(); }
 
-    unsigned int key() const { return key_; }
+    inline unsigned int key() const { return key_; }
 
-    bool operator==(const Pixmap &o) const { return size_ == o.size_ && key_ == o.key_ && data_ == o.data_; }
+    inline bool operator==(const Pixmap &o) const { return size_ == o.size_ && key_ == o.key_ && data_ == o.data_; }
 
 
 private:

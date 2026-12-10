@@ -32,8 +32,8 @@ struct RootItem : EngravingItem {
 public:
     explicit RootItem(Score *score);
 
-    PropertyValue get_property_impl(Pid) const { return PropertyValue(); }
+    inline PropertyValue get_property_impl(Pid) const { return PropertyValue(); }
 
-    bool set_property_impl(Pid, const PropertyValue &) { return false; }
+    inline bool set_property_impl(Pid, const PropertyValue &) { return false; }
 };
 } // namespace mu::engraving

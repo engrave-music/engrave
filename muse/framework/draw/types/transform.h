@@ -42,39 +42,39 @@ struct Transform {
     Transform &operator*=(double num) noexcept;
     Transform &operator/=(double div) noexcept;
 
-    bool operator==(const Transform &other) const noexcept {
+    inline bool operator==(const Transform &other) const noexcept {
         return affine_ == other.affine_ && real_is_equal(m13_, other.m13_) && real_is_equal(m23_, other.m23_) &&
                real_is_equal(m33_, other.m33_);
     }
 
-    double m11() const noexcept { return affine_.m11_; }
+    inline double m11() const noexcept { return affine_.m11_; }
 
-    double m12() const noexcept { return affine_.m12_; }
+    inline double m12() const noexcept { return affine_.m12_; }
 
-    double m13() const noexcept { return m13_; }
+    inline double m13() const noexcept { return m13_; }
 
-    double m21() const noexcept { return affine_.m21_; }
+    inline double m21() const noexcept { return affine_.m21_; }
 
-    double m22() const noexcept { return affine_.m22_; }
+    inline double m22() const noexcept { return affine_.m22_; }
 
-    double m23() const noexcept { return m23_; }
+    inline double m23() const noexcept { return m23_; }
 
-    double m31() const noexcept { return affine_.dx_; }
+    inline double m31() const noexcept { return affine_.dx_; }
 
-    double m32() const noexcept { return affine_.dy_; }
+    inline double m32() const noexcept { return affine_.dy_; }
 
-    double m33() const noexcept { return m33_; }
+    inline double m33() const noexcept { return m33_; }
 
-    double dx() const noexcept { return affine_.dx_; }
+    inline double dx() const noexcept { return affine_.dx_; }
 
-    double dy() const noexcept { return affine_.dy_; }
+    inline double dy() const noexcept { return affine_.dy_; }
 
     PointF map(const PointF &p) const noexcept;
     LineF map(const LineF &l) const noexcept;
     RectF map(const RectF &rect) const;
     PainterPath map(const PainterPath &path) const;
 
-    const Matrix &to_affine() const noexcept { return affine_; }
+    inline const Matrix &to_affine() const noexcept { return affine_; }
 
     void set_matrix(double m11, double m12, double m13, double m21, double m22, double m23, double m31, double m32, double m33) noexcept;
 

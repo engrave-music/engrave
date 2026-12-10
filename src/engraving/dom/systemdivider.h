@@ -42,17 +42,17 @@ public:
     SystemDivider(const SystemDivider &);
     ~SystemDivider();
 
-    void clear_dom_links_for_rollback() noexcept { BSymbol::clear_dom_links_for_rollback(); }
+    inline void clear_dom_links_for_rollback() noexcept { BSymbol::clear_dom_links_for_rollback(); }
 
-    SystemDividerType divider_type() const { return divider_type_; }
+    inline SystemDividerType divider_type() const { return divider_type_; }
 
     void set_divider_type(SystemDividerType v);
 
     System *system() const;
 
-    loia::Optional<SymId> authored_sym() const { return authored_sym_; }
+    inline loia::Optional<SymId> authored_sym() const { return authored_sym_; }
 
-    void set_authored_sym(SymId sym) {
+    inline void set_authored_sym(SymId sym) {
         authored_sym_ = sym;
         set_sym(sym);
     }

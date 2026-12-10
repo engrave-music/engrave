@@ -32,15 +32,15 @@ struct Font {
     struct FontFamily {
         FontFamily() = default;
 
-        FontFamily(const loia::String &id) : id_(text_ops::to_lower(id)) {}
+        inline FontFamily(const loia::String &id) : id_(text_ops::to_lower(id)) {}
 
-        FontFamily(const char *id) : id_(id ? text_ops::to_lower(loia::StrView(id)) : loia::String{}) {}
+        inline FontFamily(const char *id) : id_(id ? text_ops::to_lower(loia::StrView(id)) : loia::String{}) {}
 
-        FontFamily(loia::StrView id) : id_(text_ops::to_lower(id)) {}
+        inline FontFamily(loia::StrView id) : id_(text_ops::to_lower(id)) {}
 
         inline bool valid() const { return !id_.empty(); }
 
-        const loia::String &id() const { return id_; }
+        inline const loia::String &id() const { return id_; }
 
         inline bool operator==(const FontFamily &o) const noexcept { return id_ == o.id_; }
 

@@ -49,17 +49,17 @@ private:
         loia::Vec<PointF> stack;
         double scale = 1.0;
 
-        double x() const { return pos.x(); }
+        inline double x() const { return pos.x(); }
 
-        double y() const { return pos.y(); }
+        inline double y() const { return pos.y(); }
 
-        void setx(double v) { pos.set_x(v); }
+        inline void setx(double v) { pos.set_x(v); }
 
-        void movex(double v) { pos.set_x(pos.x() + v); }
+        inline void movex(double v) { pos.set_x(pos.x() + v); }
 
-        void sety(double v) { pos.set_y(v); }
+        inline void sety(double v) { pos.set_y(v); }
 
-        void movey(double v) { pos.set_y(pos.y() + v); }
+        inline void movey(double v) { pos.set_y(pos.y() + v); }
     };
 
     static PointF calculate_bounding_rect(const Harmony *item, Harmony::LayoutData *ldata, const LayoutContext &ctx);

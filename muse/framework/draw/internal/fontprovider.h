@@ -37,7 +37,7 @@ private:
     music::RuntimeFontsEngine &engine_;
 
 public:
-    FontProvider(music::RuntimeFontsDatabase &database, music::RuntimeFontsEngine &engine) : database_(database), engine_(engine) {}
+    inline FontProvider(music::RuntimeFontsDatabase &database, music::RuntimeFontsEngine &engine) : database_(database), engine_(engine) {}
 
     int add_symbol_font(loia::StrView family, loia::StrView path);
     int add_symbol_font(loia::StrView family, io::IODevice &device);

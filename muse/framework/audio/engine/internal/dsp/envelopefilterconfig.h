@@ -27,7 +27,7 @@
 
 namespace muse::audio::dsp {
 struct EnvelopeFilterConfig {
-    explicit EnvelopeFilterConfig(
+    inline explicit EnvelopeFilterConfig(
         const unsigned int sample_rate, const float ratio = ::muse::audio::dsp::EnvelopeFilterConfig::default_ratio,
         const volume_db_t logarithmic_threshold = ::muse::audio::dsp::EnvelopeFilterConfig::default_threshold_db,
         const volume_db_t knee_width = ::muse::audio::dsp::EnvelopeFilterConfig::default_knee_width,
@@ -61,28 +61,28 @@ struct EnvelopeFilterConfig {
     static constexpr volume_db_t default_minimum_operable_level = volume_dbfs_t::make(-60.f);
     static constexpr volume_db_t default_make_up_gain = volume_dbfs_t::make(-10.f); // [-10.f, 12.f]
 
-    unsigned int sample_rate() const { return sample_rate_; }
+    inline unsigned int sample_rate() const { return sample_rate_; }
 
     /// Compression ratio is the input/output ratio for signals that overshoot the operation threshold.
-    float ratio() const { return ratio_; }
+    inline float ratio() const { return ratio_; }
 
-    volume_db_t knee_width() const { return knee_width_; }
+    inline volume_db_t knee_width() const { return knee_width_; }
 
     /// Operation threshold is the level above which gain is applied to the input signal.
-    volume_db_t logarithmic_threshold() const { return logarithmic_threshold_; }
+    inline volume_db_t logarithmic_threshold() const { return logarithmic_threshold_; }
 
-    float attack_time_coefficient() const { return attack_time_coefficient_; }
+    inline float attack_time_coefficient() const { return attack_time_coefficient_; }
 
-    float release_time_coefficient() const { return release_time_coefficient_; }
+    inline float release_time_coefficient() const { return release_time_coefficient_; }
 
-    volume_db_t minimum_operable_level() const { return minimum_operable_level_; }
+    inline volume_db_t minimum_operable_level() const { return minimum_operable_level_; }
 
-    volume_db_t soft_threshold_upper() const { return soft_threshold_upper_; }
+    inline volume_db_t soft_threshold_upper() const { return soft_threshold_upper_; }
 
-    volume_db_t soft_threshold_lower() const { return soft_threshold_lower_; }
+    inline volume_db_t soft_threshold_lower() const { return soft_threshold_lower_; }
 
     /// Make-up gain compensates for gain lost during limiting. It is applied at the output of the dynamic range limiter.
-    volume_db_t make_up_gain() const { return make_up_gain_; }
+    inline volume_db_t make_up_gain() const { return make_up_gain_; }
 
 private:
     unsigned int sample_rate_ = 0;

@@ -18,7 +18,7 @@ struct alignas(16) PoolLookupView {
     loia::u8 storage_offset_qwords = 0; // offsetof(Chunk, storage) >> 3
     loia::u8 chunk_shift = 0;           // log2(ChunkSize) in [3..6]
 
-    void *lookup_raw(DomId id) const noexcept {
+    inline void *lookup_raw(DomId id) const noexcept {
         const loia::u32 idx = id.index();
         if (idx >= next_fresh) [[unlikely]] {
             return nullptr;

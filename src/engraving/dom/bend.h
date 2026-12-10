@@ -50,38 +50,38 @@ private:
     DECLARE_CLASSOF(ElementType::BEND)
 
 public:
-    Note *note() const { return to_note(ownership_parent()); }
+    inline Note *note() const { return to_note(ownership_parent()); }
 
     static const char *label[13];
     static loia::String pitch_label(int pitch);
 
-    PitchValues &points() { return points_; }
+    inline PitchValues &points() { return points_; }
 
-    const PitchValues &points() const { return points_; }
+    inline const PitchValues &points() const { return points_; }
 
-    void add_point(const PitchValue &pv) { points_.push_back(pv); }
+    inline void add_point(const PitchValue &pv) { points_.push_back(pv); }
 
-    void set_points(const PitchValues &p) { points_ = p; }
+    inline void set_points(const PitchValues &p) { points_ = p; }
 
-    bool play_bend() const { return play_bend_; }
+    inline bool play_bend() const { return play_bend_; }
 
-    void set_play_bend(bool v) { play_bend_ = v; }
+    inline void set_play_bend(bool v) { play_bend_ = v; }
 
-    loia::String font_face() const { return font_face_; }
+    inline loia::String font_face() const { return font_face_; }
 
-    void set_font_face(loia::String f) { font_face_ = f; }
+    inline void set_font_face(loia::String f) { font_face_ = f; }
 
-    double font_size() const { return font_size_; }
+    inline double font_size() const { return font_size_; }
 
-    void set_font_size(double s) { font_size_ = s; }
+    inline void set_font_size(double s) { font_size_ = s; }
 
-    FontStyle font_style() const { return font_style_; }
+    inline FontStyle font_style() const { return font_style_; }
 
-    void set_font_style(FontStyle s) { font_style_ = s; }
+    inline void set_font_style(FontStyle s) { font_style_ = s; }
 
-    Spatium line_width() const { return line_width_; }
+    inline Spatium line_width() const { return line_width_; }
 
-    void set_line_width(Spatium w) { line_width_ = w; }
+    inline void set_line_width(Spatium w) { line_width_ = w; }
 
     muse::draw::Font font(double) const;
 

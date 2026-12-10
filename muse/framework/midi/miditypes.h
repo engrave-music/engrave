@@ -46,14 +46,14 @@ inline constexpr int sustain_pedal_controller = 64;
 inline constexpr int sostenuto_pedal_controller = 66;
 
 struct Program {
-    Program(bank_t b = 0, program_t p = 0) : bank(b), program(p) {}
+    inline Program(bank_t b = 0, program_t p = 0) : bank(b), program(p) {}
 
     bank_t bank = 0;
     program_t program = 0;
 
-    bool operator==(const Program &other) const noexcept { return bank == other.bank && program == other.program; }
+    inline bool operator==(const Program &other) const noexcept { return bank == other.bank && program == other.program; }
 
-    bool operator<(const Program &other) const noexcept {
+    inline bool operator<(const Program &other) const noexcept {
         if (bank < other.bank) {
             return true;
         }
@@ -84,9 +84,9 @@ struct MidiMapping {
     TempoMap tempo;
     Programs programms;
 
-    bool is_valid() const { return !programms.empty() && !tempo.empty(); }
+    inline bool is_valid() const { return !programms.empty() && !tempo.empty(); }
 
-    bool operator==(const MidiMapping &other) const {
+    inline bool operator==(const MidiMapping &other) const {
         return division == other.division && tempo == other.tempo && programms == other.programms;
     }
 };

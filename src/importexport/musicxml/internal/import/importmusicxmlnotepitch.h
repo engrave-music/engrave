@@ -37,30 +37,30 @@ struct MusicXmlLogger;
  */
 
 struct MusicXmlNotePitch {
-    MusicXmlNotePitch(MusicXmlLogger *logger) : logger_(logger) { /* nothing so far */ }
+    inline MusicXmlNotePitch(MusicXmlLogger *logger) : logger_(logger) { /* nothing so far */ }
 
     void pitch(muse::XmlStreamReader &e);
     bool read_properties(muse::XmlStreamReader &e, engraving::Score *score);
 
-    engraving::Accidental *acc() const { return acc_; }
+    inline engraving::Accidental *acc() const { return acc_; }
 
-    engraving::AccidentalType acc_type() const { return acc_type_; }
+    inline engraving::AccidentalType acc_type() const { return acc_type_; }
 
-    int alter() const { return alter_; }
+    inline int alter() const { return alter_; }
 
-    double tuning() const { return tuning_; }
+    inline double tuning() const { return tuning_; }
 
-    int display_octave() const { return display_octave_; }
+    inline int display_octave() const { return display_octave_; }
 
-    int display_step() const { return display_step_; }
+    inline int display_step() const { return display_step_; }
 
     void display_step_octave(muse::XmlStreamReader &e);
 
-    int octave() const { return octave_; }
+    inline int octave() const { return octave_; }
 
-    int step() const { return step_; }
+    inline int step() const { return step_; }
 
-    bool unpitched() const { return unpitched_; }
+    inline bool unpitched() const { return unpitched_; }
 
 private:
     engraving::Accidental *acc_ = nullptr;                                 // created based on accidental element

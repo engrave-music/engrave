@@ -36,38 +36,38 @@ struct NoteEvent {
     constexpr static double default_velocity_multiplier = 1.0;
     constexpr static int slide_amount = 3;
 
-    NoteEvent() {}
+    inline NoteEvent() {}
 
-    NoteEvent(int a, int b, int c, double d = 1.0, double play = true, int offset = 0)
+    inline NoteEvent(int a, int b, int c, double d = 1.0, double play = true, int offset = 0)
         : pitch_(a), ontime_(b), len_(c), velocity_multiplier_(d), play_(play), offset_(offset) {}
 
-    int pitch() const { return pitch_; }
+    inline int pitch() const { return pitch_; }
 
-    int ontime() const { return ontime_; }
+    inline int ontime() const { return ontime_; }
 
-    int offtime() const { return ontime_ + len_; }
+    inline int offtime() const { return ontime_ + len_; }
 
-    int len() const { return len_; }
+    inline int len() const { return len_; }
 
-    double velocity_multiplier() const { return velocity_multiplier_; }
+    inline double velocity_multiplier() const { return velocity_multiplier_; }
 
-    bool play() const { return play_; }
+    inline bool play() const { return play_; }
 
-    int offset() const { return offset_; }
+    inline int offset() const { return offset_; }
 
-    bool slide() const { return slide_; }
+    inline bool slide() const { return slide_; }
 
-    void set_pitch(int v) { pitch_ = v; }
+    inline void set_pitch(int v) { pitch_ = v; }
 
-    void set_ontime(int v) { ontime_ = v; }
+    inline void set_ontime(int v) { ontime_ = v; }
 
-    void set_len(int v) { len_ = v; }
+    inline void set_len(int v) { len_ = v; }
 
-    void set_velocity_multiplier(double velocity_multiplier) { velocity_multiplier_ = velocity_multiplier; }
+    inline void set_velocity_multiplier(double velocity_multiplier) { velocity_multiplier_ = velocity_multiplier; }
 
-    void set_offset(int v) { offset_ = v; }
+    inline void set_offset(int v) { offset_ = v; }
 
-    void set_slide(bool slide) { slide_ = slide; }
+    inline void set_slide(bool slide) { slide_ = slide; }
 
     bool operator==(const NoteEvent &) const noexcept;
 
@@ -89,7 +89,7 @@ struct NoteEventList : loia::Vec<NoteEvent> {
 public:
     NoteEventList();
 
-    int offtime() {
+    inline int offtime() {
         if (empty()) {
             return 0;
         }

@@ -46,9 +46,9 @@ struct ArticulationRecord {
     ArticulationType type = ArticulationType::UNDEFINED;
 
     // As ArticulationMeta::has_start/has_end
-    bool has_start() const { return overall_duration > 0; }
+    inline bool has_start() const { return overall_duration > 0; }
 
-    bool has_end() const { return overall_duration != infinite_duration; }
+    inline bool has_end() const { return overall_duration != infinite_duration; }
 };
 
 //! Selection helpers (select_articulation) read the type of a flat record as of an ArticulationMap entry
@@ -167,15 +167,15 @@ struct FreezeProgress {
     loia::Optional<loia::FnRef<loia::String(const TrackEvents &, const NoteRecord &, const ArticulationMap &)>> dump_note = loia::nullopt;
 #endif
 
-    bool stopped() const noexcept { return cancelled || limit_error.has_value(); }
+    inline bool stopped() const noexcept { return cancelled || limit_error.has_value(); }
 
-    void set_limit(const StoreLimit limit = StoreLimit{}) noexcept {
+    inline void set_limit(const StoreLimit limit = StoreLimit{}) noexcept {
         if (!limit_error) {
             limit_error = limit;
         }
     }
 
-    bool advance() {
+    inline bool advance() {
         if (stopped()) {
             return false;
         }
@@ -206,19 +206,19 @@ struct TrackEvents {
     loia::Vec<loia::String> note_dumps;
 #endif
 
-    loia::Expected<loia::Span<const ArticulationRecord>, StoreLimit> note_articulations(const NoteRecord &note) const noexcept {
+    inline loia::Expected<loia::Span<const ArticulationRecord>, StoreLimit> note_articulations(const NoteRecord &note) const noexcept {
         return view(articulations, note.articulations);
     }
 
-    loia::Expected<loia::Span<const CurvePoint>, StoreLimit> pitch_curve(const NoteRecord &note) const noexcept {
+    inline loia::Expected<loia::Span<const CurvePoint>, StoreLimit> pitch_curve(const NoteRecord &note) const noexcept {
         return view(curve_points, note.pitch_curve);
     }
 
-    loia::Expected<loia::Span<const CurvePoint>, StoreLimit> expression_curve(const NoteRecord &note) const noexcept {
+    inline loia::Expected<loia::Span<const CurvePoint>, StoreLimit> expression_curve(const NoteRecord &note) const noexcept {
         return view(curve_points, note.expression_curve);
     }
 
-    loia::Expected<loia::Span<const DynamicPoint>, StoreLimit> layer_points(const DynamicLayer &layer) const noexcept {
+    inline loia::Expected<loia::Span<const DynamicPoint>, StoreLimit> layer_points(const DynamicLayer &layer) const noexcept {
         return view(dynamic_points, layer.points);
     }
 

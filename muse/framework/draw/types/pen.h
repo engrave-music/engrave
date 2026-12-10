@@ -32,10 +32,10 @@
 namespace muse::draw {
 struct Pen {
 
-    Pen(PenStyle style) : style_(style) {}
+    inline Pen(PenStyle style) : style_(style) {}
 
-    Pen(const Color &color = Color::black, double width = 1, PenStyle s = PenStyle::SOLID_LINE, PenCapStyle c = PenCapStyle::SQUARE_CAP,
-        PenJoinStyle j = PenJoinStyle::BEVEL_JOIN)
+    inline Pen(const Color &color = Color::black, double width = 1, PenStyle s = PenStyle::SOLID_LINE,
+               PenCapStyle c = PenCapStyle::SQUARE_CAP, PenJoinStyle j = PenJoinStyle::BEVEL_JOIN)
         : color_(color), width_(width), style_(s), cap_style_(c), join_style_(j) {}
 
     inline bool operator==(const Pen &o) const noexcept {
@@ -43,9 +43,9 @@ struct Pen {
                join_style_ == o.join_style_ && real_is_equal(miter_limit_, o.miter_limit_) && real_is_equal(dash_pattern_, o.dash_pattern_);
     }
 
-    PenStyle style() const { return style_; }
+    inline PenStyle style() const { return style_; }
 
-    void set_style(PenStyle style) {
+    inline void set_style(PenStyle style) {
         if (style_ == style) {
             return;
         }
@@ -53,7 +53,7 @@ struct Pen {
         dash_pattern_.clear();
     }
 
-    loia::Vec<double> dash_pattern() const {
+    inline loia::Vec<double> dash_pattern() const {
         switch (style_) {
             case PenStyle::DASH_LINE: return loia::Vec<double>::of(4.0, 2.0);
             case PenStyle::DOT_LINE: return loia::Vec<double>::of(1.0, 2.0);
@@ -64,7 +64,7 @@ struct Pen {
         }
     }
 
-    void set_dash_pattern(loia::Span<const double> pattern) {
+    inline void set_dash_pattern(loia::Span<const double> pattern) {
         if (pattern.empty()) {
             return;
         }
@@ -80,25 +80,25 @@ struct Pen {
         set_dash_pattern(loia::Span<const double>(pattern, N));
     }
 
-    double width_f() const { return width_; }
+    inline double width_f() const { return width_; }
 
-    void set_width_f(double width) { width_ = width; }
+    inline void set_width_f(double width) { width_ = width; }
 
-    Color color() const { return color_; }
+    inline Color color() const { return color_; }
 
-    void set_color(const Color &color) { color_ = color; }
+    inline void set_color(const Color &color) { color_ = color; }
 
-    PenCapStyle cap_style() const { return cap_style_; }
+    inline PenCapStyle cap_style() const { return cap_style_; }
 
-    void set_cap_style(PenCapStyle pcs) { cap_style_ = pcs; }
+    inline void set_cap_style(PenCapStyle pcs) { cap_style_ = pcs; }
 
-    PenJoinStyle join_style() const { return join_style_; }
+    inline PenJoinStyle join_style() const { return join_style_; }
 
-    void set_join_style(PenJoinStyle pcs) { join_style_ = pcs; }
+    inline void set_join_style(PenJoinStyle pcs) { join_style_ = pcs; }
 
-    double miter_limit() const { return miter_limit_; }
+    inline double miter_limit() const { return miter_limit_; }
 
-    void set_miter_limit(double limit) { miter_limit_ = limit; }
+    inline void set_miter_limit(double limit) { miter_limit_ = limit; }
 
 
 private:

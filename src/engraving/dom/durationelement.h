@@ -41,7 +41,7 @@ struct DurationElement : EngravingItem {
 public:
     ~DurationElement();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         tuplet_ = {};
         EngravingItem::clear_dom_links_for_rollback();
     }
@@ -54,7 +54,7 @@ public:
 
     Tuplet *tuplet() const;
 
-    TupletId tuplet_id() const noexcept { return tuplet_; }
+    inline TupletId tuplet_id() const noexcept { return tuplet_; }
 
     Tuplet *top_tuplet() const;
 
@@ -63,10 +63,10 @@ public:
     Fraction actual_ticks_at(const Fraction &tick) const;
     Fraction actual_ticks() const;
 
-    Fraction end_tick() const { return tick() + actual_ticks(); }
+    inline Fraction end_tick() const { return tick() + actual_ticks(); }
 
     // Length expressed as a fraction of a whole note
-    Fraction ticks() const {
+    inline Fraction ticks() const {
         if (is_measure_repeat()) {
             return measure_repeat_ticks();
         }
@@ -76,7 +76,7 @@ public:
     Fraction global_ticks() const;
     float time_stretch_factor() const;
 
-    void set_ticks(const Fraction &f) { duration_ = f; }
+    inline void set_ticks(const Fraction &f) { duration_ = f; }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
@@ -86,7 +86,7 @@ protected:
     DurationElement(const DurationElement &e, bool link = false);
     DurationElement(ElementType type, const DurationElement &e, bool link = false);
 
-    Fraction raw_ticks() const { return duration_; }
+    inline Fraction raw_ticks() const { return duration_; }
 
 private:
     Fraction measure_repeat_ticks() const;

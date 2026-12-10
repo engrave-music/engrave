@@ -155,103 +155,103 @@ public:
 
     const MStyle &style() const;
 
-    const Score *score() const { return score_; }
+    inline const Score *score() const { return score_; }
 
-    StaffGroup group() const { return group_; }
+    inline StaffGroup group() const { return group_; }
 
-    void set_group(StaffGroup g) { group_ = g; }
+    inline void set_group(StaffGroup g) { group_ = g; }
 
     StaffTypes type() const;
 
-    void set_type(StaffTypes type) { staff_type_ = type; }
+    inline void set_type(StaffTypes type) { staff_type_ = type; }
 
     loia::String xml_name() const;
 
-    const StaffLabel &staff_label() const { return staff_label_; }
+    inline const StaffLabel &staff_label() const { return staff_label_; }
 
-    StaffLabel &staff_label() { return staff_label_; }
+    inline StaffLabel &staff_label() { return staff_label_; }
 
-    const loia::String &long_name() const { return staff_label_.long_name(); }
+    inline const loia::String &long_name() const { return staff_label_.long_name(); }
 
-    const loia::String &short_name() const { return staff_label_.short_name(); }
+    inline const loia::String &short_name() const { return staff_label_.short_name(); }
 
-    void set_long_name(const loia::String &s) { staff_label_.set_long_name(s); }
+    inline void set_long_name(const loia::String &s) { staff_label_.set_long_name(s); }
 
-    void set_short_name(const loia::String &s) { staff_label_.set_short_name(s); }
+    inline void set_short_name(const loia::String &s) { staff_label_.set_short_name(s); }
 
-    void set_lines(int val) { lines_ = val; }
+    inline void set_lines(int val) { lines_ = val; }
 
-    int lines() const { return lines_; }
+    inline int lines() const { return lines_; }
 
     int middle_line() const;
     int bottom_line() const;
 
-    void set_step_offset(int v) { step_offset_ = v; }
+    inline void set_step_offset(int v) { step_offset_ = v; }
 
-    int step_offset() const { return step_offset_; }
+    inline int step_offset() const { return step_offset_; }
 
-    void set_line_distance(const Spatium &val) { line_distance_ = val; }
+    inline void set_line_distance(const Spatium &val) { line_distance_ = val; }
 
-    Spatium line_distance() const { return line_distance_; }
+    inline Spatium line_distance() const { return line_distance_; }
 
-    void set_gen_clef(bool val) { gen_clef_ = val; }
+    inline void set_gen_clef(bool val) { gen_clef_ = val; }
 
-    bool gen_clef() const { return gen_clef_; }
+    inline bool gen_clef() const { return gen_clef_; }
 
-    void set_show_barlines(bool val) { show_barlines_ = val; }
+    inline void set_show_barlines(bool val) { show_barlines_ = val; }
 
-    bool show_barlines() const { return show_barlines_; }
+    inline bool show_barlines() const { return show_barlines_; }
 
-    double user_mag() const { return user_mag_; }
+    inline double user_mag() const { return user_mag_; }
 
-    bool is_small() const { return small_; }
+    inline bool is_small() const { return small_; }
 
-    bool invisible() const { return invisible_; }
+    inline bool invisible() const { return invisible_; }
 
-    const Color &color() const { return color_; }
+    inline const Color &color() const { return color_; }
 
-    void set_user_mag(double val) { user_mag_ = val; }
+    inline void set_user_mag(double val) { user_mag_ = val; }
 
-    void set_small(bool val) { small_ = val; }
+    inline void set_small(bool val) { small_ = val; }
 
-    void set_invisible(bool val) { invisible_ = val; }
+    inline void set_invisible(bool val) { invisible_ = val; }
 
-    void set_color(const Color &val) { color_ = val; }
+    inline void set_color(const Color &val) { color_ = val; }
 
-    Spatium yoffset() const { return yoffset_; }
+    inline Spatium yoffset() const { return yoffset_; }
 
-    void set_yoffset(Spatium val) { yoffset_ = val; }
+    inline void set_yoffset(Spatium val) { yoffset_ = val; }
 
     double spatium() const;
 
-    void set_stemless(bool val) { stemless_ = val; }
+    inline void set_stemless(bool val) { stemless_ = val; }
 
-    bool stemless() const { return stemless_; }
+    inline bool stemless() const { return stemless_; }
 
-    bool gen_timesig() const { return gen_timesig_; }
+    inline bool gen_timesig() const { return gen_timesig_; }
 
-    void set_gen_timesig(bool val) { gen_timesig_ = val; }
+    inline void set_gen_timesig(bool val) { gen_timesig_ = val; }
 
     // static function to deal with presets
     static const StaffType *get_default_preset(StaffGroup grp);
     static const StaffType *preset(StaffTypes idx);
     static const StaffType *preset_from_xml_name(const loia::String &xml_name);
 
-    void set_gen_keysig(bool val) { gen_keysig_ = val; }
+    inline void set_gen_keysig(bool val) { gen_keysig_ = val; }
 
-    bool gen_keysig() const { return gen_keysig_; }
+    inline bool gen_keysig() const { return gen_keysig_; }
 
-    void set_show_ledger_lines(bool val) { show_ledger_lines_ = val; }
+    inline void set_show_ledger_lines(bool val) { show_ledger_lines_ = val; }
 
-    bool show_ledger_lines() const { return show_ledger_lines_; }
+    inline bool show_ledger_lines() const { return show_ledger_lines_; }
 
-    void set_note_head_scheme(NoteHeadScheme s) { note_head_scheme_ = s; }
+    inline void set_note_head_scheme(NoteHeadScheme s) { note_head_scheme_ = s; }
 
-    NoteHeadScheme note_head_scheme() const { return note_head_scheme_; }
+    inline NoteHeadScheme note_head_scheme() const { return note_head_scheme_; }
 
-    void set_instrument_label_visibility(InstrumentLabelVisibility v) { instrument_label_visibility_ = v; }
+    inline void set_instrument_label_visibility(InstrumentLabelVisibility v) { instrument_label_visibility_ = v; }
 
-    InstrumentLabelVisibility instrument_label_visibility() const { return instrument_label_visibility_; }
+    inline InstrumentLabelVisibility instrument_label_visibility() const { return instrument_label_visibility_; }
 
     loia::String fret_string(int fret, int string, bool dead_note) const; // returns a string with the text for fret
     loia::String duration_string(DurationType type, int dots) const;
@@ -268,23 +268,23 @@ public:
     double duration_box_h() const;
     double duration_box_y() const;
 
-    const muse::draw::Font &duration_font() const { return duration_font_; }
+    inline const muse::draw::Font &duration_font() const { return duration_font_; }
 
-    const TablatureDurationFont &tab_duration_font() const { return duration_fonts_[duration_font_idx_]; }
+    inline const TablatureDurationFont &tab_duration_font() const { return duration_fonts_[duration_font_idx_]; }
 
-    const loia::String &duration_font_name() const { return duration_fonts_[duration_font_idx_].display_name; }
+    inline const loia::String &duration_font_name() const { return duration_fonts_[duration_font_idx_].display_name; }
 
-    double duration_font_size() const { return duration_font_size_; }
+    inline double duration_font_size() const { return duration_font_size_; }
 
-    double duration_font_user_y() const { return duration_font_user_y_; }
+    inline double duration_font_user_y() const { return duration_font_user_y_; }
 
     double duration_font_y_offset() const;
 
-    double duration_grid_y_offset() const { return duration_grid_y_offset_; }
+    inline double duration_grid_y_offset() const { return duration_grid_y_offset_; }
 
-    double fret_box_h() const { return fret_box_h_; }
+    inline double fret_box_h() const { return fret_box_h_; }
 
-    double dead_fret_box_h() const { return dead_fret_box_h_; }
+    inline double dead_fret_box_h() const { return dead_fret_box_h_; }
 
     double fret_box_y() const;
     double dead_fret_box_y() const;
@@ -293,83 +293,83 @@ public:
     double fret_mask_h() const;
     double fret_mask_y() const;
 
-    const muse::draw::Font &fret_font() const { return fret_font_; }
+    inline const muse::draw::Font &fret_font() const { return fret_font_; }
 
-    const loia::String fret_font_name() const { return fret_font_info_.display_name; }
+    inline const loia::String fret_font_name() const { return fret_font_info_.display_name; }
 
-    double fret_font_size() const { return fret_font_size_; }
+    inline double fret_font_size() const { return fret_font_size_; }
 
-    double fret_font_user_y() const { return fret_font_user_y_; }
+    inline double fret_font_user_y() const { return fret_font_user_y_; }
 
     double fret_font_y_offset() const;
 
-    bool gen_durations() const { return gen_durations_; }
+    inline bool gen_durations() const { return gen_durations_; }
 
-    bool lines_through() const { return lines_through_; }
+    inline bool lines_through() const { return lines_through_; }
 
-    TablatureMinimStyle minim_style() const { return minim_style_; }
+    inline TablatureMinimStyle minim_style() const { return minim_style_; }
 
-    TablatureSymbolRepeat sym_repeat() const { return sym_repeat_; }
+    inline TablatureSymbolRepeat sym_repeat() const { return sym_repeat_; }
 
-    bool on_lines() const { return on_lines_; }
+    inline bool on_lines() const { return on_lines_; }
 
-    bool show_rests() const { return show_rests_; }
+    inline bool show_rests() const { return show_rests_; }
 
-    bool stems_down() const { return stems_down_; }
+    inline bool stems_down() const { return stems_down_; }
 
-    bool stem_through() const { return stems_through_; }
+    inline bool stem_through() const { return stems_through_; }
 
-    bool upside_down() const { return upside_down_; }
+    inline bool upside_down() const { return upside_down_; }
 
-    bool show_tab_fingering() const { return show_tab_fingering_; }
+    inline bool show_tab_fingering() const { return show_tab_fingering_; }
 
-    bool use_numbers() const { return use_numbers_; }
+    inline bool use_numbers() const { return use_numbers_; }
 
-    bool show_back_tied() const { return show_back_tied_; }
+    inline bool show_back_tied() const { return show_back_tied_; }
 
-    bool fret_use_text_style() const { return fret_use_text_style_; }
+    inline bool fret_use_text_style() const { return fret_use_text_style_; }
 
-    TextStyleType fret_text_style() const { return fret_text_style_; }
+    inline TextStyleType fret_text_style() const { return fret_text_style_; }
 
-    loia::usize fret_preset_idx() const { return fret_preset_idx_; }
+    inline loia::usize fret_preset_idx() const { return fret_preset_idx_; }
 
     // properties setters (setting some props invalidates metrics)
     void set_duration_font_name(const loia::String &);
     void set_duration_font_size(double);
 
-    void set_duration_font_user_y(double val) { duration_font_user_y_ = val; }
+    inline void set_duration_font_user_y(double val) { duration_font_user_y_ = val; }
 
     void set_fret_font_size(double);
 
-    void set_fret_font_user_y(double val) { fret_font_user_y_ = val; }
+    inline void set_fret_font_user_y(double val) { fret_font_user_y_ = val; }
 
-    void set_gen_durations(bool val) { gen_durations_ = val; }
+    inline void set_gen_durations(bool val) { gen_durations_ = val; }
 
-    void set_lines_through(bool val) { lines_through_ = val; }
+    inline void set_lines_through(bool val) { lines_through_ = val; }
 
-    void set_minim_style(TablatureMinimStyle val) { minim_style_ = val; }
+    inline void set_minim_style(TablatureMinimStyle val) { minim_style_ = val; }
 
-    void set_symbol_repeat(TablatureSymbolRepeat val) { sym_repeat_ = val; }
+    inline void set_symbol_repeat(TablatureSymbolRepeat val) { sym_repeat_ = val; }
 
     void set_on_lines(bool);
 
-    void set_show_rests(bool val) { show_rests_ = val; }
+    inline void set_show_rests(bool val) { show_rests_ = val; }
 
-    void set_stems_down(bool val) { stems_down_ = val; }
+    inline void set_stems_down(bool val) { stems_down_ = val; }
 
-    void set_stems_through(bool val) { stems_through_ = val; }
+    inline void set_stems_through(bool val) { stems_through_ = val; }
 
-    void set_upside_down(bool val) { upside_down_ = val; }
+    inline void set_upside_down(bool val) { upside_down_ = val; }
 
-    void set_show_tab_fingering(bool val) { show_tab_fingering_ = val; }
+    inline void set_show_tab_fingering(bool val) { show_tab_fingering_ = val; }
 
     void set_use_numbers(bool val);
 
-    void set_show_back_tied(bool val) { show_back_tied_ = val; }
+    inline void set_show_back_tied(bool val) { show_back_tied_ = val; }
 
     void set_score(Score *score);
 
-    void set_fret_use_text_style(bool val) { fret_use_text_style_ = val; }
+    inline void set_fret_use_text_style(bool val) { fret_use_text_style_ = val; }
 
     void set_fret_text_style(const TextStyleType &val);
     void set_fret_preset_idx(loia::usize idx);
@@ -377,19 +377,19 @@ public:
     void set_jianpu_text_style(const TextStyleType &val);
     void set_jianpu_font_size(double val);
 
-    TextStyleType jianpu_text_style() const { return jianpu_text_style_; }
+    inline TextStyleType jianpu_text_style() const { return jianpu_text_style_; }
 
-    const muse::draw::Font &jianpu_font() const { return jianpu_font_; }
+    inline const muse::draw::Font &jianpu_font() const { return jianpu_font_; }
 
-    double jianpu_font_size() const { return jianpu_font_size_; }
+    inline double jianpu_font_size() const { return jianpu_font_size_; }
 
-    double jianpu_box_h() const { return jianpu_box_h_; }
+    inline double jianpu_box_h() const { return jianpu_box_h_; }
 
-    bool is_tab_staff() const { return group_ == StaffGroup::TAB; }
+    inline bool is_tab_staff() const { return group_ == StaffGroup::TAB; }
 
-    bool is_jianpu_staff() const { return group_ == StaffGroup::JIANPU; }
+    inline bool is_jianpu_staff() const { return group_ == StaffGroup::JIANPU; }
 
-    bool is_drum_staff() const { return group_ == StaffGroup::PERCUSSION; }
+    inline bool is_drum_staff() const { return group_ == StaffGroup::PERCUSSION; }
 
     bool is_simple_tab_staff() const;
     bool is_common_tab_staff() const;
@@ -403,7 +403,7 @@ public:
 
     static void init_staff_types(const Color &default_color);
 
-    static const loia::Vec<StaffType> &presets() { return presets_; }
+    static inline const loia::Vec<StaffType> &presets() { return presets_; }
 
 private:
 

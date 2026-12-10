@@ -61,9 +61,9 @@ struct EngineAudio {
 
     struct State;
 
-    State &state() { return *state_; }
+    inline State &state() { return *state_; }
 
-    const State &state() const { return *state_; }
+    inline const State &state() const { return *state_; }
 
 private:
     loia::Box<State> state_;

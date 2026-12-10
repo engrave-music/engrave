@@ -44,7 +44,7 @@ public:
 
     void set_marker_type(MarkerType t);
 
-    MarkerType marker_type() const { return marker_type_; }
+    inline MarkerType marker_type() const { return marker_type_; }
 
     inline bool is_segno() const { return marker_type_ == MarkerType::SEGNO || marker_type_ == MarkerType::VARSEGNO; }
 
@@ -59,19 +59,19 @@ public:
 
     inline bool is_right_marker() const { return muse::contains(Marker::right_markers, marker_type_); }
 
-    Measure *measure() const { return (Measure *) ownership_parent(); }
+    inline Measure *measure() const { return (Measure *) ownership_parent(); }
 
-    loia::String label() const { return label_; }
+    inline loia::String label() const { return label_; }
 
-    void set_label(const loia::String &s) { label_ = s; }
+    inline void set_label(const loia::String &s) { label_ = s; }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid) const;
 
-    bool center_on_symbol() const { return center_on_symbol_; }
+    inline bool center_on_symbol() const { return center_on_symbol_; }
 
-    void set_center_on_symbol(bool val) { center_on_symbol_ = val; }
+    inline void set_center_on_symbol(bool val) { center_on_symbol_ = val; }
 
     static constexpr loia::Array<MarkerType, 5> right_markers{
         MarkerType::FINE, MarkerType::TOCODA, MarkerType::TOCODASYM, MarkerType::DA_CODA, MarkerType::DA_DBLCODA,

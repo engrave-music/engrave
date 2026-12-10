@@ -47,7 +47,7 @@ struct MusicXmlArpeggioDesc {
     engraving::Arpeggio *arp;
     int no;
 
-    MusicXmlArpeggioDesc(engraving::Arpeggio *arp, int no) : arp(arp), no(no) {}
+    inline MusicXmlArpeggioDesc(engraving::Arpeggio *arp, int no) : arp(arp), no(no) {}
 };
 
 typedef loia::BTreeMultiMap<int, MusicXmlArpeggioDesc> ArpeggioMap;
@@ -78,11 +78,11 @@ struct MusicXmlInstrument {
 
     loia::String to_string() const;
 
-    MusicXmlInstrument()
+    inline MusicXmlInstrument()
         : unpitched(-1), name(), midi_channel(-1), midi_port(-1), midi_program(-1), midi_volume(100), midi_pan(63),
           notehead(engraving::NoteHeadGroup::HEAD_INVALID), line(0), stem_direction(engraving::DirectionV::AUTO) {}
 
-    MusicXmlInstrument(loia::String s)
+    inline MusicXmlInstrument(loia::String s)
         : unpitched(-1), name(s), midi_channel(-1), midi_port(-1), midi_program(-1), midi_volume(100), midi_pan(63),
           notehead(engraving::NoteHeadGroup::HEAD_NORMAL), line(0), stem_direction(engraving::DirectionV::AUTO) {}
 };
@@ -90,20 +90,20 @@ struct MusicXmlInstrument {
 typedef loia::BTreeMap<loia::String, MusicXmlInstrument> MusicXmlInstruments;
 
 struct MusicXmlIntervalList : loia::BTreeMap<engraving::Fraction, engraving::Interval> {
-    MusicXmlIntervalList() {}
+    inline MusicXmlIntervalList() {}
 
     engraving::Interval interval(const engraving::Fraction f) const;
 };
 
 struct MusicXmlInstrList : loia::BTreeMap<engraving::Fraction, loia::String> {
-    MusicXmlInstrList() {}
+    inline MusicXmlInstrList() {}
 
     const loia::String instrument(const engraving::Fraction f) const;
     void set_instrument(const loia::String instr, const engraving::Fraction f);
 };
 
 struct LyricNumberHandler {
-    LyricNumberHandler() {}
+    inline LyricNumberHandler() {}
 
     void add_number(const loia::String &number);
     loia::String to_string() const;

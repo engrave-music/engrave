@@ -35,17 +35,17 @@ private:
     DECLARE_CLASSOF(ElementType::PLAY_COUNT_TEXT)
 
 public:
-    Segment *segment() const { return to_segment(ownership_parent()); }
+    inline Segment *segment() const { return to_segment(ownership_parent()); }
 
     BarLine *barline() const;
 
-    loia::String play_count_custom_text() const { return play_count_custom_text_; }
+    inline loia::String play_count_custom_text() const { return play_count_custom_text_; }
 
-    void set_play_count_custom_text(const loia::String &v) { play_count_custom_text_ = v; }
+    inline void set_play_count_custom_text(const loia::String &v) { play_count_custom_text_ = v; }
 
-    void set_play_count_text_setting(const AutoCustomHide &v) { play_count_text_setting_ = v; }
+    inline void set_play_count_text_setting(const AutoCustomHide &v) { play_count_text_setting_ = v; }
 
-    AutoCustomHide play_count_text_setting() const { return play_count_text_setting_; }
+    inline AutoCustomHide play_count_text_setting() const { return play_count_text_setting_; }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);

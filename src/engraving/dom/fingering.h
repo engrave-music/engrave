@@ -43,7 +43,7 @@ public:
     Fingering(DummyParentOr<Note> parent, TextStyleType tid, ElementFlags ef = ElementFlag::ON_STAFF);
     Fingering(DummyParentOr<Note> parent, ElementFlags ef = ElementFlag::ON_STAFF);
 
-    Note *note() const { return to_note(ownership_parent()); }
+    inline Note *note() const { return to_note(ownership_parent()); }
 
     ElementType layout_type() const;
     PlacementV calculate_placement() const;
@@ -53,7 +53,7 @@ public:
     };
     DECLARE_LAYOUTDATA_METHODS(Fingering)
 
-    PlacementV placement_impl() const {
+    inline PlacementV placement_impl() const {
         const auto *ld = ldata();
         return is_styled(Pid::PLACEMENT) && is_layout_data_current() && ld->placed ? *ld->placed : EngravingItem::placement_impl();
     }

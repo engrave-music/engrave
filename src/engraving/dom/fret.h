@@ -51,9 +51,9 @@ struct FretItem {
 
         Barre() = default;
 
-        Barre(int s, int e) : start_string(s), end_string(e) {}
+        inline Barre(int s, int e) : start_string(s), end_string(e) {}
 
-        bool exists() const { return start_string > -1; }
+        inline bool exists() const { return start_string > -1; }
     };
 
     struct Dot {
@@ -63,10 +63,10 @@ struct FretItem {
 
         Dot() = default;
 
-        Dot(int f, FretDotType t = FretDotType::NORMAL, bool is_part_of_slur_barre = false)
+        inline Dot(int f, FretDotType t = FretDotType::NORMAL, bool is_part_of_slur_barre = false)
             : fret(f), dtype(t), is_part_of_slur_barre(is_part_of_slur_barre) {}
 
-        bool exists() const { return fret > 0; }
+        inline bool exists() const { return fret > 0; }
 
         bool is_part_of_slur_barre = false;
     };
@@ -76,9 +76,9 @@ struct FretItem {
 
         Marker() = default;
 
-        Marker(FretMarkerType t) : mtype(t) {}
+        inline Marker(FretMarkerType t) : mtype(t) {}
 
-        bool exists() const { return mtype != FretMarkerType::NONE; }
+        inline bool exists() const { return mtype != FretMarkerType::NONE; }
     };
 
     struct MarkerTypeNameItem {
@@ -129,7 +129,7 @@ public:
 
     ~FretDiagram();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         harmony_ = {};
         EngravingItem::clear_dom_links_for_rollback();
     }
@@ -146,13 +146,13 @@ public:
 
     double main_width() const;
 
-    int strings() const { return strings_; }
+    inline int strings() const { return strings_; }
 
-    int frets() const { return frets_; }
+    inline int frets() const { return frets_; }
 
     void set_strings(int n);
 
-    void set_frets(int n) { frets_ = n; }
+    inline void set_frets(int n) { frets_ = n; }
 
     void set_dot(int string, int fret, bool add = false, FretDotType dtype = FretDotType::NORMAL);
     void add_dot_for_dot_style_barre(int string, int fret);
@@ -165,37 +165,37 @@ public:
     void clear();
     bool is_clear() const;
 
-    int fret_offset() const { return fret_offset_; }
+    inline int fret_offset() const { return fret_offset_; }
 
-    void set_fret_offset(int val) { fret_offset_ = val; }
+    inline void set_fret_offset(int val) { fret_offset_ = val; }
 
-    int max_frets() const { return max_frets_; }
+    inline int max_frets() const { return max_frets_; }
 
-    void set_max_frets(int val) { max_frets_ = val; }
+    inline void set_max_frets(int val) { max_frets_ = val; }
 
-    bool show_nut() const { return show_nut_; }
+    inline bool show_nut() const { return show_nut_; }
 
-    void set_show_nut(bool val) { show_nut_ = val; }
+    inline void set_show_nut(bool val) { show_nut_ = val; }
 
-    double user_mag() const { return user_mag_; }
+    inline double user_mag() const { return user_mag_; }
 
-    void set_user_mag(double m) { user_mag_ = m; }
+    inline void set_user_mag(double m) { user_mag_ = m; }
 
-    double display_mag() const {
+    inline double display_mag() const {
         const auto *ld = ldata();
         return is_layout_data_current() ? ld->diagram_scale.value_or(user_mag_) : user_mag_;
     }
 
     int num_pos() const;
 
-    Orientation orientation() const { return orientation_; }
+    inline Orientation orientation() const { return orientation_; }
 
     loia::String harmony_plain_text() const;
     loia::String harmony_display_text() const;
 
     Harmony *harmony() const;
 
-    HarmonyId harmony_id() const noexcept { return harmony_; }
+    inline HarmonyId harmony_id() const noexcept { return harmony_; }
 
     void set_harmony(loia::String harmony_text);
 
@@ -203,11 +203,11 @@ public:
     FretItem::Marker marker(int s) const;
     FretItem::Barre barre(int fret) const;
 
-    const BarreMap &barres() const { return barres_; }
+    inline const BarreMap &barres() const { return barres_; }
 
-    const DotMap &dots() const { return dots_; }
+    inline const DotMap &dots() const { return dots_; }
 
-    const MarkerMap &markers() const { return markers_; }
+    inline const MarkerMap &markers() const { return markers_; }
 
     muse::draw::Font fret_num_font() const;
     muse::draw::Font fingering_font() const;
@@ -225,11 +225,11 @@ public:
 
     void set_track_impl(track_idx_t val);
 
-    bool show_fingering() const { return show_fingering_; }
+    inline bool show_fingering() const { return show_fingering_; }
 
-    void set_show_fingering(bool v) { show_fingering_ = v; }
+    inline void set_show_fingering(bool v) { show_fingering_ = v; }
 
-    const loia::Vec<int> &fingering() const { return fingering_; }
+    inline const loia::Vec<int> &fingering() const { return fingering_; }
 
     void set_fingering(loia::Vec<int> v);
 
@@ -243,7 +243,7 @@ public:
         loia::String finger_number;
         PointF pos;
 
-        FingeringItem(loia::String s, PointF p) : finger_number(s), pos(p) {}
+        inline FingeringItem(loia::String s, PointF p) : finger_number(s), pos(p) {}
     };
 
     struct LayoutData : public EngravingItem::LayoutData {

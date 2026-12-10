@@ -39,22 +39,22 @@ private:
 public:
     ~StaffTypeChange();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         if (!owns_staff_type_) {
             staff_type_ = nullptr;
         }
         EngravingItem::clear_dom_links_for_rollback();
     }
 
-    bool owns_staff_type() const noexcept { return owns_staff_type_; }
+    inline bool owns_staff_type() const noexcept { return owns_staff_type_; }
 
-    const StaffType *staff_type() const { return staff_type_; }
+    inline const StaffType *staff_type() const { return staff_type_; }
 
     void set_staff_type(StaffType *st, bool owned);
 
-    double lw() const { return lw_; }
+    inline double lw() const { return lw_; }
 
-    Measure *measure() const { return to_measure(ownership_parent()); }
+    inline Measure *measure() const { return to_measure(ownership_parent()); }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);

@@ -35,20 +35,20 @@ protected:
     int meta_type_value{0};
 
 public:
-    MidiEvent() {}
+    inline MidiEvent() {}
 
-    MidiEvent(uchar t, uchar c, uchar a, uchar b) : MidiCoreEvent(t, c, a, b), len_value(0) {}
+    inline MidiEvent(uchar t, uchar c, uchar a, uchar b) : MidiCoreEvent(t, c, a, b), len_value(0) {}
 
-    const uchar *edata() const { return edata_value.data(); }
+    inline const uchar *edata() const { return edata_value.data(); }
 
-    void set_e_data(loia::Vec<uchar> &&d) { edata_value = loia::move(d); }
+    inline void set_e_data(loia::Vec<uchar> &&d) { edata_value = loia::move(d); }
 
-    int len() const { return len_value; }
+    inline int len() const { return len_value; }
 
-    void set_len(int l) { len_value = l; }
+    inline void set_len(int l) { len_value = l; }
 
-    int meta_type() const { return meta_type_value; }
+    inline int meta_type() const { return meta_type_value; }
 
-    void set_meta_type(int v) { meta_type_value = v; }
+    inline void set_meta_type(int v) { meta_type_value = v; }
 };
 } // namespace mu::iex::midi

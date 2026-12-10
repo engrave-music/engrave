@@ -65,9 +65,9 @@ public:
     ~MeasureBase();
 
     //! The system this measure is currently laid out on; null if not placed.
-    System *system() const { return ldata()->system; }
+    inline System *system() const { return ldata()->system; }
 
-    void set_system(System *s) {
+    inline void set_system(System *s) {
         if (s || has_layout_data()) mutldata()->system = s;
     }
 
@@ -91,7 +91,7 @@ public:
 
     static constexpr loia::u32 invalid_list_index = ~loia::u32{0};
 
-    loia::u32 list_index() const noexcept { return list_index_; }
+    inline loia::u32 list_index() const noexcept { return list_index_; }
 
     MeasureBase *next() const;
 
@@ -110,9 +110,9 @@ public:
     Measure *next_measure_mm() const;
     Measure *prev_measure_mm() const;
 
-    DomHandleRange<EngravingItem> el() const noexcept { return DomHandleRange<EngravingItem>(score(), el_.as_span()); }
+    inline DomHandleRange<EngravingItem> el() const noexcept { return DomHandleRange<EngravingItem>(score(), el_.as_span()); }
 
-    const loia::Vec<ItemId> &el_ids() const noexcept { return el_; }
+    inline const loia::Vec<ItemId> &el_ids() const noexcept { return el_; }
 
     void add_layout_element(EngravingItem *e);
     bool remove_layout_element(EngravingItem *e);
@@ -124,7 +124,7 @@ public:
     // Change elements through undo so every intermediate flag state follows el().
     void change_break(bool v, LayoutBreakType type);
 
-    void change_no_break(bool v) { change_break(v, LayoutBreakType::NOBREAK); }
+    inline void change_no_break(bool v) { change_break(v, LayoutBreakType::NOBREAK); }
 
     void cleanup_layout_breaks(bool undo);
 
@@ -136,11 +136,11 @@ public:
     Fraction tick_impl() const;
     void set_tick(const Fraction &f);
 
-    Fraction ticks() const { return len_; }
+    inline Fraction ticks() const { return len_; }
 
-    void set_ticks(const Fraction &f) { len_ = f; }
+    inline void set_ticks(const Fraction &f) { len_ = f; }
 
-    Fraction end_tick() const { return tick_ + len_; }
+    inline Fraction end_tick() const { return tick_ + len_; }
 
     void trigger_layout_impl() const;
 
@@ -149,21 +149,21 @@ public:
     void clear_elements();
     ElementList take_elements();
 
-    bool line_break() const { return flag(ElementFlag::LINE_BREAK); }
+    inline bool line_break() const { return flag(ElementFlag::LINE_BREAK); }
 
-    void set_line_break(bool v) { set_flag(ElementFlag::LINE_BREAK, v); }
+    inline void set_line_break(bool v) { set_flag(ElementFlag::LINE_BREAK, v); }
 
-    bool page_break() const { return flag(ElementFlag::PAGE_BREAK); }
+    inline bool page_break() const { return flag(ElementFlag::PAGE_BREAK); }
 
-    void set_page_break(bool v) { set_flag(ElementFlag::PAGE_BREAK, v); }
+    inline void set_page_break(bool v) { set_flag(ElementFlag::PAGE_BREAK, v); }
 
-    bool section_break() const { return flag(ElementFlag::SECTION_BREAK); }
+    inline bool section_break() const { return flag(ElementFlag::SECTION_BREAK); }
 
-    void set_section_break(bool v) { set_flag(ElementFlag::SECTION_BREAK, v); }
+    inline void set_section_break(bool v) { set_flag(ElementFlag::SECTION_BREAK, v); }
 
-    bool no_break() const { return flag(ElementFlag::NO_BREAK); }
+    inline bool no_break() const { return flag(ElementFlag::NO_BREAK); }
 
-    void set_no_break(bool v) { set_flag(ElementFlag::NO_BREAK, v); }
+    inline void set_no_break(bool v) { set_flag(ElementFlag::NO_BREAK, v); }
 
     void compute_min_width();
 
@@ -174,11 +174,11 @@ public:
     bool is_before_impl(const EngravingItem *other) const;
     bool is_before(const MeasureBase *other) const;
 
-    bool is_before_or_equal(const MeasureBase *other) const { return other == this || is_before(other); }
+    inline bool is_before_or_equal(const MeasureBase *other) const { return other == this || is_before(other); }
 
-    bool is_after(const MeasureBase *other) const { return !is_before_or_equal(other); }
+    inline bool is_after(const MeasureBase *other) const { return !is_before_or_equal(other); }
 
-    bool is_after_or_equal(const MeasureBase *other) const { return !is_before(other); }
+    inline bool is_after_or_equal(const MeasureBase *other) const { return !is_before(other); }
 
     const RangeLock *system_lock() const;
     bool is_start_of_system_lock() const;
@@ -188,7 +188,7 @@ public:
     bool is_start_of_page_lock() const;
     bool is_end_of_page_lock() const;
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         el_.clear();
         EngravingItem::clear_dom_links_for_rollback();
     }
@@ -229,15 +229,17 @@ inline const MeasureBase *to_measure_base(const EngravingObject *e) {
 struct MeasureBaseList {
     explicit MeasureBaseList(Score *owner = nullptr);
 
-    MeasureBase *first() const noexcept { return items_.empty() ? nullptr : resolve_dom_handle(owner_, items_.front()); }
+    inline MeasureBase *first() const noexcept { return items_.empty() ? nullptr : resolve_dom_handle(owner_, items_.front()); }
 
-    MeasureBase *last() const noexcept { return items_.empty() ? nullptr : resolve_dom_handle(owner_, items_.back()); }
+    inline MeasureBase *last() const noexcept { return items_.empty() ? nullptr : resolve_dom_handle(owner_, items_.back()); }
 
-    DomHandleRange<MeasureBase> items() const noexcept { return DomHandleRange<MeasureBase>(owner_, items_.as_span()); }
+    inline DomHandleRange<MeasureBase> items() const noexcept { return DomHandleRange<MeasureBase>(owner_, items_.as_span()); }
 
-    const loia::Vec<MeasureBaseId> &item_ids() const noexcept { return items_; }
+    inline const loia::Vec<MeasureBaseId> &item_ids() const noexcept { return items_; }
 
-    MeasureBase *at(loia::usize idx) const noexcept { return idx < items_.size() ? resolve_dom_handle(owner_, items_[idx]) : nullptr; }
+    inline MeasureBase *at(loia::usize idx) const noexcept {
+        return idx < items_.size() ? resolve_dom_handle(owner_, items_[idx]) : nullptr;
+    }
 
     void clear();
     loia::Vec<MeasureBase *> take_all();
@@ -248,9 +250,9 @@ struct MeasureBaseList {
     void remove(MeasureBase *m);
     void remove(MeasureBase *fm, MeasureBase *lm);
 
-    int size() const { return static_cast<int>(items_.size()); }
+    inline int size() const { return static_cast<int>(items_.size()); }
 
-    bool empty() const { return items_.empty(); }
+    inline bool empty() const { return items_.empty(); }
 
     void sync_tick(loia::u32 idx, int tick);
     void update_tick_index();

@@ -52,38 +52,38 @@ struct SpannerMap {
         struct ArrowProxy {
             value_type value;
 
-            const value_type *operator->() const noexcept { return &value; }
+            inline const value_type *operator->() const noexcept { return &value; }
         };
 
         using pointer = ArrowProxy;
 
         ConstIterator() noexcept = default;
 
-        ConstIterator(StorageMap::const_iterator it, StorageMap::const_iterator end, const Score *score) noexcept
+        inline ConstIterator(StorageMap::const_iterator it, StorageMap::const_iterator end, const Score *score) noexcept
             : it_(it), end_(end), score_(score) {
             skip_dead();
         }
 
-        value_type operator*() const noexcept { return {it_->first, resolve_spanner(score_, it_->second)}; }
+        inline value_type operator*() const noexcept { return {it_->first, resolve_spanner(score_, it_->second)}; }
 
-        ArrowProxy operator->() const noexcept { return ArrowProxy{**this}; }
+        inline ArrowProxy operator->() const noexcept { return ArrowProxy{**this}; }
 
-        ConstIterator &operator++() noexcept {
+        inline ConstIterator &operator++() noexcept {
             ++it_;
             skip_dead();
             return *this;
         }
 
-        ConstIterator operator++(int) noexcept {
+        inline ConstIterator operator++(int) noexcept {
             ConstIterator prev = *this;
             ++*this;
             return prev;
         }
 
-        bool operator==(const ConstIterator &other) const noexcept { return it_ == other.it_; }
+        inline bool operator==(const ConstIterator &other) const noexcept { return it_ == other.it_; }
 
     private:
-        void skip_dead() noexcept {
+        inline void skip_dead() noexcept {
             while (it_ != end_ && !resolve_spanner(score_, it_->second)) {
                 ++it_;
             }
@@ -98,17 +98,19 @@ struct SpannerMap {
         const StorageMap *storage = nullptr;
         const Score *score = nullptr;
 
-        ConstIterator begin() const noexcept {
+        inline ConstIterator begin() const noexcept {
             return storage ? ConstIterator(storage->cbegin(), storage->cend(), score) : ConstIterator{};
         }
 
-        ConstIterator end() const noexcept { return storage ? ConstIterator(storage->cend(), storage->cend(), score) : ConstIterator{}; }
+        inline ConstIterator end() const noexcept {
+            return storage ? ConstIterator(storage->cend(), storage->cend(), score) : ConstIterator{};
+        }
 
-        ConstIterator cbegin() const noexcept { return begin(); }
+        inline ConstIterator cbegin() const noexcept { return begin(); }
 
-        ConstIterator cend() const noexcept { return end(); }
+        inline ConstIterator cend() const noexcept { return end(); }
 
-        ConstIterator find(int tick) const noexcept {
+        inline ConstIterator find(int tick) const noexcept {
             if (!storage) return {};
             auto it = storage->find(tick);
             while (it != storage->cend() && it->first == tick && !resolve_spanner(score, it->second)) {
@@ -120,48 +122,48 @@ struct SpannerMap {
             return ConstIterator(it, storage->cend(), score);
         }
 
-        ConstIterator lower_bound(int tick) const noexcept {
+        inline ConstIterator lower_bound(int tick) const noexcept {
             return storage ? ConstIterator(storage->lower_bound(tick), storage->cend(), score) : ConstIterator{};
         }
 
-        ConstIterator upper_bound(int tick) const noexcept {
+        inline ConstIterator upper_bound(int tick) const noexcept {
             return storage ? ConstIterator(storage->upper_bound(tick), storage->cend(), score) : ConstIterator{};
         }
 
-        loia::usize size() const noexcept { return storage ? storage->size() : 0; }
+        inline loia::usize size() const noexcept { return storage ? storage->size() : 0; }
 
-        bool empty() const noexcept { return !storage || storage->empty(); }
+        inline bool empty() const noexcept { return !storage || storage->empty(); }
     };
 
     using Map = MapView;
 
-    explicit SpannerMap(const Score *score = nullptr) noexcept : score_(score) {}
+    inline explicit SpannerMap(const Score *score = nullptr) noexcept : score_(score) {}
 
     const IntervalList &find_contained(int start, int stop, bool exclude_collisions = false) const;
     const IntervalList &find_overlapping(int start, int stop, bool exclude_collisions = false) const;
 
-    MapView map() const noexcept { return MapView{&map_, score_}; }
+    inline MapView map() const noexcept { return MapView{&map_, score_}; }
 
-    const StorageMap &id_map() const noexcept { return map_; }
+    inline const StorageMap &id_map() const noexcept { return map_; }
 
     void collect_intervals(IdIntervalList &regular_intervals, IdIntervalList &collision_free_intervals) const;
 
-    ConstIterator begin() const noexcept { return map().begin(); }
+    inline ConstIterator begin() const noexcept { return map().begin(); }
 
-    ConstIterator end() const noexcept { return map().end(); }
+    inline ConstIterator end() const noexcept { return map().end(); }
 
-    ConstIterator cbegin() const noexcept { return map().cbegin(); }
+    inline ConstIterator cbegin() const noexcept { return map().cbegin(); }
 
-    ConstIterator cend() const noexcept { return map().cend(); }
+    inline ConstIterator cend() const noexcept { return map().cend(); }
 
-    bool empty() const noexcept { return map_.empty(); }
+    inline bool empty() const noexcept { return map_.empty(); }
 
-    loia::usize size() const noexcept { return map_.size(); }
+    inline loia::usize size() const noexcept { return map_.size(); }
 
     void add_spanner(Spanner *s);
     bool remove_spanner(Spanner *s);
 
-    void clear() {
+    inline void clear() {
         map_.clear();
         index_.clear();
         collision_free_index_.clear();
@@ -172,7 +174,7 @@ struct SpannerMap {
 
     void update() const;
 
-    void set_dirty() const noexcept { dirty_ = true; } // must be called if a spanner changes start/length
+    inline void set_dirty() const noexcept { dirty_ = true; } // must be called if a spanner changes start/length
 #ifndef NDEBUG
     void dump() const;
 #endif

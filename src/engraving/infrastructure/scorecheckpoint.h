@@ -18,7 +18,7 @@ struct ScoreCheckpoint {
     ScoreCheckpoint(const ScoreCheckpoint &) = delete;
     ScoreCheckpoint &operator=(const ScoreCheckpoint &) = delete;
 
-    explicit operator bool() const noexcept { return data_.has_value(); }
+    inline explicit operator bool() const noexcept { return data_.has_value(); }
 
     static ScoreCheckpoint capture(MasterScore &master);
     void rollback(MasterScore &master) &&;

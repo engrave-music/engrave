@@ -31,7 +31,7 @@
 
 namespace mu::iex::musicxml {
 struct MusicXmlOctaveShiftList : loia::BTreeMap<engraving::Fraction, int> {
-    MusicXmlOctaveShiftList() {}
+    inline MusicXmlOctaveShiftList() {}
 
     int octave_shift(const engraving::Fraction f) const;
     void add_octave_shift(const int shift, const engraving::Fraction f);
@@ -42,13 +42,13 @@ struct MusicXmlPart {
     MusicXmlPart(loia::String id = {}, loia::String name = {});
     void add_measure_number_and_duration(loia::String measure_number, engraving::Fraction measure_duration);
 
-    loia::String get_id() const { return id_; }
+    inline loia::String get_id() const { return id_; }
 
     loia::String to_string() const;
     VoiceList voicelist; // the voice map information TODO: make private
     engraving::Fraction measure_duration(loia::usize i) const;
 
-    loia::usize n_measures() const { return measure_durations_.size(); }
+    inline loia::usize n_measures() const { return measure_durations_.size(); }
 
     MusicXmlInstrList instr_list;   // TODO: make private
     MusicXmlIntervalList intervals; ///< Transpositions
@@ -57,42 +57,42 @@ struct MusicXmlPart {
     void add_octave_shift(const engraving::staff_idx_t staff, const int shift, const engraving::Fraction f);
     void calc_octave_shifts();
 
-    void set_name(loia::String nm) { name_ = nm; }
+    inline void set_name(loia::String nm) { name_ = nm; }
 
-    loia::String get_name() const { return name_; }
+    inline loia::String get_name() const { return name_; }
 
-    void set_print_name(const bool b) { print_name_ = b; }
+    inline void set_print_name(const bool b) { print_name_ = b; }
 
-    bool get_print_name() const { return print_name_; }
+    inline bool get_print_name() const { return print_name_; }
 
-    void set_abbr(loia::String ab) { abbr_ = ab; }
+    inline void set_abbr(loia::String ab) { abbr_ = ab; }
 
-    loia::String get_abbr() const { return abbr_; }
+    inline loia::String get_abbr() const { return abbr_; }
 
-    void set_print_abbr(const bool b) { print_abbr_ = b; }
+    inline void set_print_abbr(const bool b) { print_abbr_ = b; }
 
-    bool get_print_abbr() const { return print_abbr_; }
+    inline bool get_print_abbr() const { return print_abbr_; }
 
-    loia::FlatMap<int, int> staff_number_to_index() const { return staff_number_to_index_; }
+    inline loia::FlatMap<int, int> staff_number_to_index() const { return staff_number_to_index_; }
 
     int staff_number_to_index(const int staff_number) const;
 
-    void insert_staff_number_to_index(const int staff_number, const int staff_index) {
+    inline void insert_staff_number_to_index(const int staff_number, const int staff_index) {
         staff_number_to_index_.insert({staff_number, staff_index});
     }
 
-    LyricNumberHandler &lyric_number_handler() { return lyric_number_handler_; }
+    inline LyricNumberHandler &lyric_number_handler() { return lyric_number_handler_; }
 
-    const LyricNumberHandler &lyric_number_handler() const { return lyric_number_handler_; }
+    inline const LyricNumberHandler &lyric_number_handler() const { return lyric_number_handler_; }
 
     void set_max_staff(const int staff);
 
-    int max_staff() const { return max_staff_; }
+    inline int max_staff() const { return max_staff_; }
 
     bool is_vocal_staff() const;
     bool is_percussion_staff() const;
 
-    void has_lyrics(bool b) { has_lyrics_ = b; }
+    inline void has_lyrics(bool b) { has_lyrics_ = b; }
 private:
     loia::String id_;
     loia::String name_;

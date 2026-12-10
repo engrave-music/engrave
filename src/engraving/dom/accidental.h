@@ -241,21 +241,21 @@ public:
 
     void set_accidental_type(AccidentalType t);
 
-    AccidentalType accidental_type() const { return accidental_type_; }
+    inline AccidentalType accidental_type() const { return accidental_type_; }
 
-    void set_role(AccidentalRole r) { role_ = r; }
+    inline void set_role(AccidentalRole r) { role_ = r; }
 
-    AccidentalRole role() const { return role_; }
+    inline AccidentalRole role() const { return role_; }
 
-    AccidentalBracket bracket() const { return bracket_; }
+    inline AccidentalBracket bracket() const { return bracket_; }
 
-    void set_bracket(AccidentalBracket val) { bracket_ = val; }
+    inline void set_bracket(AccidentalBracket val) { bracket_ = val; }
 
     bool parent_note_has_parentheses() const;
 
-    bool is_small() const { return is_small_; }
+    inline bool is_small() const { return is_small_; }
 
-    void set_small(bool val) { is_small_ = val; }
+    inline void set_small(bool val) { is_small_ = val; }
 
     SymId sym_id() const;
 
@@ -270,12 +270,12 @@ public:
     static AccidentalType value2_microtonal_subtype(AccidentalVal val, int quarter_off);
     static AccidentalType name2subtype(loia::StrView);
 
-    static bool is_microtonal(AccidentalType t) { return t > AccidentalType::FLAT3; }
+    static inline bool is_microtonal(AccidentalType t) { return t > AccidentalType::FLAT3; }
 
     static double subtype2cent_offset(AccidentalType);
     static AccidentalType cent_offset2_subtype(double cent_offset);
 
-    int stacking_order() const { return ldata()->stacking_number + ldata()->stacking_order_offset; }
+    inline int stacking_order() const { return ldata()->stacking_number + ldata()->stacking_order_offset; }
 
     int line() const;
 
@@ -287,7 +287,7 @@ public:
             double x;
             double y;
 
-            Sym(SymId input_sym, double input_x, double input_y) : sym(input_sym), x(input_x), y(input_y) {}
+            inline Sym(SymId input_sym, double input_x, double input_y) : sym(input_sym), x(input_x), y(input_y) {}
         };
 
         loia::Vec<Sym> syms;
@@ -299,13 +299,13 @@ public:
         ld_field<loia::Vec<Accidental *>> octaves = {"[Accidental] octaves", loia::Vec<Accidental *>{}};
         ld_field<loia::Vec<Accidental *>> seconds = {"[Accidental] seconds", loia::Vec<Accidental *>{}};
 
-        bool is_valid() const { return EngravingItem::LayoutData::is_valid() && !syms.empty(); }
+        inline bool is_valid() const { return EngravingItem::LayoutData::is_valid() && !syms.empty(); }
     };
     DECLARE_LAYOUTDATA_METHODS(Accidental)
 
-    int stacking_order_offset() const { return stacking_order_offset_; }
+    inline int stacking_order_offset() const { return stacking_order_offset_; }
 
-    void set_stacking_order_offset(int v) { stacking_order_offset_ = v; }
+    inline void set_stacking_order_offset(int v) { stacking_order_offset_ = v; }
 
 private:
 

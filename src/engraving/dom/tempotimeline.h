@@ -50,11 +50,11 @@ struct TempoTimeline {
     int utime2utick(double time) const;
     BeatsPerSecond tempo(int utick) const;
 
-    const PausesMap &pauses() const { return pauses_; }
+    inline const PausesMap &pauses() const { return pauses_; }
 
-    const loia::Vec<TempoTimePoint> &points() const { return points_; }
+    inline const loia::Vec<TempoTimePoint> &points() const { return points_; }
 
-    const BeatsPerSecond &tempo_multiplier() const { return tempo_multiplier_; }
+    inline const BeatsPerSecond &tempo_multiplier() const { return tempo_multiplier_; }
 
     void set_tempo_multiplier(const BeatsPerSecond &bps);
 

@@ -43,35 +43,35 @@ public:
     bool set_property_impl(Pid, const PropertyValue &);
     PropertyValue property_default_impl(Pid id) const;
 
-    loia::usize bracket_span() const { return bracket_span_; }
+    inline loia::usize bracket_span() const { return bracket_span_; }
 
-    BracketType bracket_type() const { return bracket_type_; }
+    inline BracketType bracket_type() const { return bracket_type_; }
 
-    void set_bracket_span(loia::usize v) { bracket_span_ = v; }
+    inline void set_bracket_span(loia::usize v) { bracket_span_ = v; }
 
-    void set_bracket_type(BracketType v) { bracket_type_ = v; }
+    inline void set_bracket_type(BracketType v) { bracket_type_ = v; }
 
-    staff_idx_t start_staff_idx() const { return start_staff_idx_; }
+    inline staff_idx_t start_staff_idx() const { return start_staff_idx_; }
 
-    void set_start_staff_idx(staff_idx_t staff_idx) { start_staff_idx_ = staff_idx; }
+    inline void set_start_staff_idx(staff_idx_t staff_idx) { start_staff_idx_ = staff_idx; }
 
     Staff *start_staff() const;
 
-    loia::usize column() const { return column_; }
+    inline loia::usize column() const { return column_; }
 
-    void set_column(loia::usize v) { column_ = v; }
+    inline void set_column(loia::usize v) { column_ = v; }
 
-    StaffLabel &label() { return name_; }
+    inline StaffLabel &label() { return name_; }
 
-    const StaffLabel &label() const { return name_; }
+    inline const StaffLabel &label() const { return name_; }
 
-    const loia::String &long_name() const { return name_.long_name(); }
+    inline const loia::String &long_name() const { return name_.long_name(); }
 
-    const loia::String &short_name() const { return name_.short_name(); }
+    inline const loia::String &short_name() const { return name_.short_name(); }
 
-    bool show_text() const { return show_text_; }
+    inline bool show_text() const { return show_text_; }
 
-    bool show_bracket() const { return show_bracket_; }
+    inline bool show_bracket() const { return show_bracket_; }
 
     bool intersects(const BracketItem *other) const;
     bool intersects(staff_idx_t first, staff_idx_t last) const;

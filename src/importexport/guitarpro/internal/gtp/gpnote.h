@@ -18,7 +18,7 @@ struct GPNote {
         float fret{0};
         Type type{Type::NONE};
 
-        static bool is_artificial(Type type) {
+        static inline bool is_artificial(Type type) {
             return type == Type::ARTIFICIAL || type == Type::PINCH || type == Type::TAP || type == Type::SEMI || type == Type::FEED_BACK;
         }
     };
@@ -42,7 +42,7 @@ struct GPNote {
         float origin_offset{-1};
         float origin_value{-1};
 
-        bool is_empty() const {
+        inline bool is_empty() const {
             return destination_value == -1 && destination_offset == -1 && middle_value == -1 && middle_offset1 == -1 &&
                    middle_offset2 == -1 && origin_offset == -1 && origin_value == -1;
         }
@@ -53,120 +53,120 @@ struct GPNote {
         int speed{-1};
     };
 
-    void set_tie_type(GPNote::TieType t) { tie = t; }
+    inline void set_tie_type(GPNote::TieType t) { tie = t; }
 
-    void set_midi(int m) { midi_pitch_value.midi = m; }
+    inline void set_midi(int m) { midi_pitch_value.midi = m; }
 
-    int midi() const { return midi_pitch_value.midi; }
+    inline int midi() const { return midi_pitch_value.midi; }
 
-    void set_string(int s) { midi_pitch_value.string = s; }
+    inline void set_string(int s) { midi_pitch_value.string = s; }
 
-    int string() const { return midi_pitch_value.string; }
+    inline int string() const { return midi_pitch_value.string; }
 
-    void set_fret(int f) { midi_pitch_value.fret = f; }
+    inline void set_fret(int f) { midi_pitch_value.fret = f; }
 
-    int fret() const { return midi_pitch_value.fret; }
+    inline int fret() const { return midi_pitch_value.fret; }
 
-    void set_octave(int o) { midi_pitch_value.octave = o; }
+    inline void set_octave(int o) { midi_pitch_value.octave = o; }
 
-    void set_tone(int t) { midi_pitch_value.tone = t; }
+    inline void set_tone(int t) { midi_pitch_value.tone = t; }
 
-    void set_variation(int t) { midi_pitch_value.variation = t; }
+    inline void set_variation(int t) { midi_pitch_value.variation = t; }
 
-    void set_element(int t) { midi_pitch_value.element = t; }
+    inline void set_element(int t) { midi_pitch_value.element = t; }
 
-    void set_accidental(int acc) { accidental_value = acc; }
+    inline void set_accidental(int acc) { accidental_value = acc; }
 
-    int accidental() const { return accidental_value; }
+    inline int accidental() const { return accidental_value; }
 
-    void set_harmonic_fret(float f) { harmonic_value.fret = f; }
+    inline void set_harmonic_fret(float f) { harmonic_value.fret = f; }
 
-    void set_harmonic_type(Harmonic::Type t) { harmonic_value.type = t; }
+    inline void set_harmonic_type(Harmonic::Type t) { harmonic_value.type = t; }
 
-    const Harmonic &harmonic() const { return harmonic_value; }
+    inline const Harmonic &harmonic() const { return harmonic_value; }
 
-    void set_let_ring(bool lr) { let_ring_value = lr; }
+    inline void set_let_ring(bool lr) { let_ring_value = lr; }
 
-    bool let_ring() const { return let_ring_value; }
+    inline bool let_ring() const { return let_ring_value; }
 
-    void set_palm_mute(bool pm) { palm_muted = pm; }
+    inline void set_palm_mute(bool pm) { palm_muted = pm; }
 
-    bool palm_mute() const { return palm_muted; }
+    inline bool palm_mute() const { return palm_muted; }
 
-    const MidiPitch &midi_pitch() const { return midi_pitch_value; }
+    inline const MidiPitch &midi_pitch() const { return midi_pitch_value; }
 
-    TieType tie_type() const { return tie; }
+    inline TieType tie_type() const { return tie; }
 
-    void set_bend(loia::Box<Bend> &&b) { bend_value = loia::move(b); }
+    inline void set_bend(loia::Box<Bend> &&b) { bend_value = loia::move(b); }
 
-    const Bend *bend() const { return bend_value ? bend_value->get() : nullptr; }
+    inline const Bend *bend() const { return bend_value ? bend_value->get() : nullptr; }
 
-    void set_ghost_note(bool b) { ghost_note_value = b; }
+    inline void set_ghost_note(bool b) { ghost_note_value = b; }
 
-    bool ghost_note() const { return ghost_note_value; }
+    inline bool ghost_note() const { return ghost_note_value; }
 
-    void set_mute(bool m) { muted_value = m; }
+    inline void set_mute(bool m) { muted_value = m; }
 
     //! muted = dead note
-    bool muted() const { return muted_value; }
+    inline bool muted() const { return muted_value; }
 
-    void set_right_hand_tapping(bool t) { right_hand_tapping_value = t; }
+    inline void set_right_hand_tapping(bool t) { right_hand_tapping_value = t; }
 
-    bool right_hand_tapping() const { return right_hand_tapping_value; }
+    inline bool right_hand_tapping() const { return right_hand_tapping_value; }
 
-    void set_left_hand_tapped(bool v) { left_hand_tapped_value = v; }
+    inline void set_left_hand_tapped(bool v) { left_hand_tapped_value = v; }
 
-    bool left_hand_tapped() const { return left_hand_tapped_value; }
+    inline bool left_hand_tapped() const { return left_hand_tapped_value; }
 
-    void set_accent(const loia::BitSet<4> &b) { accent = b; }
+    inline void set_accent(const loia::BitSet<4> &b) { accent = b; }
 
-    void set_accent(loia::u64 mask) { accent = bitset_from_mask<4>(mask); }
+    inline void set_accent(loia::u64 mask) { accent = bitset_from_mask<4>(mask); }
 
-    const loia::BitSet<4> &accents() const { return accent; }
+    inline const loia::BitSet<4> &accents() const { return accent; }
 
-    void set_slides(const loia::BitSet<6> &s) { slides_value = s; }
+    inline void set_slides(const loia::BitSet<6> &s) { slides_value = s; }
 
-    void set_slides(loia::u64 mask) { slides_value = bitset_from_mask<6>(mask); }
+    inline void set_slides(loia::u64 mask) { slides_value = bitset_from_mask<6>(mask); }
 
-    const loia::BitSet<6> &slides() const { return slides_value; }
+    inline const loia::BitSet<6> &slides() const { return slides_value; }
 
-    void set_left_fingering(const loia::String &ch) { left_fingering_value = ch; }
+    inline void set_left_fingering(const loia::String &ch) { left_fingering_value = ch; }
 
-    const loia::String &left_fingering() const { return left_fingering_value; }
+    inline const loia::String &left_fingering() const { return left_fingering_value; }
 
-    void set_right_fingering(const loia::String &ch) { right_fingering_value = ch; }
+    inline void set_right_fingering(const loia::String &ch) { right_fingering_value = ch; }
 
-    const loia::String &right_fingering() const { return right_fingering_value; }
+    inline const loia::String &right_fingering() const { return right_fingering_value; }
 
-    void set_show_string_number(bool show) { show_string_number_ = show; }
+    inline void set_show_string_number(bool show) { show_string_number_ = show; }
 
-    bool show_string_number() const { return show_string_number_; }
+    inline bool show_string_number() const { return show_string_number_; }
 
-    void set_vibrato_type(VibratoType v) { vibrato = v; }
+    inline void set_vibrato_type(VibratoType v) { vibrato = v; }
 
-    VibratoType vibrato_type() const { return vibrato; }
+    inline VibratoType vibrato_type() const { return vibrato; }
 
-    void set_trill_fret(int fr) { trill_value.auxillary_fret = fr; }
+    inline void set_trill_fret(int fr) { trill_value.auxillary_fret = fr; }
 
-    void set_trill_speed(int tr) { trill_value.speed = tr; }
+    inline void set_trill_speed(int tr) { trill_value.speed = tr; }
 
-    Trill trill() const { return trill_value; }
+    inline Trill trill() const { return trill_value; }
 
-    void set_ornament(Ornament o) { ornament_value = o; }
+    inline void set_ornament(Ornament o) { ornament_value = o; }
 
-    Ornament ornament() const { return ornament_value; }
+    inline Ornament ornament() const { return ornament_value; }
 
-    void set_hammer_on(HammerOn h) { hammer = h; }
+    inline void set_hammer_on(HammerOn h) { hammer = h; }
 
-    HammerOn hammer_on() const { return hammer; }
+    inline HammerOn hammer_on() const { return hammer; }
 
-    void set_pick_scrape(PickScrape p) { pick_scrape_value = p; }
+    inline void set_pick_scrape(PickScrape p) { pick_scrape_value = p; }
 
-    PickScrape pick_scrape() const { return pick_scrape_value; }
+    inline PickScrape pick_scrape() const { return pick_scrape_value; }
 
-    void set_id(int id) { id_value = id; }
+    inline void set_id(int id) { id_value = id; }
 
-    int id() const { return id_value; }
+    inline int id() const { return id_value; }
 
     static constexpr int invalid_accidental = -10;
 

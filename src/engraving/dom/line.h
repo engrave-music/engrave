@@ -56,25 +56,25 @@ struct LineSegmentDataBase {
     bool size_spatium_dependent = true;
     bool on_staff = true;
 
-    PointF pos2() const noexcept { return p2 + offset2; }
+    inline PointF pos2() const noexcept { return p2 + offset2; }
 
-    PointF effective_pos() const noexcept { return pos + offset; }
+    inline PointF effective_pos() const noexcept { return pos + offset; }
 
-    staff_idx_t staff_idx() const noexcept { return track2staff(track); }
+    inline staff_idx_t staff_idx() const noexcept { return track2staff(track); }
 
-    bool is_single_type() const noexcept { return segment_type == SpannerSegmentType::SINGLE; }
+    inline bool is_single_type() const noexcept { return segment_type == SpannerSegmentType::SINGLE; }
 
-    bool is_begin_type() const noexcept { return segment_type == SpannerSegmentType::BEGIN; }
+    inline bool is_begin_type() const noexcept { return segment_type == SpannerSegmentType::BEGIN; }
 
-    bool is_single_begin_type() const noexcept { return is_single_type() || is_begin_type(); }
+    inline bool is_single_begin_type() const noexcept { return is_single_type() || is_begin_type(); }
 
-    bool is_single_end_type() const noexcept { return is_single_type() || is_end_type(); }
+    inline bool is_single_end_type() const noexcept { return is_single_type() || is_end_type(); }
 
-    bool is_middle_type() const noexcept { return segment_type == SpannerSegmentType::MIDDLE; }
+    inline bool is_middle_type() const noexcept { return segment_type == SpannerSegmentType::MIDDLE; }
 
-    bool is_end_type() const noexcept { return segment_type == SpannerSegmentType::END; }
+    inline bool is_end_type() const noexcept { return segment_type == SpannerSegmentType::END; }
 
-    bool add_to_skyline() const noexcept { return visible && autoplace && !skip_draw; }
+    inline bool add_to_skyline() const noexcept { return visible && autoplace && !skip_draw; }
 
     double mag_s(const Score *score) const noexcept;
     staff_idx_t effective_staff_idx(const SLine *owner) const;
@@ -103,29 +103,29 @@ public:
 
     void set_len(double l);
 
-    bool diagonal() const { return diagonal_; }
+    inline bool diagonal() const { return diagonal_; }
 
-    void set_diagonal(bool v) { diagonal_ = v; }
+    inline void set_diagonal(bool v) { diagonal_ = v; }
 
-    Spatium line_width() const { return line_width_; }
+    inline Spatium line_width() const { return line_width_; }
 
-    Color line_color() const { return line_color_; }
+    inline Color line_color() const { return line_color_; }
 
-    LineType line_style() const { return line_style_; }
+    inline LineType line_style() const { return line_style_; }
 
-    void set_line_width(const Spatium &v) { line_width_ = v; }
+    inline void set_line_width(const Spatium &v) { line_width_ = v; }
 
-    void set_line_color(const Color &v) { line_color_ = v; }
+    inline void set_line_color(const Color &v) { line_color_ = v; }
 
-    void set_line_style(LineType v) { line_style_ = v; }
+    inline void set_line_style(LineType v) { line_style_ = v; }
 
-    double dash_line_len() const { return dash_line_len_; }
+    inline double dash_line_len() const { return dash_line_len_; }
 
-    void set_dash_line_len(double val) { dash_line_len_ = val; }
+    inline void set_dash_line_len(double val) { dash_line_len_ = val; }
 
-    double dash_gap_len() const { return dash_gap_len_; }
+    inline double dash_gap_len() const { return dash_gap_len_; }
 
-    void set_dash_gap_len(double val) { dash_gap_len_ = val; }
+    inline void set_dash_gap_len(double val) { dash_gap_len_ = val; }
 
     loia::usize value_line_segment_count() const;
     LineSegmentDataBase *value_line_segment_at(loia::usize idx);

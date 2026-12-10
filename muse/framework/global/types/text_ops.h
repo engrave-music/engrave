@@ -672,13 +672,13 @@ struct ArgValue {
     loia::StrView borrowed;
     bool is_owned = false;
 
-    explicit ArgValue(loia::StrView v) noexcept : borrowed(v) {}
+    inline explicit ArgValue(loia::StrView v) noexcept : borrowed(v) {}
 
-    explicit ArgValue(const char *s) noexcept : borrowed(s ? loia::StrView(s) : loia::StrView{}) {}
+    inline explicit ArgValue(const char *s) noexcept : borrowed(s ? loia::StrView(s) : loia::StrView{}) {}
 
-    explicit ArgValue(loia::String s) noexcept : owned(loia::move(s)), is_owned(true) {}
+    inline explicit ArgValue(loia::String s) noexcept : owned(loia::move(s)), is_owned(true) {}
 
-    [[nodiscard]] loia::StrView view() const noexcept { return is_owned ? owned.view() : borrowed; }
+    [[nodiscard]] inline loia::StrView view() const noexcept { return is_owned ? owned.view() : borrowed; }
 };
 
 template <class T>

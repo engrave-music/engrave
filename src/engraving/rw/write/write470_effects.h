@@ -21,7 +21,7 @@ struct OnLossyFeature {
 
     using Reply = LossyAction;
 
-    static Reply default_handle(const Request &) noexcept { return LossyAction::Default; }
+    static inline Reply default_handle(const Request &) noexcept { return LossyAction::Default; }
 };
 
 static_assert(loia::EffectTag<OnLossyFeature>);

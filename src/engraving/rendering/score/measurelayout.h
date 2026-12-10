@@ -38,7 +38,7 @@ enum class CourtesySegmentPosition : char;
 namespace mu::engraving::rendering::score {
 struct MeasureLayout {
     struct MeasureStartEndPos {
-        MeasureStartEndPos(double x1, double x2) : x1(x1), x2(x2) {}
+        inline MeasureStartEndPos(double x1, double x2) : x1(x1), x2(x2) {}
 
         double x1;
         double x2;

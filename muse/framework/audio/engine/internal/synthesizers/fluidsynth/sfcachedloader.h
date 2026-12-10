@@ -41,7 +41,7 @@ struct SoundFontData {
 struct SoundFontCache : loia::FlatMap<loia::String, SoundFontData> {
     // Called only after all synthesizers owned by the engine have gone away.
     // A font still in use stays cached and can be released on a later attempt.
-    void clear_unused() {
+    inline void clear_unused() {
         for (auto it = begin(); it != end();) {
             SoundFontData &data = it->second;
             if (data.sound_font_ptr) {
@@ -57,7 +57,7 @@ struct SoundFontCache : loia::FlatMap<loia::String, SoundFontData> {
         }
     }
 
-    ~SoundFontCache() { clear_unused(); }
+    inline ~SoundFontCache() { clear_unused(); }
 };
 
 struct FluidLoaderData {

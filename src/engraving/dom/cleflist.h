@@ -33,7 +33,7 @@ namespace mu::engraving {
 
 struct ClefList : loia::FlatMap<int, ClefTypeList> {
 public:
-    ClefList() {}
+    inline ClefList() {}
 
     ClefTypeList clef(int tick) const;
     void set_clef(int tick, ClefTypeList);

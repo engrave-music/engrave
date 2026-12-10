@@ -65,7 +65,7 @@ protected:
 
     virtual bool do_open(OpenMode m) = 0;
 
-    virtual void do_close() {}
+    virtual inline void do_close() {}
 
     virtual loia::Vec<loia::u8> do_read_all();
     virtual loia::usize data_size() const = 0;

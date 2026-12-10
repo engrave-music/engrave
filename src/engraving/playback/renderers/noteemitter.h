@@ -22,10 +22,10 @@ struct BendCollector {
 };
 
 struct NoteEmitter {
-    NoteEmitter(muse::mpe::TrackEvents &track, muse::mpe::timestamp_t group_timestamp, muse::mpe::FreezeProgress &progress)
+    inline NoteEmitter(muse::mpe::TrackEvents &track, muse::mpe::timestamp_t group_timestamp, muse::mpe::FreezeProgress &progress)
         : track_(&track), progress_(&progress), group_timestamp_(group_timestamp) {}
 
-    explicit NoteEmitter(BendCollector &collector) : collector_(&collector) {}
+    inline explicit NoteEmitter(BendCollector &collector) : collector_(&collector) {}
 
     void emit(const muse::mpe::NoteEmitInput &input, const muse::mpe::ArticulationMap &articulations,
               loia::Span<const muse::mpe::CurvePoint> custom_pitch_curve = {}) const;

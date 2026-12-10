@@ -50,7 +50,7 @@ struct ZipContainer {
         unsigned int crc = 0;
         loia::i64 size = 0;
 
-        bool is_valid() const { return is_dir || is_file || is_sym_link; }
+        inline bool is_valid() const { return is_dir || is_file || is_sym_link; }
     };
 
     Status status() const;

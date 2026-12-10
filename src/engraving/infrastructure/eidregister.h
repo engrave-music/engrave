@@ -46,7 +46,7 @@ struct EIDRepairCount {
     loia::usize malformed = 0;
     loia::usize duplicate = 0;
 
-    bool any() const { return malformed > 0 || duplicate > 0; }
+    inline bool any() const { return malformed > 0 || duplicate > 0; }
 };
 
 struct IdPlacement {
@@ -67,7 +67,7 @@ struct TouchedSlot {
 struct EIDRegister {
     explicit EIDRegister(const DomPoolStore *dom_pool = nullptr);
 
-    loia::u64 document_id() const noexcept { return document_; }
+    inline loia::u64 document_id() const noexcept { return document_; }
 
     EID new_eid(bool sequential = true);
     EID new_eid_for_item(const EngravingObject *item);
@@ -80,7 +80,7 @@ struct EIDRegister {
     void on_item_destroyed(const EngravingObject *item);
     void reset_slot(DomId id);
 
-    void note_malformed_eid() { ++repairs_.malformed; }
+    inline void note_malformed_eid() { ++repairs_.malformed; }
 
     EIDRepairCount repairs() const;
 
@@ -98,25 +98,25 @@ struct EIDRegister {
     void touch(const EngravingObject &item);
     void touch_destroying(const EngravingItem &item);
 
-    bool tracking_ids() const { return tracking_; }
+    inline bool tracking_ids() const { return tracking_; }
 
-    void begin_id_diff() {
+    inline void begin_id_diff() {
         touched_.clear();
         tracking_ = true;
     }
 
-    void end_id_diff() {
+    inline void end_id_diff() {
         tracking_ = false;
         touched_.clear();
     }
 
-    loia::Span<const TouchedSlot> touched_slots() const { return touched_; }
+    inline loia::Span<const TouchedSlot> touched_slots() const { return touched_; }
 
     TouchedSlot id_state(DomId id, bool destroying = false) const;
 
-    bool membership_ready() const { return membership_ready_; }
+    inline bool membership_ready() const { return membership_ready_; }
 
-    void begin_membership() { membership_ready_ = true; }
+    inline void begin_membership() { membership_ready_ = true; }
 
     // Every pair in the register, for the id bijection checks of the tests.
     loia::Vec<loia::Pair<EID, const EngravingObject *>> entries() const;

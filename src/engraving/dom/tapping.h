@@ -56,7 +56,7 @@ public:
 
     AuthoredOverrideTable authored_overrides;
 
-    bool is_user_modified_impl() const { return !authored_overrides.entries.empty(); }
+    inline bool is_user_modified_impl() const { return !authored_overrides.entries.empty(); }
 
     struct LayoutData : public Articulation::LayoutData {
         ~LayoutData();
@@ -66,32 +66,32 @@ public:
     };
     DECLARE_LAYOUTDATA_METHODS(Tapping)
 
-    TappingHand hand() const { return hand_; }
+    inline TappingHand hand() const { return hand_; }
 
-    void set_hand(TappingHand h) { hand_ = h; }
+    inline void set_hand(TappingHand h) { hand_ = h; }
 
-    TappingText *text() const { return is_layout_data_current() ? ldata()->tapping_text : nullptr; }
+    inline TappingText *text() const { return is_layout_data_current() ? ldata()->tapping_text : nullptr; }
 
-    void set_text(TappingText *text) { mutldata()->tapping_text = text; }
+    inline void set_text(TappingText *text) { mutldata()->tapping_text = text; }
 
-    const TappingHalfSlurData *half_slur_above() const {
+    inline const TappingHalfSlurData *half_slur_above() const {
         if (!is_layout_data_current()) return nullptr;
         const auto &opt = ldata()->half_slur_above;
         return opt ? &*opt : nullptr;
     }
 
-    TappingHalfSlurData *mut_half_slur_above() {
+    inline TappingHalfSlurData *mut_half_slur_above() {
         auto &opt = mutldata()->half_slur_above;
         return opt ? &*opt : nullptr;
     }
 
-    const TappingHalfSlurData *half_slur_below() const {
+    inline const TappingHalfSlurData *half_slur_below() const {
         if (!is_layout_data_current()) return nullptr;
         const auto &opt = ldata()->half_slur_below;
         return opt ? &*opt : nullptr;
     }
 
-    TappingHalfSlurData *mut_half_slur_below() {
+    inline TappingHalfSlurData *mut_half_slur_below() {
         auto &opt = mutldata()->half_slur_below;
         return opt ? &*opt : nullptr;
     }
@@ -128,7 +128,7 @@ public:
     TappingText(Tapping *parent = nullptr);
     TappingText(const TappingText &t);
 
-    Tapping *tapping() const { return to_tapping(ownership_parent()); }
+    inline Tapping *tapping() const { return to_tapping(ownership_parent()); }
 
     Color cur_color_impl() const;
 };

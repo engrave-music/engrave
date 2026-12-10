@@ -40,7 +40,7 @@ struct ZipReader {
         bool is_sym_link = false;
         loia::u64 size = 0;
 
-        bool is_valid() const { return is_dir || is_file || is_sym_link; }
+        inline bool is_valid() const { return is_dir || is_file || is_sym_link; }
     };
 
     static bool starts_with_entry(loia::Span<const loia::u8> data, loia::Span<const loia::u8> name);

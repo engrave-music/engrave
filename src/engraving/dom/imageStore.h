@@ -41,23 +41,23 @@ struct ImageStoreItem {
     void dereference(Image *);
     void reference(Image *);
 
-    loia::Vec<loia::u8> &buffer() { return buffer_; }
+    inline loia::Vec<loia::u8> &buffer() { return buffer_; }
 
-    const loia::Vec<loia::u8> &buffer() const { return buffer_; }
+    inline const loia::Vec<loia::u8> &buffer() const { return buffer_; }
 
-    bool loaded() const { return !buffer_.empty(); }
+    inline bool loaded() const { return !buffer_.empty(); }
 
     bool is_used(Score *) const;
 
-    bool is_used() const { return !references_.empty(); }
+    inline bool is_used() const { return !references_.empty(); }
 
     loia::String hash_name() const;
 
-    const loia::Vec<loia::u8> &hash() const { return hash_; }
+    inline const loia::Vec<loia::u8> &hash() const { return hash_; }
 
-    const loia::String &type() const { return type_; }
+    inline const loia::String &type() const { return type_; }
 
-    void set(loia::Span<const loia::u8> b, loia::Span<const loia::u8> h) {
+    inline void set(loia::Span<const loia::u8> b, loia::Span<const loia::u8> h) {
         buffer_.assign(b);
         hash_.assign(h);
     }
@@ -88,13 +88,13 @@ struct ImageStore {
     typedef ItemList::iterator iterator;
     typedef ItemList::const_iterator const_iterator;
 
-    iterator begin() { return items_.begin(); }
+    inline iterator begin() { return items_.begin(); }
 
-    const_iterator begin() const { return items_.begin(); }
+    inline const_iterator begin() const { return items_.begin(); }
 
-    iterator end() { return items_.end(); }
+    inline iterator end() { return items_.end(); }
 
-    const_iterator end() const { return items_.end(); }
+    inline const_iterator end() const { return items_.end(); }
 
 private:
 

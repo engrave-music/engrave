@@ -33,7 +33,7 @@ struct PartiallyTiedNoteInfo {
     const RepeatSegment *repeat = nullptr;
     const Note *note = nullptr;
 
-    bool is_valid() const { return repeat && note; }
+    inline bool is_valid() const { return repeat && note; }
 };
 
 inline PartiallyTiedNoteInfo find_outgoing_note_in_previous_repeat(const Note *incoming_note, const RenderingContext &ctx) {

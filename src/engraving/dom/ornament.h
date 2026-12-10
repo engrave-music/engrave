@@ -39,7 +39,7 @@ public:
     Ornament(const Ornament &o);
     ~Ornament();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         cue_note_chord_ = {};
         notes_above_and_below_ = {};
         accidentals_above_and_below_ = {};
@@ -65,22 +65,22 @@ public:
 
     void remove_impl(EngravingItem *e);
 
-    Chord *cue_note_chord() const noexcept { return resolve_dom_handle(score_, cue_note_chord_); }
+    inline Chord *cue_note_chord() const noexcept { return resolve_dom_handle(score_, cue_note_chord_); }
 
-    ChordId cue_note_chord_id() const noexcept { return cue_note_chord_; }
+    inline ChordId cue_note_chord_id() const noexcept { return cue_note_chord_; }
 
     void set_cue_note_chord(Chord *c);
 
     void set_note_above(Note *n);
 
-    DomHandleRange<Accidental> accidentals_above_and_below() const noexcept {
+    inline DomHandleRange<Accidental> accidentals_above_and_below() const noexcept {
         return DomHandleRange<Accidental>(
             score(), loia::Span<const AccidentalId>(accidentals_above_and_below_.data(), accidentals_above_and_below_.size()));
     }
 
-    Accidental *accidental_above() const noexcept { return resolve_dom_handle(score_, accidentals_above_and_below_[0]); }
+    inline Accidental *accidental_above() const noexcept { return resolve_dom_handle(score_, accidentals_above_and_below_[0]); }
 
-    Accidental *accidental_below() const noexcept { return resolve_dom_handle(score_, accidentals_above_and_below_[1]); }
+    inline Accidental *accidental_below() const noexcept { return resolve_dom_handle(score_, accidentals_above_and_below_[1]); }
 
     void set_accidental_above(Accidental *a);
 
@@ -88,13 +88,13 @@ public:
 
     void set_trill_old_compat_accidental(Accidental *a);
 
-    Note *note_above() const noexcept { return resolve_dom_handle(score_, notes_above_and_below_[0]); }
+    inline Note *note_above() const noexcept { return resolve_dom_handle(score_, notes_above_and_below_[0]); }
 
-    Note *note_below() const noexcept { return resolve_dom_handle(score_, notes_above_and_below_[1]); }
+    inline Note *note_below() const noexcept { return resolve_dom_handle(score_, notes_above_and_below_[1]); }
 
     void set_track_impl(track_idx_t val);
 
-    void set_show_cue_note(AutoOnOff show) { show_cue_note_ = show; }
+    inline void set_show_cue_note(AutoOnOff show) { show_cue_note_ = show; }
 
 private:
     void update_accidentals_above_and_below();

@@ -80,7 +80,7 @@ void mutate_remove_measures(MeasureBase *first, MeasureBase *last, bool move_sta
 void mutate_measure_repeat_count(Measure *measure, int count, staff_idx_t staff);
 
 struct MutationSession {
-    explicit MutationSession(MasterScore *master) : master_score_(master) {}
+    inline explicit MutationSession(MasterScore *master) : master_score_(master) {}
 
     ~MutationSession();
     void run(loia::FnRef<void()> func);
@@ -91,9 +91,9 @@ struct MutationSession {
     loia::Expected<void, loia::String> commit_prepared();
     void cleanup_detached();
 
-    bool is_active() const noexcept { return active_; }
+    inline bool is_active() const noexcept { return active_; }
 
-    bool is_cleanup_deferred() const noexcept { return defer_cleanup_depth_ > 0; }
+    inline bool is_cleanup_deferred() const noexcept { return defer_cleanup_depth_ > 0; }
 
     loia::Vec<DetachedRoot> detached_roots;
     loia::Vec<MStaff> detached_mstaves;
@@ -106,11 +106,11 @@ private:
 };
 
 struct ScopedDeferCleanupDetached {
-    explicit ScopedDeferCleanupDetached(MutationSession *session) noexcept : session_(session) {
+    inline explicit ScopedDeferCleanupDetached(MutationSession *session) noexcept : session_(session) {
         if (session_) ++session_->defer_cleanup_depth_;
     }
 
-    ~ScopedDeferCleanupDetached() noexcept {
+    inline ~ScopedDeferCleanupDetached() noexcept {
         if (session_) {
             LOIA_DEBUG_ASSERT(session_->defer_cleanup_depth_ > 0);
             --session_->defer_cleanup_depth_;

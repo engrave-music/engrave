@@ -57,43 +57,43 @@ private:
         Shape chords_shape;
         loia::usize sub_chords_count_before_octave_merge = 1;
 
-        double spatium() const { return spatium_; }
+        inline double spatium() const { return spatium_; }
 
-        double vertical_accidental_to_accidental_clearance() const { return vertical_accidental_to_accidental_clearance_; }
+        inline double vertical_accidental_to_accidental_clearance() const { return vertical_accidental_to_accidental_clearance_; }
 
-        double vertical_sharp_to_sharp_clearance() const { return vertical_sharp_to_sharp_clearance_; }
+        inline double vertical_sharp_to_sharp_clearance() const { return vertical_sharp_to_sharp_clearance_; }
 
-        double vertical_accidental_to_chord_clearance() const { return vertical_accidental_to_chord_clearance_; }
+        inline double vertical_accidental_to_chord_clearance() const { return vertical_accidental_to_chord_clearance_; }
 
-        double accidental_accidental_distance() const { return accidental_accidental_distance_; }
+        inline double accidental_accidental_distance() const { return accidental_accidental_distance_; }
 
-        double additional_padding_for_verticals() const { return additional_padding_for_verticals_; }
+        inline double additional_padding_for_verticals() const { return additional_padding_for_verticals_; }
 
-        double x_pos_split_threshold() const { return x_pos_split_threshold_; }
+        inline double x_pos_split_threshold() const { return x_pos_split_threshold_; }
 
-        double x_vertical_alignment_threshold() const { return x_vertical_alignment_threshold_; }
+        inline double x_vertical_alignment_threshold() const { return x_vertical_alignment_threshold_; }
 
-        double sharp_and_natural_ledger_line_padding() const { return sharp_and_natural_ledger_line_padding_; }
+        inline double sharp_and_natural_ledger_line_padding() const { return sharp_and_natural_ledger_line_padding_; }
 
-        double reduced_flat_to_note_padding() const { return reduced_flat_to_note_padding_; }
+        inline double reduced_flat_to_note_padding() const { return reduced_flat_to_note_padding_; }
 
-        double flat_kerning_of_fourth() const { return flat_kerning_of_fourth_; }
+        inline double flat_kerning_of_fourth() const { return flat_kerning_of_fourth_; }
 
-        double natural_kerning_of_fourth() const { return natural_kerning_of_fourth_; }
+        inline double natural_kerning_of_fourth() const { return natural_kerning_of_fourth_; }
 
-        bool order_follow_note_displacement() const { return order_follow_note_displacement_; }
+        inline bool order_follow_note_displacement() const { return order_follow_note_displacement_; }
 
-        bool align_octaves_across_sub_chords() const { return align_octaves_across_sub_chords_; }
+        inline bool align_octaves_across_sub_chords() const { return align_octaves_across_sub_chords_; }
 
-        bool keep_seconds_together() const { return keep_seconds_together_; }
+        inline bool keep_seconds_together() const { return keep_seconds_together_; }
 
-        bool align_offset_octaves() const { return align_offset_octaves_; }
+        inline bool align_offset_octaves() const { return align_offset_octaves_; }
 
-        loia::usize large_group_limit() const {
+        inline loia::usize large_group_limit() const {
             return ::mu::engraving::rendering::score::AccidentalsLayout::AccidentalsLayoutContext::large_group_limit_;
         }
 
-        loia::usize small_group_limit() const {
+        inline loia::usize small_group_limit() const {
             return ::mu::engraving::rendering::score::AccidentalsLayout::AccidentalsLayoutContext::small_group_limit_;
         }
 
@@ -122,30 +122,30 @@ private:
     };
 
     struct AccidentalsVectorView {
-        explicit AccidentalsVectorView(loia::Vec<Accidental *> &vec) : begin_(vec.begin()), end_(vec.end()) {}
+        inline explicit AccidentalsVectorView(loia::Vec<Accidental *> &vec) : begin_(vec.begin()), end_(vec.end()) {}
 
         using iterator = loia::Vec<Accidental *>::iterator;
 
-        iterator begin() { return begin_; }
+        inline iterator begin() { return begin_; }
 
-        iterator end() { return end_; }
+        inline iterator end() { return end_; }
 
-        bool empty() const { return begin_ == end_; }
+        inline bool empty() const { return begin_ == end_; }
 
-        Accidental *&pop_front() {
+        inline Accidental *&pop_front() {
             if (empty()) loia::panic("AccidentalsVectorView::pop_front(): empty view");
             Accidental *&v = *begin_;
             ++begin_;
             return v;
         }
 
-        Accidental *&pop_back() {
+        inline Accidental *&pop_back() {
             if (empty()) loia::panic("AccidentalsVectorView::pop_back(): empty view");
             --end_;
             return *end_;
         }
 
-        bool remove(Accidental *v) {
+        inline bool remove(Accidental *v) {
             return remove_if([v](Accidental *item) { return item == v; });
         }
 

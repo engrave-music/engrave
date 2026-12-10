@@ -36,7 +36,7 @@ public:
     PartialTie(DummyParentOr<Note> parent);
     PartialTie(const PartialTie &);
 
-    Note *parent_note() const { return parent() ? to_note(parent()) : nullptr; }
+    inline Note *parent_note() const { return parent() ? to_note(parent()) : nullptr; }
 
     inline bool is_outgoing() const { return partial_spanner_direction_value == PartialSpannerDirection::OUTGOING; }
 
@@ -44,7 +44,7 @@ public:
     PropertyValue property_default_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &v);
 
-    Note *note() const { return is_outgoing() ? start_note() : end_note(); }
+    inline Note *note() const { return is_outgoing() ? start_note() : end_note(); }
 
     void set_start_note_impl(Note *note);
     void set_end_note_impl(Note *note);

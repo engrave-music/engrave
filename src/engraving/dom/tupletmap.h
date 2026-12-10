@@ -35,7 +35,7 @@ struct Tuplet2 {
     Tuplet *o = nullptr;
     Tuplet *n = nullptr;
 
-    Tuplet2(Tuplet *input_o, Tuplet *input_n) : o(input_o), n(input_n) {}
+    inline Tuplet2(Tuplet *input_o, Tuplet *input_n) : o(input_o), n(input_n) {}
 };
 
 //---------------------------------------------------------
@@ -43,11 +43,11 @@ struct Tuplet2 {
 //---------------------------------------------------------
 
 struct TupletMap {
-    TupletMap() {}
+    inline TupletMap() {}
 
     Tuplet *find_new(Tuplet *o);
 
-    void add(Tuplet *input_o, Tuplet *input_n) { map_.emplace_back(input_o, input_n); }
+    inline void add(Tuplet *input_o, Tuplet *input_n) { map_.emplace_back(input_o, input_n); }
 
 private:
     loia::Vec<Tuplet2> map_;

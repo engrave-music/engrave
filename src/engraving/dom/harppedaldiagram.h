@@ -53,9 +53,9 @@ public:
     HarpPedalDiagram(DummyParentOr<Segment> parent);
     HarpPedalDiagram(const HarpPedalDiagram &h);
 
-    Segment *segment() const { return (Segment *) ownership_parent(); }
+    inline Segment *segment() const { return (Segment *) ownership_parent(); }
 
-    Measure *measure() const { return (Measure *) ownership_parent()->ownership_parent(); }
+    inline Measure *measure() const { return (Measure *) ownership_parent()->ownership_parent(); }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &v);
@@ -63,9 +63,9 @@ public:
 
     void set_is_diagram(bool diagram);
 
-    bool is_diagram() const { return is_diagram_; }
+    inline bool is_diagram() const { return is_diagram_; }
 
-    loia::Array<PedalPosition, ::mu::engraving::harp_string_no> get_pedal_state() const { return pedal_state_; }
+    inline loia::Array<PedalPosition, ::mu::engraving::harp_string_no> get_pedal_state() const { return pedal_state_; }
 
     void set_pedal_state(loia::Array<PedalPosition, ::mu::engraving::harp_string_no> state);
 
@@ -78,7 +78,7 @@ public:
 
     bool is_tpc_playable(int tpc);
 
-    const loia::FlatSet<int> &playable_tpcs() const { return playable_tpcs_; }
+    inline const loia::FlatSet<int> &playable_tpcs() const { return playable_tpcs_; }
 
 private:
 

@@ -40,9 +40,9 @@ struct XmlWriter : muse::XmlStreamWriter {
     XmlWriter(muse::io::IODevice *dev);
     ~XmlWriter();
 
-    const loia::Vec<loia::Pair<const EngravingObject *, loia::StrView>> &elements() const { return elements_value; }
+    inline const loia::Vec<loia::Pair<const EngravingObject *, loia::StrView>> &elements() const { return elements_value; }
 
-    void set_record_elements(bool record) { record_elements = record; }
+    inline void set_record_elements(bool record) { record_elements = record; }
 
     void start_element_raw(const loia::String &name);
     void start_element(loia::StrView name, loia::Span<const Attribute> attrs = {});
@@ -102,7 +102,7 @@ struct XmlWriter : muse::XmlStreamWriter {
 
     void fail(loia::String message);
 
-    const loia::String &error_string() const noexcept { return error_string_; }
+    inline const loia::String &error_string() const noexcept { return error_string_; }
 
     static loia::String xml_string(const loia::String &);
 

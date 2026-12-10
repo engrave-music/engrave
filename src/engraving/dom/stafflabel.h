@@ -27,19 +27,19 @@ namespace mu::engraving {
 struct StaffLabel {
     StaffLabel() = default;
 
-    StaffLabel(const loia::String &long_name, const loia::String &short_name) : long_name_(long_name), short_name_(short_name) {}
+    inline StaffLabel(const loia::String &long_name, const loia::String &short_name) : long_name_(long_name), short_name_(short_name) {}
 
-    bool operator==(const StaffLabel &i) const { return long_name_ == i.long_name_ && short_name_ == i.short_name_; }
+    inline bool operator==(const StaffLabel &i) const { return long_name_ == i.long_name_ && short_name_ == i.short_name_; }
 
-    const loia::String &long_name() const { return long_name_; }
+    inline const loia::String &long_name() const { return long_name_; }
 
-    const loia::String &short_name() const { return short_name_; }
+    inline const loia::String &short_name() const { return short_name_; }
 
-    void set_long_name(const loia::String &s) { long_name_ = s; }
+    inline void set_long_name(const loia::String &s) { long_name_ = s; }
 
-    void set_short_name(const loia::String &s) { short_name_ = s; }
+    inline void set_short_name(const loia::String &s) { short_name_ = s; }
 
-    bool empty() const { return long_name_.empty() && short_name_.empty(); }
+    inline bool empty() const { return long_name_.empty() && short_name_.empty(); }
 
 private:
     loia::String long_name_;
@@ -49,69 +49,69 @@ private:
 struct InstrumentLabel : StaffLabel {
     bool operator==(const InstrumentLabel &i) const;
 
-    int number() const { return number_; }
+    inline int number() const { return number_; }
 
-    void set_number(int v) { number_ = v; }
+    inline void set_number(int v) { number_ = v; }
 
-    const loia::String &transposition() const { return transposition_; }
+    inline const loia::String &transposition() const { return transposition_; }
 
-    void set_transposition(const loia::String &s) { transposition_ = s; }
+    inline void set_transposition(const loia::String &s) { transposition_ = s; }
 
-    bool show_number_long() const { return show_number_long_; }
+    inline bool show_number_long() const { return show_number_long_; }
 
-    void set_show_number_long(bool v) { show_number_long_ = v; }
+    inline void set_show_number_long(bool v) { show_number_long_ = v; }
 
-    bool show_number_short() const { return show_number_short_; }
+    inline bool show_number_short() const { return show_number_short_; }
 
-    void set_show_number_short(bool v) { show_number_short_ = v; }
+    inline void set_show_number_short(bool v) { show_number_short_ = v; }
 
-    bool show_transposition_long() const { return show_transposition_long_; }
+    inline bool show_transposition_long() const { return show_transposition_long_; }
 
-    void set_show_transposition_long(bool v) { show_transposition_long_ = v; }
+    inline void set_show_transposition_long(bool v) { show_transposition_long_ = v; }
 
-    bool show_transposition_short() const { return show_transposition_short_; }
+    inline bool show_transposition_short() const { return show_transposition_short_; }
 
-    void set_show_transposition_short(bool v) { show_transposition_short_ = v; }
+    inline void set_show_transposition_short(bool v) { show_transposition_short_ = v; }
 
-    bool use_custom_name() const { return use_custom_name_; }
+    inline bool use_custom_name() const { return use_custom_name_; }
 
-    void set_use_custom_name(bool v) { use_custom_name_ = v; }
+    inline void set_use_custom_name(bool v) { use_custom_name_ = v; }
 
-    loia::String custom_name_long() const { return custom_name_long_; }
+    inline loia::String custom_name_long() const { return custom_name_long_; }
 
-    void set_custom_name_long(const loia::String &v) { custom_name_long_ = v; }
+    inline void set_custom_name_long(const loia::String &v) { custom_name_long_ = v; }
 
-    loia::String custom_name_short() const { return custom_name_short_; }
+    inline loia::String custom_name_short() const { return custom_name_short_; }
 
-    void set_custom_name_short(const loia::String &v) { custom_name_short_ = v; }
+    inline void set_custom_name_short(const loia::String &v) { custom_name_short_ = v; }
 
-    bool allow_group_name() const { return allow_group_name_; }
+    inline bool allow_group_name() const { return allow_group_name_; }
 
-    void set_allow_group_name(bool v) { allow_group_name_ = v; }
+    inline void set_allow_group_name(bool v) { allow_group_name_ = v; }
 
-    loia::String custom_name_long_group() const { return custom_name_long_group_; }
+    inline loia::String custom_name_long_group() const { return custom_name_long_group_; }
 
-    void set_custom_name_long_group(const loia::String &v) { custom_name_long_group_ = v; }
+    inline void set_custom_name_long_group(const loia::String &v) { custom_name_long_group_ = v; }
 
-    loia::String custom_name_short_group() const { return custom_name_short_group_; }
+    inline loia::String custom_name_short_group() const { return custom_name_short_group_; }
 
-    void set_custom_name_short_group(const loia::String &v) { custom_name_short_group_ = v; }
+    inline void set_custom_name_short_group(const loia::String &v) { custom_name_short_group_ = v; }
 
-    bool use_custom_group_name() const { return use_custom_group_name_; }
+    inline bool use_custom_group_name() const { return use_custom_group_name_; }
 
-    void set_use_custom_group_name(bool v) { use_custom_group_name_ = v; }
+    inline void set_use_custom_group_name(bool v) { use_custom_group_name_ = v; }
 
-    loia::String custom_name_long_individual() const { return custom_name_long_individual_; }
+    inline loia::String custom_name_long_individual() const { return custom_name_long_individual_; }
 
-    void set_custom_name_long_individual(const loia::String &v) { custom_name_long_individual_ = v; }
+    inline void set_custom_name_long_individual(const loia::String &v) { custom_name_long_individual_ = v; }
 
-    loia::String custom_name_short_individual() const { return custom_name_short_individual_; }
+    inline loia::String custom_name_short_individual() const { return custom_name_short_individual_; }
 
-    void set_custom_name_short_individual(const loia::String &v) { custom_name_short_individual_ = v; }
+    inline void set_custom_name_short_individual(const loia::String &v) { custom_name_short_individual_ = v; }
 
-    bool use_custom_individual_name() const { return use_custom_individual_name_; }
+    inline bool use_custom_individual_name() const { return use_custom_individual_name_; }
 
-    void set_use_custom_individual_name(bool v) { use_custom_individual_name_ = v; }
+    inline void set_use_custom_individual_name(bool v) { use_custom_individual_name_ = v; }
 
     bool empty() const;
 

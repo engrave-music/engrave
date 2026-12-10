@@ -28,32 +28,32 @@
 
 namespace muse::audio::fx {
 struct AllPassDispersion {
-    AllPassDispersion() {
+    inline AllPassDispersion() {
         // these values have been manually tuned to produce a 50-sample IR that has a (low) peak of 0.453731
         processor_[0].set_target_coefficients(IirBiquadFilter::create_allpass2_p(0.2492, 2.168, 1.0));
         processor_[1].set_target_coefficients(IirBiquadFilter::create_allpass2_p(0.1119, 2.033, 1.0));
         reset();
     }
 
-    void reset() {
+    inline void reset() {
         for (auto &p : processor_) {
             p.reset();
         }
     }
 
-    void process(float **signal_ptr, int num_ch, int n) {
+    inline void process(float **signal_ptr, int num_ch, int n) {
         for (auto &p : processor_) {
             p.process(signal_ptr, num_ch, n);
         }
     }
 
-    void process_mono_sample(float &s) {
+    inline void process_mono_sample(float &s) {
         for (auto &p : processor_) {
             p.process_mono_sample(s);
         }
     }
 
-    void process_stereo_sample(float &l, float &r) {
+    inline void process_stereo_sample(float &l, float &r) {
         for (auto &p : processor_) {
             p.process_stereo_sample(l, r);
         }

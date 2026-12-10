@@ -33,7 +33,7 @@ struct GroupNode {
     // 2 - start new 1/32 subbeam
     // 3 - start new 1/64 subbeam
 
-    bool operator==(const GroupNode &g) const noexcept { return g.pos == pos && g.action == action; }
+    inline bool operator==(const GroupNode &g) const noexcept { return g.pos == pos && g.action == action; }
 };
 
 using GroupNodes = loia::Vec<GroupNode>;

@@ -32,7 +32,7 @@ enum class DateFormat {
 struct Date {
     Date() = default;
 
-    Date(int y, int m, int d) : year_(y), month_(m), day_(d) {}
+    inline Date(int y, int m, int d) : year_(y), month_(m), day_(d) {}
 
     static Date current_date();
 

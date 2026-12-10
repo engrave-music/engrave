@@ -46,19 +46,19 @@ public:
 
     ~TremoloTwoChord();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         chord1_ = {};
         chord2_ = {};
         EngravingItem::clear_dom_links_for_rollback();
     }
 
-    Chord *chord() const { return to_chord(ownership_parent()); }
+    inline Chord *chord() const { return to_chord(ownership_parent()); }
 
     void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
     void set_tremolo_type(TremoloType t);
 
-    TremoloType tremolo_type() const { return tremolo_type_; }
+    inline TremoloType tremolo_type() const { return tremolo_type_; }
 
     double min_height() const;
     void reset_impl();
@@ -69,13 +69,13 @@ public:
 
     Chord *chord1() const;
 
-    ChordId chord1_id() const noexcept { return chord1_; }
+    inline ChordId chord1_id() const noexcept { return chord1_; }
 
     void set_chord1(Chord *ch);
 
     Chord *chord2() const;
 
-    ChordId chord2_id() const noexcept { return chord2_; }
+    inline ChordId chord2_id() const noexcept { return chord2_; }
 
     void set_chord2(Chord *ch);
 
@@ -88,27 +88,27 @@ public:
 
     Fraction tremolo_len() const;
 
-    int lines() const { return lines_; }
+    inline int lines() const { return lines_; }
 
     bool cross_staff_beam_between() const;
 
     void trigger_layout_impl() const;
 
-    TremoloStyle tremolo_style() const { return style_; }
+    inline TremoloStyle tremolo_style() const { return style_; }
 
-    void set_tremolo_style(TremoloStyle v) { style_ = v; }
+    inline void set_tremolo_style(TremoloStyle v) { style_ = v; }
 
     void set_direction_impl(DirectionV v);
 
     void set_beam_fragment(const BeamFragment &bf);
 
-    const BeamFragment &beam_fragment() const { return ldata()->beam_fragment; }
+    inline const BeamFragment &beam_fragment() const { return ldata()->beam_fragment; }
 
-    BeamFragment &beam_fragment() { return mutldata()->beam_fragment; }
+    inline BeamFragment &beam_fragment() { return mutldata()->beam_fragment; }
 
-    bool play_tremolo() const { return play_tremolo_; }
+    inline bool play_tremolo() const { return play_tremolo_; }
 
-    void set_play_tremolo(bool v) { play_tremolo_ = v; }
+    inline void set_play_tremolo(bool v) { play_tremolo_ = v; }
 
     bool custom_style_applicable() const;
 
@@ -129,9 +129,9 @@ public:
     //! NOTE for palettes
     muse::draw::PainterPath base_path(double stretch = 0) const;
 
-    const muse::draw::PainterPath &path() const { return path_; }
+    inline const muse::draw::PainterPath &path() const { return path_; }
 
-    void set_path(const muse::draw::PainterPath &p) { path_ = p; }
+    inline void set_path(const muse::draw::PainterPath &p) { path_ = p; }
 
     void compute_shape();
     //! -----------------

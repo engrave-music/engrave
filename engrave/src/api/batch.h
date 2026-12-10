@@ -37,7 +37,9 @@ struct Target {
     loia::usize epoch = 0;
     mu::engraving::SourceHandle handle;
 
-    bool is_position() const { return loia::holds_alternative<SegmentAddress>(ref) || loia::holds_alternative<RelativePosition>(ref); }
+    inline bool is_position() const {
+        return loia::holds_alternative<SegmentAddress>(ref) || loia::holds_alternative<RelativePosition>(ref);
+    }
 };
 
 struct Position {
@@ -55,12 +57,12 @@ struct BatchGuard;
 bool can_defer_note_entry(const mu::engraving::MasterScore &master, const Batch &batch);
 
 struct EditContext {
-    explicit EditContext(mu::engraving::MasterScore &master) : master_(master) {}
+    inline explicit EditContext(mu::engraving::MasterScore &master) : master_(master) {}
 
-    mu::engraving::MasterScore &master() const { return master_; }
+    inline mu::engraving::MasterScore &master() const { return master_; }
 
     // The operation being prepared or run.
-    loia::usize op() const { return op_; }
+    inline loia::usize op() const { return op_; }
 
     Result<Target> target(const Ref &ref, loia::StrView field, Selector selector = Selector::NONE) const;
     Result<Target> position_target(const EditAddress &at, bool chord_rest_only) const;
@@ -104,7 +106,7 @@ struct Step {
         requires(!loia::SameAs<loia::remove_cvref_t<F>, Step> && loia::Invocable<F &, EditContext &>)
     Step(F &&fn) : apply_(loia::forward<F>(fn)) {}
 
-    Result<void> operator()(EditContext &context) { return apply_(context); }
+    inline Result<void> operator()(EditContext &context) { return apply_(context); }
 
 private:
     loia::UniqueFn<Result<void>(EditContext &)> apply_;

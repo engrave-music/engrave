@@ -36,7 +36,7 @@ struct LogInput {
     LogInput(const LogInput &) = delete;
     LogInput &operator=(const LogInput &) = delete;
 
-    Stream &stream() { return stream_; }
+    inline Stream &stream() { return stream_; }
 
     Stream &stream(const char *format, ...);
 

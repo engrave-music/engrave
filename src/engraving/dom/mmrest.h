@@ -47,9 +47,9 @@ public:
     RectF number_rect_impl() const;
     PointF number_pos() const;
 
-    void set_number_offset(const Spatium y) { number_offset_ = y; }
+    inline void set_number_offset(const Spatium y) { number_offset_ = y; }
 
-    Spatium number_offset() const { return number_offset_; }
+    inline Spatium number_offset() const { return number_offset_; }
 
     double y_number_pos() const;
 
@@ -64,7 +64,7 @@ public:
 
         ld_field<double> rest_width = {"[MMRest] restWidth", 0.0}; // width of multimeasure rest
 
-        void set_number_sym(int n) { number_sym = time_sig_sym_ids_from_string(muse::text_ops::number(n)); }
+        inline void set_number_sym(int n) { number_sym = time_sig_sym_ids_from_string(muse::text_ops::number(n)); }
     };
     DECLARE_LAYOUTDATA_METHODS(MMRest)
 

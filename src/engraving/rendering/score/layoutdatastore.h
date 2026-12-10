@@ -46,15 +46,15 @@ struct LayoutDataStore {
         loia::Vec<const SharedPart *> suspended_shared_parts;
     };
 
-    Score *score() const { return score_; }
+    inline Score *score() const { return score_; }
 
-    DomPoolStore &dom_pool() noexcept { return *layout_dom_pool_; }
+    inline DomPoolStore &dom_pool() noexcept { return *layout_dom_pool_; }
 
-    const DomPoolStore &dom_pool() const noexcept { return *layout_dom_pool_; }
+    inline const DomPoolStore &dom_pool() const noexcept { return *layout_dom_pool_; }
 
-    const ScoreOutput &score_output() const { return output_; }
+    inline const ScoreOutput &score_output() const { return output_; }
 
-    ScoreOutput &score_output() { return output_; }
+    inline ScoreOutput &score_output() { return output_; }
 
     void register_layout_copy(const EngravingItem &source, EngravingItem &display);
     const EngravingItem *layout_copy(const EngravingItem &source) const;

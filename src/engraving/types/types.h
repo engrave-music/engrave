@@ -389,11 +389,11 @@ struct Align {
 
     Align() = default;
 
-    Align(AlignH ah, AlignV av) : horizontal(ah), vertical(av) {}
+    inline Align(AlignH ah, AlignV av) : horizontal(ah), vertical(av) {}
 
-    Align(AlignH a) : horizontal(a) {}
+    inline Align(AlignH a) : horizontal(a) {}
 
-    Align(AlignV a) : vertical(a) {}
+    inline Align(AlignV a) : vertical(a) {}
 
     inline Align &operator=(AlignH a) {
         horizontal = a;
@@ -486,7 +486,7 @@ struct DurationTypeWithDots {
     int dots = 0;
     DurationTypeWithDots() = default;
 
-    DurationTypeWithDots(DurationType t, int d = 0) : type(t), dots(d) {}
+    inline DurationTypeWithDots(DurationType t, int d = 0) : type(t), dots(d) {}
 
     inline bool operator==(const DurationTypeWithDots &other) const { return other.type == type && other.dots == dots; }
 };
@@ -752,17 +752,17 @@ struct OrnamentInterval {
 
     OrnamentInterval() = default;
 
-    OrnamentInterval(IntervalStep s, IntervalType t) : step(s), type(t) {}
+    inline OrnamentInterval(IntervalStep s, IntervalType t) : step(s), type(t) {}
 
     inline bool operator==(const OrnamentInterval &interval) const { return step == interval.step && type == interval.type; }
 
-    static bool is_perfect_step(IntervalStep step) {
+    static inline bool is_perfect_step(IntervalStep step) {
         static constexpr IntervalStep vals[] = {IntervalStep::UNISON, IntervalStep::FOURTH, IntervalStep::FIFTH, IntervalStep::OCTAVE};
         static const loia::HashSet<IntervalStep> perfect_steps = loia::HashSet<IntervalStep>::from_span(vals);
         return muse::contains(perfect_steps, step);
     }
 
-    bool is_perfect() const { return is_perfect_step(step); }
+    inline bool is_perfect() const { return is_perfect_step(step); }
 };
 
 inline const OrnamentInterval default_ornament_interval = OrnamentInterval(IntervalStep::SECOND, IntervalType::AUTO);
@@ -1038,16 +1038,16 @@ struct InstrumentTrackId {
     muse::ID part_id = 0;
     loia::String instrument_id;
 
-    bool operator==(const InstrumentTrackId &other) const noexcept {
+    inline bool operator==(const InstrumentTrackId &other) const noexcept {
         return part_id == other.part_id && instrument_id == other.instrument_id;
     }
 
-    bool operator<(const InstrumentTrackId &other) const noexcept {
+    inline bool operator<(const InstrumentTrackId &other) const noexcept {
         if (part_id != other.part_id) return part_id < other.part_id;
         return instrument_id < other.instrument_id;
     }
 
-    bool is_valid() const { return part_id.is_valid() && !instrument_id.empty(); }
+    inline bool is_valid() const { return part_id.is_valid() && !instrument_id.empty(); }
 };
 
 // Tremolo subtypes:
@@ -1257,7 +1257,7 @@ struct SwingParameters {
     int swing_unit = 0;
     int swing_ratio = 0;
 
-    bool is_on() const { return swing_unit != 0; }
+    inline bool is_on() const { return swing_unit != 0; }
 };
 
 struct CapoParams {
@@ -1312,7 +1312,7 @@ template <>
 struct Hash<mu::engraving::InstrumentTrackId> {
     using is_avalanching = void;
 
-    [[nodiscard]] u64 operator()(const mu::engraving::InstrumentTrackId &s) const noexcept {
+    [[nodiscard]] inline u64 operator()(const mu::engraving::InstrumentTrackId &s) const noexcept {
         return hash_combine(hash_u64(s.part_id.to_uint64()), Hash<loia::String>{}(s.instrument_id));
     }
 };

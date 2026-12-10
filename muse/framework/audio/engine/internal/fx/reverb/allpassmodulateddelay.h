@@ -28,11 +28,11 @@
 
 namespace muse::audio::fx {
 struct AllPassModulatedDelay {
-    AllPassModulatedDelay() {}
+    inline AllPassModulatedDelay() {}
 
-    void allocate_for_max_delay_samples(int max_delay_samples) { buffer_.set_size(max_delay_samples); }
+    inline void allocate_for_max_delay_samples(int max_delay_samples) { buffer_.set_size(max_delay_samples); }
 
-    void set_base_delay(float samples, float max_modulation_offset) {
+    inline void set_base_delay(float samples, float max_modulation_offset) {
         int alloc_size = int(samples + max_modulation_offset + 16.f); // some extra space for interpolation
         if (samples != base_delay_ || alloc_size > buffer_.get_allocated_size()) {
             allocate_for_max_delay_samples(alloc_size);
@@ -42,21 +42,21 @@ struct AllPassModulatedDelay {
         }
     }
 
-    float get_base_delay() const { return base_delay_; }
+    inline float get_base_delay() const { return base_delay_; }
 
-    void set_mod_offset(float smp_offset) {
+    inline void set_mod_offset(float smp_offset) {
         float total = -base_delay_ + smp_offset; // negative!
         float flr = loia::floor(total);
         mod_fraction_ = total - flr;
         read_offset_ = int(flr);
     }
 
-    void write_sample_and_advance(float sample) {
+    inline void write_sample_and_advance(float sample) {
         buffer_.write_offset0(sample);
         buffer_.advance(1);
     }
 
-    float read_sample() {
+    inline float read_sample() {
         auto res = buffer_.read(read_offset_);
         auto x1 = buffer_.read(read_offset_ + 1);
 
@@ -65,12 +65,12 @@ struct AllPassModulatedDelay {
         return res;
     }
 
-    float process_sample(float sample) {
+    inline float process_sample(float sample) {
         write_sample_and_advance(sample);
         return read_sample();
     }
 
-    void reset() {
+    inline void reset() {
         buffer_.reset();
         y1_ = 0.f;
     }

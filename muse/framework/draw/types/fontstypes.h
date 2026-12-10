@@ -37,17 +37,17 @@ inline constexpr double dpi = 72.0 * ::muse::draw::dpi_f;
 struct FontDataKey {
     FontDataKey() = default;
 
-    FontDataKey(const Font::FontFamily &fa) : family_(fa), bold_(false), italic_(false) {}
+    inline FontDataKey(const Font::FontFamily &fa) : family_(fa), bold_(false), italic_(false) {}
 
-    FontDataKey(const Font::FontFamily &fa, bool bo, bool it) : family_(fa), bold_(bo), italic_(it) {}
+    inline FontDataKey(const Font::FontFamily &fa, bool bo, bool it) : family_(fa), bold_(bo), italic_(it) {}
 
     inline bool valid() const { return family_.valid(); }
 
-    const Font::FontFamily &family() const { return family_; }
+    inline const Font::FontFamily &family() const { return family_; }
 
-    bool bold() const { return bold_; }
+    inline bool bold() const { return bold_; }
 
-    bool italic() const { return italic_; }
+    inline bool italic() const { return italic_; }
 
     inline bool operator==(const FontDataKey &o) const noexcept { return bold_ == o.bold_ && italic_ == o.italic_ && family_ == o.family_; }
 
@@ -72,7 +72,7 @@ private:
 struct FontDataKeyHash {
     using is_avalanching = void;
 
-    loia::usize operator()(const FontDataKey &key) const noexcept {
+    inline loia::usize operator()(const FontDataKey &key) const noexcept {
         const loia::usize h = key.family().id().hash();
         const loia::usize flags = (key.bold() ? 1u : 0u) | (key.italic() ? 2u : 0u);
         return loia::Hash<loia::usize>{}(h ^ (flags * 0x9e3779b97f4a7c15ULL));
@@ -96,7 +96,7 @@ struct FaceKey {
 
     FaceKey() = default;
 
-    FaceKey(const FontDataKey &dk, Font::Type t, int ps) : data_key(dk), type(t), pixel_size(ps) {}
+    inline FaceKey(const FontDataKey &dk, Font::Type t, int ps) : data_key(dk), type(t), pixel_size(ps) {}
 
     inline bool operator==(const FaceKey &o) const noexcept {
         return type == o.type && data_key == o.data_key && pixel_size == o.pixel_size;
@@ -114,7 +114,7 @@ struct FaceKey {
 };
 
 struct FaceKeyHash {
-    loia::usize operator()(const FaceKey &key) const noexcept {
+    inline loia::usize operator()(const FaceKey &key) const noexcept {
         loia::usize h = FontDataKeyHash{}(key.data_key);
         h ^= loia::Hash<int>{}(static_cast<int>(key.type)) + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
         h ^= loia::Hash<int>{}(key.pixel_size) + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);

@@ -42,19 +42,19 @@ private:
 public:
     InstrumentName(DummyParentOr<System>);
 
-    InstrumentNameType instrument_name_type() const { return instrument_name_type_; }
+    inline InstrumentNameType instrument_name_type() const { return instrument_name_type_; }
 
     void set_instrument_name_type(InstrumentNameType v);
 
-    InstrumentNameRole instrument_name_role() const { return instrument_name_role_; }
+    inline InstrumentNameRole instrument_name_role() const { return instrument_name_role_; }
 
-    void set_instrument_name_role(InstrumentNameRole v) { instrument_name_role_ = v; }
+    inline void set_instrument_name_role(InstrumentNameRole v) { instrument_name_role_ = v; }
 
     System *system() const;
 
-    SysStaff *sys_staff() const { return sys_staff_; }
+    inline SysStaff *sys_staff() const { return sys_staff_; }
 
-    void set_sys_staff(SysStaff *s) { sys_staff_ = s; }
+    inline void set_sys_staff(SysStaff *s) { sys_staff_ = s; }
 
     double largest_staff_spatium() const;
 
@@ -64,13 +64,13 @@ public:
 
     struct LayoutData : public TextBase::LayoutData {
     public:
-        int column() const { return column_; }
+        inline int column() const { return column_; }
 
-        void set_column(int v) { column_ = v; }
+        inline void set_column(int v) { column_ = v; }
 
-        staff_idx_t end_idx_of_group() const { return end_idx_of_group_; }
+        inline staff_idx_t end_idx_of_group() const { return end_idx_of_group_; }
 
-        void set_end_idx_of_group(staff_idx_t v) { end_idx_of_group_ = v; }
+        inline void set_end_idx_of_group(staff_idx_t v) { end_idx_of_group_ = v; }
 
     private:
         int column_ = 0;

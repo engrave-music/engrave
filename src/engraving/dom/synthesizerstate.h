@@ -42,9 +42,9 @@ struct IdValue {
     int id = 0;
     loia::String data;
 
-    IdValue() {}
+    inline IdValue() {}
 
-    IdValue(int input_id, const loia::String &input_data) : id(input_id), data(input_data) {}
+    inline IdValue(int input_id, const loia::String &input_data) : id(input_id), data(input_data) {}
 };
 
 //---------------------------------------------------------
@@ -54,13 +54,13 @@ struct IdValue {
 struct SynthesizerGroup : loia::Vec<IdValue> {
 
 public:
-    const loia::String &name() const { return name_; }
+    inline const loia::String &name() const { return name_; }
 
-    void set_name(const loia::String &s) { name_ = s; }
+    inline void set_name(const loia::String &s) { name_ = s; }
 
-    SynthesizerGroup() : loia::Vec<IdValue>() {}
+    inline SynthesizerGroup() : loia::Vec<IdValue>() {}
 
-    SynthesizerGroup(const char *n, loia::Vec<IdValue> l) : loia::Vec<IdValue>(loia::move(l)), name_(muse::text_ops::from_utf8(n)) {}
+    inline SynthesizerGroup(const char *n, loia::Vec<IdValue> l) : loia::Vec<IdValue>(loia::move(l)), name_(muse::text_ops::from_utf8(n)) {}
 
 private:
     loia::String name_;
@@ -73,7 +73,7 @@ private:
 struct SynthesizerState : loia::Vec<SynthesizerGroup> {
 
 public:
-    SynthesizerState() : loia::Vec<SynthesizerGroup>() {}
+    inline SynthesizerState() : loia::Vec<SynthesizerGroup>() {}
 
     void write(XmlWriter &, bool force = false) const;
     void read(XmlReader &);
@@ -82,9 +82,9 @@ public:
     int cc_to_use() const;
     int method() const;
 
-    bool is_default() const { return is_default_; }
+    inline bool is_default() const { return is_default_; }
 
-    void set_is_default(bool val) { is_default_ = val; }
+    inline void set_is_default(bool val) { is_default_ = val; }
 
 private:
 

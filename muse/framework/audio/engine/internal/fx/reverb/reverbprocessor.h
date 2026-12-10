@@ -117,7 +117,7 @@ private:
             loia::Pair<float, float> value_range;
             float current_value;
 
-            Parameter() : value_range{0.f, 1.f}, current_value(0.f) {}
+            inline Parameter() : value_range{0.f, 1.f}, current_value(0.f) {}
         };
 
         loia::Vec<Parameter> param;

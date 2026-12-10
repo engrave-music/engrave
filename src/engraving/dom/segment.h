@@ -121,7 +121,7 @@ public:
 
     ~Segment();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         elist_mask_.clear();
         elist_.clear();
         annotations_.clear();
@@ -139,7 +139,7 @@ public:
 
     static constexpr loia::u32 invalid_seg_index = ~loia::u32{0};
 
-    loia::u32 seg_index() const noexcept { return seg_index_; }
+    inline loia::u32 seg_index() const noexcept { return seg_index_; }
 
     Segment *next() const;
 
@@ -209,17 +209,17 @@ public:
     void remove_generated(EngravingItem *item);
     bool owns_generated(const EngravingItem *item) const;
 
-    bool enabled() const { return ldata()->enabled; }
+    inline bool enabled() const { return ldata()->enabled; }
 
-    void set_enabled(bool value) { mutldata()->enabled = value; }
+    inline void set_enabled(bool value) { mutldata()->enabled = value; }
 
-    bool header() const { return ldata()->header; }
+    inline bool header() const { return ldata()->header; }
 
-    void set_header(bool value) { mutldata()->header = value; }
+    inline void set_header(bool value) { mutldata()->header = value; }
 
-    bool trailer() const { return ldata()->trailer; }
+    inline bool trailer() const { return ldata()->trailer; }
 
-    void set_trailer(bool value) { mutldata()->trailer = value; }
+    inline void set_trailer(bool value) { mutldata()->trailer = value; }
 
     struct LayoutData : EngravingItem::LayoutData {
         ~LayoutData();
@@ -271,7 +271,7 @@ public:
         for (auto *item : ld->display_annotations) fn(item);
     }
 
-    EngravingItem *element(track_idx_t track) const noexcept {
+    inline EngravingItem *element(track_idx_t track) const noexcept {
         if (track >= ntracks_) {
             return nullptr;
         }
@@ -283,17 +283,17 @@ public:
         return resolve_dom_handle(score_, elist_[element_rank(track)]);
     }
 
-    track_idx_t ntracks() const noexcept { return ntracks_; }
+    inline track_idx_t ntracks() const noexcept { return ntracks_; }
 
-    DomHandleRange<EngravingItem> elist() const noexcept { return DomHandleRange<EngravingItem>(score(), elist_.as_span()); }
+    inline DomHandleRange<EngravingItem> elist() const noexcept { return DomHandleRange<EngravingItem>(score(), elist_.as_span()); }
 
-    const loia::SmallVec<ItemId, 4> &elist_ids() const noexcept { return elist_; }
+    inline const loia::SmallVec<ItemId, 4> &elist_ids() const noexcept { return elist_; }
 
     void remove_element(track_idx_t track);
     void set_element(track_idx_t track, EngravingItem *el);
     void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
-    Measure *measure() const noexcept {
+    inline Measure *measure() const noexcept {
         const ObjectId p = parent_id();
         return p.type() == ElementType::MEASURE ? resolve_dom_handle(score_, DomHandle<Measure>{p.id}) : nullptr;
     }
@@ -313,42 +313,44 @@ public:
     static const char *sub_type_name(SegmentType);
     static SegmentType segment_type(ElementType type);
 
-    SegmentType segment_type() const { return segment_type_; }
+    inline SegmentType segment_type() const { return segment_type_; }
 
     void set_segment_type(SegmentType t);
 
-    bool empty() const { return flag(ElementFlag::EMPTY); }
+    inline bool empty() const { return flag(ElementFlag::EMPTY); }
 
-    bool end_of_measure_change() const {
+    inline bool end_of_measure_change() const {
         return flag(ElementFlag::END_OF_MEASURE_CHANGE);
     } // Key/time sigs which should be placed at the end of the measure
 
-    void set_end_of_measure_change(bool val) const { set_flag(ElementFlag::END_OF_MEASURE_CHANGE, val); }
+    inline void set_end_of_measure_change(bool val) const { set_flag(ElementFlag::END_OF_MEASURE_CHANGE, val); }
 
     void fix_staff_idx();
 
-    double stretch() const { return stretch_; }
+    inline double stretch() const { return stretch_; }
 
-    void set_stretch(double v) { stretch_ = v; }
+    inline void set_stretch(double v) { stretch_ = v; }
 
-    Fraction rtick_impl() const { return tick_; }
+    inline Fraction rtick_impl() const { return tick_; }
 
     void set_rtick(const Fraction &v);
 
     Fraction tick_impl() const;
 
-    Fraction ticks() const { return ticks_; }
+    inline Fraction ticks() const { return ticks_; }
 
-    void set_ticks(const Fraction &v) { ticks_ = v; }
+    inline void set_ticks(const Fraction &v) { ticks_ = v; }
 
     double width_in_staff(staff_idx_t staff_idx, SegmentType next_seg_type = SegmentType::CHORD_REST) const;
     Fraction ticks_in_staff(staff_idx_t staff_idx) const;
 
     bool splits_tuplet() const;
 
-    DomHandleRange<EngravingItem> annotations() const noexcept { return DomHandleRange<EngravingItem>(score(), annotations_.as_span()); }
+    inline DomHandleRange<EngravingItem> annotations() const noexcept {
+        return DomHandleRange<EngravingItem>(score(), annotations_.as_span());
+    }
 
-    const loia::Vec<ItemId> &annotation_ids() const noexcept { return annotations_; }
+    inline const loia::Vec<ItemId> &annotation_ids() const noexcept { return annotations_; }
 
     // Display-only storage operations: no staff/instrument cache registration.
     void add_layout_annotation(EngravingItem *item);
@@ -360,11 +362,11 @@ public:
     EngravingItem *find_annotation(ElementType type, track_idx_t min_track, track_idx_t max_track) const;
     loia::Vec<EngravingItem *> find_annotations(ElementType type, track_idx_t min_track, track_idx_t max_track) const;
 
-    bool has_elements() const noexcept { return !elist_.empty(); }
+    inline bool has_elements() const noexcept { return !elist_.empty(); }
 
     bool has_elements(track_idx_t min_track, track_idx_t max_track) const;
 
-    bool has_elements(staff_idx_t staff_idx) const {
+    inline bool has_elements(staff_idx_t staff_idx) const {
         static_assert(::mu::engraving::voices == 4);
         if (staff_idx >= (static_cast<loia::usize>(ntracks_) + ::mu::engraving::voices - 1) / ::mu::engraving::voices) {
             return false;
@@ -377,9 +379,9 @@ public:
 
     bool all_elements_invisible() const;
 
-    Spatium extra_leading_space() const { return extra_leading_space_; }
+    inline Spatium extra_leading_space() const { return extra_leading_space_; }
 
-    void set_extra_leading_space(Spatium v) { extra_leading_space_ = v; }
+    inline void set_extra_leading_space(Spatium v) { extra_leading_space_ = v; }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
@@ -393,15 +395,15 @@ public:
 
     EngravingItem *first_element(staff_idx_t staff_idx) const;
 
-    loia::Vec<Shape> shapes() { return shapes_; }
+    inline loia::Vec<Shape> shapes() { return shapes_; }
 
-    const loia::Vec<Shape> &shapes() const { return shapes_; }
+    inline const loia::Vec<Shape> &shapes() const { return shapes_; }
 
-    const Shape &staff_shape(staff_idx_t staff_idx) const { return shapes_[staff_idx]; }
+    inline const Shape &staff_shape(staff_idx_t staff_idx) const { return shapes_[staff_idx]; }
 
-    Shape &staff_shape(staff_idx_t staff_idx) { return shapes_[staff_idx]; }
+    inline Shape &staff_shape(staff_idx_t staff_idx) { return shapes_[staff_idx]; }
 
-    void clear_shapes() {
+    inline void clear_shapes() {
         for (auto &shape : shapes_) shape.clear();
         has_pre_appended_shapes_ = 0;
     }
@@ -411,13 +413,13 @@ public:
     double min_right() const;
     double min_left() const;
 
-    double width_offset() const { return width_offset_; }
+    inline double width_offset() const { return width_offset_; }
 
-    void clear_width_offset() { width_offset_ = 0.0; }
+    inline void clear_width_offset() { width_offset_ = 0.0; }
 
-    void add_width_offset(double w) { width_offset_ += w; }
+    inline void add_width_offset(double w) { width_offset_ += w; }
 
-    void set_width_offset(double w) { width_offset_ = w; }
+    inline void set_width_offset(double w) { width_offset_ = w; }
 
     double elements_top_offset_from_skyline(staff_idx_t staff_index) const;
     double elements_bottom_offset_from_skyline(staff_idx_t staff_index) const;
@@ -427,58 +429,58 @@ public:
     double spacing() const;
 
     // some helper function
-    ChordRest *cr(track_idx_t track) const { return to_chord_rest(element(track)); }
+    inline ChordRest *cr(track_idx_t track) const { return to_chord_rest(element(track)); }
 
-    bool is_type(const SegmentType t) const { return int(segment_type_) & int(t); }
+    inline bool is_type(const SegmentType t) const { return int(segment_type_) & int(t); }
 
-    bool is_just_type(const SegmentType t) const { return segment_type_ == t; }
+    inline bool is_just_type(const SegmentType t) const { return segment_type_ == t; }
 
-    bool is_begin_bar_line_type() const { return segment_type_ == SegmentType::BEGIN_BAR_LINE; }
+    inline bool is_begin_bar_line_type() const { return segment_type_ == SegmentType::BEGIN_BAR_LINE; }
 
-    bool is_clef_type() const { return segment_type_ == SegmentType::CLEF; }
+    inline bool is_clef_type() const { return segment_type_ == SegmentType::CLEF; }
 
-    bool is_header_clef_type() const { return segment_type_ == SegmentType::HEADER_CLEF; }
+    inline bool is_header_clef_type() const { return segment_type_ == SegmentType::HEADER_CLEF; }
 
-    bool is_key_sig_type() const { return segment_type_ == SegmentType::KEY_SIG; }
+    inline bool is_key_sig_type() const { return segment_type_ == SegmentType::KEY_SIG; }
 
-    bool is_ambitus_type() const { return segment_type_ == SegmentType::AMBITUS; }
+    inline bool is_ambitus_type() const { return segment_type_ == SegmentType::AMBITUS; }
 
-    bool is_time_sig_type() const { return segment_type_ == SegmentType::TIME_SIG; }
+    inline bool is_time_sig_type() const { return segment_type_ == SegmentType::TIME_SIG; }
 
     bool has_time_sig_above_staves() const;
     bool make_space_for_time_sig_above_staves() const;
     bool has_time_sig_across_staves() const;
 
-    bool is_start_repeat_bar_line_type() const { return segment_type_ == SegmentType::START_REPEAT_BAR_LINE; }
+    inline bool is_start_repeat_bar_line_type() const { return segment_type_ == SegmentType::START_REPEAT_BAR_LINE; }
 
-    bool is_bar_line_type() const { return segment_type_ == SegmentType::BAR_LINE; }
+    inline bool is_bar_line_type() const { return segment_type_ == SegmentType::BAR_LINE; }
 
-    bool is_breath_type() const { return segment_type_ == SegmentType::BREATH; }
+    inline bool is_breath_type() const { return segment_type_ == SegmentType::BREATH; }
 
-    bool is_chord_rest_type() const { return segment_type_ == SegmentType::CHORD_REST; }
+    inline bool is_chord_rest_type() const { return segment_type_ == SegmentType::CHORD_REST; }
 
-    bool is_clef_repeat_announce_type() const { return segment_type_ == SegmentType::CLEF_REPEAT_ANNOUNCE; }
+    inline bool is_clef_repeat_announce_type() const { return segment_type_ == SegmentType::CLEF_REPEAT_ANNOUNCE; }
 
-    bool is_key_sig_repeat_announce_type() const { return segment_type_ == SegmentType::KEY_SIG_REPEAT_ANNOUNCE; }
+    inline bool is_key_sig_repeat_announce_type() const { return segment_type_ == SegmentType::KEY_SIG_REPEAT_ANNOUNCE; }
 
-    bool is_time_sig_repeat_announce_type() const { return segment_type_ == SegmentType::TIME_SIG_REPEAT_ANNOUNCE; }
+    inline bool is_time_sig_repeat_announce_type() const { return segment_type_ == SegmentType::TIME_SIG_REPEAT_ANNOUNCE; }
 
-    bool is_end_bar_line_type() const { return segment_type_ == SegmentType::END_BAR_LINE; }
+    inline bool is_end_bar_line_type() const { return segment_type_ == SegmentType::END_BAR_LINE; }
 
-    bool is_key_sig_announce_type() const { return segment_type_ == SegmentType::KEY_SIG_ANNOUNCE; }
+    inline bool is_key_sig_announce_type() const { return segment_type_ == SegmentType::KEY_SIG_ANNOUNCE; }
 
-    bool is_time_sig_announce_type() const { return segment_type_ == SegmentType::TIME_SIG_ANNOUNCE; }
+    inline bool is_time_sig_announce_type() const { return segment_type_ == SegmentType::TIME_SIG_ANNOUNCE; }
 
-    bool is_courtesy_segment() const {
+    inline bool is_courtesy_segment() const {
         return segment_type_ &
                (SegmentType::COURTESY_TIME_SIG_TYPES | SegmentType::COURTESY_KEY_SIG_TYPES | SegmentType::COURTESY_CLEF_TYPES);
     }
 
-    bool is_time_tick_type() const { return segment_type_ == SegmentType::TIME_TICK; }
+    inline bool is_time_tick_type() const { return segment_type_ == SegmentType::TIME_TICK; }
 
-    bool is_right_aligned() const { return is_clef_type() || is_breath_type(); }
+    inline bool is_right_aligned() const { return is_clef_type() || is_breath_type(); }
 
-    bool is_mm_rest_segment() const {
+    inline bool is_mm_rest_segment() const {
         if (!is_chord_rest_type()) return false;
         EngravingItem *first = element(0);
         return first && first->is_mm_rest();
@@ -490,21 +492,21 @@ public:
 
     bool has_accidentals() const;
 
-    const loia::Vec<GraceNotesGroup *> &pre_appended_items() const { return pre_appended_items_; }
+    inline const loia::Vec<GraceNotesGroup *> &pre_appended_items() const { return pre_appended_items_; }
 
-    GraceNotesGroup *pre_appended_item(track_idx_t track) const {
+    inline GraceNotesGroup *pre_appended_item(track_idx_t track) const {
         return track < pre_appended_items_.size() ? pre_appended_items_[track] : nullptr;
     }
 
-    bool has_pre_appended_items() const { return pre_appended_count_ != 0; }
+    inline bool has_pre_appended_items() const { return pre_appended_count_ != 0; }
 
-    bool has_pre_appended_shapes() const { return has_pre_appended_shapes_ != 0; }
+    inline bool has_pre_appended_shapes() const { return has_pre_appended_shapes_ != 0; }
 
-    void mark_pre_appended_shapes() { has_pre_appended_shapes_ = 1; }
+    inline void mark_pre_appended_shapes() { has_pre_appended_shapes_ = 1; }
 
-    void clear_pre_appended_shapes() { has_pre_appended_shapes_ = 0; }
+    inline void clear_pre_appended_shapes() { has_pre_appended_shapes_ = 0; }
 
-    void pre_append(GraceNotesGroup *item, track_idx_t track) {
+    inline void pre_append(GraceNotesGroup *item, track_idx_t track) {
         if (!item) {
             clear_pre_appended(track);
             return;
@@ -521,7 +523,7 @@ public:
         slot = item;
     }
 
-    void clear_pre_appended(track_idx_t track) {
+    inline void clear_pre_appended(track_idx_t track) {
         if (track >= pre_appended_items_.size()) {
             return;
         }
@@ -561,7 +563,7 @@ private:
     void init();
     void check_element(EngravingItem *, track_idx_t track);
 
-    void set_empty(bool val) const { set_flag(ElementFlag::EMPTY, val); }
+    inline void set_empty(bool val) const { set_flag(ElementFlag::EMPTY, val); }
 
     SegmentType segment_type_ = SegmentType::INVALID;
     loia::u32 seg_index_ = invalid_seg_index;
@@ -573,7 +575,7 @@ private:
 
     loia::Vec<ItemId> annotations_;
 
-    EngravingItem *resolve_effective_element(const LayoutData &ld, track_idx_t track) const {
+    inline EngravingItem *resolve_effective_element(const LayoutData &ld, track_idx_t track) const {
         const auto &suppressed = ld.suppressed_source_tracks;
         if (EngravingItem *el = element(track); el && !(track < suppressed.size() && suppressed[track])) return el;
         if (track < ld.display_copies.size() && ld.display_copies[track]) return ld.display_copies[track];
@@ -582,7 +584,7 @@ private:
 
     static constexpr loia::usize mask_words_for(loia::usize tracks) noexcept { return (tracks + 63) / 64; }
 
-    loia::usize element_rank(track_idx_t track) const noexcept {
+    inline loia::usize element_rank(track_idx_t track) const noexcept {
         const loia::usize word = track >> 6;
         const unsigned bit = static_cast<unsigned>(track & 63);
         loia::usize rank = 0;

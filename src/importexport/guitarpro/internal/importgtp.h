@@ -318,7 +318,7 @@ protected:
     void add_pop(Note *);
     bool create_tuning_string(int strings, int tuning[]); // returns useFlats
 
-    virtual loia::Optional<loia::Box<GP67DomBuilder>> create_gp_dom_builder() const { return loia::nullopt; }
+    virtual inline loia::Optional<loia::Box<GP67DomBuilder>> create_gp_dom_builder() const { return loia::nullopt; }
 
     [[nodiscard]] bool init_dynamics(loia::usize staves_num);
     void add_tunings();
@@ -340,15 +340,15 @@ public:
 
     GuitarPro(mu::engraving::MasterScore *, int v);
 
-    virtual ~GuitarPro() {}
+    virtual inline ~GuitarPro() {}
 
     virtual bool read(muse::io::IODevice *) = 0;
 
-    bool has_read_error() const { return read_error_.has_value(); }
+    inline bool has_read_error() const { return read_error_.has_value(); }
 
-    const loia::Optional<loia::String> &read_error() const { return read_error_; }
+    inline const loia::Optional<loia::String> &read_error() const { return read_error_; }
 
-    loia::String error(GuitarProError n) const { return muse::text_ops::from_utf8(errmsg[int(n)]); }
+    inline loia::String error(GuitarProError n) const { return muse::text_ops::from_utf8(errmsg[int(n)]); }
 };
 
 //---------------------------------------------------------
@@ -361,7 +361,7 @@ protected:
     int read_beat_effects(int track, mu::engraving::Segment *) override;
 
 public:
-    GuitarPro1(mu::engraving::MasterScore *s, int v) : GuitarPro(s, v) {}
+    inline GuitarPro1(mu::engraving::MasterScore *s, int v) : GuitarPro(s, v) {}
 
     bool read(muse::io::IODevice *) override;
 };
@@ -371,7 +371,7 @@ public:
 //---------------------------------------------------------
 
 struct GuitarPro2 : GuitarPro1 {
-    GuitarPro2(mu::engraving::MasterScore *s, int v) : GuitarPro1(s, v) {}
+    inline GuitarPro2(mu::engraving::MasterScore *s, int v) : GuitarPro1(s, v) {}
 
     bool read(muse::io::IODevice *) override;
 };
@@ -385,7 +385,7 @@ private:
     int read_beat_effects(int track, mu::engraving::Segment *segment) override;
 
 public:
-    GuitarPro3(mu::engraving::MasterScore *s, int v) : GuitarPro1(s, v) {}
+    inline GuitarPro3(mu::engraving::MasterScore *s, int v) : GuitarPro1(s, v) {}
 
     bool read(muse::io::IODevice *) override;
 };
@@ -405,7 +405,7 @@ private:
     int convert_g_p4_slide_num(int slide);
 
 public:
-    GuitarPro4(mu::engraving::MasterScore *s, int v) : GuitarPro(s, v) {}
+    inline GuitarPro4(mu::engraving::MasterScore *s, int v) : GuitarPro(s, v) {}
 
     bool read(muse::io::IODevice *) override;
 };
@@ -438,7 +438,7 @@ private:
     void add_glissandos();
 
 public:
-    GuitarPro5(mu::engraving::MasterScore *s, int v) : GuitarPro(s, v) {}
+    inline GuitarPro5(mu::engraving::MasterScore *s, int v) : GuitarPro(s, v) {}
 
     bool read(muse::io::IODevice *) override;
 };
@@ -471,7 +471,7 @@ private:
     void read_drum_note(Note *note, int element, int variation);
     void make_tie(Note *note);
 
-    int read_beat_effects(int /*track*/, mu::engraving::Segment *) override { return 0; }
+    inline int read_beat_effects(int /*track*/, mu::engraving::Segment *) override { return 0; }
 
     loia::HashMap<loia::Pair<int, int>, Note *> slide_map;
 
@@ -483,9 +483,9 @@ protected:
     virtual loia::Optional<loia::Box<GP67DomBuilder>> create_gp_dom_builder() const override;
 
 public:
-    GuitarPro6(mu::engraving::MasterScore *s) : GuitarPro(s, 6) {}
+    inline GuitarPro6(mu::engraving::MasterScore *s) : GuitarPro(s, 6) {}
 
-    GuitarPro6(mu::engraving::MasterScore *s, int v) : GuitarPro(s, v) {}
+    inline GuitarPro6(mu::engraving::MasterScore *s, int v) : GuitarPro(s, v) {}
 
     bool read(muse::io::IODevice *) override;
 };
@@ -495,7 +495,7 @@ private:
     virtual loia::Optional<loia::Box<GP67DomBuilder>> create_gp_dom_builder() const override;
 
 public:
-    GuitarPro7(mu::engraving::MasterScore *s) : GuitarPro6(s, 7) {}
+    inline GuitarPro7(mu::engraving::MasterScore *s) : GuitarPro6(s, 7) {}
 
     bool read(muse::io::IODevice *) override;
     GPProperties read_properties(loia::Vec<loia::u8> *data);

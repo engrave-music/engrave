@@ -58,11 +58,11 @@ struct OfflineRenderSession {
     // True while playback-harness capture or fault injection requires a single-threaded render.
     static bool serial_only();
 
-    OfflineControl &master_control() { return outer_master_; }
+    inline OfflineControl &master_control() { return outer_master_; }
 
-    loia::usize track_count() const noexcept { return tracks_.size(); }
+    inline loia::usize track_count() const noexcept { return tracks_.size(); }
 
-    const loia::Optional<StoreLimit> &store_limit() const noexcept { return store_limit_; }
+    inline const loia::Optional<StoreLimit> &store_limit() const noexcept { return store_limit_; }
 private:
     struct Slot {
         loia::Vec<float> buffer;

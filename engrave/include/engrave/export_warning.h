@@ -40,7 +40,7 @@ struct ExportWarning {
 
     ExportWarning(loia::String input_code, loia::String input_message, loia::Optional<ElementId> source);
 
-    ExportWarning(loia::String input_code, loia::String input_message, ExportWarningObject source)
+    inline ExportWarning(loia::String input_code, loia::String input_message, ExportWarningObject source)
         : code(loia::move(input_code)), message(loia::move(input_message)), object(loia::move(source)) {}
 };
 

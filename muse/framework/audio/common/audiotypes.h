@@ -94,7 +94,7 @@ struct OutputSpec {
                audio_channel_count == other.audio_channel_count;
     }
 
-    loia::String dump() const {
+    inline loia::String dump() const {
         return loia::format("sampleRate: {}, samplesPerChannel: {}, audioChannelCount: {}", sample_rate, samples_per_channel,
                             audio_channel_count);
     }
@@ -112,13 +112,13 @@ struct SoundTrackFormat {
     secs_t leading_silence_duration = 0.0;
     secs_t trailing_silence_duration = 0.0;
 
-    bool operator==(const SoundTrackFormat &other) const {
+    inline bool operator==(const SoundTrackFormat &other) const {
         return type == other.type && output_spec == other.output_spec && sample_format == other.sample_format &&
                bit_rate == other.bit_rate && leading_silence_duration == other.leading_silence_duration &&
                trailing_silence_duration == other.trailing_silence_duration;
     }
 
-    bool is_valid() const {
+    inline bool is_valid() const {
         if (!output_spec.is_valid()) {
             return false;
         }
@@ -169,7 +169,7 @@ struct AudioResourceMeta {
     AudioResourceAttributes attributes;
     loia::String type; // wire-string format identifier; see AudioResourceType enum below
 
-    loia::String attribute_val(const loia::String &key) const {
+    inline loia::String attribute_val(const loia::String &key) const {
         auto search = attributes.find(key);
         if (search != attributes.cend()) {
             return search->second;
@@ -177,13 +177,13 @@ struct AudioResourceMeta {
         return {};
     }
 
-    bool is_valid() const { return !id.empty() && !vendor.empty() && !type.empty(); }
+    inline bool is_valid() const { return !id.empty() && !vendor.empty() && !type.empty(); }
 
-    bool operator==(const AudioResourceMeta &other) const noexcept {
+    inline bool operator==(const AudioResourceMeta &other) const noexcept {
         return id == other.id && vendor == other.vendor && type == other.type && attributes == other.attributes;
     }
 
-    bool operator<(const AudioResourceMeta &other) const noexcept {
+    inline bool operator<(const AudioResourceMeta &other) const noexcept {
         if (id != other.id) {
             return id < other.id;
         }
@@ -340,7 +340,7 @@ struct AudioFxParams {
     AudioFxChainOrder chain_order = -1;
     bool active = false;
 
-    AudioFxType type() const {
+    inline AudioFxType type() const {
         switch (resource_type_from_string(resource_meta.type)) {
             case AudioResourceType::VST_PLUGIN: return AudioFxType::VST_FX;
             case AudioResourceType::NATIVE_EFFECT: return AudioFxType::MUSE_FX;
@@ -352,16 +352,16 @@ struct AudioFxParams {
         return AudioFxType::UNDEFINED;
     }
 
-    bool operator==(const AudioFxParams &other) const noexcept {
+    inline bool operator==(const AudioFxParams &other) const noexcept {
         return active == other.active && chain_order == other.chain_order && resource_meta == other.resource_meta &&
                categories == other.categories && configuration == other.configuration;
     }
 
-    bool operator<(const AudioFxParams &other) const noexcept {
+    inline bool operator<(const AudioFxParams &other) const noexcept {
         return resource_meta < other.resource_meta && chain_order < other.chain_order;
     }
 
-    bool is_valid() const { return resource_meta.is_valid(); }
+    inline bool is_valid() const { return resource_meta.is_valid(); }
 };
 
 using AudioFxChain = loia::FlatMap<AudioFxChainOrder, AudioFxParams>;
@@ -370,7 +370,7 @@ struct AuxSendParams {
     gain_t signal_amount = 0.f; // [0; 1]
     bool active = false;
 
-    bool operator==(const AuxSendParams &other) const noexcept {
+    inline bool operator==(const AuxSendParams &other) const noexcept {
         return real_is_equal(signal_amount, other.signal_amount) && active == other.active;
     }
 };
@@ -387,7 +387,9 @@ struct ControlParams {
     AutomatableValue<balance_t> balance;
     bool muted = false;
 
-    bool operator==(const ControlParams &other) const { return muted == other.muted && volume == other.volume && balance == other.balance; }
+    inline bool operator==(const ControlParams &other) const {
+        return muted == other.muted && volume == other.volume && balance == other.balance;
+    }
 };
 
 enum class AudioSourceType { UNDEFINED = -1, FLUID, VSTI, MUSE_SAMPLER };
@@ -408,11 +410,11 @@ struct AudioSourceParams {
     AudioResourceMeta resource_meta;
     AudioUnitConfig configuration;
 
-    AudioSourceType type() const { return source_type_from_resource_type(resource_meta.type); }
+    inline AudioSourceType type() const { return source_type_from_resource_type(resource_meta.type); }
 
-    bool is_valid() const { return type() != AudioSourceType::UNDEFINED && resource_meta.is_valid(); }
+    inline bool is_valid() const { return type() != AudioSourceType::UNDEFINED && resource_meta.is_valid(); }
 
-    bool operator==(const AudioSourceParams &other) const {
+    inline bool operator==(const AudioSourceParams &other) const {
         return type() == other.type() && resource_meta == other.resource_meta && configuration == other.configuration;
     }
 };
@@ -447,7 +449,7 @@ struct AudioDevice {
     AudioDeviceID id;
     loia::String name;
 
-    bool operator==(const AudioDevice &other) const { return id == other.id; }
+    inline bool operator==(const AudioDevice &other) const { return id == other.id; }
 };
 
 using AudioDeviceList = loia::Vec<AudioDevice>;
@@ -461,11 +463,11 @@ struct SoundPreset {
     bool is_default = false;
     SoundPresetAttributes attributes;
 
-    bool operator==(const SoundPreset &other) const {
+    inline bool operator==(const SoundPreset &other) const {
         return code == other.code && name == other.name && is_default == other.is_default && attributes == other.attributes;
     }
 
-    bool is_valid() const { return !code.empty(); }
+    inline bool is_valid() const { return !code.empty(); }
 };
 
 using SoundPresetList = loia::Vec<SoundPreset>;
@@ -489,7 +491,7 @@ struct InputProcessingProgress {
         secs_t start = 0.0;
         secs_t end = 0.0;
 
-        bool operator==(const ChunkInfo &c) const { return start == c.start && end == c.end; }
+        inline bool operator==(const ChunkInfo &c) const { return start == c.start && end == c.end; }
     };
 
     using ChunkInfoList = loia::Vec<ChunkInfo>;
@@ -531,13 +533,13 @@ struct TransportEvent {
         secs_t position = 0.;
     };
 
-    static TransportEvent play() { return {Type::PLAY, {}}; }
+    static inline TransportEvent play() { return {Type::PLAY, {}}; }
 
-    static TransportEvent pause() { return {Type::PAUSE, {}}; }
+    static inline TransportEvent pause() { return {Type::PAUSE, {}}; }
 
-    static TransportEvent stop() { return {Type::STOP, {}}; }
+    static inline TransportEvent stop() { return {Type::STOP, {}}; }
 
-    static TransportEvent seek(secs_t pos) { return {Type::SEEK, SeekData{pos}}; }
+    static inline TransportEvent seek(secs_t pos) { return {Type::SEEK, SeekData{pos}}; }
 
     Type type = Type::UNKNOWN;
     loia::Variant<loia::Monostate, SeekData> data;

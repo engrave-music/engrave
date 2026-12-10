@@ -58,7 +58,7 @@ struct Stream {
         return *this << loia::StrView(text.data(), static_cast<loia::usize>(text.size()));
     }
 
-    const loia::String &str() const noexcept { return buf_; }
+    inline const loia::String &str() const noexcept { return buf_; }
 
 private:
     loia::String buf_;

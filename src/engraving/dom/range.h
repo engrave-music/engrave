@@ -62,17 +62,17 @@ public:
 
     using WrittenChordMap = loia::HashMap<const Chord *, WrittenChordSpan>;
 
-    TrackList(ScoreRange *r) { range_ = r; }
+    inline TrackList(ScoreRange *r) { range_ = r; }
 
     ~TrackList();
 
-    Fraction ticks() const { return duration_; }
+    inline Fraction ticks() const { return duration_; }
 
-    ScoreRange *range() const { return range_; }
+    inline ScoreRange *range() const { return range_; }
 
-    track_idx_t track() const { return track_; }
+    inline track_idx_t track() const { return track_; }
 
-    void set_track(track_idx_t val) { track_ = val; }
+    inline void set_track(track_idx_t val) { track_ = val; }
 
     void read(const Segment *fs, const Segment *ls);
     bool write(Score *, const Fraction &, WrittenChordMap *written_chords = nullptr) const;
@@ -109,16 +109,16 @@ struct Annotation {
 //---------------------------------------------------------
 
 struct ScoreRange {
-    ScoreRange() {}
+    inline ScoreRange() {}
 
     ~ScoreRange();
     void read(Segment *first, Segment *last, bool read_spanner = true);
     bool write(Score *, const Fraction &) const;
     Fraction ticks() const;
 
-    Segment *first() const { return first_; }
+    inline Segment *first() const { return first_; }
 
-    Segment *last() const { return last_; }
+    inline Segment *last() const { return last_; }
 
     void fill(const Fraction &);
     bool truncate(const Fraction &);

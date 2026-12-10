@@ -40,30 +40,30 @@ public:
     MeasureRepeat(const MeasureRepeat &);
     MeasureRepeat &operator=(const MeasureRepeat &) = delete;
 
-    EngravingItem *linked_clone_impl() { return EngravingItem::linked_clone_impl(); }
+    inline EngravingItem *linked_clone_impl() { return EngravingItem::linked_clone_impl(); }
 
     static constexpr int max_num_measures = 4;
 
     void set_num_measures(int n);
 
-    int num_measures() const { return num_measures_; }
+    inline int num_measures() const { return num_measures_; }
 
-    void set_number_offset(const Spatium y) { number_offset_ = y; }
+    inline void set_number_offset(const Spatium y) { number_offset_ = y; }
 
-    Spatium number_offset() const { return number_offset_; }
+    inline Spatium number_offset() const { return number_offset_; }
 
     Measure *first_measure_of_group() const;
     const Measure *referring_measure(const Measure *measure) const;
 
     Fraction ticks_impl() const;
 
-    Fraction actual_ticks() const { return raw_ticks(); }
+    inline Fraction actual_ticks() const { return raw_ticks(); }
 
     PropertyValue property_default_impl(Pid) const;
     bool set_property_impl(Pid, const PropertyValue &);
     PropertyValue get_property_impl(Pid) const;
 
-    bool place_multiple_impl() const { return num_measures() == 1; } // prevent overlapping additions with range selection
+    inline bool place_multiple_impl() const { return num_measures() == 1; } // prevent overlapping additions with range selection
 
     RectF number_rect_impl() const;
 
@@ -73,13 +73,13 @@ public:
         SymId sym_id = SymId::NO_SYM;
         SymIdList number_sym;
 
-        void set_sym_id(SymId id) { sym_id = id; }
+        inline void set_sym_id(SymId id) { sym_id = id; }
 
-        void set_number_sym(int n) { number_sym = time_sig_sym_ids_from_string(muse::text_ops::number(n)); }
+        inline void set_number_sym(int n) { number_sym = time_sig_sym_ids_from_string(muse::text_ops::number(n)); }
 
-        void set_number_sym(const loia::String &s) { number_sym = time_sig_sym_ids_from_string(s); }
+        inline void set_number_sym(const loia::String &s) { number_sym = time_sig_sym_ids_from_string(s); }
 
-        void clear_number_sym() { number_sym.clear(); }
+        inline void clear_number_sym() { number_sym.clear(); }
 
         LineF extender_line_left = LineF();
         LineF extender_line_right = LineF();

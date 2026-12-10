@@ -44,9 +44,9 @@ public:
 
     void set_channel() const;
 
-    loia::Vec<int> endings() const { return endings_; }
+    inline loia::Vec<int> endings() const { return endings_; }
 
-    loia::Vec<int> &endings() { return endings_; }
+    inline loia::Vec<int> &endings() { return endings_; }
 
     void set_endings(const loia::Vec<int> &l);
     void set_text(const loia::String &s);
@@ -58,7 +58,7 @@ public:
     void set_volta_type(Volta::Type); // deprecated
     Type volta_type() const;          // deprecated
 
-    bool is_first_volta() const { return endings_.size() == 1 && has_ending(1); }
+    inline bool is_first_volta() const { return endings_.size() == 1 && has_ending(1); }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);

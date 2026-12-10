@@ -41,14 +41,14 @@ struct AutomationPoint {
 
         static constexpr Ease none() { return {}; }
 
-        bool is_none() const { return *this == none(); }
+        inline bool is_none() const { return *this == none(); }
 
-        bool operator==(const Ease &e) const noexcept { return t == e.t && value == e.value; }
+        inline bool operator==(const Ease &e) const noexcept { return t == e.t && value == e.value; }
     };
 
     //! NOTE: arrival value equals whatever precedes this point in the curve
     struct ArrivalFromPrevious {
-        bool operator==(const ArrivalFromPrevious &) const noexcept { return true; }
+        inline bool operator==(const ArrivalFromPrevious &) const noexcept { return true; }
     };
 
     //! NOTE: arrival value is an explicit number
@@ -56,7 +56,7 @@ struct AutomationPoint {
         real_t value = 0.;
         Ease ease;
 
-        bool operator==(const ExplicitArrival &o) const noexcept { return value == o.value && ease == o.ease; }
+        inline bool operator==(const ExplicitArrival &o) const noexcept { return value == o.value && ease == o.ease; }
     };
 
     using InValue = loia::Variant<ArrivalFromPrevious, ExplicitArrival>;
@@ -64,7 +64,7 @@ struct AutomationPoint {
     InValue in_value = ArrivalFromPrevious{};
     real_t out_value = 0.;
 
-    bool operator==(const AutomationPoint &p) const noexcept { return in_value == p.in_value && out_value == p.out_value; }
+    inline bool operator==(const AutomationPoint &p) const noexcept { return in_value == p.in_value && out_value == p.out_value; }
 };
 
 template <typename KeyT>

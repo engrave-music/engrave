@@ -231,9 +231,9 @@ public:
     // A very small fraction, corresponds to 1 MIDI tick
     static constexpr Fraction eps() noexcept { return Fraction(1, Constants::division * 4); }
 
-    loia::String to_string() const { return muse::text_ops::arg("%1/%2", numerator_, denominator_); }
+    inline loia::String to_string() const { return muse::text_ops::arg("%1/%2", numerator_, denominator_); }
 
-    static Fraction from_string(loia::StrView str, bool *ok = nullptr) {
+    static inline Fraction from_string(loia::StrView str, bool *ok = nullptr) {
         const auto i = str.find('/');
         if (!i) {
             return Fraction(muse::text_ops::to_int(str, ok), 1);

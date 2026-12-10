@@ -60,7 +60,7 @@ private:
 public:
     ~BarLine();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         el_.clear();
         EngravingItem::clear_dom_links_for_rollback();
     }
@@ -77,35 +77,35 @@ public:
     void add_impl(EngravingItem *);
     void remove_impl(EngravingItem *);
 
-    Segment *segment() const { return to_segment(ownership_parent()); }
+    inline Segment *segment() const { return to_segment(ownership_parent()); }
 
-    Measure *measure() const { return ownership_parent() ? to_measure(ownership_parent()->ownership_parent()) : nullptr; }
+    inline Measure *measure() const { return ownership_parent() ? to_measure(ownership_parent()->ownership_parent()) : nullptr; }
 
-    void set_span_staff(const bool val) { span_staff_ = val; }
+    inline void set_span_staff(const bool val) { span_staff_ = val; }
 
-    void set_span_from(int val) { span_from_ = val; }
+    inline void set_span_from(int val) { span_from_ = val; }
 
-    void set_span_to(int val) { span_to_ = val; }
+    inline void set_span_to(int val) { span_to_ = val; }
 
     void set_show_tips(bool val);
 
-    bool span_staff() const { return span_staff_; }
+    inline bool span_staff() const { return span_staff_; }
 
-    int span_from() const { return span_from_; }
+    inline int span_from() const { return span_from_; }
 
-    int span_to() const { return span_to_; }
+    inline int span_to() const { return span_to_; }
 
     bool show_tips() const;
 
-    DomHandleRange<EngravingItem> el() const noexcept { return DomHandleRange<EngravingItem>(score(), el_.as_span()); }
+    inline DomHandleRange<EngravingItem> el() const noexcept { return DomHandleRange<EngravingItem>(score(), el_.as_span()); }
 
-    const loia::Vec<ItemId> &el_ids() const noexcept { return el_; }
+    inline const loia::Vec<ItemId> &el_ids() const noexcept { return el_; }
 
-    void set_bar_line_type(BarLineType i) { bar_line_type_ = i; }
+    inline void set_bar_line_type(BarLineType i) { bar_line_type_ = i; }
 
-    BarLineType bar_line_type() const { return bar_line_type_; }
+    inline BarLineType bar_line_type() const { return bar_line_type_; }
 
-    BarLineType display_bar_line_type() const { return ldata()->bar_line_type.value_or(bar_line_type_); }
+    inline BarLineType display_bar_line_type() const { return ldata()->bar_line_type.value_or(bar_line_type_); }
 
     bool is_top() const;
     bool is_bottom() const;
@@ -116,9 +116,9 @@ public:
     void change_property_impl(Pid id, const PropertyValue &, PropertyFlags ps);
     EngravingObject *property_delegate_impl(Pid) const;
 
-    void set_play_count(int play_count) { play_count_ = play_count; }
+    inline void set_play_count(int play_count) { play_count_ = play_count; }
 
-    int play_count() const { return play_count_; }
+    inline int play_count() const { return play_count_; }
 
     PlayCountText *play_count_text() const;
 

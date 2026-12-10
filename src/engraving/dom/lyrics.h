@@ -56,47 +56,47 @@ public:
 
     ~Lyrics();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         separator_ = {};
         EngravingItem::clear_dom_links_for_rollback();
     }
 
-    Segment *segment() const { return to_segment(ownership_parent()->ownership_parent()); }
+    inline Segment *segment() const { return to_segment(ownership_parent()->ownership_parent()); }
 
-    Measure *measure() const { return to_measure(ownership_parent()->ownership_parent()->ownership_parent()); }
+    inline Measure *measure() const { return to_measure(ownership_parent()->ownership_parent()->ownership_parent()); }
 
-    ChordRest *chord_rest() const { return to_chord_rest(ownership_parent()); }
+    inline ChordRest *chord_rest() const { return to_chord_rest(ownership_parent()); }
 
-    void set_verse(int n) { verse_ = n; }
+    inline void set_verse(int n) { verse_ = n; }
 
-    int verse() const { return verse_; }
+    inline int verse() const { return verse_; }
 
-    bool is_even() const { return verse_ % 2; }
+    inline bool is_even() const { return verse_ % 2; }
 
-    void set_syllabic(LyricsSyllabic s) { syllabic_ = s; }
+    inline void set_syllabic(LyricsSyllabic s) { syllabic_ = s; }
 
-    LyricsSyllabic syllabic() const { return syllabic_; }
+    inline LyricsSyllabic syllabic() const { return syllabic_; }
 
     void add_impl(EngravingItem *);
     void remove_impl(EngravingItem *);
 
-    const Fraction &ticks() const { return ticks_; }
+    inline const Fraction &ticks() const { return ticks_; }
 
-    void set_ticks(const Fraction &tick) { ticks_ = tick; }
+    inline void set_ticks(const Fraction &tick) { ticks_ = tick; }
 
     Fraction end_tick() const;
     void remove_from_score();
 
     void adjust_previous();
 
-    bool need_remove_invalid_segments() const { return need_remove_invalid_segments_; }
+    inline bool need_remove_invalid_segments() const { return need_remove_invalid_segments_; }
 
     void set_need_remove_invalid_segments();
     void remove_invalid_segments();
 
     LyricsLine *separator() const;
 
-    LyricsLineId separator_id() const noexcept { return separator_; }
+    inline LyricsLineId separator_id() const noexcept { return separator_; }
 
     void set_separator(LyricsLine *s);
 
@@ -115,9 +115,9 @@ public:
     double y_relative_to_staff() const;
     void set_y_relative_to_staff(double y);
 
-    bool avoid_barlines() const { return avoid_barlines_; }
+    inline bool avoid_barlines() const { return avoid_barlines_; }
 
-    void set_avoid_barlines(bool v) { avoid_barlines_ = v; }
+    inline void set_avoid_barlines(bool v) { avoid_barlines_ = v; }
 
 private:
 
@@ -175,13 +175,13 @@ public:
 
     Lyrics *next_lyrics() const;
 
-    LyricsId next_lyrics_id() const noexcept { return next_lyrics_; }
+    inline LyricsId next_lyrics_id() const noexcept { return next_lyrics_; }
 
     void set_next_lyrics(Lyrics *l);
 
     bool is_end_melisma() const;
 
-    bool is_dash() const { return !is_end_melisma(); }
+    inline bool is_dash() const { return !is_end_melisma(); }
 
     int verse() const;
     bool lyrics_place_above() const;
@@ -224,19 +224,19 @@ public:
 
     void do_compute_end_element_impl();
 
-    Lyrics *lyrics_impl() const { return nullptr; }
+    inline Lyrics *lyrics_impl() const { return nullptr; }
 
-    void set_is_end_melisma(bool val) { is_end_melisma_ = val; }
+    inline void set_is_end_melisma(bool val) { is_end_melisma_ = val; }
 
-    bool is_end_melisma_impl() const { return is_end_melisma_; }
+    inline bool is_end_melisma_impl() const { return is_end_melisma_; }
 
-    void set_verse(int val) { verse_ = val; }
+    inline void set_verse(int val) { verse_ = val; }
 
-    int verse() const { return verse_; }
+    inline int verse() const { return verse_; }
 
-    void set_center_between_staves(AutoOnOff v) { center_between_staves_ = v; }
+    inline void set_center_between_staves(AutoOnOff v) { center_between_staves_ = v; }
 
-    AutoOnOff center_between_staves() const { return center_between_staves_; }
+    inline AutoOnOff center_between_staves() const { return center_between_staves_; }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);

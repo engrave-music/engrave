@@ -50,25 +50,25 @@ enum class HarmonyRenderItemType : unsigned char { TEXT, PAREN };
 struct HarmonyRenderItemCommon {
     HarmonyRenderItemCommon() noexcept = default;
 
-    HarmonyRenderItemCommon(bool align, double input_x, double input_y) noexcept : h_align_(align), pos_(input_x, input_y) {}
+    inline HarmonyRenderItemCommon(bool align, double input_x, double input_y) noexcept : h_align_(align), pos_(input_x, input_y) {}
 
-    PointF pos() const noexcept { return pos_ + offset_; }
+    inline PointF pos() const noexcept { return pos_ + offset_; }
 
-    double x() const noexcept { return pos_.x(); }
+    inline double x() const noexcept { return pos_.x(); }
 
-    double y() const noexcept { return pos_.y(); }
+    inline double y() const noexcept { return pos_.y(); }
 
-    void movex(double v) noexcept { pos_.rx() += v; }
+    inline void movex(double v) noexcept { pos_.rx() += v; }
 
-    void movey(double v) noexcept { pos_.ry() += v; }
+    inline void movey(double v) noexcept { pos_.ry() += v; }
 
-    void setx(double v) noexcept { pos_.rx() = v; }
+    inline void setx(double v) noexcept { pos_.rx() = v; }
 
-    void sety(double v) noexcept { pos_.ry() = v; }
+    inline void sety(double v) noexcept { pos_.ry() = v; }
 
-    void set_offset(const PointF &p) noexcept { offset_ = p; }
+    inline void set_offset(const PointF &p) noexcept { offset_ = p; }
 
-    bool align() const noexcept { return h_align_; }
+    inline bool align() const noexcept { return h_align_; }
 
 private:
     bool h_align_ = true;
@@ -77,7 +77,7 @@ private:
 };
 
 struct ChordSymbolParen : HarmonyRenderItemCommon {
-    ChordSymbolParen(DirectionH dir, bool h_align, double input_x, double input_y) noexcept
+    inline ChordSymbolParen(DirectionH dir, bool h_align, double input_x, double input_y) noexcept
         : HarmonyRenderItemCommon(h_align, input_x, input_y) {
         paren.direction = dir;
         paren.generated = true;
@@ -89,9 +89,9 @@ struct ChordSymbolParen : HarmonyRenderItemCommon {
     ChordSymbolParen &operator=(ChordSymbolParen &&) noexcept = default;
     ~ChordSymbolParen() noexcept = default;
 
-    RectF bounding_rect() const { return paren.bbox(); }
+    inline RectF bounding_rect() const { return paren.bbox(); }
 
-    RectF tight_bounding_rect() const { return paren.bbox(); }
+    inline RectF tight_bounding_rect() const { return paren.bbox(); }
 
     double top = loia::max_value<double>();
     double bottom = -loia::max_value<double>();
@@ -99,13 +99,13 @@ struct ChordSymbolParen : HarmonyRenderItemCommon {
 
     ParenthesisData paren;
 
-    double height() const { return paren.bbox().height(); }
+    inline double height() const { return paren.bbox().height(); }
 
-    double left_padding() const noexcept { return paren.direction == DirectionH::LEFT ? outer_padding : inner_padding; }
+    inline double left_padding() const noexcept { return paren.direction == DirectionH::LEFT ? outer_padding : inner_padding; }
 
-    double right_padding() const noexcept { return paren.direction == DirectionH::LEFT ? inner_padding : outer_padding; }
+    inline double right_padding() const noexcept { return paren.direction == DirectionH::LEFT ? inner_padding : outer_padding; }
 
-    HarmonyRenderItemType type() const noexcept { return HarmonyRenderItemType::PAREN; }
+    inline HarmonyRenderItemType type() const noexcept { return HarmonyRenderItemType::PAREN; }
 
 private:
     static constexpr double inner_padding = 0.05;
@@ -118,23 +118,23 @@ struct TextSegment : HarmonyRenderItemCommon {
     RectF bounding_rect() const;
     RectF tight_bounding_rect() const;
 
-    void set_text(const loia::String &t) { text_ = t; }
+    inline void set_text(const loia::String &t) { text_ = t; }
 
-    const loia::String &text() const noexcept { return text_; }
+    inline const loia::String &text() const noexcept { return text_; }
 
-    const muse::draw::Font &font() const noexcept { return font_; }
+    inline const muse::draw::Font &font() const noexcept { return font_; }
 
     void set_font(const muse::draw::Font &f);
 
-    double left_padding() const noexcept { return 0.0; }
+    inline double left_padding() const noexcept { return 0.0; }
 
-    double right_padding() const noexcept { return 0.0; }
+    inline double right_padding() const noexcept { return 0.0; }
 
-    double height() const { return tight_bounding_rect().height(); }
+    inline double height() const { return tight_bounding_rect().height(); }
 
-    HarmonyRenderItemType type() const noexcept { return HarmonyRenderItemType::TEXT; }
+    inline HarmonyRenderItemType type() const noexcept { return HarmonyRenderItemType::TEXT; }
 
-    TextSegment(const loia::String &s, const muse::draw::Font &f, double input_x, double input_y, bool align)
+    inline TextSegment(const loia::String &s, const muse::draw::Font &f, double input_x, double input_y, bool align)
         : HarmonyRenderItemCommon(align, input_x, input_y) {
         set_text(s);
         set_font(f);
@@ -149,9 +149,9 @@ struct HarmonyRenderItem {
     using trivially_relocatable_self = HarmonyRenderItem;
     using Payload = loia::Variant<TextSegment, ChordSymbolParen>;
 
-    HarmonyRenderItem(TextSegment seg) noexcept : payload_(loia::move(seg)) {}
+    inline HarmonyRenderItem(TextSegment seg) noexcept : payload_(loia::move(seg)) {}
 
-    HarmonyRenderItem(ChordSymbolParen paren) noexcept : payload_(loia::move(paren)) {}
+    inline HarmonyRenderItem(ChordSymbolParen paren) noexcept : payload_(loia::move(paren)) {}
 
     HarmonyRenderItem(const HarmonyRenderItem &) = delete;
     HarmonyRenderItem &operator=(const HarmonyRenderItem &) = delete;
@@ -159,75 +159,75 @@ struct HarmonyRenderItem {
     HarmonyRenderItem &operator=(HarmonyRenderItem &&) noexcept = default;
     ~HarmonyRenderItem() noexcept = default;
 
-    PointF pos() const noexcept {
+    inline PointF pos() const noexcept {
         return loia::visit([](const auto &item) noexcept { return item.pos(); }, payload_);
     }
 
-    double x() const noexcept {
+    inline double x() const noexcept {
         return loia::visit([](const auto &item) noexcept { return item.x(); }, payload_);
     }
 
-    double y() const noexcept {
+    inline double y() const noexcept {
         return loia::visit([](const auto &item) noexcept { return item.y(); }, payload_);
     }
 
-    void movex(double v) noexcept {
+    inline void movex(double v) noexcept {
         loia::visit([v](auto &item) noexcept { item.movex(v); }, payload_);
     }
 
-    void movey(double v) noexcept {
+    inline void movey(double v) noexcept {
         loia::visit([v](auto &item) noexcept { item.movey(v); }, payload_);
     }
 
-    void setx(double v) noexcept {
+    inline void setx(double v) noexcept {
         loia::visit([v](auto &item) noexcept { item.setx(v); }, payload_);
     }
 
-    void sety(double v) noexcept {
+    inline void sety(double v) noexcept {
         loia::visit([v](auto &item) noexcept { item.sety(v); }, payload_);
     }
 
-    void set_offset(const PointF &p) noexcept {
+    inline void set_offset(const PointF &p) noexcept {
         loia::visit([&p](auto &item) noexcept { item.set_offset(p); }, payload_);
     }
 
-    bool align() const noexcept {
+    inline bool align() const noexcept {
         return loia::visit([](const auto &item) noexcept { return item.align(); }, payload_);
     }
 
-    double height() const {
+    inline double height() const {
         return loia::visit([](const auto &item) { return item.height(); }, payload_);
     }
 
-    RectF bounding_rect() const {
+    inline RectF bounding_rect() const {
         return loia::visit([](const auto &item) { return item.bounding_rect(); }, payload_);
     }
 
-    RectF tight_bounding_rect() const {
+    inline RectF tight_bounding_rect() const {
         return loia::visit([](const auto &item) { return item.tight_bounding_rect(); }, payload_);
     }
 
-    double left_padding() const {
+    inline double left_padding() const {
         return loia::visit([](const auto &item) { return item.left_padding(); }, payload_);
     }
 
-    double right_padding() const {
+    inline double right_padding() const {
         return loia::visit([](const auto &item) { return item.right_padding(); }, payload_);
     }
 
-    HarmonyRenderItemType type() const noexcept { return static_cast<HarmonyRenderItemType>(payload_.index()); }
+    inline HarmonyRenderItemType type() const noexcept { return static_cast<HarmonyRenderItemType>(payload_.index()); }
 
-    TextSegment *as_text() noexcept { return loia::get_if<TextSegment>(&payload_); }
+    inline TextSegment *as_text() noexcept { return loia::get_if<TextSegment>(&payload_); }
 
-    const TextSegment *as_text() const noexcept { return loia::get_if<TextSegment>(&payload_); }
+    inline const TextSegment *as_text() const noexcept { return loia::get_if<TextSegment>(&payload_); }
 
-    ChordSymbolParen *as_paren() noexcept { return loia::get_if<ChordSymbolParen>(&payload_); }
+    inline ChordSymbolParen *as_paren() noexcept { return loia::get_if<ChordSymbolParen>(&payload_); }
 
-    const ChordSymbolParen *as_paren() const noexcept { return loia::get_if<ChordSymbolParen>(&payload_); }
+    inline const ChordSymbolParen *as_paren() const noexcept { return loia::get_if<ChordSymbolParen>(&payload_); }
 
-    Payload &payload() noexcept { return payload_; }
+    inline Payload &payload() noexcept { return payload_; }
 
-    const Payload &payload() const noexcept { return payload_; }
+    inline const Payload &payload() const noexcept { return payload_; }
 
 private:
     Payload payload_;
@@ -243,35 +243,35 @@ struct HarmonyRenderItems {
     HarmonyRenderItems &operator=(HarmonyRenderItems &&) noexcept = default;
     ~HarmonyRenderItems() noexcept = default;
 
-    const loia::Vec<HarmonyRenderItem> &value() const noexcept { return items_; }
+    inline const loia::Vec<HarmonyRenderItem> &value() const noexcept { return items_; }
 
-    loia::Vec<HarmonyRenderItem> &mut_value() noexcept { return items_; }
+    inline loia::Vec<HarmonyRenderItem> &mut_value() noexcept { return items_; }
 
-    const loia::Vec<HarmonyRenderItem> &operator()() const noexcept { return items_; }
+    inline const loia::Vec<HarmonyRenderItem> &operator()() const noexcept { return items_; }
 
-    bool empty() const noexcept { return items_.empty(); }
+    inline bool empty() const noexcept { return items_.empty(); }
 
-    loia::usize size() const noexcept { return items_.size(); }
+    inline loia::usize size() const noexcept { return items_.size(); }
 
-    HarmonyRenderItem &front() noexcept { return items_.front(); }
+    inline HarmonyRenderItem &front() noexcept { return items_.front(); }
 
-    const HarmonyRenderItem &front() const noexcept { return items_.front(); }
+    inline const HarmonyRenderItem &front() const noexcept { return items_.front(); }
 
-    HarmonyRenderItem &back() noexcept { return items_.back(); }
+    inline HarmonyRenderItem &back() noexcept { return items_.back(); }
 
-    const HarmonyRenderItem &back() const noexcept { return items_.back(); }
+    inline const HarmonyRenderItem &back() const noexcept { return items_.back(); }
 
-    HarmonyRenderItem &operator[](loia::usize i) noexcept { return items_[i]; }
+    inline HarmonyRenderItem &operator[](loia::usize i) noexcept { return items_[i]; }
 
-    const HarmonyRenderItem &operator[](loia::usize i) const noexcept { return items_[i]; }
+    inline const HarmonyRenderItem &operator[](loia::usize i) const noexcept { return items_[i]; }
 
-    auto begin() noexcept { return items_.begin(); }
+    inline auto begin() noexcept { return items_.begin(); }
 
-    auto end() noexcept { return items_.end(); }
+    inline auto end() noexcept { return items_.end(); }
 
-    auto begin() const noexcept { return items_.begin(); }
+    inline auto begin() const noexcept { return items_.begin(); }
 
-    auto end() const noexcept { return items_.end(); }
+    inline auto end() const noexcept { return items_.end(); }
 
     void clear() noexcept;
     void push(HarmonyRenderItem item);
@@ -296,31 +296,31 @@ struct HDegree;
 //---------------------------------------------------------
 
 struct HarmonyInfo {
-    HarmonyInfo(int id, int root_tpc, int bass_tpc, loia::String text_name, ParsedChord *pc, Score *score)
+    inline HarmonyInfo(int id, int root_tpc, int bass_tpc, loia::String text_name, ParsedChord *pc, Score *score)
         : id_(id), root_tpc_(root_tpc), bass_tpc_(bass_tpc), text_name_(text_name), parsed_chord_(pc), score_(score) {}
 
-    HarmonyInfo(Score *score) : score_(score) {}
+    inline HarmonyInfo(Score *score) : score_(score) {}
 
     HarmonyInfo(const HarmonyInfo &h);
     ~HarmonyInfo();
 
-    int id() const { return id_; }
+    inline int id() const { return id_; }
 
-    void set_id(int v) { id_ = v; }
+    inline void set_id(int v) { id_ = v; }
 
-    int root_tpc() const { return root_tpc_; }
+    inline int root_tpc() const { return root_tpc_; }
 
-    void set_root_tpc(int v) { root_tpc_ = v; }
+    inline void set_root_tpc(int v) { root_tpc_ = v; }
 
-    int bass_tpc() const { return bass_tpc_; }
+    inline int bass_tpc() const { return bass_tpc_; }
 
-    void set_bass_tpc(int v) { bass_tpc_ = v; }
+    inline void set_bass_tpc(int v) { bass_tpc_ = v; }
 
-    loia::String text_name() const { return text_name_; }
+    inline loia::String text_name() const { return text_name_; }
 
-    void set_text_name(const loia::String &v) { text_name_ = v; }
+    inline void set_text_name(const loia::String &v) { text_name_ = v; }
 
-    ChordList *chord_list() const { return score_ ? score_->chord_list() : nullptr; }
+    inline ChordList *chord_list() const { return score_ ? score_->chord_list() : nullptr; }
 
     const ChordDescription *descr() const;
     const ChordDescription *descr(const loia::String &, const ParsedChord *pc = 0) const;
@@ -328,9 +328,9 @@ struct HarmonyInfo {
     const ChordDescription *get_description(const loia::String &, const ParsedChord *pc = 0);
     const ChordDescription *generate_description();
 
-    void set_parsed_chord(ParsedChord *v) { parsed_chord_ = v; }
+    inline void set_parsed_chord(ParsedChord *v) { parsed_chord_ = v; }
 
-    ParsedChord *parsed_chord() const { return parsed_chord_; }
+    inline ParsedChord *parsed_chord() const { return parsed_chord_; }
 
     ParsedChord *get_parsed_chord();
 
@@ -365,24 +365,24 @@ public:
     Harmony(const Harmony &);
     ~Harmony();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         realized_harmony_.set_harmony(nullptr);
         EngravingItem::clear_dom_links_for_rollback();
     }
 
-    void rebind_realized_harmony_after_restore() noexcept { realized_harmony_.set_harmony(this); }
+    inline void rebind_realized_harmony_after_restore() noexcept { realized_harmony_.set_harmony(this); }
 
     int id() const; // WILL BE DEPRECATED AFTER RelaizedHarmony IS UPDATED
 
-    bool play() const { return play_; }
+    inline bool play() const { return play_; }
 
-    void set_bass_case(NoteCaseType c) { bass_case_ = c; }
+    inline void set_bass_case(NoteCaseType c) { bass_case_ = c; }
 
-    NoteCaseType bass_case() const { return bass_case_; }
+    inline NoteCaseType bass_case() const { return bass_case_; }
 
-    void set_root_case(NoteCaseType c) { root_case_ = c; }
+    inline void set_root_case(NoteCaseType c) { root_case_ = c; }
 
-    NoteCaseType root_case() const { return root_case_; }
+    inline NoteCaseType root_case() const { return root_case_; }
 
     Segment *get_parent_seg() const;
     FretDiagram *get_parent_fret_diagram() const;
@@ -403,7 +403,7 @@ public:
     void add_degree(const HDegree &d);
     const loia::Vec<HDegree> &degree_list() const;
 
-    HarmonyType harmony_type() const { return harmony_type_; }
+    inline HarmonyType harmony_type() const { return harmony_type_; }
 
     void set_harmony_type(HarmonyType val);
 
@@ -412,11 +412,11 @@ public:
     void after_read();
     void render();
 
-    bool is_polychord() const { return chords_.size() > 1; }
+    inline bool is_polychord() const { return chords_.size() > 1; }
 
-    const loia::Vec<HarmonyInfo *> chords() const { return chords_; }
+    inline const loia::Vec<HarmonyInfo *> chords() const { return chords_; }
 
-    void add_chord(HarmonyInfo *info) { chords_.push_back(info); }
+    inline void add_chord(HarmonyInfo *info) { chords_.push_back(info); }
 
     bool has_modifiers() const;
 
@@ -447,28 +447,28 @@ public:
 
     double mag_impl() const;
 
-    double bass_scale() const { return bass_scale_; }
+    inline double bass_scale() const { return bass_scale_; }
 
-    void set_bass_scale(double v) { bass_scale_ = v; }
+    inline void set_bass_scale(double v) { bass_scale_ = v; }
 
     void set_color_impl(const Color &color);
 
-    bool do_not_stack_modifiers() const { return do_not_stack_modifiers_; }
+    inline bool do_not_stack_modifiers() const { return do_not_stack_modifiers_; }
 
     NoteCaseType root_render_case(HarmonyInfo *info) const;
     NoteCaseType bass_render_case() const;
 
-    FontStyle font_style_impl() const { return font_style_; }
+    inline FontStyle font_style_impl() const { return font_style_; }
 
-    loia::String family_impl() const { return font_family_; }
+    inline loia::String family_impl() const { return font_family_; }
 
-    double size_impl() const { return font_size_; }
+    inline double size_impl() const { return font_size_; }
 
-    void set_font_style_impl(const FontStyle &val) { font_style_ = val; }
+    inline void set_font_style_impl(const FontStyle &val) { font_style_ = val; }
 
-    void set_family_impl(const loia::String &val) { font_family_ = val; }
+    inline void set_family_impl(const loia::String &val) { font_family_ = val; }
 
-    void set_size_impl(const double &val) { font_size_ = val; }
+    inline void set_size_impl(const double &val) { font_size_ = val; }
 
     struct LayoutData : public TextBase::LayoutData {
         ld_field<double> harmony_height = {"[Harmony] harmonyHeight", 0.0}; // used for calculating the height is frame while editing.

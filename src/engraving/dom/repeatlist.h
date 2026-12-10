@@ -59,9 +59,9 @@ public:
     int end_tick() const;
     void pop_measure();
 
-    Measure const *first_measure() const { return measure_list_.empty() ? nullptr : measure_list_.front(); }
+    inline Measure const *first_measure() const { return measure_list_.empty() ? nullptr : measure_list_.front(); }
 
-    Measure const *last_measure() const { return measure_list_.empty() ? nullptr : measure_list_.back(); }
+    inline Measure const *last_measure() const { return measure_list_.empty() ? nullptr : measure_list_.back(); }
 
     const loia::Vec<const Measure *> &measure_list() const;
 
@@ -93,11 +93,11 @@ public:
     // Returns whether the published repeat structure changed.
     bool update(bool expand);
 
-    void set_score_changed() { score_changed_ = true; }
+    inline void set_score_changed() { score_changed_ = true; }
 
     void reset_for_rollback();
 
-    const Score *score() const { return score_; }
+    inline const Score *score() const { return score_; }
 
     int utick2tick(int tick) const;
     int tick2utick(int tick) const;

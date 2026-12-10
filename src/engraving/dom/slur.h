@@ -37,7 +37,7 @@ public:
         bool left = false;
         bool right = false;
 
-        void reset() {
+        inline void reset() {
             left = false;
             right = false;
         }
@@ -46,7 +46,7 @@ public:
     /// temporary HACK for correct guitar pro import
     enum ConnectedElement : unsigned char { NONE, GLISSANDO };
 
-    ~Slur() {}
+    inline ~Slur() {}
 
     void set_track_impl(track_idx_t val);
 
@@ -57,9 +57,9 @@ public:
     bool is_cross_staff();
     bool has_cross_beams();
 
-    const StemFloated &stem_floated() const { return stem_floated_; }
+    inline const StemFloated &stem_floated() const { return stem_floated_; }
 
-    StemFloated &stem_floated() { return stem_floated_; }
+    inline StemFloated &stem_floated() { return stem_floated_; }
 
     double scaling_factor_impl() const;
 

@@ -59,7 +59,7 @@ public:
 
     ~Beam();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         elements_.clear();
         tab_ = nullptr;
         EngravingItem::clear_dom_links_for_rollback();
@@ -82,11 +82,11 @@ public:
 
     loia::SmallVec<ChordRest *, 8> elements() const;
 
-    const loia::Vec<ChordRestId> &element_ids() const noexcept { return elements_; }
+    inline const loia::Vec<ChordRestId> &element_ids() const noexcept { return elements_; }
 
     void remove_element_id(ChordRestId id);
 
-    void clear() { elements_.clear(); }
+    inline void clear() { elements_.clear(); }
 
     bool empty() const;
 
@@ -112,62 +112,62 @@ public:
     //!Note Unfortunately we have no FEATHERED_BEAM_MODE for now int BeamMode enum, so we'll handle this locally
     void set_as_feathered(const bool slower);
 
-    double grow_left() const { return grow_left_; }
+    inline double grow_left() const { return grow_left_; }
 
-    double grow_right() const { return grow_right_; }
+    inline double grow_right() const { return grow_right_; }
 
-    void set_grow_left(double val) { grow_left_ = val; }
+    inline void set_grow_left(double val) { grow_left_ = val; }
 
-    void set_grow_right(double val) { grow_right_ = val; }
+    inline void set_grow_right(double val) { grow_right_ = val; }
 
     PairF beam_pos() const;
     void set_beam_pos(const PairF &bp);
 
-    double beam_dist() const { return beam_dist_; }
+    inline double beam_dist() const { return beam_dist_; }
 
-    void set_beam_dist(double d) { beam_dist_ = d; }
+    inline void set_beam_dist(double d) { beam_dist_ = d; }
 
-    double beam_width() const { return beam_width_; }
+    inline double beam_width() const { return beam_width_; }
 
-    void set_beam_width(double w) { beam_width_ = w; }
+    inline void set_beam_width(double w) { beam_width_ = w; }
 
-    int beam_spacing() const { return beam_spacing_; }
+    inline int beam_spacing() const { return beam_spacing_; }
 
-    void set_beam_spacing(int val) { beam_spacing_ = val; }
+    inline void set_beam_spacing(int val) { beam_spacing_ = val; }
 
-    bool no_slope() const { return no_slope_; }
+    inline bool no_slope() const { return no_slope_; }
 
     void set_no_slope(bool b);
 
-    double slope() const { return slope_; }
+    inline double slope() const { return slope_; }
 
     void compute_and_set_slope();
 
-    void set_slope(double val) { slope_ = val; }
+    inline void set_slope(double val) { slope_ = val; }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid id) const;
 
-    void set_is_grace(bool val) { is_grace_ = val; }
+    inline void set_is_grace(bool val) { is_grace_ = val; }
 
-    bool is_grace() const { return is_grace_; }
+    inline bool is_grace() const { return is_grace_; }
 
-    bool cross() const { return cross_; }
+    inline bool cross() const { return cross_; }
 
-    void set_cross(bool val) { cross_ = val; }
+    inline void set_cross(bool val) { cross_ = val; }
 
-    bool full_cross() const { return full_cross_; }
+    inline bool full_cross() const { return full_cross_; }
 
-    void set_full_cross(bool v) { full_cross_ = v; }
+    inline void set_full_cross(bool v) { full_cross_ = v; }
 
-    int min_cr_move_impl() const { return min_cr_move_; }
+    inline int min_cr_move_impl() const { return min_cr_move_; }
 
-    void set_min_move(int val) { min_cr_move_ = val; }
+    inline void set_min_move(int val) { min_cr_move_ = val; }
 
-    int max_cr_move_impl() const { return max_cr_move_; }
+    inline int max_cr_move_impl() const { return max_cr_move_; }
 
-    void set_max_move(int val) { max_cr_move_ = val; }
+    inline void set_max_move(int val) { max_cr_move_ = val; }
 
     void add_skyline(Skyline &);
 
@@ -175,15 +175,15 @@ public:
 
     bool has_all_rests();
 
-    const loia::Vec<TremAnchor> &trem_anchors() const { return trem_anchors_; }
+    inline const loia::Vec<TremAnchor> &trem_anchors() const { return trem_anchors_; }
 
-    loia::Vec<TremAnchor> &trem_anchors() { return trem_anchors_; }
+    inline loia::Vec<TremAnchor> &trem_anchors() { return trem_anchors_; }
 
-    const loia::Vec<BeamFragment *> &beam_fragments() const { return ldata()->fragments; }
+    inline const loia::Vec<BeamFragment *> &beam_fragments() const { return ldata()->fragments; }
 
-    loia::Vec<BeamFragment *> &beam_fragments() { return mutldata()->fragments; }
+    inline loia::Vec<BeamFragment *> &beam_fragments() { return mutldata()->fragments; }
 
-    void add_beam_fragment(BeamFragment *f) { mutldata()->fragments.push_back(f); }
+    inline void add_beam_fragment(BeamFragment *f) { mutldata()->fragments.push_back(f); }
 
     struct LayoutData : BeamBase::LayoutData {
         ~LayoutData();
@@ -195,17 +195,17 @@ public:
 
     void clear_beam_segments_impl();
 
-    const StaffType *tab() const { return tab_; }
+    inline const StaffType *tab() const { return tab_; }
 
-    void set_tab(const StaffType *t) { tab_ = t; }
+    inline void set_tab(const StaffType *t) { tab_ = t; }
 
-    bool is_beside_tab_staff() const { return is_beside_tab_staff_; }
+    inline bool is_beside_tab_staff() const { return is_beside_tab_staff_; }
 
-    void set_is_beside_tab_staff(bool val) { is_beside_tab_staff_ = val; }
+    inline void set_is_beside_tab_staff(bool val) { is_beside_tab_staff_ = val; }
 
-    const loia::Vec<NotePosition> &note_positions() const { return note_positions_; }
+    inline const loia::Vec<NotePosition> &note_positions() const { return note_positions_; }
 
-    loia::Vec<NotePosition> &note_positions() { return note_positions_; }
+    inline loia::Vec<NotePosition> &note_positions() { return note_positions_; }
 
     const Chord *find_chord_with_custom_stem_direction() const;
 

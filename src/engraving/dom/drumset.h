@@ -40,7 +40,7 @@ struct DrumInstrumentVariant {
     TremoloType tremolo = TremoloType::INVALID_TREMOLO;
     loia::String articulation_name;
 
-    bool operator==(const DrumInstrumentVariant &other) const noexcept {
+    inline bool operator==(const DrumInstrumentVariant &other) const noexcept {
         return pitch == other.pitch && tremolo == other.tremolo && articulation_name == other.articulation_name;
     }
 };
@@ -67,15 +67,15 @@ struct DrumInstrument {
     loia::String shortcut;
     loia::Vec<DrumInstrumentVariant> variants;
 
-    DrumInstrument() {}
+    inline DrumInstrument() {}
 
-    DrumInstrument(const loia::String &n, NoteHeadGroup nh, int l, DirectionV d, int pr = -1, int pc = -1, int v = 0,
-                   loia::String sc = loia::String())
+    inline DrumInstrument(const loia::String &n, NoteHeadGroup nh, int l, DirectionV d, int pr = -1, int pc = -1, int v = 0,
+                          loia::String sc = loia::String())
         : name(n), notehead(nh), line(l), stem_direction(d), panel_row(pr), panel_column(pc), voice(v), shortcut(sc) {}
 
-    void add_variant(DrumInstrumentVariant v) { variants.push_back(v); }
+    inline void add_variant(DrumInstrumentVariant v) { variants.push_back(v); }
 
-    bool operator==(const DrumInstrument &other) const noexcept {
+    inline bool operator==(const DrumInstrument &other) const noexcept {
         return name == other.name && notehead == other.notehead && noteheads == other.noteheads && line == other.line &&
                stem_direction == other.stem_direction && voice == other.voice && shortcut == other.shortcut && variants == other.variants &&
                panel_row == other.panel_row && panel_column == other.panel_column;
@@ -93,31 +93,31 @@ inline const int drum_instruments = 128;
 struct Drumset {
     bool is_valid(int pitch) const;
 
-    NoteHeadGroup note_head(int pitch) const { return drums_[pitch].notehead; }
+    inline NoteHeadGroup note_head(int pitch) const { return drums_[pitch].notehead; }
 
-    SymId note_heads(int pitch, NoteHeadType t) const { return drums_[pitch].noteheads[int(t)]; }
+    inline SymId note_heads(int pitch, NoteHeadType t) const { return drums_[pitch].noteheads[int(t)]; }
 
-    int line(int pitch) const { return drums_[pitch].line; }
+    inline int line(int pitch) const { return drums_[pitch].line; }
 
-    int voice(int pitch) const { return drums_[pitch].voice; }
+    inline int voice(int pitch) const { return drums_[pitch].voice; }
 
-    DirectionV stem_direction(int pitch) const { return drums_[pitch].stem_direction; }
+    inline DirectionV stem_direction(int pitch) const { return drums_[pitch].stem_direction; }
 
-    const loia::String &name(int pitch) const { return drums_[pitch].name; }
+    inline const loia::String &name(int pitch) const { return drums_[pitch].name; }
 
     loia::String translated_name(int pitch) const;
 
-    loia::String shortcut(int pitch) const { return drums_[pitch].shortcut; }
+    inline loia::String shortcut(int pitch) const { return drums_[pitch].shortcut; }
 
-    const loia::Vec<DrumInstrumentVariant> &variants(int pitch) const { return drums_[pitch].variants; }
+    inline const loia::Vec<DrumInstrumentVariant> &variants(int pitch) const { return drums_[pitch].variants; }
 
-    int panel_row(int pitch) const { return drums_[pitch].panel_row; }
+    inline int panel_row(int pitch) const { return drums_[pitch].panel_row; }
 
-    int panel_column(int pitch) const { return drums_[pitch].panel_column; }
+    inline int panel_column(int pitch) const { return drums_[pitch].panel_column; }
 
-    loia::usize percussion_panel_columns() const { return percussion_panel_columns_; }
+    inline loia::usize percussion_panel_columns() const { return percussion_panel_columns_; }
 
-    void set_percussion_panel_columns(loia::usize columns) { percussion_panel_columns_ = columns; }
+    inline void set_percussion_panel_columns(loia::usize columns) { percussion_panel_columns_ = columns; }
 
     int pitch_for_shortcut(const loia::String &shortcut) const;
 
@@ -132,17 +132,17 @@ struct Drumset {
     int next_pitch(int) const;
     int prev_pitch(int) const;
 
-    DrumInstrument &drum(int i) { return drums_[i]; }
+    inline DrumInstrument &drum(int i) { return drums_[i]; }
 
-    const DrumInstrument &drum(int i) const { return drums_[i]; }
+    inline const DrumInstrument &drum(int i) const { return drums_[i]; }
 
-    void set_drum(int pitch, const DrumInstrument &di) { drums_[pitch] = di; }
+    inline void set_drum(int pitch, const DrumInstrument &di) { drums_[pitch] = di; }
 
     DrumInstrumentVariant find_variant(int pitch, DomHandleRange<Articulation> articulations, TremoloType trem_type) const;
 
     static void init_drumset();
 
-    bool operator==(const Drumset &other) const {
+    inline bool operator==(const Drumset &other) const {
         for (int pitch = 0; pitch < ::mu::engraving::drum_instruments; ++pitch) {
             if (drums_[pitch] == other.drums_[pitch]) {
                 continue;

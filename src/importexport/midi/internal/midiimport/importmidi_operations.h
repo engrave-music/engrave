@@ -245,12 +245,12 @@ private:
 
 // scoped setter of current track
 struct CurrentTrackSetter {
-    CurrentTrackSetter(Data &opers, int track) : opers_value(opers) {
+    inline CurrentTrackSetter(Data &opers, int track) : opers_value(opers) {
         old_value = opers_value.current_track_value;
         opers_value.current_track_value = track;
     }
 
-    ~CurrentTrackSetter() { opers_value.current_track_value = old_value; }
+    inline ~CurrentTrackSetter() { opers_value.current_track_value = old_value; }
 
 private:
     Data &opers_value;
@@ -264,12 +264,12 @@ private:
 
 // scoped setter of current MIDI file
 struct CurrentMidiFileSetter {
-    CurrentMidiFileSetter(Data &opers, const loia::String &file_name) : opers_value(opers) {
+    inline CurrentMidiFileSetter(Data &opers, const loia::String &file_name) : opers_value(opers) {
         old_value = opers_value.current_midi_file;
         opers_value.current_midi_file = file_name;
     }
 
-    ~CurrentMidiFileSetter() { opers_value.current_midi_file = old_value; }
+    inline ~CurrentMidiFileSetter() { opers_value.current_midi_file = old_value; }
 
 private:
     Data &opers_value;

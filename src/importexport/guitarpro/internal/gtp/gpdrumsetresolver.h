@@ -12,9 +12,9 @@ struct GPDrum {
     loia::i32 variation = -1;
     loia::String name_value;
 
-    GPDrum() {}
+    inline GPDrum() {}
 
-    GPDrum(loia::i32 pitch, loia::i32 element, loia::i32 variation, const loia::String &name = loia::String("drmkt"))
+    inline GPDrum(loia::i32 pitch, loia::i32 element, loia::i32 variation, const loia::String &name = loia::String("drmkt"))
         : pitch(pitch), element(element), variation(variation), name_value(name) {}
 };
 

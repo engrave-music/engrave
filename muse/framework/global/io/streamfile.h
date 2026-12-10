@@ -17,16 +17,16 @@
 
 namespace muse::io {
 struct StreamingFileDevice final : IODevice {
-    explicit StreamingFileDevice(loia::StrView path, loia::Optional<loia::u64> max_bytes = {},
-                                 loia::Optional<loia::u64> max_write_bytes = {}, loia::UniqueFn<bool() const> cancelled = {})
+    inline explicit StreamingFileDevice(loia::StrView path, loia::Optional<loia::u64> max_bytes = {},
+                                        loia::Optional<loia::u64> max_write_bytes = {}, loia::UniqueFn<bool() const> cancelled = {})
         : path_(path), max_bytes_(max_bytes), max_write_bytes_(max_write_bytes), cancelled_(loia::move(cancelled)) {}
 
-    ~StreamingFileDevice() override { close(); }
+    inline ~StreamingFileDevice() override { close(); }
 
-    bool limit_exceeded() const { return limit_exceeded_; }
+    inline bool limit_exceeded() const { return limit_exceeded_; }
 
 protected:
-    bool do_open(OpenMode mode) override {
+    inline bool do_open(OpenMode mode) override {
         if (mode != WRITE_ONLY) {
             set_error(static_cast<int>(loia::IoErrorCode::Io), "audio output is write-only");
             return false;
@@ -46,7 +46,7 @@ protected:
         return true;
     }
 
-    void do_close() override {
+    inline void do_close() override {
         if (file_.is_open()) {
             if (auto closed = file_.close(); !closed) {
                 set_error(static_cast<int>(loia::IoErrorCode::Io), "cannot finalize audio output");
@@ -54,11 +54,11 @@ protected:
         }
     }
 
-    loia::usize data_size() const override { return size_; }
+    inline loia::usize data_size() const override { return size_; }
 
-    const loia::u8 *raw_data() const override { return nullptr; }
+    inline const loia::u8 *raw_data() const override { return nullptr; }
 
-    bool resize_data(loia::usize size) override {
+    inline bool resize_data(loia::usize size) override {
         if (limit_exceeded_ || (max_bytes_ && size > *max_bytes_)) {
             limit_exceeded_ = true;
             return false;
@@ -68,7 +68,7 @@ protected:
         return true;
     }
 
-    loia::usize write_data(const loia::u8 *data, loia::usize len) override {
+    inline loia::usize write_data(const loia::u8 *data, loia::usize len) override {
         if (cancelled_ && cancelled_()) return 0;
         // IODevice can overwrite already allocated space without resizeData.
         // Check both limits before touching the file, including final header

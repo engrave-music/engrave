@@ -26,12 +26,12 @@
 
 namespace muse::draw {
 struct Matrix {
-    Matrix() noexcept {}
+    inline Matrix() noexcept {}
 
-    Matrix(double m11, double m12, double m21, double m22, double dx, double dy) noexcept
+    inline Matrix(double m11, double m12, double m21, double m22, double dx, double dy) noexcept
         : m11_(m11), m12_(m12), m21_(m21), m22_(m22), dx_(dx), dy_(dy) {}
 
-    Matrix inverted(bool *invertible) const noexcept {
+    inline Matrix inverted(bool *invertible) const noexcept {
         double dtr = determinant();
         if (muse::real_is_null(dtr)) {
             if (invertible) {
@@ -48,21 +48,21 @@ struct Matrix {
         }
     }
 
-    double determinant() const noexcept { return m11_ * m22_ - m12_ * m21_; }
+    inline double determinant() const noexcept { return m11_ * m22_ - m12_ * m21_; }
 
-    double m11() const noexcept { return m11_; }
+    inline double m11() const noexcept { return m11_; }
 
-    double m12() const noexcept { return m12_; }
+    inline double m12() const noexcept { return m12_; }
 
-    double m21() const noexcept { return m21_; }
+    inline double m21() const noexcept { return m21_; }
 
-    double m22() const noexcept { return m22_; }
+    inline double m22() const noexcept { return m22_; }
 
-    double dx() const noexcept { return dx_; }
+    inline double dx() const noexcept { return dx_; }
 
-    double dy() const noexcept { return dy_; }
+    inline double dy() const noexcept { return dy_; }
 
-    bool operator==(const Matrix &other) const noexcept {
+    inline bool operator==(const Matrix &other) const noexcept {
         return real_is_equal(m11_, other.m11_) && real_is_equal(m12_, other.m12_) && real_is_equal(m21_, other.m21_) &&
                real_is_equal(m22_, other.m22_) && real_is_equal(dx_, other.dx_) && real_is_equal(dy_, other.dy_);
     }

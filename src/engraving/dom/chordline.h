@@ -49,50 +49,50 @@ private:
 
 public:
 
-    Chord *chord() const { return (Chord *) (ownership_parent()); }
+    inline Chord *chord() const { return (Chord *) (ownership_parent()); }
 
     void set_chord_line_type(ChordLineType);
 
-    ChordLineType chord_line_type() const { return chord_line_type_; }
+    inline ChordLineType chord_line_type() const { return chord_line_type_; }
 
-    bool is_straight() const { return straight_; }
+    inline bool is_straight() const { return straight_; }
 
-    void set_straight(bool straight) { straight_ = straight; }
+    inline void set_straight(bool straight) { straight_ = straight; }
 
-    bool is_wavy() const { return wavy_; }
+    inline bool is_wavy() const { return wavy_; }
 
-    void set_wavy(bool wavy) { wavy_ = wavy; }
+    inline void set_wavy(bool wavy) { wavy_ = wavy; }
 
-    void set_length_x(double length) { length_x_ = length; }
+    inline void set_length_x(double length) { length_x_ = length; }
 
-    double length_x() const { return length_x_; }
+    inline double length_x() const { return length_x_; }
 
-    void set_length_y(double length) { length_y_ = length; }
+    inline void set_length_y(double length) { length_y_ = length; }
 
-    double length_y() const { return length_y_; }
+    inline double length_y() const { return length_y_; }
 
-    void set_modified(bool m) { modified_ = m; }
+    inline void set_modified(bool m) { modified_ = m; }
 
-    bool modified() const { return modified_; }
+    inline bool modified() const { return modified_; }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid) const;
     void reset_property_impl(Pid);
 
-    bool is_to_the_left() const { return chord_line_type_ == ChordLineType::PLOP || chord_line_type_ == ChordLineType::SCOOP; }
+    inline bool is_to_the_left() const { return chord_line_type_ == ChordLineType::PLOP || chord_line_type_ == ChordLineType::SCOOP; }
 
-    bool is_below() const { return chord_line_type_ == ChordLineType::SCOOP || chord_line_type_ == ChordLineType::FALL; }
+    inline bool is_below() const { return chord_line_type_ == ChordLineType::SCOOP || chord_line_type_ == ChordLineType::FALL; }
 
-    bool play_chord_line() const { return play_chord_line_; }
+    inline bool play_chord_line() const { return play_chord_line_; }
 
-    void set_play_chord_line(bool val) { play_chord_line_ = val; }
+    inline void set_play_chord_line(bool val) { play_chord_line_ = val; }
 
     void set_note(Note *note);
 
     Note *note() const;
 
-    NoteId note_id() const noexcept { return note_; }
+    inline NoteId note_id() const noexcept { return note_; }
 
     SymId wave_sym() const;
 
@@ -104,11 +104,11 @@ public:
     void read_legacy_absolute_path(const PainterPath &);
 
     // Physical drawing-unit sources, independent of the derived layout cache.
-    bool has_source_offsets() const { return has_source_offsets_; }
+    inline bool has_source_offsets() const { return has_source_offsets_; }
 
-    bool has_default_path() const { return !modified_ && (!has_source_offsets_ || source_offsets_ == loia::Array<PointF, 4>{}); }
+    inline bool has_default_path() const { return !modified_ && (!has_source_offsets_ || source_offsets_ == loia::Array<PointF, 4>{}); }
 
-    const loia::Array<PointF, 4> &source_offsets() const { return source_offsets_; }
+    inline const loia::Array<PointF, 4> &source_offsets() const { return source_offsets_; }
 
     loia::Expected<void, loia::StrView> read_source_offsets(const loia::Array<PointF, 4> &xml, double unit);
     loia::Expected<loia::Array<PointF, 4>, loia::StrView> xml_source_offsets() const;

@@ -48,9 +48,9 @@ public:
 
     double mag_impl() const;
 
-    SymId sym_id() const { return sym_id_; }
+    inline SymId sym_id() const { return sym_id_; }
 
-    void set_sym_id(SymId id) { sym_id_ = id; }
+    inline void set_sym_id(SymId id) { sym_id_ = id; }
 
     void set_sym_id_and_time_stretch(SymId id);
     FermataType fermata_type() const;
@@ -66,13 +66,13 @@ public:
     System *system() const;
     Page *page() const;
 
-    double time_stretch() const { return time_stretch_; }
+    inline double time_stretch() const { return time_stretch_; }
 
-    void set_time_stretch(double val) { time_stretch_ = val; }
+    inline void set_time_stretch(double val) { time_stretch_ = val; }
 
-    bool play() const { return play_; }
+    inline bool play() const { return play_; }
 
-    void set_play(bool val) { play_ = val; }
+    inline void set_play(bool val) { play_ = val; }
 
     struct LayoutData : EngravingItem::LayoutData {
         SymId sym_id = SymId::NO_SYM;

@@ -46,26 +46,27 @@ struct EngravingItem;
 struct ShapeElement : public RectF {
 public:
 
-    ShapeElement(const RectF &f, const EngravingItem *p, ElementType type, bool ignore_for_layout = false, bool visible = true) noexcept
+    inline ShapeElement(const RectF &f, const EngravingItem *p, ElementType type, bool ignore_for_layout = false,
+                        bool visible = true) noexcept
         : RectF(f), item_(p), type_(type), ignore_for_layout_(ignore_for_layout), visible_(visible), has_explicit_visible_(true) {}
 
     ShapeElement(const RectF &f, const EngravingItem *p, bool ignore_for_layout) noexcept;
 
     ShapeElement(const RectF &f, const EngravingItem *p) noexcept;
 
-    ShapeElement(const RectF &f) noexcept : RectF(f) {}
+    inline ShapeElement(const RectF &f) noexcept : RectF(f) {}
 
-    const EngravingItem *item() const noexcept { return item_; }
+    inline const EngravingItem *item() const noexcept { return item_; }
 
     void set_item(const EngravingItem *item) noexcept;
 
-    ElementType type() const noexcept { return type_; }
+    inline ElementType type() const noexcept { return type_; }
 
     bool visible() const noexcept;
 
-    bool is_type(ElementType t) const noexcept { return type() == t; }
+    inline bool is_type(ElementType t) const noexcept { return type() == t; }
 
-    bool ignore_for_layout() const noexcept { return ignore_for_layout_; }
+    inline bool ignore_for_layout() const noexcept { return ignore_for_layout_; }
 
 private:
     const EngravingItem *item_ = nullptr;
@@ -90,28 +91,28 @@ struct Shape {
         COMPOSITE // composed of other shapes
     };
 
-    Shape(Type t = Type::FIXED) : type_(t) {}
+    inline Shape(Type t = Type::FIXED) : type_(t) {}
 
-    Shape(const RectF &r, const EngravingItem *p = nullptr, Type t = Type::FIXED) : type_(t) { set_b_box(r, p); }
+    inline Shape(const RectF &r, const EngravingItem *p = nullptr, Type t = Type::FIXED) : type_(t) { set_b_box(r, p); }
 
     Shape(const loia::Vec<RectF> &rects, const EngravingItem *p = nullptr);
 
-    Type type() const { return type_; }
+    inline Type type() const { return type_; }
 
-    bool is_composite() const { return type_ == Type::COMPOSITE; }
+    inline bool is_composite() const { return type_ == Type::COMPOSITE; }
 
-    loia::usize size() const { return elements_.size(); }
+    inline loia::usize size() const { return elements_.size(); }
 
-    bool empty() const { return elements_.empty(); }
+    inline bool empty() const { return elements_.empty(); }
 
-    void clear() { elements_.clear(); }
+    inline void clear() { elements_.clear(); }
 
-    void clear(Type type) {
+    inline void clear(Type type) {
         clear();
         type_ = type;
     }
 
-    bool equal(const Shape &sh) const {
+    inline bool equal(const Shape &sh) const {
         if (type_ != sh.type_) {
             return false;
         }
@@ -133,15 +134,15 @@ struct Shape {
     void add_translated(const Shape &other, const PointF &offset);
     void add(const ShapeElement &shape_el);
 
-    void add(const RectF &r, const EngravingItem *p, ElementType type, bool ignore_for_layout = false, bool visible = true) {
+    inline void add(const RectF &r, const EngravingItem *p, ElementType type, bool ignore_for_layout = false, bool visible = true) {
         add(ShapeElement(r, p, type, ignore_for_layout, visible));
     }
 
-    void add(const RectF &r, const EngravingItem *p, bool ignore_for_layout) { add(ShapeElement(r, p, ignore_for_layout)); }
+    inline void add(const RectF &r, const EngravingItem *p, bool ignore_for_layout) { add(ShapeElement(r, p, ignore_for_layout)); }
 
-    void add(const RectF &r, const EngravingItem *p) { add(ShapeElement(r, p)); }
+    inline void add(const RectF &r, const EngravingItem *p) { add(ShapeElement(r, p)); }
 
-    void add(const RectF &r) { add(ShapeElement(r)); }
+    inline void add(const RectF &r) { add(ShapeElement(r)); }
 
     void remove(const RectF &);
     void remove(const Shape &);
@@ -153,9 +154,9 @@ struct Shape {
 
     // ---
 
-    const loia::Vec<ShapeElement> &elements() const { return elements_; }
+    inline const loia::Vec<ShapeElement> &elements() const { return elements_; }
 
-    loia::Vec<ShapeElement> &elements() { return elements_; }
+    inline loia::Vec<ShapeElement> &elements() { return elements_; }
 
     loia::Vec<RectF> to_rects() const;
 

@@ -92,7 +92,7 @@ struct CompoundDynamic {
     DynamicType from = DynamicType::OTHER;
     DynamicType to = DynamicType::OTHER;
 
-    bool is_valid() const { return from != DynamicType::OTHER && to != DynamicType::OTHER; }
+    inline bool is_valid() const { return from != DynamicType::OTHER && to != DynamicType::OTHER; }
 };
 
 inline const auto compound_dynamics =

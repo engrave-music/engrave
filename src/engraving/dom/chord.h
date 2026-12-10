@@ -94,11 +94,11 @@ struct GraceNotesView {
         bool after = false;
         bool filter_unplayable = false;
 
-        Chord *operator*() const { return resolve_dom_handle(score, (*source)[after ? source->size() - 1 - index : index]); }
+        inline Chord *operator*() const { return resolve_dom_handle(score, (*source)[after ? source->size() - 1 - index : index]); }
 
         Iterator &operator++();
 
-        Iterator operator++(int) {
+        inline Iterator operator++(int) {
             auto previous = *this;
             ++*this;
             return previous;
@@ -113,17 +113,17 @@ struct GraceNotesView {
     bool after;
     bool filter_unplayable;
 
-    Iterator begin() const {
+    inline Iterator begin() const {
         Iterator it{score, source, 0, after, filter_unplayable};
         it.skip_unmatched();
         return it;
     }
 
-    Iterator end() const { return {score, source, source->size(), after, filter_unplayable}; }
+    inline Iterator end() const { return {score, source, source->size(), after, filter_unplayable}; }
 
-    bool empty() const { return begin() == end(); }
+    inline bool empty() const { return begin() == end(); }
 
-    loia::usize size() const {
+    inline loia::usize size() const {
         loia::usize count = 0;
         for (auto it = begin(), e = end(); it != e; ++it) {
             ++count;
@@ -131,14 +131,14 @@ struct GraceNotesView {
         return count;
     }
 
-    Chord *front() const { return *begin(); }
+    inline Chord *front() const { return *begin(); }
 
     Chord *back() const;
     Chord *at(loia::usize index) const;
 
-    Chord *operator[](loia::usize index) const { return at(index); }
+    inline Chord *operator[](loia::usize index) const { return at(index); }
 
-    operator loia::Vec<Chord *>() const {
+    inline operator loia::Vec<Chord *>() const {
         loia::Vec<Chord *> res;
         for (Chord *c : *this) {
             res.push_back(c);
@@ -149,21 +149,21 @@ struct GraceNotesView {
 
 struct GraceNotesGroup : loia::Vec<Chord *> {
 public:
-    explicit GraceNotesGroup(Chord *c = nullptr) noexcept : parent_value(c) {}
+    inline explicit GraceNotesGroup(Chord *c = nullptr) noexcept : parent_value(c) {}
 
-    Chord *parent() const noexcept { return parent_value; }
+    inline Chord *parent() const noexcept { return parent_value; }
 
-    PointF pos() const noexcept { return pos_value; }
+    inline PointF pos() const noexcept { return pos_value; }
 
     void set_pos(double x, double y);
 
-    const Shape &shape() const noexcept { return shape_value; }
+    inline const Shape &shape() const noexcept { return shape_value; }
 
-    void set_shape(const Shape &s) { shape_value = s; }
+    inline void set_shape(const Shape &s) { shape_value = s; }
 
-    Segment *appended_segment() const noexcept { return appended_segment_value; }
+    inline Segment *appended_segment() const noexcept { return appended_segment_value; }
 
-    void set_appended_segment(Segment *s) noexcept { appended_segment_value = s; }
+    inline void set_appended_segment(Segment *s) noexcept { appended_segment_value = s; }
 
     void add_to_shape();
 
@@ -185,18 +185,18 @@ struct NoteParenthesisInfo {
     NoteParenthesisInfo &operator=(NoteParenthesisInfo &&) noexcept = default;
     ~NoteParenthesisInfo() noexcept = default;
 
-    bool generated() const noexcept { return generated_; }
+    inline bool generated() const noexcept { return generated_; }
 
     loia::SmallVec<Note *, 4> notes() const;
     loia::SmallVec<Note *, 4> notes(const Score *score) const;
 
-    const loia::Vec<NoteId> &note_ids() const noexcept { return notes_; }
+    inline const loia::Vec<NoteId> &note_ids() const noexcept { return notes_; }
 
     bool contains(const Note *note) const noexcept;
 
-    void set_score(Score *s) noexcept { score_ = s; }
+    inline void set_score(Score *s) noexcept { score_ = s; }
 
-    Score *score() const noexcept { return score_; }
+    inline Score *score() const noexcept { return score_; }
 
     void insert_note(Note *note);
     void remove_note(Note *note);
@@ -234,15 +234,15 @@ struct ChordStemData {
     bool visible = true;
     bool autoplace = true;
 
-    PointF effective_pos() const noexcept { return pos + offset; }
+    inline PointF effective_pos() const noexcept { return pos + offset; }
 
-    double width() const noexcept { return bbox.width(); }
+    inline double width() const noexcept { return bbox.width(); }
 
-    double height() const noexcept { return bbox.height(); }
+    inline double height() const noexcept { return bbox.height(); }
 
-    bool add_to_skyline() const noexcept { return visible && autoplace; }
+    inline bool add_to_skyline() const noexcept { return visible && autoplace; }
 
-    void set_base_length(Spatium value) noexcept { base_length = Spatium(loia::abs(value.val())); }
+    inline void set_base_length(Spatium value) noexcept { base_length = Spatium(loia::abs(value.val())); }
 };
 
 struct ChordStemSlashData {
@@ -257,9 +257,9 @@ struct ChordStemSlashData {
     bool visible = true;
     bool autoplace = true;
 
-    PointF effective_pos() const noexcept { return pos + offset; }
+    inline PointF effective_pos() const noexcept { return pos + offset; }
 
-    bool add_to_skyline() const noexcept { return visible && autoplace; }
+    inline bool add_to_skyline() const noexcept { return visible && autoplace; }
 };
 
 struct ChordHookData {
@@ -277,15 +277,15 @@ struct ChordHookData {
     bool visible = true;
     bool autoplace = true;
 
-    PointF effective_pos() const noexcept { return pos + offset; }
+    inline PointF effective_pos() const noexcept { return pos + offset; }
 
-    double width() const noexcept { return bbox.width(); }
+    inline double width() const noexcept { return bbox.width(); }
 
-    double height() const noexcept { return bbox.height(); }
+    inline double height() const noexcept { return bbox.height(); }
 
-    bool add_to_skyline() const noexcept { return visible && autoplace; }
+    inline bool add_to_skyline() const noexcept { return visible && autoplace; }
 
-    void set_hook_type(int index, bool straight) {
+    inline void set_hook_type(int index, bool straight) {
         hook_type = index;
         sym = sym_id_for_index(index, straight);
     }
@@ -305,7 +305,7 @@ public:
     ~Chord();
     Chord &operator=(const Chord &) = delete;
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         articulations_.clear();
         tremolo_single_chord_ = {};
         tremolo_two_chord_ = {};
@@ -332,7 +332,7 @@ public:
     void set_color_impl(const Color &c);
     void set_stem_direction(DirectionV d);
 
-    DirectionV stem_direction() const { return stem_direction_; }
+    inline DirectionV stem_direction() const { return stem_direction_; }
 
     Chord *prev() const;
     Chord *next() const;
@@ -342,28 +342,28 @@ public:
     using StemSlashData = ChordStemSlashData;
     using HookData = ChordHookData;
 
-    const loia::Vec<LedgerLineData> &ledger_lines() const { return ldata()->ledger_lines; }
+    inline const loia::Vec<LedgerLineData> &ledger_lines() const { return ldata()->ledger_lines; }
 
     void resize_ledger_lines_to(loia::usize new_size);
 
-    double default_stem_length() const { return ldata()->default_stem_length; }
+    inline double default_stem_length() const { return ldata()->default_stem_length; }
 
     void set_beam_extension(double extension);
 
-    DomHandleRange<Note> notes() const noexcept { return DomHandleRange<Note>(score(), notes_.as_span()); }
+    inline DomHandleRange<Note> notes() const noexcept { return DomHandleRange<Note>(score(), notes_.as_span()); }
 
-    const loia::Vec<NoteId> &note_ids() const noexcept { return notes_; }
+    inline const loia::Vec<NoteId> &note_ids() const noexcept { return notes_; }
 
-    loia::Vec<NoteId> &mut_note_ids() noexcept { return notes_; }
+    inline loia::Vec<NoteId> &mut_note_ids() noexcept { return notes_; }
 
-    void clear_notes() { notes_.clear(); }
+    inline void clear_notes() { notes_.clear(); }
 
     void delete_all_notes();
     bool detach_note(const Note *note);
 
-    const NoteParenthesisInfoList &note_parentheses() const { return note_parens_; }
+    inline const NoteParenthesisInfoList &note_parentheses() const { return note_parens_; }
 
-    void sync_note_parentheses_score(Score *s) noexcept {
+    inline void sync_note_parentheses_score(Score *s) noexcept {
         for (auto &info : note_parens_) info.set_score(s);
     }
 
@@ -389,45 +389,45 @@ public:
 
     Note *find_note(int pitch, int skip = 0) const;
 
-    const StemData *stem() const { return has_layout_data() && ldata()->stem ? &*ldata()->stem : nullptr; }
+    inline const StemData *stem() const { return has_layout_data() && ldata()->stem ? &*ldata()->stem : nullptr; }
 
-    StemData *mut_stem() { return has_layout_data() && ldata()->stem ? &*mutldata()->stem : nullptr; }
+    inline StemData *mut_stem() { return has_layout_data() && ldata()->stem ? &*mutldata()->stem : nullptr; }
 
-    double stem_length() const {
+    inline double stem_length() const {
         const StemData *s = stem();
         return s ? absolute_from_spatium(s->base_length + stem_user_length()) : 0.0;
     }
 
-    double stem_line_width_mag() const {
+    inline double stem_line_width_mag() const {
         const StemData *s = stem();
         return s ? absolute_from_spatium(s->line_width) * intrinsic_mag() : 0.0;
     }
 
-    PointF stem_flag_position() const {
+    inline PointF stem_flag_position() const {
         const StemData *s = stem();
         if (!s) return PointF();
         const double len = stem_length();
         return s->effective_pos() + PointF(s->bbox.left(), up() ? -len : len);
     }
 
-    RectF stem_page_bounding_rect() const {
+    inline RectF stem_page_bounding_rect() const {
         const StemData *s = stem();
         return s ? s->bbox.translated(page_pos() + s->effective_pos()) : RectF();
     }
 
-    Spatium stem_user_length() const { return stem_override_.user_length; }
+    inline Spatium stem_user_length() const { return stem_override_.user_length; }
 
-    void set_stem_user_length(Spatium value) { stem_override_.user_length = value; }
+    inline void set_stem_user_length(Spatium value) { stem_override_.user_length = value; }
 
     Arpeggio *arpeggio() const;
 
-    ArpeggioId arpeggio_id() const noexcept { return arpeggio_; }
+    inline ArpeggioId arpeggio_id() const noexcept { return arpeggio_; }
 
     void set_arpeggio(Arpeggio *a);
 
     Arpeggio *span_arpeggio() const;
 
-    ArpeggioId span_arpeggio_id() const noexcept { return span_arpeggio_; }
+    inline ArpeggioId span_arpeggio_id() const noexcept { return span_arpeggio_; }
 
     void set_span_arpeggio(Arpeggio *a);
 
@@ -435,13 +435,13 @@ public:
 
     TremoloType tremolo_type() const;
 
-    TremoloTwoChord *tremolo_two_chord() const noexcept { return resolve_dom_handle(score_, tremolo_two_chord_); }
+    inline TremoloTwoChord *tremolo_two_chord() const noexcept { return resolve_dom_handle(score_, tremolo_two_chord_); }
 
-    TremoloTwoChordId tremolo_two_chord_id() const noexcept { return tremolo_two_chord_; }
+    inline TremoloTwoChordId tremolo_two_chord_id() const noexcept { return tremolo_two_chord_; }
 
-    TremoloSingleChord *tremolo_single_chord() const noexcept { return resolve_dom_handle(score_, tremolo_single_chord_); }
+    inline TremoloSingleChord *tremolo_single_chord() const noexcept { return resolve_dom_handle(score_, tremolo_single_chord_); }
 
-    TremoloSingleChordId tremolo_single_chord_id() const noexcept { return tremolo_single_chord_; }
+    inline TremoloSingleChordId tremolo_single_chord_id() const noexcept { return tremolo_single_chord_; }
 
     void set_tremolo_two_chord(TremoloTwoChord *tr, bool apply_logic = true);
     void set_tremolo_single_chord(TremoloSingleChord *tr);
@@ -452,24 +452,24 @@ public:
     // this chord's notes. Derived on demand so no spanner_back edit can leave it stale.
     bool ends_note_anchored_line() const;
 
-    const StemSlashData *stem_slash() const { return has_layout_data() && ldata()->stem_slash ? &*ldata()->stem_slash : nullptr; }
+    inline const StemSlashData *stem_slash() const { return has_layout_data() && ldata()->stem_slash ? &*ldata()->stem_slash : nullptr; }
 
-    StemSlashData *mut_stem_slash() { return has_layout_data() && ldata()->stem_slash ? &*mutldata()->stem_slash : nullptr; }
+    inline StemSlashData *mut_stem_slash() { return has_layout_data() && ldata()->stem_slash ? &*mutldata()->stem_slash : nullptr; }
 
-    bool show_stem_slash() const { return show_stem_slash_; }
+    inline bool show_stem_slash() const { return show_stem_slash_; }
 
     void set_show_stem_slash_in_advance();
     void request_show_stem_slash(bool show);
 
-    void set_show_stem_slash(bool show) { show_stem_slash_ = show; }
+    inline void set_show_stem_slash(bool show) { show_stem_slash_ = show; }
 
     bool slash();
     void set_slash(bool flag, bool stemless);
     void remove_markings_impl(bool keep_tremolo = false);
 
-    DomHandleRange<Chord> grace_notes() const noexcept { return DomHandleRange<Chord>(score(), grace_notes_.as_span()); }
+    inline DomHandleRange<Chord> grace_notes() const noexcept { return DomHandleRange<Chord>(score(), grace_notes_.as_span()); }
 
-    const loia::Vec<ChordId> &grace_note_ids() const noexcept { return grace_notes_; }
+    inline const loia::Vec<ChordId> &grace_note_ids() const noexcept { return grace_notes_; }
 
     loia::Vec<Chord *> all_grace_chords_of_main_chord();
 
@@ -478,15 +478,15 @@ public:
     GraceNotesView grace_notes_before(bool filter_unplayable = false) const;
     GraceNotesView grace_notes_after(bool filter_unplayable = false) const;
 
-    loia::usize grace_index() const { return grace_index_; }
+    inline loia::usize grace_index() const { return grace_index_; }
 
-    void set_grace_index(loia::usize val) { grace_index_ = val; }
+    inline void set_grace_index(loia::usize val) { grace_index_ = val; }
 
     Chord *grace_note_at(loia::usize idx) const;
 
-    int line(bool up) const { return up ? up_line() : down_line(); }
+    inline int line(bool up) const { return up ? up_line() : down_line(); }
 
-    int line() const { return ldata()->up ? up_line() : down_line(); }
+    inline int line() const { return ldata()->up ? up_line() : down_line(); }
 
     int up_line() const;
     int down_line() const;
@@ -494,9 +494,9 @@ public:
 
     bool under_beam() const;
 
-    const HookData *hook() const { return has_layout_data() && ldata()->hook ? &*ldata()->hook : nullptr; }
+    inline const HookData *hook() const { return has_layout_data() && ldata()->hook ? &*ldata()->hook : nullptr; }
 
-    HookData *mut_hook() { return has_layout_data() && ldata()->hook ? &*mutldata()->hook : nullptr; }
+    inline HookData *mut_hook() { return has_layout_data() && ldata()->hook ? &*mutldata()->hook : nullptr; }
 
     PointF hook_smufl_anchor() const;
 
@@ -506,58 +506,60 @@ public:
     PointF page_pos_impl() const; ///< position in page coordinates
     void cmd_update_notes(AccidentalState *, staff_idx_t staff_idx);
 
-    NoteType note_type() const { return note_type_; }
+    inline NoteType note_type() const { return note_type_; }
 
     void set_note_type(NoteType t);
 
-    bool is_grace() const { return note_type_ != NoteType::NORMAL; }
+    inline bool is_grace() const { return note_type_ != NoteType::NORMAL; }
 
     void to_grace_after();
 
     bool is_pre_bend_or_grace_bend_start() const;
     bool is_grace_bend_end() const;
 
-    bool is_trill_cue_note() const { return is_trill_cue_note_; }
+    inline bool is_trill_cue_note() const { return is_trill_cue_note_; }
 
     void set_is_trill_cue_note(bool v);
 
     void set_track_impl(track_idx_t val);
 
-    double dot_pos_x() const { return ldata()->dot_pos_x; }
+    inline double dot_pos_x() const { return ldata()->dot_pos_x; }
 
-    bool no_stem() const { return no_stem_; }
+    inline bool no_stem() const { return no_stem_; }
 
-    void set_no_stem(bool val) { no_stem_ = val; }
+    inline void set_no_stem(bool val) { no_stem_ = val; }
 
-    double space_lw() { return ldata()->space_lw; }
+    inline double space_lw() { return ldata()->space_lw; }
 
-    double space_rw() { return ldata()->space_rw; }
+    inline double space_rw() { return ldata()->space_rw; }
 
-    AutoOnOff combine_voice() const { return combine_voice_; }
+    inline AutoOnOff combine_voice() const { return combine_voice_; }
 
-    void set_combine_voice(AutoOnOff v) { combine_voice_ = v; }
+    inline void set_combine_voice(AutoOnOff v) { combine_voice_ = v; }
 
     bool should_combine_voice() const;
     static bool combine_voice(const Chord *chord1, const Chord *chord2);
 
-    PlayEventType play_event_type() const { return play_event_type_; }
+    inline PlayEventType play_event_type() const { return play_event_type_; }
 
-    void set_play_event_type(PlayEventType v) { play_event_type_ = v; }
+    inline void set_play_event_type(PlayEventType v) { play_event_type_ = v; }
 
     loia::Vec<NoteEventList> get_note_event_lists();
     void set_note_event_lists(loia::Vec<NoteEventList> &nel);
 
     TremoloChordType tremolo_chord_type() const;
 
-    DomHandleRange<Articulation> articulations() const noexcept { return DomHandleRange<Articulation>(score(), articulations_.as_span()); }
+    inline DomHandleRange<Articulation> articulations() const noexcept {
+        return DomHandleRange<Articulation>(score(), articulations_.as_span());
+    }
 
-    const loia::Vec<ArticulationId> &articulation_ids() const noexcept { return articulations_; }
+    inline const loia::Vec<ArticulationId> &articulation_ids() const noexcept { return articulations_; }
 
     loia::FlatSet<SymId> articulation_symbol_ids() const;
     Articulation *has_articulation(const Articulation *);
     Tapping *tapping() const;
 
-    bool has_single_articulation() const { return articulations_.size() == 1; }
+    inline bool has_single_articulation() const { return articulations_.size() == 1; }
 
     void update_articulations(const loia::FlatSet<SymId> &new_articulation_ids,
                               ArticulationsUpdateMode replace_mode = ArticulationsUpdateMode::INSERT);
@@ -582,9 +584,9 @@ public:
 
     void style_changed_impl();
 
-    bool allow_kerning_above() const { return ldata()->allow_kerning_above; }
+    inline bool allow_kerning_above() const { return ldata()->allow_kerning_above; }
 
-    bool allow_kerning_below() const { return ldata()->allow_kerning_below; }
+    inline bool allow_kerning_below() const { return ldata()->allow_kerning_below; }
 
     void compute_kerning_exceptions();
 
@@ -593,9 +595,9 @@ public:
     loia::SmallVec<Spanner *, 4> starting_spanners() const;
     loia::SmallVec<Spanner *, 4> ending_spanners() const;
 
-    const loia::FlatSet<SpannerId> &starting_spanner_ids() const noexcept { return starting_spanners_; }
+    inline const loia::FlatSet<SpannerId> &starting_spanner_ids() const noexcept { return starting_spanners_; }
 
-    const loia::FlatSet<SpannerId> &ending_spanner_ids() const noexcept { return ending_spanners_; }
+    inline const loia::FlatSet<SpannerId> &ending_spanner_ids() const noexcept { return ending_spanners_; }
 
     void add_starting_spanner(Spanner *spanner);
     void remove_starting_spanner(Spanner *spanner);
@@ -619,7 +621,7 @@ public:
         bool end_up = false;
         bool end_down = false;
 
-        void reset() {
+        inline void reset() {
             start_up = false;
             start_down = false;
             end_up = false;
@@ -627,7 +629,7 @@ public:
         }
     };
 
-    StartEndSlurs &start_end_slurs() { return mutldata()->start_end_slurs; }
+    inline StartEndSlurs &start_end_slurs() { return mutldata()->start_end_slurs; }
 
     bool all_notes_tied_to_next() const;
     bool all_elements_invisible() const;

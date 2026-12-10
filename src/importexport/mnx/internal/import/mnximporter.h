@@ -62,13 +62,13 @@ enum class Pid : short;
 namespace mu::iex::mnxio {
 struct MnxImporter {
     // `doc` must come from model::load_document, so every lookup below succeeds.
-    MnxImporter(engraving::Score *s, model::Document &&doc) : score_(s), document_(loia::move(doc)) {}
+    inline MnxImporter(engraving::Score *s, model::Document &&doc) : score_(s), document_(loia::move(doc)) {}
 
     void import_mnx();
 
-    const model::Document &document() const { return document_; }
+    inline const model::Document &document() const { return document_; }
 
-    engraving::Score *score() const { return score_; }
+    inline engraving::Score *score() const { return score_; }
 
 private:
     struct PairHash {
@@ -82,9 +82,9 @@ private:
 
     using GraceNeighborsMap = loia::HashMap<const model::Grace *, loia::Pair<engraving::ChordRest *, engraving::ChordRest *>>;
 
-    const model::Root &root() const { return document_.root; }
+    inline const model::Root &root() const { return document_.root; }
 
-    const model::Index &index() const { return document_.index; }
+    inline const model::Index &index() const { return document_.index; }
 
     // settings
     void import_settings();

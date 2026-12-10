@@ -54,9 +54,9 @@ struct Id {
 
     [[nodiscard]] constexpr bool empty() const noexcept { return value_.empty(); }
 
-    void clear() noexcept { value_.clear(); }
+    inline void clear() noexcept { value_.clear(); }
 
-    void assign(loia::StrView value) { value_.assign(value); }
+    inline void assign(loia::StrView value) { value_.assign(value); }
 
     friend constexpr bool operator==(const Id &a, const Id &b) noexcept = default;
 
@@ -102,9 +102,9 @@ struct SimpleColor {
 
     [[nodiscard]] constexpr bool empty() const noexcept { return value_.empty(); }
 
-    void clear() noexcept { value_.clear(); }
+    inline void clear() noexcept { value_.clear(); }
 
-    void assign(loia::StrView value) { value_.assign(value); }
+    inline void assign(loia::StrView value) { value_.assign(value); }
 
     friend constexpr bool operator==(const SimpleColor &a, const SimpleColor &b) noexcept = default;
 

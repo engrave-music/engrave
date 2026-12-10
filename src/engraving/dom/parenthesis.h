@@ -49,13 +49,13 @@ struct ParenthesisData {
     bool autoplace = true;
     bool generated = false;
 
-    PointF effective_pos() const noexcept { return pos + offset; }
+    inline PointF effective_pos() const noexcept { return pos + offset; }
 
-    RectF bbox() const { return shape.bbox(); }
+    inline RectF bbox() const { return shape.bbox(); }
 
-    double width() const { return shape.bbox().width(); }
+    inline double width() const { return shape.bbox().width(); }
 
-    bool add_to_skyline() const noexcept { return visible && autoplace; }
+    inline bool add_to_skyline() const noexcept { return visible && autoplace; }
 };
 
 struct Parenthesis : EngravingItem {
@@ -70,7 +70,9 @@ public:
     Parenthesis(DummyParentOr<EngravingItem> parent);
     Parenthesis(const Parenthesis &p);
 
-    Segment *segment() const { return ownership_parent() && ownership_parent()->is_segment() ? to_segment(ownership_parent()) : nullptr; }
+    inline Segment *segment() const {
+        return ownership_parent() && ownership_parent()->is_segment() ? to_segment(ownership_parent()) : nullptr;
+    }
 
     PropertyValue get_property_impl(Pid) const;
     bool set_property_impl(Pid, const PropertyValue &);

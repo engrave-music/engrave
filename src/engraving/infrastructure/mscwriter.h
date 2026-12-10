@@ -72,7 +72,7 @@ struct MscWriter {
 private:
 
     struct ZipFileWriter {
-        explicit ZipFileWriter(bool compress) : compress_(compress) {}
+        inline explicit ZipFileWriter(bool compress) : compress_(compress) {}
 
         ~ZipFileWriter();
         EngravingResult<void> open(muse::io::IODevice *device, loia::StrView file_path);
@@ -122,23 +122,23 @@ private:
         template <typename T, typename... Args>
         explicit Writer(loia::InPlaceTypeT<T> type, Args &&...args) : implementation(type, loia::forward<Args>(args)...) {}
 
-        EngravingResult<void> open(muse::io::IODevice *device, loia::StrView file_path) {
+        inline EngravingResult<void> open(muse::io::IODevice *device, loia::StrView file_path) {
             return loia::visit([&](auto &backend) -> EngravingResult<void> { return backend.open(device, file_path); }, implementation);
         }
 
-        void close() {
+        inline void close() {
             return loia::visit([&](auto &backend) -> void { return backend.close(); }, implementation);
         }
 
-        bool is_opened() const {
+        inline bool is_opened() const {
             return loia::visit([&](auto &backend) -> bool { return backend.is_opened(); }, implementation);
         }
 
-        bool has_error() const {
+        inline bool has_error() const {
             return loia::visit([&](auto &backend) -> bool { return backend.has_error(); }, implementation);
         }
 
-        bool add_file_data(const loia::String &file_name, loia::Span<const loia::u8> data) {
+        inline bool add_file_data(const loia::String &file_name, loia::Span<const loia::u8> data) {
             return loia::visit([&](auto &backend) -> bool { return backend.add_file_data(file_name, data); }, implementation);
         }
 

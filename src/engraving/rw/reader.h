@@ -55,7 +55,7 @@ namespace mu::engraving::rw {
 struct ReadInOutData;
 
 struct Reader {
-    explicit Reader(int format_version) : format_version_(format_version) {}
+    inline explicit Reader(int format_version) : format_version_(format_version) {}
 
     EngravingResult<void> read_score_file(Score *score, XmlReader &xml, ReadInOutData *out);
 

@@ -51,9 +51,9 @@ struct UP {
     PointF p;   // layout position relative to pos()
     PointF off; // user offset in point units
 
-    PointF pos() const noexcept { return p + off; }
+    inline PointF pos() const noexcept { return p + off; }
 
-    bool operator!=(const UP &up) const noexcept { return p != up.p || off != up.off; }
+    inline bool operator!=(const UP &up) const noexcept { return p != up.p || off != up.off; }
 };
 
 //    Helper class to optimize cubic Bezier curve points
@@ -67,10 +67,10 @@ private:
     PointF p4;
 
 public:
-    CubicBezier(PointF input_p1, PointF input_p2, PointF input_p3, PointF input_p4)
+    inline CubicBezier(PointF input_p1, PointF input_p2, PointF input_p3, PointF input_p4)
         : p1(input_p1), p2(input_p2), p3(input_p3), p4(input_p4) {}
 
-    PointF point_at_percent(double t) const {
+    inline PointF point_at_percent(double t) const {
         LOIA_DEBUG_ASSERT(t >= 0.0 && t <= 1.0);
         const double r = 1.0 - t;
         const PointF b123 = r * (r * p1 + t * p2) + t * (r * p2 + t * p3);
@@ -119,39 +119,39 @@ struct SlurTieSegmentData {
 
     loia::Vec<HopoTextData> hopo_texts;
 
-    const UP &ups(Grip i) const noexcept { return ups_arr[static_cast<loia::usize>(i)]; }
+    inline const UP &ups(Grip i) const noexcept { return ups_arr[static_cast<loia::usize>(i)]; }
 
-    UP &ups(Grip i) noexcept { return ups_arr[static_cast<loia::usize>(i)]; }
+    inline UP &ups(Grip i) noexcept { return ups_arr[static_cast<loia::usize>(i)]; }
 
-    void set_slur_offset(Grip i, const PointF &val) noexcept { ups_arr[static_cast<loia::usize>(i)].off = val; }
+    inline void set_slur_offset(Grip i, const PointF &val) noexcept { ups_arr[static_cast<loia::usize>(i)].off = val; }
 
-    PointF effective_pos() const noexcept { return pos + offset; }
+    inline PointF effective_pos() const noexcept { return pos + offset; }
 
-    RectF bbox() const noexcept { return shape.bbox(); }
+    inline RectF bbox() const noexcept { return shape.bbox(); }
 
-    double width() const noexcept { return bbox().width(); }
+    inline double width() const noexcept { return bbox().width(); }
 
-    staff_idx_t staff_idx() const noexcept { return track2staff(track); }
+    inline staff_idx_t staff_idx() const noexcept { return track2staff(track); }
 
-    staff_idx_t v_staff_idx() const noexcept { return track == muse::nidx ? muse::nidx : staff_idx() + staff_move; }
+    inline staff_idx_t v_staff_idx() const noexcept { return track == muse::nidx ? muse::nidx : staff_idx() + staff_move; }
 
-    bool is_single_type() const noexcept { return spanner_segment_type == SpannerSegmentType::SINGLE; }
+    inline bool is_single_type() const noexcept { return spanner_segment_type == SpannerSegmentType::SINGLE; }
 
-    bool is_begin_type() const noexcept { return spanner_segment_type == SpannerSegmentType::BEGIN; }
+    inline bool is_begin_type() const noexcept { return spanner_segment_type == SpannerSegmentType::BEGIN; }
 
-    bool is_single_begin_type() const noexcept { return is_single_type() || is_begin_type(); }
+    inline bool is_single_begin_type() const noexcept { return is_single_type() || is_begin_type(); }
 
-    bool is_single_end_type() const noexcept { return is_single_type() || is_end_type(); }
+    inline bool is_single_end_type() const noexcept { return is_single_type() || is_end_type(); }
 
-    bool is_middle_type() const noexcept { return spanner_segment_type == SpannerSegmentType::MIDDLE; }
+    inline bool is_middle_type() const noexcept { return spanner_segment_type == SpannerSegmentType::MIDDLE; }
 
-    bool is_end_type() const noexcept { return spanner_segment_type == SpannerSegmentType::END; }
+    inline bool is_end_type() const noexcept { return spanner_segment_type == SpannerSegmentType::END; }
 
-    bool add_to_skyline() const noexcept { return visible && autoplace && !skip_draw; }
+    inline bool add_to_skyline() const noexcept { return visible && autoplace && !skip_draw; }
 
     bool autoplace_enabled(const EngravingItem &owner) const;
 
-    bool is_edited() const noexcept {
+    inline bool is_edited() const noexcept {
         for (const UP &u : ups_arr) {
             if (!u.off.is_null()) {
                 return true;
@@ -160,13 +160,13 @@ struct SlurTieSegmentData {
         return false;
     }
 
-    bool is_end_points_edited() const noexcept { return !(ups(Grip::START).off.is_null() && ups(Grip::END).off.is_null()); }
+    inline bool is_end_points_edited() const noexcept { return !(ups(Grip::START).off.is_null() && ups(Grip::END).off.is_null()); }
 
-    void add_adjustment_offset(const PointF &off, Grip grip) noexcept { adjustment_offsets[static_cast<loia::usize>(grip)] += off; }
+    inline void add_adjustment_offset(const PointF &off, Grip grip) noexcept { adjustment_offsets[static_cast<loia::usize>(grip)] += off; }
 
-    void reset_adjustment_offset() noexcept { adjustment_offsets.fill(PointF()); }
+    inline void reset_adjustment_offset() noexcept { adjustment_offsets.fill(PointF()); }
 
-    PointF adjustment_offset(Grip grip) const noexcept { return adjustment_offsets[static_cast<loia::usize>(grip)]; }
+    inline PointF adjustment_offset(Grip grip) const noexcept { return adjustment_offsets[static_cast<loia::usize>(grip)]; }
 
     PointF page_pos() const;
 };
@@ -195,12 +195,12 @@ public:
     };
     DECLARE_LAYOUTDATA_METHODS(SlurTie)
 
-    bool up() const {
+    inline bool up() const {
         const auto *ld = ldata();
         return is_layout_data_current() ? ld->up.value_or(slur_direction_ != DirectionV::DOWN) : slur_direction_ != DirectionV::DOWN;
     }
 
-    void set_up(bool val) { mutldata()->up = val; }
+    inline void set_up(bool val) { mutldata()->up = val; }
 
     const loia::Vec<SlurTieSegmentData> &slur_segments() const;
 
@@ -218,17 +218,17 @@ public:
 
     void reset_impl();
 
-    DirectionV slur_direction() const { return slur_direction_; }
+    inline DirectionV slur_direction() const { return slur_direction_; }
 
-    void set_slur_direction(DirectionV d) { slur_direction_ = d; }
+    inline void set_slur_direction(DirectionV d) { slur_direction_ = d; }
 
-    SlurStyleType style_type() const { return style_type_; }
+    inline SlurStyleType style_type() const { return style_type_; }
 
-    void set_style_type(SlurStyleType type) { style_type_ = type; }
+    inline void set_style_type(SlurStyleType type) { style_type_ = type; }
 
-    AutoOnOff mask_slur_tie() const { return mask_slur_tie_; }
+    inline AutoOnOff mask_slur_tie() const { return mask_slur_tie_; }
 
-    void set_mask_slur_tie(AutoOnOff val) { mask_slur_tie_ = val; }
+    inline void set_mask_slur_tie(AutoOnOff val) { mask_slur_tie_ = val; }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);

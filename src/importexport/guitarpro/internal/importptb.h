@@ -87,9 +87,9 @@ private:
     struct PtComponent {
         enum Type { EMPTY, GUITAR_IN, TEMPO, SYMBOL, BAR, NOTE, BEAT, T_DIRECTION };
 
-        virtual Type type() { return EMPTY; }
+        virtual inline Type type() { return EMPTY; }
 
-        virtual ~PtComponent() {}
+        virtual inline ~PtComponent() {}
     };
 
     struct StRhytmSlash final : public PtComponent {
@@ -109,7 +109,7 @@ private:
         int section{0};
         int position{0};
 
-        Type type() override { return GUITAR_IN; }
+        inline Type type() override { return GUITAR_IN; }
     };
 
     struct PtBar final : public PtComponent {
@@ -120,7 +120,7 @@ private:
         int numerator{0};
         int denominator{0};
 
-        Type type() override { return BAR; }
+        inline Type type() override { return BAR; }
     };
 
     loia::Vec<PtBar *> bars;
@@ -134,7 +134,7 @@ private:
         bool hammer{false};
         int slide{0};
 
-        Type type() override { return NOTE; }
+        inline Type type() override { return NOTE; }
     };
 
     struct PtChord final : public PtComponent {
@@ -175,11 +175,11 @@ private:
         bool staccato{false};
         loia::Vec<PtNote> notes;
 
-        PtBeat(int input_staff, int input_voice) : staff(input_staff), voice(input_voice) {}
+        inline PtBeat(int input_staff, int input_voice) : staff(input_staff), voice(input_voice) {}
 
         PtBeat() = default;
 
-        Type type() override { return BEAT; }
+        inline Type type() override { return BEAT; }
     };
 
     struct TrackInfo {
@@ -292,7 +292,7 @@ private:
     void add_palm_mute(mu::engraving::Chord *);
 
 public:
-    PowerTab(muse::io::IODevice *f, mu::engraving::MasterScore *s) : file(f), score(s) {}
+    inline PowerTab(muse::io::IODevice *f, mu::engraving::MasterScore *s) : file(f), score(s) {}
 
     mu::engraving::Err read();
 };

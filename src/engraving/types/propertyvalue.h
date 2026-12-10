@@ -147,7 +147,7 @@ struct PropertyValue {
 
     PropertyValue(const PropertyValue &) = default;
 
-    PropertyValue &operator=(const PropertyValue &v) {
+    inline PropertyValue &operator=(const PropertyValue &v) {
         if (this != &v) {
             PropertyValue copy(v);
             *this = loia::move(copy);
@@ -155,9 +155,9 @@ struct PropertyValue {
         return *this;
     }
 
-    PropertyValue(PropertyValue &&v) noexcept : type_(v.type_), data_(loia::move(v.data_)) { v.type_ = PType::UNDEFINED; }
+    inline PropertyValue(PropertyValue &&v) noexcept : type_(v.type_), data_(loia::move(v.data_)) { v.type_ = PType::UNDEFINED; }
 
-    PropertyValue &operator=(PropertyValue &&v) noexcept {
+    inline PropertyValue &operator=(PropertyValue &&v) noexcept {
         if (this != &v) {
             data_ = loia::move(v.data_);
             type_ = v.type_;
@@ -167,182 +167,188 @@ struct PropertyValue {
     }
 
     // Base
-    PropertyValue(bool v) : type_(PType::BOOL), data_(make_data<bool>(v)) {}
+    inline PropertyValue(bool v) : type_(PType::BOOL), data_(make_data<bool>(v)) {}
 
-    PropertyValue(int v) : type_(PType::INT), data_(make_data<int>(v)) {}
+    inline PropertyValue(int v) : type_(PType::INT), data_(make_data<int>(v)) {}
 
-    PropertyValue(const loia::Vec<int> &v) : type_(PType::INT_VEC), data_(make_data<loia::Vec<int>>(v)) {}
+    inline PropertyValue(const loia::Vec<int> &v) : type_(PType::INT_VEC), data_(make_data<loia::Vec<int>>(v)) {}
 
-    PropertyValue(loia::usize v) : type_(PType::SIZE_T), data_(make_data<loia::usize>(v)) {}
+    inline PropertyValue(loia::usize v) : type_(PType::SIZE_T), data_(make_data<loia::usize>(v)) {}
 
-    PropertyValue(double v) : type_(PType::REAL), data_(make_data<double>(v)) {}
+    inline PropertyValue(double v) : type_(PType::REAL), data_(make_data<double>(v)) {}
 
-    PropertyValue(const char *v) : type_(PType::STRING), data_(make_data<loia::String>(muse::text_ops::from_utf8(v))) {}
+    inline PropertyValue(const char *v) : type_(PType::STRING), data_(make_data<loia::String>(muse::text_ops::from_utf8(v))) {}
 
-    PropertyValue(const loia::String &v) : type_(PType::STRING), data_(make_data<loia::String>(v)) {}
+    inline PropertyValue(const loia::String &v) : type_(PType::STRING), data_(make_data<loia::String>(v)) {}
 
     // Geometry
-    PropertyValue(const PointF &v) : type_(PType::POINT), data_(make_data<PointF>(v)) {}
+    inline PropertyValue(const PointF &v) : type_(PType::POINT), data_(make_data<PointF>(v)) {}
 
-    PropertyValue(const PairF &v) : type_(PType::PAIR_REAL), data_(make_data<PairF>(v)) {}
+    inline PropertyValue(const PairF &v) : type_(PType::PAIR_REAL), data_(make_data<PairF>(v)) {}
 
-    PropertyValue(const SizeF &v) : type_(PType::SIZE), data_(make_data<SizeF>(v)) {}
+    inline PropertyValue(const SizeF &v) : type_(PType::SIZE), data_(make_data<SizeF>(v)) {}
 
-    PropertyValue(const PainterPath &v) : type_(PType::DRAW_PATH), data_(make_data<PainterPath>(v)) {}
+    inline PropertyValue(const PainterPath &v) : type_(PType::DRAW_PATH), data_(make_data<PainterPath>(v)) {}
 
-    PropertyValue(const ScaleF &v) : type_(PType::SCALE), data_(make_data<ScaleF>(v)) {}
+    inline PropertyValue(const ScaleF &v) : type_(PType::SCALE), data_(make_data<ScaleF>(v)) {}
 
-    PropertyValue(const Spatium &v) : type_(PType::SPATIUM), data_(make_data<Spatium>(v)) {}
+    inline PropertyValue(const Spatium &v) : type_(PType::SPATIUM), data_(make_data<Spatium>(v)) {}
 
     // Draw
-    PropertyValue(SymId v) : type_(PType::SYMID), data_(make_data<SymId>(v)) {}
+    inline PropertyValue(SymId v) : type_(PType::SYMID), data_(make_data<SymId>(v)) {}
 
-    PropertyValue(const Color &v) : type_(PType::COLOR), data_(make_data<Color>(v)) {}
+    inline PropertyValue(const Color &v) : type_(PType::COLOR), data_(make_data<Color>(v)) {}
 
-    PropertyValue(OrnamentStyle v) : type_(PType::ORNAMENT_STYLE), data_(make_data<OrnamentStyle>(v)) {}
+    inline PropertyValue(OrnamentStyle v) : type_(PType::ORNAMENT_STYLE), data_(make_data<OrnamentStyle>(v)) {}
 
-    PropertyValue(GlissandoStyle v) : type_(PType::GLISS_STYLE), data_(make_data<GlissandoStyle>(v)) {}
+    inline PropertyValue(GlissandoStyle v) : type_(PType::GLISS_STYLE), data_(make_data<GlissandoStyle>(v)) {}
 
-    PropertyValue(GlissandoType v) : type_(PType::GLISS_TYPE), data_(make_data<GlissandoType>(v)) {}
+    inline PropertyValue(GlissandoType v) : type_(PType::GLISS_TYPE), data_(make_data<GlissandoType>(v)) {}
 
     // Layout
-    PropertyValue(Align v) : type_(PType::ALIGN), data_(make_data<Align>(v)) {}
+    inline PropertyValue(Align v) : type_(PType::ALIGN), data_(make_data<Align>(v)) {}
 
-    PropertyValue(AlignH v) : type_(PType::ALIGN_H), data_(make_data<AlignH>(v)) {}
+    inline PropertyValue(AlignH v) : type_(PType::ALIGN_H), data_(make_data<AlignH>(v)) {}
 
-    PropertyValue(PlacementV v) : type_(PType::PLACEMENT_V), data_(make_data<PlacementV>(v)) {}
+    inline PropertyValue(PlacementV v) : type_(PType::PLACEMENT_V), data_(make_data<PlacementV>(v)) {}
 
-    PropertyValue(PlacementH v) : type_(PType::PLACEMENT_H), data_(make_data<PlacementH>(v)) {}
+    inline PropertyValue(PlacementH v) : type_(PType::PLACEMENT_H), data_(make_data<PlacementH>(v)) {}
 
-    PropertyValue(TextPlace v) : type_(PType::TEXT_PLACE), data_(make_data<TextPlace>(v)) {}
+    inline PropertyValue(TextPlace v) : type_(PType::TEXT_PLACE), data_(make_data<TextPlace>(v)) {}
 
-    PropertyValue(DirectionV v) : type_(PType::DIRECTION_V), data_(make_data<DirectionV>(v)) {}
+    inline PropertyValue(DirectionV v) : type_(PType::DIRECTION_V), data_(make_data<DirectionV>(v)) {}
 
-    PropertyValue(DirectionH v) : type_(PType::DIRECTION_H), data_(make_data<DirectionH>(v)) {}
+    inline PropertyValue(DirectionH v) : type_(PType::DIRECTION_H), data_(make_data<DirectionH>(v)) {}
 
-    PropertyValue(Orientation v) : type_(PType::ORIENTATION), data_(make_data<Orientation>(v)) {}
+    inline PropertyValue(Orientation v) : type_(PType::ORIENTATION), data_(make_data<Orientation>(v)) {}
 
-    PropertyValue(SharedLabelOrientation v) : type_(PType::SHARED_LABEL_ORIENTATION), data_(make_data<SharedLabelOrientation>(v)) {}
+    inline PropertyValue(SharedLabelOrientation v) : type_(PType::SHARED_LABEL_ORIENTATION), data_(make_data<SharedLabelOrientation>(v)) {}
 
-    PropertyValue(BeamMode v) : type_(PType::BEAM_MODE), data_(make_data<BeamMode>(v)) {}
+    inline PropertyValue(BeamMode v) : type_(PType::BEAM_MODE), data_(make_data<BeamMode>(v)) {}
 
-    PropertyValue(const AccidentalRole &v) : type_(PType::ACCIDENTAL_ROLE), data_(make_data<AccidentalRole>(v)) {}
+    inline PropertyValue(const AccidentalRole &v) : type_(PType::ACCIDENTAL_ROLE), data_(make_data<AccidentalRole>(v)) {}
 
-    PropertyValue(TiePlacement v) : type_(PType::TIE_PLACEMENT), data_(make_data<TiePlacement>(v)) {}
+    inline PropertyValue(TiePlacement v) : type_(PType::TIE_PLACEMENT), data_(make_data<TiePlacement>(v)) {}
 
-    PropertyValue(TieDotsPlacement v) : type_(PType::TIE_DOTS_PLACEMENT), data_(make_data<TieDotsPlacement>(v)) {}
+    inline PropertyValue(TieDotsPlacement v) : type_(PType::TIE_DOTS_PLACEMENT), data_(make_data<TieDotsPlacement>(v)) {}
 
-    PropertyValue(TimeSigPlacement v) : type_(PType::TIMESIG_PLACEMENT), data_(make_data<TimeSigPlacement>(v)) {}
+    inline PropertyValue(TimeSigPlacement v) : type_(PType::TIMESIG_PLACEMENT), data_(make_data<TimeSigPlacement>(v)) {}
 
-    PropertyValue(TimeSigStyle v) : type_(PType::TIMESIG_STYLE), data_(make_data<TimeSigStyle>(v)) {}
+    inline PropertyValue(TimeSigStyle v) : type_(PType::TIMESIG_STYLE), data_(make_data<TimeSigStyle>(v)) {}
 
-    PropertyValue(TimeSigVSMargin v) : type_(PType::TIMESIG_MARGIN), data_(make_data<TimeSigVSMargin>(v)) {}
+    inline PropertyValue(TimeSigVSMargin v) : type_(PType::TIMESIG_MARGIN), data_(make_data<TimeSigVSMargin>(v)) {}
 
-    PropertyValue(NoteSpellingType v) : type_(PType::NOTE_SPELLING_TYPE), data_(make_data<NoteSpellingType>(v)) {}
+    inline PropertyValue(NoteSpellingType v) : type_(PType::NOTE_SPELLING_TYPE), data_(make_data<NoteSpellingType>(v)) {}
 
-    PropertyValue(const ChordStylePreset &v) : type_(PType::CHORD_PRESET_TYPE), data_(make_data<ChordStylePreset>(v)) {}
+    inline PropertyValue(const ChordStylePreset &v) : type_(PType::CHORD_PRESET_TYPE), data_(make_data<ChordStylePreset>(v)) {}
 
-    PropertyValue(const ParenthesesMode &v) : type_(PType::PARENTHESES_MODE), data_(make_data<ParenthesesMode>(v)) {}
+    inline PropertyValue(const ParenthesesMode &v) : type_(PType::PARENTHESES_MODE), data_(make_data<ParenthesesMode>(v)) {}
 
-    PropertyValue(const RepeatPlayCountPreset &v) : type_(PType::PLAY_COUNT_PRESET), data_(make_data<RepeatPlayCountPreset>(v)) {}
+    inline PropertyValue(const RepeatPlayCountPreset &v) : type_(PType::PLAY_COUNT_PRESET), data_(make_data<RepeatPlayCountPreset>(v)) {}
 
     // Sound
-    PropertyValue(const Fraction &v) : type_(PType::FRACTION), data_(make_data<Fraction>(v)) {}
+    inline PropertyValue(const Fraction &v) : type_(PType::FRACTION), data_(make_data<Fraction>(v)) {}
 
-    PropertyValue(const DurationTypeWithDots &v) : type_(PType::DURATION_TYPE_WITH_DOTS), data_(make_data<DurationTypeWithDots>(v)) {}
+    inline PropertyValue(const DurationTypeWithDots &v)
+        : type_(PType::DURATION_TYPE_WITH_DOTS), data_(make_data<DurationTypeWithDots>(v)) {}
 
-    PropertyValue(ChangeMethod v) : type_(PType::CHANGE_METHOD), data_(make_data<ChangeMethod>(v)) {}
+    inline PropertyValue(ChangeMethod v) : type_(PType::CHANGE_METHOD), data_(make_data<ChangeMethod>(v)) {}
 
-    PropertyValue(const PitchValues &v) : type_(PType::PITCH_VALUES), data_(make_data<PitchValues>(v)) {}
+    inline PropertyValue(const PitchValues &v) : type_(PType::PITCH_VALUES), data_(make_data<PitchValues>(v)) {}
 
-    PropertyValue(const BeatsPerSecond &v) : type_(PType::TEMPO), data_(make_data<BeatsPerSecond>(v)) {}
+    inline PropertyValue(const BeatsPerSecond &v) : type_(PType::TEMPO), data_(make_data<BeatsPerSecond>(v)) {}
 
     // Types
-    PropertyValue(LayoutBreakType v) : type_(PType::LAYOUTBREAK_TYPE), data_(make_data<LayoutBreakType>(v)) {}
+    inline PropertyValue(LayoutBreakType v) : type_(PType::LAYOUTBREAK_TYPE), data_(make_data<LayoutBreakType>(v)) {}
 
-    PropertyValue(VeloType v) : type_(PType::VELO_TYPE), data_(make_data<VeloType>(v)) {}
+    inline PropertyValue(VeloType v) : type_(PType::VELO_TYPE), data_(make_data<VeloType>(v)) {}
 
-    PropertyValue(BarLineType v) : type_(PType::BARLINE_TYPE), data_(make_data<BarLineType>(v)) {}
+    inline PropertyValue(BarLineType v) : type_(PType::BARLINE_TYPE), data_(make_data<BarLineType>(v)) {}
 
-    PropertyValue(NoteHeadType v) : type_(PType::NOTEHEAD_TYPE), data_(make_data<NoteHeadType>(v)) {}
+    inline PropertyValue(NoteHeadType v) : type_(PType::NOTEHEAD_TYPE), data_(make_data<NoteHeadType>(v)) {}
 
-    PropertyValue(NoteHeadScheme v) : type_(PType::NOTEHEAD_SCHEME), data_(make_data<NoteHeadScheme>(v)) {}
+    inline PropertyValue(NoteHeadScheme v) : type_(PType::NOTEHEAD_SCHEME), data_(make_data<NoteHeadScheme>(v)) {}
 
-    PropertyValue(NoteHeadGroup v) : type_(PType::NOTEHEAD_GROUP), data_(make_data<NoteHeadGroup>(v)) {}
+    inline PropertyValue(NoteHeadGroup v) : type_(PType::NOTEHEAD_GROUP), data_(make_data<NoteHeadGroup>(v)) {}
 
-    PropertyValue(ClefType v) : type_(PType::CLEF_TYPE), data_(make_data<ClefType>(v)) {}
+    inline PropertyValue(ClefType v) : type_(PType::CLEF_TYPE), data_(make_data<ClefType>(v)) {}
 
-    PropertyValue(ClefToBarlinePosition v) : type_(PType::CLEF_TO_BARLINE_POS), data_(make_data<ClefToBarlinePosition>(v)) {}
+    inline PropertyValue(ClefToBarlinePosition v) : type_(PType::CLEF_TO_BARLINE_POS), data_(make_data<ClefToBarlinePosition>(v)) {}
 
-    PropertyValue(DynamicType v) : type_(PType::DYNAMIC_TYPE), data_(make_data<DynamicType>(v)) {}
+    inline PropertyValue(DynamicType v) : type_(PType::DYNAMIC_TYPE), data_(make_data<DynamicType>(v)) {}
 
-    PropertyValue(DynamicSpeed v) : type_(PType::DYNAMIC_SPEED), data_(make_data<DynamicSpeed>(v)) {}
+    inline PropertyValue(DynamicSpeed v) : type_(PType::DYNAMIC_SPEED), data_(make_data<DynamicSpeed>(v)) {}
 
-    PropertyValue(LineType v) : type_(PType::LINE_TYPE), data_(make_data<LineType>(v)) {}
+    inline PropertyValue(LineType v) : type_(PType::LINE_TYPE), data_(make_data<LineType>(v)) {}
 
-    PropertyValue(HookType v) : type_(PType::HOOK_TYPE), data_(make_data<HookType>(v)) {}
+    inline PropertyValue(HookType v) : type_(PType::HOOK_TYPE), data_(make_data<HookType>(v)) {}
 
-    PropertyValue(KeyMode v) : type_(PType::KEY_MODE), data_(make_data<KeyMode>(v)) {}
+    inline PropertyValue(KeyMode v) : type_(PType::KEY_MODE), data_(make_data<KeyMode>(v)) {}
 
-    PropertyValue(Key v) : type_(PType::KEY), data_(make_data<Key>(v)) {}
+    inline PropertyValue(Key v) : type_(PType::KEY), data_(make_data<Key>(v)) {}
 
-    PropertyValue(JianpuNumbering v) : type_(PType::JIANPU_NUMBERING), data_(make_data<JianpuNumbering>(v)) {}
+    inline PropertyValue(JianpuNumbering v) : type_(PType::JIANPU_NUMBERING), data_(make_data<JianpuNumbering>(v)) {}
 
-    PropertyValue(TextStyleType v) : type_(PType::TEXT_STYLE), data_(make_data<TextStyleType>(v)) {}
+    inline PropertyValue(TextStyleType v) : type_(PType::TEXT_STYLE), data_(make_data<TextStyleType>(v)) {}
 
-    PropertyValue(PlayingTechniqueType v) : type_(PType::PLAYTECH_TYPE), data_(make_data<PlayingTechniqueType>(v)) {}
+    inline PropertyValue(PlayingTechniqueType v) : type_(PType::PLAYTECH_TYPE), data_(make_data<PlayingTechniqueType>(v)) {}
 
-    PropertyValue(GradualTempoChangeType v) : type_(PType::TEMPOCHANGE_TYPE), data_(make_data<GradualTempoChangeType>(v)) {}
+    inline PropertyValue(GradualTempoChangeType v) : type_(PType::TEMPOCHANGE_TYPE), data_(make_data<GradualTempoChangeType>(v)) {}
 
-    PropertyValue(SlurStyleType v) : type_(PType::SLUR_STYLE_TYPE), data_(make_data<SlurStyleType>(v)) {}
+    inline PropertyValue(SlurStyleType v) : type_(PType::SLUR_STYLE_TYPE), data_(make_data<SlurStyleType>(v)) {}
 
-    PropertyValue(const NoteLineEndPlacement &v) : type_(PType::NOTELINE_PLACEMENT_TYPE), data_(make_data<NoteLineEndPlacement>(v)) {}
+    inline PropertyValue(const NoteLineEndPlacement &v)
+        : type_(PType::NOTELINE_PLACEMENT_TYPE), data_(make_data<NoteLineEndPlacement>(v)) {}
 
     // Other
-    PropertyValue(const GroupNodes &v) : type_(PType::GROUPS), data_(make_data<GroupNodes>(v)) {}
+    inline PropertyValue(const GroupNodes &v) : type_(PType::GROUPS), data_(make_data<GroupNodes>(v)) {}
 
-    PropertyValue(const OrnamentInterval &v) : type_(PType::ORNAMENT_INTERVAL), data_(make_data<OrnamentInterval>(v)) {}
+    inline PropertyValue(const OrnamentInterval &v) : type_(PType::ORNAMENT_INTERVAL), data_(make_data<OrnamentInterval>(v)) {}
 
-    PropertyValue(const OrnamentShowAccidental &v) : type_(PType::ORNAMENT_SHOW_ACCIDENTAL), data_(make_data<OrnamentShowAccidental>(v)) {}
+    inline PropertyValue(const OrnamentShowAccidental &v)
+        : type_(PType::ORNAMENT_SHOW_ACCIDENTAL), data_(make_data<OrnamentShowAccidental>(v)) {}
 
-    PropertyValue(const LyricsDashSystemStart &v)
+    inline PropertyValue(const LyricsDashSystemStart &v)
         : type_(PType::LYRICS_DASH_SYSTEM_START_TYPE), data_(make_data<LyricsDashSystemStart>(v)) {}
 
-    PropertyValue(const PartialSpannerDirection &v)
+    inline PropertyValue(const PartialSpannerDirection &v)
         : type_(PType::PARTIAL_SPANNER_DIRECTION), data_(make_data<PartialSpannerDirection>(v)) {}
 
-    PropertyValue(const LHTappingSymbol &v) : type_(PType::LH_TAPPING_SYMBOL), data_(make_data<LHTappingSymbol>(v)) {}
+    inline PropertyValue(const LHTappingSymbol &v) : type_(PType::LH_TAPPING_SYMBOL), data_(make_data<LHTappingSymbol>(v)) {}
 
-    PropertyValue(const RHTappingSymbol &v) : type_(PType::RH_TAPPING_SYMBOL), data_(make_data<RHTappingSymbol>(v)) {}
+    inline PropertyValue(const RHTappingSymbol &v) : type_(PType::RH_TAPPING_SYMBOL), data_(make_data<RHTappingSymbol>(v)) {}
 
-    PropertyValue(const VibratoType &v) : type_(PType::VIBRATO_LINE_TYPE), data_(make_data<VibratoType>(v)) {}
+    inline PropertyValue(const VibratoType &v) : type_(PType::VIBRATO_LINE_TYPE), data_(make_data<VibratoType>(v)) {}
 
-    PropertyValue(const VoiceAssignment &v) : type_(PType::VOICE_ASSIGNMENT), data_(make_data<VoiceAssignment>(v)) {}
+    inline PropertyValue(const VoiceAssignment &v) : type_(PType::VOICE_ASSIGNMENT), data_(make_data<VoiceAssignment>(v)) {}
 
-    PropertyValue(const AutoOnOff &v) : type_(PType::AUTO_ON_OFF), data_(make_data<AutoOnOff>(v)) {}
+    inline PropertyValue(const AutoOnOff &v) : type_(PType::AUTO_ON_OFF), data_(make_data<AutoOnOff>(v)) {}
 
-    PropertyValue(const AutoCustomHide &v) : type_(PType::AUTO_CUSTOM_HIDE), data_(make_data<AutoCustomHide>(v)) {}
+    inline PropertyValue(const AutoCustomHide &v) : type_(PType::AUTO_CUSTOM_HIDE), data_(make_data<AutoCustomHide>(v)) {}
 
-    PropertyValue(const MarkerType &v) : type_(PType::MARKER_TYPE), data_(make_data<MarkerType>(v)) {}
+    inline PropertyValue(const MarkerType &v) : type_(PType::MARKER_TYPE), data_(make_data<MarkerType>(v)) {}
 
-    PropertyValue(const MeasureNumberPlacement &v) : type_(PType::MEASURE_NUMBER_PLACEMENT), data_(make_data<MeasureNumberPlacement>(v)) {}
+    inline PropertyValue(const MeasureNumberPlacement &v)
+        : type_(PType::MEASURE_NUMBER_PLACEMENT), data_(make_data<MeasureNumberPlacement>(v)) {}
 
-    PropertyValue(const CapoParams::TransposeMode &v) : type_(PType::CAPO_TRANSPOSE_MODE), data_(make_data<CapoParams::TransposeMode>(v)) {}
+    inline PropertyValue(const CapoParams::TransposeMode &v)
+        : type_(PType::CAPO_TRANSPOSE_MODE), data_(make_data<CapoParams::TransposeMode>(v)) {}
 
-    PropertyValue(const InstrumentNamesAlign &v) : type_(PType::INSTRUMENT_NAMES_ALIGN), data_(make_data<InstrumentNamesAlign>(v)) {}
+    inline PropertyValue(const InstrumentNamesAlign &v) : type_(PType::INSTRUMENT_NAMES_ALIGN), data_(make_data<InstrumentNamesAlign>(v)) {}
 
-    PropertyValue(const InstrumentNamesFormat &v) : type_(PType::INSTRUMENT_NAMES_FORMAT), data_(make_data<InstrumentNamesFormat>(v)) {}
+    inline PropertyValue(const InstrumentNamesFormat &v)
+        : type_(PType::INSTRUMENT_NAMES_FORMAT), data_(make_data<InstrumentNamesFormat>(v)) {}
 
-    PropertyValue(InstrumentLabelVisibility v)
+    inline PropertyValue(InstrumentLabelVisibility v)
         : type_(PType::INSTRUMENT_LABEL_VISIBILITY), data_(make_data<InstrumentLabelVisibility>(v)) {}
 
     bool is_valid() const noexcept;
 
     PType type() const noexcept;
 
-    bool is_enum() const noexcept { return type_ != PType::UNDEFINED && loia::holds_alternative<EnumValue>(data_); }
+    inline bool is_enum() const noexcept { return type_ != PType::UNDEFINED && loia::holds_alternative<EnumValue>(data_); }
 
-    const loia::String *string_value() const noexcept { return loia::get_if<loia::String>(&data_); }
+    inline const loia::String *string_value() const noexcept { return loia::get_if<loia::String>(&data_); }
 
     template <typename T>
     T value() const {
@@ -428,13 +434,13 @@ struct PropertyValue {
         return *at;
     }
 
-    bool to_bool() const { return value<bool>(); }
+    inline bool to_bool() const { return value<bool>(); }
 
-    int to_int() const { return value<int>(); }
+    inline int to_int() const { return value<int>(); }
 
-    double to_real() const { return value<double>(); }
+    inline double to_real() const { return value<double>(); }
 
-    double to_double() const { return value<double>(); }
+    inline double to_double() const { return value<double>(); }
 
     bool operator==(const PropertyValue &v) const noexcept;
 
@@ -449,14 +455,14 @@ private:
     struct PathValue {
         loia::Optional<loia::Box<PainterPath>> value;
 
-        explicit PathValue(const PainterPath &v) : value(loia::make_box<PainterPath>(v)) {}
+        inline explicit PathValue(const PainterPath &v) : value(loia::make_box<PainterPath>(v)) {}
 
-        PathValue(const PathValue &v)
+        inline PathValue(const PathValue &v)
             : value(v.value ? loia::Optional<loia::Box<PainterPath>>(loia::make_box<PainterPath>(**v.value)) : loia::nullopt) {}
 
         PathValue(PathValue &&) noexcept = default;
 
-        PathValue &operator=(const PathValue &v) {
+        inline PathValue &operator=(const PathValue &v) {
             if (this != &v) {
                 auto copy = PathValue(v);
                 value.swap(copy.value);
@@ -466,7 +472,7 @@ private:
 
         PathValue &operator=(PathValue &&) noexcept = default;
 
-        bool operator==(const PathValue &v) const noexcept {
+        inline bool operator==(const PathValue &v) const noexcept {
             return value && v.value ? **value == **v.value : bool(value) == bool(v.value);
         }
     };

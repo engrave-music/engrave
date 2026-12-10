@@ -49,7 +49,7 @@ struct PainterError {
     Kind kind = Kind::None;
     loia::String message;
 
-    [[nodiscard]] explicit operator bool() const noexcept { return kind != Kind::None; }
+    [[nodiscard]] inline explicit operator bool() const noexcept { return kind != Kind::None; }
 };
 
 struct Painter {

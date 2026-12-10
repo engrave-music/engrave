@@ -35,7 +35,7 @@ extern const float ivn15_gn[64][15];
 extern const float ivn15_ms[64][15];
 
 struct ImprovedVelvetNoiseDecorrelation {
-    void configure(int sequence_number, double samplerate, int max_block_size) {
+    inline void configure(int sequence_number, double samplerate, int max_block_size) {
         LOIA_DEBUG_ASSERT(sequence_number >= 0 && sequence_number < 64);
 
         filter_.set_format(max_block_size, int(samplerate * 0.03));
@@ -45,11 +45,11 @@ struct ImprovedVelvetNoiseDecorrelation {
         }
     }
 
-    float process_sample(float smp) { return filter_.process_sample(smp); }
+    inline float process_sample(float smp) { return filter_.process_sample(smp); }
 
-    void process_block(const float *smp_in, float *smp_out, int n) { filter_.process_block(smp_in, smp_out, n); }
+    inline void process_block(const float *smp_in, float *smp_out, int n) { filter_.process_block(smp_in, smp_out, n); }
 
-    void reset() { filter_.reset(); }
+    inline void reset() { filter_.reset(); }
 
 private:
     SparseFirFilter filter_;

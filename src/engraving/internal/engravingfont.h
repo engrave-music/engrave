@@ -101,9 +101,9 @@ private:
         loia::FlatMap<SmuflAnchorId, PointF> smufl_anchors;
         SymIdList sub_symbol_ids;
 
-        bool is_valid() const { return code != 0 && bbox.is_valid(); }
+        inline bool is_valid() const { return code != 0 && bbox.is_valid(); }
 
-        bool is_compound() const { return !sub_symbol_ids.empty(); }
+        inline bool is_compound() const { return !sub_symbol_ids.empty(); }
     };
 
     struct Metadata;
@@ -120,9 +120,9 @@ private:
 
     bool use_fallback_font(SymId id) const;
 
-    muse::draw::FontProvider *font_provider() const { return font_provider_; }
+    inline muse::draw::FontProvider *font_provider() const { return font_provider_; }
 
-    const EngravingFontsProvider *engraving_fonts() const { return engraving_fonts_; }
+    inline const EngravingFontsProvider *engraving_fonts() const { return engraving_fonts_; }
 
     muse::draw::FontProvider *font_provider_ = nullptr;
     const EngravingFontsProvider *engraving_fonts_ = nullptr;

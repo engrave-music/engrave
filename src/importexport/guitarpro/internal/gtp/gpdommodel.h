@@ -23,21 +23,21 @@ struct GPDomModel {
     GPDomModel(const GPDomModel &gp) = delete;
     GPDomModel &operator=(const GPDomModel &) = delete;
 
-    void add_gp_score(loia::Box<GPScore> &&score) { score_value = loia::move(score); }
+    inline void add_gp_score(loia::Box<GPScore> &&score) { score_value = loia::move(score); }
 
-    void add_gp_master_tracks(loia::Box<GPMasterTracks> &&m_tr) { master_tracks_value = loia::move(m_tr); }
+    inline void add_gp_master_tracks(loia::Box<GPMasterTracks> &&m_tr) { master_tracks_value = loia::move(m_tr); }
 
-    void add_gp_tracks(loia::BTreeMap<int, loia::Box<GPTrack>> &&tr) { tracks_value.swap(tr); }
+    inline void add_gp_tracks(loia::BTreeMap<int, loia::Box<GPTrack>> &&tr) { tracks_value.swap(tr); }
 
-    void add_gp_master_bars(loia::Vec<loia::Box<GPMasterBar>> &&m_b) { master_bars_value.swap(m_b); }
+    inline void add_gp_master_bars(loia::Vec<loia::Box<GPMasterBar>> &&m_b) { master_bars_value.swap(m_b); }
 
-    const GPScore *score() const { return score_value ? score_value->get() : nullptr; }
+    inline const GPScore *score() const { return score_value ? score_value->get() : nullptr; }
 
-    const GPMasterTracks *master_tracks() const { return master_tracks_value ? master_tracks_value->get() : nullptr; }
+    inline const GPMasterTracks *master_tracks() const { return master_tracks_value ? master_tracks_value->get() : nullptr; }
 
-    const loia::BTreeMap<int, loia::Box<GPTrack>> &tracks() const { return tracks_value; }
+    inline const loia::BTreeMap<int, loia::Box<GPTrack>> &tracks() const { return tracks_value; }
 
-    const loia::Vec<loia::Box<GPMasterBar>> &master_bars() const { return master_bars_value; }
+    inline const loia::Vec<loia::Box<GPMasterBar>> &master_bars() const { return master_bars_value; }
 
 private:
 

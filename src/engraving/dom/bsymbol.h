@@ -37,12 +37,12 @@ struct BSymbol : EngravingItem {
 public:
     ~BSymbol();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         leafs_.clear();
         EngravingItem::clear_dom_links_for_rollback();
     }
 
-    Segment *segment() const { return (Segment *) ownership_parent(); }
+    inline Segment *segment() const { return (Segment *) ownership_parent(); }
 
     void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
@@ -51,13 +51,13 @@ public:
     void add_impl(EngravingItem *);
     void remove_impl(EngravingItem *);
 
-    Align align() const { return align_; }
+    inline Align align() const { return align_; }
 
-    void set_align(Align a) { align_ = a; }
+    inline void set_align(Align a) { align_ = a; }
 
-    DomHandleRange<EngravingItem> leafs() const noexcept { return DomHandleRange<EngravingItem>(score(), leafs_.as_span()); }
+    inline DomHandleRange<EngravingItem> leafs() const noexcept { return DomHandleRange<EngravingItem>(score(), leafs_.as_span()); }
 
-    const loia::Vec<ItemId> &leaf_ids() const noexcept { return leafs_; }
+    inline const loia::Vec<ItemId> &leaf_ids() const noexcept { return leafs_; }
 
     PointF page_pos_impl() const;
     PointF canvas_pos_impl() const;

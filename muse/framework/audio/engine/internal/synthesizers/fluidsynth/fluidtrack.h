@@ -62,11 +62,11 @@ struct FluidTrack {
     FluidTrack &operator=(const FluidTrack &) = delete;
     loia::Expected<void, engine::StoreLimit> setup(const mpe::TrackEvents &events);
 
-    ProcessMode mode() const { return mode_; }
+    inline ProcessMode mode() const { return mode_; }
 
-    const OutputSpec &output_spec() const { return output_spec_; }
+    inline const OutputSpec &output_spec() const { return output_spec_; }
 
-    const AudioInputParams &params() const { return params_; }
+    inline const AudioInputParams &params() const { return params_; }
 
     void init(const OutputSpec &spec);
 
@@ -96,19 +96,19 @@ private:
         loia::Vec<int> keys;
         loia::Vec<double> pitches;
 
-        void add(int key, double tuning) {
+        inline void add(int key, double tuning) {
             keys.push_back(key);
             pitches.push_back((key * 100.0) + tuning);
         }
 
-        int size() const { return static_cast<int>(keys.size()); }
+        inline int size() const { return static_cast<int>(keys.size()); }
 
-        void reset() {
+        inline void reset() {
             keys.clear();
             pitches.clear();
         }
 
-        bool is_empty() const { return keys.empty() && pitches.empty(); }
+        inline bool is_empty() const { return keys.empty() && pitches.empty(); }
     };
 
     void create_fluid_instance();

@@ -41,18 +41,18 @@ struct Staff;
 
 // defines the string of an instrument
 struct InstrString {
-    InstrString(int p = 0, bool o = false, int s = 0) : pitch(p), open(o), start_fret(s) {}
+    inline InstrString(int p = 0, bool o = false, int s = 0) : pitch(p), open(o), start_fret(s) {}
 
     int pitch = 0;      // the pitch of the string
     bool open = false;  // true: string is open | false: string is fretted
     int start_fret = 0; // banjo 5th string starts on 5th fret
     bool use_flat = false;
 
-    bool operator==(const InstrString &d) const noexcept { return d.pitch == pitch && d.open == open; }
+    inline bool operator==(const InstrString &d) const noexcept { return d.pitch == pitch && d.open == open; }
 };
 
 struct StringData {
-    StringData() {}
+    inline StringData() {}
 
     StringData(int num_frets, int num_strings, int strings[], bool use_flats = false);
     StringData(int num_frets, loia::Vec<InstrString> &strings);
@@ -73,25 +73,25 @@ struct StringData {
     static int pitch_offset_at(const Staff *staff, const Fraction &tick);
     static int pitch_offset_at(const Staff *staff, const Fraction &tick, int string);
 
-    loia::usize strings() const { return string_table_.size(); }
+    inline loia::usize strings() const { return string_table_.size(); }
 
     int fretted_strings() const;
 
-    const loia::Vec<InstrString> &string_list() const { return string_table_; }
+    inline const loia::Vec<InstrString> &string_list() const { return string_table_; }
 
-    loia::Vec<InstrString> &string_list() { return string_table_; }
+    inline loia::Vec<InstrString> &string_list() { return string_table_; }
 
-    int frets() const { return frets_; }
+    inline int frets() const { return frets_; }
 
-    void set_frets(int val) { frets_ = val; }
+    inline void set_frets(int val) { frets_ = val; }
 
-    bool operator==(const StringData &d) const noexcept { return d.frets_ == frets_ && d.string_table_ == string_table_; }
+    inline bool operator==(const StringData &d) const noexcept { return d.frets_ == frets_ && d.string_table_ == string_table_; }
 
     void config_banjo5th_string();
     int adjust_banjo5th_fret(int fret) const;
     bool is_five_string_banjo() const;
 
-    bool use_flats() const { return use_flats_; }
+    inline bool use_flats() const { return use_flats_; }
 
 private:
 

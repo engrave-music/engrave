@@ -42,16 +42,16 @@ struct ScoreChanges {
     ElementTypeSet changed_types;
     PropertyIdSet changed_property_id_set;
 
-    bool is_valid_boundary() const {
+    inline bool is_valid_boundary() const {
         bool tick_range_valid = (tick_from != -1 && tick_to != -1);
         bool staff_range_valid = (staff_idx_from != muse::nidx && staff_idx_to != muse::nidx);
 
         return tick_range_valid && staff_range_valid;
     }
 
-    bool is_valid() const { return is_valid_boundary() || !changed_types.empty(); }
+    inline bool is_valid() const { return is_valid_boundary() || !changed_types.empty(); }
 
-    void clear() { *this = ScoreChanges(); }
+    inline void clear() { *this = ScoreChanges(); }
 };
 
 bool note_change(EngravingObject *object);
@@ -72,42 +72,42 @@ struct CmdState {
     MsError error = MsError::MS_NO_ERROR;
     bool error_is_warning = false;
 
-    void set_error(MsError err, bool is_warning = false) {
+    inline void set_error(MsError err, bool is_warning = false) {
         error = err;
         error_is_warning = is_warning;
     }
 
-    void clear_error() { set_error(MsError::MS_NO_ERROR, false); }
+    inline void clear_error() { set_error(MsError::MS_NO_ERROR, false); }
 
     void reset();
 
     void set_update_mode(UpdateMode m);
     void assign_update_mode(UpdateMode m);
 
-    bool layout_range() const { return update_mode_ == UpdateMode::LAYOUT; }
+    inline bool layout_range() const { return update_mode_ == UpdateMode::LAYOUT; }
 
     void set_tick(const Fraction &t);
     void set_staff(staff_idx_t staff);
     void set_element(const EngravingItem *e);
     void unset_element(const EngravingItem *e);
 
-    Fraction start_tick() const { return start_tick_; }
+    inline Fraction start_tick() const { return start_tick_; }
 
-    Fraction end_tick() const { return end_tick_; }
+    inline Fraction end_tick() const { return end_tick_; }
 
-    staff_idx_t start_staff() const { return start_staff_; }
+    inline staff_idx_t start_staff() const { return start_staff_; }
 
-    staff_idx_t end_staff() const { return end_staff_; }
+    inline staff_idx_t end_staff() const { return end_staff_; }
 
     void delete_later(EngravingObject *e);
     loia::Vec<EngravingObject *> take_postponed_deletions();
     void flush_postponed_deletions();
 
-    bool locked() const { return locked_; }
+    inline bool locked() const { return locked_; }
 
-    void lock() { locked_ = true; }
+    inline void lock() { locked_ = true; }
 
-    void unlock() { locked_ = false; }
+    inline void unlock() { locked_ = false; }
 
 private:
     void set_measure_base(const MeasureBase *mb);

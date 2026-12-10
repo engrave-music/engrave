@@ -56,12 +56,12 @@ struct AuthoredChildKey {
     loia::u32 subordinal = 0;
     AuthoredChildKey() = default;
 
-    AuthoredChildKey(AuthoredChildRole role, loia::u32 ordinal = 0, loia::u8 direction = 0, loia::u32 subordinal = 0)
+    inline AuthoredChildKey(AuthoredChildRole role, loia::u32 ordinal = 0, loia::u8 direction = 0, loia::u32 subordinal = 0)
         : role(role), direction(direction), ordinal(ordinal), subordinal(subordinal) {}
 
     bool operator==(const AuthoredChildKey &) const noexcept = default;
 
-    loia::StrongOrdering operator<=>(const AuthoredChildKey &other) const noexcept {
+    inline loia::StrongOrdering operator<=>(const AuthoredChildKey &other) const noexcept {
         if (auto c = role <=> other.role; c != 0) return c;
         if (auto c = ordinal <=> other.ordinal; c != 0) return c;
         if (auto c = subordinal <=> other.subordinal; c != 0) return c;

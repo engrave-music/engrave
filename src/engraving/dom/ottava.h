@@ -56,9 +56,9 @@ public:
 
     void set_ottava_type(OttavaType val);
 
-    OttavaType ottava_type() const { return ottava_type_; }
+    inline OttavaType ottava_type() const { return ottava_type_; }
 
-    bool numbers_only() const { return numbers_only_; }
+    inline bool numbers_only() const { return numbers_only_; }
 
     void set_numbers_only(bool val);
 

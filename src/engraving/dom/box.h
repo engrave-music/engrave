@@ -45,41 +45,41 @@ public:
 
     RectF content_rect() const;
 
-    Spatium box_width() const { return box_width_; }
+    inline Spatium box_width() const { return box_width_; }
 
-    void set_box_width(Spatium val) { box_width_ = val; }
+    inline void set_box_width(Spatium val) { box_width_ = val; }
 
-    Spatium box_height() const { return box_height_; }
+    inline Spatium box_height() const { return box_height_; }
 
-    void set_box_height(Spatium val) { box_height_ = val; }
+    inline void set_box_height(Spatium val) { box_height_ = val; }
 
-    double left_margin() const { return left_margin_; }
+    inline double left_margin() const { return left_margin_; }
 
-    double right_margin() const { return right_margin_; }
+    inline double right_margin() const { return right_margin_; }
 
-    double top_margin() const { return top_margin_; }
+    inline double top_margin() const { return top_margin_; }
 
-    double bottom_margin() const { return bottom_margin_; }
+    inline double bottom_margin() const { return bottom_margin_; }
 
-    void set_left_margin(double val) { left_margin_ = val; }
+    inline void set_left_margin(double val) { left_margin_ = val; }
 
-    void set_right_margin(double val) { right_margin_ = val; }
+    inline void set_right_margin(double val) { right_margin_ = val; }
 
-    void set_top_margin(double val) { top_margin_ = val; }
+    inline void set_top_margin(double val) { top_margin_ = val; }
 
-    void set_bottom_margin(double val) { bottom_margin_ = val; }
+    inline void set_bottom_margin(double val) { bottom_margin_ = val; }
 
-    Spatium top_gap() const { return top_gap_; }
+    inline Spatium top_gap() const { return top_gap_; }
 
-    void set_top_gap(Spatium val) { top_gap_ = val; }
+    inline void set_top_gap(Spatium val) { top_gap_ = val; }
 
-    Spatium bottom_gap() const { return bottom_gap_; }
+    inline Spatium bottom_gap() const { return bottom_gap_; }
 
-    void set_bottom_gap(Spatium val) { bottom_gap_ = val; }
+    inline void set_bottom_gap(Spatium val) { bottom_gap_ = val; }
 
-    bool is_auto_size_enabled() const { return is_auto_size_enabled_; }
+    inline bool is_auto_size_enabled() const { return is_auto_size_enabled_; }
 
-    void set_auto_size_enabled(const bool val) { is_auto_size_enabled_ = val; }
+    inline void set_auto_size_enabled(const bool val) { is_auto_size_enabled_ = val; }
 
     void copy_values(Box *origin);
     bool is_title_frame() const;
@@ -131,9 +131,9 @@ public:
 
     void compute_min_width_impl();
 
-    bool create_system_header() const { return create_system_header_; }
+    inline bool create_system_header() const { return create_system_header_; }
 
-    void set_create_system_header(bool val) { create_system_header_ = val; }
+    inline void set_create_system_header(bool val) { create_system_header_ = val; }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
@@ -172,9 +172,9 @@ public:
     PropertyValue property_default_impl(Pid) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
 
-    Spatium padding_to_notation_above() const { return padding_to_notation_above_; }
+    inline Spatium padding_to_notation_above() const { return padding_to_notation_above_; }
 
-    Spatium padding_to_notation_below() const { return padding_to_notation_below_; }
+    inline Spatium padding_to_notation_below() const { return padding_to_notation_below_; }
 
 protected:
     VBox(const ElementType &type, Score *parent);
@@ -210,17 +210,17 @@ public:
     void add_impl(EngravingItem *);
     void add_at_idx(FretDiagram *fret_diagram, loia::usize idx);
 
-    double text_scale() const { return text_scale_; }
+    inline double text_scale() const { return text_scale_; }
 
-    double diagram_scale() const { return diagram_scale_; }
+    inline double diagram_scale() const { return diagram_scale_; }
 
-    Spatium column_gap() const { return column_gap_; }
+    inline Spatium column_gap() const { return column_gap_; }
 
-    Spatium row_gap() const { return row_gap_; }
+    inline Spatium row_gap() const { return row_gap_; }
 
-    int chords_per_row() const { return chords_per_row_; }
+    inline int chords_per_row() const { return chords_per_row_; }
 
-    AlignH content_horizontal_alignment() const { return content_alignment_h_; }
+    inline AlignH content_horizontal_alignment() const { return content_alignment_h_; }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &val);
@@ -229,9 +229,9 @@ public:
     void reorder_elements(const loia::Vec<loia::String> &new_order);
     loia::Vec<loia::String> diagrams_order() const;
 
-    bool needs_rebuild() const { return needs_rebuild_; }
+    inline bool needs_rebuild() const { return needs_rebuild_; }
 
-    void set_needs_rebuild(bool v) { needs_rebuild_ = v; }
+    inline void set_needs_rebuild(bool v) { needs_rebuild_ = v; }
 
 private:
 
@@ -274,7 +274,7 @@ public:
     TBox(const TBox &);
     ~TBox();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         text_ = {};
         MeasureBase::clear_dom_links_for_rollback();
     }

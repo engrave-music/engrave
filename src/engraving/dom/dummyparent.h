@@ -38,18 +38,18 @@ public:
     DummyParent(Score *score);
     ~DummyParent();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         owned_.clear();
         EngravingObject::clear_dom_links_for_rollback();
     }
 
-    DomHandleRange<EngravingObject> owned() const noexcept { return DomHandleRange<EngravingObject>(score(), owned_.as_span()); }
+    inline DomHandleRange<EngravingObject> owned() const noexcept { return DomHandleRange<EngravingObject>(score(), owned_.as_span()); }
 
-    const loia::Vec<ObjectId> &owned_ids() const noexcept { return owned_; }
+    inline const loia::Vec<ObjectId> &owned_ids() const noexcept { return owned_; }
 
-    PropertyValue get_property_impl(Pid) const { return PropertyValue(); }
+    inline PropertyValue get_property_impl(Pid) const { return PropertyValue(); }
 
-    bool set_property_impl(Pid, const PropertyValue &) { return false; }
+    inline bool set_property_impl(Pid, const PropertyValue &) { return false; }
 
 private:
     friend struct EngravingObject;

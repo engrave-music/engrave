@@ -55,14 +55,14 @@ public:
     Image(const Image &);
     ~Image();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         store_item_ = nullptr;
         BSymbol::clear_dom_links_for_rollback();
     }
 
-    void detach_store_item_for_rollback() { set_store_item(nullptr); }
+    inline void detach_store_item_for_rollback() { set_store_item(nullptr); }
 
-    void rebind_store_item_after_restore() {
+    inline void rebind_store_item_after_restore() {
         ImageStoreItem *saved = store_item_;
         store_item_ = nullptr;
         if (saved) {
@@ -79,9 +79,9 @@ public:
     bool is_image_framed() const;
     double image_aspect_ratio() const;
 
-    void set_size(const SizeF &s) { size_ = s; }
+    inline void set_size(const SizeF &s) { size_ = s; }
 
-    SizeF size() const { return size_.is_null() ? pixel2size(image_size()) : size_; }
+    inline SizeF size() const { return size_.is_null() ? pixel2size(image_size()) : size_; }
 
     SizeF source_size(double spatium) const;
 
@@ -90,23 +90,23 @@ public:
     double image_height() const;
     double image_width() const;
 
-    bool lock_aspect_ratio() const { return lock_aspect_ratio_; }
+    inline bool lock_aspect_ratio() const { return lock_aspect_ratio_; }
 
-    void set_lock_aspect_ratio(bool v) { lock_aspect_ratio_ = v; }
+    inline void set_lock_aspect_ratio(bool v) { lock_aspect_ratio_ = v; }
 
-    bool auto_scale() const { return auto_scale_; }
+    inline bool auto_scale() const { return auto_scale_; }
 
-    void set_auto_scale(bool v) { auto_scale_ = v; }
+    inline void set_auto_scale(bool v) { auto_scale_ = v; }
 
-    ImageStoreItem *store_item() const { return store_item_; }
+    inline ImageStoreItem *store_item() const { return store_item_; }
 
-    bool size_is_spatium() const { return size_is_spatium_; }
+    inline bool size_is_spatium() const { return size_is_spatium_; }
 
-    void set_size_is_spatium(bool val) { size_is_spatium_ = val; }
+    inline void set_size_is_spatium(bool val) { size_is_spatium_ = val; }
 
-    const loia::String &store_path() const { return store_path_; }
+    inline const loia::String &store_path() const { return store_path_; }
 
-    void set_store_path(loia::StrView p) { store_path_ = p; }
+    inline void set_store_path(loia::StrView p) { store_path_ = p; }
 
     PropertyValue get_property_impl(Pid) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
@@ -116,22 +116,22 @@ public:
 
     void set_image_type(ImageType);
 
-    ImageType image_type() const { return image_type_; }
+    inline ImageType image_type() const { return image_type_; }
 
-    bool is_valid() const { return raster_doc_.has_value() || (image_type_ == ImageType::SVG && store_item_ != nullptr); }
+    inline bool is_valid() const { return raster_doc_.has_value() || (image_type_ == ImageType::SVG && store_item_ != nullptr); }
 
-    const muse::draw::Pixmap *raster_image() const { return raster_doc_ ? raster_doc_->get() : nullptr; }
+    inline const muse::draw::Pixmap *raster_image() const { return raster_doc_ ? raster_doc_->get() : nullptr; }
 
     SizeF pixel2size(const SizeF &s) const;
     SizeF size2pixel(const SizeF &s) const;
 
-    const muse::draw::Pixmap &buffer() const { return buffer_; }
+    inline const muse::draw::Pixmap &buffer() const { return buffer_; }
 
-    void set_buffer(const muse::draw::Pixmap &p) const { buffer_ = p; }
+    inline void set_buffer(const muse::draw::Pixmap &p) const { buffer_ = p; }
 
-    bool dirty() const { return dirty_; }
+    inline bool dirty() const { return dirty_; }
 
-    void set_dirty(bool val) const { dirty_ = val; }
+    inline void set_dirty(bool val) const { dirty_ = val; }
 
 private:
     void set_store_item(ImageStoreItem *item);

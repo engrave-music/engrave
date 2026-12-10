@@ -45,19 +45,19 @@ public:
 
     void set_staff_state_type(const loia::String &);
 
-    void set_staff_state_type(StaffStateType st) { staff_state_type_ = st; }
+    inline void set_staff_state_type(StaffStateType st) { staff_state_type_ = st; }
 
-    StaffStateType staff_state_type() const { return staff_state_type_; }
+    inline StaffStateType staff_state_type() const { return staff_state_type_; }
 
     loia::String staff_state_type_name() const;
 
-    Instrument *instrument() const { return instrument_; }
+    inline Instrument *instrument() const { return instrument_; }
 
-    void set_instrument(const Instrument *i) { *instrument_ = *i; }
+    inline void set_instrument(const Instrument *i) { *instrument_ = *i; }
 
-    void set_instrument(const Instrument &&i) { *instrument_ = i; }
+    inline void set_instrument(const Instrument &&i) { *instrument_ = i; }
 
-    Segment *segment() { return (Segment *) ownership_parent(); }
+    inline Segment *segment() { return (Segment *) ownership_parent(); }
 
     struct LayoutData : public EngravingItem::LayoutData {
         double lw = 0.0;

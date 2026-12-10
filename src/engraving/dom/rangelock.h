@@ -45,11 +45,11 @@ struct RangeLock {
 
     MeasureBase *end_mb() const noexcept;
 
-    MeasureBaseId start_mb_id() const noexcept { return start_mb_; }
+    inline MeasureBaseId start_mb_id() const noexcept { return start_mb_; }
 
-    MeasureBaseId end_mb_id() const noexcept { return end_mb_; }
+    inline MeasureBaseId end_mb_id() const noexcept { return end_mb_; }
 
-    const Score *score() const noexcept { return score_; }
+    inline const Score *score() const noexcept { return score_; }
 
     bool contains(const MeasureBase *mb) const;
 
@@ -66,14 +66,14 @@ struct RangeLocks {
         bool operator()(MeasureBaseId a, MeasureBaseId b) const noexcept;
     };
 
-    explicit RangeLocks(const Score *score = nullptr) noexcept : range_locks_(Ordering{score}) {}
+    inline explicit RangeLocks(const Score *score = nullptr) noexcept : range_locks_(Ordering{score}) {}
 
     void add(const RangeLock &lock);
     void remove(const RangeLock &lock);
 
     void remove_lock_starting_at(const MeasureBase *mb);
 
-    void clear() { range_locks_.clear(); }
+    inline void clear() { range_locks_.clear(); }
 
     const RangeLock *lock_starting_at(const MeasureBase *mb) const;
     const RangeLock *lock_containing(const MeasureBase *mb) const;
@@ -81,7 +81,7 @@ struct RangeLocks {
 
     loia::Vec<RangeLock> all_locks() const;
 
-    const loia::BTreeMap<MeasureBaseId, RangeLock, Ordering> &entries() const { return range_locks_; }
+    inline const loia::BTreeMap<MeasureBaseId, RangeLock, Ordering> &entries() const { return range_locks_; }
 
 private:
     friend struct CheckpointAccess;

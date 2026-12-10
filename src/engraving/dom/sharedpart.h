@@ -47,11 +47,11 @@ private:
 public:
     SharedPart(Score *score);
 
-    SharedPart(CheckpointCopyTag, const SharedPart &other)
+    inline SharedPart(CheckpointCopyTag, const SharedPart &other)
         : Part(CheckpointCopyTag{}, other), is_same_instruments_(other.is_same_instruments_), authored_states_(other.authored_states_),
           enabled_(other.enabled_), origin_parts_(other.origin_parts_) {}
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         origin_parts_.clear();
         Part::clear_dom_links_for_rollback();
     }
@@ -61,7 +61,7 @@ public:
 
     loia::Vec<Part *> origin_parts() const;
 
-    const loia::Vec<PartId> &origin_part_ids() const noexcept { return origin_parts_; }
+    inline const loia::Vec<PartId> &origin_part_ids() const noexcept { return origin_parts_; }
 
     const Part *origin_part_impl(track_idx_t shared_track, const Fraction &tick) const;
     Part *origin_part_for_staff(staff_idx_t shared_staff_idx, const Fraction &tick) const;
@@ -81,7 +81,7 @@ public:
     void set_rendered_state(const Fraction &tick, RenderedStaveSharingState state);
     void remove_rendered_states(const Fraction &start_tick, const Fraction &end_tick);
 
-    const AuthoredStaveSharingStates &authored_states() const { return authored_states_; }
+    inline const AuthoredStaveSharingStates &authored_states() const { return authored_states_; }
 
     const AuthoredStaveSharingState *exact_authored_state(const Fraction &tick) const;
     void set_authored_state(const Fraction &tick, AuthoredStaveSharingState state);
@@ -90,7 +90,7 @@ public:
 
     bool is_same_instruments_at_tick(const Fraction &tick);
 
-    bool is_same_instruments() const { return is_same_instruments_; }
+    inline bool is_same_instruments() const { return is_same_instruments_; }
 
 private:
     Part *mapped_origin_part(track_idx_t shared_track, const Fraction &tick) const;

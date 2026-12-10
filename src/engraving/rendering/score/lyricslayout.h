@@ -50,13 +50,13 @@ private:
         loia::Vec<Lyrics *> lyrics_;
         loia::Vec<LyricsLineRef> lines_;
     public:
-        void add_lyrics(Lyrics *l) { lyrics_.push_back(l); }
+        inline void add_lyrics(Lyrics *l) { lyrics_.push_back(l); }
 
-        void add_line(LyricsLine *line, loia::u32 seg_idx) { lines_.push_back({line, seg_idx}); }
+        inline void add_line(LyricsLine *line, loia::u32 seg_idx) { lines_.push_back({line, seg_idx}); }
 
-        const loia::Vec<Lyrics *> &lyrics() const { return lyrics_; }
+        inline const loia::Vec<Lyrics *> &lyrics() const { return lyrics_; }
 
-        const loia::Vec<LyricsLineRef> &lines() const { return lines_; }
+        inline const loia::Vec<LyricsLineRef> &lines() const { return lines_; }
     };
 
     using LyricsVersesMap = loia::BTreeMap<int, LyricsVerse>;

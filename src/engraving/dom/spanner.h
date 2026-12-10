@@ -81,7 +81,7 @@ public:
 
     ~Spanner();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         start_element_ = {};
         end_element_ = {};
         EngravingItem::clear_dom_links_for_rollback();
@@ -91,11 +91,11 @@ public:
 
     void set_score_impl(Score *s);
 
-    Fraction tick_impl() const { return tick_; }
+    inline Fraction tick_impl() const { return tick_; }
 
-    Fraction tick2() const { return tick_ + ticks_; }
+    inline Fraction tick2() const { return tick_ + ticks_; }
 
-    Fraction ticks() const { return ticks_; }
+    inline Fraction ticks() const { return ticks_; }
 
     void set_tick(const Fraction &);
     void set_tick2(const Fraction &);
@@ -107,15 +107,15 @@ public:
     track_idx_t effective_track2() const;
     bool can_be_cross_staff() const;
 
-    bool play_spanner() const { return play_spanner_; }
+    inline bool play_spanner() const { return play_spanner_; }
 
-    void set_play_spanner(bool p) { play_spanner_ = p; }
+    inline void set_play_spanner(bool p) { play_spanner_ = p; }
 
-    Anchor anchor() const { return static_cast<Anchor>(element_type_traits(type()).spanner_anchor); }
+    inline Anchor anchor() const { return static_cast<Anchor>(element_type_traits(type()).spanner_anchor); }
 
     loia::usize nsegments() const;
 
-    bool segments_empty() const { return nsegments() == 0; }
+    inline bool segments_empty() const { return nsegments() == 0; }
 
     void erase_spanner_segments();
     void erase_detached_segments();
@@ -125,7 +125,7 @@ public:
     void trigger_layout_impl() const;
     void removed_impl();
 
-    void scan_elements_impl(loia::FnRef<void(EngravingItem *)>) {}
+    inline void scan_elements_impl(loia::FnRef<void(EngravingItem *)>) {}
 
     bool remove_spanner_back();
     void remove_unmanaged();
@@ -145,13 +145,13 @@ public:
     static Note *start_element_from_spanner(Spanner *sp, EngravingItem *new_end);
     void set_note_span(Note *start_note, Note *end_note);
 
-    EngravingItem *start_element() const noexcept { return resolve_dom_handle(score_, start_element_); }
+    inline EngravingItem *start_element() const noexcept { return resolve_dom_handle(score_, start_element_); }
 
-    EngravingItem *end_element() const noexcept { return resolve_dom_handle(score_, end_element_); }
+    inline EngravingItem *end_element() const noexcept { return resolve_dom_handle(score_, end_element_); }
 
-    ItemId start_element_id() const noexcept { return start_element_; }
+    inline ItemId start_element_id() const noexcept { return start_element_; }
 
-    ItemId end_element_id() const noexcept { return end_element_; }
+    inline ItemId end_element_id() const noexcept { return end_element_; }
 
     Measure *start_measure() const;
     Measure *end_measure() const;
@@ -198,7 +198,7 @@ protected:
     void do_compute_start_element();
     void do_compute_end_element();
 
-    bool is_in_spanner_map() const { return element_type_traits(type()).is_in_spanner_map; }
+    inline bool is_in_spanner_map() const { return element_type_traits(type()).is_in_spanner_map; }
 
 private:
     void reset_segment_overrides(PropertyGroup group);

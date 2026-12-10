@@ -75,9 +75,10 @@ struct MusicXmlOctaveShiftDesc {
     engraving::Fraction time;
     short num;
 
-    MusicXmlOctaveShiftDesc() : tp(Type::NONE), size(0), num(-1) {}
+    inline MusicXmlOctaveShiftDesc() : tp(Type::NONE), size(0), num(-1) {}
 
-    MusicXmlOctaveShiftDesc(Type input_tp, short input_size, engraving::Fraction tm) : tp(input_tp), size(input_size), time(tm), num(-1) {}
+    inline MusicXmlOctaveShiftDesc(Type input_tp, short input_size, engraving::Fraction tm)
+        : tp(input_tp), size(input_size), time(tm), num(-1) {}
 };
 
 //---------------------------------------------------------
@@ -113,7 +114,8 @@ struct CreditWords {
     loia::String v_align;
     loia::String words;
 
-    CreditWords(int p, loia::String tp, double dx, double dy, double fs, loia::String j, loia::String ha, loia::String va, loia::String w) {
+    inline CreditWords(int p, loia::String tp, double dx, double dy, double fs, loia::String j, loia::String ha, loia::String va,
+                       loia::String w) {
         page = p;
         type = tp;
         default_x = dx;
@@ -148,13 +150,13 @@ struct MusicXmlParserPass1 {
     MusicXmlParserPass1 &operator=(const MusicXmlParserPass1 &) = delete;
     ~MusicXmlParserPass1();
 
-    const MusicXmlConfiguration *configuration() const { return &configuration_; }
+    inline const MusicXmlConfiguration *configuration() const { return &configuration_; }
 
     void init_part_state(const loia::String &part_id);
     engraving::Err parse(loia::Span<const loia::u8> data);
     engraving::Err parse();
 
-    loia::String errors() const { return errors_; }
+    inline loia::String errors() const { return errors_; }
 
     void score_partwise();
     void identification();
@@ -187,11 +189,11 @@ struct MusicXmlParserPass1 {
     void note_print_spacing_no(engraving::Fraction &dura);
     engraving::Fraction calc_ticks(const int &int_ticks, const int &input_divisions, const muse::XmlStreamReader *xml_reader);
 
-    engraving::Fraction calc_ticks(const int &int_ticks) { return calc_ticks(int_ticks, divs_, &e_); }
+    inline engraving::Fraction calc_ticks(const int &int_ticks) { return calc_ticks(int_ticks, divs_, &e_); }
 
     void duration(engraving::Fraction &dura, muse::XmlStreamReader &e);
 
-    void duration(engraving::Fraction &dura) { duration(dura, e_); }
+    inline void duration(engraving::Fraction &dura) { duration(dura, e_); }
 
     void forward(engraving::Fraction &dura);
     void backup(engraving::Fraction &dura);
@@ -207,17 +209,17 @@ struct MusicXmlParserPass1 {
     engraving::track_idx_t track_for_part(const loia::String &id) const;
     bool has_part(const loia::String &id) const;
 
-    engraving::Part *get_part(const loia::String &id) const { return muse::value(part_map_, id); }
+    inline engraving::Part *get_part(const loia::String &id) const { return muse::value(part_map_, id); }
 
-    const MusicXmlPart &get_music_xml_part(const loia::String &id) const {
+    inline const MusicXmlPart &get_music_xml_part(const loia::String &id) const {
         static const MusicXmlPart empty;
         auto it = parts_.find(id);
         return it != parts_.end() ? it->second : empty;
     }
 
-    loia::usize nparts() const { return parts_.size(); }
+    inline loia::usize nparts() const { return parts_.size(); }
 
-    MusicXmlInstruments get_instruments(const loia::String &id) const { return muse::value(instruments_, id); }
+    inline MusicXmlInstruments get_instruments(const loia::String &id) const { return muse::value(instruments_, id); }
 
     void set_drumset_default(const loia::String &id, const loia::String &instr_id, const engraving::NoteHeadGroup hg, const int line,
                              const engraving::DirectionV sd);
@@ -226,13 +228,13 @@ struct MusicXmlParserPass1 {
     engraving::Fraction get_measure_start(const loia::usize i) const;
     int octave_shift(const loia::String &id, const engraving::staff_idx_t staff, const engraving::Fraction &f) const;
 
-    const CreditWordsList &credits() const { return credits_; }
+    inline const CreditWordsList &credits() const { return credits_; }
 
-    bool has_beaming_info() const { return has_beaming_info_; }
+    inline bool has_beaming_info() const { return has_beaming_info_; }
 
-    bool is_vocal_staff(const loia::String &part_id) const { return parts_.at(part_id).is_vocal_staff(); }
+    inline bool is_vocal_staff(const loia::String &part_id) const { return parts_.at(part_id).is_vocal_staff(); }
 
-    bool is_percussion_staff(const loia::String &part_id) const { return parts_.at(part_id).is_percussion_staff(); }
+    inline bool is_percussion_staff(const loia::String &part_id) const { return parts_.at(part_id).is_percussion_staff(); }
 
     static engraving::VBox *create_and_add_v_box_for_credit_words(engraving::Score *score, engraving::Fraction tick);
     void create_default_header(engraving::Score *const score);
@@ -241,19 +243,19 @@ struct MusicXmlParserPass1 {
                                     const loia::HashSet<int> &page_start_measure_nrs, const CreditWordsList &cr_words,
                                     const muse::Size &page_size);
 
-    void set_has_inferred_header_text(bool b) { has_inferred_header_text_ = b; }
+    inline void set_has_inferred_header_text(bool b) { has_inferred_header_text_ = b; }
 
-    bool has_inferred_header_text() const { return has_inferred_header_text_; }
+    inline bool has_inferred_header_text() const { return has_inferred_header_text_; }
 
-    int max_diff() const { return max_diff_; }
+    inline int max_diff() const { return max_diff_; }
 
-    void insert_adjusted_duration(engraving::Fraction key, engraving::Fraction value) { adjusted_durations_.emplace(key, value); }
+    inline void insert_adjusted_duration(engraving::Fraction key, engraving::Fraction value) { adjusted_durations_.emplace(key, value); }
 
-    loia::BTreeMap<engraving::Fraction, engraving::Fraction> &adjusted_durations() { return adjusted_durations_; }
+    inline loia::BTreeMap<engraving::Fraction, engraving::Fraction> &adjusted_durations() { return adjusted_durations_; }
 
-    void insert_seen_denominator(int val) { seen_denominators_.emplace(val); }
+    inline void insert_seen_denominator(int val) { seen_denominators_.emplace(val); }
 
-    MusicXmlExporterSoftware exporter_software() const { return exporter_software_; }
+    inline MusicXmlExporterSoftware exporter_software() const { return exporter_software_; }
 
     bool sib_or_dolet() const;
     bool dolet() const;

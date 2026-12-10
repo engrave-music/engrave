@@ -44,18 +44,18 @@ namespace mu::engraving {
 //          void setColor(const Color& val) { _color = val; }
 //---------------------------------------------------------
 
-#define M_PROPERTY(a, b, c)                   \
-    a b##_value{};                            \
-public:                                       \
-    const a &b() const { return b##_value; }  \
-    void c(const a &val) { b##_value = val; } \
+#define M_PROPERTY(a, b, c)                          \
+    a b##_value{};                                   \
+public:                                              \
+    inline const a &b() const { return b##_value; }  \
+    inline void c(const a &val) { b##_value = val; } \
 private:
 
-#define M_PROPERTY2(a, b, c, d)               \
-    a b##_value{d};                           \
-public:                                       \
-    const a &b() const { return b##_value; }  \
-    void c(const a &val) { b##_value = val; } \
+#define M_PROPERTY2(a, b, c, d)                      \
+    a b##_value{d};                                  \
+public:                                              \
+    inline const a &b() const { return b##_value; }  \
+    inline void c(const a &val) { b##_value = val; } \
 private:
 
 //---------------------------------------------------------

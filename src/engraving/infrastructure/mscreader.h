@@ -122,31 +122,31 @@ private:
         template <typename T, typename... Args>
         explicit Reader(loia::InPlaceTypeT<T> type, Args &&...args) : implementation(type, loia::forward<Args>(args)...) {}
 
-        EngravingResult<void> open(muse::io::IODevice *device, loia::StrView file_path) {
+        inline EngravingResult<void> open(muse::io::IODevice *device, loia::StrView file_path) {
             return loia::visit([&](auto &backend) -> EngravingResult<void> { return backend.open(device, file_path); }, implementation);
         }
 
-        void close() {
+        inline void close() {
             return loia::visit([&](auto &backend) -> void { return backend.close(); }, implementation);
         }
 
-        bool is_opened() const {
+        inline bool is_opened() const {
             return loia::visit([&](auto &backend) -> bool { return backend.is_opened(); }, implementation);
         }
 
-        bool is_container() const {
+        inline bool is_container() const {
             return loia::visit([&](auto &backend) -> bool { return backend.is_container(); }, implementation);
         }
 
-        loia::Vec<loia::String> file_list() const {
+        inline loia::Vec<loia::String> file_list() const {
             return loia::visit([&](auto &backend) -> loia::Vec<loia::String> { return backend.file_list(); }, implementation);
         }
 
-        bool file_exists(const loia::String &file_name) const {
+        inline bool file_exists(const loia::String &file_name) const {
             return loia::visit([&](auto &backend) -> bool { return backend.file_exists(file_name); }, implementation);
         }
 
-        loia::Vec<loia::u8> file_data(const loia::String &file_name) const {
+        inline loia::Vec<loia::u8> file_data(const loia::String &file_name) const {
             return loia::visit([&](auto &backend) -> loia::Vec<loia::u8> { return backend.file_data(file_name); }, implementation);
         }
 

@@ -63,12 +63,12 @@ private:
     DECLARE_CLASSOF(ElementType::BAGPIPE_EMBELLISHMENT)
 
 public:
-    BagpipeEmbellishment(DummyParentOr<EngravingItem> parent)
+    inline BagpipeEmbellishment(DummyParentOr<EngravingItem> parent)
         : EngravingItem(ElementType::BAGPIPE_EMBELLISHMENT, parent), embel_type_(EmbellishmentType(0)) {}
 
-    EmbellishmentType embel_type() const { return embel_type_; }
+    inline EmbellishmentType embel_type() const { return embel_type_; }
 
-    void set_embel_type(EmbellishmentType val) { embel_type_ = val; }
+    inline void set_embel_type(EmbellishmentType val) { embel_type_ = val; }
 
     double mag_impl() const;
 

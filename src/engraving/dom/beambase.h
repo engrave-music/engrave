@@ -83,42 +83,42 @@ public:
     int default_cross_staff_idx() const;
     bool accept_cross_staff_move(int move) const;
 
-    bool up() const {
+    inline bool up() const {
         const auto *ld = ldata();
         return is_layout_data_current() ? ld->computed_up.value_or(direction() != DirectionV::DOWN) : direction() != DirectionV::DOWN;
     }
 
-    void set_up(bool v) { mutldata()->computed_up = v; }
+    inline void set_up(bool v) { mutldata()->computed_up = v; }
 
     bool user_modified() const;
     void set_user_modified(bool val);
 
-    DirectionV direction() const { return direction_; }
+    inline DirectionV direction() const { return direction_; }
 
-    void do_set_direction(DirectionV val) { direction_ = val; }
+    inline void do_set_direction(DirectionV val) { direction_ = val; }
 
     void set_direction(DirectionV v);
 
     inline int direction_idx() const { return (direction_ == DirectionV::AUTO || direction_ == DirectionV::DOWN) ? 0 : 1; }
 
-    const loia::Vec<BeamSegment> &beam_segments() const { return ldata()->beam_segments; }
+    inline const loia::Vec<BeamSegment> &beam_segments() const { return ldata()->beam_segments; }
 
-    loia::Vec<BeamSegment> &beam_segments() { return mutldata()->beam_segments; }
+    inline loia::Vec<BeamSegment> &beam_segments() { return mutldata()->beam_segments; }
 
     void clear_beam_segments();
     void clear_beam_segments_impl();
 
-    const PointF &start_anchor() const { return start_anchor_; }
+    inline const PointF &start_anchor() const { return start_anchor_; }
 
-    PointF &start_anchor() { return start_anchor_; }
+    inline PointF &start_anchor() { return start_anchor_; }
 
-    void set_start_anchor(const PointF &p) { start_anchor_ = p; }
+    inline void set_start_anchor(const PointF &p) { start_anchor_ = p; }
 
-    const PointF &end_anchor() const { return end_anchor_; }
+    inline const PointF &end_anchor() const { return end_anchor_; }
 
-    PointF &end_anchor() { return end_anchor_; }
+    inline PointF &end_anchor() { return end_anchor_; }
 
-    void set_end_anchor(const PointF &p) { end_anchor_ = p; }
+    inline void set_end_anchor(const PointF &p) { end_anchor_ = p; }
 
     void change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps = PropertyFlags::NOSTYLE);
 
@@ -126,13 +126,13 @@ public:
         int line;
         staff_idx_t staff;
 
-        NotePosition(int note, staff_idx_t staff) : line(note), staff(staff) {}
+        inline NotePosition(int note, staff_idx_t staff) : line(note), staff(staff) {}
 
-        NotePosition() : line(0), staff(0) {}
+        inline NotePosition() : line(0), staff(0) {}
 
         bool operator==(const NotePosition &) const noexcept = default;
 
-        loia::StrongOrdering operator<=>(const NotePosition &other) const noexcept {
+        inline loia::StrongOrdering operator<=>(const NotePosition &other) const noexcept {
             if (auto c = staff <=> other.staff; c != 0) return c;
             return line <=> other.line;
         }
@@ -165,12 +165,12 @@ public:
         const Chord *limiting_chord_above = nullptr; // <-
         const Chord *limiting_chord_below = nullptr; // <- For cross-staff spacing and centering
 
-        void set_anchors(PointF start_a, PointF end_a) {
+        inline void set_anchors(PointF start_a, PointF end_a) {
             start_anchor = start_a;
             end_anchor = end_a;
         }
 
-        bool is_valid() const { return !(beam_type == BeamType::INVALID); }
+        inline bool is_valid() const { return !(beam_type == BeamType::INVALID); }
     };
     DECLARE_LAYOUTDATA_METHODS(BeamBase)
 

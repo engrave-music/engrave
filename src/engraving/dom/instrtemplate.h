@@ -48,7 +48,7 @@ struct InstrumentGenre {
     loia::String id;
     loia::String name;
 
-    InstrumentGenre() {}
+    inline InstrumentGenre() {}
 
     void write(XmlWriter &xml) const;
     void read(XmlReader &);
@@ -62,7 +62,7 @@ struct InstrumentFamily {
     loia::String id;
     loia::String name;
 
-    InstrumentFamily() {}
+    inline InstrumentFamily() {}
 
     void write(XmlWriter &xml) const;
     void read(XmlReader &);
@@ -150,7 +150,7 @@ struct InstrumentGroup {
     void read(XmlReader &);
     void clear();
 
-    InstrumentGroup() { extended = false; }
+    inline InstrumentGroup() { extended = false; }
 };
 
 //---------------------------------------------------------

@@ -62,21 +62,21 @@ struct ValueTextData {
     int z = -1;
     track_idx_t track = muse::nidx;
 
-    PointF effective_pos() const noexcept { return pos + offset; }
+    inline PointF effective_pos() const noexcept { return pos + offset; }
 
-    bool has_frame() const noexcept { return frame_type != FrameType::NO_FRAME; }
+    inline bool has_frame() const noexcept { return frame_type != FrameType::NO_FRAME; }
 
-    bool circle() const noexcept { return frame_type == FrameType::CIRCLE; }
+    inline bool circle() const noexcept { return frame_type == FrameType::CIRCLE; }
 
-    bool rectangle() const noexcept { return frame_type == FrameType::RECTANGLE; }
+    inline bool rectangle() const noexcept { return frame_type == FrameType::RECTANGLE; }
 
-    bool empty() const noexcept { return xml_text.empty(); }
+    inline bool empty() const noexcept { return xml_text.empty(); }
 
-    bool place_above() const noexcept { return placement == PlacementV::ABOVE; }
+    inline bool place_above() const noexcept { return placement == PlacementV::ABOVE; }
 
-    bool place_below() const noexcept { return placement == PlacementV::BELOW; }
+    inline bool place_below() const noexcept { return placement == PlacementV::BELOW; }
 
-    bool add_to_skyline() const noexcept { return visible && autoplace; }
+    inline bool add_to_skyline() const noexcept { return visible && autoplace; }
 
     CharFormat base_format() const;
     ValueTextFontParams font_params(const EngravingItem *ctx_owner) const;

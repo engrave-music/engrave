@@ -37,6 +37,6 @@ public:
     MeasureNumberBase(const ElementType &type, DummyParentOr<Measure> parent, TextStyleType = TextStyleType::DEFAULT);
     MeasureNumberBase(const MeasureNumberBase &other);
 
-    Measure *measure() const { return to_measure(ownership_parent()); }
+    inline Measure *measure() const { return to_measure(ownership_parent()); }
 };
 } // namespace mu::engraving

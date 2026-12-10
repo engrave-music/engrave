@@ -53,19 +53,19 @@ public:
 
     void set_sym(SymId s, EngravingFont *sf = nullptr);
 
-    void set_score_font(EngravingFont *font) { score_font_ = font; }
+    inline void set_score_font(EngravingFont *font) { score_font_ = font; }
 
-    void set_symbols_size(double size) { symbols_size_ = size; }
+    inline void set_symbols_size(double size) { symbols_size_ = size; }
 
-    void set_sym_angle(double angle) { sym_angle_ = angle; }
+    inline void set_sym_angle(double angle) { sym_angle_ = angle; }
 
-    SymId sym() const { return sym_; }
+    inline SymId sym() const { return sym_; }
 
-    EngravingFont *score_font() const { return score_font_; }
+    inline EngravingFont *score_font() const { return score_font_; }
 
-    double symbols_size() const { return symbols_size_; }
+    inline double symbols_size() const { return symbols_size_; }
 
-    double sym_angle() const { return sym_angle_; }
+    inline double sym_angle() const { return sym_angle_; }
 
     loia::StrView sym_name() const;
 
@@ -73,9 +73,9 @@ public:
     bool set_property_impl(Pid, const PropertyValue &);
     PropertyValue property_default_impl(Pid) const;
 
-    double base_line_impl() const { return 0.0; }
+    inline double base_line_impl() const { return 0.0; }
 
-    Segment *segment() const { return is_system_divider() ? nullptr : (Segment *) ownership_parent(); }
+    inline Segment *segment() const { return is_system_divider() ? nullptr : (Segment *) ownership_parent(); }
 
     void reset_impl();
 
@@ -113,17 +113,17 @@ public:
 
     loia::String to_string() const;
 
-    double base_line_impl() const { return 0.0; }
+    inline double base_line_impl() const { return 0.0; }
 
-    Segment *segment() const { return (Segment *) ownership_parent(); }
+    inline Segment *segment() const { return (Segment *) ownership_parent(); }
 
-    const muse::draw::Font &font() const { return font_; }
+    inline const muse::draw::Font &font() const { return font_; }
 
-    char32_t code() const { return code_; }
+    inline char32_t code() const { return code_; }
 
     void set_font(const muse::draw::Font &f);
 
-    void set_code(char32_t val) { code_ = val; }
+    inline void set_code(char32_t val) { code_ = val; }
 
 private:
     muse::draw::Font font_;

@@ -40,7 +40,7 @@ struct Spanner;
 struct TieMap;
 
 struct Excerpt {
-    Excerpt(MasterScore *master_score = nullptr) { master_score_ = master_score; }
+    inline Excerpt(MasterScore *master_score = nullptr) { master_score_ = master_score; }
 
     Excerpt(const Excerpt &ex, bool copy_contents = true);
     Excerpt &operator=(const Excerpt &) = delete;
@@ -55,9 +55,9 @@ struct Excerpt {
     const ID &initial_part_id() const;
     void set_initial_part_id(const ID &id);
 
-    MasterScore *master_score() const { return master_score_; }
+    inline MasterScore *master_score() const { return master_score_; }
 
-    Score *excerpt_score() const { return excerpt_score_; }
+    inline Score *excerpt_score() const { return excerpt_score_; }
 
     void set_excerpt_score(Score *s);
 
@@ -74,7 +74,7 @@ struct Excerpt {
 
     loia::Vec<Part *> parts() const;
 
-    const loia::Vec<PartId> &part_ids() const noexcept { return parts_; }
+    inline const loia::Vec<PartId> &part_ids() const noexcept { return parts_; }
 
     void set_parts(const loia::Vec<Part *> &parts);
     void append_part(Part *part);

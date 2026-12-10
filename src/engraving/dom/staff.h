@@ -58,7 +58,7 @@ struct Staff final : EngravingItem {
 public:
     ~Staff();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         part_ = {};
         timesigs_.clear();
         EngravingItem::clear_dom_links_for_rollback();
@@ -78,13 +78,13 @@ public:
 
     Part *part() const;
 
-    PartId part_id() const noexcept { return part_; }
+    inline PartId part_id() const noexcept { return part_; }
 
     void set_part(Part *p);
 
     Part *origin_part(const Fraction &tick) const;
 
-    ClefList &clef_list() { return clefs_; }
+    inline ClefList &clef_list() { return clefs_; }
 
     ClefTypeList clef_type(const Fraction &) const;
     ClefTypeList rendered_clef_type(const Fraction &) const;
@@ -92,13 +92,13 @@ public:
     TimeSig *rendered_time_sig(const Fraction &) const;
     KeySigEvent rendered_key_sig_event(const Fraction &) const;
 
-    Key rendered_key(const Fraction &tick) const { return rendered_key_sig_event(tick).key(); }
+    inline Key rendered_key(const Fraction &tick) const { return rendered_key_sig_event(tick).key(); }
 
     Fraction rendered_time_stretch(const Fraction &) const;
 
-    ClefTypeList default_clef_type() const { return default_clef_type_; }
+    inline ClefTypeList default_clef_type() const { return default_clef_type_; }
 
-    void set_default_clef_type(const ClefTypeList &l) { default_clef_type_ = l; }
+    inline void set_default_clef_type(const ClefTypeList &l) { default_clef_type_ = l; }
 
     ClefType clef(const Fraction &) const;
     Fraction next_clef_tick(const Fraction &) const;
@@ -115,19 +115,19 @@ public:
     TimeSig *next_time_sig(const Fraction &) const;
     Fraction current_time_sig_tick(const Fraction &) const;
 
-    const loia::BTreeMap<int, TimeSigId> &time_sig_ids() const noexcept { return timesigs_; }
+    inline const loia::BTreeMap<int, TimeSigId> &time_sig_ids() const noexcept { return timesigs_; }
 
     const Groups &group(const Fraction &) const;
 
     Interval transpose(const Fraction &tick) const;
 
-    KeyList *key_list() { return &keys_; }
+    inline KeyList *key_list() { return &keys_; }
 
-    const KeyList *key_list() const { return &keys_; }
+    inline const KeyList *key_list() const { return &keys_; }
 
-    Key key(const Fraction &tick) const { return key_sig_event(tick).key(); }
+    inline Key key(const Fraction &tick) const { return key_sig_event(tick).key(); }
 
-    Key concert_key(const Fraction &tick) const { return key_sig_event(tick).concert_key(); }
+    inline Key concert_key(const Fraction &tick) const { return key_sig_event(tick).concert_key(); }
 
     KeySigEvent key_sig_event(const Fraction &) const;
     Fraction next_key_tick(const Fraction &) const;
@@ -140,56 +140,56 @@ public:
     bool layout_show() const;
     bool stemless(const Fraction &) const;
 
-    bool cutaway() const { return cutaway_; }
+    inline bool cutaway() const { return cutaway_; }
 
-    void set_cutaway(bool val) { cutaway_ = val; }
+    inline void set_cutaway(bool val) { cutaway_ = val; }
 
-    bool show_if_entire_system_empty() const { return show_if_entire_system_empty_; }
+    inline bool show_if_entire_system_empty() const { return show_if_entire_system_empty_; }
 
-    void set_show_if_entire_system_empty(bool val) { show_if_entire_system_empty_ = val; }
+    inline void set_show_if_entire_system_empty(bool val) { show_if_entire_system_empty_ = val; }
 
-    bool hide_system_bar_line() const { return hide_system_bar_line_; }
+    inline bool hide_system_bar_line() const { return hide_system_bar_line_; }
 
-    void set_hide_system_bar_line(bool val) { hide_system_bar_line_ = val; }
+    inline void set_hide_system_bar_line(bool val) { hide_system_bar_line_ = val; }
 
-    AutoOnOff hide_when_empty() const { return hide_when_empty_; }
+    inline AutoOnOff hide_when_empty() const { return hide_when_empty_; }
 
-    void set_hide_when_empty(AutoOnOff v) { hide_when_empty_ = v; }
+    inline void set_hide_when_empty(AutoOnOff v) { hide_when_empty_ = v; }
 
-    AutoOnOff merge_matching_rests() const { return merge_matching_rests_; }
+    inline AutoOnOff merge_matching_rests() const { return merge_matching_rests_; }
 
-    void set_merge_matching_rests(AutoOnOff val) { merge_matching_rests_ = val; }
+    inline void set_merge_matching_rests(AutoOnOff val) { merge_matching_rests_ = val; }
 
     bool should_merge_matching_rests() const;
 
-    bool bar_line_span() const { return bar_line_span_; }
+    inline bool bar_line_span() const { return bar_line_span_; }
 
-    int bar_line_from() const { return bar_line_from_; }
+    inline int bar_line_from() const { return bar_line_from_; }
 
-    int bar_line_to() const { return bar_line_to_; }
+    inline int bar_line_to() const { return bar_line_to_; }
 
-    void set_bar_line_span(const bool val) { bar_line_span_ = val; }
+    inline void set_bar_line_span(const bool val) { bar_line_span_ = val; }
 
-    void set_bar_line_from(int val) { bar_line_from_ = val; }
+    inline void set_bar_line_from(int val) { bar_line_from_ = val; }
 
-    void set_bar_line_to(int val) { bar_line_to_ = val; }
+    inline void set_bar_line_to(int val) { bar_line_to_ = val; }
 
     double staff_height() const;
     double staff_height(const Fraction &tick) const;
 
     int channel(const Fraction &, voice_idx_t voice) const;
 
-    void clear_channel_list(voice_idx_t voice) { channel_list_[voice].clear(); }
+    inline void clear_channel_list(voice_idx_t voice) { channel_list_[voice].clear(); }
 
-    void insert_into_channel_list(voice_idx_t voice, const Fraction &tick, int channel_id) {
+    inline void insert_into_channel_list(voice_idx_t voice, const Fraction &tick, int channel_id) {
         channel_list_[voice].insert({tick.ticks(), channel_id});
     }
 
     SwingParameters swing(const Fraction &) const;
 
-    void clear_swing_map() { swing_map_.clear(); }
+    inline void clear_swing_map() { swing_map_.clear(); }
 
-    void insert_into_swing_map(const Fraction &tick, SwingParameters sp) { swing_map_.insert({tick.ticks(), sp}); }
+    inline void insert_into_swing_map(const Fraction &tick, SwingParameters sp) { swing_map_.insert({tick.ticks(), sp}); }
 
     const CapoParams &capo(const Fraction &) const;
     void insert_capo_params(const Fraction &tick, const CapoParams &params, bool ignore_notation_update);
@@ -237,9 +237,9 @@ public:
     Staff *primary_staff() const;
     bool is_primary_staff() const;
 
-    Spatium user_dist() const { return user_dist_; }
+    inline Spatium user_dist() const { return user_dist_; }
 
-    void set_user_dist(Spatium val) { user_dist_ = val; }
+    inline void set_user_dist(Spatium val) { user_dist_ = val; }
 
     void set_local_spatium(double old_val, double new_val, Fraction tick);
     bool gen_key_sig();
@@ -270,11 +270,11 @@ public:
     void dump_keys(const char *title) const;
     void dump_time_sigs(const char *) const;
 #else
-    void dump_clefs(const char *) const {}
+    inline void dump_clefs(const char *) const {}
 
-    void dump_keys(const char *) const {}
+    inline void dump_keys(const char *) const {}
 
-    void dump_time_sigs(const char *) const {}
+    inline void dump_time_sigs(const char *) const {}
 #endif
 
     using EngravingItem::trigger_layout;
@@ -283,7 +283,7 @@ public:
 
     Staff *find_linked_in_score_impl(const Score *score) const;
 
-    Staff *find_linked_in_score(const Score *score) const { return find_linked_in_score_impl(score); }
+    inline Staff *find_linked_in_score(const Score *score) const { return find_linked_in_score_impl(score); }
 
     track_idx_t get_linked_track_in_staff(const Staff *linked_staff, const track_idx_t strack) const;
     bool track_has_links_in_voice_zero(track_idx_t track);

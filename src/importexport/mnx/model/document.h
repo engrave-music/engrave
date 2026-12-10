@@ -35,7 +35,7 @@ struct Document {
     Index index;
     loia::Vec<Diagnostic> warnings;
 
-    Document(Root root_in, Index index_in, loia::Vec<Diagnostic> warnings_in)
+    inline Document(Root root_in, Index index_in, loia::Vec<Diagnostic> warnings_in)
         : root(loia::move(root_in)), index(loia::move(index_in)), warnings(loia::move(warnings_in)) {}
 
     Document(Document &&) = default;

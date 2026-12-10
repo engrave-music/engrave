@@ -40,7 +40,7 @@ struct WriteRange {
     staff_idx_t start_staff_idx = muse::nidx;
     staff_idx_t end_staff_idx = muse::nidx;
 
-    bool operator==(const WriteRange &r) const noexcept {
+    inline bool operator==(const WriteRange &r) const noexcept {
         return start_measure == r.start_measure && end_measure == r.end_measure && start_staff_idx == r.start_staff_idx &&
                end_staff_idx == r.end_staff_idx;
     }
@@ -48,12 +48,12 @@ struct WriteRange {
 
 struct WriteContext {
 
-    WriteContext(const Score *s, bool clipboard_mode = false) : score_(s), clipboardmode_value(clipboard_mode) {}
+    inline WriteContext(const Score *s, bool clipboard_mode = false) : score_(s), clipboardmode_value(clipboard_mode) {}
 
     int msc_version = Constants::msc_version;
     const Write470Plan *plan_470 = nullptr;
 
-    bool is_470() const noexcept { return msc_version == 470; }
+    inline bool is_470() const noexcept { return msc_version == 470; }
 
     EID first_emitted_spanner_link(loia::u32 link_group_id, ElementType type, EID eid);
 
@@ -62,51 +62,51 @@ struct WriteContext {
 
     EngravingConfiguration *configuration() const;
 
-    Fraction cur_tick() const { return cur_tick_value; }
+    inline Fraction cur_tick() const { return cur_tick_value; }
 
-    void set_cur_tick(const Fraction &v) { cur_tick_value = v; }
+    inline void set_cur_tick(const Fraction &v) { cur_tick_value = v; }
 
-    void inc_cur_tick(const Fraction &v) { cur_tick_value += v; }
+    inline void inc_cur_tick(const Fraction &v) { cur_tick_value += v; }
 
-    Fraction tick_diff() const { return tick_diff_value; }
+    inline Fraction tick_diff() const { return tick_diff_value; }
 
-    void set_tick_diff(const Fraction &v) { tick_diff_value = v; }
+    inline void set_tick_diff(const Fraction &v) { tick_diff_value = v; }
 
-    track_idx_t cur_track() const { return cur_track_value; }
+    inline track_idx_t cur_track() const { return cur_track_value; }
 
-    void set_cur_track(track_idx_t v) { cur_track_value = v; }
+    inline void set_cur_track(track_idx_t v) { cur_track_value = v; }
 
-    int track_diff() const { return track_diff_value; }
+    inline int track_diff() const { return track_diff_value; }
 
-    void set_track_diff(int v) { track_diff_value = v; }
+    inline void set_track_diff(int v) { track_diff_value = v; }
 
-    bool clipboardmode() const { return clipboardmode_value; }
+    inline bool clipboardmode() const { return clipboardmode_value; }
 
     // For a standalone excerpt, resolve link groups to the first member that
     // this writer actually emits, never to an absent master-score element.
-    void set_standalone(bool value) { standalone_value = value; }
+    inline void set_standalone(bool value) { standalone_value = value; }
 
-    bool standalone() const { return standalone_value; }
+    inline bool standalone() const { return standalone_value; }
 
-    EID standalone_link(loia::u32 group_id, EID current) { return standalone_links.try_emplace(group_id, current).first->second; }
+    inline EID standalone_link(loia::u32 group_id, EID current) { return standalone_links.try_emplace(group_id, current).first->second; }
 
-    void set_inline_style(bool value) { inline_style_value = value; }
+    inline void set_inline_style(bool value) { inline_style_value = value; }
 
-    bool inline_style() const { return inline_style_value; }
+    inline bool inline_style() const { return inline_style_value; }
 
-    void set_inline_excerpts(bool value) { inline_excerpts_value = value; }
+    inline void set_inline_excerpts(bool value) { inline_excerpts_value = value; }
 
-    bool inline_excerpts() const { return inline_excerpts_value; }
+    inline bool inline_excerpts() const { return inline_excerpts_value; }
 
-    void set_transaction_snapshot(bool value) { transaction_snapshot_value = value; }
+    inline void set_transaction_snapshot(bool value) { transaction_snapshot_value = value; }
 
-    bool transaction_snapshot() const { return transaction_snapshot_value; }
+    inline bool transaction_snapshot() const { return transaction_snapshot_value; }
 
-    bool should_write_range() const { return range_value.has_value(); }
+    inline bool should_write_range() const { return range_value.has_value(); }
 
-    const loia::Optional<WriteRange> &range() const { return range_value; }
+    inline const loia::Optional<WriteRange> &range() const { return range_value; }
 
-    void set_range(const WriteRange &v) { range_value = v; }
+    inline void set_range(const WriteRange &v) { range_value = v; }
 
     inline bool operator==(const WriteContext &c) const {
         return cur_tick_value == c.cur_tick_value && tick_diff_value == c.tick_diff_value && cur_track_value == c.cur_track_value &&

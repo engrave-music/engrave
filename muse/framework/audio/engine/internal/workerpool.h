@@ -24,11 +24,11 @@ struct WorkerPoolResult {
     Status status = Status::Completed;
     loia::String error;
 
-    bool completed() const noexcept { return status == Status::Completed; }
+    inline bool completed() const noexcept { return status == Status::Completed; }
 
-    bool cancelled() const noexcept { return status == Status::Cancelled; }
+    inline bool cancelled() const noexcept { return status == Status::Cancelled; }
 
-    bool failed() const noexcept { return status == Status::Error; }
+    inline bool failed() const noexcept { return status == Status::Error; }
 };
 
 namespace detail {
@@ -76,14 +76,14 @@ struct WorkerPool {
     // Stops a started block, waits for its running tasks and drops any error.
     void abandon() noexcept;
 
-    bool in_flight() const noexcept { return in_flight_; }
+    inline bool in_flight() const noexcept { return in_flight_; }
 
     // Starts up to `requested` workers (clamped to k_max_workers) and returns
     // the total started count (0 if thread creation failed).
     loia::usize ensure_workers(loia::usize requested);
 
     // Readable from tasks: the only cross-thread cancellation signal.
-    bool stopping() const noexcept { return stop_.load(loia::MemoryOrder::Relaxed); }
+    inline bool stopping() const noexcept { return stop_.load(loia::MemoryOrder::Relaxed); }
 
     loia::usize started_threads() const;
 private:

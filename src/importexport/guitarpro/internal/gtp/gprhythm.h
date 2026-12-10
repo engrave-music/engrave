@@ -11,19 +11,19 @@ struct GPRhythm {
         int denom{-1};
     };
 
-    void set_rhytm(RhytmType t) { rhythm = t; }
+    inline void set_rhytm(RhytmType t) { rhythm = t; }
 
-    loia::Pair<int, RhytmType> length() const { return {dot_count_value, rhythm}; }
+    inline loia::Pair<int, RhytmType> length() const { return {dot_count_value, rhythm}; }
 
-    RhytmType type() const { return rhythm; }
+    inline RhytmType type() const { return rhythm; }
 
-    void set_tuplet(Tuplet t) { tuplet_value = t; }
+    inline void set_tuplet(Tuplet t) { tuplet_value = t; }
 
-    Tuplet tuplet() const { return tuplet_value; }
+    inline Tuplet tuplet() const { return tuplet_value; }
 
-    void set_dot_count(int c) { dot_count_value = c; }
+    inline void set_dot_count(int c) { dot_count_value = c; }
 
-    int dot_count() const { return dot_count_value; }
+    inline int dot_count() const { return dot_count_value; }
 
 private:
     RhytmType rhythm{RhytmType::WHOLE};

@@ -42,26 +42,26 @@ public:
     InstrumentChange(const InstrumentChange &);
     ~InstrumentChange();
 
-    Instrument *instrument() const { return instrument_; }
+    inline Instrument *instrument() const { return instrument_; }
 
-    void set_instrument(Instrument *i) { instrument_ = i; }
+    inline void set_instrument(Instrument *i) { instrument_ = i; }
 
-    void set_instrument(Instrument &&i) { *instrument_ = i; }
+    inline void set_instrument(Instrument &&i) { *instrument_ = i; }
 
     void set_instrument(const Instrument &i);
 
     loia::Vec<KeySig *> key_sigs(bool all = false) const;
     loia::Vec<Clef *> clefs() const;
 
-    bool init() const { return init_; }
+    inline bool init() const { return init_; }
 
-    void set_init(bool init) { init_ = init; }
+    inline void set_init(bool init) { init_ = init; }
 
-    Segment *segment() const { return to_segment(ownership_parent()); }
+    inline Segment *segment() const { return to_segment(ownership_parent()); }
 
     PropertyValue property_default_impl(Pid) const;
 
-    bool place_multiple_impl() const { return false; }
+    inline bool place_multiple_impl() const { return false; }
 
 private:
 

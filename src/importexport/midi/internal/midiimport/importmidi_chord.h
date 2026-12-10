@@ -58,7 +58,7 @@ struct MidiChord {
     // for onTime quantization
     MidiEventId tuplet;
 
-    bool is_staccato() const {
+    inline bool is_staccato() const {
         for (const auto &note : notes) {
             if (note.staccato) {
                 return true;

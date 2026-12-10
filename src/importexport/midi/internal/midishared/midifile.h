@@ -54,19 +54,19 @@ public:
 
     bool empty() const;
 
-    const loia::BTreeMultiMap<int, MidiEvent> &events() const { return events_value; }
+    inline const loia::BTreeMultiMap<int, MidiEvent> &events() const { return events_value; }
 
-    loia::BTreeMultiMap<int, MidiEvent> &events() { return events_value; }
+    inline loia::BTreeMultiMap<int, MidiEvent> &events() { return events_value; }
 
-    int out_channel() const { return out_channel_value; }
+    inline int out_channel() const { return out_channel_value; }
 
     void set_out_channel(int n);
 
-    int out_port() const { return out_port_value; }
+    inline int out_port() const { return out_port_value; }
 
-    void set_out_port(int n) { out_port_value = n; }
+    inline void set_out_port(int n) { out_port_value = n; }
 
-    bool drum_track() const { return drum_track_value; }
+    inline bool drum_track() const { return drum_track_value; }
 
     void insert(int tick, const MidiEvent &);
     void merge_note_on_off();
@@ -106,7 +106,7 @@ protected:
     bool write_track(const MidiTrack &);
     void putvl(unsigned);
 
-    void put(unsigned char c) { write(&c, 1); }
+    inline void put(unsigned char c) { write(&c, 1); }
 
     void write_status(int type, int channel);
 
@@ -119,30 +119,30 @@ protected:
     bool read_event(MidiEvent &);
     bool read_track();
 
-    void reset_running_status() { status = -1; }
+    inline void reset_running_status() { status = -1; }
 
 public:
     MidiFile();
     bool read(MidiIODevice *);
     bool write(MidiIODevice *);
 
-    loia::Vec<MidiTrack> &tracks() { return tracks_value; }
+    inline loia::Vec<MidiTrack> &tracks() { return tracks_value; }
 
-    const loia::Vec<MidiTrack> &tracks() const { return tracks_value; }
+    inline const loia::Vec<MidiTrack> &tracks() const { return tracks_value; }
 
-    int format() const { return format_value; }
+    inline int format() const { return format_value; }
 
-    void set_format(int fmt) { format_value = fmt; }
+    inline void set_format(int fmt) { format_value = fmt; }
 
-    int division() const { return division_value; }
+    inline int division() const { return division_value; }
 
-    bool is_division_in_tps() const { return is_division_in_tps_value; }
+    inline bool is_division_in_tps() const { return is_division_in_tps_value; }
 
-    void set_division(int val) { division_value = val; }
+    inline void set_division(int val) { division_value = val; }
 
-    bool has_read_error() const { return bad_format_; }
+    inline bool has_read_error() const { return bad_format_; }
 
-    const loia::String &read_error() const { return error_; }
+    inline const loia::String &read_error() const { return error_; }
 
     void separate_channel();
 };

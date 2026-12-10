@@ -31,7 +31,7 @@ struct SymNames {
 
     static SymId sym_id_by_name(loia::StrView name, SymId def = SymId::NO_SYM);
 
-    static SymId sym_id_by_name(const char *name, SymId def = SymId::NO_SYM) {
+    static inline SymId sym_id_by_name(const char *name, SymId def = SymId::NO_SYM) {
         return sym_id_by_name(name ? loia::StrView(name) : loia::StrView(), def);
     }
 

@@ -37,20 +37,20 @@ struct ChordRest;
 //---------------------------------------------------------
 
 struct Groups {
-    Groups() {}
+    inline Groups() {}
 
-    Groups(const GroupNodes &nodes) : nodes_(nodes) {}
+    inline Groups(const GroupNodes &nodes) : nodes_(nodes) {}
 
-    const GroupNodes &nodes() const { return nodes_; }
+    inline const GroupNodes &nodes() const { return nodes_; }
 
-    bool empty() const { return nodes_.empty(); }
+    inline bool empty() const { return nodes_.empty(); }
 
-    void add_node(const GroupNode &n) { nodes_.push_back(n); }
+    inline void add_node(const GroupNode &n) { nodes_.push_back(n); }
 
     BeamMode beam_mode(int tick, DurationType d) const;
     void add_stop(int pos, DurationType d, BeamMode bm);
 
-    bool operator==(const Groups &g) const noexcept {
+    inline bool operator==(const Groups &g) const noexcept {
         if (g.nodes_.size() != nodes_.size()) {
             return false;
         }

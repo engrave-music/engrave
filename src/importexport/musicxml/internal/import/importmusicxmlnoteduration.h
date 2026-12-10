@@ -41,24 +41,24 @@ struct MusicXmlParserPass1;
  */
 
 struct MusicXmlNoteDuration {
-    MusicXmlNoteDuration(int divs, MusicXmlLogger *logger, MusicXmlParserPass1 *pass1)
+    inline MusicXmlNoteDuration(int divs, MusicXmlLogger *logger, MusicXmlParserPass1 *pass1)
         : divs_(divs), pass1_(pass1), logger_(logger) { /* nothing so far */ }
 
     loia::String check_timing(const loia::String &type, const bool rest, const bool grace);
 
-    engraving::Fraction duration() const { return dura_; } // duration to use
+    inline engraving::Fraction duration() const { return dura_; } // duration to use
 
-    engraving::Fraction calculated_duration() const { return calc_dura_; } // value calculated from note type etcetera
+    inline engraving::Fraction calculated_duration() const { return calc_dura_; } // value calculated from note type etcetera
 
-    engraving::Fraction specified_duration() const { return spec_dura_; } // value read from the duration element
+    inline engraving::Fraction specified_duration() const { return spec_dura_; } // value read from the duration element
 
-    int dots() const { return dots_; }
+    inline int dots() const { return dots_; }
 
-    engraving::TDuration normal_type() const { return normal_type_; }
+    inline engraving::TDuration normal_type() const { return normal_type_; }
 
     bool read_properties(muse::XmlStreamReader &e);
 
-    engraving::Fraction time_mod() const { return time_mod_; }
+    inline engraving::Fraction time_mod() const { return time_mod_; }
 
 private:
     void duration(muse::XmlStreamReader &e);

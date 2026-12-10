@@ -51,11 +51,11 @@ private:
 public:
     TempoText(DummyParentOr<Segment> parent);
 
-    Segment *segment() const { return to_segment(ownership_parent()); }
+    inline Segment *segment() const { return to_segment(ownership_parent()); }
 
-    Measure *measure() const { return to_measure(ownership_parent()->ownership_parent()); }
+    inline Measure *measure() const { return to_measure(ownership_parent()->ownership_parent()); }
 
-    TempoTextType tempo_text_type() const { return tempo_text_type_; }
+    inline TempoTextType tempo_text_type() const { return tempo_text_type_; }
 
     void set_tempo_text_type(TempoTextType);
 
@@ -63,34 +63,34 @@ public:
     double tempo_bpm() const;
     void set_tempo(BeatsPerSecond v);
 
-    bool is_relative() const { return is_relative_; }
+    inline bool is_relative() const { return is_relative_; }
 
-    void set_relative(double v) {
+    inline void set_relative(double v) {
         is_relative_ = true;
         relative_ = v;
     }
 
-    double relative_value() const { return relative_; }
+    inline double relative_value() const { return relative_; }
 
-    bool is_normal() const { return tempo_text_type_ == TempoTextType::NORMAL; }
+    inline bool is_normal() const { return tempo_text_type_ == TempoTextType::NORMAL; }
 
-    void set_normal() { set_tempo_text_type(TempoTextType::NORMAL); }
+    inline void set_normal() { set_tempo_text_type(TempoTextType::NORMAL); }
 
-    bool is_a_tempo() const { return tempo_text_type_ == TempoTextType::A_TEMPO; }
+    inline bool is_a_tempo() const { return tempo_text_type_ == TempoTextType::A_TEMPO; }
 
-    void set_a_tempo() { set_tempo_text_type(TempoTextType::A_TEMPO); }
+    inline void set_a_tempo() { set_tempo_text_type(TempoTextType::A_TEMPO); }
 
-    bool is_tempo_primo() const { return tempo_text_type_ == TempoTextType::TEMPO_PRIMO; }
+    inline bool is_tempo_primo() const { return tempo_text_type_ == TempoTextType::TEMPO_PRIMO; }
 
-    void set_tempo_primo() { set_tempo_text_type(TempoTextType::TEMPO_PRIMO); }
+    inline void set_tempo_primo() { set_tempo_text_type(TempoTextType::TEMPO_PRIMO); }
 
-    bool play_tempo_text() const { return play_tempo_text_; }
+    inline bool play_tempo_text() const { return play_tempo_text_; }
 
-    void set_play_tempo_text(bool v) { play_tempo_text_ = v; }
+    inline void set_play_tempo_text(bool v) { play_tempo_text_ = v; }
 
-    bool follow_text() const { return follow_text_; }
+    inline bool follow_text() const { return follow_text_; }
 
-    void set_follow_text(bool v) { follow_text_ = v; }
+    inline void set_follow_text(bool v) { follow_text_ = v; }
 
     void update_tempo();
 

@@ -39,28 +39,28 @@ struct TieJumpPointList;
 struct TieJumpPoint {
     TieJumpPoint(Note *note, bool active, int idx, bool following_note);
 
-    TieJumpPoint() {}
+    inline TieJumpPoint() {}
 
     Note *note() const;
 
-    NoteId note_id() const noexcept { return note_; }
+    inline NoteId note_id() const noexcept { return note_; }
 
     Tie *end_tie() const;
 
-    bool following_note() const { return following_note_; }
+    inline bool following_note() const { return following_note_; }
 
-    const loia::String &id() const { return id_; }
+    inline const loia::String &id() const { return id_; }
 
-    bool active() const { return active_; }
+    inline bool active() const { return active_; }
 
-    void set_active(bool v) { active_ = v; }
+    inline void set_active(bool v) { active_ = v; }
 
     void change_active(bool v);
 
     // Stores the list that this end point belongs to. This is needed to find the start tie from an endpoint
-    void set_jump_point_list(TieJumpPointList *jump_point_list) { jump_point_list_ = jump_point_list; }
+    inline void set_jump_point_list(TieJumpPointList *jump_point_list) { jump_point_list_ = jump_point_list; }
 
-    TieJumpPointList *jump_point_list() { return jump_point_list_; }
+    inline TieJumpPointList *jump_point_list() { return jump_point_list_; }
 
 private:
     NoteId note_{};
@@ -74,15 +74,15 @@ private:
 // Created & deleted by Note
 // Manages adding and removing ties from endpoints
 struct TieJumpPointList {
-    TieJumpPointList(Note *note) : note_(note) {}
+    inline TieJumpPointList(Note *note) : note_(note) {}
 
     ~TieJumpPointList();
 
-    Note *note() const noexcept { return note_; }
+    inline Note *note() const noexcept { return note_; }
 
-    void set_note(Note *note) noexcept { note_ = note; }
+    inline void set_note(Note *note) noexcept { note_ = note; }
 
-    void copy_from_for_checkpoint(const TieJumpPointList &other, Note *owner) {
+    inline void copy_from_for_checkpoint(const TieJumpPointList &other, Note *owner) {
         note_ = owner;
         jump_points_.reserve(other.jump_points_.size());
         for (const TieJumpPoint *jp : other.jump_points_) {
@@ -92,7 +92,7 @@ struct TieJumpPointList {
         }
     }
 
-    void rebind_owner(Note *owner) noexcept {
+    inline void rebind_owner(Note *owner) noexcept {
         note_ = owner;
         for (TieJumpPoint *jp : jump_points_) {
             jp->set_jump_point_list(this);
@@ -102,9 +102,9 @@ struct TieJumpPointList {
     void add(TieJumpPoint *item);
     void clear();
 
-    loia::usize size() const { return jump_points_.size(); }
+    inline loia::usize size() const { return jump_points_.size(); }
 
-    bool empty() const { return jump_points_.empty(); }
+    inline bool empty() const { return jump_points_.empty(); }
 
     Tie *start_tie() const;
     Score *owner_score() const;
@@ -115,13 +115,13 @@ struct TieJumpPointList {
     void add_tie_to_score(TieJumpPoint *jump_point);
     void remove_tie_from_score(TieJumpPoint *jump_point);
 
-    loia::Vec<TieJumpPoint *>::iterator begin() { return jump_points_.begin(); }
+    inline loia::Vec<TieJumpPoint *>::iterator begin() { return jump_points_.begin(); }
 
-    loia::Vec<TieJumpPoint *>::const_iterator begin() const { return jump_points_.begin(); }
+    inline loia::Vec<TieJumpPoint *>::const_iterator begin() const { return jump_points_.begin(); }
 
-    loia::Vec<TieJumpPoint *>::iterator end() { return jump_points_.end(); }
+    inline loia::Vec<TieJumpPoint *>::iterator end() { return jump_points_.end(); }
 
-    loia::Vec<TieJumpPoint *>::const_iterator end() const { return jump_points_.end(); }
+    inline loia::Vec<TieJumpPoint *>::const_iterator end() const { return jump_points_.end(); }
 
 private:
     loia::Vec<TieJumpPoint *> jump_points_;

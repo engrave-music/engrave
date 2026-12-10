@@ -51,27 +51,27 @@ enum class HDuration : signed char {
 struct RealizedHarmony {
     using PitchMap = loia::BTreeMultiMap<int, int>; //map from pitch to tpc
 
-    RealizedHarmony() : harmony_(0), notes_(PitchMap()), dirty_(1) {}
+    inline RealizedHarmony() : harmony_(0), notes_(PitchMap()), dirty_(1) {}
 
-    RealizedHarmony(Harmony *h) : harmony_(h), notes_(PitchMap()), dirty_(1) {}
+    inline RealizedHarmony(Harmony *h) : harmony_(h), notes_(PitchMap()), dirty_(1) {}
 
     void set_voicing(Voicing);
     void set_duration(HDuration);
     void set_literal(bool);
 
-    void set_dirty(bool dirty) { cascade_dirty(dirty); } //set dirty flag and cascade
+    inline void set_dirty(bool dirty) { cascade_dirty(dirty); } //set dirty flag and cascade
 
-    void set_harmony(Harmony *h) { harmony_ = h; }
+    inline void set_harmony(Harmony *h) { harmony_ = h; }
 
-    Voicing voicing() const { return voicing_; }
+    inline Voicing voicing() const { return voicing_; }
 
-    HDuration duration() const { return duration_; }
+    inline HDuration duration() const { return duration_; }
 
-    bool literal() const { return literal_; }
+    inline bool literal() const { return literal_; }
 
-    Harmony *harmony() { return harmony_; }
+    inline Harmony *harmony() { return harmony_; }
 
-    bool valid() const { return !dirty_ && harmony_; }
+    inline bool valid() const { return !dirty_ && harmony_; }
 
     const PitchMap &notes() const;
     const PitchMap generate_notes(int root_tpc, int bass_tpc, bool literal, Voicing voicing, int transpose_offset) const;

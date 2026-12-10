@@ -411,19 +411,19 @@ struct Ending {
     int duration{};
     loia::Optional<loia::Vec<int>> numbers;
     loia::Optional<bool> open;
-    bool open_or_default() const { return open.value_or(false); }
+    inline bool open_or_default() const { return open.value_or(false); }
 };
 
 struct Fermata {
     loia::Optional<Id> id;
     loia::Optional<FermataDuration> duration;
-    FermataDuration duration_or_default() const { return duration.value_or(FermataDuration::AUTO); }
+    inline FermataDuration duration_or_default() const { return duration.value_or(FermataDuration::AUTO); }
     loia::Optional<Orientation> orient;
-    Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
+    inline Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
     loia::Optional<UpDownAuto> pointing;
-    UpDownAuto pointing_or_default() const { return pointing.value_or(UpDownAuto::AUTO); }
+    inline UpDownAuto pointing_or_default() const { return pointing.value_or(UpDownAuto::AUTO); }
     loia::Optional<FermataSymbol> symbol;
-    FermataSymbol symbol_or_default() const { return symbol.value_or(FermataSymbol::NORMAL); }
+    inline FermataSymbol symbol_or_default() const { return symbol.value_or(FermataSymbol::NORMAL); }
 };
 
 struct RhythmicPosition {
@@ -470,7 +470,7 @@ struct NoteValue {
     loia::Optional<Id> id;
     NoteValueBase base{};
     loia::Optional<int> dots;
-    int dots_or_default() const { return dots.value_or(0); }
+    inline int dots_or_default() const { return dots.value_or(0); }
 };
 
 struct Tempo {
@@ -519,7 +519,7 @@ struct Global {
 struct StaffGroup {
     loia::Optional<Id> id;
     loia::Optional<StaffGroupBarlineStyle> barline_style;
-    StaffGroupBarlineStyle barline_style_or_default() const { return barline_style.value_or(StaffGroupBarlineStyle::INSTRUMENT); }
+    inline StaffGroupBarlineStyle barline_style_or_default() const { return barline_style.value_or(StaffGroupBarlineStyle::INSTRUMENT); }
     RecursiveVec<SystemLayoutItem> content;
     loia::Optional<loia::String> label;
     loia::Optional<StaffSymbol> symbol;
@@ -532,7 +532,7 @@ struct StaffSource {
     loia::Optional<StaffLabelref> labelref;
     Id part;
     loia::Optional<int> staff;
-    int staff_or_default() const { return staff.value_or(1); }
+    inline int staff_or_default() const { return staff.value_or(1); }
     loia::Optional<StemDirection> stem;
     loia::Optional<loia::String> voice;
 };
@@ -554,9 +554,9 @@ struct SystemLayout {
 struct Support {
     loia::Optional<Id> id;
     loia::Optional<bool> use_accidental_display;
-    bool use_accidental_display_or_default() const { return use_accidental_display.value_or(false); }
+    inline bool use_accidental_display_or_default() const { return use_accidental_display.value_or(false); }
     loia::Optional<bool> use_beams;
-    bool use_beams_or_default() const { return use_beams.value_or(false); }
+    inline bool use_beams_or_default() const { return use_beams.value_or(false); }
 };
 
 struct Mnx {
@@ -580,9 +580,9 @@ struct IdPair {
 struct Arpeggio {
     loia::Optional<Id> id;
     loia::Optional<bool> arrow;
-    bool arrow_or_default() const { return arrow.value_or(false); }
+    inline bool arrow_or_default() const { return arrow.value_or(false); }
     loia::Optional<UpDownAuto> direction;
-    UpDownAuto direction_or_default() const { return direction.value_or(UpDownAuto::AUTO); }
+    inline UpDownAuto direction_or_default() const { return direction.value_or(UpDownAuto::AUTO); }
     RhythmicPosition position;
     IdPair span;
 };
@@ -599,9 +599,9 @@ struct Clef {
     loia::Optional<SimpleColor> color;
     loia::Optional<loia::String> glyph;
     loia::Optional<OttavaAmountOrZero> octave;
-    OttavaAmountOrZero octave_or_default() const { return octave.value_or(OttavaAmountOrZero::NONE); }
+    inline OttavaAmountOrZero octave_or_default() const { return octave.value_or(OttavaAmountOrZero::NONE); }
     loia::Optional<bool> show_octave;
-    bool show_octave_or_default() const { return show_octave.value_or(true); }
+    inline bool show_octave_or_default() const { return show_octave.value_or(true); }
     ClefSign sign{};
     int staff_position{};
 };
@@ -611,7 +611,7 @@ struct PositionedClef {
     Clef clef;
     loia::Optional<RhythmicPosition> position;
     loia::Optional<int> staff;
-    int staff_or_default() const { return staff.value_or(1); }
+    inline int staff_or_default() const { return staff.value_or(1); }
 };
 
 struct MeasureRhythmicPosition {
@@ -623,13 +623,13 @@ struct MeasureRhythmicPosition {
 struct DynamicGroup {
     loia::Optional<Id> id;
     loia::Optional<DynamicPrefix> accent_prefix;
-    DynamicPrefix accent_prefix_or_default() const { return accent_prefix.value_or(DynamicPrefix::S); }
+    inline DynamicPrefix accent_prefix_or_default() const { return accent_prefix.value_or(DynamicPrefix::S); }
     loia::Optional<DynamicSuffix> accent_suffix;
-    DynamicSuffix accent_suffix_or_default() const { return accent_suffix.value_or(DynamicSuffix::Z); }
+    inline DynamicSuffix accent_suffix_or_default() const { return accent_suffix.value_or(DynamicSuffix::Z); }
     loia::Optional<MeasureRhythmicPosition> end;
     loia::Optional<loia::Vec<loia::String>> glyphs;
     loia::Optional<MultiStaffOrientation> orient;
-    MultiStaffOrientation orient_or_default() const { return orient.value_or(MultiStaffOrientation::AUTO); }
+    inline MultiStaffOrientation orient_or_default() const { return orient.value_or(MultiStaffOrientation::AUTO); }
     RhythmicPosition position;
     loia::Optional<loia::String> prefix;
     loia::Optional<RelativeDynamicValue> relative_value;
@@ -648,7 +648,7 @@ struct MeasureRepeatCounter {
     loia::Optional<Id> id;
     int count{};
     loia::Optional<MultiStaffOrientation> orient;
-    MultiStaffOrientation orient_or_default() const { return orient.value_or(MultiStaffOrientation::AUTO); }
+    inline MultiStaffOrientation orient_or_default() const { return orient.value_or(MultiStaffOrientation::AUTO); }
 };
 
 struct MeasureRepeat {
@@ -669,10 +669,10 @@ struct Ottava {
     loia::Optional<Id> id;
     MeasureRhythmicPosition end;
     loia::Optional<Orientation> orient;
-    Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
+    inline Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
     RhythmicPosition position;
     loia::Optional<int> staff;
-    int staff_or_default() const { return staff.value_or(1); }
+    inline int staff_or_default() const { return staff.value_or(1); }
     OttavaAmount value{};
     loia::Optional<loia::String> voice;
 };
@@ -684,7 +684,7 @@ struct PerformOptions {
 struct Tie {
     loia::Optional<Id> id;
     loia::Optional<bool> lv;
-    bool lv_or_default() const { return lv.value_or(false); }
+    inline bool lv_or_default() const { return lv.value_or(false); }
     loia::Optional<SlurSide> side;
     loia::Optional<Id> target;
     loia::Optional<TieTargetType> target_type;
@@ -702,7 +702,7 @@ struct EventLyricLine {
     loia::Optional<Id> id;
     loia::String text;
     loia::Optional<EventLyricLineType> type;
-    EventLyricLineType type_or_default() const { return type.value_or(EventLyricLineType::WHOLE); }
+    inline EventLyricLineType type_or_default() const { return type.value_or(EventLyricLineType::WHOLE); }
 };
 
 struct Lyrics {
@@ -713,78 +713,78 @@ struct Lyrics {
 struct Accent {
     loia::Optional<Id> id;
     loia::Optional<Orientation> orient;
-    Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
+    inline Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
 };
 
 struct BowDirection {
     loia::Optional<Id> id;
     UpDown direction{};
     loia::Optional<Orientation> orient;
-    Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
+    inline Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
 };
 
 struct BreathMark {
     loia::Optional<Id> id;
     loia::Optional<Orientation> orient;
-    Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
+    inline Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
     loia::Optional<loia::String> symbol;
 };
 
 struct SoftAccent {
     loia::Optional<Id> id;
     loia::Optional<Orientation> orient;
-    Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
+    inline Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
 };
 
 struct Spiccato {
     loia::Optional<Id> id;
     loia::Optional<Orientation> orient;
-    Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
+    inline Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
 };
 
 struct Staccatissimo {
     loia::Optional<Id> id;
     loia::Optional<Orientation> orient;
-    Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
+    inline Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
 };
 
 struct Staccato {
     loia::Optional<Id> id;
     loia::Optional<Orientation> orient;
-    Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
+    inline Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
 };
 
 struct StressMarking {
     loia::Optional<Id> id;
     loia::Optional<Orientation> orient;
-    Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
+    inline Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
 };
 
 struct StrongAccent {
     loia::Optional<Id> id;
     loia::Optional<Orientation> orient;
-    Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
+    inline Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
     loia::Optional<UpDownAuto> pointing;
-    UpDownAuto pointing_or_default() const { return pointing.value_or(UpDownAuto::AUTO); }
+    inline UpDownAuto pointing_or_default() const { return pointing.value_or(UpDownAuto::AUTO); }
 };
 
 struct Tenuto {
     loia::Optional<Id> id;
     loia::Optional<Orientation> orient;
-    Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
+    inline Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
 };
 
 struct TremoloSingle {
     loia::Optional<Id> id;
     int marks{};
     loia::Optional<Orientation> orient;
-    Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
+    inline Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
 };
 
 struct UnstressMarking {
     loia::Optional<Id> id;
     loia::Optional<Orientation> orient;
-    Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
+    inline Orientation orient_or_default() const { return orient.value_or(Orientation::AUTO); }
 };
 
 struct EventMarkings {
@@ -812,14 +812,14 @@ struct AccidentalDisplay {
     loia::Optional<Id> id;
     loia::Optional<AccidentalEnclosure> enclosure;
     loia::Optional<bool> force;
-    bool force_or_default() const { return force.value_or(false); }
+    inline bool force_or_default() const { return force.value_or(false); }
     bool show{};
 };
 
 struct Pitch {
     loia::Optional<Id> id;
     loia::Optional<int> alter;
-    int alter_or_default() const { return alter.value_or(0); }
+    inline int alter_or_default() const { return alter.value_or(0); }
     int octave{};
     Step step{};
 };
@@ -827,7 +827,7 @@ struct Pitch {
 struct Written {
     loia::Optional<Id> id;
     loia::Optional<int> diatonic_delta;
-    int diatonic_delta_or_default() const { return diatonic_delta.value_or(0); }
+    inline int diatonic_delta_or_default() const { return diatonic_delta.value_or(0); }
 };
 
 struct Note {
@@ -876,9 +876,9 @@ struct Grace {
     loia::Optional<loia::String> color;
     loia::Vec<Event> content;
     loia::Optional<GraceType> grace_type;
-    GraceType grace_type_or_default() const { return grace_type.value_or(GraceType::STEAL_PREVIOUS); }
+    inline GraceType grace_type_or_default() const { return grace_type.value_or(GraceType::STEAL_PREVIOUS); }
     loia::Optional<bool> slash;
-    bool slash_or_default() const { return slash.value_or(true); }
+    inline bool slash_or_default() const { return slash.value_or(true); }
     GraceTag type{};
 };
 
@@ -891,15 +891,15 @@ struct NoteValueQuantity {
 struct Tuplet {
     loia::Optional<Id> id;
     loia::Optional<YesNoAuto> bracket;
-    YesNoAuto bracket_or_default() const { return bracket.value_or(YesNoAuto::AUTO); }
+    inline YesNoAuto bracket_or_default() const { return bracket.value_or(YesNoAuto::AUTO); }
     RecursiveVec<SequenceItem> content;
     NoteValueQuantity inner;
     loia::Optional<Orientation> orient;
     NoteValueQuantity outer;
     loia::Optional<TupletDisplaySetting> show_number;
-    TupletDisplaySetting show_number_or_default() const { return show_number.value_or(TupletDisplaySetting::INNER); }
+    inline TupletDisplaySetting show_number_or_default() const { return show_number.value_or(TupletDisplaySetting::INNER); }
     loia::Optional<TupletDisplaySetting> show_value;
-    TupletDisplaySetting show_value_or_default() const { return show_value.value_or(TupletDisplaySetting::NO_NUMBER); }
+    inline TupletDisplaySetting show_value_or_default() const { return show_value.value_or(TupletDisplaySetting::NO_NUMBER); }
     loia::Optional<int> staff;
     TupletTag type{};
 };
@@ -932,7 +932,7 @@ struct Sequence {
     loia::Optional<FullMeasureRest> full_measure;
     loia::Optional<Orientation> orient;
     loia::Optional<int> staff;
-    int staff_or_default() const { return staff.value_or(1); }
+    inline int staff_or_default() const { return staff.value_or(1); }
     loia::Optional<loia::String> voice;
 };
 
@@ -959,7 +959,7 @@ struct PartTransposition {
     Interval interval;
     loia::Optional<int> key_fifths_flip_at;
     loia::Optional<bool> prefers_written_pitches;
-    bool prefers_written_pitches_or_default() const { return prefers_written_pitches.value_or(false); }
+    inline bool prefers_written_pitches_or_default() const { return prefers_written_pitches.value_or(false); }
 };
 
 struct Part {
@@ -970,7 +970,7 @@ struct Part {
     loia::Optional<loia::String> short_name;
     loia::Optional<loia::String> smufl_font;
     loia::Optional<int> staves;
-    int staves_or_default() const { return staves.value_or(1); }
+    inline int staves_or_default() const { return staves.value_or(1); }
     loia::Optional<PartTransposition> transposition;
 };
 
@@ -1007,7 +1007,7 @@ struct Score {
     loia::String name;
     loia::Optional<loia::Vec<Page>> pages;
     loia::Optional<bool> use_written;
-    bool use_written_or_default() const { return use_written.value_or(false); }
+    inline bool use_written_or_default() const { return use_written.value_or(false); }
 };
 
 struct Root {

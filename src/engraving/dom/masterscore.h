@@ -62,15 +62,15 @@ struct MidiMapping {
 
     const Part *part() const noexcept;
 
-    PartId part_id() const noexcept { return part_; }
+    inline PartId part_id() const noexcept { return part_; }
 
-    InstrChannel *articulation() { return articulation_ ? articulation_->get() : nullptr; }
+    inline InstrChannel *articulation() { return articulation_ ? articulation_->get() : nullptr; }
 
-    const InstrChannel *articulation() const { return articulation_ ? articulation_->get() : nullptr; }
+    inline const InstrChannel *articulation() const { return articulation_ ? articulation_->get() : nullptr; }
 
-    signed char port() const { return port_; }
+    inline signed char port() const { return port_; }
 
-    signed char channel() const { return channel_; }
+    inline signed char channel() const { return channel_; }
 
 private:
 
@@ -98,27 +98,27 @@ public:
     Score *create_score();
     Score *create_score(const MStyle &s);
 
-    loia::Optional<loia::Arc<EngravingProject>> project() const { return project_.upgrade(); }
+    inline loia::Optional<loia::Arc<EngravingProject>> project() const { return project_.upgrade(); }
 
-    EIDRegister *eid_register() { return &eid_register_; }
+    inline EIDRegister *eid_register() { return &eid_register_; }
 
-    const EIDRegister *eid_register() const { return &eid_register_; }
+    inline const EIDRegister *eid_register() const { return &eid_register_; }
 
-    loia::u64 document_id() const noexcept { return eid_register_.document_id(); }
+    inline loia::u64 document_id() const noexcept { return eid_register_.document_id(); }
 
-    void set_read_only(bool ro) { read_only_ = ro; }
+    inline void set_read_only(bool ro) { read_only_ = ro; }
 
-    MutationSession *mutation_session() const { return mutation_session_ ? mutation_session_->get() : nullptr; }
+    inline MutationSession *mutation_session() const { return mutation_session_ ? mutation_session_->get() : nullptr; }
 
-    loia::u64 source_revision() const { return source_revision_; }
+    inline loia::u64 source_revision() const { return source_revision_; }
 
-    loia::u64 saved_revision() const { return saved_revision_; }
+    inline loia::u64 saved_revision() const { return saved_revision_; }
 
-    void mark_saved() { saved_revision_ = source_revision_; }
+    inline void mark_saved() { saved_revision_ = source_revision_; }
 
-    void advance_source_revision() noexcept { ++source_revision_; }
+    inline void advance_source_revision() noexcept { ++source_revision_; }
 
-    void restore_source_revisions(loia::u64 current, loia::u64 saved) noexcept {
+    inline void restore_source_revisions(loia::u64 current, loia::u64 saved) noexcept {
         source_revision_ = current;
         saved_revision_ = saved;
     }
@@ -131,7 +131,7 @@ public:
     /// No need to set it back after use, because everyone always calls it before using `repeatList()`
     void set_expand_repeats(bool expand_repeats);
 
-    bool expand_repeats() const { return expand_repeats_; }
+    inline bool expand_repeats() const { return expand_repeats_; }
 
     void update_repeat_list_tempo();
     // Rebuild both lists before optionally recording stale tie-jump repairs.
@@ -150,41 +150,41 @@ public:
     const TempoTimeline *tempo_timeline_override() const;
     void restore_runtime_tempo_state(RuntimeTempoState state);
 
-    loia::Vec<Excerpt *> &excerpts() { return excerpts_; }
+    inline loia::Vec<Excerpt *> &excerpts() { return excerpts_; }
 
-    const loia::Vec<Excerpt *> &excerpts() const { return excerpts_; }
+    inline const loia::Vec<Excerpt *> &excerpts() const { return excerpts_; }
 
     void set_layout_all(staff_idx_t staff = muse::nidx, const EngravingItem *e = nullptr);
     void set_layout(const Fraction &tick, staff_idx_t staff, const EngravingItem *e = nullptr);
     void set_layout(const Fraction &tick1, const Fraction &tick2, staff_idx_t staff1, staff_idx_t staff2, const EngravingItem *e = nullptr);
 
-    void set_excerpts_changed(bool val) { cmd_state_.excerpts_changed = val; }
+    inline void set_excerpts_changed(bool val) { cmd_state_.excerpts_changed = val; }
 
-    bool excerpts_changed() const { return cmd_state_.excerpts_changed; }
+    inline bool excerpts_changed() const { return cmd_state_.excerpts_changed; }
 
-    bool instruments_changed() const { return cmd_state_.instruments_changed; }
+    inline bool instruments_changed() const { return cmd_state_.instruments_changed; }
 
-    void update() { update(true); }
+    inline void update() { update(true); }
 
-    int midi_port_count() const { return midi_port_count_; }
+    inline int midi_port_count() const { return midi_port_count_; }
 
-    void set_midi_port_count(int val) { midi_port_count_ = val; }
+    inline void set_midi_port_count(int val) { midi_port_count_ = val; }
 
-    loia::Vec<MidiMapping> &midi_mapping() { return midi_mapping_; }
+    inline loia::Vec<MidiMapping> &midi_mapping() { return midi_mapping_; }
 
-    MidiMapping *midi_mapping(int channel) { return &midi_mapping_[channel]; }
+    inline MidiMapping *midi_mapping(int channel) { return &midi_mapping_[channel]; }
 
     void add_midi_mapping(InstrChannel *channel, Part *part, int midi_port, int midi_channel);
     void update_midi_mapping(InstrChannel *channel, Part *part, int midi_port, int midi_channel);
 
-    int midi_port(int idx) const { return midi_mapping_[idx].port(); }
+    inline int midi_port(int idx) const { return midi_mapping_[idx].port(); }
 
-    int midi_channel(int idx) const { return midi_mapping_[idx].channel(); }
+    inline int midi_channel(int idx) const { return midi_mapping_[idx].channel(); }
 
     void rebuild_midi_mapping();
     void check_midi_mapping();
 
-    bool export_midi_mapping() { return !is_simple_midi_mapping_; }
+    inline bool export_midi_mapping() { return !is_simple_midi_mapping_; }
 
     int get_next_free_midi_mapping(loia::HashSet<int> &occupied_midi_channels, unsigned int &search_midi_mapping_from, int p = -1,
                                    int ch = -1);
@@ -209,13 +209,13 @@ public:
 
     void set_playback_score(Score *);
 
-    Score *playback_score() { return playback_score_; }
+    inline Score *playback_score() { return playback_score_; }
 
-    const Score *playback_score() const { return playback_score_; }
+    inline const Score *playback_score() const { return playback_score_; }
 
-    InstrChannel *playback_channel(const InstrChannel *c) { return midi_mapping_[c->channel()].articulation(); }
+    inline InstrChannel *playback_channel(const InstrChannel *c) { return midi_mapping_[c->channel()].articulation(); }
 
-    const InstrChannel *playback_channel(const InstrChannel *c) const { return midi_mapping_[c->channel()].articulation(); }
+    inline const InstrChannel *playback_channel(const InstrChannel *c) const { return midi_mapping_[c->channel()].articulation(); }
 
     MeasureBase *insert_measure(MeasureBase *before_measure = nullptr, const InsertMeasureOptions &options = InsertMeasureOptions());
 

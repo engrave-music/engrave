@@ -16,7 +16,7 @@ struct GPMasterTracks {
         int tempo_unit{0};
         loia::String text;
 
-        friend bool operator<(const Automation &l, const Automation &r) noexcept { return l.bar < r.bar; }
+        friend inline bool operator<(const Automation &l, const Automation &r) noexcept { return l.bar < r.bar; }
     };
 
     GPMasterTracks() = default;
@@ -26,13 +26,13 @@ struct GPMasterTracks {
     GPMasterTracks &operator=(const GPMasterTracks &m_t) = default;
     GPMasterTracks &operator=(GPMasterTracks &&m_t) = default;
 
-    void set_tempo_map(loia::Vec<Automation> &&t_m) { tempo_map_value.swap(t_m); }
+    inline void set_tempo_map(loia::Vec<Automation> &&t_m) { tempo_map_value.swap(t_m); }
 
-    const loia::Vec<Automation> &tempo_map() const { return tempo_map_value; }
+    inline const loia::Vec<Automation> &tempo_map() const { return tempo_map_value; }
 
-    void set_tracks_count(loia::usize tc) { tracks_count_value = tc; }
+    inline void set_tracks_count(loia::usize tc) { tracks_count_value = tc; }
 
-    loia::usize tracks_count() { return tracks_count_value; }
+    inline loia::usize tracks_count() { return tracks_count_value; }
 
 private:
     loia::Vec<Automation> tempo_map_value;

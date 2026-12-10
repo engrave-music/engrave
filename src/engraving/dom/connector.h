@@ -48,16 +48,16 @@ public:
     ConnectorInfo(const Score *score, const Location &current_location);
     virtual ~ConnectorInfo() = default;
 
-    ConnectorInfo *prev() const { return prev_; }
+    inline ConnectorInfo *prev() const { return prev_; }
 
-    ConnectorInfo *next() const { return next_; }
+    inline ConnectorInfo *next() const { return next_; }
 
     ConnectorInfo *start();
     ConnectorInfo *end();
 
-    ElementType type() const { return type_; }
+    inline ElementType type() const { return type_; }
 
-    const Location &location() const { return current_loc_; }
+    inline const Location &location() const { return current_loc_; }
 
     bool connect(ConnectorInfo *other);
     bool finished() const;
@@ -66,24 +66,24 @@ public:
     int connection_distance(const ConnectorInfo &c2) const;
     void force_connect(ConnectorInfo *c2);
 
-    bool has_previous() const { return prev_loc_.measure() != loia::min_value<int>(); }
+    inline bool has_previous() const { return prev_loc_.measure() != loia::min_value<int>(); }
 
-    bool has_next() const { return next_loc_.measure() != loia::min_value<int>(); }
+    inline bool has_next() const { return next_loc_.measure() != loia::min_value<int>(); }
 
-    bool is_start() const { return !has_previous() && has_next(); }
+    inline bool is_start() const { return !has_previous() && has_next(); }
 
-    bool is_middle() const { return has_previous() && has_next(); }
+    inline bool is_middle() const { return has_previous() && has_next(); }
 
-    bool is_end() const { return has_previous() && !has_next(); }
+    inline bool is_end() const { return has_previous() && !has_next(); }
 
 protected:
 
     void update_location(const EngravingItem *e, Location &i, bool clipboardmode);
     void update_current_info(bool clipboardmode);
 
-    bool current_updated() const { return current_updated_; }
+    inline bool current_updated() const { return current_updated_; }
 
-    void set_current_updated(bool v) { current_updated_ = v; }
+    inline void set_current_updated(bool v) { current_updated_ = v; }
 
     ConnectorInfo *find_first();
     const ConnectorInfo *find_first() const;

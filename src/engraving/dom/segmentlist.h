@@ -40,16 +40,16 @@ struct SegmentList {
 
     void set_source_owner(Measure *owner);
 
-    void set_score(Score *score) noexcept { score_ = score; }
+    inline void set_score(Score *score) noexcept { score_ = score; }
 
-    void clear_for_rollback() noexcept {
+    inline void clear_for_rollback() noexcept {
         owner_ = nullptr;
         score_ = nullptr;
         items_.clear();
         keys_.clear();
     }
 
-    void set_owner_for_rollback(Measure *owner, Score *score) noexcept {
+    inline void set_owner_for_rollback(Measure *owner, Score *score) noexcept {
         owner_ = owner;
         score_ = score;
     }
@@ -59,34 +59,34 @@ struct SegmentList {
 #ifndef NDEBUG
     void check();
 #else
-    void check() {}
+    inline void check() {}
 #endif
     SegmentList clone() const;
 
-    int size() const { return static_cast<int>(items_.size()); }
+    inline int size() const { return static_cast<int>(items_.size()); }
 
-    bool empty() const noexcept { return items_.empty(); }
+    inline bool empty() const noexcept { return items_.empty(); }
 
-    DomHandleRange<Segment> items() const noexcept { return DomHandleRange<Segment>(score_, items_.as_span()); }
+    inline DomHandleRange<Segment> items() const noexcept { return DomHandleRange<Segment>(score_, items_.as_span()); }
 
-    const loia::Vec<SegmentId> &item_ids() const noexcept { return items_; }
+    inline const loia::Vec<SegmentId> &item_ids() const noexcept { return items_; }
 
-    const loia::Vec<SegmentKey> &keys() const noexcept { return keys_; }
+    inline const loia::Vec<SegmentKey> &keys() const noexcept { return keys_; }
 
-    Segment *at(int index) const noexcept {
+    inline Segment *at(int index) const noexcept {
         if (index < 0 || static_cast<loia::usize>(index) >= items_.size()) {
             return nullptr;
         }
         return resolve_dom_handle(score_, items_[static_cast<loia::usize>(index)]);
     }
 
-    Segment *first() const noexcept { return items_.empty() ? nullptr : resolve_dom_handle(score_, items_.front()); }
+    inline Segment *first() const noexcept { return items_.empty() ? nullptr : resolve_dom_handle(score_, items_.front()); }
 
     Segment *first_active() const;
     Segment *first(SegmentType) const;
     Segment *first(ElementFlag) const;
 
-    Segment *last() const noexcept { return items_.empty() ? nullptr : resolve_dom_handle(score_, items_.back()); }
+    inline Segment *last() const noexcept { return items_.empty() ? nullptr : resolve_dom_handle(score_, items_.back()); }
 
     Segment *last(ElementFlag) const;
     Segment *last(SegmentType) const;
@@ -151,13 +151,13 @@ struct SegmentList {
         const Segment *operator->() const noexcept;
     };
 
-    Iterator begin() noexcept { return Iterator(score_, items_.data()); }
+    inline Iterator begin() noexcept { return Iterator(score_, items_.data()); }
 
-    Iterator end() noexcept { return Iterator(score_, items_.data() + items_.size()); }
+    inline Iterator end() noexcept { return Iterator(score_, items_.data() + items_.size()); }
 
-    ConstIterator begin() const noexcept { return ConstIterator(score_, items_.data()); }
+    inline ConstIterator begin() const noexcept { return ConstIterator(score_, items_.data()); }
 
-    ConstIterator end() const noexcept { return ConstIterator(score_, items_.data() + items_.size()); }
+    inline ConstIterator end() const noexcept { return ConstIterator(score_, items_.data() + items_.size()); }
 
 private:
     void invalidate_owner();

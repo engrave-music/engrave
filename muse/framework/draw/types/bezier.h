@@ -33,13 +33,13 @@ struct Bezier {
     static void coefficients(double t, double &a, double &b, double &c, double &d);
     Bezier bezier_on_interval(double t0, double t1) const;
 
-    PointF pt1() const { return PointF(x1_, y1_); }
+    inline PointF pt1() const { return PointF(x1_, y1_); }
 
-    PointF pt2() const { return PointF(x2_, y2_); }
+    inline PointF pt2() const { return PointF(x2_, y2_); }
 
-    PointF pt3() const { return PointF(x3_, y3_); }
+    inline PointF pt3() const { return PointF(x3_, y3_); }
 
-    PointF pt4() const { return PointF(x4_, y4_); }
+    inline PointF pt4() const { return PointF(x4_, y4_); }
 
     PointF point_at(double t) const;
 

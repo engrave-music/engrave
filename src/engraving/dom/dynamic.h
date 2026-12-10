@@ -73,24 +73,24 @@ public:
     };
     DECLARE_LAYOUTDATA_METHODS(Dynamic)
 
-    PlacementV placement_impl() const {
+    inline PlacementV placement_impl() const {
         const auto *ld = ldata();
         return is_layout_data_current() && ld->voice_placement ? *ld->voice_placement : directed_placement();
     }
 
-    Segment *segment() const { return (Segment *) ownership_parent(); }
+    inline Segment *segment() const { return (Segment *) ownership_parent(); }
 
-    Measure *measure() const { return (Measure *) ownership_parent()->ownership_parent(); }
+    inline Measure *measure() const { return (Measure *) ownership_parent()->ownership_parent(); }
 
-    void set_dynamic_type(DynamicType val) { dynamic_type_ = val; }
+    inline void set_dynamic_type(DynamicType val) { dynamic_type_ = val; }
 
     void set_dynamic_type(const loia::String &);
 
-    DynamicType dynamic_type() const { return dynamic_type_; }
+    inline DynamicType dynamic_type() const { return dynamic_type_; }
 
     void reset_impl();
 
-    void set_velocity(int v) { velocity_ = v; }
+    inline void set_velocity(int v) { velocity_ = v; }
 
     int velocity() const;
 
@@ -99,9 +99,9 @@ public:
     Fraction velocity_change_length(BeatsPerSecond tempo) const;
     bool is_velocity_change_available() const;
 
-    DynamicSpeed vel_change_speed() const { return vel_change_speed_; }
+    inline DynamicSpeed vel_change_speed() const { return vel_change_speed_; }
 
-    void set_vel_change_speed(DynamicSpeed val) { vel_change_speed_ = val; }
+    inline void set_vel_change_speed(DynamicSpeed val) { vel_change_speed_ = val; }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
@@ -110,20 +110,20 @@ public:
 
     static loia::String dynamic_text(DynamicType t);
 
-    bool has_custom_text() const { return dynamic_text(dynamic_type_) != xml_text(); }
+    inline bool has_custom_text() const { return dynamic_text(dynamic_type_) != xml_text(); }
 
     Expression *snapped_expression() const;
     SnapNode find_snap_before_hairpin_across_system_break() const;
 
-    bool play_dynamic() const { return play_dynamic_; }
+    inline bool play_dynamic() const { return play_dynamic_; }
 
-    void set_play_dynamic(bool v) { play_dynamic_ = v; }
+    inline void set_play_dynamic(bool v) { play_dynamic_ = v; }
 
     static int dynamic_velocity(DynamicType t);
 
-    static const loia::Vec<Dyn> &dynamic_list() { return ::mu::engraving::Dynamic::dyn_list; }
+    static inline const loia::Vec<Dyn> &dynamic_list() { return ::mu::engraving::Dynamic::dyn_list; }
 
-    bool size_is_spatium_dependent_impl() const { return true; }
+    inline bool size_is_spatium_dependent_impl() const { return true; }
 
     Hairpin *left_hairpin() const;
 
@@ -136,13 +136,13 @@ public:
     bool has_left_grip() const;
     bool has_right_grip() const;
 
-    void reset_left_drag_offset() { left_drag_offset_ = 0.0; }
+    inline void reset_left_drag_offset() { left_drag_offset_ = 0.0; }
 
-    void reset_right_drag_offset() { right_drag_offset_ = 0.0; }
+    inline void reset_right_drag_offset() { right_drag_offset_ = 0.0; }
 
-    double left_drag_offset() const { return left_drag_offset_; }
+    inline double left_drag_offset() const { return left_drag_offset_; }
 
-    double right_drag_offset() const { return right_drag_offset_; }
+    inline double right_drag_offset() const { return right_drag_offset_; }
 
     void find_adjacent_hairpins();
 

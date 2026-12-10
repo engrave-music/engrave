@@ -44,7 +44,7 @@ public:
 
     static loia::String read_xml_text(XmlReader &r, Score *score);
 
-    void set_layout_to_parent_width(bool v) { layout_to_parent_width_ = v; }
+    inline void set_layout_to_parent_width(bool v) { layout_to_parent_width_ = v; }
 
     bool has_voice_assignment_properties_impl() const;
     VoiceAssignment voice_assignment() const;

@@ -45,7 +45,7 @@ public:
     Trill(const Trill &t);
     ~Trill();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         ornament_ = {};
         accidental_ = {};
         cue_note_chord_ = {};
@@ -68,11 +68,11 @@ public:
 
     void set_trill_type(TrillType tt);
 
-    TrillType trill_type() const { return trill_type_; }
+    inline TrillType trill_type() const { return trill_type_; }
 
-    void set_ornament_style(OrnamentStyle val) { ornament_style_ = val; }
+    inline void set_ornament_style(OrnamentStyle val) { ornament_style_ = val; }
 
-    OrnamentStyle ornament_style() const { return ornament_style_; }
+    inline OrnamentStyle ornament_style() const { return ornament_style_; }
 
     Accidental *accidental() const;
 
@@ -82,7 +82,7 @@ public:
 
     void set_cue_note_chord(Chord *c);
 
-    Segment *segment() const { return (Segment *) ownership_parent(); }
+    inline Segment *segment() const { return (Segment *) ownership_parent(); }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
@@ -90,7 +90,7 @@ public:
 
     Ornament *ornament() const;
 
-    OrnamentId ornament_id() const noexcept { return ornament_; }
+    inline OrnamentId ornament_id() const noexcept { return ornament_; }
 
     void set_ornament(Ornament *o);
 

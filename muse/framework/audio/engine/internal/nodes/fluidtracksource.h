@@ -42,9 +42,9 @@ struct FluidTrackSource {
 
     loia::Expected<void, StoreLimit> apply_input_params(const AudioInputParams &required_params);
 
-    bool initialized() const { return synth_.has_value(); }
+    inline bool initialized() const { return synth_.has_value(); }
 
-    void set_output_spec(const OutputSpec &spec) {
+    inline void set_output_spec(const OutputSpec &spec) {
         if (synth_) {
             if ((*synth_)->output_spec() != spec) on_output_spec_changed(spec);
         } else {
@@ -52,9 +52,9 @@ struct FluidTrackSource {
         }
     }
 
-    loia::Expected<void, StoreLimit> process(float *buffer, samples_t frames) { return do_self_process(buffer, frames); }
+    inline loia::Expected<void, StoreLimit> process(float *buffer, samples_t frames) { return do_self_process(buffer, frames); }
 
-    void set_mode(ProcessMode mode) {
+    inline void set_mode(ProcessMode mode) {
         if (!synth_ || (*synth_)->mode() == mode) return;
         on_mode_changed(mode);
     }

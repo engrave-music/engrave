@@ -55,47 +55,47 @@ public:
     loia::String ssig() const;
     void set_s_sig(const loia::String &);
 
-    TimeSigType time_sig_type() const { return time_sig_type_; }
+    inline TimeSigType time_sig_type() const { return time_sig_type_; }
 
     bool operator==(const TimeSig &) const;
 
     double mag_impl() const;
 
-    Fraction sig() const { return sig_; }
+    inline Fraction sig() const { return sig_; }
 
     void set_sig(const Fraction &f, TimeSigType st = TimeSigType::NORMAL);
 
-    int numerator() const { return sig_.numerator(); }
+    inline int numerator() const { return sig_.numerator(); }
 
-    int denominator() const { return sig_.denominator(); }
+    inline int denominator() const { return sig_.denominator(); }
 
-    Fraction stretch() const { return stretch_; }
+    inline Fraction stretch() const { return stretch_; }
 
-    void set_stretch(const Fraction &s) { stretch_ = s; }
+    inline void set_stretch(const Fraction &s) { stretch_ = s; }
 
-    int numerator_stretch() const { return stretch_.numerator(); }
+    inline int numerator_stretch() const { return stretch_.numerator(); }
 
-    int denominator_stretch() const { return stretch_.denominator(); }
+    inline int denominator_stretch() const { return stretch_.denominator(); }
 
-    Segment *segment() const { return (Segment *) ownership_parent(); }
+    inline Segment *segment() const { return (Segment *) ownership_parent(); }
 
-    Measure *measure() const { return (Measure *) ownership_parent()->ownership_parent(); }
+    inline Measure *measure() const { return (Measure *) ownership_parent()->ownership_parent(); }
 
-    bool show_courtesy_sig() const { return show_courtesy_sig_; }
+    inline bool show_courtesy_sig() const { return show_courtesy_sig_; }
 
-    void set_show_courtesy_sig(bool v) { show_courtesy_sig_ = v; }
+    inline void set_show_courtesy_sig(bool v) { show_courtesy_sig_ = v; }
 
-    const loia::String &numerator_string() const { return numerator_string_; }
+    inline const loia::String &numerator_string() const { return numerator_string_; }
 
     void set_numerator_string(const loia::String &);
 
-    const loia::String &denominator_string() const { return denominator_string_; }
+    inline const loia::String &denominator_string() const { return denominator_string_; }
 
     void set_denominator_string(const loia::String &);
 
-    bool large_parentheses() const { return large_parentheses_; }
+    inline bool large_parentheses() const { return large_parentheses_; }
 
-    void set_large_parentheses(bool v) { large_parentheses_ = v; }
+    inline void set_large_parentheses(bool v) { large_parentheses_ = v; }
 
     void set_from(const TimeSig *);
 
@@ -103,11 +103,11 @@ public:
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid id) const;
 
-    const Groups &groups() const { return groups_; }
+    inline const Groups &groups() const { return groups_; }
 
-    void set_groups(const Groups &e) { groups_ = e; }
+    inline void set_groups(const Groups &e) { groups_ = e; }
 
-    bool is_local() const { return stretch_ != Fraction(1, 1); }
+    inline bool is_local() const { return stretch_ != Fraction(1, 1); }
 
     PointF staff_offset_impl() const;
 
@@ -123,9 +123,9 @@ public:
     double num_dist() const;
     double y_pos() const;
 
-    const ScaleF &scale() const { return scale_; }
+    inline const ScaleF &scale() const { return scale_; }
 
-    void set_scale(const ScaleF &s) { scale_ = s; } // TODO: think about what to do with this
+    inline void set_scale(const ScaleF &s) { scale_ = s; } // TODO: think about what to do with this
 
     struct LayoutData : public EngravingItem::LayoutData {
         SymIdList ns;

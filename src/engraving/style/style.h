@@ -49,34 +49,34 @@ struct Write470Features;
 struct MStyle {
     MStyle() = default;
 
-    const PropertyValue &style_v(Sid idx) const { return value(idx); }
+    inline const PropertyValue &style_v(Sid idx) const { return value(idx); }
 
-    Spatium style_s(Sid idx) const {
+    inline Spatium style_s(Sid idx) const {
         LOIA_DEBUG_ASSERT(MStyle::value_type(idx) == PType::SPATIUM);
         return value(idx).value<Spatium>();
     }
 
-    double style_absolute(Sid idx) const {
+    inline double style_absolute(Sid idx) const {
         LOIA_DEBUG_ASSERT(MStyle::value_type(idx) == PType::SPATIUM);
         return value_absolute(idx);
     }
 
-    loia::String style_st(Sid idx) const {
+    inline loia::String style_st(Sid idx) const {
         LOIA_DEBUG_ASSERT(MStyle::value_type(idx) == PType::STRING);
         return value(idx).value<loia::String>();
     }
 
-    bool style_b(Sid idx) const {
+    inline bool style_b(Sid idx) const {
         LOIA_DEBUG_ASSERT(MStyle::value_type(idx) == PType::BOOL);
         return value(idx).to_bool();
     }
 
-    double style_d(Sid idx) const {
+    inline double style_d(Sid idx) const {
         LOIA_DEBUG_ASSERT(MStyle::value_type(idx) == PType::REAL);
         return value(idx).to_real();
     }
 
-    int style_i(Sid idx) const { /* can be int or enum, so no assert */ return value(idx).to_int(); }
+    inline int style_i(Sid idx) const { /* can be int or enum, so no assert */ return value(idx).to_int(); }
 
     const PropertyValue &value(Sid idx) const;
     double value_absolute(Sid idx) const;
@@ -84,15 +84,15 @@ struct MStyle {
     void set(Sid idx, const PropertyValue &v);
     void clear(Sid idx);
 
-    double spatium() const { return style_d(Sid::SPATIUM); }
+    inline double spatium() const { return style_d(Sid::SPATIUM); }
 
-    void set_spatium(double v) { set(Sid::SPATIUM, v); }
+    inline void set_spatium(double v) { set(Sid::SPATIUM, v); }
 
     double default_spatium() const;
 
     bool is_default(Sid idx) const;
 
-    bool has_explicit_value(Sid idx) const { return idx != Sid::NOSTYLE && values_[loia::usize(idx)].is_valid(); }
+    inline bool has_explicit_value(Sid idx) const { return idx != Sid::NOSTYLE && values_[loia::usize(idx)].is_valid(); }
 
     void set_default_style_version(const int defaults_version);
     int default_style_version() const;

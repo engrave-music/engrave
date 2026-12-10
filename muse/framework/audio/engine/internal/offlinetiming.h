@@ -22,12 +22,12 @@ struct OfflineTiming {
     double synth_total = 0, synth_max_track = 0;
     loia::usize synth_threads = 0, synth_tracks = 0;
 
-    static bool enabled() {
+    static inline bool enabled() {
         static const bool value = loia::env::has("ENGRAVE_AUDIO_TIMING");
         return value;
     }
 
-    static OfflineTiming &current() {
+    static inline OfflineTiming &current() {
         static thread_local OfflineTiming value;
         return value;
     }
@@ -41,7 +41,7 @@ private:
     unsigned previous_phase_ = 0;
 #endif
 public:
-    explicit OfflineTimer(double &total) : total_(total) {
+    inline explicit OfflineTimer(double &total) : total_(total) {
 #ifdef ENGRAVE_PLAYBACK_HARNESS
         auto &t = OfflineTiming::current();
         const double *fields[] = {nullptr,   &t.synth, &t.render, &t.encode, &t.setup,  &t.teardown,
@@ -54,7 +54,7 @@ public:
         if (OfflineTiming::enabled()) start_ = loia::SteadyClock::now();
     }
 
-    ~OfflineTimer() {
+    inline ~OfflineTimer() {
 #ifdef ENGRAVE_PLAYBACK_HARNESS
         test::AllocationMetrics::phase.store(previous_phase_);
 #endif
@@ -63,9 +63,9 @@ public:
 };
 
 struct OfflineTimingReport {
-    OfflineTimingReport() { OfflineTiming::current() = {}; }
+    inline OfflineTimingReport() { OfflineTiming::current() = {}; }
 
-    ~OfflineTimingReport() {
+    inline ~OfflineTimingReport() {
         if (!OfflineTiming::enabled()) return;
         const auto &t = OfflineTiming::current();
         loia::eprintln("offline_audio_seconds synth={:.9f} mix={:.9f} encode={:.9f} encode_wait={:.9f}", t.synth, t.mix, t.encode,

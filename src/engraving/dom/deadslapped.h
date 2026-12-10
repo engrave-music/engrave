@@ -36,7 +36,7 @@ private:
 
 public:
 
-    ~DeadSlapped() {}
+    inline ~DeadSlapped() {}
 
     struct LayoutData : public EngravingItem::LayoutData {
         muse::draw::PainterPath path1;

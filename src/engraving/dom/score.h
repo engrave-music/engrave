@@ -165,7 +165,7 @@ struct ScoreSlotTable {
 
     loia::Vec<Slot> slots;
 
-    DomId register_score(Score *score) {
+    inline DomId register_score(Score *score) {
         for (loia::usize i = 0; i < slots.size(); ++i) {
             if (!slots[i].score && slots[i].generation < DomId::max_generation) {
                 slots[i].score = score;
@@ -176,7 +176,7 @@ struct ScoreSlotTable {
         return DomId::make(static_cast<loia::u32>(slots.size()), 1u, ElementType::SCORE);
     }
 
-    void unregister_score(DomId id) noexcept {
+    inline void unregister_score(DomId id) noexcept {
         if (id.is_null() || id.is_layout_pool() || id.type() != ElementType::SCORE) return;
         const loia::u32 idx = id.index();
         if (idx >= slots.size()) return;
@@ -186,7 +186,7 @@ struct ScoreSlotTable {
         if (slot.generation < DomId::max_generation) ++slot.generation;
     }
 
-    Score *get(DomId id) const noexcept {
+    inline Score *get(DomId id) const noexcept {
         if (id.is_null() || id.is_layout_pool() || id.type() != ElementType::SCORE) return nullptr;
         const loia::u32 idx = id.index();
         if (idx >= slots.size()) return nullptr;
@@ -210,20 +210,20 @@ private:
     DECLARE_CLASSOF(ElementType::SCORE)
 
 public:
-    const EngravingServices &services() const { return services_; }
+    inline const EngravingServices &services() const { return services_; }
 
-    EngravingConfiguration *configuration() const { return services_.configuration; }
+    inline EngravingConfiguration *configuration() const { return services_.configuration; }
 
-    EngravingFontsProvider *engraving_fonts() const { return services_.engraving_fonts; }
+    inline EngravingFontsProvider *engraving_fonts() const { return services_.engraving_fonts; }
 
-    rendering::score::ScoreRenderer *renderer() const { return services_.renderer; }
+    inline rendering::score::ScoreRenderer *renderer() const { return services_.renderer; }
 
     Score(const Score &) = delete;
     Score &operator=(const Score &) = delete;
     ~Score();
     Score *clone();
 
-    bool is_master() const { return is_master_; }
+    inline bool is_master() const { return is_master_; }
 
     bool read_only() const;
 
@@ -234,15 +234,15 @@ public:
 
     void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
-    DummyParent *dummy() const { return resolve(dummy_); }
+    inline DummyParent *dummy() const { return resolve(dummy_); }
 
-    DomHandleRange<EngravingObject> owned_children() const noexcept {
+    inline DomHandleRange<EngravingObject> owned_children() const noexcept {
         return DomHandleRange<EngravingObject>(this, owned_children_.as_span());
     }
 
-    const loia::Vec<ObjectId> &owned_child_ids() const noexcept { return owned_children_; }
+    inline const loia::Vec<ObjectId> &owned_child_ids() const noexcept { return owned_children_; }
 
-    bool no_staves() const { return staves_.empty(); }
+    inline bool no_staves() const { return staves_.empty(); }
 
     void insert_part(Part *, loia::usize target_part_idx);
     void append_part(Part *);
@@ -253,29 +253,29 @@ public:
     void remove_staff(Staff *);
     void add_measure(MeasureBase *, MeasureBase *);
 
-    Excerpt *excerpt() { return excerpt_; }
+    inline Excerpt *excerpt() { return excerpt_; }
 
-    void set_excerpt(Excerpt *e) { excerpt_ = e; }
+    inline void set_excerpt(Excerpt *e) { excerpt_ = e; }
 
     void cmd_remove_part(Part *);
 
     void remove_chord_rest(ChordRest *cr, bool clear_segment);
 
-    DomHandleRange<Staff> staves() const noexcept { return DomHandleRange<Staff>(this, staves_.as_span()); }
+    inline DomHandleRange<Staff> staves() const noexcept { return DomHandleRange<Staff>(this, staves_.as_span()); }
 
-    const loia::Vec<StaffId> &staff_ids() const noexcept { return staves_; }
+    inline const loia::Vec<StaffId> &staff_ids() const noexcept { return staves_; }
 
-    loia::usize nstaves() const { return staves_.size(); }
+    inline loia::usize nstaves() const { return staves_.size(); }
 
     loia::usize visible_staves_count() const;
     bool all_staves_invisible() const;
 
-    loia::usize ntracks() const { return staves_.size() * ::mu::engraving::voices; }
+    inline loia::usize ntracks() const { return staves_.size() * ::mu::engraving::voices; }
 
     staff_idx_t staff_idx(const Staff *) const;
     staff_idx_t staff_idx(const Part *) const;
 
-    Staff *staff(loia::usize n) const { return (n < staves_.size()) ? resolve(staves_[n]) : nullptr; }
+    inline Staff *staff(loia::usize n) const { return (n < staves_.size()) ? resolve(staves_[n]) : nullptr; }
 
     Staff *staff_by_id(const muse::ID &staff_id) const;
     Part *part_by_id(const muse::ID &part_id) const;
@@ -286,7 +286,7 @@ public:
 
     loia::Vec<Staff *> system_object_staves() const;
 
-    const loia::Vec<StaffId> &system_object_staff_ids() const noexcept { return system_object_staves_; }
+    inline const loia::Vec<StaffId> &system_object_staff_ids() const noexcept { return system_object_staves_; }
 
     const loia::Vec<Staff *> system_object_staves_with_top_staff() const;
 
@@ -370,9 +370,9 @@ public:
     void add_layout_flags(LayoutFlags);
     void set_instruments_changed(bool);
 
-    DomHandleRange<Part> parts() const noexcept { return DomHandleRange<Part>(this, parts_.as_span()); }
+    inline DomHandleRange<Part> parts() const noexcept { return DomHandleRange<Part>(this, parts_.as_span()); }
 
-    const loia::Vec<PartId> &part_ids() const noexcept { return parts_; }
+    inline const loia::Vec<PartId> &part_ids() const noexcept { return parts_; }
 
     loia::usize visible_part_count() const;
     loia::Vec<Part *> visible_parts() const;
@@ -407,62 +407,62 @@ public:
 
     Segment *tick2right_segment(const Fraction &tick, bool use_m_mrest = false, SegmentType seg_type = SegmentType::CHORD_REST) const;
 
-    Segment *tick2left_segment_mm(const Fraction &tick) { return tick2left_segment(tick, /* useMMRest */ true); }
+    inline Segment *tick2left_segment_mm(const Fraction &tick) { return tick2left_segment(tick, /* useMMRest */ true); }
 
     void update_ticks_and_time_sig_map(bool sync_mm_rests = true);
 
-    void update_ticks_and_time_sig_map_later() { need_update_ticks_and_time_sig_map_ = true; }
+    inline void update_ticks_and_time_sig_map_later() { need_update_ticks_and_time_sig_map_ = true; }
 
-    bool need_update_ticks_and_time_sig_map() const { return need_update_ticks_and_time_sig_map_; }
+    inline bool need_update_ticks_and_time_sig_map() const { return need_update_ticks_and_time_sig_map_; }
 
     MeasureBase *get_next_prev_section_break(MeasureBase *, bool) const;
     EngravingItem *get_score_element_of_measure_base(MeasureBase *) const;
 
-    int file_division(int t) const {
+    inline int file_division(int t) const {
         return static_cast<int>((static_cast<loia::i64>(t) * Constants::division + file_division_ / 2) / file_division_);
     }
 
-    void set_file_division(int t) { file_division_ = t; }
+    inline void set_file_division(int t) { file_division_ = t; }
 
     bool dirty() const;
 
-    bool saved_capture() const { return saved_capture_; }
+    inline bool saved_capture() const { return saved_capture_; }
 
-    void set_saved_capture(bool v) { saved_capture_ = v; }
+    inline void set_saved_capture(bool v) { saved_capture_ = v; }
 
-    bool has_corrupted_measures() const { return corrupted_; }
+    inline bool has_corrupted_measures() const { return corrupted_; }
 
-    void set_has_corrupted_measures(bool val) { corrupted_ = val; }
+    inline void set_has_corrupted_measures(bool val) { corrupted_ = val; }
 
     bool is_open() const;
     void set_is_open(bool open);
 
-    ChordList *chord_list() { return &chord_list_; }
+    inline ChordList *chord_list() { return &chord_list_; }
 
-    const ChordList *chord_list() const { return &chord_list_; }
+    inline const ChordList *chord_list() const { return &chord_list_; }
 
     void check_chord_list();
 
-    MStyle &style() { return style_; }
+    inline MStyle &style() { return style_; }
 
-    const MStyle &style() const { return style_; }
+    inline const MStyle &style() const { return style_; }
 
-    PageSizeGetAccessor page_size() const { return PageSizeGetAccessor(style_); }
+    inline PageSizeGetAccessor page_size() const { return PageSizeGetAccessor(style_); }
 
-    PageSizeSetAccessor page_size() { return PageSizeSetAccessor(style_); }
+    inline PageSizeSetAccessor page_size() { return PageSizeSetAccessor(style_); }
 
     void reset_style_value(Sid style_to_reset);
 
     void set_style(const MStyle &s, const bool overlap = false);
 
     // These position are in ticks and not uticks
-    Fraction loop_in_tick() const { return loop_boundary_tick(LoopBoundaryType::LOOP_IN); }
+    inline Fraction loop_in_tick() const { return loop_boundary_tick(LoopBoundaryType::LOOP_IN); }
 
-    Fraction loop_out_tick() const { return loop_boundary_tick(LoopBoundaryType::LOOP_OUT); }
+    inline Fraction loop_out_tick() const { return loop_boundary_tick(LoopBoundaryType::LOOP_OUT); }
 
-    void set_loop_in_tick(const Fraction &tick) { set_loop_boundary_tick(LoopBoundaryType::LOOP_IN, tick); }
+    inline void set_loop_in_tick(const Fraction &tick) { set_loop_boundary_tick(LoopBoundaryType::LOOP_IN, tick); }
 
-    void set_loop_out_tick(const Fraction &tick) { set_loop_boundary_tick(LoopBoundaryType::LOOP_OUT, tick); }
+    inline void set_loop_out_tick(const Fraction &tick) { set_loop_boundary_tick(LoopBoundaryType::LOOP_OUT, tick); }
 
     Fraction loop_boundary_tick(LoopBoundaryType type) const;
     void set_loop_boundary_tick(LoopBoundaryType type, Fraction tick);
@@ -472,9 +472,9 @@ public:
 
     BeatType tick2beat_type(const Fraction &tick) const;
 
-    int msc_version() const { return msc_version_; }
+    inline int msc_version() const { return msc_version_; }
 
-    void set_msc_version(int v) { msc_version_ = v; }
+    inline void set_msc_version(int v) { msc_version_ = v; }
 
     void add_lyrics(const Fraction &tick, staff_idx_t staff_idx, const loia::String &);
 
@@ -524,9 +524,9 @@ public:
     const TempoTimeline &tempo_timeline(bool expand_repeats) const;
     void set_tempo_timeline_override(loia::Optional<TempoTimeline> timeline);
 
-    loia::usize npages() const { return pages().size(); }
+    inline loia::usize npages() const { return pages().size(); }
 
-    page_idx_t page_idx(const Page *page) const { return muse::index_of(pages(), page); }
+    inline page_idx_t page_idx(const Page *page) const { return muse::index_of(pages(), page); }
 
     const loia::Vec<Page *> &pages() const;
 
@@ -536,17 +536,17 @@ public:
 
     loia::Vec<System *> &systems();
 
-    MeasureBaseList *measures() { return &measures_; }
+    inline MeasureBaseList *measures() { return &measures_; }
 
-    const MeasureBaseList *measures() const { return &measures_; }
+    inline const MeasureBaseList *measures() const { return &measures_; }
 
     bool check_has_measures() const;
 
-    MeasureBase *first() const noexcept { return measures_.first(); }
+    inline MeasureBase *first() const noexcept { return measures_.first(); }
 
     MeasureBase *first_mm() const;
 
-    MeasureBase *last() const noexcept { return measures_.last(); }
+    inline MeasureBase *last() const noexcept { return measures_.last(); }
 
     Measure *first_measure() const;
     Measure *first_measure_mm() const;
@@ -565,7 +565,7 @@ public:
     void connect_ties(bool silent = false);
     void remove_stale_tie_jump_points(bool undo = true);
 
-    int file_division() const { return file_division_; } ///< division of current loading *.msc file
+    inline int file_division() const { return file_division_; } ///< division of current loading *.msc file
 
     void split_staff(staff_idx_t staff_idx, int split_point);
     void expand_voice(Segment *s, track_idx_t track);
@@ -595,13 +595,13 @@ public:
 
     LayoutState layout_state;
 
-    rendering::score::LayoutDataStore *layout_data_store() const { return layout_data_store_; }
+    inline rendering::score::LayoutDataStore *layout_data_store() const { return layout_data_store_; }
 
     void bind_layout_data_store(rendering::score::LayoutDataStore *store);
 
-    DomPoolStore *dom_pool() const noexcept { return dom_pool_; }
+    inline DomPoolStore *dom_pool() const noexcept { return dom_pool_; }
 
-    DomPoolStore *layout_dom_pool() const noexcept { return layout_dom_pool_; }
+    inline DomPoolStore *layout_dom_pool() const noexcept { return layout_dom_pool_; }
 
     Score *resolve_score_slot(DomId id) const noexcept;
 
@@ -610,14 +610,14 @@ public:
         return resolve_dom_handle(this, h);
     }
 
-    EngravingObject *resolve_object(DomId id) const noexcept {
+    inline EngravingObject *resolve_object(DomId id) const noexcept {
         if (id.is_null()) [[unlikely]] {
             return nullptr;
         }
         return resolve_dom_object(this, id);
     }
 
-    LinkGroupPool *link_pool() const noexcept { return link_pool_; }
+    inline LinkGroupPool *link_pool() const noexcept { return link_pool_; }
 
     NormalizeState normalize_state;
     // Installed on the master by Document; excerpts resolve through their master.
@@ -629,78 +629,78 @@ public:
     void do_layout();
     void do_layout_range(const Fraction &st, const Fraction &et);
 
-    SynthesizerState &synthesizer_state() { return synthesizer_state_; }
+    inline SynthesizerState &synthesizer_state() { return synthesizer_state_; }
 
     void set_synthesizer_state(const SynthesizerState &s);
 
-    MasterScore *master_score() const { return master_score_; }
+    inline MasterScore *master_score() const { return master_score_; }
 
-    void set_master_score(MasterScore *s) { master_score_ = s; }
+    inline void set_master_score(MasterScore *s) { master_score_ = s; }
 
-    const loia::BTreeMap<loia::String, loia::String> &meta_tags() const { return *meta_tags_; }
+    inline const loia::BTreeMap<loia::String, loia::String> &meta_tags() const { return *meta_tags_; }
 
-    loia::BTreeMap<loia::String, loia::String> &meta_tags() {
+    inline loia::BTreeMap<loia::String, loia::String> &meta_tags() {
         if (meta_tags_.use_count() > 1) {
             meta_tags_ = loia::make_arc<loia::BTreeMap<loia::String, loia::String>>(*meta_tags_);
         }
         return *meta_tags_;
     }
 
-    void set_meta_tags(const loia::BTreeMap<loia::String, loia::String> &t) {
+    inline void set_meta_tags(const loia::BTreeMap<loia::String, loia::String> &t) {
         meta_tags_ = loia::make_arc<loia::BTreeMap<loia::String, loia::String>>(t);
     }
 
-    loia::Arc<loia::BTreeMap<loia::String, loia::String>> meta_tags_arc() const noexcept { return meta_tags_; }
+    inline loia::Arc<loia::BTreeMap<loia::String, loia::String>> meta_tags_arc() const noexcept { return meta_tags_; }
 
-    void restore_meta_tags_arc(loia::Arc<loia::BTreeMap<loia::String, loia::String>> arc) noexcept { meta_tags_ = loia::move(arc); }
+    inline void restore_meta_tags_arc(loia::Arc<loia::BTreeMap<loia::String, loia::String>> arc) noexcept { meta_tags_ = loia::move(arc); }
 
     loia::String meta_tag(const loia::String &tag) const;
     void set_meta_tag(const loia::String &tag, const loia::String &val);
 
-    int page_number_offset() const { return page_number_offset_; }
+    inline int page_number_offset() const { return page_number_offset_; }
 
-    void set_page_number_offset(int v) { page_number_offset_ = v; }
+    inline void set_page_number_offset(int v) { page_number_offset_ = v; }
 
-    const loia::String &mscore_version() const { return mscore_version_; }
+    inline const loia::String &mscore_version() const { return mscore_version_; }
 
-    int mscore_revision() const { return mscore_revision_; }
+    inline int mscore_revision() const { return mscore_revision_; }
 
-    void set_mscore_version(const loia::String &val) { mscore_version_ = val; }
+    inline void set_mscore_version(const loia::String &val) { mscore_version_ = val; }
 
-    void set_mscore_revision(int val) { mscore_revision_ = val; }
+    inline void set_mscore_revision(int val) { mscore_revision_ = val; }
 
     //! NOTE Layout
-    const LayoutOptions &layout_options() const { return layout_options_; }
+    inline const LayoutOptions &layout_options() const { return layout_options_; }
 
-    void set_layout_mode(LayoutMode lm) {
+    inline void set_layout_mode(LayoutMode lm) {
         if (layout_options_.mode == lm) return;
         layout_options_.mode = lm;
         invalidate_layout(Fraction(0, 1), Fraction(-1, 1));
     }
 
-    void set_show_v_box(bool v) {
+    inline void set_show_v_box(bool v) {
         if (layout_options_.is_show_v_box == v) return;
         layout_options_.is_show_v_box = v;
         invalidate_layout(Fraction(0, 1), Fraction(-1, 1));
     }
 
-    double note_head_width() const { return layout_options_.note_head_width; }
+    inline double note_head_width() const { return layout_options_.note_head_width; }
 
-    void set_note_head_width(double n) { layout_options_.note_head_width = n; }
+    inline void set_note_head_width(double n) { layout_options_.note_head_width = n; }
 
     // temporary methods
-    bool is_layout_mode(LayoutMode lm) const { return layout_options_.is_mode(lm); }
+    inline bool is_layout_mode(LayoutMode lm) const { return layout_options_.is_mode(lm); }
 
-    LayoutMode layout_mode() const { return layout_options_.mode; }
+    inline LayoutMode layout_mode() const { return layout_options_.mode; }
 
-    bool line_mode() const { return layout_options_.is_mode(LayoutMode::LINE); }
+    inline bool line_mode() const { return layout_options_.is_mode(LayoutMode::LINE); }
 
-    bool linear_mode() const { return false; }
+    inline bool linear_mode() const { return false; }
 
     // ----
 
     struct InsertMeasureOptions {
-        InsertMeasureOptions() {}
+        inline InsertMeasureOptions() {}
 
         bool create_measure_rests = false;
         bool move_signatures_clef = true;
@@ -720,11 +720,11 @@ public:
 
     void append_measures(int num_measures);
 
-    SpannerMap::MapView spanner() const noexcept { return spanner_.map(); }
+    inline SpannerMap::MapView spanner() const noexcept { return spanner_.map(); }
 
-    SpannerMap &spanner_map() { return spanner_; }
+    inline SpannerMap &spanner_map() { return spanner_; }
 
-    const SpannerMap &spanner_map() const { return spanner_; }
+    inline const SpannerMap &spanner_map() const { return spanner_; }
 
     loia::Vec<Spanner *> spanner_list() const; // Return all spanners as a vector for Plugin API
     bool is_spanner_start_end(const Fraction &tick, track_idx_t track) const;
@@ -734,7 +734,7 @@ public:
 
     loia::Vec<Spanner *> unmanaged_spanners() const;
 
-    const loia::Vec<SpannerId> &unmanaged_spanner_ids() const noexcept { return unmanaged_spanner_; }
+    inline const loia::Vec<SpannerId> &unmanaged_spanner_ids() const noexcept { return unmanaged_spanner_; }
 
     void add_unmanaged_spanner(Spanner *);
     void remove_unmanaged_spanner(Spanner *);
@@ -745,9 +745,9 @@ public:
     ChordRest *find_chord_rest_ending_before_tick_in_track(const Fraction &tick, track_idx_t track_idx) const;
     void insert_time(const Fraction &tick_pos, const Fraction &tick_len, const loia::Vec<RepeatSegmentInfo> &old_segments);
 
-    EngravingFont *engraving_font() const { return engraving_font_; }
+    inline EngravingFont *engraving_font() const { return engraving_font_; }
 
-    void set_engraving_font(EngravingFont *f) { engraving_font_ = f; }
+    inline void set_engraving_font(EngravingFont *f) { engraving_font_ = f; }
 
     loia::Vec<staff_idx_t> unique_staves() const;
 
@@ -787,30 +787,30 @@ public:
 
     const PaddingTables &padding_tables() const;
 
-    bool is_layout_allocation_active() const noexcept { return layout_alloc_depth_ > 0; }
+    inline bool is_layout_allocation_active() const noexcept { return layout_alloc_depth_ > 0; }
 
-    void begin_layout_allocation() noexcept { ++layout_alloc_depth_; }
+    inline void begin_layout_allocation() noexcept { ++layout_alloc_depth_; }
 
-    void end_layout_allocation() noexcept {
+    inline void end_layout_allocation() noexcept {
         LOIA_DEBUG_ASSERT(layout_alloc_depth_ > 0);
         --layout_alloc_depth_;
     }
 
-    const RangeLocks *system_locks() const { return &system_locks_; }
+    inline const RangeLocks *system_locks() const { return &system_locks_; }
 
     void add_system_lock(const RangeLock &lock);
     void remove_system_lock(const RangeLock &lock);
 
-    void clear_system_locks() { system_locks_.clear(); }
+    inline void clear_system_locks() { system_locks_.clear(); }
 
-    const RangeLocks *page_locks() const { return &page_locks_; }
+    inline const RangeLocks *page_locks() const { return &page_locks_; }
 
     void add_page_lock(const RangeLock &lock);
     void remove_page_lock(const RangeLock &lock);
 
     void rebuild_fret_box();
 
-    const auto &system_dividers() const { return system_dividers_; }
+    inline const auto &system_dividers() const { return system_dividers_; }
 
     const SystemDivider *system_divider(loia::usize system_idx, SystemDividerType type) const;
     void add_system_divider(loia::usize system_idx, OwnedPtr<SystemDivider> divider);
@@ -934,13 +934,13 @@ private:
 struct ScopedLayoutAllocation {
     Score *score = nullptr;
 
-    explicit ScopedLayoutAllocation(Score *sc) noexcept : score(sc) {
+    inline explicit ScopedLayoutAllocation(Score *sc) noexcept : score(sc) {
         if (score) score->begin_layout_allocation();
     }
 
-    explicit ScopedLayoutAllocation(Score &sc) noexcept : score(&sc) { score->begin_layout_allocation(); }
+    inline explicit ScopedLayoutAllocation(Score &sc) noexcept : score(&sc) { score->begin_layout_allocation(); }
 
-    ~ScopedLayoutAllocation() noexcept {
+    inline ~ScopedLayoutAllocation() noexcept {
         if (score) score->end_layout_allocation();
     }
 
@@ -963,11 +963,11 @@ private:
     static int loading_;
 
 public:
-    ScoreLoad() { ++loading_; }
+    inline ScoreLoad() { ++loading_; }
 
-    ~ScoreLoad() { --loading_; }
+    inline ~ScoreLoad() { --loading_; }
 
-    static bool loading() { return loading_ > 0; }
+    static inline bool loading() { return loading_ > 0; }
 };
 
 DECLARE_OPERATORS_FOR_FLAGS(LayoutFlags)

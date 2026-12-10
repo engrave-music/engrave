@@ -22,9 +22,9 @@ struct ScopedDenormalGuard {
     static constexpr Register k_round_mask = 3U << 13;                  // MXCSR RC
     static constexpr Register k_mode_mask = k_denormal_mask | k_round_mask;
 
-    static Register read() noexcept { return _mm_getcsr(); }
+    static inline Register read() noexcept { return _mm_getcsr(); }
 
-    static void write(Register state) noexcept { _mm_setcsr(state); }
+    static inline void write(Register state) noexcept { _mm_setcsr(state); }
 #elif defined(__aarch64__)
     using Register = loia::u64;
     static constexpr Register k_fpcr_fz = 1ULL << 24;
@@ -48,7 +48,7 @@ struct ScopedDenormalGuard {
 #endif
     };
 
-    static Mode capture_mode() noexcept {
+    static inline Mode capture_mode() noexcept {
         Mode mode;
         mode.rounding = fegetround();
 #if defined(__SSE2__) || defined(_M_X64) || defined(_M_AMD64) || defined(__aarch64__)
@@ -57,7 +57,7 @@ struct ScopedDenormalGuard {
         return mode;
     }
 
-    static void apply_mode(const Mode &target, bool force_denormals) noexcept {
+    static inline void apply_mode(const Mode &target, bool force_denormals) noexcept {
         if (target.rounding >= 0 && fegetround() != target.rounding) fesetround(target.rounding);
 #if defined(__SSE2__) || defined(_M_X64) || defined(_M_AMD64) || defined(__aarch64__)
         const Register desired = force_denormals ? (target.hw_mode | k_denormal_mask) : target.hw_mode;
@@ -69,9 +69,9 @@ struct ScopedDenormalGuard {
     }
 
     struct WorkerScope {
-        explicit WorkerScope(const Mode &target) noexcept : entry_(capture_mode()) { apply_mode(target, true); }
+        inline explicit WorkerScope(const Mode &target) noexcept : entry_(capture_mode()) { apply_mode(target, true); }
 
-        ~WorkerScope() { apply_mode(entry_, false); }
+        inline ~WorkerScope() { apply_mode(entry_, false); }
 
         WorkerScope(const WorkerScope &) = delete;
         WorkerScope &operator=(const WorkerScope &) = delete;
@@ -80,19 +80,19 @@ struct ScopedDenormalGuard {
     };
 
 #if defined(__SSE2__) || defined(_M_X64) || defined(_M_AMD64) || defined(__aarch64__)
-    static void enable() noexcept {
+    static inline void enable() noexcept {
         const auto current = read();
         if ((current & k_denormal_mask) != k_denormal_mask) write(current | k_denormal_mask);
     }
 
-    void restore() const noexcept {
+    inline void restore() const noexcept {
         const auto current = read();
         if ((current & k_denormal_mask) != entry_denormal_mode) write((current & ~k_denormal_mask) | entry_denormal_mode);
     }
 
-    ScopedDenormalGuard() noexcept { enable(); }
+    inline ScopedDenormalGuard() noexcept { enable(); }
 
-    ~ScopedDenormalGuard() { restore(); }
+    inline ~ScopedDenormalGuard() { restore(); }
 
     const Register entry_denormal_mode = read() & k_denormal_mask;
 #else
@@ -107,7 +107,7 @@ struct ScopedDenormalGuard {
     // encoding so mid-render callback rounding changes stay visible to callbacks
     // and survive return without altering serial vs. parallel audio output.
     struct RenderModePin {
-        explicit RenderModePin(ScopedDenormalGuard &owner) noexcept : guard_(owner) {
+        inline explicit RenderModePin(ScopedDenormalGuard &owner) noexcept : guard_(owner) {
             guard_.pinned_mode_ = capture_mode();
             guard_.caller_mode_ = guard_.pinned_mode_;
 #if defined(__SSE2__) || defined(_M_X64) || defined(_M_AMD64) || defined(__aarch64__)
@@ -116,7 +116,7 @@ struct ScopedDenormalGuard {
             guard_.pinned_ = true;
         }
 
-        ~RenderModePin() {
+        inline ~RenderModePin() {
             guard_.pinned_ = false;
             apply_mode(guard_.caller_mode_, true);
         }
@@ -129,14 +129,14 @@ struct ScopedDenormalGuard {
 
     // Hands the caller's own mode back while a user callback runs.
     struct Suspend {
-        explicit Suspend(ScopedDenormalGuard &owner) noexcept : guard_(owner) {
+        inline explicit Suspend(ScopedDenormalGuard &owner) noexcept : guard_(owner) {
             if (guard_.pinned_)
                 apply_mode(guard_.caller_mode_, false);
             else
                 guard_.restore();
         }
 
-        ~Suspend() {
+        inline ~Suspend() {
             if (guard_.pinned_) {
                 guard_.caller_mode_ = capture_mode();
 #if defined(__SSE2__) || defined(_M_X64) || defined(_M_AMD64) || defined(__aarch64__)

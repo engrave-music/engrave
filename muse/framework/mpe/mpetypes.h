@@ -440,10 +440,10 @@ struct ArrangementPattern {
 
     ArrangementPattern() = default;
 
-    ArrangementPattern(duration_percentage_t input_duration_factor, duration_percentage_t input_timestamp_offset)
+    inline ArrangementPattern(duration_percentage_t input_duration_factor, duration_percentage_t input_timestamp_offset)
         : duration_factor_value(input_duration_factor), timestamp_offset_value(input_timestamp_offset) {}
 
-    bool operator==(const ArrangementPattern &other) const noexcept {
+    inline bool operator==(const ArrangementPattern &other) const noexcept {
         return duration_factor_value == other.duration_factor_value && timestamp_offset_value == other.timestamp_offset_value;
     }
 };
@@ -457,15 +457,15 @@ struct PitchPattern {
 
     PitchPattern() = default;
 
-    PitchPattern(loia::usize size, percentage_t step, pitch_level_t default_value) {
+    inline PitchPattern(loia::usize size, percentage_t step, pitch_level_t default_value) {
         for (loia::usize i = 0; i < size; ++i) {
             pitch_offset_map.emplace(step * static_cast<int>(i), default_value);
         }
     }
 
-    pitch_level_t max_amplitude_level() const { return pitch_offset_map.max_amplitude_level(); }
+    inline pitch_level_t max_amplitude_level() const { return pitch_offset_map.max_amplitude_level(); }
 
-    bool operator==(const PitchPattern &other) const noexcept { return pitch_offset_map == other.pitch_offset_map; }
+    inline bool operator==(const PitchPattern &other) const noexcept { return pitch_offset_map == other.pitch_offset_map; }
 };
 
 using PitchPatternList = loia::Vec<PitchPattern>;
@@ -479,15 +479,15 @@ struct ExpressionPattern {
 
     ExpressionPattern() = default;
 
-    ExpressionPattern(loia::usize size, percentage_t step, dynamic_level_t default_value) {
+    inline ExpressionPattern(loia::usize size, percentage_t step, dynamic_level_t default_value) {
         for (loia::usize i = 0; i < size; ++i) {
             dynamic_offset_map.emplace(step * static_cast<int>(i), default_value);
         }
     }
 
-    dynamic_level_t max_amplitude_level() const { return dynamic_offset_map.max_amplitude_level(); }
+    inline dynamic_level_t max_amplitude_level() const { return dynamic_offset_map.max_amplitude_level(); }
 
-    bool operator==(const ExpressionPattern &other) const noexcept { return dynamic_offset_map == other.dynamic_offset_map; }
+    inline bool operator==(const ExpressionPattern &other) const noexcept { return dynamic_offset_map == other.dynamic_offset_map; }
 };
 
 using ExpressionPatternList = loia::Vec<ExpressionPattern>;
@@ -499,10 +499,10 @@ struct ArticulationPatternSegment {
 
     ArticulationPatternSegment() = default;
 
-    ArticulationPatternSegment(ArrangementPattern &&arrangement, PitchPattern &&pitch, ExpressionPattern &&expression)
+    inline ArticulationPatternSegment(ArrangementPattern &&arrangement, PitchPattern &&pitch, ExpressionPattern &&expression)
         : arrangement_pattern(arrangement), pitch_pattern(loia::move(pitch)), expression_pattern(loia::move(expression)) {}
 
-    bool operator==(const ArticulationPatternSegment &other) const noexcept {
+    inline bool operator==(const ArticulationPatternSegment &other) const noexcept {
         return arrangement_pattern == other.arrangement_pattern && pitch_pattern == other.pitch_pattern &&
                expression_pattern == other.expression_pattern;
     }
@@ -519,8 +519,8 @@ inline const ArticulationPattern &pattern_or_empty(const ArticulationPatternPtr 
 struct ArticulationsProfile {
     loia::Vec<ArticulationFamily> supported_families;
 
-    const ArticulationPatternPtr &pattern_ptr(const ArticulationType type,
-                                              const ArticulationType fallback = ArticulationType::UNDEFINED) const {
+    inline const ArticulationPatternPtr &pattern_ptr(const ArticulationType type,
+                                                     const ArticulationType fallback = ArticulationType::UNDEFINED) const {
         auto search = patterns_.find(type);
         if (search == patterns_.end() && fallback != ArticulationType::UNDEFINED) {
             search = patterns_.find(fallback);
@@ -530,23 +530,24 @@ struct ArticulationsProfile {
         return search == patterns_.end() ? missing : search->second;
     }
 
-    const ArticulationPattern &pattern(const ArticulationType type, const ArticulationType fallback = ArticulationType::UNDEFINED) const {
+    inline const ArticulationPattern &pattern(const ArticulationType type,
+                                              const ArticulationType fallback = ArticulationType::UNDEFINED) const {
         return pattern_or_empty(pattern_ptr(type, fallback));
     }
 
-    void set_pattern(const ArticulationType type, ArticulationPattern pattern) {
+    inline void set_pattern(const ArticulationType type, ArticulationPattern pattern) {
         patterns_.insert_or_assign(type, loia::make_arc<const ArticulationPattern>(loia::move(pattern)));
     }
 
-    void remove_pattern(const ArticulationType type) { patterns_.erase(type); }
+    inline void remove_pattern(const ArticulationType type) { patterns_.erase(type); }
 
-    const loia::FlatMap<ArticulationType, ArticulationPatternPtr> &data() const { return patterns_; }
+    inline const loia::FlatMap<ArticulationType, ArticulationPatternPtr> &data() const { return patterns_; }
 
-    bool contains(const ArticulationType type) const { return patterns_.find(type) != patterns_.cend(); }
+    inline bool contains(const ArticulationType type) const { return patterns_.find(type) != patterns_.cend(); }
 
-    bool is_valid() const { return !patterns_.empty(); }
+    inline bool is_valid() const { return !patterns_.empty(); }
 
-    bool operator==(const ArticulationsProfile &other) const noexcept {
+    inline bool operator==(const ArticulationsProfile &other) const noexcept {
         return loia::equal(patterns_.begin(), patterns_.end(), other.patterns_.begin(), other.patterns_.end(),
                            [](const auto &a, const auto &b) noexcept {
                                return a.first == b.first && (a.second == b.second || (a.second && b.second && **a.second == **b.second));
@@ -570,24 +571,24 @@ struct ArticulationMeta {
 
     ArticulationMeta() = default;
 
-    ArticulationMeta(const ArticulationType input_type) : type(input_type) {}
+    inline ArticulationMeta(const ArticulationType input_type) : type(input_type) {}
 
-    ArticulationMeta(const ArticulationType input_type, ArticulationPatternPtr input_pattern, const timestamp_t input_timestamp,
-                     const duration_t input_duration, const pitch_level_t overall_pitch_range = 0,
-                     const dynamic_level_t overall_dynamic_range = 0)
+    inline ArticulationMeta(const ArticulationType input_type, ArticulationPatternPtr input_pattern, const timestamp_t input_timestamp,
+                            const duration_t input_duration, const pitch_level_t overall_pitch_range = 0,
+                            const dynamic_level_t overall_dynamic_range = 0)
         : type(input_type), pattern(loia::move(input_pattern)), timestamp(input_timestamp), overall_duration(input_duration),
           overall_pitch_changes_range(overall_pitch_range), overall_dynamic_changes_range(overall_dynamic_range) {}
 
-    bool operator==(const ArticulationMeta &other) const noexcept {
+    inline bool operator==(const ArticulationMeta &other) const noexcept {
         return type == other.type && (pattern == other.pattern || pattern_or_empty(pattern) == pattern_or_empty(other.pattern)) &&
                timestamp == other.timestamp && overall_duration == other.overall_duration &&
                overall_pitch_changes_range == other.overall_pitch_changes_range &&
                overall_dynamic_changes_range == other.overall_dynamic_changes_range;
     }
 
-    bool has_start() const { return overall_duration > 0; }
+    inline bool has_start() const { return overall_duration > 0; }
 
-    bool has_end() const { return overall_duration != mpe::infinite_duration; }
+    inline bool has_end() const { return overall_duration != mpe::infinite_duration; }
 };
 
 struct ArticulationAppliedData {
@@ -601,26 +602,26 @@ struct ArticulationAppliedData {
 
     ArticulationAppliedData() = default;
 
-    explicit ArticulationAppliedData(ArticulationMeta &&input_meta, const duration_percentage_t input_occupied_from,
-                                     const duration_percentage_t input_occupied_to)
+    inline explicit ArticulationAppliedData(ArticulationMeta &&input_meta, const duration_percentage_t input_occupied_from,
+                                            const duration_percentage_t input_occupied_to)
         : meta(loia::move(input_meta)) {
         update_occupied_range(input_occupied_from, input_occupied_to);
     }
 
-    explicit ArticulationAppliedData(const ArticulationMeta &input_meta, const duration_percentage_t input_occupied_from,
-                                     const duration_percentage_t input_occupied_to)
+    inline explicit ArticulationAppliedData(const ArticulationMeta &input_meta, const duration_percentage_t input_occupied_from,
+                                            const duration_percentage_t input_occupied_to)
         : meta(input_meta) {
         update_occupied_range(input_occupied_from, input_occupied_to);
     }
 
-    bool operator==(const ArticulationAppliedData &other) const noexcept {
+    inline bool operator==(const ArticulationAppliedData &other) const noexcept {
         return meta == other.meta && applied_pattern_segment() == other.applied_pattern_segment() &&
                occupied_from_value == other.occupied_from_value && occupied_to_value == other.occupied_to_value &&
                occupied_pitch_changes_range == other.occupied_pitch_changes_range &&
                occupied_dynamic_changes_range == other.occupied_dynamic_changes_range;
     }
 
-    void update_occupied_range(const duration_percentage_t from, const duration_percentage_t to) {
+    inline void update_occupied_range(const duration_percentage_t from, const duration_percentage_t to) {
         occupied_from_value = from;
         occupied_to_value = to;
 
@@ -645,7 +646,7 @@ struct ArticulationAppliedData {
         segment_index_ = lower == pattern.end() ? 0 : lower - pattern.begin();
     }
 
-    const ArticulationPatternSegment &applied_pattern_segment() const noexcept {
+    inline const ArticulationPatternSegment &applied_pattern_segment() const noexcept {
         static const ArticulationPatternSegment empty_segment;
         const auto &pattern = pattern_or_empty(meta.pattern);
         return pattern.empty() ? empty_segment : (pattern.begin() + segment_index_)->second;
@@ -660,8 +661,8 @@ private:
 struct ArticulationMap : public loia::FlatMap<ArticulationType, ArticulationAppliedData> {
     static constexpr loia::usize expected_size = (::muse::mpe::hundred_percent / ::muse::mpe::ten_percent) + 1;
 
-    void update_occupied_range(const ArticulationType type, const duration_percentage_t input_occupied_from,
-                               const duration_percentage_t input_occupied_to) {
+    inline void update_occupied_range(const ArticulationType type, const duration_percentage_t input_occupied_from,
+                                      const duration_percentage_t input_occupied_to) {
         if (!contains(type)) {
             return;
         }
@@ -676,21 +677,21 @@ struct ArticulationMap : public loia::FlatMap<ArticulationType, ArticulationAppl
         pre_calculate_average_data();
     }
 
-    duration_percentage_t average_duration_factor() const { return average_duration_factor_; }
+    inline duration_percentage_t average_duration_factor() const { return average_duration_factor_; }
 
-    duration_percentage_t average_timestamp_offset() const { return average_timestamp_offset_; }
+    inline duration_percentage_t average_timestamp_offset() const { return average_timestamp_offset_; }
 
-    const PitchPattern::PitchOffsetMap &average_pitch_offset_map() const { return average_pitch_offset_map_; }
+    inline const PitchPattern::PitchOffsetMap &average_pitch_offset_map() const { return average_pitch_offset_map_; }
 
-    pitch_level_t average_pitch_range() const { return average_pitch_range_; }
+    inline pitch_level_t average_pitch_range() const { return average_pitch_range_; }
 
-    dynamic_level_t average_max_amplitude_level() const { return average_max_amplitude_level_; }
+    inline dynamic_level_t average_max_amplitude_level() const { return average_max_amplitude_level_; }
 
-    dynamic_level_t average_dynamic_range() const { return average_dynamic_range_; }
+    inline dynamic_level_t average_dynamic_range() const { return average_dynamic_range_; }
 
-    const ExpressionPattern::DynamicOffsetMap &average_dynamic_offset_map() const { return average_dynamic_offset_map_; }
+    inline const ExpressionPattern::DynamicOffsetMap &average_dynamic_offset_map() const { return average_dynamic_offset_map_; }
 
-    void pre_calculate_average_data() {
+    inline void pre_calculate_average_data() {
         if (empty()) {
             return;
         }
@@ -721,7 +722,7 @@ struct ArticulationMap : public loia::FlatMap<ArticulationType, ArticulationAppl
     }
 
 private:
-    void reset_data() {
+    inline void reset_data() {
         average_duration_factor_ = 0;
         average_timestamp_offset_ = 0;
         average_max_amplitude_level_ = 0;
@@ -746,7 +747,7 @@ private:
         return static_cast<T>(loia::clamp<loia::i64>(sum / count, loia::min_value<T>(), loia::max_value<T>()));
     }
 
-    void sum_up_data(const ArticulationAppliedData &applied_articulation, ParamsSum &out) {
+    inline void sum_up_data(const ArticulationAppliedData &applied_articulation, ParamsSum &out) {
         const ArticulationPatternSegment &segment = applied_articulation.applied_pattern_segment();
 
         out.duration_factor_value += segment.arrangement_pattern.duration_factor_value;
@@ -758,7 +759,7 @@ private:
         sum_up_offsets(segment, out);
     }
 
-    void sum_up_offsets(const ArticulationPatternSegment &segment, ParamsSum &out) {
+    inline void sum_up_offsets(const ArticulationPatternSegment &segment, ParamsSum &out) {
         // Dynamic offsets
         const ExpressionPattern &exp_pattern = segment.expression_pattern;
         const bool has_meaningful_dynamic_offset =
@@ -785,7 +786,7 @@ private:
         }
     }
 
-    void calculate_average(const ParamsSum &params_sum) {
+    inline void calculate_average(const ParamsSum &params_sum) {
         int count = static_cast<int>(size());
 
         if (count == 1) {

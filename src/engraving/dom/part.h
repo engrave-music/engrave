@@ -78,7 +78,7 @@ public:
     Part &operator=(const Part &) = delete;
     ~Part();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         staves_.clear();
         instruments_.clear();
         harp_diagrams_.clear();
@@ -87,11 +87,11 @@ public:
         EngravingObject::clear_dom_links_for_rollback();
     }
 
-    Instrument *primary_instrument() noexcept { return primary_instrument_ ? primary_instrument_->get() : nullptr; }
+    inline Instrument *primary_instrument() noexcept { return primary_instrument_ ? primary_instrument_->get() : nullptr; }
 
-    const Instrument *primary_instrument() const noexcept { return primary_instrument_ ? primary_instrument_->get() : nullptr; }
+    inline const Instrument *primary_instrument() const noexcept { return primary_instrument_ ? primary_instrument_->get() : nullptr; }
 
-    InstrumentList &mut_instruments_for_rollback() noexcept { return instruments_; }
+    inline InstrumentList &mut_instruments_for_rollback() noexcept { return instruments_; }
 
     void init_from_instr_template(const InstrumentTemplate *);
 
@@ -103,7 +103,7 @@ public:
     loia::usize layout_visible_staves_count() const;
     DomHandleRange<Staff> staves() const noexcept;
 
-    const loia::Vec<StaffId> &staff_ids() const noexcept { return staves_; }
+    inline const loia::Vec<StaffId> &staff_ids() const noexcept { return staves_; }
 
     loia::FlatSet<staff_idx_t> stave_idx_list() const;
     void append_staff(Staff *staff);
@@ -153,11 +153,11 @@ public:
     bool show() const;
     bool layout_show() const;
 
-    void set_show(bool val) { show_ = val; }
+    inline void set_show(bool val) { show_ = val; }
 
-    bool soloist() const { return soloist_; }
+    inline bool soloist() const { return soloist_; }
 
-    void set_soloist(bool val) { soloist_ = val; }
+    inline void set_soloist(bool val) { soloist_ = val; }
 
     Instrument *instrument(Fraction = {-1, 1});
     const Instrument *instrument(Fraction = {-1, 1}) const;
@@ -170,7 +170,7 @@ public:
 
     loia::BTreeMap<int, StringTunings *> string_tunings() const;
 
-    const loia::BTreeMap<int, StringTuningsId> &string_tuning_ids() const noexcept { return string_tunings_; }
+    inline const loia::BTreeMap<int, StringTuningsId> &string_tuning_ids() const noexcept { return string_tunings_; }
 
     const StringData *string_data(const Fraction &tick, staff_idx_t staff_idx) const;
     void add_string_tunings(StringTunings *string_tunings);
@@ -181,7 +181,7 @@ public:
 
     loia::BTreeMap<int, HarpPedalDiagram *> harp_diagrams() const;
 
-    const loia::BTreeMap<int, HarpPedalDiagramId> &harp_diagram_ids() const noexcept { return harp_diagrams_; }
+    inline const loia::BTreeMap<int, HarpPedalDiagramId> &harp_diagram_ids() const noexcept { return harp_diagrams_; }
 
     void add_harp_diagram(HarpPedalDiagram *);
     void remove_harp_diagram(HarpPedalDiagram *);
@@ -211,24 +211,24 @@ public:
     const Part *master_part() const;
     Part *master_part();
 
-    AutoOnOff hide_when_empty() const { return hide_when_empty_; }
+    inline AutoOnOff hide_when_empty() const { return hide_when_empty_; }
 
-    void set_hide_when_empty(AutoOnOff v) { hide_when_empty_ = v; }
+    inline void set_hide_when_empty(AutoOnOff v) { hide_when_empty_ = v; }
 
-    bool hide_staves_when_individually_empty() const { return hide_staves_when_individually_empty_; }
+    inline bool hide_staves_when_individually_empty() const { return hide_staves_when_individually_empty_; }
 
-    void set_hide_staves_when_individually_empty(bool v) { hide_staves_when_individually_empty_ = v; }
+    inline void set_hide_staves_when_individually_empty(bool v) { hide_staves_when_individually_empty_ = v; }
 
-    PreferSharpFlat prefer_sharp_flat() const { return prefer_sharp_flat_; }
+    inline PreferSharpFlat prefer_sharp_flat() const { return prefer_sharp_flat_; }
 
-    void set_prefer_sharp_flat(PreferSharpFlat v) { prefer_sharp_flat_ = v; }
+    inline void set_prefer_sharp_flat(PreferSharpFlat v) { prefer_sharp_flat_ = v; }
 
     const Part *origin_part(track_idx_t track, const Fraction &tick) const;
     Part *origin_part(track_idx_t track, const Fraction &tick);
 
-    SharedPart *shared_part() const noexcept { return resolve_dom_handle(score_, shared_part_); }
+    inline SharedPart *shared_part() const noexcept { return resolve_dom_handle(score_, shared_part_); }
 
-    SharedPartId shared_part_id() const noexcept { return shared_part_; }
+    inline SharedPartId shared_part_id() const noexcept { return shared_part_; }
 
     void set_shared_part(SharedPart *p);
 

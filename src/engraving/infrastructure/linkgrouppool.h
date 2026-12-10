@@ -40,7 +40,7 @@ struct LinkGroupPool {
     SmallLinkList members(loia::u32 group_id) const;
     EngravingObject *main_element(loia::u32 group_id) const;
 
-    loia::u32 live_group_count() const noexcept { return live_group_count_; }
+    inline loia::u32 live_group_count() const noexcept { return live_group_count_; }
 
 private:
     friend struct CheckpointAccess;

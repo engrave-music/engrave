@@ -46,7 +46,7 @@ struct PlaybackSetupData {
 
     PlaybackSetupData() = default;
 
-    PlaybackSetupData(SoundId id, SoundCategory category, SoundSubCategories &&sound_sub_categories = {}, bool supports_snd = false)
+    inline PlaybackSetupData(SoundId id, SoundCategory category, SoundSubCategories &&sound_sub_categories = {}, bool supports_snd = false)
         : id(sound_id_to_string(id)), category(category), supports_single_note_dynamics(supports_snd) {
         for (SoundSubCategory sub_category : sound_sub_categories) {
             sub_categories.push_back(sound_sub_category_to_string(sub_category));
@@ -57,12 +57,12 @@ struct PlaybackSetupData {
     PlaybackSetupData(SoundId id, SoundCategory category, const SoundSubCategory (&sound_sub_categories)[N], bool supports_snd = false)
         : PlaybackSetupData(id, category, SoundSubCategories::from_span(sound_sub_categories), supports_snd) {}
 
-    PlaybackSetupData(loia::String id, SoundCategory category, loia::Vec<loia::String> &&sub_categories = {})
+    inline PlaybackSetupData(loia::String id, SoundCategory category, loia::Vec<loia::String> &&sub_categories = {})
         : id(loia::move(id)), sub_categories(loia::move(sub_categories)), category(category) {}
 
-    SoundId sound_id() const { return sound_id_from_string(id); }
+    inline SoundId sound_id() const { return sound_id_from_string(id); }
 
-    SoundSubCategories sound_sub_categories() const {
+    inline SoundSubCategories sound_sub_categories() const {
         SoundSubCategories result;
         for (const loia::String &sub_category : sub_categories) {
             result.insert(sound_sub_category_from_string(sub_category));
@@ -71,7 +71,7 @@ struct PlaybackSetupData {
         return result;
     }
 
-    bool is_known_sound() const {
+    inline bool is_known_sound() const {
         if (sound_id_from_string(id) == SoundId::UNKNOWN) {
             return false;
         }
@@ -85,11 +85,11 @@ struct PlaybackSetupData {
         return true;
     }
 
-    bool contains(const SoundSubCategory subcategory) const {
+    inline bool contains(const SoundSubCategory subcategory) const {
         return loia::contains(sub_categories.span(), sound_sub_category_to_string(subcategory));
     }
 
-    void add(const SoundSubCategory subcategory) {
+    inline void add(const SoundSubCategory subcategory) {
         auto insert_pos = loia::find_if(sub_categories.cbegin(), sub_categories.cend(), [subcategory](const loia::String &str) {
             SoundSubCategory existing_sub_category = sound_sub_category_from_string(str);
             return subcategory < existing_sub_category;
@@ -98,12 +98,12 @@ struct PlaybackSetupData {
         sub_categories.insert(insert_pos, sound_sub_category_to_string(subcategory));
     }
 
-    bool operator==(const PlaybackSetupData &other) const {
+    inline bool operator==(const PlaybackSetupData &other) const {
         return id == other.id && category == other.category && sub_categories == other.sub_categories &&
                supports_single_note_dynamics == other.supports_single_note_dynamics;
     }
 
-    bool operator<(const PlaybackSetupData &other) const {
+    inline bool operator<(const PlaybackSetupData &other) const {
         if (other.id > id) {
             return true;
         } else if (other.id == id) {
@@ -117,7 +117,7 @@ struct PlaybackSetupData {
         return false;
     }
 
-    bool is_valid() const {
+    inline bool is_valid() const {
         if (category == SoundCategory::UNDEFINED) {
             return false;
         }
@@ -133,7 +133,7 @@ struct PlaybackSetupData {
         return true;
     }
 
-    loia::String to_string() const {
+    inline loia::String to_string() const {
         loia::String result;
 
         if (!sub_categories.empty()) {
@@ -145,7 +145,7 @@ struct PlaybackSetupData {
         return result;
     }
 
-    static PlaybackSetupData from_string(loia::StrView str) {
+    static inline PlaybackSetupData from_string(loia::StrView str) {
         if (str.empty()) {
             return PlaybackSetupData();
         }

@@ -56,7 +56,7 @@ struct EngravingError {
     Err code = Err::UNKNOWN_ERROR;
     loia::String message;
 
-    loia::String to_string() const { return loia::format("[{}] {}", static_cast<int>(code), message); }
+    inline loia::String to_string() const { return loia::format("[{}] {}", static_cast<int>(code), message); }
 };
 
 template <typename T = void>

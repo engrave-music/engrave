@@ -46,12 +46,12 @@ struct SoundMappingKey {
 
     SoundMappingKey() = default;
 
-    SoundMappingKey(const mpe::SoundId sound_id, loia::InitList<mpe::SoundSubCategory> categories)
+    inline SoundMappingKey(const mpe::SoundId sound_id, loia::InitList<mpe::SoundSubCategory> categories)
         : id(sound_id), sub_categories(categories.begin(), categories.end()) {}
 
-    SoundMappingKey(const mpe::SoundId sound_id, SubCategories categories) : id(sound_id), sub_categories(loia::move(categories)) {}
+    inline SoundMappingKey(const mpe::SoundId sound_id, SubCategories categories) : id(sound_id), sub_categories(loia::move(categories)) {}
 
-    bool operator<(const SoundMappingKey &other) const noexcept {
+    inline bool operator<(const SoundMappingKey &other) const noexcept {
         if (id < other.id) {
             return true;
         }
@@ -1107,8 +1107,8 @@ struct ChannelMap {
     static_assert(loia::is_trivially_copyable_v<VoiceMappings::value_type>);
     static_assert(loia::is_trivially_relocatable_v<LayerMappings::value_type>);
 
-    void init(const mpe::PlaybackSetupData &setup_data, const loia::Optional<midi::Program> &program_override,
-              const midi::channel_t max_channels) {
+    inline void init(const mpe::PlaybackSetupData &setup_data, const loia::Optional<midi::Program> &program_override,
+                     const midi::channel_t max_channels) {
         check_fluid_channel_limit(max_channels);
         max_channels_ = max_channels;
         program_override_ = program_override;
@@ -1131,7 +1131,7 @@ struct ChannelMap {
     }
 
     //! The flat-record form: the note's layers and its articulations in ascending ArticulationType
-    midi::channel_t resolve_channel_for_event(const mpe::NoteRecord &note, loia::Span<const mpe::ArticulationRecord> articulations) {
+    inline midi::channel_t resolve_channel_for_event(const mpe::NoteRecord &note, loia::Span<const mpe::ArticulationRecord> articulations) {
         return resolve_channel_for_note(note.staff_layer, note.voice_layer, articulations);
     }
 
@@ -1142,21 +1142,21 @@ struct ChannelMap {
                                         [this](const mpe::ArticulationType type) { return articulation_mapping_.contains(type); });
     }
 
-    midi::channel_t channel_count() const { return channel_count_; }
+    inline midi::channel_t channel_count() const { return channel_count_; }
 
-    const LayerMappings &data() const { return data_; }
+    inline const LayerMappings &data() const { return data_; }
 
     // Called when a new channel is mapped, before its first event; the
     // synthesizer that owns the mapping programs the channel.
     loia::UniqueFn<void(midi::channel_t, const midi::Program &) const> on_channel_added;
 
 private:
-    static bool has_standard_articulation(loia::Span<const mpe::ArticulationRecord> articulations) {
+    static inline bool has_standard_articulation(loia::Span<const mpe::ArticulationRecord> articulations) {
         return mpe::contains_articulation(articulations, mpe::ArticulationType::STANDARD);
     }
 
-    midi::channel_t resolve_channel_for_note(const mpe::staff_layer_idx_t staff_layer, const mpe::voice_layer_idx_t voice_layer,
-                                             loia::Span<const mpe::ArticulationRecord> articulations) {
+    inline midi::channel_t resolve_channel_for_note(const mpe::staff_layer_idx_t staff_layer, const mpe::voice_layer_idx_t voice_layer,
+                                                    loia::Span<const mpe::ArticulationRecord> articulations) {
         //! NOTE: without single-note dynamics, voices don't need their own channel per staff
         const mpe::staff_layer_idx_t staff_idx = uses_staff_layers_ ? staff_layer : 0;
         const mpe::layer_idx_t layer_idx = mpe::make_layer_idx(staff_idx, voice_layer);
@@ -1189,9 +1189,9 @@ private:
 
     //! Resolves the channel for a (layer, articulation) pair. Same-program articulations share a channel;
     //! once maxChannels_ is exhausted, new ones fold onto the layer's own channel (fallbackChannel/fallbackProgram)
-    midi::channel_t resolve_channel(const mpe::layer_idx_t layer_idx, const mpe::ArticulationType type, const midi::Program &program,
-                                    const loia::Optional<midi::channel_t> &fallback_channel = loia::nullopt,
-                                    const loia::Optional<midi::Program> &fallback_program = loia::nullopt) {
+    inline midi::channel_t resolve_channel(const mpe::layer_idx_t layer_idx, const mpe::ArticulationType type, const midi::Program &program,
+                                           const loia::Optional<midi::channel_t> &fallback_channel = loia::nullopt,
+                                           const loia::Optional<midi::Program> &fallback_program = loia::nullopt) {
         VoiceMappings &mapping = data_[layer_idx];
 
         auto it = mapping.find(type);

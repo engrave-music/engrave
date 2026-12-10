@@ -20,7 +20,7 @@ struct OnMissingFont {
 
     using Reply = loia::Optional<FontData>;
 
-    static Reply default_handle(const Request &) noexcept { return loia::nullopt; }
+    static inline Reply default_handle(const Request &) noexcept { return loia::nullopt; }
 };
 
 static_assert(loia::EffectTag<OnMissingFont>);

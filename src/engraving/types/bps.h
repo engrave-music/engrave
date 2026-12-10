@@ -63,8 +63,8 @@ struct BeatsPerSecond // beats per second
 
     inline BeatsPerSecond operator/(const double &v) const { return BeatsPerSecond(val / v); }
 
-    BeatsPerMinute to_bpm() const { return BeatsPerMinute(val * 60.0); }
+    inline BeatsPerMinute to_bpm() const { return BeatsPerMinute(val * 60.0); }
 
-    static BeatsPerSecond from_bpm(const BeatsPerMinute &bmp) { return BeatsPerSecond(bmp.val / 60.0); }
+    static inline BeatsPerSecond from_bpm(const BeatsPerMinute &bmp) { return BeatsPerSecond(bmp.val / 60.0); }
 };
 } // namespace mu::engraving

@@ -41,9 +41,9 @@ public:
     ConnectorInfoReader(XmlReader &e, ReadContext *ctx, EngravingItem *current, int track = -1);
     ConnectorInfoReader(XmlReader &e, ReadContext *ctx, Score *current, int track = -1);
 
-    ConnectorInfoReader *prev() const { return static_cast<ConnectorInfoReader *>(prev_); }
+    inline ConnectorInfoReader *prev() const { return static_cast<ConnectorInfoReader *>(prev_); }
 
-    ConnectorInfoReader *next() const { return static_cast<ConnectorInfoReader *>(next_); }
+    inline ConnectorInfoReader *next() const { return static_cast<ConnectorInfoReader *>(next_); }
 
     EngravingItem *connector();
     const EngravingItem *connector() const;

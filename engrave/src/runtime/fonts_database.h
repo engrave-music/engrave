@@ -62,33 +62,33 @@ struct RuntimeFontsDatabase {
     using Font = muse::draw::Font;
     using FontDataKey = muse::draw::FontDataKey;
 
-    void set_default_font(Font::Type type, const FontDataKey &key) { return database_->set_default_font(type, key); }
+    inline void set_default_font(Font::Type type, const FontDataKey &key) { return database_->set_default_font(type, key); }
 
-    void insert_substitution(loia::StrView f1, loia::StrView substitute_name) {
+    inline void insert_substitution(loia::StrView f1, loia::StrView substitute_name) {
         return database_->insert_substitution(f1, substitute_name);
     }
 
-    void remove_substitutions(loia::StrView f1, loia::Span<const loia::String> substitute_names) {
+    inline void remove_substitutions(loia::StrView f1, loia::Span<const loia::String> substitute_names) {
         return database_->remove_substitutions(f1, substitute_names);
     }
 
-    int add_font(const FontDataKey &key, loia::StrView path) { return database_->add_font(key, path); }
+    inline int add_font(const FontDataKey &key, loia::StrView path) { return database_->add_font(key, path); }
 
-    int add_font(const FontDataKey &key, muse::io::IODevice &device) { return database_->add_font(key, device); }
+    inline int add_font(const FontDataKey &key, muse::io::IODevice &device) { return database_->add_font(key, device); }
 
-    void remove_font(const FontDataKey &key) { return database_->remove_font(key); }
+    inline void remove_font(const FontDataKey &key) { return database_->remove_font(key); }
 
-    loia::u64 revision() const { return database_->revision(); }
+    inline loia::u64 revision() const { return database_->revision(); }
 
-    explicit RuntimeFontsDatabase(loia::Arc<const ActiveTable> active) : active_(loia::move(active)) {}
+    inline explicit RuntimeFontsDatabase(loia::Arc<const ActiveTable> active) : active_(loia::move(active)) {}
 
     ~RuntimeFontsDatabase() = default;
 
-    void publish(loia::Arc<const ActiveTable> active) noexcept { active_.swap(active); }
+    inline void publish(loia::Arc<const ActiveTable> active) noexcept { active_.swap(active); }
 
-    loia::Arc<const ActiveTable> active_table() const { return active_; }
+    inline loia::Arc<const ActiveTable> active_table() const { return active_; }
 
-    muse::draw::FontDataKey actual_font(const muse::draw::FontDataKey &require_key, muse::draw::Font::Type type) const {
+    inline muse::draw::FontDataKey actual_font(const muse::draw::FontDataKey &require_key, muse::draw::Font::Type type) const {
         if (const FontRecord *exact = find_record(*active_, require_key)) {
             return exact->key;
         }
@@ -113,7 +113,7 @@ struct RuntimeFontsDatabase {
         return base_key;
     }
 
-    loia::Vec<muse::draw::FontDataKey> substitution_fonts(const muse::draw::FontDataKey &require_key) const {
+    inline loia::Vec<muse::draw::FontDataKey> substitution_fonts(const muse::draw::FontDataKey &require_key) const {
         loia::Vec<muse::draw::FontDataKey> result = database_->substitution_fonts(require_key);
         // 5.0 keys the substitution list by family instead of by font type, so
         // the 4.7.6 rule "every registered runtime face is a text fallback" has
@@ -130,7 +130,7 @@ struct RuntimeFontsDatabase {
         return result;
     }
 
-    muse::draw::FontData font_data(const muse::draw::FontDataKey &require_key, muse::draw::Font::Type type) const {
+    inline muse::draw::FontData font_data(const muse::draw::FontDataKey &require_key, muse::draw::Font::Type type) const {
         const muse::draw::FontDataKey actual_key = actual_font(require_key, type);
         if (const FontRecord *record = find_record(*active_, actual_key)) {
             muse::draw::FontData data;
@@ -144,7 +144,7 @@ struct RuntimeFontsDatabase {
     // Cairo surfaces/cache entries can outlive the engine registry. Their spans
     // retain only the individual font bytes, without copying or holding the
     // entire built-in font database alive.
-    loia::Optional<loia::Arc<const loia::Vec<loia::u8>>> retain_font(const FontDataKey &key) const {
+    inline loia::Optional<loia::Arc<const loia::Vec<loia::u8>>> retain_font(const FontDataKey &key) const {
         if (const FontRecord *record = find_record(*active_, key)) return record->bytes;
         return database_->font_bytes(key);
     }

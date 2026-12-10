@@ -114,9 +114,9 @@ public:
     void compute_bend_text();
     void compute_is_invalid_or_needs_warning();
 
-    bool is_invalid() const { return is_invalid_; }
+    inline bool is_invalid() const { return is_invalid_; }
 
-    bool is_borderline_unplayable() const { return is_borderline_unplayable_; }
+    inline bool is_borderline_unplayable() const { return is_borderline_unplayable_; }
 
     GuitarBend *overlapping_bend_or_dive() const;
 
@@ -126,7 +126,7 @@ public:
 
     void update_hold_line();
 
-    bool has_hold_line() const { return is_layout_data_current() && ldata()->has_hold_line; }
+    inline bool has_hold_line() const { return is_layout_data_current() && ldata()->has_hold_line; }
 
     double line_width() const;
     double hold_line_width() const;
@@ -153,25 +153,25 @@ public:
     void detach_hold_segments();
     bool hold_either_end_visible() const;
 
-    DirectionV dive_tab_pos() const { return dive_tab_pos_; }
+    inline DirectionV dive_tab_pos() const { return dive_tab_pos_; }
 
-    void set_dive_tab_pos(DirectionV v) { dive_tab_pos_ = v; }
+    inline void set_dive_tab_pos(DirectionV v) { dive_tab_pos_ = v; }
 
     static void adapt_bends_from_tab_to_standard_staff(const Staff *staff);
 
-    GuitarBendType bend_type() const { return bend_type_; }
+    inline GuitarBendType bend_type() const { return bend_type_; }
 
     void set_bend_type(GuitarBendType t);
 
-    VibratoType dip_vibrato_type() const { return dip_vibrato_type_; }
+    inline VibratoType dip_vibrato_type() const { return dip_vibrato_type_; }
 
-    void set_dip_vibrato_type(VibratoType v) { dip_vibrato_type_ = v; }
+    inline void set_dip_vibrato_type(VibratoType v) { dip_vibrato_type_ = v; }
 
-    bool is_slack() const { return is_slack_; }
+    inline bool is_slack() const { return is_slack_; }
 
-    void set_is_slack(bool v) { is_slack_ = v; }
+    inline void set_is_slack(bool v) { is_slack_ = v; }
 
-    loia::Optional<float> target_time_factor() const { return target_time_factor_; }
+    inline loia::Optional<float> target_time_factor() const { return target_time_factor_; }
 
     void set_target_time_factor(float v);
 
@@ -196,27 +196,27 @@ public:
 
         ~LayoutData() noexcept;
 
-        bool up() const { return up_; }
+        inline bool up() const { return up_; }
 
-        void set_up(bool v) { up_ = v; }
+        inline void set_up(bool v) { up_ = v; }
 
-        bool is_inside() const { return is_inside_; }
+        inline bool is_inside() const { return is_inside_; }
 
-        void set_is_inside(bool v) { is_inside_ = v; }
+        inline void set_is_inside(bool v) { is_inside_ = v; }
 
-        const loia::String &bend_digit() const { return bend_digit_; }
+        inline const loia::String &bend_digit() const { return bend_digit_; }
 
-        void set_bend_digit(const loia::String &s) { bend_digit_ = s; }
+        inline void set_bend_digit(const loia::String &s) { bend_digit_ = s; }
 
-        const loia::FlatSet<int> &dive_levels() const { return dive_levels_; }
+        inline const loia::FlatSet<int> &dive_levels() const { return dive_levels_; }
 
-        void reset_dive_levels() { dive_levels_.clear(); }
+        inline void reset_dive_levels() { dive_levels_.clear(); }
 
-        void set_dive_levels(const loia::FlatSet<int> &v) { dive_levels_ = v; }
+        inline void set_dive_levels(const loia::FlatSet<int> &v) { dive_levels_ = v; }
 
-        bool above_staff() const { return above_staff_; }
+        inline bool above_staff() const { return above_staff_; }
 
-        void set_above_staff(bool v) { above_staff_ = v; }
+        inline void set_above_staff(bool v) { above_staff_ = v; }
 
     private:
         bool up_ = true;

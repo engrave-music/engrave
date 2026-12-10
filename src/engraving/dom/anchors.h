@@ -57,12 +57,12 @@ private:
     friend struct Factory;
 
 public:
-    Segment *segment() const { return to_segment(ownership_parent_item()); }
+    inline Segment *segment() const { return to_segment(ownership_parent_item()); }
 
     struct LayoutData : public EngravingItem::LayoutData {
-        bool darker() const { return darker_; }
+        inline bool darker() const { return darker_; }
 
-        void set_darker(bool v) { darker_ = v; }
+        inline void set_darker(bool v) { darker_ = v; }
 
     private:
         bool darker_ = false;

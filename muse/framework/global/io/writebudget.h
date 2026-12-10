@@ -19,23 +19,23 @@ struct WriteBudget {
     loia::u64 charged = 0;
     Failure failure = Failure::NONE;
 
-    bool ok() const noexcept { return failure == Failure::NONE; }
+    inline bool ok() const noexcept { return failure == Failure::NONE; }
 
-    bool failed() const noexcept { return failure != Failure::NONE; }
+    inline bool failed() const noexcept { return failure != Failure::NONE; }
 
-    void fail(Failure reason) noexcept {
+    inline void fail(Failure reason) noexcept {
         if (failure == Failure::NONE && reason != Failure::NONE) {
             failure = reason;
         }
     }
 
-    bool poll() {
+    inline bool poll() {
         if (failure != Failure::NONE) return false;
         if (cancelled && (*cancelled)()) failure = Failure::CANCELLED;
         return failure == Failure::NONE;
     }
 
-    bool charge(loia::u64 bytes) {
+    inline bool charge(loia::u64 bytes) {
         if (!poll()) return false;
         if (working && (charged > *working || bytes > *working - charged)) {
             failure = Failure::LIMIT;
@@ -45,7 +45,7 @@ struct WriteBudget {
         return true;
     }
 
-    bool output_size(loia::u64 bytes) {
+    inline bool output_size(loia::u64 bytes) {
         if (!poll()) return false;
         if (output && bytes > *output) {
             failure = Failure::LIMIT;
@@ -54,7 +54,7 @@ struct WriteBudget {
         return true;
     }
 
-    bool entry_size(loia::u64 bytes) {
+    inline bool entry_size(loia::u64 bytes) {
         if (archive_entry && (bytes > *archive_entry || (output && (archive_written > *output || bytes > *output - archive_written)))) {
             if (failure == Failure::NONE) failure = Failure::LIMIT;
             return false;
@@ -66,9 +66,9 @@ struct WriteBudget {
 inline thread_local WriteBudget *active_write_budget = nullptr;
 
 struct WriteBudgetScope {
-    explicit WriteBudgetScope(WriteBudget &budget) : previous(active_write_budget) { active_write_budget = &budget; }
+    inline explicit WriteBudgetScope(WriteBudget &budget) : previous(active_write_budget) { active_write_budget = &budget; }
 
-    ~WriteBudgetScope() { active_write_budget = previous; }
+    inline ~WriteBudgetScope() { active_write_budget = previous; }
 
     WriteBudgetScope(const WriteBudgetScope &) = delete;
     WriteBudgetScope &operator=(const WriteBudgetScope &) = delete;

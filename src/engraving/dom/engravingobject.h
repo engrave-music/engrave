@@ -114,7 +114,7 @@ struct PropertyFlagsStorage {
 
     constexpr PropertyFlagsStorage() noexcept = default;
 
-    PropertyFlagsStorage(const PropertyFlagsStorage &other) {
+    inline PropertyFlagsStorage(const PropertyFlagsStorage &other) {
         if (other.is_heap()) [[unlikely]] {
             raw_ = copy_heap(other.heap_ptr());
         } else {
@@ -122,9 +122,9 @@ struct PropertyFlagsStorage {
         }
     }
 
-    PropertyFlagsStorage(PropertyFlagsStorage &&other) noexcept : raw_(other.raw_) { other.raw_ = 0; }
+    inline PropertyFlagsStorage(PropertyFlagsStorage &&other) noexcept : raw_(other.raw_) { other.raw_ = 0; }
 
-    PropertyFlagsStorage &operator=(const PropertyFlagsStorage &other) {
+    inline PropertyFlagsStorage &operator=(const PropertyFlagsStorage &other) {
         if (this == &other) {
             return *this;
         }
@@ -136,7 +136,7 @@ struct PropertyFlagsStorage {
         return *this;
     }
 
-    PropertyFlagsStorage &operator=(PropertyFlagsStorage &&other) noexcept {
+    inline PropertyFlagsStorage &operator=(PropertyFlagsStorage &&other) noexcept {
         if (this == &other) {
             return *this;
         }
@@ -148,19 +148,19 @@ struct PropertyFlagsStorage {
         return *this;
     }
 
-    ~PropertyFlagsStorage() noexcept {
+    inline ~PropertyFlagsStorage() noexcept {
         if (is_heap()) [[unlikely]] {
             free_heap(heap_ptr());
         }
     }
 
-    bool is_heap() const noexcept { return raw_ != 0 && (raw_ & loia::u64{1}) == 0; }
+    inline bool is_heap() const noexcept { return raw_ != 0 && (raw_ & loia::u64{1}) == 0; }
 
-    bool is_inline() const noexcept { return (raw_ & loia::u64{1}) != 0; }
+    inline bool is_inline() const noexcept { return (raw_ & loia::u64{1}) != 0; }
 
-    bool empty() const noexcept { return raw_ == 0; }
+    inline bool empty() const noexcept { return raw_ == 0; }
 
-    void reset(loia::usize count, PropertyFlags fill = PropertyFlags::STYLED) {
+    inline void reset(loia::usize count, PropertyFlags fill = PropertyFlags::STYLED) {
         if (count <= inline_capacity && !is_heap()) [[likely]] {
             if (count == 0) {
                 raw_ = 0;
@@ -175,7 +175,7 @@ struct PropertyFlagsStorage {
         reset_slow(count, fill);
     }
 
-    PropertyFlags get(loia::usize index) const noexcept {
+    inline PropertyFlags get(loia::usize index) const noexcept {
         if (is_heap()) {
             const loia::u64 *data = heap_ptr();
             if (index >= static_cast<loia::usize>(data[0])) {
@@ -192,7 +192,7 @@ struct PropertyFlagsStorage {
         return static_cast<PropertyFlags>((raw_ >> shift) & loia::u64{3});
     }
 
-    void set(loia::usize index, PropertyFlags flags) noexcept {
+    inline void set(loia::usize index, PropertyFlags flags) noexcept {
         const loia::u64 bits = static_cast<loia::u64>(static_cast<loia::u8>(flags)) & loia::u64{3};
         if (is_heap()) {
             loia::u64 *data = heap_ptr();
@@ -220,7 +220,7 @@ private:
     static loia::u64 *alloc_heap(loia::usize count);
     static void free_heap(loia::u64 *data) noexcept;
 
-    loia::u64 *heap_ptr() const noexcept { return reinterpret_cast<loia::u64 *>(static_cast<loia::uptr>(raw_)); }
+    inline loia::u64 *heap_ptr() const noexcept { return reinterpret_cast<loia::u64 *>(static_cast<loia::uptr>(raw_)); }
 
     loia::u64 raw_ = 0;
 };
@@ -242,9 +242,9 @@ struct EngravingObject {
 
     static void operator delete(EngravingObject *ptr, loia::DestroyingDeleteT) noexcept;
 
-    static void operator delete(void *ptr) noexcept { ::operator delete(ptr); }
+    static inline void operator delete(void *ptr) noexcept { ::operator delete(ptr); }
 
-    static void operator delete(void *ptr, loia::usize sz) noexcept {
+    static inline void operator delete(void *ptr, loia::usize sz) noexcept {
 #if defined(__cpp_sized_deallocation) && __cpp_sized_deallocation >= 201309L
         ::operator delete(ptr, sz);
 #else
@@ -253,13 +253,13 @@ struct EngravingObject {
 #endif
     }
 
-    static void operator delete(void *ptr, void *place) noexcept { ::operator delete(ptr, place); }
+    static inline void operator delete(void *ptr, void *place) noexcept { ::operator delete(ptr, place); }
 
     inline ElementType type() const { return type_; }
 
-    bool is_layout_owned() const noexcept { return layout_owned_; }
+    inline bool is_layout_owned() const noexcept { return layout_owned_; }
 
-    DomId dom_id() const noexcept { return dom_id_; }
+    inline DomId dom_id() const noexcept { return dom_id_; }
 
     template <typename T = EngravingObject>
     DomHandle<T> dom_handle() const noexcept {
@@ -274,7 +274,7 @@ struct EngravingObject {
     template <typename T>
     T *resolve(DomHandle<T> h) const noexcept;
 
-    PoolKind pool_kind() const noexcept { return pool_kind_; }
+    inline PoolKind pool_kind() const noexcept { return pool_kind_; }
 
     static bool is_inherently_layout_owned(ElementType type, const EngravingObject *parent) noexcept;
     static bool is_layout_owned_at_birth(ElementType type, const EngravingObject *parent, const Score *sc = nullptr) noexcept;
@@ -292,15 +292,15 @@ struct EngravingObject {
     //! The raw tree link: the ownership parent if there is one, otherwise the
     //! dummy the object is parked on. Prefer ownership_parent(), which reports
     //! "not attached to anything" as null.
-    EngravingObject *parent() const noexcept { return resolve_dom_handle(score_, parent_); }
+    inline EngravingObject *parent() const noexcept { return resolve_dom_handle(score_, parent_); }
 
-    ObjectId parent_id() const noexcept { return parent_; }
+    inline ObjectId parent_id() const noexcept { return parent_; }
 
     void set_ownership_parent(EngravingObject *p);
 
     //! The parent this object is attached to. Null while it is parked on the dummy,
     //! i.e. not attached to anything.
-    EngravingObject *ownership_parent() const noexcept {
+    inline EngravingObject *ownership_parent() const noexcept {
         return (parent_.is_null() || parent_.type() == ElementType::DUMMY) ? nullptr : resolve_dom_handle(score_, parent_);
     }
 
@@ -310,17 +310,17 @@ struct EngravingObject {
 
     void scan_elements(loia::FnRef<void(EngravingItem *)> func);
 
-    void scan_elements_impl(loia::FnRef<void(EngravingItem *)>) {}
+    inline void scan_elements_impl(loia::FnRef<void(EngravingItem *)>) {}
 
     // context
     void set_score(Score *s);
     void set_score_impl(Score *s);
 
-    Score *score() const noexcept { return score_; }
+    inline Score *score() const noexcept { return score_; }
 
     MasterScore *master_score() const;
 
-    bool on_same_score(const EngravingObject *other) const noexcept { return score_ == other->score_; }
+    inline bool on_same_score(const EngravingObject *other) const noexcept { return score_ == other->score_; }
 
     const MStyle &style() const;
 
@@ -329,11 +329,11 @@ struct EngravingObject {
     bool set_property(Pid id, const PropertyValue &v);
     PropertyValue property_default(Pid id) const;
 
-    EngravingObject *property_delegate_impl(Pid) const { return nullptr; }
+    inline EngravingObject *property_delegate_impl(Pid) const { return nullptr; }
 
-    PropertyValue get_property_impl(Pid) const { return PropertyValue(); }
+    inline PropertyValue get_property_impl(Pid) const { return PropertyValue(); }
 
-    bool set_property_impl(Pid, const PropertyValue &) { return false; }
+    inline bool set_property_impl(Pid, const PropertyValue &) { return false; }
 
     PropertyValue property_default_impl(Pid) const;
     Sid get_property_style_impl(Pid) const;
@@ -351,11 +351,11 @@ struct EngravingObject {
     void init_element_style(const ElementStyle *);
     void init_element_style_impl(const ElementStyle *);
 
-    const ElementStyle *styled_properties() const { return element_style_ ? element_style_ : &empty_style(); }
+    inline const ElementStyle *styled_properties() const { return element_style_ ? element_style_ : &empty_style(); }
 
-    PropertyFlags property_flags_at(loia::usize index) const noexcept { return property_flags_.get(index); }
+    inline PropertyFlags property_flags_at(loia::usize index) const noexcept { return property_flags_.get(index); }
 
-    void set_property_flags_at(loia::usize index, PropertyFlags flags) noexcept { property_flags_.set(index, flags); }
+    inline void set_property_flags_at(loia::usize index, PropertyFlags flags) noexcept { property_flags_.set(index, flags); }
 
     PropertyFlags property_flags(Pid) const;
     PropertyFlags property_flags_impl(Pid) const;
@@ -382,17 +382,17 @@ struct EngravingObject {
 
     SmallLinkList link_list() const;
 
-    SmallLinkList link_list_for_read() const { return link_list(); }
+    inline SmallLinkList link_list_for_read() const { return link_list(); }
 
-    SmallLinkList link_list_for_edit() const { return link_list(); }
+    inline SmallLinkList link_list_for_edit() const { return link_list(); }
 
     void link_to(EngravingObject *);
     void unlink();
     bool is_linked(EngravingObject *se = nullptr) const;
 
-    bool has_links() const noexcept { return link_group_id_ != 0; }
+    inline bool has_links() const noexcept { return link_group_id_ != 0; }
 
-    loia::u32 link_group_id() const noexcept { return link_group_id_; }
+    inline loia::u32 link_group_id() const noexcept { return link_group_id_; }
 
     loia::usize link_count() const;
     EngravingObject *main_linked_element() const;
@@ -470,7 +470,7 @@ protected:
     void attach_tuplet_to_measure();
     void detach_from_parent_list();
 
-    void reset_property_flags_storage(const ElementStyle *style, loia::usize count, PropertyFlags fill = PropertyFlags::STYLED) {
+    inline void reset_property_flags_storage(const ElementStyle *style, loia::usize count, PropertyFlags fill = PropertyFlags::STYLED) {
         property_flags_.reset(count, fill);
         element_style_ = style;
     }
@@ -534,249 +534,251 @@ public:
 
     SmallLinkList link_list_for_property_propagation() const;
 
-    SmallLinkList link_list_for_property_propagation_impl() const { return link_list(); }
+    inline SmallLinkList link_list_for_property_propagation_impl() const { return link_list(); }
 
-    bool is_note() const { return type() == ElementType::NOTE; }
+    inline bool is_note() const { return type() == ElementType::NOTE; }
 
-    bool is_rest() const { return type() == ElementType::REST; }
+    inline bool is_rest() const { return type() == ElementType::REST; }
 
-    bool is_mm_rest() const { return type() == ElementType::MMREST; }
+    inline bool is_mm_rest() const { return type() == ElementType::MMREST; }
 
-    bool is_dead_slapped() const { return type() == ElementType::DEAD_SLAPPED; }
+    inline bool is_dead_slapped() const { return type() == ElementType::DEAD_SLAPPED; }
 
-    bool is_chord() const { return type() == ElementType::CHORD; }
+    inline bool is_chord() const { return type() == ElementType::CHORD; }
 
-    bool is_bar_line() const { return type() == ElementType::BAR_LINE; }
+    inline bool is_bar_line() const { return type() == ElementType::BAR_LINE; }
 
-    bool is_articulation() const { return type() == ElementType::ARTICULATION; }
+    inline bool is_articulation() const { return type() == ElementType::ARTICULATION; }
 
-    bool is_ornament() const { return type() == ElementType::ORNAMENT; }
+    inline bool is_ornament() const { return type() == ElementType::ORNAMENT; }
 
-    bool is_fermata() const { return type() == ElementType::FERMATA; }
+    inline bool is_fermata() const { return type() == ElementType::FERMATA; }
 
-    bool is_marker() const { return type() == ElementType::MARKER; }
+    inline bool is_marker() const { return type() == ElementType::MARKER; }
 
-    bool is_clef() const { return type() == ElementType::CLEF; }
+    inline bool is_clef() const { return type() == ElementType::CLEF; }
 
-    bool is_key_sig() const { return type() == ElementType::KEYSIG; }
+    inline bool is_key_sig() const { return type() == ElementType::KEYSIG; }
 
-    bool is_time_sig() const { return type() == ElementType::TIMESIG; }
+    inline bool is_time_sig() const { return type() == ElementType::TIMESIG; }
 
-    bool is_measure() const { return type() == ElementType::MEASURE; }
+    inline bool is_measure() const { return type() == ElementType::MEASURE; }
 
-    bool is_tempo_text() const { return type() == ElementType::TEMPO_TEXT; }
+    inline bool is_tempo_text() const { return type() == ElementType::TEMPO_TEXT; }
 
-    bool is_breath() const { return type() == ElementType::BREATH; }
+    inline bool is_breath() const { return type() == ElementType::BREATH; }
 
-    bool is_h_box() const { return type() == ElementType::HBOX; }
+    inline bool is_h_box() const { return type() == ElementType::HBOX; }
 
-    bool is_v_box() const { return type() == ElementType::VBOX; }
+    inline bool is_v_box() const { return type() == ElementType::VBOX; }
 
-    bool is_t_box() const { return type() == ElementType::TBOX; }
+    inline bool is_t_box() const { return type() == ElementType::TBOX; }
 
-    bool is_f_box() const { return type() == ElementType::FBOX; }
+    inline bool is_f_box() const { return type() == ElementType::FBOX; }
 
-    bool is_glissando() const { return type() == ElementType::GLISSANDO; }
+    inline bool is_glissando() const { return type() == ElementType::GLISSANDO; }
 
-    bool is_guitar_bend() const { return type() == ElementType::GUITAR_BEND; }
+    inline bool is_guitar_bend() const { return type() == ElementType::GUITAR_BEND; }
 
-    bool is_system_divider() const { return type() == ElementType::SYSTEM_DIVIDER; }
+    inline bool is_system_divider() const { return type() == ElementType::SYSTEM_DIVIDER; }
 
-    bool is_rehearsal_mark() const { return type() == ElementType::REHEARSAL_MARK; }
+    inline bool is_rehearsal_mark() const { return type() == ElementType::REHEARSAL_MARK; }
 
-    bool is_triplet_feel() const { return type() == ElementType::TRIPLET_FEEL; }
+    inline bool is_triplet_feel() const { return type() == ElementType::TRIPLET_FEEL; }
 
-    bool is_harmony() const { return type() == ElementType::HARMONY; }
+    inline bool is_harmony() const { return type() == ElementType::HARMONY; }
 
-    bool is_volta() const { return type() == ElementType::VOLTA; }
+    inline bool is_volta() const { return type() == ElementType::VOLTA; }
 
-    bool is_jump() const { return type() == ElementType::JUMP; }
+    inline bool is_jump() const { return type() == ElementType::JUMP; }
 
-    bool is_ottava() const { return type() == ElementType::OTTAVA; }
+    inline bool is_ottava() const { return type() == ElementType::OTTAVA; }
 
-    bool is_layout_break() const { return type() == ElementType::LAYOUT_BREAK; }
+    inline bool is_layout_break() const { return type() == ElementType::LAYOUT_BREAK; }
 
-    bool is_segment() const { return type() == ElementType::SEGMENT; }
+    inline bool is_segment() const { return type() == ElementType::SEGMENT; }
 
-    bool is_system() const { return type() == ElementType::SYSTEM; }
+    inline bool is_system() const { return type() == ElementType::SYSTEM; }
 
-    bool is_lyrics() const { return type() == ElementType::LYRICS; }
+    inline bool is_lyrics() const { return type() == ElementType::LYRICS; }
 
-    bool is_beam() const { return type() == ElementType::BEAM; }
+    inline bool is_beam() const { return type() == ElementType::BEAM; }
 
-    bool is_laissez_vib() const { return type() == ElementType::LAISSEZ_VIB; }
+    inline bool is_laissez_vib() const { return type() == ElementType::LAISSEZ_VIB; }
 
-    bool is_partial_tie() const { return type() == ElementType::PARTIAL_TIE; }
+    inline bool is_partial_tie() const { return type() == ElementType::PARTIAL_TIE; }
 
-    bool is_spacer() const { return type() == ElementType::SPACER; }
+    inline bool is_spacer() const { return type() == ElementType::SPACER; }
 
-    bool is_ambitus() const { return type() == ElementType::AMBITUS; }
+    inline bool is_ambitus() const { return type() == ElementType::AMBITUS; }
 
-    bool is_instrument_change() const { return type() == ElementType::INSTRUMENT_CHANGE; }
+    inline bool is_instrument_change() const { return type() == ElementType::INSTRUMENT_CHANGE; }
 
-    bool is_staff_type_change() const { return type() == ElementType::STAFFTYPE_CHANGE; }
+    inline bool is_staff_type_change() const { return type() == ElementType::STAFFTYPE_CHANGE; }
 
-    bool is_hairpin() const { return type() == ElementType::HAIRPIN; }
+    inline bool is_hairpin() const { return type() == ElementType::HAIRPIN; }
 
-    bool is_bend() const { return type() == ElementType::BEND; }
+    inline bool is_bend() const { return type() == ElementType::BEND; }
 
-    bool is_tremolo_bar() const { return type() == ElementType::TREMOLOBAR; }
+    inline bool is_tremolo_bar() const { return type() == ElementType::TREMOLOBAR; }
 
-    bool is_measure_repeat() const { return type() == ElementType::MEASURE_REPEAT; }
+    inline bool is_measure_repeat() const { return type() == ElementType::MEASURE_REPEAT; }
 
-    bool is_tuplet() const { return type() == ElementType::TUPLET; }
+    inline bool is_tuplet() const { return type() == ElementType::TUPLET; }
 
-    bool is_dynamic() const { return type() == ElementType::DYNAMIC; }
+    inline bool is_dynamic() const { return type() == ElementType::DYNAMIC; }
 
-    bool is_expression() const { return type() == ElementType::EXPRESSION; }
+    inline bool is_expression() const { return type() == ElementType::EXPRESSION; }
 
-    bool is_instrument_name() const { return type() == ElementType::INSTRUMENT_NAME; }
+    inline bool is_instrument_name() const { return type() == ElementType::INSTRUMENT_NAME; }
 
-    bool is_accidental() const { return type() == ElementType::ACCIDENTAL; }
+    inline bool is_accidental() const { return type() == ElementType::ACCIDENTAL; }
 
-    bool is_text_line() const { return type() == ElementType::TEXTLINE; }
+    inline bool is_text_line() const { return type() == ElementType::TEXTLINE; }
 
-    bool is_pedal() const { return type() == ElementType::PEDAL; }
+    inline bool is_pedal() const { return type() == ElementType::PEDAL; }
 
-    bool is_note_line() const { return type() == ElementType::NOTELINE; }
+    inline bool is_note_line() const { return type() == ElementType::NOTELINE; }
 
-    bool is_trill() const { return type() == ElementType::TRILL; }
+    inline bool is_trill() const { return type() == ElementType::TRILL; }
 
-    bool is_let_ring() const { return type() == ElementType::LET_RING; }
+    inline bool is_let_ring() const { return type() == ElementType::LET_RING; }
 
-    bool is_gradual_tempo_change() const { return type() == ElementType::GRADUAL_TEMPO_CHANGE; }
+    inline bool is_gradual_tempo_change() const { return type() == ElementType::GRADUAL_TEMPO_CHANGE; }
 
-    bool is_vibrato() const { return type() == ElementType::VIBRATO; }
+    inline bool is_vibrato() const { return type() == ElementType::VIBRATO; }
 
-    bool is_palm_mute() const { return type() == ElementType::PALM_MUTE; }
+    inline bool is_palm_mute() const { return type() == ElementType::PALM_MUTE; }
 
-    bool is_whammy_bar() const { return type() == ElementType::WHAMMY_BAR; }
+    inline bool is_whammy_bar() const { return type() == ElementType::WHAMMY_BAR; }
 
-    bool is_rasgueado() const { return type() == ElementType::RASGUEADO; }
+    inline bool is_rasgueado() const { return type() == ElementType::RASGUEADO; }
 
-    bool is_harmonic_mark() const { return type() == ElementType::HARMONIC_MARK; }
+    inline bool is_harmonic_mark() const { return type() == ElementType::HARMONIC_MARK; }
 
-    bool is_pick_scrape() const { return type() == ElementType::PICK_SCRAPE; }
+    inline bool is_pick_scrape() const { return type() == ElementType::PICK_SCRAPE; }
 
-    bool is_symbol() const { return type() == ElementType::SYMBOL; }
+    inline bool is_symbol() const { return type() == ElementType::SYMBOL; }
 
-    bool is_f_symbol() const { return type() == ElementType::FSYMBOL; }
+    inline bool is_f_symbol() const { return type() == ElementType::FSYMBOL; }
 
-    bool is_fingering() const { return type() == ElementType::FINGERING; }
+    inline bool is_fingering() const { return type() == ElementType::FINGERING; }
 
-    bool is_note_head() const { return type() == ElementType::NOTEHEAD; }
+    inline bool is_note_head() const { return type() == ElementType::NOTEHEAD; }
 
-    bool is_partial_lyrics_line() const { return type() == ElementType::PARTIAL_LYRICSLINE; }
+    inline bool is_partial_lyrics_line() const { return type() == ElementType::PARTIAL_LYRICSLINE; }
 
-    bool is_figured_bass() const { return type() == ElementType::FIGURED_BASS; }
+    inline bool is_figured_bass() const { return type() == ElementType::FIGURED_BASS; }
 
-    bool is_figured_bass_item() const { return type() == ElementType::FIGURED_BASS_ITEM; }
+    inline bool is_figured_bass_item() const { return type() == ElementType::FIGURED_BASS_ITEM; }
 
-    bool is_staff_state() const { return type() == ElementType::STAFF_STATE; }
+    inline bool is_staff_state() const { return type() == ElementType::STAFF_STATE; }
 
-    bool is_arpeggio() const { return type() == ElementType::ARPEGGIO; }
+    inline bool is_arpeggio() const { return type() == ElementType::ARPEGGIO; }
 
-    bool is_chord_bracket() const { return type() == ElementType::CHORD_BRACKET; }
+    inline bool is_chord_bracket() const { return type() == ElementType::CHORD_BRACKET; }
 
-    bool is_image() const { return type() == ElementType::IMAGE; }
+    inline bool is_image() const { return type() == ElementType::IMAGE; }
 
-    bool is_chord_line() const { return type() == ElementType::CHORDLINE; }
+    inline bool is_chord_line() const { return type() == ElementType::CHORDLINE; }
 
-    bool is_fret_diagram() const { return type() == ElementType::FRET_DIAGRAM; }
+    inline bool is_fret_diagram() const { return type() == ElementType::FRET_DIAGRAM; }
 
-    bool is_harp_pedal_diagram() const { return type() == ElementType::HARP_DIAGRAM; }
+    inline bool is_harp_pedal_diagram() const { return type() == ElementType::HARP_DIAGRAM; }
 
-    bool is_page() const { return type() == ElementType::PAGE; }
+    inline bool is_page() const { return type() == ElementType::PAGE; }
 
-    bool is_text() const { return type() == ElementType::TEXT; }
+    inline bool is_text() const { return type() == ElementType::TEXT; }
 
-    bool is_measure_number() const { return type() == ElementType::MEASURE_NUMBER; }
+    inline bool is_measure_number() const { return type() == ElementType::MEASURE_NUMBER; }
 
-    bool is_mm_rest_range() const { return type() == ElementType::MMREST_RANGE; }
+    inline bool is_mm_rest_range() const { return type() == ElementType::MMREST_RANGE; }
 
-    bool is_staff_text() const { return type() == ElementType::STAFF_TEXT; }
+    inline bool is_staff_text() const { return type() == ElementType::STAFF_TEXT; }
 
-    bool is_stave_sharing_label() const { return type() == ElementType::STAVE_SHARING_LABEL; }
+    inline bool is_stave_sharing_label() const { return type() == ElementType::STAVE_SHARING_LABEL; }
 
-    bool is_system_text() const { return type() == ElementType::SYSTEM_TEXT; }
+    inline bool is_system_text() const { return type() == ElementType::SYSTEM_TEXT; }
 
-    bool is_sound_flag() const { return type() == ElementType::SOUND_FLAG; }
+    inline bool is_sound_flag() const { return type() == ElementType::SOUND_FLAG; }
 
-    bool is_play_count_text() const { return type() == ElementType::PLAY_COUNT_TEXT; }
+    inline bool is_play_count_text() const { return type() == ElementType::PLAY_COUNT_TEXT; }
 
-    bool is_play_tech_annotation() const { return type() == ElementType::PLAYTECH_ANNOTATION; }
+    inline bool is_play_tech_annotation() const { return type() == ElementType::PLAYTECH_ANNOTATION; }
 
-    bool is_capo() const { return type() == ElementType::CAPO; }
+    inline bool is_capo() const { return type() == ElementType::CAPO; }
 
-    bool is_bracket_item() const { return type() == ElementType::BRACKET_ITEM; }
+    inline bool is_bracket_item() const { return type() == ElementType::BRACKET_ITEM; }
 
-    bool is_score() const { return type() == ElementType::SCORE; }
+    inline bool is_score() const { return type() == ElementType::SCORE; }
 
-    bool is_staff() const { return type() == ElementType::STAFF; }
+    inline bool is_staff() const { return type() == ElementType::STAFF; }
 
-    bool is_part() const { return type() == ElementType::PART; }
+    inline bool is_part() const { return type() == ElementType::PART; }
 
-    bool is_shared_part() const { return type() == ElementType::SHARED_PART; }
+    inline bool is_shared_part() const { return type() == ElementType::SHARED_PART; }
 
-    bool is_bagpipe_embellishment() const { return type() == ElementType::BAGPIPE_EMBELLISHMENT; }
+    inline bool is_bagpipe_embellishment() const { return type() == ElementType::BAGPIPE_EMBELLISHMENT; }
 
-    bool is_sticking() const { return type() == ElementType::STICKING; }
+    inline bool is_sticking() const { return type() == ElementType::STICKING; }
 
-    bool is_string_tunings() const { return type() == ElementType::STRING_TUNINGS; }
+    inline bool is_string_tunings() const { return type() == ElementType::STRING_TUNINGS; }
 
-    bool is_time_tick_anchor() const { return type() == ElementType::TIME_TICK_ANCHOR; }
+    inline bool is_time_tick_anchor() const { return type() == ElementType::TIME_TICK_ANCHOR; }
 
-    bool is_parenthesis() const { return type() == ElementType::PARENTHESIS; }
+    inline bool is_parenthesis() const { return type() == ElementType::PARENTHESIS; }
 
-    bool is_tapping_text() const { return type() == ElementType::TAPPING_TEXT; }
+    inline bool is_tapping_text() const { return type() == ElementType::TAPPING_TEXT; }
 
-    bool is_hammer_on_pull_off() const { return type() == ElementType::HAMMER_ON_PULL_OFF; }
+    inline bool is_hammer_on_pull_off() const { return type() == ElementType::HAMMER_ON_PULL_OFF; }
 
-    bool is_tapping() const { return type() == ElementType::TAPPING; }
+    inline bool is_tapping() const { return type() == ElementType::TAPPING; }
 
-    bool is_engraving_item() const noexcept { return element_type_traits(type_).is_engraving_item; }
+    inline bool is_engraving_item() const noexcept { return element_type_traits(type_).is_engraving_item; }
 
-    bool is_rest_family() const { return is_rest() || is_mm_rest() || is_measure_repeat(); }
+    inline bool is_rest_family() const { return is_rest() || is_mm_rest() || is_measure_repeat(); }
 
-    bool is_chord_rest() const { return is_rest_family() || is_chord(); }
+    inline bool is_chord_rest() const { return is_rest_family() || is_chord(); }
 
-    bool is_duration_element() const { return is_chord_rest() || is_tuplet(); }
+    inline bool is_duration_element() const { return is_chord_rest() || is_tuplet(); }
 
-    bool is_slur_tie() const { return is_slur() || is_tie(); }
+    inline bool is_slur_tie() const { return is_slur() || is_tie(); }
 
-    bool is_box() const { return is_v_box() || is_h_box() || is_t_box() || is_f_box(); }
+    inline bool is_box() const { return is_v_box() || is_h_box() || is_t_box() || is_f_box(); }
 
-    bool is_v_box_base() const { return is_v_box() || is_t_box() || is_f_box(); }
+    inline bool is_v_box_base() const { return is_v_box() || is_t_box() || is_f_box(); }
 
-    bool is_measure_base() const { return is_measure() || is_box(); }
+    inline bool is_measure_base() const { return is_measure() || is_box(); }
 
-    bool is_text_base() const noexcept { return element_type_traits(type_).is_text_base; }
+    inline bool is_text_base() const noexcept { return element_type_traits(type_).is_text_base; }
 
-    bool is_slur() const { return type() == ElementType::SLUR || type() == ElementType::HAMMER_ON_PULL_OFF; }
+    inline bool is_slur() const { return type() == ElementType::SLUR || type() == ElementType::HAMMER_ON_PULL_OFF; }
 
-    bool is_tie() const { return type() == ElementType::TIE || type() == ElementType::LAISSEZ_VIB || type() == ElementType::PARTIAL_TIE; }
+    inline bool is_tie() const {
+        return type() == ElementType::TIE || type() == ElementType::LAISSEZ_VIB || type() == ElementType::PARTIAL_TIE;
+    }
 
-    bool is_b_symbol() const { return is_image() || is_symbol(); }
+    inline bool is_b_symbol() const { return is_image() || is_symbol(); }
 
-    bool is_text_line_base() const {
+    inline bool is_text_line_base() const {
         return is_hairpin() || is_let_ring() || is_gradual_tempo_change() || is_text_line() || is_ottava() || is_palm_mute() ||
                is_pick_scrape() || is_whammy_bar() || is_rasgueado() || is_harmonic_mark() || is_pedal() || is_volta() || is_note_line();
     }
 
-    bool is_lyrics_line() const { return type() == ElementType::LYRICSLINE || type() == ElementType::PARTIAL_LYRICSLINE; }
+    inline bool is_lyrics_line() const { return type() == ElementType::LYRICSLINE || type() == ElementType::PARTIAL_LYRICSLINE; }
 
-    bool is_s_line() const { return is_text_line_base() || is_trill() || is_glissando() || is_vibrato() || is_guitar_bend(); }
+    inline bool is_s_line() const { return is_text_line_base() || is_trill() || is_glissando() || is_vibrato() || is_guitar_bend(); }
 
-    bool is_spanner() const { return is_slur() || is_tie() || is_lyrics_line() || is_s_line(); }
+    inline bool is_spanner() const { return is_slur() || is_tie() || is_lyrics_line() || is_s_line(); }
 
-    bool is_staff_text_base() const {
+    inline bool is_staff_text_base() const {
         return is_staff_text() || is_stave_sharing_label() || is_system_text() || is_triplet_feel() || is_play_tech_annotation() ||
                is_capo() || is_string_tunings();
     }
 
-    bool is_articulation_family() const { return is_articulation() || is_ornament() || is_tapping(); }
+    inline bool is_articulation_family() const { return is_articulation() || is_ornament() || is_tapping(); }
 
-    bool is_articulation_or_fermata() const { return is_articulation_family() || is_fermata(); }
+    inline bool is_articulation_or_fermata() const { return is_articulation_family() || is_fermata(); }
 };
 
 template <typename T>

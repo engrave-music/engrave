@@ -55,7 +55,7 @@ private:
 public:
     ~Page();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         header_texts_.fill(nullptr);
         footer_texts_.fill(nullptr);
         systems_.clear();
@@ -68,13 +68,13 @@ public:
 
     EngravingItem *layout_parent_impl() const;
 
-    const loia::Vec<System *> &systems() const { return systems_; }
+    inline const loia::Vec<System *> &systems() const { return systems_; }
 
-    loia::Vec<System *> &systems() { return systems_; }
+    inline loia::Vec<System *> &systems() { return systems_; }
 
-    System *system(loia::usize idx) { return systems_[idx]; }
+    inline System *system(loia::usize idx) { return systems_[idx]; }
 
-    const System *system(loia::usize idx) const {
+    inline const System *system(loia::usize idx) const {
         if (idx >= systems_.size()) {
             loia::panic("Page::system");
         }
@@ -86,9 +86,9 @@ public:
 
     void append_system(System *s);
 
-    page_idx_t page_number() const { return page_number_; }
+    inline page_idx_t page_number() const { return page_number_; }
 
-    void set_page_number(page_idx_t n) { page_number_ = n; }
+    inline void set_page_number(page_idx_t n) { page_number_ = n; }
 
     int get_display_page_number() const;
     bool is_odd() const;
@@ -101,35 +101,35 @@ public:
 
     loia::Vec<EngravingItem *> items(const RectF &r);
 
-    PointF page_pos_impl() const { return PointF(); } ///< position in page coordinates
+    inline PointF page_pos_impl() const { return PointF(); } ///< position in page coordinates
 
     loia::Vec<EngravingItem *> elements() const; ///< list of visible elements
     RectF tbbox() const;                         // tight bounding box, excluding white space
     Fraction end_tick() const;
     Measure *first_measure() const;
 
-    Text *header_text(int index) const {
+    inline Text *header_text(int index) const {
         if (index < 0 || static_cast<loia::usize>(index) >= header_texts_.size()) {
             loia::panic("Page::header_text");
         }
         return header_texts_[static_cast<loia::usize>(index)];
     }
 
-    Text *footer_text(int index) const {
+    inline Text *footer_text(int index) const {
         if (index < 0 || static_cast<loia::usize>(index) >= footer_texts_.size()) {
             loia::panic("Page::footer_text");
         }
         return footer_texts_[static_cast<loia::usize>(index)];
     }
 
-    void set_header_text(int index, Text *t) {
+    inline void set_header_text(int index, Text *t) {
         if (index < 0 || static_cast<loia::usize>(index) >= header_texts_.size()) {
             loia::panic("Page::set_header_text");
         }
         header_texts_[static_cast<loia::usize>(index)] = t;
     }
 
-    void set_footer_text(int index, Text *t) {
+    inline void set_footer_text(int index, Text *t) {
         if (index < 0 || static_cast<loia::usize>(index) >= footer_texts_.size()) {
             loia::panic("Page::set_footer_text");
         }

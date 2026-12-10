@@ -66,9 +66,9 @@ public:
 
     static Note *guess_initial_note(Chord *chord);
 
-    loia::Optional<bool> is_harp_gliss() const { return is_harp_gliss_; }
+    inline loia::Optional<bool> is_harp_gliss() const { return is_harp_gliss_; }
 
-    void set_is_harp_gliss(loia::Optional<bool> v) { is_harp_gliss_ = v; }
+    inline void set_is_harp_gliss(loia::Optional<bool> v) { is_harp_gliss_ = v; }
 
     const loia::Vec<LineSegmentDataBase> &glissando_segments() const;
     LineSegmentDataBase *glissando_segment_at(loia::usize idx);

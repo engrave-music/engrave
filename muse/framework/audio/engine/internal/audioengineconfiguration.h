@@ -28,7 +28,7 @@ namespace muse::audio::engine {
 struct AudioEngineConfiguration {
     AudioEngineConfiguration() = default;
 
-    OfflineRenderSettings render_settings() const { return {default_audio_input_params(), use_sound_font_low_pass_filter()}; }
+    inline OfflineRenderSettings render_settings() const { return {default_audio_input_params(), use_sound_font_low_pass_filter()}; }
 
     void set_config(const AudioEngineConfig &conf);
 

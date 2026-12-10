@@ -48,9 +48,9 @@ public:
     PropertyValue property_default_impl(Pid property_id) const;
     Sid get_property_style_impl(Pid id) const;
 
-    bool snap_to_item_after() const { return snap_to_item_after_; }
+    inline bool snap_to_item_after() const { return snap_to_item_after_; }
 
-    void set_snap_to_item_after(bool v) { snap_to_item_after_ = v; }
+    inline void set_snap_to_item_after(bool v) { snap_to_item_after_ = v; }
 
     bool adjust_for_rehearsal_mark(bool start) const;
     PointF line_pos_impl(Grip grip, System **system) const;

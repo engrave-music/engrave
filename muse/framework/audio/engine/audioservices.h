@@ -11,7 +11,7 @@ struct AudioServices {
     AudioServices(const AudioServices &) = delete;
     AudioServices &operator=(const AudioServices &) = delete;
 
-    AudioEngineConfiguration &configuration() { return configuration_; }
+    inline AudioEngineConfiguration &configuration() { return configuration_; }
 
 private:
     AudioEngineConfiguration configuration_;

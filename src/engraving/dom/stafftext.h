@@ -36,7 +36,7 @@ public:
     StaffText(const StaffText &);
     ~StaffText();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         sound_flag_ = {};
         EngravingItem::clear_dom_links_for_rollback();
     }
@@ -53,7 +53,7 @@ public:
     bool has_sound_flag() const;
     SoundFlag *sound_flag() const;
 
-    SoundFlagId sound_flag_id() const noexcept { return sound_flag_; }
+    inline SoundFlagId sound_flag_id() const noexcept { return sound_flag_; }
 
     void set_sound_flag(SoundFlag *flag);
 

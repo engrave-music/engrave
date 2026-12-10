@@ -42,46 +42,46 @@ public:
     Arpeggio(const Arpeggio &a);
     ~Arpeggio();
 
-    ArpeggioType arpeggio_type() const { return arpeggio_type_; }
+    inline ArpeggioType arpeggio_type() const { return arpeggio_type_; }
 
-    void set_arpeggio_type(ArpeggioType v) { arpeggio_type_ = v; }
+    inline void set_arpeggio_type(ArpeggioType v) { arpeggio_type_ = v; }
 
-    Chord *chord() const { return (Chord *) ownership_parent(); }
+    inline Chord *chord() const { return (Chord *) ownership_parent(); }
 
     void reset_impl();
     void spatium_changed_impl(double /*oldValue*/, double /*newValue*/);
 
-    int span() const { return span_; }
+    inline int span() const { return span_; }
 
-    void set_span(int val) { span_ = val; }
+    inline void set_span(int val) { span_ = val; }
 
-    track_idx_t end_track() const { return track() + span_ - 1; }
+    inline track_idx_t end_track() const { return track() + span_ - 1; }
 
     bool cross_staff() const;
     staff_idx_t v_staff_idx_impl() const;
     void find_and_attach_to_chords();
 
-    void find_and_attach_to_rendered_chords() { find_and_attach_to_chords(); }
+    inline void find_and_attach_to_rendered_chords() { find_and_attach_to_chords(); }
 
     void detach_from_chords(track_idx_t strack, track_idx_t etrack);
     void rebase_start_anchor(AnchorRebaseDirection direction);
     void rebase_end_anchor(AnchorRebaseDirection direction);
 
-    double user_len1() const { return user_len1_; }
+    inline double user_len1() const { return user_len1_; }
 
-    double user_len2() const { return user_len2_; }
+    inline double user_len2() const { return user_len2_; }
 
-    void set_user_len1(double v) { user_len1_ = v; }
+    inline void set_user_len1(double v) { user_len1_ = v; }
 
-    void set_user_len2(double v) { user_len2_ = v; }
+    inline void set_user_len2(double v) { user_len2_ = v; }
 
-    bool play_arpeggio() const { return play_arpeggio_; }
+    inline bool play_arpeggio() const { return play_arpeggio_; }
 
-    void set_play_arpeggio(bool p) { play_arpeggio_ = p; }
+    inline void set_play_arpeggio(bool p) { play_arpeggio_ = p; }
 
-    double stretch() const { return stretch_; }
+    inline double stretch() const { return stretch_; }
 
-    void set_stretch(double val) { stretch_ = val; }
+    inline void set_stretch(double val) { stretch_ = val; }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);

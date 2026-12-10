@@ -39,16 +39,16 @@ struct TextStream {
 
     void set_device(io::IODevice *device);
 
-    void set_round_trip_doubles(bool value) { round_trip_doubles_ = value; }
+    inline void set_round_trip_doubles(bool value) { round_trip_doubles_ = value; }
 
-    bool round_trip_doubles() const { return round_trip_doubles_; }
+    inline bool round_trip_doubles() const { return round_trip_doubles_; }
 
     void flush();
     bool require_entry_space(loia::usize bytes);
 
     bool has_error() const noexcept;
 
-    void set_error() noexcept { failed_ = true; }
+    inline void set_error() noexcept { failed_ = true; }
 
     TextStream &operator<<(char ch);
     TextStream &operator<<(loia::i32);

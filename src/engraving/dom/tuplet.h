@@ -66,7 +66,7 @@ public:
     Tuplet(const Tuplet &);
     ~Tuplet();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         all_elements_.clear();
         current_elements_.clear();
         DurationElement::clear_dom_links_for_rollback();
@@ -79,35 +79,35 @@ public:
     void add_impl(EngravingItem *);
     void remove_impl(EngravingItem *);
 
-    const ValueTextData *number() const { return has_layout_data() && ldata()->number ? &*ldata()->number : nullptr; }
+    inline const ValueTextData *number() const { return has_layout_data() && ldata()->number ? &*ldata()->number : nullptr; }
 
-    TupletNumberType number_type() const { return number_type_; }
+    inline TupletNumberType number_type() const { return number_type_; }
 
-    TupletBracketType bracket_type() const { return bracket_type_; }
+    inline TupletBracketType bracket_type() const { return bracket_type_; }
 
-    void set_number_type(TupletNumberType val) { number_type_ = val; }
+    inline void set_number_type(TupletNumberType val) { number_type_ = val; }
 
-    void set_bracket_type(TupletBracketType val) { bracket_type_ = val; }
+    inline void set_bracket_type(TupletBracketType val) { bracket_type_ = val; }
 
-    bool has_bracket() const { return ldata()->has_bracket; }
+    inline bool has_bracket() const { return ldata()->has_bracket; }
 
-    Spatium bracket_width() const { return bracket_width_; }
+    inline Spatium bracket_width() const { return bracket_width_; }
 
-    void set_bracket_width(Spatium s) { bracket_width_ = s; }
+    inline void set_bracket_width(Spatium s) { bracket_width_ = s; }
 
-    const Fraction &ratio() const { return ratio_; }
+    inline const Fraction &ratio() const { return ratio_; }
 
-    void set_ratio(const Fraction &r) { ratio_ = r; }
+    inline void set_ratio(const Fraction &r) { ratio_ = r; }
 
-    void set_user_point1(PointF p) { user_p1_ = p; }
+    inline void set_user_point1(PointF p) { user_p1_ = p; }
 
-    void set_user_point2(PointF p) { user_p2_ = p; }
+    inline void set_user_point2(PointF p) { user_p2_ = p; }
 
     loia::SmallVec<DurationElement *, 8> elements() const;
 
-    const loia::Vec<DurationElementId> &element_ids() const noexcept { return current_elements_; }
+    inline const loia::Vec<DurationElementId> &element_ids() const noexcept { return current_elements_; }
 
-    void clear() { current_elements_.clear(); }
+    inline void clear() { current_elements_.clear(); }
 
     bool contains(const DurationElement *el) const;
 
@@ -115,41 +115,41 @@ public:
 
     void reset_impl();
 
-    TDuration base_len() const { return base_len_; }
+    inline TDuration base_len() const { return base_len_; }
 
-    void set_base_len(const TDuration &d) { base_len_ = d; }
+    inline void set_base_len(const TDuration &d) { base_len_ = d; }
 
     void dump_impl() const;
 
-    void set_direction(DirectionV d) { direction_ = d; }
+    inline void set_direction(DirectionV d) { direction_ = d; }
 
-    DirectionV direction() const { return direction_; }
+    inline DirectionV direction() const { return direction_; }
 
-    bool is_up() const {
+    inline bool is_up() const {
         const auto *ld = ldata();
         return is_layout_data_current() ? ld->up.value_or(direction_ != DirectionV::DOWN) : direction_ != DirectionV::DOWN;
     }
 
-    bool is_small() const { return ldata()->is_small; }
+    inline bool is_small() const { return ldata()->is_small; }
 
-    Fraction tick_impl() const { return tick_; }
+    inline Fraction tick_impl() const { return tick_; }
 
     Fraction rtick_impl() const;
 
-    void set_tick(const Fraction &v) { tick_ = v; }
+    inline void set_tick(const Fraction &v) { tick_ = v; }
 
     Fraction elements_duration();
     void sort_elements();
     bool cross() const;
     staff_idx_t v_staff_idx_impl() const;
 
-    const PointF &p1() const { return ldata()->p1; }
+    inline const PointF &p1() const { return ldata()->p1; }
 
-    const PointF &p2() const { return ldata()->p2; }
+    inline const PointF &p2() const { return ldata()->p2; }
 
-    const PointF &user_p1() const { return user_p1_; }
+    inline const PointF &user_p1() const { return user_p1_; }
 
-    const PointF &user_p2() const { return user_p2_; }
+    inline const PointF &user_p2() const { return user_p2_; }
 
     void set_visible_impl(bool f);
     void set_color_impl(const Color &col);

@@ -64,13 +64,13 @@ inline constexpr int max_dots = 4;
 // with respect to the note. Each note can hold a vector of line attach points, which
 // it may use to make spacing decision with the surrounding items.
 struct LineAttachPoint {
-    LineAttachPoint(EngravingItem *l, double x, double y, bool start) : line_(l), pos_(PointF(x, y)), start_(start) {}
+    inline LineAttachPoint(EngravingItem *l, double x, double y, bool start) : line_(l), pos_(PointF(x, y)), start_(start) {}
 
-    const EngravingItem *line() const { return line_; }
+    inline const EngravingItem *line() const { return line_; }
 
-    const PointF pos() const { return pos_; }
+    inline const PointF pos() const { return pos_; }
 
-    bool start() const { return start_; }
+    inline bool start() const { return start_; }
 
 private:
     EngravingItem *line_ = nullptr;
@@ -85,7 +85,7 @@ private:
 public:
     NoteHead(DummyParentOr<Note> parent);
 
-    NoteHead(const NoteHead &nh) : Symbol(ElementType::NOTEHEAD, nh) {}
+    inline NoteHead(const NoteHead &nh) : Symbol(ElementType::NOTEHEAD, nh) {}
 
     NoteHead &operator=(const NoteHead &) = delete;
 
@@ -148,7 +148,7 @@ public:
 
     ~Note();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         accidental_ = {};
         el_.clear();
         tie_for_ = {};
@@ -158,13 +158,13 @@ public:
         EngravingItem::clear_dom_links_for_rollback();
     }
 
-    void rebind_jump_points_after_restore() noexcept { jump_points_.rebind_owner(this); }
+    inline void rebind_jump_points_after_restore() noexcept { jump_points_.rebind_owner(this); }
 
     loia::Vec<Note *> compound_notes() const;
 
     Note &operator=(const Note &) = delete;
 
-    Chord *chord() const noexcept {
+    inline Chord *chord() const noexcept {
         const ObjectId p = parent_id();
         return p.type() == ElementType::CHORD ? resolve_dom_handle(score_, DomHandle<Chord>{p.id}) : nullptr;
     }
@@ -196,13 +196,13 @@ public:
     double head_body_width() const;
     double outside_tie_attach_x(bool up) const;
 
-    NoteHeadScheme head_scheme() const { return head_scheme_; }
+    inline NoteHeadScheme head_scheme() const { return head_scheme_; }
 
     void update_head_group(const NoteHeadGroup head_group);
 
-    NoteHeadGroup head_group() const { return head_group_; }
+    inline NoteHeadGroup head_group() const { return head_group_; }
 
-    NoteHeadType head_type() const { return head_type_; }
+    inline NoteHeadType head_type() const { return head_type_; }
 
     void set_head_scheme(NoteHeadScheme val);
     void set_head_group(NoteHeadGroup val);
@@ -211,13 +211,13 @@ public:
     void set_pitch(int val, bool notify_about_changed = true);
     void set_pitch(int pitch, int tpc1, int tpc2);
 
-    int pitch() const { return pitch_; }
+    inline int pitch() const { return pitch_; }
 
-    double cent_offset() const { return cent_offset_; }
+    inline double cent_offset() const { return cent_offset_; }
 
-    void set_cent_offset(double v) { cent_offset_ = v; }
+    inline void set_cent_offset(double v) { cent_offset_ = v; }
 
-    int quarter_tone_offset() const { return static_cast<int>(loia::round(cent_offset_ / 50)); }
+    inline int quarter_tone_offset() const { return static_cast<int>(loia::round(cent_offset_ / 50)); }
 
     int ottave_capo_fret() const;
     int linked_ottava_pitch_offset() const;
@@ -226,33 +226,33 @@ public:
     int octave() const;
     int playing_octave() const;
 
-    double tuning() const { return tuning_; }
+    inline double tuning() const { return tuning_; }
 
-    void set_tuning(double v) { tuning_ = v; }
+    inline void set_tuning(double v) { tuning_ = v; }
 
     double playing_tuning() const;
 
     int transposition() const;
 
-    bool fixed() const { return fixed_; }
+    inline bool fixed() const { return fixed_; }
 
-    void set_fixed(bool v) { fixed_ = v; }
+    inline void set_fixed(bool v) { fixed_ = v; }
 
-    int fixed_line() const { return fixed_line_; }
+    inline int fixed_line() const { return fixed_line_; }
 
-    void set_fixed_line(int v) { fixed_line_ = v; }
+    inline void set_fixed_line(int v) { fixed_line_ = v; }
 
     int tpc() const;
 
-    int tpc1() const { return tpc_[0]; } // non transposed tpc
+    inline int tpc1() const { return tpc_[0]; } // non transposed tpc
 
-    int tpc2() const { return tpc_[1]; } // transposed tpc
+    inline int tpc2() const { return tpc_[1]; } // transposed tpc
 
     void set_tpc(int v);
 
-    void set_tpc1(int v) { tpc_[0] = v; }
+    inline void set_tpc1(int v) { tpc_[0] = v; }
 
-    void set_tpc2(int v) { tpc_[1] = v; }
+    inline void set_tpc2(int v) { tpc_[1] = v; }
 
     void set_tpc_from_pitch(Prefer prefer = Prefer::NEAREST);
     int tpc1default(int pitch) const;
@@ -261,9 +261,9 @@ public:
 
     int playing_tpc() const;
 
-    Accidental *accidental() const noexcept { return resolve_dom_handle(score_, accidental_); }
+    inline Accidental *accidental() const noexcept { return resolve_dom_handle(score_, accidental_); }
 
-    AccidentalId accidental_id() const noexcept { return accidental_; }
+    inline AccidentalId accidental_id() const noexcept { return accidental_; }
 
     void set_accidental(Accidental *a);
 
@@ -272,68 +272,68 @@ public:
 
     int line() const;
 
-    void set_line(int n) { line_ = n; }
+    inline void set_line(int n) { line_ = n; }
 
-    int fret() const { return fret_; }
+    inline int fret() const { return fret_; }
 
-    void set_fret(int val) { fret_ = val; }
+    inline void set_fret(int val) { fret_ = val; }
 
-    float harmonic_fret() const { return harmonic_fret_; }
+    inline float harmonic_fret() const { return harmonic_fret_; }
 
-    void set_harmonic_fret(float val) { harmonic_fret_ = val; }
+    inline void set_harmonic_fret(float val) { harmonic_fret_ = val; }
 
-    int harmonic_pitch_offset() const { return harmonic_pitch_offset_; }
+    inline int harmonic_pitch_offset() const { return harmonic_pitch_offset_; }
 
-    void set_harmonic_pitch_offset(int val) { harmonic_pitch_offset_ = val; }
+    inline void set_harmonic_pitch_offset(int val) { harmonic_pitch_offset_ = val; }
 
-    DisplayFretOption display_fret() const { return display_fret_; }
+    inline DisplayFretOption display_fret() const { return display_fret_; }
 
-    void set_display_fret(DisplayFretOption val) { display_fret_ = val; }
+    inline void set_display_fret(DisplayFretOption val) { display_fret_ = val; }
 
-    loia::String fret_string() const { return ldata()->fret_string; }
+    inline loia::String fret_string() const { return ldata()->fret_string; }
 
     bool negative_fret_used() const;
 
-    int string() const { return string_; }
+    inline int string() const { return string_; }
 
-    void set_string(int val) { string_ = val; }
+    inline void set_string(int val) { string_ = val; }
 
     int string_or_line() const;
 
-    bool ghost() const { return ghost_; }
+    inline bool ghost() const { return ghost_; }
 
-    bool display_ghost() const {
+    inline bool display_ghost() const {
         const auto *ld = ldata();
         return is_layout_data_current() ? ld->ghost.value_or(ghost_) : ghost_;
     }
 
-    bool display_visible() const {
+    inline bool display_visible() const {
         const auto *ld = ldata();
         return is_layout_data_current() ? ld->visible.value_or(visible()) : visible();
     }
 
     bool collect_for_drawing_impl() const;
 
-    void set_ghost(bool val) { ghost_ = val; }
+    inline void set_ghost(bool val) { ghost_ = val; }
 
-    bool dead_note() const { return dead_note_; }
+    inline bool dead_note() const { return dead_note_; }
 
-    void set_dead_note(bool dead_note) { dead_note_ = dead_note; }
+    inline void set_dead_note(bool dead_note) { dead_note_ = dead_note; }
 
-    bool fret_conflict() const { return fret_conflict_; }
+    inline bool fret_conflict() const { return fret_conflict_; }
 
-    void set_fret_conflict(bool val) { fret_conflict_ = val; }
+    inline void set_fret_conflict(bool val) { fret_conflict_ = val; }
 
     void add_impl(EngravingItem *);
     void remove_impl(EngravingItem *);
 
-    bool is_small() const { return is_small_; }
+    inline bool is_small() const { return is_small_; }
 
     void set_small(bool val);
 
-    bool play() const { return play_; }
+    inline bool play() const { return play_; }
 
-    void set_play(bool val) { play_ = val; }
+    inline void set_play(bool val) { play_ = val; }
 
     GuitarBend *bend_for() const;
     GuitarBend *bend_back() const;
@@ -343,9 +343,9 @@ public:
     Tie *tie_for() const;
     Tie *tie_back() const;
 
-    TieId tie_for_id() const noexcept { return tie_for_; }
+    inline TieId tie_for_id() const noexcept { return tie_for_; }
 
-    TieId tie_back_id() const noexcept { return tie_back_; }
+    inline TieId tie_back_id() const noexcept { return tie_back_; }
 
     Tie *tie_for_non_partial() const;
     Tie *tie_back_non_partial() const;
@@ -363,31 +363,31 @@ public:
 
     void setup_after_read(const Fraction &tick, bool paste_mode);
 
-    bool hidden() const { return hidden_; }
+    inline bool hidden() const { return hidden_; }
 
-    void set_hidden(bool val) { hidden_ = val; }
+    inline void set_hidden(bool val) { hidden_ = val; }
 
-    bool dots_hidden() const { return ldata()->dots_hidden; }
+    inline bool dots_hidden() const { return ldata()->dots_hidden; }
 
     NoteType note_type() const;
 
-    DomHandleRange<EngravingItem> el() const noexcept { return DomHandleRange<EngravingItem>(score(), el_.as_span()); }
+    inline DomHandleRange<EngravingItem> el() const noexcept { return DomHandleRange<EngravingItem>(score(), el_.as_span()); }
 
-    const loia::Vec<ItemId> &el_ids() const noexcept { return el_; }
+    inline const loia::Vec<ItemId> &el_ids() const noexcept { return el_; }
 
-    int subchannel() const { return subchannel_; }
+    inline int subchannel() const { return subchannel_; }
 
-    void set_subchannel(int val) { subchannel_ = val; }
+    inline void set_subchannel(int val) { subchannel_ = val; }
 
-    DirectionH user_mirror() const { return user_mirror_; }
+    inline DirectionH user_mirror() const { return user_mirror_; }
 
-    void set_user_mirror(DirectionH d) { user_mirror_ = d; }
+    inline void set_user_mirror(DirectionH d) { user_mirror_ = d; }
 
-    DirectionV user_dot_position() const { return user_dot_position_; }
+    inline DirectionV user_dot_position() const { return user_dot_position_; }
 
-    void set_user_dot_position(DirectionV d) { user_dot_position_ = d; }
+    inline void set_user_dot_position(DirectionV d) { user_dot_position_ = d; }
 
-    DirectionV dot_position() const { return ldata()->dot_position; }
+    inline DirectionV dot_position() const { return ldata()->dot_position; }
 
     bool dot_is_up() const; // actual dot position
 
@@ -395,16 +395,16 @@ public:
 
     float user_velocity_fraction() const;
 
-    int user_velocity() const { return user_velocity_; }
+    inline int user_velocity() const { return user_velocity_; }
 
-    void set_user_velocity(int v) { user_velocity_ = v; }
+    inline void set_user_velocity(int v) { user_velocity_ = v; }
 
     void set_on_time_offset(int v);
     void set_off_time_offset(int v);
 
     int customize_velocity(int velo) const;
 
-    const NoteDotData *dot(int n) const { return n >= 0 && loia::usize(n) < dots().size() ? &dots()[n] : nullptr; }
+    inline const NoteDotData *dot(int n) const { return n >= 0 && loia::usize(n) < dots().size() ? &dots()[n] : nullptr; }
 
     const loia::Vec<NoteDotData> &dots() const;
 
@@ -420,28 +420,28 @@ public:
 
     const loia::Vec<JianpuOctaveDotData> &jianpu_octave_dots() const;
 
-    loia::String jianpu_digit() const { return has_layout_data() ? ldata()->jianpu_digit : loia::String(); }
+    inline loia::String jianpu_digit() const { return has_layout_data() ? ldata()->jianpu_digit : loia::String(); }
 
-    loia::String jianpu_accidental() const { return has_layout_data() ? ldata()->jianpu_accidental : loia::String(); }
+    inline loia::String jianpu_accidental() const { return has_layout_data() ? ldata()->jianpu_accidental : loia::String(); }
 
     void update_accidental(AccidentalState *);
     void update_line();
     void set_nval(const NoteVal &, Fraction = {-1, 1});
 
-    NoteEventList &play_events() { return play_events_; }
+    inline NoteEventList &play_events() { return play_events_; }
 
-    const NoteEventList &play_events() const { return play_events_; }
+    inline const NoteEventList &play_events() const { return play_events_; }
 
-    NoteEvent *note_event(int idx) { return &play_events_[idx]; }
+    inline NoteEvent *note_event(int idx) { return &play_events_[idx]; }
 
-    void set_play_events(const NoteEventList &l) { play_events_ = l; }
+    inline void set_play_events(const NoteEventList &l) { play_events_ = l; }
 
     loia::SmallVec<Spanner *, 4> spanner_for() const;
     loia::SmallVec<Spanner *, 4> spanner_back() const;
 
-    const loia::Vec<SpannerId> &spanner_for_ids() const noexcept { return spanner_for_; }
+    inline const loia::Vec<SpannerId> &spanner_for_ids() const noexcept { return spanner_for_; }
 
-    const loia::Vec<SpannerId> &spanner_back_ids() const noexcept { return spanner_back_; }
+    inline const loia::Vec<SpannerId> &spanner_back_ids() const noexcept { return spanner_back_; }
 
     void add_spanner_back(Spanner *e);
     bool remove_spanner_back(Spanner *e);
@@ -465,30 +465,30 @@ public:
 
     loia::Vec<Note *> tied_notes() const;
 
-    void set_off_time_type(int v) { off_time_type_ = v; }
+    inline void set_off_time_type(int v) { off_time_type_ = v; }
 
-    void set_on_time_type(int v) { on_time_type_ = v; }
+    inline void set_on_time_type(int v) { on_time_type_ = v; }
 
-    int off_time_type() const { return off_time_type_; }
+    inline int off_time_type() const { return off_time_type_; }
 
-    int on_time_type() const { return on_time_type_; }
+    inline int on_time_type() const { return on_time_type_; }
 
     void attach_slide(SlideType slide_type);
 
     bool has_slide_to_note() const;
     bool has_slide_from_note() const;
 
-    SlideType slide_to_type() const { return slide_to_type_; }
+    inline SlideType slide_to_type() const { return slide_to_type_; }
 
-    SlideType slide_from_type() const { return slide_from_type_; }
+    inline SlideType slide_from_type() const { return slide_from_type_; }
 
     void set_parentheses_mode_impl(const ParenthesesMode &v, bool add_to_linked = true, bool generated = false);
 
     const NoteParenthesisInfo *parenthesis_info() const;
 
-    void set_harmonic(bool val) { harmonic_ = val; }
+    inline void set_harmonic(bool val) { harmonic_ = val; }
 
-    bool harmonic() const { return harmonic_; }
+    inline bool harmonic() const { return harmonic_; }
 
     bool is_grace() const;
 
@@ -498,17 +498,17 @@ public:
 
     bool has_another_straight_above_or_below(bool above) const;
 
-    loia::Vec<LineAttachPoint> &line_attach_points() { return mutldata()->line_attach_points; }
+    inline loia::Vec<LineAttachPoint> &line_attach_points() { return mutldata()->line_attach_points; }
 
-    const loia::Vec<LineAttachPoint> &line_attach_points() const { return ldata()->line_attach_points; }
+    inline const loia::Vec<LineAttachPoint> &line_attach_points() const { return ldata()->line_attach_points; }
 
-    void add_start_line_attach_point(PointF point, EngravingItem *line) { add_line_attach_point(point, line, true); }
+    inline void add_start_line_attach_point(PointF point, EngravingItem *line) { add_line_attach_point(point, line, true); }
 
-    void add_end_line_attach_point(PointF point, EngravingItem *line) { add_line_attach_point(point, line, false); }
+    inline void add_end_line_attach_point(PointF point, EngravingItem *line) { add_line_attach_point(point, line, false); }
 
     PointF pos_in_staff_coordinates();
 
-    bool is_trill_cue_note() const { return is_trill_cue_note_; }
+    inline bool is_trill_cue_note() const { return is_trill_cue_note_; }
 
     void set_is_trill_cue_note(bool v);
 
@@ -523,17 +523,17 @@ public:
 
     void set_visible_impl(bool v);
 
-    bool override_bend_visibility_rules() const { return override_bend_visibility_rules_; }
+    inline bool override_bend_visibility_rules() const { return override_bend_visibility_rules_; }
 
-    void set_override_bend_visibility_rules(bool v) { override_bend_visibility_rules_ = v; }
+    inline void set_override_bend_visibility_rules(bool v) { override_bend_visibility_rules_ = v; }
 
-    bool hide_generated_parens() const { return hide_generated_parens_; }
+    inline bool hide_generated_parens() const { return hide_generated_parens_; }
 
-    void set_hide_generated_parens(bool v) { hide_generated_parens_ = v; }
+    inline void set_hide_generated_parens(bool v) { hide_generated_parens_ = v; }
 
-    TieJumpPointList *tie_jump_points() { return &jump_points_; }
+    inline TieJumpPointList *tie_jump_points() { return &jump_points_; }
 
-    const TieJumpPointList *tie_jump_points() const { return &jump_points_; }
+    inline const TieJumpPointList *tie_jump_points() const { return &jump_points_; }
 
     bool is_exact_unison(Note *other);
 

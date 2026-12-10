@@ -42,7 +42,7 @@ struct TextArticulationEvent {
     layer_idx_t layer_idx = 0;
     Flags<FlagType> flags;
 
-    bool operator==(const TextArticulationEvent &e) const noexcept {
+    inline bool operator==(const TextArticulationEvent &e) const noexcept {
         return text == e.text && layer_idx == e.layer_idx && flags == e.flags;
     }
 };
@@ -53,7 +53,7 @@ struct SoundPresetChangeEvent {
     loia::String code;
     layer_idx_t layer_idx = 0;
 
-    bool operator==(const SoundPresetChangeEvent &e) const noexcept { return code == e.code && layer_idx == e.layer_idx; }
+    inline bool operator==(const SoundPresetChangeEvent &e) const noexcept { return code == e.code && layer_idx == e.layer_idx; }
 };
 
 using SoundPresetChangeEventList = loia::Vec<SoundPresetChangeEvent>;
@@ -69,7 +69,7 @@ struct SyllableEvent {
     layer_idx_t layer_idx = 0;
     Flags<FlagType> flags;
 
-    bool operator==(const SyllableEvent &e) const noexcept { return text == e.text && layer_idx == e.layer_idx && flags == e.flags; }
+    inline bool operator==(const SyllableEvent &e) const noexcept { return text == e.text && layer_idx == e.layer_idx && flags == e.flags; }
 };
 
 using SyllableEventList = loia::Vec<SyllableEvent>;
@@ -80,7 +80,7 @@ struct DynamicAutomationLayers : loia::FlatMap<layer_idx_t, loia::Arc<const Dyna
     using Base = loia::FlatMap<layer_idx_t, loia::Arc<const DynamicAutomationMap>>;
     using Base::Base;
 
-    friend bool operator==(const DynamicAutomationLayers &lhs, const DynamicAutomationLayers &rhs) noexcept {
+    friend inline bool operator==(const DynamicAutomationLayers &lhs, const DynamicAutomationLayers &rhs) noexcept {
         if (lhs.size() != rhs.size()) {
             return false;
         }

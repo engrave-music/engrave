@@ -44,7 +44,7 @@ struct AutomationPoint {
     loia::Optional<EID> item_id; // valid if it was created from an engraving item (e.g., Dynamic)
     bool generated = false;      // true if the point was generated automatically and hasn't been edited by the user
 
-    bool operator==(const AutomationPoint &p) const noexcept {
+    inline bool operator==(const AutomationPoint &p) const noexcept {
         return value == p.value && item_id == p.item_id && generated == p.generated;
     }
 };
@@ -77,11 +77,11 @@ struct AutomationCurveKey {
     struct Instrument {
         InstrumentTrackId track_id;
 
-        bool is_valid() const { return track_id.is_valid(); }
+        inline bool is_valid() const { return track_id.is_valid(); }
 
-        bool operator==(const Instrument &o) const noexcept { return track_id == o.track_id; }
+        inline bool operator==(const Instrument &o) const noexcept { return track_id == o.track_id; }
 
-        bool operator<(const Instrument &o) const noexcept { return track_id < o.track_id; }
+        inline bool operator<(const Instrument &o) const noexcept { return track_id < o.track_id; }
     };
 
     //! NOTE: applies to a specific staff (and optionally voice) (e.g. Dynamics)
@@ -89,11 +89,11 @@ struct AutomationCurveKey {
         muse::ID staff_id;
         loia::Optional<loia::usize> voice_idx;
 
-        bool is_valid() const { return staff_id.is_valid(); }
+        inline bool is_valid() const { return staff_id.is_valid(); }
 
-        bool operator==(const StaffVoice &o) const noexcept { return staff_id == o.staff_id && voice_idx == o.voice_idx; }
+        inline bool operator==(const StaffVoice &o) const noexcept { return staff_id == o.staff_id && voice_idx == o.voice_idx; }
 
-        bool operator<(const StaffVoice &o) const noexcept {
+        inline bool operator<(const StaffVoice &o) const noexcept {
             if (staff_id != o.staff_id) return staff_id < o.staff_id;
             if (voice_idx.has_value() != o.voice_idx.has_value()) return !voice_idx.has_value();
             return voice_idx.has_value() && *voice_idx < *o.voice_idx;
@@ -106,27 +106,28 @@ struct AutomationCurveKey {
     AutomationType type = AutomationType::UNKNOWN;
     Scope scope;
 
-    static AutomationCurveKey global(AutomationType type) {
+    static inline AutomationCurveKey global(AutomationType type) {
         AutomationCurveKey key;
         key.type = type;
         return key;
     }
 
-    static AutomationCurveKey instrument(AutomationType type, const InstrumentTrackId &track_id) {
+    static inline AutomationCurveKey instrument(AutomationType type, const InstrumentTrackId &track_id) {
         AutomationCurveKey key;
         key.type = type;
         key.scope = Instrument{track_id};
         return key;
     }
 
-    static AutomationCurveKey staff(AutomationType type, const muse::ID &staff_id, loia::Optional<loia::usize> voice_idx = loia::nullopt) {
+    static inline AutomationCurveKey staff(AutomationType type, const muse::ID &staff_id,
+                                           loia::Optional<loia::usize> voice_idx = loia::nullopt) {
         AutomationCurveKey key;
         key.type = type;
         key.scope = StaffVoice{staff_id, voice_idx};
         return key;
     }
 
-    bool is_valid() const {
+    inline bool is_valid() const {
         if (type == AutomationType::UNKNOWN) {
             return false;
         }
@@ -143,25 +144,25 @@ struct AutomationCurveKey {
             scope);
     }
 
-    bool is_global() const { return loia::holds_alternative<loia::Monostate>(scope); }
+    inline bool is_global() const { return loia::holds_alternative<loia::Monostate>(scope); }
 
-    loia::Optional<InstrumentTrackId> track_id() const {
+    inline loia::Optional<InstrumentTrackId> track_id() const {
         const Instrument *instrument = loia::get_if<Instrument>(&scope);
         return instrument ? loia::Optional(instrument->track_id) : loia::nullopt;
     }
 
-    loia::Optional<muse::ID> staff_id() const {
+    inline loia::Optional<muse::ID> staff_id() const {
         const StaffVoice *staff_voice = loia::get_if<StaffVoice>(&scope);
         return staff_voice ? loia::Optional(staff_voice->staff_id) : loia::nullopt;
     }
 
-    loia::Optional<loia::usize> voice_idx() const {
+    inline loia::Optional<loia::usize> voice_idx() const {
         const StaffVoice *staff_voice = loia::get_if<StaffVoice>(&scope);
         return staff_voice ? staff_voice->voice_idx : loia::nullopt;
     }
 
     //! NOTE: same staff, but the shared (voice-independent) curve
-    AutomationCurveKey without_voice() const {
+    inline AutomationCurveKey without_voice() const {
         AutomationCurveKey copy = *this;
         if (StaffVoice *staff_voice = loia::get_if<StaffVoice>(&copy.scope)) {
             staff_voice->voice_idx = loia::nullopt;
@@ -169,9 +170,9 @@ struct AutomationCurveKey {
         return copy;
     }
 
-    bool operator==(const AutomationCurveKey &k) const noexcept { return type == k.type && scope == k.scope; }
+    inline bool operator==(const AutomationCurveKey &k) const noexcept { return type == k.type && scope == k.scope; }
 
-    bool operator<(const AutomationCurveKey &k) const noexcept {
+    inline bool operator<(const AutomationCurveKey &k) const noexcept {
         if (type != k.type) return type < k.type;
         return scope < k.scope;
     }

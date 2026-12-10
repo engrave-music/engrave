@@ -42,12 +42,13 @@ struct SmallLinkList {
     SmallLinkList(const SmallLinkList &) = default;
     SmallLinkList &operator=(const SmallLinkList &) = default;
 
-    SmallLinkList(SmallLinkList &&other) noexcept : inline_(other.inline_), overflow_(loia::move(other.overflow_)), size_(other.size_) {
+    inline SmallLinkList(SmallLinkList &&other) noexcept
+        : inline_(other.inline_), overflow_(loia::move(other.overflow_)), size_(other.size_) {
         other.overflow_.clear();
         other.size_ = 0;
     }
 
-    SmallLinkList &operator=(SmallLinkList &&other) noexcept {
+    inline SmallLinkList &operator=(SmallLinkList &&other) noexcept {
         if (this == &other) {
             return *this;
         }
@@ -66,7 +67,7 @@ struct SmallLinkList {
         }
     }
 
-    void push_back(EngravingObject *item) {
+    inline void push_back(EngravingObject *item) {
         if (!overflow_.empty()) {
             overflow_.push_back(item);
             size_ = overflow_.size();
@@ -82,59 +83,59 @@ struct SmallLinkList {
         size_ = overflow_.size();
     }
 
-    EngravingObject **data() noexcept { return overflow_.empty() ? inline_.data() : overflow_.data(); }
+    inline EngravingObject **data() noexcept { return overflow_.empty() ? inline_.data() : overflow_.data(); }
 
-    EngravingObject *const *data() const noexcept { return overflow_.empty() ? inline_.data() : overflow_.data(); }
+    inline EngravingObject *const *data() const noexcept { return overflow_.empty() ? inline_.data() : overflow_.data(); }
 
-    iterator begin() noexcept { return data(); }
+    inline iterator begin() noexcept { return data(); }
 
-    iterator end() noexcept { return data() + size_; }
+    inline iterator end() noexcept { return data() + size_; }
 
-    const_iterator begin() const noexcept { return data(); }
+    inline const_iterator begin() const noexcept { return data(); }
 
-    const_iterator end() const noexcept { return data() + size_; }
+    inline const_iterator end() const noexcept { return data() + size_; }
 
-    const_iterator cbegin() const noexcept { return begin(); }
+    inline const_iterator cbegin() const noexcept { return begin(); }
 
-    const_iterator cend() const noexcept { return end(); }
+    inline const_iterator cend() const noexcept { return end(); }
 
-    loia::usize size() const noexcept { return size_; }
+    inline loia::usize size() const noexcept { return size_; }
 
-    bool empty() const noexcept { return size_ == 0; }
+    inline bool empty() const noexcept { return size_ == 0; }
 
-    EngravingObject *&front() noexcept {
+    inline EngravingObject *&front() noexcept {
         LOIA_DEBUG_ASSERT(size_ > 0);
         return data()[0];
     }
 
-    EngravingObject *front() const noexcept {
+    inline EngravingObject *front() const noexcept {
         LOIA_DEBUG_ASSERT(size_ > 0);
         return data()[0];
     }
 
-    EngravingObject *&back() noexcept {
+    inline EngravingObject *&back() noexcept {
         LOIA_DEBUG_ASSERT(size_ > 0);
         return data()[size_ - 1];
     }
 
-    EngravingObject *back() const noexcept {
+    inline EngravingObject *back() const noexcept {
         LOIA_DEBUG_ASSERT(size_ > 0);
         return data()[size_ - 1];
     }
 
-    EngravingObject *&operator[](loia::usize index) noexcept {
+    inline EngravingObject *&operator[](loia::usize index) noexcept {
         LOIA_DEBUG_ASSERT(index < size_);
         return data()[index];
     }
 
-    EngravingObject *operator[](loia::usize index) const noexcept {
+    inline EngravingObject *operator[](loia::usize index) const noexcept {
         LOIA_DEBUG_ASSERT(index < size_);
         return data()[index];
     }
 
-    const_iterator find(const EngravingObject *item) const noexcept { return loia::find(begin(), end(), item); }
+    inline const_iterator find(const EngravingObject *item) const noexcept { return loia::find(begin(), end(), item); }
 
-    bool contains(const EngravingObject *item) const noexcept { return find(item) != end(); }
+    inline bool contains(const EngravingObject *item) const noexcept { return find(item) != end(); }
 
 private:
     loia::Array<EngravingObject *, inline_capacity> inline_{};

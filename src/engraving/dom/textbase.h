@@ -62,37 +62,37 @@ struct CharFormat {
 
     bool operator==(const CharFormat &cf) const;
 
-    FontStyle style() const { return style_; }
+    inline FontStyle style() const { return style_; }
 
-    void set_style(FontStyle s) { style_ = s; }
+    inline void set_style(FontStyle s) { style_ = s; }
 
-    bool bold() const { return style_ & FontStyle::BOLD; }
+    inline bool bold() const { return style_ & FontStyle::BOLD; }
 
-    bool italic() const { return style_ & FontStyle::ITALIC; }
+    inline bool italic() const { return style_ & FontStyle::ITALIC; }
 
-    bool underline() const { return style_ & FontStyle::UNDERLINE; }
+    inline bool underline() const { return style_ & FontStyle::UNDERLINE; }
 
-    bool strike() const { return style_ & FontStyle::STRIKE; }
+    inline bool strike() const { return style_ & FontStyle::STRIKE; }
 
-    void set_bold(bool val) { style_ = val ? style_ + FontStyle::BOLD : style_ - FontStyle::BOLD; }
+    inline void set_bold(bool val) { style_ = val ? style_ + FontStyle::BOLD : style_ - FontStyle::BOLD; }
 
-    void set_italic(bool val) { style_ = val ? style_ + FontStyle::ITALIC : style_ - FontStyle::ITALIC; }
+    inline void set_italic(bool val) { style_ = val ? style_ + FontStyle::ITALIC : style_ - FontStyle::ITALIC; }
 
-    void set_underline(bool val) { style_ = val ? style_ + FontStyle::UNDERLINE : style_ - FontStyle::UNDERLINE; }
+    inline void set_underline(bool val) { style_ = val ? style_ + FontStyle::UNDERLINE : style_ - FontStyle::UNDERLINE; }
 
-    void set_strike(bool val) { style_ = val ? style_ + FontStyle::STRIKE : style_ - FontStyle::STRIKE; }
+    inline void set_strike(bool val) { style_ = val ? style_ + FontStyle::STRIKE : style_ - FontStyle::STRIKE; }
 
-    VerticalAlignment valign() const { return valign_; }
+    inline VerticalAlignment valign() const { return valign_; }
 
-    double font_size() const { return font_size_; }
+    inline double font_size() const { return font_size_; }
 
-    const loia::String &font_family() const { return font_family_; }
+    inline const loia::String &font_family() const { return font_family_; }
 
-    void set_valign(VerticalAlignment val) { valign_ = val; }
+    inline void set_valign(VerticalAlignment val) { valign_ = val; }
 
-    void set_font_size(double val) { font_size_ = val; }
+    inline void set_font_size(double val) { font_size_ = val; }
 
-    void set_font_family(const loia::String &val) { font_family_ = val; }
+    inline void set_font_family(const loia::String &val) { font_family_ = val; }
 
     FormatValue format_value(FormatId) const;
     void set_format_value(FormatId, const FormatValue &val);
@@ -141,17 +141,17 @@ using TextFragments = loia::SmallVec<TextFragment, 1>;
 struct TextBlock {
     TextBlock() = default;
 
-    bool operator==(const TextBlock &x) const noexcept { return fragments_ == x.fragments_; }
+    inline bool operator==(const TextBlock &x) const noexcept { return fragments_ == x.fragments_; }
 
-    const TextFragments &fragments() const { return fragments_; }
+    inline const TextFragments &fragments() const { return fragments_; }
 
-    TextFragments &fragments() { return fragments_; }
+    inline TextFragments &fragments() { return fragments_; }
 
-    const Shape &shape() const { return shape_; }
+    inline const Shape &shape() const { return shape_; }
 
-    Shape &shape() { return shape_; }
+    inline Shape &shape() { return shape_; }
 
-    RectF bounding_rect() const { return shape_.bbox(); }
+    inline RectF bounding_rect() const { return shape_.bbox(); }
 
     loia::usize columns() const;
     void insert(loia::usize column, const CharFormat &format, const loia::String &s);
@@ -163,17 +163,17 @@ struct TextBlock {
     const TextFragment *fragment(int col) const;
     TextFragments::iterator fragment(int column, int *rcol, int *ridx);
 
-    double y() const { return y_; }
+    inline double y() const { return y_; }
 
-    void set_y(double val) { y_ = val; }
+    inline void set_y(double val) { y_ = val; }
 
-    double line_spacing() const { return line_spacing_; }
+    inline double line_spacing() const { return line_spacing_; }
 
-    void set_line_spacing(double val) { line_spacing_ = val; }
+    inline void set_line_spacing(double val) { line_spacing_ = val; }
 
-    bool eol() const { return eol_; }
+    inline bool eol() const { return eol_; }
 
-    void set_eol(bool val) { eol_ = val; }
+    inline void set_eol(bool val) { eol_ = val; }
 
     void change_format(FormatId, const FormatValue &val, int start, int n);
 
@@ -196,22 +196,22 @@ public:
 
     Text &operator=(const Text &) = delete;
 
-    Align align() const { return align_; }
+    inline Align align() const { return align_; }
 
-    void set_align(Align a) { align_ = a; }
+    inline void set_align(Align a) { align_ = a; }
 
-    AlignH position() const { return position_; }
+    inline AlignH position() const { return position_; }
 
-    void set_position(AlignH val) { position_ = val; }
+    inline void set_position(AlignH val) { position_ = val; }
 
-    static loia::String plain_to_xml_text(const loia::String &s) { return muse::text_ops::xml_escape(s); }
+    static inline loia::String plain_to_xml_text(const loia::String &s) { return muse::text_ops::xml_escape(s); }
 
-    void set_plain_text(const loia::String &t) { set_xml_text(plain_to_xml_text(t)); }
+    inline void set_plain_text(const loia::String &t) { set_xml_text(plain_to_xml_text(t)); }
 
     void set_xml_text(const loia::String &);
     void set_xml_text_impl(const loia::String &);
 
-    void set_xml_text(const char *str) { set_xml_text(muse::text_ops::from_utf8(str)); }
+    inline void set_xml_text(const char *str) { set_xml_text(muse::text_ops::from_utf8(str)); }
 
     void check_custom_formatting(const loia::String &);
     loia::String xml_text() const;
@@ -222,9 +222,9 @@ public:
     double line_height() const;
     double base_line_impl() const;
 
-    bool empty() const { return xml_text().empty(); }
+    inline bool empty() const { return xml_text().empty(); }
 
-    void clear() { set_xml_text(loia::String()); }
+    inline void clear() { set_xml_text(loia::String()); }
 
     FontStyle font_style() const;
     loia::String family() const;
@@ -236,13 +236,13 @@ public:
     void set_family(const loia::String &val);
     void set_size(const double &val);
 
-    bool anchor_to_end_of_previous() const { return anchor_to_end_of_previous_; }
+    inline bool anchor_to_end_of_previous() const { return anchor_to_end_of_previous_; }
 
-    void set_anchor_to_end_of_previous(bool v) { anchor_to_end_of_previous_ = v; }
+    inline void set_anchor_to_end_of_previous(bool v) { anchor_to_end_of_previous_ = v; }
 
-    bool has_parent_segment() const { return ownership_parent() && parent()->is_segment(); }
+    inline bool has_parent_segment() const { return ownership_parent() && parent()->is_segment(); }
 
-    const Shape &high_res_shape() const { return ldata()->high_res_shape.value(); }
+    inline const Shape &high_res_shape() const { return ldata()->high_res_shape.value(); }
 
     friend struct TextBlock;
     friend struct TextFragment;
@@ -267,15 +267,15 @@ public:
     void style_changed_impl();
 
     // helper functions
-    bool has_frame() const { return frame_type_ != FrameType::NO_FRAME; }
+    inline bool has_frame() const { return frame_type_ != FrameType::NO_FRAME; }
 
-    bool circle() const { return frame_type_ == FrameType::CIRCLE; }
+    inline bool circle() const { return frame_type_ == FrameType::CIRCLE; }
 
-    bool rectangle() const { return frame_type_ == FrameType::RECTANGLE; }
+    inline bool rectangle() const { return frame_type_ == FrameType::RECTANGLE; }
 
-    TextStyleType text_style_type() const { return text_style_type_; }
+    inline TextStyleType text_style_type() const { return text_style_type_; }
 
-    void set_text_style_type(TextStyleType id) { text_style_type_ = id; }
+    inline void set_text_style_type(TextStyleType id) { text_style_type_ = id; }
 
     void init_text_style_type(TextStyleType id);
     void init_text_style_type(TextStyleType id, bool preserve_different);
@@ -284,51 +284,51 @@ public:
     static const loia::String undefined_font_family;
     static const double undefined_font_size;
 
-    bool bold() const { return font_style() & FontStyle::BOLD; }
+    inline bool bold() const { return font_style() & FontStyle::BOLD; }
 
-    bool italic() const { return font_style() & FontStyle::ITALIC; }
+    inline bool italic() const { return font_style() & FontStyle::ITALIC; }
 
-    bool underline() const { return font_style() & FontStyle::UNDERLINE; }
+    inline bool underline() const { return font_style() & FontStyle::UNDERLINE; }
 
-    bool strike() const { return font_style() & FontStyle::STRIKE; }
+    inline bool strike() const { return font_style() & FontStyle::STRIKE; }
 
-    void set_bold(bool val) { set_font_style(val ? font_style() + FontStyle::BOLD : font_style() - FontStyle::BOLD); }
+    inline void set_bold(bool val) { set_font_style(val ? font_style() + FontStyle::BOLD : font_style() - FontStyle::BOLD); }
 
-    void set_italic(bool val) { set_font_style(val ? font_style() + FontStyle::ITALIC : font_style() - FontStyle::ITALIC); }
+    inline void set_italic(bool val) { set_font_style(val ? font_style() + FontStyle::ITALIC : font_style() - FontStyle::ITALIC); }
 
-    void set_underline(bool val) { set_font_style(val ? font_style() + FontStyle::UNDERLINE : font_style() - FontStyle::UNDERLINE); }
+    inline void set_underline(bool val) { set_font_style(val ? font_style() + FontStyle::UNDERLINE : font_style() - FontStyle::UNDERLINE); }
 
-    void set_strike(bool val) { set_font_style(val ? font_style() + FontStyle::STRIKE : font_style() - FontStyle::STRIKE); }
+    inline void set_strike(bool val) { set_font_style(val ? font_style() + FontStyle::STRIKE : font_style() - FontStyle::STRIKE); }
 
     bool has_custom_formatting() const;
 
-    FrameType frame_type() const { return frame_type_; }
+    inline FrameType frame_type() const { return frame_type_; }
 
-    void set_frame_type(FrameType val) { frame_type_ = val; }
+    inline void set_frame_type(FrameType val) { frame_type_ = val; }
 
-    double text_line_spacing() const { return text_line_spacing_; }
+    inline double text_line_spacing() const { return text_line_spacing_; }
 
-    void set_text_line_spacing(double val) { text_line_spacing_ = val; }
+    inline void set_text_line_spacing(double val) { text_line_spacing_ = val; }
 
-    Color bg_color() const { return bg_color_; }
+    inline Color bg_color() const { return bg_color_; }
 
-    void set_bg_color(const Color &val) { bg_color_ = val; }
+    inline void set_bg_color(const Color &val) { bg_color_ = val; }
 
-    Color frame_color() const { return frame_color_; }
+    inline Color frame_color() const { return frame_color_; }
 
-    void set_frame_color(const Color &val) { frame_color_ = val; }
+    inline void set_frame_color(const Color &val) { frame_color_ = val; }
 
-    Spatium frame_width() const { return frame_width_; }
+    inline Spatium frame_width() const { return frame_width_; }
 
-    void set_frame_width(Spatium val) { frame_width_ = val; }
+    inline void set_frame_width(Spatium val) { frame_width_ = val; }
 
-    Spatium padding_width() const { return padding_width_; }
+    inline Spatium padding_width() const { return padding_width_; }
 
-    void set_padding_width(Spatium val) { padding_width_ = val; }
+    inline void set_padding_width(Spatium val) { padding_width_ = val; }
 
-    Spatium frame_round() const { return frame_round_; }
+    inline Spatium frame_round() const { return frame_round_; }
 
-    void set_frame_round(Spatium val) { frame_round_ = val; }
+    inline void set_frame_round(Spatium val) { frame_round_ = val; }
 
     struct LayoutData : public EngravingItem::LayoutData {
         loia::Vec<TextBlock> blocks;
@@ -338,11 +338,11 @@ public:
 
         RectF frame;
 
-        loia::usize rows() const { return blocks.size(); }
+        inline loia::usize rows() const { return blocks.size(); }
 
-        const TextBlock &text_block(loia::usize i) const { return blocks[i]; }
+        inline const TextBlock &text_block(loia::usize i) const { return blocks[i]; }
 
-        TextBlock &text_block(loia::usize i) { return blocks[i]; }
+        inline TextBlock &text_block(loia::usize i) { return blocks[i]; }
 
         ld_field<Shape> high_res_shape = {"[TextBase] highResShape", Shape()};
     };
@@ -356,41 +356,41 @@ public:
 
     //! NOTE It can only be set for some types of text, see who has the setter.
     //! At the moment it's: Text, Jump, Marker
-    bool layout_to_parent_width() const { return layout_to_parent_width_; }
+    inline bool layout_to_parent_width() const { return layout_to_parent_width_; }
 
     bool position_relative_to_notehead_rest() const;
 
-    void set_voice_assignment(VoiceAssignment v) { voice_assignment_ = v; }
+    inline void set_voice_assignment(VoiceAssignment v) { voice_assignment_ = v; }
 
-    VoiceAssignment voice_assignment() const { return voice_assignment_; }
+    inline VoiceAssignment voice_assignment() const { return voice_assignment_; }
 
-    void set_direction(DirectionV v) { direction_ = v; }
+    inline void set_direction(DirectionV v) { direction_ = v; }
 
-    DirectionV direction() const { return direction_; }
+    inline DirectionV direction() const { return direction_; }
 
-    void set_center_between_staves(AutoOnOff v) { center_between_staves_ = v; }
+    inline void set_center_between_staves(AutoOnOff v) { center_between_staves_ = v; }
 
-    AutoOnOff center_between_staves() const { return center_between_staves_; }
+    inline AutoOnOff center_between_staves() const { return center_between_staves_; }
 
     void gen_text();
 
-    double symbol_size() const { return symbol_size_; }
+    inline double symbol_size() const { return symbol_size_; }
 
-    void set_symbol_size(double v) { symbol_size_ = v; }
+    inline void set_symbol_size(double v) { symbol_size_ = v; }
 
-    double symbol_scale() const { return symbol_scale_; }
+    inline double symbol_scale() const { return symbol_scale_; }
 
-    void set_symbol_scale(double v) { symbol_scale_ = v; }
+    inline void set_symbol_scale(double v) { symbol_scale_ = v; }
 
     bool has_symbol_scale() const;
 
-    bool has_symbol_size() const { return !has_symbol_scale(); }
+    inline bool has_symbol_size() const { return !has_symbol_scale(); }
 
     double spatium_scaling() const;
 
-    double text_angle() const { return text_angle_; }
+    inline double text_angle() const { return text_angle_; }
 
-    void set_text_angle(double v) { text_angle_ = v; }
+    inline void set_text_angle(double v) { text_angle_ = v; }
 
     PointF default_pos_impl() const;
 

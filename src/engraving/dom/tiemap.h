@@ -33,10 +33,10 @@ struct Tie;
 
 struct TieMap : ElementMap {
 public:
-    TieMap() {}
+    inline TieMap() {}
 
-    Tie *find_new(Tie *o) const { return (Tie *) (ElementMap::find_new((EngravingItem *) o)); }
+    inline Tie *find_new(Tie *o) const { return (Tie *) (ElementMap::find_new((EngravingItem *) o)); }
 
-    void add(Tie *input_o, Tie *n) { ElementMap::add((EngravingItem *) input_o, (EngravingItem *) n); }
+    inline void add(Tie *input_o, Tie *n) { ElementMap::add((EngravingItem *) input_o, (EngravingItem *) n); }
 };
 } // namespace mu::engraving

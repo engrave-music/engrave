@@ -43,18 +43,18 @@ struct NoteVal {
     int string = ::mu::engraving::invalid_string_index;
     NoteHeadGroup head_group = NoteHeadGroup::HEAD_NORMAL;
 
-    NoteVal() {}
+    inline NoteVal() {}
 
-    NoteVal(int p) : pitch(p) {}
+    inline NoteVal(int p) : pitch(p) {}
 
-    bool operator==(const NoteVal &v) const noexcept {
+    inline bool operator==(const NoteVal &v) const noexcept {
         return pitch == v.pitch && velocity_override == v.velocity_override && tpc1 == v.tpc1 && tpc2 == v.tpc2 && fret == v.fret &&
                string == v.string && head_group == v.head_group;
     }
 
-    int tpc(bool concert_pitch) const { return concert_pitch ? tpc1 : tpc2; }
+    inline int tpc(bool concert_pitch) const { return concert_pitch ? tpc1 : tpc2; }
 
-    bool is_rest() const { return pitch == -1; }
+    inline bool is_rest() const { return pitch == -1; }
 };
 
 using NoteValList = loia::Vec<NoteVal>;

@@ -36,23 +36,23 @@ struct TDuration;
 struct RestVerticalClearance {
 public:
 
-    void reset() {
+    inline void reset() {
         above_ = 1000; // arbitrary high value
         below_ = 1000; // arbitrary high value
         locked_ = false;
     }
 
-    int above() const { return above_; }
+    inline int above() const { return above_; }
 
-    int below() const { return below_; }
+    inline int below() const { return below_; }
 
-    void set_above(int v) { above_ = loia::max(loia::min(above_, v), 0); }
+    inline void set_above(int v) { above_ = loia::max(loia::min(above_, v), 0); }
 
-    void set_below(int v) { below_ = loia::max(loia::min(below_, v), 0); }
+    inline void set_below(int v) { below_ = loia::max(loia::min(below_, v), 0); }
 
-    bool locked() const { return locked_; }
+    inline bool locked() const { return locked_; }
 
-    void set_locked(bool v) { locked_ = v; }
+    inline void set_locked(bool v) { locked_ = v; }
 
 private:
     int above_ = 0.0; // In space units
@@ -71,7 +71,7 @@ public:
 
     ~Rest();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         dead_slapped_ = {};
         ChordRest::clear_dom_links_for_rollback();
     }
@@ -86,9 +86,9 @@ public:
     void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
     void set_track_impl(track_idx_t val);
 
-    bool is_gap() const { return gap_; }
+    inline bool is_gap() const { return gap_; }
 
-    void set_gap(bool v) { gap_ = v; }
+    inline void set_gap(bool v) { gap_ = v; }
 
     void add_impl(EngravingItem *);
     void remove_impl(EngravingItem *);
@@ -96,7 +96,7 @@ public:
     const NoteDotData *dot(int n) const;
     const loia::Vec<NoteDotData> &dot_list() const;
 
-    int dot_line() const { return ldata()->dotline; }
+    inline int dot_line() const { return ldata()->dotline; }
 
     static int get_dotline(DurationType duration_type);
     bool accent();
@@ -107,7 +107,7 @@ public:
 
     DeadSlapped *dead_slapped() const;
 
-    DeadSlappedId dead_slapped_id() const noexcept { return dead_slapped_; }
+    inline DeadSlappedId dead_slapped_id() const noexcept { return dead_slapped_; }
 
     double up_pos_impl() const;
     double down_pos_impl() const;
@@ -115,9 +115,9 @@ public:
     double center_x() const;
     RectF number_rect() const;
 
-    bool align_with_other_rests() const { return align_with_other_rests_; }
+    inline bool align_with_other_rests() const { return align_with_other_rests_; }
 
-    void set_align_with_other_rests(bool v) { align_with_other_rests_ = v; }
+    inline void set_align_with_other_rests(bool v) { align_with_other_rests_ = v; }
 
     void local_spatium_changed_impl(double old_value, double new_value);
     PropertyValue property_default_impl(Pid) const;
@@ -127,7 +127,7 @@ public:
 
     bool should_not_be_drawn() const;
 
-    RestVerticalClearance &vertical_clearance() { return mutldata()->vertical_clearance; }
+    inline RestVerticalClearance &vertical_clearance() { return mutldata()->vertical_clearance; }
 
     struct LayoutData : public ChordRest::LayoutData {
         int dotline = -1;

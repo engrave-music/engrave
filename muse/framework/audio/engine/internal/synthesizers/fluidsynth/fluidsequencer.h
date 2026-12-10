@@ -53,11 +53,11 @@ using engine::try_emplace_checked;
 using engine::try_reserve_checked;
 
 struct FluidSequencer {
-    FluidSequencer() { seek_main_timeline(); }
+    inline FluidSequencer() { seek_main_timeline(); }
 
     // Lowers one track of the flat MPE store; the sequencer keeps only a copy of its dynamics, and
     // nothing borrowed from the store outlives this call
-    loia::Expected<void, StoreLimit> load(const mpe::TrackEvents &events) {
+    inline loia::Expected<void, StoreLimit> load(const mpe::TrackEvents &events) {
         OfflineCancellation::SequencerScope phase;
         invalidate_chunk_plan();
         const auto reset_all = [&] {
@@ -101,9 +101,9 @@ struct FluidSequencer {
         return update_main_stream_events(events);
     }
 
-    void flush_offstream() { invalidate_chunk_plan(); }
+    inline void flush_offstream() { invalidate_chunk_plan(); }
 
-    void set_active(const bool active) {
+    inline void set_active(const bool active) {
         if (is_active_ == active) {
             return;
         }
@@ -111,24 +111,24 @@ struct FluidSequencer {
         is_active_ = active;
     }
 
-    bool is_active() const { return is_active_; }
+    inline bool is_active() const { return is_active_; }
 
-    void set_playback_position(const msecs_t new_playback_position) {
+    inline void set_playback_position(const msecs_t new_playback_position) {
         invalidate_chunk_plan();
         playback_position_ = new_playback_position;
         seek_main_timeline();
     }
 
-    msecs_t playback_position() const { return playback_position_; }
+    inline msecs_t playback_position() const { return playback_position_; }
 
     using OnFlushedCallback = loia::UniqueFn<void() const>;
 
-    void set_on_main_stream_flushed(OnFlushedCallback flushed) { on_main_stream_flushed_ = loia::move(flushed); }
+    inline void set_on_main_stream_flushed(OnFlushedCallback flushed) { on_main_stream_flushed_ = loia::move(flushed); }
 
     // Builds the slice plan for the next chunk from the stream active at the start of advance().
     // Each ChunkSlice records its originating stream. Any sequencer mutation (set_playback_position,
     // load, flush_offstream) invalidates chunk_plan_ so stale slices cannot index a mutated or cleared timeline.
-    loia::Expected<void, StoreLimit> advance(const msecs_t next_msecs, Buf<ChunkSlice> &plan) {
+    inline loia::Expected<void, StoreLimit> advance(const msecs_t next_msecs, Buf<ChunkSlice> &plan) {
         plan.clear();
 
         if (!is_active_) {
@@ -151,7 +151,7 @@ struct FluidSequencer {
         return collect_slices(main_stream_events_, TimelineStream::MAIN, playback_position_.raw(), plan);
     }
 
-    loia::Expected<loia::Span<const ChunkSlice>, StoreLimit> move_playback_forward(const msecs_t next_msecs) {
+    inline loia::Expected<loia::Span<const ChunkSlice>, StoreLimit> move_playback_forward(const msecs_t next_msecs) {
         if (const auto res = advance(next_msecs, chunk_plan_); !res) {
             chunk_plan_valid_ = false;
             return loia::Unexpected(res.error());
@@ -160,7 +160,7 @@ struct FluidSequencer {
         return chunk_plan_.as_span();
     }
 
-    loia::Expected<loia::Span<const TimedMidiEvent>, StoreLimit> slice_events(const ChunkSlice &slice) const {
+    inline loia::Expected<loia::Span<const TimedMidiEvent>, StoreLimit> slice_events(const ChunkSlice &slice) const {
         if (!chunk_plan_valid_) {
             return loia::Unexpected(StoreLimit{"slice plan was invalidated by a sequencer state transition"});
         }
@@ -189,7 +189,7 @@ protected:
         return offset + loia::min(total - offset, k_sort_block_size);
     }
 
-    static loia::Expected<bool, StoreLimit> bounded_stable_sort(MidiTimeline &timeline) {
+    static inline loia::Expected<bool, StoreLimit> bounded_stable_sort(MidiTimeline &timeline) {
         const auto sorted = bounded_stable_sort_by(timeline.events, [](const TimedMidiEvent &entry) { return entry.timestamp; });
         if (!sorted.has_value() || !*sorted) {
             timeline.clear();
@@ -291,7 +291,7 @@ protected:
         return true;
     }
 
-    static bool dedup_timeline(MidiTimeline &timeline) {
+    static inline bool dedup_timeline(MidiTimeline &timeline) {
         OfflineCancellation::SequencerScope phase;
         constexpr loia::u32 k_poll_stride = 4096;
         if (OfflineCancellation::requested()) {
@@ -340,15 +340,15 @@ protected:
         return true;
     }
 
-    void invalidate_chunk_plan() {
+    inline void invalidate_chunk_plan() {
         chunk_plan_.clear();
         chunk_plan_valid_ = false;
     }
 
-    void seek_main_timeline() { main_stream_events_.seek(playback_position_.raw()); }
+    inline void seek_main_timeline() { main_stream_events_.seek(playback_position_.raw()); }
 
-    static loia::Expected<void, StoreLimit> collect_slices(MidiTimeline &timeline, const TimelineStream stream,
-                                                           const mpe::timestamp_t limit, Buf<ChunkSlice> &plan) {
+    static inline loia::Expected<void, StoreLimit> collect_slices(MidiTimeline &timeline, const TimelineStream stream,
+                                                                  const mpe::timestamp_t limit, Buf<ChunkSlice> &plan) {
         const auto total = static_cast<loia::u32>(timeline.events.size());
         while (timeline.cursor < total && timeline.events[timeline.cursor].timestamp <= limit) {
             if (OfflineCancellation::requested()) return {};
@@ -393,7 +393,7 @@ protected:
     Buf<mpe::DynamicLayer> dynamic_layers_; // ascending layer
     Buf<mpe::DynamicPoint> dynamic_points_;
 
-    loia::Expected<loia::Span<const mpe::DynamicPoint>, StoreLimit> layer_points(const mpe::DynamicLayer &layer) const noexcept {
+    inline loia::Expected<loia::Span<const mpe::DynamicPoint>, StoreLimit> layer_points(const mpe::DynamicLayer &layer) const noexcept {
         return mpe::checked_span(dynamic_points_, layer.points);
     }
 

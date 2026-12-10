@@ -58,41 +58,41 @@ struct GPTrack {
         float position = 0;
     };
 
-    GPTrack(int idx) : idx_value(idx) {}
+    inline GPTrack(int idx) : idx_value(idx) {}
 
     ~GPTrack() = default;
 
-    void set_name(const loia::String &n) { name_value = n; }
+    inline void set_name(const loia::String &n) { name_value = n; }
 
-    loia::String name() const { return name_value; }
+    inline loia::String name() const { return name_value; }
 
-    void set_short_name(const loia::String &s) { short_name_value = s; }
+    inline void set_short_name(const loia::String &s) { short_name_value = s; }
 
-    loia::String short_name() const { return short_name_value; }
+    inline loia::String short_name() const { return short_name_value; }
 
-    void set_instrument(const loia::String &s) { instrument_value = s; }
+    inline void set_instrument(const loia::String &s) { instrument_value = s; }
 
-    loia::String instrument() const { return instrument_value; }
+    inline loia::String instrument() const { return instrument_value; }
 
-    void set_rse(const RSE &r) { rse_value = r; }
+    inline void set_rse(const RSE &r) { rse_value = r; }
 
-    const RSE &rse() const { return rse_value; }
+    inline const RSE &rse() const { return rse_value; }
 
-    void set_programm(int pr) { programm_value = pr; }
+    inline void set_programm(int pr) { programm_value = pr; }
 
-    int programm() const { return programm_value; }
+    inline int programm() const { return programm_value; }
 
-    void set_midi_channel(int ch) { midi_channel_value = ch; }
+    inline void set_midi_channel(int ch) { midi_channel_value = ch; }
 
-    int midi_channel() const { return midi_channel_value; }
+    inline int midi_channel() const { return midi_channel_value; }
 
-    void set_is_guitar(bool arg) { is_guitar_value = arg; }
+    inline void set_is_guitar(bool arg) { is_guitar_value = arg; }
 
-    bool is_guitar() const { return is_guitar_value; }
+    inline bool is_guitar() const { return is_guitar_value; }
 
-    void set_staff_properties(const StaffProperties &st) { staff_properties_value = st; }
+    inline void set_staff_properties(const StaffProperties &st) { staff_properties_value = st; }
 
-    const StaffProperties &staff_properties() const { return staff_properties_value; }
+    inline const StaffProperties &staff_properties() const { return staff_properties_value; }
 
     void add_sound(Sound sound);
 
@@ -100,19 +100,19 @@ struct GPTrack {
         int bar = 0;
         float pos = 0;
 
-        bool operator<(const SoundAutomationPos &other) const noexcept {
+        inline bool operator<(const SoundAutomationPos &other) const noexcept {
             if (bar != other.bar) return bar < other.bar;
             return pos < other.pos;
         }
     };
 
-    void add_sound_automation(SoundAutomation val) { automations.emplace(SoundAutomationPos{val.bar, val.position}, val); }
+    inline void add_sound_automation(SoundAutomation val) { automations.emplace(SoundAutomationPos{val.bar, val.position}, val); }
 
-    const loia::HashMap<loia::String, Sound> &sounds() const { return sounds_value; }
+    inline const loia::HashMap<loia::String, Sound> &sounds() const { return sounds_value; }
 
-    const loia::BTreeMap<SoundAutomationPos, SoundAutomation> &sound_automations() const { return automations; }
+    inline const loia::BTreeMap<SoundAutomationPos, SoundAutomation> &sound_automations() const { return automations; }
 
-    loia::Vec<InstrumentString> strings() const {
+    inline loia::Vec<InstrumentString> strings() const {
         loia::Vec<InstrumentString> ss;
         for (loia::usize i = 0; i < staff_properties_value.tuning.size(); ++i) {
             ss.push_back({static_cast<int>(i + 1), staff_properties_value.tuning[i]});
@@ -121,31 +121,31 @@ struct GPTrack {
         return ss;
     }
 
-    void set_staff_count(loia::usize n) { staff_count_value = n; }
+    inline void set_staff_count(loia::usize n) { staff_count_value = n; }
 
-    loia::usize staff_count() const { return staff_count_value; }
+    inline loia::usize staff_count() const { return staff_count_value; }
 
-    void set_transpose(int t) { transpose_value = t; }
+    inline void set_transpose(int t) { transpose_value = t; }
 
-    int transpose() const { return transpose_value; }
+    inline int transpose() const { return transpose_value; }
 
-    void add_diagram(loia::Pair<int, Diagram> &&d) { diagrams.insert(loia::move(d)); }
+    inline void add_diagram(loia::Pair<int, Diagram> &&d) { diagrams.insert(loia::move(d)); }
 
-    const loia::HashMap<int, Diagram> &diagram() const { return diagrams; }
+    inline const loia::HashMap<int, Diagram> &diagram() const { return diagrams; }
 
-    void set_lyrics(const loia::String &l) { lyrics_value = l; }
+    inline void set_lyrics(const loia::String &l) { lyrics_value = l; }
 
-    const loia::String &lyrics() const { return lyrics_value; }
+    inline const loia::String &lyrics() const { return lyrics_value; }
 
-    void set_lyrics_offset(int n) { lyrics_offset_value = n; }
+    inline void set_lyrics_offset(int n) { lyrics_offset_value = n; }
 
-    int lyrics_offset() const { return lyrics_offset_value; }
+    inline int lyrics_offset() const { return lyrics_offset_value; }
 
-    void set_line_count(int n) { line_count_value = n; }
+    inline void set_line_count(int n) { line_count_value = n; }
 
-    int line_count() const { return line_count_value; }
+    inline int line_count() const { return line_count_value; }
 
-    int idx() const { return idx_value; }
+    inline int idx() const { return idx_value; }
 
 protected:
 

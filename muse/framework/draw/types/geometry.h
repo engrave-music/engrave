@@ -300,7 +300,7 @@ using SizeF = SizeX<double>;
 struct ScaleF : SizeX<double> {
     ScaleF() noexcept = default;
 
-    ScaleF(double w, double h) noexcept : SizeX<double>(w, h) {}
+    inline ScaleF(double w, double h) noexcept : SizeX<double>(w, h) {}
 };
 
 // ====================================

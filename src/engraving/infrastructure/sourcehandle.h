@@ -42,7 +42,7 @@ template <>
 struct Hash<mu::engraving::SourceHandle> {
     using is_avalanching = void;
 
-    [[nodiscard]] u64 operator()(const mu::engraving::SourceHandle &h) const noexcept {
+    [[nodiscard]] inline u64 operator()(const mu::engraving::SourceHandle &h) const noexcept {
         return hash_combine(hash_u64(h.document), Hash<mu::engraving::DomId>{}(h.id));
     }
 };

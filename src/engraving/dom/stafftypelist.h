@@ -43,13 +43,13 @@ struct StaffTypeList {
     bool is_staff_type_start_from(const Fraction &) const;
     void move_staff_type(const Fraction &from, const Fraction &to);
 
-    bool unique_staff_type() const { return staff_type_changes_.empty(); }
+    inline bool unique_staff_type() const { return staff_type_changes_.empty(); }
 
     loia::Pair<int, int> staff_type_range(const Fraction &) const;
 
-    const loia::FlatMap<int, loia::Box<StaffType>> &staff_type_changes() const { return staff_type_changes_; }
+    inline const loia::FlatMap<int, loia::Box<StaffType>> &staff_type_changes() const { return staff_type_changes_; }
 
-    void copy_from_for_checkpoint(const StaffTypeList &other) {
+    inline void copy_from_for_checkpoint(const StaffTypeList &other) {
         first_staff_type_ = other.first_staff_type_;
         staff_type_changes_.clear();
         for (const auto &[tick, st] : other.staff_type_changes_) {

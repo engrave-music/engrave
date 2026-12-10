@@ -39,13 +39,13 @@ struct OfflineControl {
     void set_immediate(volume_db_t volume, balance_t pan, bool muted);
     bool muted() const;
 
-    void set_output_spec(const OutputSpec &spec) {
+    inline void set_output_spec(const OutputSpec &spec) {
         if (output_spec_ == spec) return;
         output_spec_ = spec;
         on_output_spec_changed(spec);
     }
 
-    void process(float *buffer, samples_t frames) {
+    inline void process(float *buffer, samples_t frames) {
         if (enabled_) do_self_process(buffer, frames);
     }
 

@@ -90,7 +90,7 @@ struct Index {
     loia::Vec<loia::Optional<loia::u32>> time_from; // per global measure: the measure whose time applies
     loia::Vec<loia::Optional<loia::u32>> key_from;  // per global measure: the measure whose key applies
 
-    const EventEntry &entry(const Event &event) const { return events[event_of.at(&event)]; }
+    inline const EventEntry &entry(const Event &event) const { return events[event_of.at(&event)]; }
 
     const EventEntry *find_event(loia::StrView id) const;
     const NoteEntry<Note> *find_note(loia::StrView id) const;

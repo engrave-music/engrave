@@ -18,7 +18,7 @@ struct RuntimeFontsOwner {
     loia::ThreadId owner = loia::this_thread::id();
     bool installed = true;
 
-    void check() const noexcept {
+    inline void check() const noexcept {
         if (!installed) {
             loia::panic("Runtime font services are not installed");
         }
@@ -29,10 +29,11 @@ struct RuntimeFontsOwner {
 };
 
 struct RuntimeFontsEngine {
-    RuntimeFontsEngine(const RuntimeFontsOwner &owner, loia::Arc<RuntimeCacheStore> cache_store, loia::Box<muse::draw::FontsEngine> engine)
+    inline RuntimeFontsEngine(const RuntimeFontsOwner &owner, loia::Arc<RuntimeCacheStore> cache_store,
+                              loia::Box<muse::draw::FontsEngine> engine)
         : owner_(owner), cache_store_(loia::move(cache_store)), engine_(loia::move(engine)) {}
 
-    ~RuntimeFontsEngine() {
+    inline ~RuntimeFontsEngine() {
         engine_.reset();
         cache_store_.reset();
     }
@@ -40,51 +41,53 @@ struct RuntimeFontsEngine {
     // The caller has already checked ownership and prepared the new engine.
     // Replacing the engine drops every upstream cached face, so replacements
     // and reactivations cannot keep using the old face.
-    void set_engine(loia::Optional<loia::Box<muse::draw::FontsEngine>> engine) noexcept { engine_ = loia::move(engine); }
+    inline void set_engine(loia::Optional<loia::Box<muse::draw::FontsEngine>> engine) noexcept { engine_ = loia::move(engine); }
 
-    void clear_loaded_faces() {
+    inline void clear_loaded_faces() {
         owner_.check();
         if (engine_) {
             (*engine_)->clear_loaded_faces();
         }
     }
 
-    double line_spacing(const muse::draw::Font &f) const { return engine()->line_spacing(f); }
+    inline double line_spacing(const muse::draw::Font &f) const { return engine()->line_spacing(f); }
 
-    double x_height(const muse::draw::Font &f) const { return engine()->x_height(f); }
+    inline double x_height(const muse::draw::Font &f) const { return engine()->x_height(f); }
 
-    double height(const muse::draw::Font &f) const { return engine()->height(f); }
+    inline double height(const muse::draw::Font &f) const { return engine()->height(f); }
 
-    double cap_height(const muse::draw::Font &f) const { return engine()->cap_height(f); }
+    inline double cap_height(const muse::draw::Font &f) const { return engine()->cap_height(f); }
 
-    double ascent(const muse::draw::Font &f) const { return engine()->ascent(f); }
+    inline double ascent(const muse::draw::Font &f) const { return engine()->ascent(f); }
 
-    double descent(const muse::draw::Font &f) const { return engine()->descent(f); }
+    inline double descent(const muse::draw::Font &f) const { return engine()->descent(f); }
 
-    double underline_pos(const muse::draw::Font &f) const { return engine()->underline_pos(f); }
+    inline double underline_pos(const muse::draw::Font &f) const { return engine()->underline_pos(f); }
 
-    double line_width(const muse::draw::Font &f) const { return engine()->line_width(f); }
+    inline double line_width(const muse::draw::Font &f) const { return engine()->line_width(f); }
 
-    double strike_out_pos(const muse::draw::Font &f) const { return engine()->strike_out_pos(f); }
+    inline double strike_out_pos(const muse::draw::Font &f) const { return engine()->strike_out_pos(f); }
 
-    bool in_font(const muse::draw::Font &f, char32_t ucs4) const { return engine()->in_font(f, ucs4); }
+    inline bool in_font(const muse::draw::Font &f, char32_t ucs4) const { return engine()->in_font(f, ucs4); }
 
-    double horizontal_advance(const muse::draw::Font &f, const char32_t &ch) const { return engine()->horizontal_advance(f, ch); }
+    inline double horizontal_advance(const muse::draw::Font &f, const char32_t &ch) const { return engine()->horizontal_advance(f, ch); }
 
-    double horizontal_advance(const muse::draw::Font &f, loia::Span<const char32_t> text) const {
+    inline double horizontal_advance(const muse::draw::Font &f, loia::Span<const char32_t> text) const {
         return engine()->horizontal_advance(f, text);
     }
 
-    muse::RectF bounding_rect(const muse::draw::Font &f, const char32_t &ch) const { return engine()->bounding_rect(f, ch); }
+    inline muse::RectF bounding_rect(const muse::draw::Font &f, const char32_t &ch) const { return engine()->bounding_rect(f, ch); }
 
-    muse::RectF bounding_rect(const muse::draw::Font &f, loia::Span<const char32_t> text) const { return engine()->bounding_rect(f, text); }
+    inline muse::RectF bounding_rect(const muse::draw::Font &f, loia::Span<const char32_t> text) const {
+        return engine()->bounding_rect(f, text);
+    }
 
-    muse::RectF tight_bounding_rect(const muse::draw::Font &f, loia::Span<const char32_t> text) const {
+    inline muse::RectF tight_bounding_rect(const muse::draw::Font &f, loia::Span<const char32_t> text) const {
         return engine()->tight_bounding_rect(f, text);
     }
 
 private:
-    const muse::draw::FontsEngine *engine() const {
+    inline const muse::draw::FontsEngine *engine() const {
         owner_.check();
         if (!engine_) {
             loia::panic("Runtime font engine is not initialized");

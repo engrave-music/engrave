@@ -39,11 +39,11 @@ struct ClefTypeList {
     ClefType concert_clef = ClefType::G;
     ClefType transposing_clef = ClefType::G;
 
-    ClefTypeList() {}
+    inline ClefTypeList() {}
 
-    ClefTypeList(ClefType a, ClefType b) : concert_clef(a), transposing_clef(b) {}
+    inline ClefTypeList(ClefType a, ClefType b) : concert_clef(a), transposing_clef(b) {}
 
-    ClefTypeList(ClefType a) : concert_clef(a), transposing_clef(a) {}
+    inline ClefTypeList(ClefType a) : concert_clef(a), transposing_clef(a) {}
 
     bool operator==(const ClefTypeList &t) const noexcept;
 };
@@ -60,15 +60,15 @@ struct ClefInfo {
     SymId sym_id_ = SymId::NO_SYM;
     StaffGroup staff_group_ = StaffGroup::STANDARD;
 
-    static int line(ClefType t) { return ::mu::engraving::ClefInfo::clef_table[int(t)].line_; }
+    static inline int line(ClefType t) { return ::mu::engraving::ClefInfo::clef_table[int(t)].line_; }
 
-    static int pitch_offset(ClefType t) { return ::mu::engraving::ClefInfo::clef_table[int(t)].pitch_offset_; }
+    static inline int pitch_offset(ClefType t) { return ::mu::engraving::ClefInfo::clef_table[int(t)].pitch_offset_; }
 
-    static SymId sym_id(ClefType t) { return ::mu::engraving::ClefInfo::clef_table[int(t)].sym_id_; }
+    static inline SymId sym_id(ClefType t) { return ::mu::engraving::ClefInfo::clef_table[int(t)].sym_id_; }
 
-    static const signed char *lines(ClefType t) { return ::mu::engraving::ClefInfo::clef_table[int(t)].lines_; }
+    static inline const signed char *lines(ClefType t) { return ::mu::engraving::ClefInfo::clef_table[int(t)].lines_; }
 
-    static StaffGroup staff_group(ClefType t) { return ::mu::engraving::ClefInfo::clef_table[int(t)].staff_group_; }
+    static inline StaffGroup staff_group(ClefType t) { return ::mu::engraving::ClefInfo::clef_table[int(t)].staff_group_; }
 };
 
 ///    Graphic representation of a clef.
@@ -84,17 +84,17 @@ public:
 
     double mag_impl() const;
 
-    Segment *segment() const { return (Segment *) ownership_parent(); }
+    inline Segment *segment() const { return (Segment *) ownership_parent(); }
 
-    Measure *measure() const { return (Measure *) ownership_parent()->ownership_parent(); }
+    inline Measure *measure() const { return (Measure *) ownership_parent()->ownership_parent(); }
 
     bool is_small() const;
 
     void set_small(bool val);
 
-    bool show_courtesy() const { return show_courtesy_; }
+    inline bool show_courtesy() const { return show_courtesy_; }
 
-    void set_show_courtesy(bool v) { show_courtesy_ = v; }
+    inline void set_show_courtesy(bool v) { show_courtesy_ = v; }
 
     Clef *other_clef();
 
@@ -102,24 +102,24 @@ public:
     ClefType display_clef_type(bool *compatible = nullptr) const;
     void set_clef_type(ClefType i);
 
-    bool is_courtesy() const { return is_courtesy_; }
+    inline bool is_courtesy() const { return is_courtesy_; }
 
-    void set_is_courtesy(const bool v) { is_courtesy_ = v; }
+    inline void set_is_courtesy(const bool v) { is_courtesy_ = v; }
 
-    void set_for_instrument_change(bool for_instrument_change) { for_instrument_change_ = for_instrument_change; }
+    inline void set_for_instrument_change(bool for_instrument_change) { for_instrument_change_ = for_instrument_change; }
 
-    bool for_instrument_change() const { return for_instrument_change_; }
+    inline bool for_instrument_change() const { return for_instrument_change_; }
 
-    ClefTypeList clef_type_list() const { return clef_types_; }
+    inline ClefTypeList clef_type_list() const { return clef_types_; }
 
-    ClefType concert_clef() const { return clef_types_.concert_clef; }
+    inline ClefType concert_clef() const { return clef_types_.concert_clef; }
 
-    ClefType transposing_clef() const { return clef_types_.transposing_clef; }
+    inline ClefType transposing_clef() const { return clef_types_.transposing_clef; }
 
     void set_concert_clef(ClefType val);
     void set_transposing_clef(ClefType val);
 
-    void set_clef_type(const ClefTypeList &ctl) { clef_types_ = ctl; }
+    inline void set_clef_type(const ClefTypeList &ctl) { clef_types_ = ctl; }
 
     void spatium_changed_impl(double old_value, double new_value);
 
@@ -133,15 +133,15 @@ public:
 
     void change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps);
 
-    ClefToBarlinePosition clef_to_barline_position() const { return clef_to_barline_position_; }
+    inline ClefToBarlinePosition clef_to_barline_position() const { return clef_to_barline_position_; }
 
-    void set_clef_to_barline_position(ClefToBarlinePosition val) { clef_to_barline_position_ = val; }
+    inline void set_clef_to_barline_position(ClefToBarlinePosition val) { clef_to_barline_position_ = val; }
 
     bool is_header() const;
 
-    bool is_trailer() const { return is_trailer_; }
+    inline bool is_trailer() const { return is_trailer_; }
 
-    void set_is_trailer(bool val) { is_trailer_ = val; }
+    inline void set_is_trailer(bool val) { is_trailer_ = val; }
 
     bool is_mid_measure_clef() const;
 

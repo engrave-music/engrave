@@ -44,12 +44,12 @@ public:
     };
     DECLARE_LAYOUTDATA_METHODS(Expression)
 
-    PlacementV placement_impl() const {
+    inline PlacementV placement_impl() const {
         const auto *ld = ldata();
         return is_layout_data_current() && ld->voice_placement ? *ld->voice_placement : directed_placement();
     }
 
-    Segment *segment() const { return to_segment(ownership_parent()); }
+    inline Segment *segment() const { return to_segment(ownership_parent()); }
 
     PropertyValue property_default_impl(Pid id) const;
 

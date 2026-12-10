@@ -53,7 +53,7 @@ using TrackIdentityKey = loia::Pair<loia::String, loia::String>;
 struct TrackIdentityKeyHash {
     using is_avalanching = void;
 
-    [[nodiscard]] loia::usize operator()(const TrackIdentityKey &key) const noexcept {
+    [[nodiscard]] inline loia::usize operator()(const TrackIdentityKey &key) const noexcept {
         loia::u64 h = key.first.hash();
         h ^= key.second.hash() + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
         return static_cast<loia::usize>(h);
@@ -61,20 +61,20 @@ struct TrackIdentityKeyHash {
 };
 
 struct TrackIdentityKeyEqual {
-    [[nodiscard]] bool operator()(const TrackIdentityKey &a, const TrackIdentityKey &b) const noexcept { return a == b; }
+    [[nodiscard]] inline bool operator()(const TrackIdentityKey &a, const TrackIdentityKey &b) const noexcept { return a == b; }
 };
 
 struct LoiaStringHash {
     using is_transparent = void;
     using is_avalanching = void;
 
-    [[nodiscard]] loia::usize operator()(loia::StrView sv) const noexcept { return static_cast<loia::usize>(sv.hash()); }
+    [[nodiscard]] inline loia::usize operator()(loia::StrView sv) const noexcept { return static_cast<loia::usize>(sv.hash()); }
 };
 
 struct LoiaStringEqual {
     using is_transparent = void;
 
-    [[nodiscard]] bool operator()(loia::StrView a, loia::StrView b) const noexcept { return a == b; }
+    [[nodiscard]] inline bool operator()(loia::StrView a, loia::StrView b) const noexcept { return a == b; }
 };
 
 using TrackSoloMuteMap = loia::HashMap<TrackIdentityKey, TrackSoloMute, TrackIdentityKeyHash, TrackIdentityKeyEqual>;
@@ -93,7 +93,7 @@ struct ScoreAudioMixDefaults {
     loia::HashMap<loia::String, TrackSoloMuteMap, LoiaStringHash, LoiaStringEqual> excerpt_tracks_by_name;
     loia::Vec<TrackSoloMuteMap> excerpt_tracks_by_index;
 
-    const TrackSoloMuteMap *get_excerpt_map(int excerpt_id, loia::StrView excerpt_name = {}) const noexcept {
+    inline const TrackSoloMuteMap *get_excerpt_map(int excerpt_id, loia::StrView excerpt_name = {}) const noexcept {
         if (!excerpt_name.empty()) {
             auto it = excerpt_tracks_by_name.find(excerpt_name);
             if (it != excerpt_tracks_by_name.end()) return &it->second;
@@ -104,7 +104,7 @@ struct ScoreAudioMixDefaults {
         return nullptr;
     }
 
-    bool is_neutral(int excerpt_id = -1, loia::StrView excerpt_name = {}) const noexcept {
+    inline bool is_neutral(int excerpt_id = -1, loia::StrView excerpt_name = {}) const noexcept {
         if (!(master == AudioOutputParams{})) return false;
         if (excerpt_id < 0) {
             for ([[maybe_unused]] const auto &[identity, output] : tracks) {

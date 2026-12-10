@@ -153,7 +153,7 @@ private:
 
         loia::Vec<GuitarBend *> guitar_bends;
 
-        ElementsToLayout(System *s) : system(s) {}
+        inline ElementsToLayout(System *s) : system(s) {}
     };
 
     static void collect_elements_to_layout(Measure *measure, ElementsToLayout &elements, const LayoutContext &ctx);

@@ -304,7 +304,7 @@ template <>
 struct Hash<mu::engraving::DomId> {
     using is_avalanching = void;
 
-    [[nodiscard]] u64 operator()(const mu::engraving::DomId &id) const noexcept {
+    [[nodiscard]] inline u64 operator()(const mu::engraving::DomId &id) const noexcept {
         const u64 packed = (static_cast<u64>(id.gen_type) << 32) | static_cast<u64>(id.slot);
         return hash_u64(packed);
     }

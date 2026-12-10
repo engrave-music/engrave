@@ -35,7 +35,7 @@ struct EngravingFont;
 
 struct EngravingFontsProvider {
 
-    explicit EngravingFontsProvider(muse::draw::FontProvider &font_provider) : font_provider_(font_provider) {}
+    inline explicit EngravingFontsProvider(muse::draw::FontProvider &font_provider) : font_provider_(font_provider) {}
 
     void deinit();
 

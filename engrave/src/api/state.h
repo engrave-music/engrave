@@ -60,7 +60,9 @@ struct EngineState {
 
     static void release(loia::Arc<EngineState> state) noexcept;
 
-    void check_thread() const noexcept { check(loia::this_thread::id() == owner, "engrave called from a thread other than the Engine's"); }
+    inline void check_thread() const noexcept {
+        check(loia::this_thread::id() == owner, "engrave called from a thread other than the Engine's");
+    }
 };
 
 struct Engine::Impl {
@@ -123,7 +125,7 @@ struct Document::Impl {
     bool poisoned = false;
     void bind_layout_boundary(mu::engraving::MasterScore &master, LayoutOutputs &outputs);
 
-    mu::engraving::rendering::score::LayoutDataStore &adopt_layout_output(mu::engraving::Score &score) {
+    inline mu::engraving::rendering::score::LayoutDataStore &adopt_layout_output(mu::engraving::Score &score) {
         return adopt_layout_output(score, layout_outputs);
     }
 
@@ -141,7 +143,7 @@ loia::UniqueFn<void() const> &on_png_encoders_joined_for_test();
 } // namespace api
 
 struct DocumentAccess {
-    static Document::Impl &impl(Document &document) { return *document.impl_; }
+    static inline Document::Impl &impl(Document &document) { return *document.impl_; }
 
     static mu::engraving::MasterScore *master_score(Document &document);
     static music::ScoreProject &project(Document &document);

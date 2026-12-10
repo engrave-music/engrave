@@ -83,7 +83,7 @@ struct XmlStreamWriter {
         start_element(name, loia::Span<const Attribute>(attrs, N));
     }
 
-    void start_element(const char *name, loia::Span<const Attribute> attrs = {}) { start_element(loia::StrView(name), attrs); }
+    inline void start_element(const char *name, loia::Span<const Attribute> attrs = {}) { start_element(loia::StrView(name), attrs); }
 
     template <loia::usize N>
     void start_element(const char *name, const Attribute (&attrs)[N]) {

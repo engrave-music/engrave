@@ -82,7 +82,7 @@ struct StemLayout {
 
     static double tab_stem_length(const Chord *item, const StaffType *st);
 
-    static double tab_stem_pos_x() { return ::mu::engraving::rendering::score::StemLayout::stafftype_tab_defaultstemposx; }
+    static inline double tab_stem_pos_x() { return ::mu::engraving::rendering::score::StemLayout::stafftype_tab_defaultstemposx; }
 
     static double tab_rest_stem_pos_y(const ChordRest *item, const StaffType *st);
     static PointF tab_stem_pos(const Chord *item, const StaffType *st);

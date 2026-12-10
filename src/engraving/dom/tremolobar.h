@@ -41,27 +41,27 @@ private:
 
 public:
 
-    PitchValues &points() { return points_; }
+    inline PitchValues &points() { return points_; }
 
-    const PitchValues &points() const { return points_; }
+    inline const PitchValues &points() const { return points_; }
 
-    void set_points(const PitchValues &p) { points_ = p; }
+    inline void set_points(const PitchValues &p) { points_ = p; }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid) const;
 
-    double user_mag() const { return user_mag_; }
+    inline double user_mag() const { return user_mag_; }
 
-    void set_user_mag(double m) { user_mag_ = m; }
+    inline void set_user_mag(double m) { user_mag_ = m; }
 
-    void set_line_width(Spatium v) { lw_ = v; }
+    inline void set_line_width(Spatium v) { lw_ = v; }
 
-    Spatium line_width() const { return lw_; }
+    inline Spatium line_width() const { return lw_; }
 
-    bool play() const { return play_; }
+    inline bool play() const { return play_; }
 
-    void set_play(bool val) { play_ = val; }
+    inline void set_play(bool val) { play_ = val; }
 
     struct LayoutData : public EngravingItem::LayoutData {
         PolygonF polygon;

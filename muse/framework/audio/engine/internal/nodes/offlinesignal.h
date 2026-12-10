@@ -31,13 +31,13 @@ struct OfflineSignal {
 
     bool is_silent() const;
 
-    void set_output_spec(const OutputSpec &spec) {
+    inline void set_output_spec(const OutputSpec &spec) {
         if (output_spec_ == spec) return;
         output_spec_ = spec;
         on_output_spec_changed(spec);
     }
 
-    void process(float *buffer, samples_t frames) { do_self_process(buffer, frames); }
+    inline void process(float *buffer, samples_t frames) { do_self_process(buffer, frames); }
 
 private:
     OutputSpec output_spec_;

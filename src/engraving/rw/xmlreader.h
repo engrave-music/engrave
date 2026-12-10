@@ -37,11 +37,11 @@ struct XmlReader : muse::XmlStreamReader {
 
     XmlReader() = default;
 
-    XmlReader(loia::Span<const loia::u8> d) : XmlStreamReader(d) {}
+    inline XmlReader(loia::Span<const loia::u8> d) : XmlStreamReader(d) {}
 
-    XmlReader(loia::StrView d) : XmlStreamReader(d) {}
+    inline XmlReader(loia::StrView d) : XmlStreamReader(d) {}
 
-    XmlReader(muse::io::IODevice *d) : XmlStreamReader(d) {}
+    inline XmlReader(muse::io::IODevice *d) : XmlStreamReader(d) {}
 
     XmlReader(const XmlReader &) = delete;
     XmlReader &operator=(const XmlReader &) = delete;
@@ -50,9 +50,9 @@ struct XmlReader : muse::XmlStreamReader {
 
     void unknown();
 
-    bool read_bool() { return XmlStreamReader::read_int(); }
+    inline bool read_bool() { return XmlStreamReader::read_int(); }
 
-    double read_double(bool *ok = nullptr) { return XmlStreamReader::read_double(ok); }
+    inline double read_double(bool *ok = nullptr) { return XmlStreamReader::read_double(ok); }
 
     double read_double(double min, double max);
 
@@ -64,12 +64,12 @@ struct XmlReader : muse::XmlStreamReader {
     Fraction read_fraction();
     loia::String read_xml();
 
-    void set_doc_name(const loia::String &s) { doc_name_ = s; }
+    inline void set_doc_name(const loia::String &s) { doc_name_ = s; }
 
-    loia::String doc_name() const { return doc_name_; }
+    inline loia::String doc_name() const { return doc_name_; }
 
     // for reading old files (< 3.01)
-    void set_byte_offset_adjustment(loia::i64 val) { byte_offset_adjustment_ = val; }
+    inline void set_byte_offset_adjustment(loia::i64 val) { byte_offset_adjustment_ = val; }
 
 private:
 

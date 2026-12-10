@@ -35,7 +35,7 @@ public:
     TextLine(DummyParentOr<EngravingItem> parent, bool system = false);
     TextLine(const TextLine &);
 
-    ~TextLine() {}
+    inline ~TextLine() {}
 
     void change_property_impl(Pid id, const PropertyValue &, PropertyFlags ps);
 

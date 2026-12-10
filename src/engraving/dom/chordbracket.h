@@ -39,11 +39,11 @@ public:
 
     void reset_impl();
 
-    Spatium hook_length() const { return hook_length_; }
+    inline Spatium hook_length() const { return hook_length_; }
 
-    DirectionV hook_pos() const { return hook_pos_; }
+    inline DirectionV hook_pos() const { return hook_pos_; }
 
-    bool right_side() const { return right_side_; }
+    inline bool right_side() const { return right_side_; }
 
 private:
     friend struct Factory;

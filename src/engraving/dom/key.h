@@ -70,44 +70,44 @@ struct KeySigEvent {
     void set_custom(bool val);
     void print() const;
 
-    Key concert_key() const { return concert_key_; }
+    inline Key concert_key() const { return concert_key_; }
 
-    Key key() const { return key_; }
+    inline Key key() const { return key_; }
 
-    KeyMode mode() const { return mode_; }
+    inline KeyMode mode() const { return mode_; }
 
-    void set_mode(KeyMode m) { mode_ = m; }
+    inline void set_mode(KeyMode m) { mode_ = m; }
 
-    bool custom() const { return custom_; }
+    inline bool custom() const { return custom_; }
 
     // Per key signature override of the Jianpu digit and mode mapping.
-    JianpuNumbering jianpu_numbering() const { return jianpu_numbering_; }
+    inline JianpuNumbering jianpu_numbering() const { return jianpu_numbering_; }
 
-    void set_jianpu_numbering(JianpuNumbering v) { jianpu_numbering_ = v; }
+    inline void set_jianpu_numbering(JianpuNumbering v) { jianpu_numbering_ = v; }
 
-    Key jianpu_tonic_key() const { return jianpu_tonic_key_; }
+    inline Key jianpu_tonic_key() const { return jianpu_tonic_key_; }
 
-    void set_jianpu_tonic_key(Key v) { jianpu_tonic_key_ = v; }
+    inline void set_jianpu_tonic_key(Key v) { jianpu_tonic_key_ = v; }
 
-    KeyMode jianpu_tonic_mode() const { return jianpu_tonic_mode_; }
+    inline KeyMode jianpu_tonic_mode() const { return jianpu_tonic_mode_; }
 
-    void set_jianpu_tonic_mode(KeyMode v) { jianpu_tonic_mode_ = v; }
+    inline void set_jianpu_tonic_mode(KeyMode v) { jianpu_tonic_mode_ = v; }
 
-    bool is_valid() const { return key_ != Key::INVALID; }
+    inline bool is_valid() const { return key_ != Key::INVALID; }
 
-    bool is_atonal() const { return mode_ == KeyMode::NONE; }
+    inline bool is_atonal() const { return mode_ == KeyMode::NONE; }
 
-    void set_for_instrument_change(bool for_instrument_change) { for_instrument_change_ = for_instrument_change; }
+    inline void set_for_instrument_change(bool for_instrument_change) { for_instrument_change_ = for_instrument_change; }
 
-    bool for_instrument_change() const { return for_instrument_change_; }
+    inline bool for_instrument_change() const { return for_instrument_change_; }
 
     void init_from_subtype(int);      // for backward compatibility
     int deg_in_key(int degree) const; // return "absolute degree"
     SymId sym_in_key(SymId sym, int degree) const;
 
-    loia::Vec<CustDef> &custom_key_defs() { return custom_key_defs_; }
+    inline loia::Vec<CustDef> &custom_key_defs() { return custom_key_defs_; }
 
-    const loia::Vec<CustDef> &custom_key_defs() const { return custom_key_defs_; }
+    inline const loia::Vec<CustDef> &custom_key_defs() const { return custom_key_defs_; }
 
 private:
 
@@ -135,7 +135,7 @@ inline const int min_acc_state = 0;
 inline const int max_acc_state = 75;
 
 struct AccidentalState {
-    AccidentalState() {}
+    inline AccidentalState() {}
 
     void init(Key key);
     void init(const KeySigEvent &);

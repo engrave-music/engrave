@@ -69,28 +69,28 @@ struct TextStyle {
     loia::Array<TextStyleProperty, ::mu::engraving::text_style_size> properties;
     OffsetSids offset_sids;
 
-    auto begin() { return properties.begin(); }
+    inline auto begin() { return properties.begin(); }
 
-    auto end() { return properties.end(); }
+    inline auto end() { return properties.end(); }
 
-    auto begin() const { return properties.begin(); }
+    inline auto begin() const { return properties.begin(); }
 
-    auto end() const { return properties.end(); }
+    inline auto end() const { return properties.end(); }
 
-    auto size() const { return properties.size(); }
+    inline auto size() const { return properties.size(); }
 
-    auto &operator[](loia::usize i) { return properties[i]; }
+    inline auto &operator[](loia::usize i) { return properties[i]; }
 
-    const auto &operator[](loia::usize i) const { return properties[i]; }
+    inline const auto &operator[](loia::usize i) const { return properties[i]; }
 
-    auto &at(loia::usize i) {
+    inline auto &at(loia::usize i) {
         if (i >= properties.size()) {
             loia::panic("TextStyle::at");
         }
         return properties[i];
     }
 
-    const auto &at(loia::usize i) const {
+    inline const auto &at(loia::usize i) const {
         if (i >= properties.size()) {
             loia::panic("TextStyle::at");
         }

@@ -40,17 +40,17 @@ struct LinearGradient {
 
     LinearGradient() = default;
 
-    LinearGradient(const PointF &start, const PointF &final_stop) : start_(start), final_stop_(final_stop) {}
+    inline LinearGradient(const PointF &start, const PointF &final_stop) : start_(start), final_stop_(final_stop) {}
 
     inline const PointF &start() const { return start_; }
 
-    void set_start(const PointF &start) { start_ = start; }
+    inline void set_start(const PointF &start) { start_ = start; }
 
     inline const PointF &final_stop() const { return final_stop_; }
 
-    void set_final_stop(const PointF &final_stop) { final_stop_ = final_stop; }
+    inline void set_final_stop(const PointF &final_stop) { final_stop_ = final_stop; }
 
-    void set_color_at(double position, const Color &color) {
+    inline void set_color_at(double position, const Color &color) {
         for (ColorStop &stop : color_stops_) {
             if (real_is_equal(stop.position, position)) {
                 stop.color = color;
@@ -76,13 +76,13 @@ private:
 };
 
 struct Brush {
-    Brush() {}
+    inline Brush() {}
 
-    Brush(BrushStyle style) : style_(style) {}
+    inline Brush(BrushStyle style) : style_(style) {}
 
-    Brush(const Color &color) : color_(color) {}
+    inline Brush(const Color &color) : color_(color) {}
 
-    Brush(const LinearGradient &gradient) : style_(BrushStyle::LINEAR_GRADIENT_PATTERN), linear_gradient_(gradient) {}
+    inline Brush(const LinearGradient &gradient) : style_(BrushStyle::LINEAR_GRADIENT_PATTERN), linear_gradient_(gradient) {}
 
     inline bool operator==(const Brush &o) const {
         if (style_ != o.style_) {
@@ -98,15 +98,15 @@ struct Brush {
 
     inline BrushStyle style() const { return style_; }
 
-    void set_style(BrushStyle style) { style_ = style; }
+    inline void set_style(BrushStyle style) { style_ = style; }
 
     inline const Color &color() const { return color_; }
 
-    void set_color(const Color &color) { color_ = color; }
+    inline void set_color(const Color &color) { color_ = color; }
 
     inline const LinearGradient &linear_gradient() const { return linear_gradient_; }
 
-    void set_linear_gradient(const LinearGradient &gradient) {
+    inline void set_linear_gradient(const LinearGradient &gradient) {
         style_ = BrushStyle::LINEAR_GRADIENT_PATTERN;
         linear_gradient_ = gradient;
     }

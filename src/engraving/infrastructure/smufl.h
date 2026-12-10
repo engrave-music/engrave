@@ -35,7 +35,7 @@ struct Smufl {
         char32_t smufl_code = 0;
         char32_t music_sym_block_code = 0;
 
-        bool is_valid() const { return smufl_code != 0 || music_sym_block_code != 0; }
+        inline bool is_valid() const { return smufl_code != 0 || music_sym_block_code != 0; }
     };
 
     static const Code code(SymId id);

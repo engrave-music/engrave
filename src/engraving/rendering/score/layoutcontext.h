@@ -75,19 +75,19 @@ struct LayoutConfiguration {
     LayoutConfiguration(LayoutContext *s);
 
     // Native files retain their view mode; engraving always uses page geometry.
-    LayoutMode view_mode() const { return LayoutMode::PAGE; }
+    inline LayoutMode view_mode() const { return LayoutMode::PAGE; }
 
-    bool is_mode(LayoutMode m) const { return m == LayoutMode::PAGE; }
+    inline bool is_mode(LayoutMode m) const { return m == LayoutMode::PAGE; }
 
-    bool is_line_mode() const { return is_mode(LayoutMode::LINE); }
+    inline bool is_line_mode() const { return is_mode(LayoutMode::LINE); }
 
-    bool is_linear_mode() const { return false; }
+    inline bool is_linear_mode() const { return false; }
 
-    bool is_float_mode() const { return is_mode(LayoutMode::FLOAT); }
+    inline bool is_float_mode() const { return is_mode(LayoutMode::FLOAT); }
 
-    bool is_show_v_box() const { return options().is_show_v_box; }
+    inline bool is_show_v_box() const { return options().is_show_v_box; }
 
-    double note_head_width() const { return options().note_head_width; }
+    inline double note_head_width() const { return options().note_head_width; }
 
     int page_number_offset() const;
     bool is_vertical_spread_enabled() const;
@@ -97,33 +97,33 @@ struct LayoutConfiguration {
 
     const MStyle &style() const;
 
-    const PropertyValue &style_v(Sid idx) const { return style().style_v(idx); }
+    inline const PropertyValue &style_v(Sid idx) const { return style().style_v(idx); }
 
-    Spatium style_s(Sid idx) const { return style().style_s(idx); }
+    inline Spatium style_s(Sid idx) const { return style().style_s(idx); }
 
-    double style_absolute(Sid idx) const { return style().style_absolute(idx); }
+    inline double style_absolute(Sid idx) const { return style().style_absolute(idx); }
 
-    loia::String style_st(Sid idx) const { return style().style_st(idx); }
+    inline loia::String style_st(Sid idx) const { return style().style_st(idx); }
 
-    bool style_b(Sid idx) const { return style().style_b(idx); }
+    inline bool style_b(Sid idx) const { return style().style_b(idx); }
 
-    double style_d(Sid idx) const { return style().style_d(idx); }
+    inline double style_d(Sid idx) const { return style().style_d(idx); }
 
-    int style_i(Sid idx) const { return style().style_i(idx); }
+    inline int style_i(Sid idx) const { return style().style_i(idx); }
 
-    double spatium() const { return style_d(Sid::SPATIUM); }
+    inline double spatium() const { return style_d(Sid::SPATIUM); }
 
-    double default_spatium() const { return style().default_spatium(); }
+    inline double default_spatium() const { return style().default_spatium(); }
 
-    double point(const Spatium sp) const { return sp.val() * spatium(); }
+    inline double point(const Spatium sp) const { return sp.val() * spatium(); }
 
-    double mag_s(double mag) const { return mag * (spatium() / default_spatium()); }
+    inline double mag_s(double mag) const { return mag * (spatium() / default_spatium()); }
 
-    double lo_width() const { return style_d(Sid::PAGE_WIDTH) * ::mu::engraving::dpi; }
+    inline double lo_width() const { return style_d(Sid::PAGE_WIDTH) * ::mu::engraving::dpi; }
 
-    double lo_height() const { return style_d(Sid::PAGE_HEIGHT) * ::mu::engraving::dpi; }
+    inline double lo_height() const { return style_d(Sid::PAGE_HEIGHT) * ::mu::engraving::dpi; }
 
-    bool first_system_indent() const { return style_b(Sid::ENABLE_INDENTATION_ON_FIRST_SYSTEM); }
+    inline bool first_system_indent() const { return style_b(Sid::ENABLE_INDENTATION_ON_FIRST_SYSTEM); }
 
 private:
     const Score *score() const;
@@ -211,112 +211,112 @@ private:
 struct LayoutState {
 
     // Const
-    bool first_system() const { return first_system_; }
+    inline bool first_system() const { return first_system_; }
 
-    bool first_system_indent() const { return first_system_indent_; }
+    inline bool first_system_indent() const { return first_system_indent_; }
 
-    bool start_with_long_names() const { return start_with_long_names_; }
+    inline bool start_with_long_names() const { return start_with_long_names_; }
 
-    const Fraction &tick() const { return tick_; }
+    inline const Fraction &tick() const { return tick_; }
 
-    const Fraction &start_tick() const { return start_tick_; }
+    inline const Fraction &start_tick() const { return start_tick_; }
 
-    const Fraction &end_tick() const { return end_tick_; }
+    inline const Fraction &end_tick() const { return end_tick_; }
 
-    bool is_layout_all() const { return is_layout_all_; }
+    inline bool is_layout_all() const { return is_layout_all_; }
 
-    const Page *page() const { return page_; }
+    inline const Page *page() const { return page_; }
 
-    page_idx_t page_idx() const { return page_idx_; }
+    inline page_idx_t page_idx() const { return page_idx_; }
 
-    const loia::Vec<System *> &system_list() const { return system_list_; }
+    inline const loia::Vec<System *> &system_list() const { return system_list_; }
 
-    const System *prev_system() const { return prev_system_; }
+    inline const System *prev_system() const { return prev_system_; }
 
-    const System *cur_system() const { return cur_system_; }
+    inline const System *cur_system() const { return cur_system_; }
 
-    const MeasureBase *prev_measure() const { return prev_measure_; }
+    inline const MeasureBase *prev_measure() const { return prev_measure_; }
 
-    const MeasureBase *cur_measure() const { return cur_measure_; }
+    inline const MeasureBase *cur_measure() const { return cur_measure_; }
 
-    const MeasureBase *next_measure() const { return next_measure_; }
+    inline const MeasureBase *next_measure() const { return next_measure_; }
 
-    const MeasureBase *system_old_measure() const { return system_old_measure_; }
+    inline const MeasureBase *system_old_measure() const { return system_old_measure_; }
 
-    const MeasureBase *page_old_measure() const { return page_old_measure_; }
+    inline const MeasureBase *page_old_measure() const { return page_old_measure_; }
 
-    int measure_number() const { return measure_number_; }
+    inline int measure_number() const { return measure_number_; }
 
-    bool range_done() const { return range_done_; }
+    inline bool range_done() const { return range_done_; }
 
-    const loia::HashSet<System *> &systems_needing_centering() const { return systems_needing_centering_; }
+    inline const loia::HashSet<System *> &systems_needing_centering() const { return systems_needing_centering_; }
 
-    bool must_recompute_headers_footers() const { return must_recompute_headers_footers_; }
+    inline bool must_recompute_headers_footers() const { return must_recompute_headers_footers_; }
 
-    double total_brackets_width() const { return total_brackets_width_; }
+    inline double total_brackets_width() const { return total_brackets_width_; }
 
     // Mutable
-    void set_first_system(bool val) { first_system_ = val; }
+    inline void set_first_system(bool val) { first_system_ = val; }
 
-    void set_first_system_indent(bool val) { first_system_indent_ = val; }
+    inline void set_first_system_indent(bool val) { first_system_indent_ = val; }
 
-    void set_start_with_long_names(bool val) { start_with_long_names_ = val; }
+    inline void set_start_with_long_names(bool val) { start_with_long_names_ = val; }
 
-    void set_tick(const Fraction &t) { tick_ = t; }
+    inline void set_tick(const Fraction &t) { tick_ = t; }
 
-    void set_start_tick(const Fraction &t) { start_tick_ = t; }
+    inline void set_start_tick(const Fraction &t) { start_tick_ = t; }
 
-    void set_end_tick(const Fraction &t) { end_tick_ = t; }
+    inline void set_end_tick(const Fraction &t) { end_tick_ = t; }
 
-    void set_is_layout_all(bool v) { is_layout_all_ = v; }
+    inline void set_is_layout_all(bool v) { is_layout_all_ = v; }
 
-    Page *page() { return page_; }
+    inline Page *page() { return page_; }
 
-    void set_page(Page *p) { page_ = p; }
+    inline void set_page(Page *p) { page_ = p; }
 
-    void set_page_idx(page_idx_t idx) { page_idx_ = idx; }
+    inline void set_page_idx(page_idx_t idx) { page_idx_ = idx; }
 
-    loia::Vec<System *> &system_list() { return system_list_; }
+    inline loia::Vec<System *> &system_list() { return system_list_; }
 
-    void set_system_list(const loia::Vec<System *> &l) { system_list_ = l; }
+    inline void set_system_list(const loia::Vec<System *> &l) { system_list_ = l; }
 
-    System *prev_system() { return prev_system_; }
+    inline System *prev_system() { return prev_system_; }
 
-    void set_prev_system(System *s) { prev_system_ = s; }
+    inline void set_prev_system(System *s) { prev_system_ = s; }
 
-    System *cur_system() { return cur_system_; }
+    inline System *cur_system() { return cur_system_; }
 
-    void set_cur_system(System *s) { cur_system_ = s; }
+    inline void set_cur_system(System *s) { cur_system_ = s; }
 
-    MeasureBase *prev_measure() { return prev_measure_; }
+    inline MeasureBase *prev_measure() { return prev_measure_; }
 
-    void set_prev_measure(MeasureBase *m) { prev_measure_ = m; }
+    inline void set_prev_measure(MeasureBase *m) { prev_measure_ = m; }
 
-    MeasureBase *cur_measure() { return cur_measure_; }
+    inline MeasureBase *cur_measure() { return cur_measure_; }
 
-    void set_cur_measure(MeasureBase *m) { cur_measure_ = m; }
+    inline void set_cur_measure(MeasureBase *m) { cur_measure_ = m; }
 
-    MeasureBase *next_measure() { return next_measure_; }
+    inline MeasureBase *next_measure() { return next_measure_; }
 
-    void set_next_measure(MeasureBase *m) { next_measure_ = m; }
+    inline void set_next_measure(MeasureBase *m) { next_measure_ = m; }
 
-    void set_system_old_measure(MeasureBase *m) { system_old_measure_ = m; }
+    inline void set_system_old_measure(MeasureBase *m) { system_old_measure_ = m; }
 
-    void set_page_old_measure(MeasureBase *m) { page_old_measure_ = m; }
+    inline void set_page_old_measure(MeasureBase *m) { page_old_measure_ = m; }
 
-    void set_measure_number(int n) { measure_number_ = n; }
+    inline void set_measure_number(int n) { measure_number_ = n; }
 
-    void set_range_done(bool val) { range_done_ = val; }
+    inline void set_range_done(bool val) { range_done_ = val; }
 
-    void add_system_needing_centering(System *s) { systems_needing_centering_.insert(s); }
+    inline void add_system_needing_centering(System *s) { systems_needing_centering_.insert(s); }
 
-    void remove_system_needing_centering(System *s) { systems_needing_centering_.erase(s); }
+    inline void remove_system_needing_centering(System *s) { systems_needing_centering_.erase(s); }
 
-    void clear_systems_needing_centering() { systems_needing_centering_.clear(); }
+    inline void clear_systems_needing_centering() { systems_needing_centering_.clear(); }
 
-    void set_must_recompute_headers_footers(bool val) { must_recompute_headers_footers_ = val; }
+    inline void set_must_recompute_headers_footers(bool val) { must_recompute_headers_footers_ = val; }
 
-    void set_total_brackets_width(double val) { total_brackets_width_ = val; }
+    inline void set_total_brackets_width(double val) { total_brackets_width_ = val; }
 
 private:
 
@@ -368,7 +368,7 @@ struct LayoutContext {
     // Conf
     EngravingFontPtr engraving_font() const;
 
-    const LayoutConfiguration &conf() const { return configuration_; }
+    inline const LayoutConfiguration &conf() const { return configuration_; }
 
     // Dom access
     const DomAccessor &dom() const;
@@ -387,7 +387,7 @@ private:
     friend struct LayoutConfiguration;
     friend struct DomAccessor;
 
-    Score *score() { return score_; }
+    inline Score *score() { return score_; }
 
     Score *score_ = nullptr;
 

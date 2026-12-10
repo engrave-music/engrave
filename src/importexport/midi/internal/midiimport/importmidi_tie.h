@@ -40,7 +40,7 @@ struct TieStateMachine {
 
     void add_seg(const engraving::Segment *seg, mu::engraving::track_idx_t strack);
 
-    State state() const { return state_; }
+    inline State state() const { return state_; }
 
 private:
     loia::FlatSet<mu::engraving::voice_idx_t> tied_voices;

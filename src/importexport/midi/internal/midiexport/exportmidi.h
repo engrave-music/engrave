@@ -36,7 +36,7 @@ struct Score;
 
 namespace mu::iex::midi {
 struct ExportMidi {
-    explicit ExportMidi(engraving::Score *s, const muse::mpe::ArticulationProfilesRepository *profiles = nullptr)
+    inline explicit ExportMidi(engraving::Score *s, const muse::mpe::ArticulationProfilesRepository *profiles = nullptr)
         : score_(s), profiles_(profiles) {}
 
     bool write(loia::StrView name, bool midi_expand_repeats, bool export_rp_ns);

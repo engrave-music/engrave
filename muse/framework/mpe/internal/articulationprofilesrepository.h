@@ -33,14 +33,14 @@ namespace muse::mpe {
 struct ArticulationProfilesRepository {
     loia::Optional<ArticulationsProfilePtr> default_profile_override;
 
-    explicit ArticulationProfilesRepository(io::NativeFileSystem &file_system) : file_system_(file_system) {}
+    inline explicit ArticulationProfilesRepository(io::NativeFileSystem &file_system) : file_system_(file_system) {}
 
     ArticulationsProfilePtr create_new() const;
     ArticulationsProfilePtr default_profile(const ArticulationFamily family) const;
     ArticulationsProfilePtr load_profile(loia::StrView path) const;
 
 private:
-    io::NativeFileSystem *file_system() const { return &file_system_; }
+    inline io::NativeFileSystem *file_system() const { return &file_system_; }
 
     // optional preserves cached load failures (a cached nullopt is still a cache hit).
     mutable loia::Array<loia::Optional<ArticulationsProfilePtr>, static_cast<loia::usize>(SoundCategory::LAST)> default_profiles_;

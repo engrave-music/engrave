@@ -35,7 +35,7 @@ namespace mu::engraving {
 
 struct KeyList : loia::BTreeMap<int, KeySigEvent> {
 public:
-    KeyList() {}
+    inline KeyList() {}
 
     KeySigEvent key(int tick) const;
     KeySigEvent prev_key(int tick) const;

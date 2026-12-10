@@ -55,7 +55,7 @@ struct NamedEventList {
     loia::String descr;
     loia::Vec<MidiCoreEvent> events;
 
-    bool operator==(const NamedEventList &i) const noexcept { return i.name == name && i.events == events; }
+    inline bool operator==(const NamedEventList &i) const noexcept { return i.name == name && i.events == events; }
 };
 
 //---------------------------------------------------------
@@ -68,9 +68,9 @@ struct MidiArticulation {
     int velocity = 0;  // velocity change: -100% - +100%
     int gate_time = 0; // gate time change: -100% - +100%
 
-    MidiArticulation() {}
+    inline MidiArticulation() {}
 
-    MidiArticulation(const loia::String &n, const loia::String &d, int v, int g) : name(n), descr(d), velocity(v), gate_time(g) {}
+    inline MidiArticulation(const loia::String &n, const loia::String &d, int v, int g) : name(n), descr(d), velocity(v), gate_time(g) {}
 
     bool operator==(const MidiArticulation &i) const noexcept;
 };
@@ -92,56 +92,56 @@ struct InstrChannel {
 
     loia::Vec<MidiCoreEvent> &init_list() const;
 
-    loia::String name() const { return name_; }
+    inline loia::String name() const { return name_; }
 
     void set_name(const loia::String &value);
 
-    loia::String synti() const { return synti_; }
+    inline loia::String synti() const { return synti_; }
 
     void set_synti(const loia::String &value);
 
-    int color() const { return color_; }
+    inline int color() const { return color_; }
 
     void set_color(int value);
 
-    char volume() const { return volume_; }
+    inline char volume() const { return volume_; }
 
     void set_volume(char value);
 
-    char pan() const { return pan_; }
+    inline char pan() const { return pan_; }
 
     void set_pan(char value);
 
-    char chorus() const { return chorus_; }
+    inline char chorus() const { return chorus_; }
 
     void set_chorus(char value);
 
-    char reverb() const { return reverb_; }
+    inline char reverb() const { return reverb_; }
 
     void set_reverb(char value);
 
-    void add_to_init(const MidiCoreEvent &e) { init_.push_back(e); }
+    inline void add_to_init(const MidiCoreEvent &e) { init_.push_back(e); }
 
-    void set_must_update_init(bool arg) { must_update_init_ = arg; }
+    inline void set_must_update_init(bool arg) { must_update_init_ = arg; }
 
-    int program() const { return program_; }
+    inline int program() const { return program_; }
 
     void set_program(int value);
 
-    int bank() const { return bank_; }
+    inline int bank() const { return bank_; }
 
     void set_bank(int value);
 
-    int channel() const { return channel_; }
+    inline int channel() const { return channel_; }
 
     void set_channel(int value);
 
     // If the bank controller is set by the user or not
-    bool user_bank_controller() const { return user_bank_controller_; }
+    inline bool user_bank_controller() const { return user_bank_controller_; }
 
     void set_user_bank_controller(bool val);
 
-    bool is_harmony_channel() const { return name_ == InstrChannel::harmony_name; }
+    inline bool is_harmony_channel() const { return name_ == InstrChannel::harmony_name; }
 
     loia::Vec<NamedEventList> midi_actions;
     loia::Vec<MidiArticulation> articulation;
@@ -150,17 +150,17 @@ struct InstrChannel {
 
     void update_init_list() const;
 
-    bool operator==(const InstrChannel &c) const noexcept { return (name_ == c.name_) && (channel_ == c.channel_); }
+    inline bool operator==(const InstrChannel &c) const noexcept { return (name_ == c.name_) && (channel_ == c.channel_); }
 
     void add_listener(ChannelListener *l);
     void remove_listener(ChannelListener *l);
 
     void switch_expressive(Synthesizer *synth, bool expressive, bool force = false);
 
-    void set_notify_about_changed_enabled(bool arg) { notify_about_changed_enabled_ = arg; }
+    inline void set_notify_about_changed_enabled(bool arg) { notify_about_changed_enabled_ = arg; }
 
 private:
-    void fire_property_changed(InstrChannel::Prop prop) {
+    inline void fire_property_changed(InstrChannel::Prop prop) {
         if (notify_about_changed_enabled_) {
             notifier_.notify(prop);
         }
@@ -204,7 +204,7 @@ struct ChannelListener : Listener<InstrChannel::Prop> {
 public:
     virtual void property_changed(InstrChannel::Prop property) = 0;
 
-    void set_notifier(InstrChannel *ch) {
+    inline void set_notifier(InstrChannel *ch) {
         Listener::set_notifier(nullptr);
         if (ch) {
             ch->add_listener(this);
@@ -212,7 +212,7 @@ public:
     }
 
 private:
-    void receive(InstrChannel::Prop prop) override { property_changed(prop); }
+    inline void receive(InstrChannel::Prop prop) override { property_changed(prop); }
 };
 
 //---------------------------------------------------------
@@ -227,7 +227,7 @@ struct PartChannelSettingsLink final : private ChannelListener {
     PartChannelSettingsLink &operator=(const PartChannelSettingsLink &) = delete;
     PartChannelSettingsLink &operator=(PartChannelSettingsLink &&) noexcept;
 
-    InstrChannel *bound_channel() const { return bound_lifetime_.notifier() ? bound_ : nullptr; }
+    inline InstrChannel *bound_channel() const { return bound_lifetime_.notifier() ? bound_ : nullptr; }
 
     friend void swap(PartChannelSettingsLink &, PartChannelSettingsLink &) noexcept;
 
@@ -240,7 +240,7 @@ private:
 
     // Either endpoint can be destroyed before a MIDI mapping is rebuilt.
     struct BoundChannelListener : ChannelListener {
-        void property_changed(InstrChannel::Prop) override {}
+        inline void property_changed(InstrChannel::Prop) override {}
     } bound_lifetime_;
 
     InstrChannel *bound_ = nullptr;
@@ -261,7 +261,7 @@ struct Trait {
     bool is_default = false;
     bool is_hidden_on_score = false;
 
-    bool is_valid() const { return !name.empty(); }
+    inline bool is_valid() const { return !name.empty(); }
 };
 
 //---------------------------------------------------------
@@ -287,54 +287,54 @@ struct Instrument {
 
     bool is_different_instrument(const Instrument &i) const;
 
-    const loia::String &id() const { return id_; }
+    inline const loia::String &id() const { return id_; }
 
-    const loia::String &sound_id() const { return sound_id_; }
+    inline const loia::String &sound_id() const { return sound_id_; }
 
-    void set_sound_id(const loia::String &id) { sound_id_ = id; }
+    inline void set_sound_id(const loia::String &id) { sound_id_ = id; }
 
     loia::String family() const;
     loia::String group() const;
 
-    void set_id(const loia::String &id) { id_ = id; }
+    inline void set_id(const loia::String &id) { id_ = id; }
 
-    void set_min_pitch_p(int v) { min_pitch_p_ = v; }
+    inline void set_min_pitch_p(int v) { min_pitch_p_ = v; }
 
-    void set_max_pitch_p(int v) { max_pitch_p_ = v; }
+    inline void set_max_pitch_p(int v) { max_pitch_p_ = v; }
 
-    void set_min_pitch_a(int v) { min_pitch_a_ = v; }
+    inline void set_min_pitch_a(int v) { min_pitch_a_ = v; }
 
-    void set_max_pitch_a(int v) { max_pitch_a_ = v; }
+    inline void set_max_pitch_a(int v) { max_pitch_a_ = v; }
 
-    Interval transpose() const { return transpose_; }
+    inline Interval transpose() const { return transpose_; }
 
-    void set_transpose(const Interval &v) { transpose_ = v; }
+    inline void set_transpose(const Interval &v) { transpose_ = v; }
 
-    void set_music_xml_id(const loia::String &music_xml_id) { music_xml_id_ = music_xml_id; }
+    inline void set_music_xml_id(const loia::String &music_xml_id) { music_xml_id_ = music_xml_id; }
 
     void set_drumset(const Drumset *ds);
 
-    const Drumset *drumset() const { return drumset_ ? drumset_->get() : nullptr; }
+    inline const Drumset *drumset() const { return drumset_ ? drumset_->get() : nullptr; }
 
-    Drumset *drumset() { return drumset_ ? drumset_->get() : nullptr; }
+    inline Drumset *drumset() { return drumset_ ? drumset_->get() : nullptr; }
 
-    bool use_drumset() const { return use_drumset_; }
+    inline bool use_drumset() const { return use_drumset_; }
 
     void set_use_drumset(bool val);
 
-    void set_amateur_pitch_range(int a, int b) {
+    inline void set_amateur_pitch_range(int a, int b) {
         min_pitch_a_ = a;
         max_pitch_a_ = b;
     }
 
-    void set_professional_pitch_range(int a, int b) {
+    inline void set_professional_pitch_range(int a, int b) {
         min_pitch_p_ = a;
         max_pitch_p_ = b;
     }
 
-    InstrChannel *channel(int idx) { return muse::value(channel_, idx); }
+    inline InstrChannel *channel(int idx) { return muse::value(channel_, idx); }
 
-    const InstrChannel *channel(int idx) const { return muse::value(channel_, idx); }
+    inline const InstrChannel *channel(int idx) const { return muse::value(channel_, idx); }
 
     InstrChannel *playback_channel(int idx, MasterScore *);
     const InstrChannel *playback_channel(int idx, const MasterScore *) const;
@@ -342,15 +342,15 @@ struct Instrument {
     ClefTypeList clef_type(loia::usize staff_idx) const;
     void set_clef_type(loia::usize staff_idx, const ClefTypeList &c);
 
-    const loia::Vec<NamedEventList> &midi_actions() const { return midi_actions_; }
+    inline const loia::Vec<NamedEventList> &midi_actions() const { return midi_actions_; }
 
-    void add_midi_action(const NamedEventList &l) { midi_actions_.push_back(l); }
+    inline void add_midi_action(const NamedEventList &l) { midi_actions_.push_back(l); }
 
-    const loia::Vec<MidiArticulation> &articulation() const { return articulation_; }
+    inline const loia::Vec<MidiArticulation> &articulation() const { return articulation_; }
 
-    void add_midi_articulation(const MidiArticulation &a) { articulation_.push_back(a); }
+    inline void add_midi_articulation(const MidiArticulation &a) { articulation_.push_back(a); }
 
-    const loia::Vec<InstrChannel *> &channel() const { return channel_; }
+    inline const loia::Vec<InstrChannel *> &channel() const { return channel_; }
 
     void append_channel(loia::Box<InstrChannel>);
 
@@ -358,37 +358,37 @@ struct Instrument {
 
     void clear_channels();
 
-    void set_midi_actions(const loia::Vec<NamedEventList> &l) { midi_actions_ = l; }
+    inline void set_midi_actions(const loia::Vec<NamedEventList> &l) { midi_actions_ = l; }
 
-    void set_articulation(const loia::Vec<MidiArticulation> &l) { articulation_ = l; }
+    inline void set_articulation(const loia::Vec<MidiArticulation> &l) { articulation_ = l; }
 
-    const StringData *string_data() const { return &string_data_; }
+    inline const StringData *string_data() const { return &string_data_; }
 
-    void set_string_data(const StringData &d) { string_data_.set(d); }
+    inline void set_string_data(const StringData &d) { string_data_.set(d); }
 
-    bool has_strings() const { return string_data_.strings() > 0; }
+    inline bool has_strings() const { return string_data_.strings() > 0; }
 
-    void set_long_name(const loia::String &f) { instrument_label_.set_long_name(f); }
+    inline void set_long_name(const loia::String &f) { instrument_label_.set_long_name(f); }
 
-    void set_short_name(const loia::String &f) { instrument_label_.set_short_name(f); }
+    inline void set_short_name(const loia::String &f) { instrument_label_.set_short_name(f); }
 
-    void set_instrument_name(const InstrumentLabel &n) { instrument_label_ = n; }
+    inline void set_instrument_name(const InstrumentLabel &n) { instrument_label_ = n; }
 
-    const loia::String &long_name() const { return instrument_label_.long_name(); }
+    inline const loia::String &long_name() const { return instrument_label_.long_name(); }
 
-    const loia::String &short_name() const { return instrument_label_.short_name(); }
+    inline const loia::String &short_name() const { return instrument_label_.short_name(); }
 
-    const InstrumentLabel &instrument_label() const { return instrument_label_; }
+    inline const InstrumentLabel &instrument_label() const { return instrument_label_; }
 
-    InstrumentLabel &instrument_label() { return instrument_label_; }
+    inline InstrumentLabel &instrument_label() { return instrument_label_; }
 
-    int number() const { return instrument_label_.number(); }
+    inline int number() const { return instrument_label_.number(); }
 
-    void set_number(int v) { return instrument_label_.set_number(v); }
+    inline void set_number(int v) { return instrument_label_.set_number(v); }
 
-    const loia::String &transposition() const { return instrument_label_.transposition(); }
+    inline const loia::String &transposition() const { return instrument_label_.transposition(); }
 
-    void set_transposition(const loia::String &s) { instrument_label_.set_transposition(s); }
+    inline void set_transposition(const loia::String &s) { instrument_label_.set_transposition(s); }
 
     int min_pitch_p() const;
     int max_pitch_p() const;
@@ -412,9 +412,9 @@ struct Instrument {
 
     void update_instrument_id();
 
-    bool single_note_dynamics() const { return single_note_dynamics_; }
+    inline bool single_note_dynamics() const { return single_note_dynamics_; }
 
-    void set_single_note_dynamics(bool val) { single_note_dynamics_ = val; }
+    inline void set_single_note_dynamics(bool val) { single_note_dynamics_ = val; }
 
     void set_single_note_dynamics_from_template();
     bool get_single_note_dynamics_from_template() const;
@@ -468,7 +468,7 @@ private:
 struct InstrumentList : loia::FlatMap<int, Instrument *> {
 
 public:
-    InstrumentList() {}
+    inline InstrumentList() {}
 
     const Instrument *instrument(int tick) const;
     Instrument *instrument(int tick);

@@ -161,61 +161,61 @@ protected:
     loia::u8 b_value = 0;
 
 public:
-    MidiCoreEvent() {}
+    inline MidiCoreEvent() {}
 
-    MidiCoreEvent(loia::u8 t, loia::u8 c, loia::u8 a, loia::u8 b) : type_value(t), channel_value(c), a_value(a), b_value(b) {}
+    inline MidiCoreEvent(loia::u8 t, loia::u8 c, loia::u8 a, loia::u8 b) : type_value(t), channel_value(c), a_value(a), b_value(b) {}
 
-    void set(loia::u8 t, loia::u8 c, loia::u8 a, loia::u8 b) {
+    inline void set(loia::u8 t, loia::u8 c, loia::u8 a, loia::u8 b) {
         type_value = t;
         channel_value = c;
         a_value = a;
         b_value = b;
     }
 
-    loia::u8 type() const { return type_value; }
+    inline loia::u8 type() const { return type_value; }
 
-    void set_type(loia::u8 t) { type_value = t; }
+    inline void set_type(loia::u8 t) { type_value = t; }
 
-    loia::u8 channel() const { return channel_value; }
+    inline loia::u8 channel() const { return channel_value; }
 
-    void set_channel(loia::u8 c) { channel_value = c; }
+    inline void set_channel(loia::u8 c) { channel_value = c; }
 
-    loia::u8 data_a() const { return a_value; }
+    inline loia::u8 data_a() const { return a_value; }
 
-    loia::u8 pitch() const { return a_value; }
+    inline loia::u8 pitch() const { return a_value; }
 
-    loia::u8 controller() const { return a_value; }
+    inline loia::u8 controller() const { return a_value; }
 
-    void set_data_a(int v) { a_value = static_cast<loia::u8>(v); }
+    inline void set_data_a(int v) { a_value = static_cast<loia::u8>(v); }
 
-    void set_pitch(int v) { a_value = static_cast<loia::u8>(v); }
+    inline void set_pitch(int v) { a_value = static_cast<loia::u8>(v); }
 
-    void set_controller(int v) { a_value = static_cast<loia::u8>(v); }
+    inline void set_controller(int v) { a_value = static_cast<loia::u8>(v); }
 
-    loia::u8 data_b() const { return b_value; }
+    inline loia::u8 data_b() const { return b_value; }
 
-    loia::u8 velo() const { return b_value; }
+    inline loia::u8 velo() const { return b_value; }
 
-    loia::u8 value() const { return b_value; }
+    inline loia::u8 value() const { return b_value; }
 
-    void set_data_b(int v) { b_value = static_cast<loia::u8>(v); }
+    inline void set_data_b(int v) { b_value = static_cast<loia::u8>(v); }
 
-    void set_velo(int v) { b_value = static_cast<loia::u8>(v); }
+    inline void set_velo(int v) { b_value = static_cast<loia::u8>(v); }
 
-    void set_value(int v) { b_value = static_cast<loia::u8>(v); }
+    inline void set_value(int v) { b_value = static_cast<loia::u8>(v); }
 
-    void set_data(int a, int b) {
+    inline void set_data(int a, int b) {
         a_value = static_cast<loia::u8>(a);
         b_value = static_cast<loia::u8>(b);
     }
 
-    void set_data(int t, int a, int b) {
+    inline void set_data(int t, int a, int b) {
         type_value = static_cast<loia::u8>(t);
         a_value = static_cast<loia::u8>(a);
         b_value = static_cast<loia::u8>(b);
     }
 
-    bool is_channel_event() const {
+    inline bool is_channel_event() const {
         switch (type_value) {
             case ME_NOTEOFF:
             case ME_NOTEON:
@@ -232,11 +232,11 @@ public:
         return false;
     }
 
-    bool operator==(const MidiCoreEvent &e) const noexcept {
+    inline bool operator==(const MidiCoreEvent &e) const noexcept {
         return e.type_value == type_value && e.channel_value == channel_value && e.a_value == a_value && e.b_value == b_value;
     }
 
-    loia::u32 to_package() const {
+    inline loia::u32 to_package() const {
         union {
             unsigned char data_as_bytes[4];
             loia::u32 data_as_uint32 = 0;

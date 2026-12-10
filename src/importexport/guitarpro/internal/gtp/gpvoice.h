@@ -8,15 +8,15 @@
 namespace mu::iex::guitarpro {
 struct GPVoice {
 
-    void add_gp_beat(const loia::Arc<GPBeat> &b) { beats_value.push_back(b); }
+    inline void add_gp_beat(const loia::Arc<GPBeat> &b) { beats_value.push_back(b); }
 
-    void set_id(int id) { id_value = id; }
+    inline void set_id(int id) { id_value = id; }
 
-    void set_position(int pos) { pos_value = pos; }
+    inline void set_position(int pos) { pos_value = pos; }
 
-    int position() const { return pos_value; }
+    inline int position() const { return pos_value; }
 
-    const loia::Vec<loia::Arc<GPBeat>> &beats() const { return beats_value; }
+    inline const loia::Vec<loia::Arc<GPBeat>> &beats() const { return beats_value; }
 
 private:
 

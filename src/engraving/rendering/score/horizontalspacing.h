@@ -82,7 +82,7 @@ private:
         double x_pos_in_system_coords;
         bool ignore_for_spacing;
 
-        SegmentPosition(Segment *s, double x, bool ignore_for_spacing = false)
+        inline SegmentPosition(Segment *s, double x, bool ignore_for_spacing = false)
             : segment(s), x_pos_in_system_coords(x), ignore_for_spacing(ignore_for_spacing) {}
     };
 
@@ -92,7 +92,7 @@ private:
         double pre_tension = 0.0;
         Segment *segment = nullptr;
 
-        Spring(double sc, double w, double pt, Segment *s) : spring_const(sc), width(w), pre_tension(pt), segment(s) {}
+        inline Spring(double sc, double w, double pt, Segment *s) : spring_const(sc), width(w), pre_tension(pt), segment(s) {}
     };
 
     struct CrossBeamSpacing {

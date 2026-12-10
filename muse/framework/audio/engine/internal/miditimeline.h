@@ -63,7 +63,7 @@ struct CcKey {
 struct CcKeyHash {
     using is_avalanching = void;
 
-    loia::u64 operator()(const CcKey &key) const noexcept {
+    inline loia::u64 operator()(const CcKey &key) const noexcept {
         const loia::u64 packed = (static_cast<loia::u64>(key.opcode) << 48) | (static_cast<loia::u64>(key.channel) << 40) |
                                  (static_cast<loia::u64>(key.controller) << 32) | static_cast<loia::u64>(key.value);
         return loia::Hash<loia::u64>{}(packed);
@@ -93,14 +93,14 @@ struct MidiTimeline {
     Buf<TimedMidiEvent> events;
     loia::u32 cursor = 0;
 
-    void clear() {
+    inline void clear() {
         events.clear();
         cursor = 0;
     }
 
-    bool empty() const { return events.empty(); }
+    inline bool empty() const { return events.empty(); }
 
-    void seek(const mpe::timestamp_t position) {
+    inline void seek(const mpe::timestamp_t position) {
         const auto it =
             loia::lower_bound(events.cbegin(), events.cend(), position,
                               [](const TimedMidiEvent &entry, const mpe::timestamp_t target) noexcept { return entry.timestamp < target; });

@@ -59,7 +59,7 @@ private:
         loia::Span<const loia::u8> bytes;
         loia::Optional<loia::Arc<const loia::Vec<loia::u8>>> owner;
 
-        bool valid() const { return id > -1; }
+        inline bool valid() const { return id > -1; }
     };
 
     int add_font_bytes(const FontDataKey &key, loia::Vec<loia::u8> data);

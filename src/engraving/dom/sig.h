@@ -55,39 +55,39 @@ public:
 
     constexpr TimeSigFrac(int n = 0, int d = 1) : Fraction(n, d) {}
 
-    TimeSigFrac(const Fraction &f) : TimeSigFrac(f.numerator(), f.denominator()) {}
+    inline TimeSigFrac(const Fraction &f) : TimeSigFrac(f.numerator(), f.denominator()) {}
 
     // isCompound? Note: 3/8, 3/16, ... are NOT considered compound.
-    bool is_compound() const { return numerator() > 3 /*&& denominator() >= 8*/ && numerator() % 3 == 0; }
+    inline bool is_compound() const { return numerator() > 3 /*&& denominator() >= 8*/ && numerator() % 3 == 0; }
 
     // isBeatedCompound? Note: Conductors will beat the simple unit at slow tempos (<60 compound units per minute)
     // However, the meter is still considered to be compound (at least for our purposes).
-    bool is_beated_compound(double tempo) const { return tempo2beats_per_minute(tempo) >= 60.0; }
+    inline bool is_beated_compound(double tempo) const { return tempo2beats_per_minute(tempo) >= 60.0; }
 
     int d_unit_ticks() const;
 
-    int ticks_per_measure() const { return numerator() * d_unit_ticks(); }
+    inline int ticks_per_measure() const { return numerator() * d_unit_ticks(); }
 
-    int d_units_per_beat() const { return is_compound() ? 3 : 1; }
+    inline int d_units_per_beat() const { return is_compound() ? 3 : 1; }
 
-    int beat_ticks() const { return d_unit_ticks() * d_units_per_beat(); }
+    inline int beat_ticks() const { return d_unit_ticks() * d_units_per_beat(); }
 
-    int beats_per_measure() const { return numerator() / d_units_per_beat(); }
+    inline int beats_per_measure() const { return numerator() / d_units_per_beat(); }
 
     int subbeat_ticks(int level) const;
     int max_subbeat_level() const;
 
-    bool is_triple() const { return beats_per_measure() % 3 == 0; }
+    inline bool is_triple() const { return beats_per_measure() % 3 == 0; }
 
-    bool is_duple() const {
+    inline bool is_duple() const {
         LOIA_DEBUG_ASSERT(!is_triple());
         return beats_per_measure() % 2 == 0;
     } // note: always test isTriple() first
 
     // MuseScore stores tempos in quarter-notes-per-second, so conversions to conventional beats-per-minute format are provided here:
-    double tempo2beats_per_minute(double tempo) const { return tempo * denominator() * 15.0 / d_units_per_beat(); }
+    inline double tempo2beats_per_minute(double tempo) const { return tempo * denominator() * 15.0 / d_units_per_beat(); }
 
-    double beats_per_minute2tempo(double bpm) const { return bpm * d_units_per_beat() / (15.0 * denominator()); }
+    inline double beats_per_minute2tempo(double bpm) const { return bpm * d_units_per_beat() / (15.0 * denominator()); }
 
     BeatType rtick2beat_type(int rtick) const;
     int rtick2subbeat_level(int rtick) const; // returns negative value if not on a well-defined subbeat
@@ -96,19 +96,21 @@ public:
                                      bool save_last = false) const;                            // range is exclusive
     int strongest_subbeat_level_in_range(int rtick1, int rtick2, int *subbeat_tick = 0) const; // range is exclusive
 
-    int ticks_past_d_unit(int rtick) const { return rtick % d_unit_ticks(); } // returns 0 if rtick is exactly on a dUnit
+    inline int ticks_past_d_unit(int rtick) const { return rtick % d_unit_ticks(); } // returns 0 if rtick is exactly on a dUnit
 
-    int ticks_to_next_d_unit(int rtick) const {
+    inline int ticks_to_next_d_unit(int rtick) const {
         return d_unit_ticks() - ticks_past_d_unit(rtick);
     } // returns dUnitTicks() if rtick is on a dUnit
 
-    int ticks_past_beat(int rtick) const { return rtick % beat_ticks(); } // returns 0 if rtick is exactly on a beat
+    inline int ticks_past_beat(int rtick) const { return rtick % beat_ticks(); } // returns 0 if rtick is exactly on a beat
 
-    int ticks_to_next_beat(int rtick) const { return beat_ticks() - ticks_past_beat(rtick); } // returns beatTicks() if rtick is on a beat
+    inline int ticks_to_next_beat(int rtick) const {
+        return beat_ticks() - ticks_past_beat(rtick);
+    } // returns beatTicks() if rtick is on a beat
 
-    int ticks_past_subbeat(int rtick, int level) const { return rtick % subbeat_ticks(level); }
+    inline int ticks_past_subbeat(int rtick, int level) const { return rtick % subbeat_ticks(level); }
 
-    int ticks_to_next_subbeat(int rtick, int level) const { return subbeat_ticks(level) - ticks_past_subbeat(rtick, level); }
+    inline int ticks_to_next_subbeat(int rtick, int level) const { return subbeat_ticks(level) - ticks_past_subbeat(rtick, level); }
 };
 
 //-------------------------------------------------------------------
@@ -120,27 +122,27 @@ public:
 struct SigEvent {
     constexpr SigEvent() : bar_(0) {} ///< default SigEvent is invalid
 
-    SigEvent(const Fraction &s, int bar = 0) : timesig_(s), nominal_(s), bar_(bar) {}
+    inline SigEvent(const Fraction &s, int bar = 0) : timesig_(s), nominal_(s), bar_(bar) {}
 
-    SigEvent(const Fraction &s, const Fraction &ss, int bar = 0) : timesig_(s), nominal_(ss), bar_(bar) {}
+    inline SigEvent(const Fraction &s, const Fraction &ss, int bar = 0) : timesig_(s), nominal_(ss), bar_(bar) {}
 
     bool operator==(const SigEvent &e) const noexcept;
 
-    bool valid() const { return timesig_.is_valid(); }
+    inline bool valid() const { return timesig_.is_valid(); }
 
-    loia::String print() const { return timesig_.to_string(); }
+    inline loia::String print() const { return timesig_.to_string(); }
 
-    TimeSigFrac timesig() const { return timesig_; }
+    inline TimeSigFrac timesig() const { return timesig_; }
 
-    void set_timesig(const TimeSigFrac &f) { timesig_ = f; }
+    inline void set_timesig(const TimeSigFrac &f) { timesig_ = f; }
 
-    TimeSigFrac nominal() const { return nominal_; }
+    inline TimeSigFrac nominal() const { return nominal_; }
 
-    void set_nominal(const TimeSigFrac &f) { nominal_ = f; }
+    inline void set_nominal(const TimeSigFrac &f) { nominal_ = f; }
 
-    int bar() const { return bar_; }
+    inline int bar() const { return bar_; }
 
-    void set_bar(int val) { bar_ = val; }
+    inline void set_bar(int val) { bar_ = val; }
 
 private:
 
@@ -156,7 +158,7 @@ private:
 struct TimeSigMap : loia::FlatMap<int, SigEvent> {
 
 public:
-    TimeSigMap() {}
+    inline TimeSigMap() {}
 
     static const TimeSigFrac default_time_signature;
 
@@ -171,7 +173,7 @@ public:
 
     const SigEvent &timesig(int tick) const;
 
-    const SigEvent &timesig(const Fraction &f) const { return timesig(f.ticks()); }
+    inline const SigEvent &timesig(const Fraction &f) const { return timesig(f.ticks()); }
 
     void tick_values(int t, int *bar, int *beat, int *tick) const;
     int bar2tick(int bar, int beat) const;

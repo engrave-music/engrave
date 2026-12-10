@@ -37,9 +37,9 @@ public:
     PropertyValue property_default_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &v);
 
-    Spatium min_length() const { return min_length_; }
+    inline Spatium min_length() const { return min_length_; }
 
-    void set_min_length(Spatium val) { min_length_ = val; }
+    inline void set_min_length(Spatium val) { min_length_ = val; }
 
     SymId sym_id() const;
 

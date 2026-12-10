@@ -64,7 +64,7 @@ enum class MeasureNumberMode : char {
 ///   Per staff values of measure.
 
 struct MStaff {
-    explicit MStaff(Score *score = nullptr) noexcept : score_(score) {}
+    inline explicit MStaff(Score *score = nullptr) noexcept : score_(score) {}
 
     ~MStaff() noexcept;
     MStaff(const MStaff &);
@@ -72,11 +72,11 @@ struct MStaff {
     MStaff(MStaff &&other) noexcept;
     MStaff &operator=(MStaff &&other) noexcept;
 
-    Score *score() const noexcept { return score_; }
+    inline Score *score() const noexcept { return score_; }
 
-    void sync_score(Score *score) noexcept { score_ = score; }
+    inline void sync_score(Score *score) noexcept { score_ = score; }
 
-    void clear_handles_for_rollback() noexcept {
+    inline void clear_handles_for_rollback() noexcept {
         score_ = nullptr;
         measure_number_ = {};
         mm_range_text_ = {};
@@ -87,45 +87,45 @@ struct MStaff {
     void set_score(Score *);
     void set_track(track_idx_t);
 
-    MeasureNumber *measure_number() const noexcept { return resolve_dom_handle(score_, measure_number_); }
+    inline MeasureNumber *measure_number() const noexcept { return resolve_dom_handle(score_, measure_number_); }
 
     void set_measure_number(MeasureNumber *t) noexcept;
 
-    MMRestRange *mm_range_text() const noexcept { return resolve_dom_handle(score_, mm_range_text_); }
+    inline MMRestRange *mm_range_text() const noexcept { return resolve_dom_handle(score_, mm_range_text_); }
 
     void set_mm_range_text(MMRestRange *r) noexcept;
 
-    Spacer *vspacer_up() const noexcept { return resolve_dom_handle(score_, vspacer_up_); }
+    inline Spacer *vspacer_up() const noexcept { return resolve_dom_handle(score_, vspacer_up_); }
 
     void set_vspacer_up(Spacer *s) noexcept;
 
-    Spacer *vspacer_down() const noexcept { return resolve_dom_handle(score_, vspacer_down_); }
+    inline Spacer *vspacer_down() const noexcept { return resolve_dom_handle(score_, vspacer_down_); }
 
     void set_vspacer_down(Spacer *s) noexcept;
 
-    bool has_voices() const { return has_voices_; }
+    inline bool has_voices() const { return has_voices_; }
 
-    void set_has_voices(bool val) { has_voices_ = val; }
+    inline void set_has_voices(bool val) { has_voices_ = val; }
 
-    bool visible() const { return visible_; }
+    inline bool visible() const { return visible_; }
 
-    void set_visible(bool val) { visible_ = val; }
+    inline void set_visible(bool val) { visible_ = val; }
 
-    bool stemless() const { return stemless_; }
+    inline bool stemless() const { return stemless_; }
 
-    void set_stemless(bool val) { stemless_ = val; }
+    inline void set_stemless(bool val) { stemless_ = val; }
 
-    AutoOnOff hide_if_empty() const { return hide_if_empty_; }
+    inline AutoOnOff hide_if_empty() const { return hide_if_empty_; }
 
-    void set_hide_if_empty(AutoOnOff val) { hide_if_empty_ = val; }
+    inline void set_hide_if_empty(AutoOnOff val) { hide_if_empty_ = val; }
 
-    bool corrupted() const { return corrupted_; }
+    inline bool corrupted() const { return corrupted_; }
 
-    void set_corrupted(bool val) { corrupted_ = val; }
+    inline void set_corrupted(bool val) { corrupted_ = val; }
 
-    int measure_repeat_count() const { return measure_repeat_count_; }
+    inline int measure_repeat_count() const { return measure_repeat_count_; }
 
-    void set_measure_repeat_count(int n) { measure_repeat_count_ = n; }
+    inline void set_measure_repeat_count(int n) { measure_repeat_count_ = n; }
 
 private:
     Score *score_ = nullptr;
@@ -171,7 +171,7 @@ public:
 
     ~Measure();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         segments_.clear_for_rollback();
         tuplets_.clear();
         for (MStaff &ms : mstaves_) {
@@ -180,7 +180,7 @@ public:
         MeasureBase::clear_dom_links_for_rollback();
     }
 
-    void rebind_after_restore() noexcept {
+    inline void rebind_after_restore() noexcept {
         segments_.set_owner_for_rollback(this, score());
         for (MStaff &ms : mstaves_) {
             ms.sync_score(score());
@@ -199,7 +199,7 @@ public:
 
     bool has_voices(staff_idx_t staff_idx, Fraction stick, Fraction len, bool consider_invisible = false, bool rendered = false) const;
 
-    bool has_rendered_voices(staff_idx_t staff_idx, Fraction stick, Fraction len, bool consider_invisible = false) const {
+    inline bool has_rendered_voices(staff_idx_t staff_idx, Fraction stick, Fraction len, bool consider_invisible = false) const {
         return has_voices(staff_idx, stick, len, consider_invisible, true);
     }
 
@@ -220,92 +220,92 @@ public:
     AutoOnOff hide_staff_if_empty(staff_idx_t staff_idx) const;
     void set_hide_staff_if_empty(staff_idx_t staff_idx, AutoOnOff hide_if_empty);
 
-    bool corrupted(staff_idx_t staff_idx) const { return mstaves_[staff_idx].corrupted(); }
+    inline bool corrupted(staff_idx_t staff_idx) const { return mstaves_[staff_idx].corrupted(); }
 
-    void set_corrupted(staff_idx_t staff_idx, bool val) { mstaves_[staff_idx].set_corrupted(val); }
+    inline void set_corrupted(staff_idx_t staff_idx, bool val) { mstaves_[staff_idx].set_corrupted(val); }
 
-    MeasureNumber *measure_number(staff_idx_t staff_idx) const { return mstaves_[staff_idx].measure_number(); }
+    inline MeasureNumber *measure_number(staff_idx_t staff_idx) const { return mstaves_[staff_idx].measure_number(); }
 
-    void set_measure_number(staff_idx_t staff_idx, MeasureNumber *t) { mstaves_[staff_idx].set_measure_number(t); }
+    inline void set_measure_number(staff_idx_t staff_idx, MeasureNumber *t) { mstaves_[staff_idx].set_measure_number(t); }
 
-    const loia::Vec<MStaff> &mstaves() const { return mstaves_; }
+    inline const loia::Vec<MStaff> &mstaves() const { return mstaves_; }
 
-    DomHandleRange<Tuplet> tuplets() const noexcept { return DomHandleRange<Tuplet>(score(), tuplets_.as_span()); }
+    inline DomHandleRange<Tuplet> tuplets() const noexcept { return DomHandleRange<Tuplet>(score(), tuplets_.as_span()); }
 
-    const loia::Vec<TupletId> &tuplet_ids() const noexcept { return tuplets_; }
+    inline const loia::Vec<TupletId> &tuplet_ids() const noexcept { return tuplets_; }
 
-    loia::Vec<MStaff> &mstaves() { return mstaves_; }
+    inline loia::Vec<MStaff> &mstaves() { return mstaves_; }
 
     void set_mm_range_text(staff_idx_t staff_idx, MMRestRange *);
     MMRestRange *mm_range_text(staff_idx_t staff_idx) const;
 
     void create_staves(staff_idx_t);
 
-    Fraction timesig() const { return timesig_; }
+    inline Fraction timesig() const { return timesig_; }
 
-    void set_timesig(const Fraction &f) { timesig_ = f; }
+    inline void set_timesig(const Fraction &f) { timesig_ = f; }
 
     Fraction stretched_len(const Staff *) const;
 
-    bool is_irregular() const { return timesig_ != len_; }
+    inline bool is_irregular() const { return timesig_ != len_; }
 
-    int measure_number() const { return measure_number_; }
+    inline int measure_number() const { return measure_number_; }
 
-    void set_measure_number(int n) { measure_number_ = n; }
+    inline void set_measure_number(int n) { measure_number_ = n; }
 
-    int measure_number_offset() const { return measure_number_offset_; }
+    inline int measure_number_offset() const { return measure_number_offset_; }
 
-    void set_measure_number_offset(int n) { measure_number_offset_ = n; }
+    inline void set_measure_number_offset(int n) { measure_number_offset_ = n; }
 
-    bool exclude_from_numbering() const { return flag(ElementFlag::EXCLUDE_FROM_NUMBERING); }
+    inline bool exclude_from_numbering() const { return flag(ElementFlag::EXCLUDE_FROM_NUMBERING); }
 
-    void set_exclude_from_numbering(bool v) { set_flag(ElementFlag::EXCLUDE_FROM_NUMBERING, v); }
+    inline void set_exclude_from_numbering(bool v) { set_flag(ElementFlag::EXCLUDE_FROM_NUMBERING, v); }
 
-    MeasureNumberMode measure_number_mode() const { return measure_number_mode_; }
+    inline MeasureNumberMode measure_number_mode() const { return measure_number_mode_; }
 
-    void set_measure_number_mode(MeasureNumberMode v) { measure_number_mode_ = v; }
+    inline void set_measure_number_mode(MeasureNumberMode v) { measure_number_mode_ = v; }
 
-    bool repeat_end() const { return flag(ElementFlag::REPEAT_END); }
+    inline bool repeat_end() const { return flag(ElementFlag::REPEAT_END); }
 
-    void set_repeat_end(bool v) { set_flag(ElementFlag::REPEAT_END, v); }
+    inline void set_repeat_end(bool v) { set_flag(ElementFlag::REPEAT_END, v); }
 
-    bool repeat_start() const { return flag(ElementFlag::REPEAT_START); }
+    inline bool repeat_start() const { return flag(ElementFlag::REPEAT_START); }
 
-    void set_repeat_start(bool v) { set_flag(ElementFlag::REPEAT_START, v); }
+    inline void set_repeat_start(bool v) { set_flag(ElementFlag::REPEAT_START, v); }
 
-    bool repeat_jump() const { return flag(ElementFlag::REPEAT_JUMP); }
+    inline bool repeat_jump() const { return flag(ElementFlag::REPEAT_JUMP); }
 
-    void set_repeat_jump(bool v) { set_flag(ElementFlag::REPEAT_JUMP, v); }
+    inline void set_repeat_jump(bool v) { set_flag(ElementFlag::REPEAT_JUMP, v); }
 
-    bool has_courtesy_key_sig() const { return ldata()->has_courtesy_key_sig; }
+    inline bool has_courtesy_key_sig() const { return ldata()->has_courtesy_key_sig; }
 
-    void set_has_courtesy_key_sig(bool v) const { const_cast<Measure *>(this)->mutldata()->has_courtesy_key_sig = v; }
+    inline void set_has_courtesy_key_sig(bool v) const { const_cast<Measure *>(this)->mutldata()->has_courtesy_key_sig = v; }
 
-    bool has_courtesy_time_sig() const { return ldata()->has_courtesy_time_sig; }
+    inline bool has_courtesy_time_sig() const { return ldata()->has_courtesy_time_sig; }
 
-    void set_has_courtesy_time_sig(bool v) const { const_cast<Measure *>(this)->mutldata()->has_courtesy_time_sig = v; }
+    inline void set_has_courtesy_time_sig(bool v) const { const_cast<Measure *>(this)->mutldata()->has_courtesy_time_sig = v; }
 
-    bool has_courtesy_clef() const { return ldata()->has_courtesy_clef; }
+    inline bool has_courtesy_clef() const { return ldata()->has_courtesy_clef; }
 
-    void set_has_courtesy_clef(bool v) const { const_cast<Measure *>(this)->mutldata()->has_courtesy_clef = v; }
+    inline void set_has_courtesy_clef(bool v) const { const_cast<Measure *>(this)->mutldata()->has_courtesy_clef = v; }
 
-    bool end_of_measure_change() const { return flag(ElementFlag::END_OF_MEASURE_CHANGE); }
+    inline bool end_of_measure_change() const { return flag(ElementFlag::END_OF_MEASURE_CHANGE); }
 
-    void set_end_of_measure_change(bool val) const { set_flag(ElementFlag::END_OF_MEASURE_CHANGE, val); }
+    inline void set_end_of_measure_change(bool val) const { set_flag(ElementFlag::END_OF_MEASURE_CHANGE, val); }
 
-    Segment *first() const { return segments_.first(); }
+    inline Segment *first() const { return segments_.first(); }
 
-    Segment *first(SegmentType t) const { return segments_.first(t); }
+    inline Segment *first(SegmentType t) const { return segments_.first(t); }
 
-    Segment *first_enabled() const { return segments_.first(ElementFlag::ENABLED); }
+    inline Segment *first_enabled() const { return segments_.first(ElementFlag::ENABLED); }
 
-    Segment *first_active() const { return segments_.first_active(); }
+    inline Segment *first_active() const { return segments_.first_active(); }
 
-    Segment *last() const { return segments_.last(); }
+    inline Segment *last() const { return segments_.last(); }
 
-    Segment *last(SegmentType t) const { return segments_.last(t); }
+    inline Segment *last(SegmentType t) const { return segments_.last(t); }
 
-    Segment *last_enabled() const { return segments_.last(ElementFlag::ENABLED); }
+    inline Segment *last_enabled() const { return segments_.last(ElementFlag::ENABLED); }
 
     Segment *rendered_first() const;
     Segment *rendered_last() const;
@@ -322,13 +322,13 @@ public:
     void reconcile_output_segments();
     bool owns_output_segment(const Segment *segment) const;
 
-    SegmentList &segments() { return segments_; }
+    inline SegmentList &segments() { return segments_; }
 
-    const SegmentList &segments() const { return segments_; }
+    inline const SegmentList &segments() const { return segments_; }
 
     double user_stretch() const;
 
-    void set_user_stretch(double v) { user_stretch_ = v; }
+    inline void set_user_stretch(double v) { user_stretch_ = v; }
 
     void compute_ticks();
 
@@ -365,9 +365,9 @@ public:
 
     void sort_staves(loia::Vec<staff_idx_t> &dst);
 
-    int repeat_count() const { return repeat_count_; }
+    inline int repeat_count() const { return repeat_count_; }
 
-    void set_repeat_count(int val) { repeat_count_ = val; }
+    inline void set_repeat_count(int val) { repeat_count_ = val; }
 
     Segment *find_segment_r(SegmentType st, const Fraction &) const;
     Segment *ensure_segment_r(SegmentType st, const Fraction &f);
@@ -375,11 +375,11 @@ public:
     Segment *find_first_r(SegmentType st, const Fraction &rtick) const;
 
     // segment routines with absolute tick values
-    Segment *find_segment(SegmentType st, const Fraction &f) const { return find_segment_r(st, f - tick()); }
+    inline Segment *find_segment(SegmentType st, const Fraction &f) const { return find_segment_r(st, f - tick()); }
 
-    Segment *ensure_segment(SegmentType st, const Fraction &f) { return ensure_segment_r(st, f - tick()); }
+    inline Segment *ensure_segment(SegmentType st, const Fraction &f) { return ensure_segment_r(st, f - tick()); }
 
-    Segment *get_segment(SegmentType st, const Fraction &f) { return get_segment_r(st, f - tick()); }
+    inline Segment *get_segment(SegmentType st, const Fraction &f) { return get_segment_r(st, f - tick()); }
 
     Segment *get_chord_rest_or_time_tick_segment(const Fraction &f);
 
@@ -396,7 +396,7 @@ public:
     bool has_voice(track_idx_t track) const;
     bool is_empty(staff_idx_t staff_idx, bool rendered = false) const;
 
-    bool is_rendered_empty(staff_idx_t staff_idx) const { return is_empty(staff_idx, true); }
+    inline bool is_rendered_empty(staff_idx_t staff_idx) const { return is_empty(staff_idx, true); }
 
     bool is_cutaway_clef(staff_idx_t staff_idx) const;
     bool is_full_measure_rest() const;
@@ -409,17 +409,17 @@ public:
     bool is_last_in_system() const;
     bool is_first_in_section() const;
 
-    bool break_multi_measure_rest() const { return break_multi_measure_rest_; }
+    inline bool break_multi_measure_rest() const { return break_multi_measure_rest_; }
 
-    void set_break_multi_measure_rest(bool val) { break_multi_measure_rest_ = val; }
+    inline void set_break_multi_measure_rest(bool val) { break_multi_measure_rest_ = val; }
 
     bool empty() const;
     bool is_only_rests(track_idx_t track) const;
     bool is_only_gap_rests(track_idx_t track) const;
 
-    int playback_count() const { return playback_count_; }
+    inline int playback_count() const { return playback_count_; }
 
-    void set_playback_count(int val) { playback_count_ = val; }
+    inline void set_playback_count(int val) { playback_count_ = val; }
 
     RectF staff_page_bounding_rect(staff_idx_t staff_idx) const;
 
@@ -429,20 +429,20 @@ public:
 
     void change_property_impl(Pid id, const PropertyValue &new_value, PropertyFlags ps);
 
-    bool has_mm_rest() const { return mm_rest() != nullptr; }
+    inline bool has_mm_rest() const { return mm_rest() != nullptr; }
 
-    bool is_mm_rest() const { return mm_rest_count_ > 0; }
+    inline bool is_mm_rest() const { return mm_rest_count_ > 0; }
 
-    Measure *mm_rest() const { return ldata()->mm_rest; }
+    inline Measure *mm_rest() const { return ldata()->mm_rest; }
 
     Measure *covering_mm_rest_or_this();
     const Measure *covering_mm_rest_or_this() const;
 
     void set_mm_rest(Measure *m);
 
-    int mm_rest_count() const { return mm_rest_count_; } // number of measures mmRest_ spans
+    inline int mm_rest_count() const { return mm_rest_count_; } // number of measures mmRest_ spans
 
-    void set_mm_rest_count(int n) { mm_rest_count_ = n; }
+    inline void set_mm_rest_count(int n) { mm_rest_count_ = n; }
 
     Measure *mm_rest_first() const;
     Measure *mm_rest_last() const;
@@ -515,9 +515,9 @@ public:
     private:
         bool need_layout_ = true;
     public:
-        bool need_layout() const { return need_layout_; }
+        inline bool need_layout() const { return need_layout_; }
 
-        void set_need_layout(bool v) { need_layout_ = v; }
+        inline void set_need_layout(bool v) { need_layout_ = v; }
     };
     DECLARE_LAYOUTDATA_METHODS(Measure)
 

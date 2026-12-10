@@ -42,24 +42,24 @@ struct PainterPath {
         double y = 0.0;
         ElementType type = ElementType::MOVE_TO_ELEMENT;
 
-        Element() {}
+        inline Element() {}
 
-        Element(double x, double y, ElementType type) : x(x), y(y), type(type) {}
+        inline Element(double x, double y, ElementType type) : x(x), y(y), type(type) {}
 
-        bool is_move_to() const { return type == ElementType::MOVE_TO_ELEMENT; }
+        inline bool is_move_to() const { return type == ElementType::MOVE_TO_ELEMENT; }
 
-        bool is_line_to() const { return type == ElementType::LINE_TO_ELEMENT; }
+        inline bool is_line_to() const { return type == ElementType::LINE_TO_ELEMENT; }
 
-        bool is_curve_to() const { return type == ElementType::CURVE_TO_ELEMENT; }
+        inline bool is_curve_to() const { return type == ElementType::CURVE_TO_ELEMENT; }
 
-        operator PointF() const { return PointF(x, y); }
+        inline operator PointF() const { return PointF(x, y); }
 
-        bool operator==(const Element &e) const noexcept { return real_is_equal(x, e.x) && real_is_equal(y, e.y) && type == e.type; }
+        inline bool operator==(const Element &e) const noexcept { return real_is_equal(x, e.x) && real_is_equal(y, e.y) && type == e.type; }
     };
 
     PainterPath() = default;
 
-    bool operator==(const PainterPath &other) const noexcept { return other.elements_ == elements_; }
+    inline bool operator==(const PainterPath &other) const noexcept { return other.elements_ == elements_; }
 
     void move_to(const PointF &p);
 

@@ -50,7 +50,7 @@ struct RenderingContext {
     const muse::mpe::ArticulationsProfilePtr profile;
     const PlaybackContextPtr playback_ctx;
 
-    bool is_valid() const {
+    inline bool is_valid() const {
         return score && profile && playback_ctx && beats_per_second > 0 && nominal_duration > 0 && nominal_duration_ticks > 0;
     }
 };
@@ -101,7 +101,7 @@ struct NominalNoteCtx {
     const RenderingContext &chord_ctx;
     muse::mpe::ArticulationMap articulations;
 
-    explicit NominalNoteCtx(const Note *note, const RenderingContext &ctx)
+    inline explicit NominalNoteCtx(const Note *note, const RenderingContext &ctx)
         : voice_idx(note->voice()), staff_idx(note->staff_idx()), timestamp(ctx.nominal_timestamp), duration(ctx.nominal_duration),
           tempo(ctx.beats_per_second), dynamic_level(ctx.nominal_dynamic_level), user_velocity_fraction(note->user_velocity_fraction()),
           pitch_level(note_pitch_level(note->playing_tpc(), note->playing_octave(), note->playing_tuning())), chord_ctx(ctx),

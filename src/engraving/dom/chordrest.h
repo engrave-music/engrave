@@ -66,7 +66,7 @@ public:
     ChordRest &operator=(const ChordRest &) = delete;
     ~ChordRest();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         beam_ = {};
         lyrics_.clear();
         el_.clear();
@@ -79,70 +79,70 @@ public:
 
     Segment *segment() const noexcept;
 
-    void set_beam_mode(BeamMode m) { beam_mode_ = m; }
+    inline void set_beam_mode(BeamMode m) { beam_mode_ = m; }
 
-    BeamMode beam_mode() const { return beam_mode_; }
+    inline BeamMode beam_mode() const { return beam_mode_; }
 
     void set_beam(Beam *b);
     void set_beamlet(loia::Optional<BeamletRef> ref);
 
-    void clear_beamlet() { set_beamlet(loia::nullopt); }
+    inline void clear_beamlet() { set_beamlet(loia::nullopt); }
 
     const BeamSegment *beamlet() const;
 
     Beam *beam() const;
 
-    Beam *authored_beam() const noexcept { return resolve_dom_handle(score_, beam_); }
+    inline Beam *authored_beam() const noexcept { return resolve_dom_handle(score_, beam_); }
 
-    BeamId authored_beam_id() const noexcept { return beam_; }
+    inline BeamId authored_beam_id() const noexcept { return beam_; }
 
-    int beams() const { return duration_type_.hooks(); }
+    inline int beams() const { return duration_type_.hooks(); }
 
     double up_pos() const;
     double down_pos() const;
 
     double right_edge() const;
 
-    bool is_small() const { return is_small_; }
+    inline bool is_small() const { return is_small_; }
 
-    void set_small(bool val) { is_small_ = val; }
+    inline void set_small(bool val) { is_small_ = val; }
 
-    int staff_move() const { return staff_move_; }
+    inline int staff_move() const { return staff_move_; }
 
-    void set_staff_move(int val) { staff_move_ = val; }
+    inline void set_staff_move(int val) { staff_move_ = val; }
 
-    int stored_staff_move() const { return stored_staff_move_; }
+    inline int stored_staff_move() const { return stored_staff_move_; }
 
-    staff_idx_t v_staff_idx_impl() const { return staff_idx() + staff_move_; }
+    inline staff_idx_t v_staff_idx_impl() const { return staff_idx() + staff_move_; }
 
     void check_staff_move_validity();
 
-    const TDuration duration_type() const { return cross_measure_ == CrossMeasure::FIRST ? cross_measure_t_dur_ : duration_type_; }
+    inline const TDuration duration_type() const { return cross_measure_ == CrossMeasure::FIRST ? cross_measure_t_dur_ : duration_type_; }
 
-    const TDuration actual_duration_type() const { return duration_type_; }
+    inline const TDuration actual_duration_type() const { return duration_type_; }
 
     void set_duration_type(DurationType t);
     void set_duration_type(const Fraction &ticks);
     void set_duration_type(TDuration v);
 
-    void set_dots(int n) { duration_type_.set_dots(n); }
+    inline void set_dots(int n) { duration_type_.set_dots(n); }
 
-    int dots() const {
+    inline int dots() const {
         return cross_measure_ == CrossMeasure::FIRST ? cross_measure_t_dur_.dots() :
                                                        (cross_measure_ == CrossMeasure::SECOND ? 0 : duration_type_.dots());
     }
 
-    int actual_dots() const { return duration_type_.dots(); }
+    inline int actual_dots() const { return duration_type_.dots(); }
 
-    Fraction duration_type_ticks() const {
+    inline Fraction duration_type_ticks() const {
         return cross_measure_ == CrossMeasure::FIRST ? cross_measure_t_dur_.ticks() : duration_type_.ticks();
     }
 
     void set_track_impl(track_idx_t val);
 
-    DomHandleRange<Lyrics> lyrics() const noexcept { return DomHandleRange<Lyrics>(score(), lyrics_.as_span()); }
+    inline DomHandleRange<Lyrics> lyrics() const noexcept { return DomHandleRange<Lyrics>(score(), lyrics_.as_span()); }
 
-    const loia::Vec<LyricsId> &lyrics_ids() const noexcept { return lyrics_; }
+    inline const loia::Vec<LyricsId> &lyrics_ids() const noexcept { return lyrics_; }
 
     void delete_all_lyrics();
     loia::Vec<Lyrics *> take_lyrics();
@@ -158,28 +158,28 @@ public:
     void remove_delete_beam(bool beamed);
     void replace_beam(Beam *new_beam);
 
-    DomHandleRange<EngravingItem> el() const noexcept { return DomHandleRange<EngravingItem>(score(), el_.as_span()); }
+    inline DomHandleRange<EngravingItem> el() const noexcept { return DomHandleRange<EngravingItem>(score(), el_.as_span()); }
 
-    const loia::Vec<ItemId> &el_ids() const noexcept { return el_; }
+    inline const loia::Vec<ItemId> &el_ids() const noexcept { return el_; }
 
     //! TODO Look like a hack, see using
-    void add_fermata(Fermata *f) { add_el(f); }
+    inline void add_fermata(Fermata *f) { add_el(f); }
 
-    void remove_fermata(Fermata *f) { remove_el(f); }
+    inline void remove_fermata(Fermata *f) { remove_el(f); }
 
     //! --------------------------------
 
     Slur *slur(const ChordRest *second_chord_rest = nullptr) const;
 
-    CrossMeasure cross_measure() const { return cross_measure_; }
+    inline CrossMeasure cross_measure() const { return cross_measure_; }
 
-    void set_cross_measure(CrossMeasure val) { cross_measure_ = val; }
+    inline void set_cross_measure(CrossMeasure val) { cross_measure_ = val; }
 
     // the following two functions should not be used, unless absolutely necessary;
     // the cross-measure duration is best managed through setDuration() and crossMeasureSetup()
-    TDuration cross_measure_duration_type() const { return cross_measure_t_dur_; }
+    inline TDuration cross_measure_duration_type() const { return cross_measure_t_dur_; }
 
-    void set_cross_measure_duration_type(TDuration v) { cross_measure_t_dur_ = v; }
+    inline void set_cross_measure_duration_type(TDuration v) { cross_measure_t_dur_ = v; }
 
     void change_property_impl(Pid id, const PropertyValue &new_value, PropertyFlags ps = PropertyFlags::NOSTYLE);
     void local_spatium_changed_impl(double old_value, double new_value);
@@ -195,7 +195,7 @@ public:
 
     void set_score_impl(Score *s);
 
-    bool is_full_measure_rest() const { return duration_type_ == DurationType::V_MEASURE; }
+    inline bool is_full_measure_rest() const { return duration_type_ == DurationType::V_MEASURE; }
 
     void remove_markings(bool keep_tremolo = false);
 
@@ -216,7 +216,7 @@ public:
         bool visible = true;
     };
 
-    const TabDurationData *tab_dur() const { return has_layout_data() && ldata()->tab_dur ? &*ldata()->tab_dur : nullptr; }
+    inline const TabDurationData *tab_dur() const { return has_layout_data() && ldata()->tab_dur ? &*ldata()->tab_dur : nullptr; }
 
     struct JianpuDurationLineData {
         PointF pos;
@@ -246,9 +246,9 @@ public:
     DECLARE_LAYOUTDATA_METHODS(ChordRest)
 
     //! DEPRECATED ------
-    void set_up(bool val) { mutldata()->up = val; }
+    inline void set_up(bool val) { mutldata()->up = val; }
 
-    bool up() const { return ldata()->up; }
+    inline bool up() const { return ldata()->up; }
 
     //! -----------------
 

@@ -50,23 +50,23 @@ public:
     void set_jump_type(JumpType t);
     JumpType jump_type() const;
 
-    Measure *measure() const { return to_measure(ownership_parent()); }
+    inline Measure *measure() const { return to_measure(ownership_parent()); }
 
-    loia::String jump_to() const { return jump_to_; }
+    inline loia::String jump_to() const { return jump_to_; }
 
-    loia::String play_until() const { return play_until_; }
+    inline loia::String play_until() const { return play_until_; }
 
-    loia::String continue_at() const { return continue_at_; }
+    inline loia::String continue_at() const { return continue_at_; }
 
-    void set_jump_to(const loia::String &s) { jump_to_ = s; }
+    inline void set_jump_to(const loia::String &s) { jump_to_ = s; }
 
-    void set_play_until(const loia::String &s) { play_until_ = s; }
+    inline void set_play_until(const loia::String &s) { play_until_ = s; }
 
-    void set_continue_at(const loia::String &s) { continue_at_ = s; }
+    inline void set_continue_at(const loia::String &s) { continue_at_ = s; }
 
-    bool play_repeats() const { return play_repeats_; }
+    inline bool play_repeats() const { return play_repeats_; }
 
-    void set_play_repeats(bool val) { play_repeats_ = val; }
+    inline void set_play_repeats(bool val) { play_repeats_ = val; }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);

@@ -22,7 +22,7 @@ struct OnImportDiagnostic {
 
     using Reply = ImportRecovery;
 
-    static Reply default_handle(const Request &) noexcept { return ImportRecovery::Skip; }
+    static inline Reply default_handle(const Request &) noexcept { return ImportRecovery::Skip; }
 };
 
 static_assert(loia::EffectTag<OnImportDiagnostic>);

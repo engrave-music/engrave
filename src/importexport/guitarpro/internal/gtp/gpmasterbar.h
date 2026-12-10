@@ -63,58 +63,58 @@ struct GPMasterBar {
 
     ~GPMasterBar() = default;
 
-    void add_gp_bar(loia::Box<GPBar> &&b) { bars_value.push_back(loia::move(b)); }
+    inline void add_gp_bar(loia::Box<GPBar> &&b) { bars_value.push_back(loia::move(b)); }
 
-    void set_time_sig(const GPMasterBar::TimeSig &sig) { time_sig_value = sig; }
+    inline void set_time_sig(const GPMasterBar::TimeSig &sig) { time_sig_value = sig; }
 
-    TimeSig time_sig() const { return time_sig_value; }
+    inline TimeSig time_sig() const { return time_sig_value; }
 
-    bool use_flats() const { return use_flats_value; }
+    inline bool use_flats() const { return use_flats_value; }
 
-    void set_key_sig(GPMasterBar::KeySig sig, bool input_use_flats = false) {
+    inline void set_key_sig(GPMasterBar::KeySig sig, bool input_use_flats = false) {
         key_sig_value = sig;
         use_flats_value = input_use_flats;
     }
 
-    KeySig key_sig() const { return key_sig_value; }
+    inline KeySig key_sig() const { return key_sig_value; }
 
-    void set_fermatas(loia::Vec<Fermata> &&f) { fermatas_value.swap(f); }
+    inline void set_fermatas(loia::Vec<Fermata> &&f) { fermatas_value.swap(f); }
 
-    const loia::Vec<Fermata> &fermatas() const { return fermatas_value; }
+    inline const loia::Vec<Fermata> &fermatas() const { return fermatas_value; }
 
-    void set_repeat(Repeat r) { repeat_value = r; }
+    inline void set_repeat(Repeat r) { repeat_value = r; }
 
-    Repeat repeat() const { return repeat_value; }
+    inline Repeat repeat() const { return repeat_value; }
 
-    void set_triplet_feel(TripletFeelType t) { triplet_feel_value = t; }
+    inline void set_triplet_feel(TripletFeelType t) { triplet_feel_value = t; }
 
-    TripletFeelType triplet_feel() const { return triplet_feel_value; }
+    inline TripletFeelType triplet_feel() const { return triplet_feel_value; }
 
-    void set_barline_type(BarlineType t) { barline_type_value = t; }
+    inline void set_barline_type(BarlineType t) { barline_type_value = t; }
 
-    BarlineType barline_type() const { return barline_type_value; }
+    inline BarlineType barline_type() const { return barline_type_value; }
 
-    void set_free_time(bool input_free_time) { free_time_value = input_free_time; }
+    inline void set_free_time(bool input_free_time) { free_time_value = input_free_time; }
 
-    bool free_time() const { return free_time_value; }
+    inline bool free_time() const { return free_time_value; }
 
-    void set_alternative_ending(loia::Vec<int> &&r) { alternate_endings.swap(r); }
+    inline void set_alternative_ending(loia::Vec<int> &&r) { alternate_endings.swap(r); }
 
-    const loia::Vec<int> &alternate_ending() const { return alternate_endings; }
+    inline const loia::Vec<int> &alternate_ending() const { return alternate_endings; }
 
-    void set_section(loia::Pair<loia::String, loia::String> &&s) { section_value.swap(s); }
+    inline void set_section(loia::Pair<loia::String, loia::String> &&s) { section_value.swap(s); }
 
-    const loia::Pair<loia::String, loia::String> &section() const { return section_value; }
+    inline const loia::Pair<loia::String, loia::String> &section() const { return section_value; }
 
-    void set_directions(loia::Vec<Direction> &&d) { directions_value.swap(d); }
+    inline void set_directions(loia::Vec<Direction> &&d) { directions_value.swap(d); }
 
-    const loia::Vec<Direction> &directions() const { return directions_value; }
+    inline const loia::Vec<Direction> &directions() const { return directions_value; }
 
-    void set_id(int id) { id_value = id; }
+    inline void set_id(int id) { id_value = id; }
 
-    int id() const { return id_value; } //debug helper
+    inline int id() const { return id_value; } //debug helper
 
-    const loia::Vec<loia::Box<GPBar>> &bars() const { return bars_value; }
+    inline const loia::Vec<loia::Box<GPBar>> &bars() const { return bars_value; }
 
 private:
 

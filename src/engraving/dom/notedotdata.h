@@ -20,8 +20,8 @@ struct NoteDotData {
     bool visible = true;
     bool autoplace = true;
 
-    PointF effective_pos() const noexcept { return pos + offset; }
+    inline PointF effective_pos() const noexcept { return pos + offset; }
 
-    bool add_to_skyline() const noexcept { return visible && autoplace; }
+    inline bool add_to_skyline() const noexcept { return visible && autoplace; }
 };
 } // namespace mu::engraving

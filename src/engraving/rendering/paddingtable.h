@@ -83,7 +83,7 @@ struct ClefParenPaddingTable : public ParenPaddingTable {
 };
 
 struct ParenPaddingTables {
-    void update(const MStyle &style) {
+    inline void update(const MStyle &style) {
         note_paren_padding_table.update(style);
         key_sig_paren_padding_table.update(style);
         time_sig_paren_padding_table.update(style);
@@ -100,13 +100,13 @@ private:
 };
 
 struct PaddingTables {
-    const PaddingTable &horizontal_padding_table() const { return horizontal_padding_table_; }
+    inline const PaddingTable &horizontal_padding_table() const { return horizontal_padding_table_; }
 
-    const ParenPaddingTable &parenthesis_padding_table_for(const EngravingItem *item) const {
+    inline const ParenPaddingTable &parenthesis_padding_table_for(const EngravingItem *item) const {
         return paren_padding_tables_.get_table_for(item);
     }
 
-    void update(const MStyle &style) {
+    inline void update(const MStyle &style) {
         horizontal_padding_table_.update(style);
         paren_padding_tables_.update(style);
     }

@@ -30,13 +30,13 @@ namespace mu::iex::musicxml {
 struct MusicXmlLogger {
     enum class Level : char { MXML_TRACE, MXML_INFO, MXML_ERROR };
 
-    MusicXmlLogger() {}
+    inline MusicXmlLogger() {}
 
     void log_debug_trace(const loia::String &trace, const muse::XmlStreamReader *xmlreader = 0);
     void log_debug_info(const loia::String &info, const muse::XmlStreamReader *xmlreader = 0);
     void log_error(const loia::String &error, const muse::XmlStreamReader *xmlreader = 0);
 
-    void set_logging_level(const Level level) { level_ = level; }
+    inline void set_logging_level(const Level level) { level_ = level; }
 private:
     Level level_ = Level::MXML_INFO;
 };

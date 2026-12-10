@@ -130,23 +130,23 @@ struct MusicXmlTupletDesc {
 struct SlurDesc {
     enum class State : unsigned char { NONE, START, STOP };
 
-    SlurDesc() : slur_(0), state_(State::NONE) {}
+    inline SlurDesc() : slur_(0), state_(State::NONE) {}
 
-    engraving::Slur *slur() const { return slur_; }
+    inline engraving::Slur *slur() const { return slur_; }
 
-    void start(engraving::Slur *slur) {
+    inline void start(engraving::Slur *slur) {
         slur_ = slur;
         state_ = State::START;
     }
 
-    void stop(engraving::Slur *slur) {
+    inline void stop(engraving::Slur *slur) {
         slur_ = slur;
         state_ = State::STOP;
     }
 
-    bool is_start() const { return state_ == State::START; }
+    inline bool is_start() const { return state_ == State::START; }
 
-    bool is_stop() const { return state_ == State::STOP; }
+    inline bool is_stop() const { return state_ == State::STOP; }
 private:
     engraving::Slur *slur_ = nullptr;
     State state_;
@@ -163,9 +163,9 @@ struct MusicXmlSpannerDesc {
     engraving::ElementType tp = engraving::ElementType::INVALID;
     int nr = 0;
 
-    MusicXmlSpannerDesc(engraving::SLine *sp, engraving::ElementType tp, int nr) : sp(sp), tp(tp), nr(nr) {}
+    inline MusicXmlSpannerDesc(engraving::SLine *sp, engraving::ElementType tp, int nr) : sp(sp), tp(tp), nr(nr) {}
 
-    MusicXmlSpannerDesc(engraving::ElementType tp, int nr) : sp(0), tp(tp), nr(nr) {}
+    inline MusicXmlSpannerDesc(engraving::ElementType tp, int nr) : sp(0), tp(tp), nr(nr) {}
 };
 
 //---------------------------------------------------------
@@ -179,7 +179,7 @@ struct MusicXmlExtendedSpannerDesc {
     bool is_started = false;
     bool is_stopped = false;
 
-    MusicXmlExtendedSpannerDesc() {}
+    inline MusicXmlExtendedSpannerDesc() {}
 
     loia::String to_string() const;
 };
@@ -200,10 +200,10 @@ struct HarmonyDesc {
 
     const engraving::ChordDescription *descr() const;
 
-    HarmonyDesc(engraving::track_idx_t input_track, engraving::Harmony *input_harmony, engraving::FretDiagram *fret_diagram)
+    inline HarmonyDesc(engraving::track_idx_t input_track, engraving::Harmony *input_harmony, engraving::FretDiagram *fret_diagram)
         : track_(input_track), harmony_(input_harmony), fret_diagram_(fret_diagram) {}
 
-    HarmonyDesc() : track_(muse::nidx), harmony_(nullptr), fret_diagram_(nullptr) {}
+    inline HarmonyDesc() : track_(muse::nidx), harmony_(nullptr), fret_diagram_(nullptr) {}
 };
 
 using HarmonyMap = loia::BTreeMultiMap<int, HarmonyDesc>;
@@ -213,7 +213,7 @@ using HarmonyMap = loia::BTreeMultiMap<int, HarmonyDesc>;
 //---------------------------------------------------------
 
 struct MusicXmlLyricsExtend {
-    MusicXmlLyricsExtend() {}
+    inline MusicXmlLyricsExtend() {}
 
     void init();
     void add_lyric(engraving::Lyrics *const lyric);
@@ -229,7 +229,7 @@ struct GraceNoteLyrics {
     bool extend = false;
     int no = 0;
 
-    GraceNoteLyrics(engraving::Lyrics *lyric, bool extend, int no) : lyric(lyric), extend(extend), no(no) {}
+    inline GraceNoteLyrics(engraving::Lyrics *lyric, bool extend, int no) : lyric(lyric), extend(extend), no(no) {}
 };
 
 struct InferredPercInstr {
@@ -238,10 +238,10 @@ struct InferredPercInstr {
     loia::String name;
     engraving::Fraction tick;
 
-    InferredPercInstr(int pitch, engraving::track_idx_t track, loia::String name, engraving::Fraction tick)
+    inline InferredPercInstr(int pitch, engraving::track_idx_t track, loia::String name, engraving::Fraction tick)
         : pitch(pitch), track(track), name(name), tick(tick) {}
 
-    InferredPercInstr() : pitch(-1), track(muse::nidx), name(""), tick(engraving::Fraction(0, -1)) {}
+    inline InferredPercInstr() : pitch(-1), track(muse::nidx), name(""), tick(engraving::Fraction(0, -1)) {}
 };
 
 typedef loia::Vec<InferredPercInstr> InferredPercList;
@@ -254,11 +254,11 @@ struct MusicXmlParserLyric {
     MusicXmlParserLyric(const LyricNumberHandler lyric_number_handler, muse::XmlStreamReader &e, engraving::Score *score,
                         const MusicXmlConfiguration &configuration, MusicXmlLogger *logger, bool is_voice_staff);
 
-    loia::BTreeSet<engraving::Lyrics *> extended_lyrics() const { return extended_lyrics_; }
+    inline loia::BTreeSet<engraving::Lyrics *> extended_lyrics() const { return extended_lyrics_; }
 
-    loia::BTreeMap<int, engraving::Lyrics *> numbered_lyrics() const { return numbered_lyrics_; }
+    inline loia::BTreeMap<int, engraving::Lyrics *> numbered_lyrics() const { return numbered_lyrics_; }
 
-    loia::Vec<engraving::Sticking *> inferred_stickings() const { return inferred_stickings_; }
+    inline loia::Vec<engraving::Sticking *> inferred_stickings() const { return inferred_stickings_; }
 
     void parse(bool visibility = true);
 private:
@@ -277,9 +277,9 @@ private:
     loia::String placement_;
     loia::String placement() const;
 
-    double total_y() const { return default_y_ + relative_y_; }
+    inline double total_y() const { return default_y_ + relative_y_; }
 
-    bool has_total_y() const { return !muse::real_is_null(default_y_) || !muse::real_is_null(relative_y_); }
+    inline bool has_total_y() const { return !muse::real_is_null(default_y_) || !muse::real_is_null(relative_y_); }
 
     bool is_likely_sticking(const loia::String &text, const engraving::LyricsSyllabic syllabic, const bool has_extend);
     bool is_voice_staff_ = true;
@@ -291,7 +291,7 @@ private:
 //---------------------------------------------------------
 
 struct Notation {
-    Notation(const loia::String &name, const loia::String &parent = {}, const engraving::SymId &sym_id = engraving::SymId::NO_SYM) {
+    inline Notation(const loia::String &name, const loia::String &parent = {}, const engraving::SymId &sym_id = engraving::SymId::NO_SYM) {
         name_ = name;
         parent_ = parent;
         sym_id_ = sym_id;
@@ -300,29 +300,29 @@ struct Notation {
     void add_attribute(const loia::String &name, const loia::String &value);
     loia::String attribute(const loia::String &name) const;
 
-    const loia::BTreeMap<loia::String, loia::String> &attributes() const { return attributes_; }
+    inline const loia::BTreeMap<loia::String, loia::String> &attributes() const { return attributes_; }
 
-    loia::String name() const { return name_; }
+    inline loia::String name() const { return name_; }
 
-    loia::String parent() const { return parent_; }
+    inline loia::String parent() const { return parent_; }
 
-    void set_sym_id(const engraving::SymId &sym_id) { sym_id_ = sym_id; }
+    inline void set_sym_id(const engraving::SymId &sym_id) { sym_id_ = sym_id; }
 
-    engraving::SymId sym_id() const { return sym_id_; }
+    inline engraving::SymId sym_id() const { return sym_id_; }
 
-    void set_sub_type(const loia::String &sub_type) { sub_type_ = sub_type; }
+    inline void set_sub_type(const loia::String &sub_type) { sub_type_ = sub_type; }
 
-    loia::String sub_type() const { return sub_type_; }
+    inline loia::String sub_type() const { return sub_type_; }
 
     loia::String print() const;
 
-    void set_text(const loia::String &text) { text_ = text; }
+    inline void set_text(const loia::String &text) { text_ = text; }
 
-    loia::String text() const { return text_; }
+    inline loia::String text() const { return text_; }
 
-    void set_visible(const bool visible) { visible_ = visible; }
+    inline void set_visible(const bool visible) { visible_ = visible; }
 
-    bool visible() const { return visible_; }
+    inline bool visible() const { return visible_; }
 
     static Notation notation_with_attributes(const loia::String &name, const loia::Vec<muse::XmlStreamReader::Attribute> &attributes,
                                              const loia::String &parent = {}, const engraving::SymId &sym_id = engraving::SymId::NO_SYM);
@@ -344,11 +344,11 @@ struct DelayedArpeggio {
     loia::String arpeggio_type_ = "";
     int arpeggio_no_ = 0;
 
-    DelayedArpeggio(loia::String arp_type, int no) : arpeggio_type_(arp_type), arpeggio_no_(no) {}
+    inline DelayedArpeggio(loia::String arp_type, int no) : arpeggio_type_(arp_type), arpeggio_no_(no) {}
 
-    DelayedArpeggio() : arpeggio_type_(loia::String("")), arpeggio_no_(0) {}
+    inline DelayedArpeggio() : arpeggio_type_(loia::String("")), arpeggio_no_(0) {}
 
-    void clear() {
+    inline void clear() {
         arpeggio_type_ = "";
         arpeggio_no_ = 0;
     }
@@ -390,21 +390,21 @@ struct MusicXmlParserNotations {
                       TrillStack &trills, MusicXmlTieMap &ties, loia::Vec<engraving::Note *> &unstarted_tie_notes,
                       loia::Vec<engraving::Note *> &unended_tie_notes, ArpeggioMap &arp_map, DelayedArpMap &delayed_arps);
 
-    loia::String errors() const { return errors_; }
+    inline loia::String errors() const { return errors_; }
 
-    MusicXmlTupletDesc tuplet_desc() const { return tuplet_desc_; }
+    inline MusicXmlTupletDesc tuplet_desc() const { return tuplet_desc_; }
 
-    bool has_tremolo() const { return has_tremolo_; }
+    inline bool has_tremolo() const { return has_tremolo_; }
 
-    loia::String tremolo_type() const { return tremolo_type_; }
+    inline loia::String tremolo_type() const { return tremolo_type_; }
 
-    loia::String tremolo_smufl() const { return tremolo_smufl_; }
+    inline loia::String tremolo_smufl() const { return tremolo_smufl_; }
 
-    engraving::Color tremolo_color() const { return tremolo_color_; }
+    inline engraving::Color tremolo_color() const { return tremolo_color_; }
 
-    int tremolo_nr() const { return tremolo_nr_; }
+    inline int tremolo_nr() const { return tremolo_nr_; }
 
-    bool must_stop_grace_after() const { return (slur_stop_ && !slur_start_) || wavy_line_stop_; }
+    inline bool must_stop_grace_after() const { return (slur_stop_ && !slur_start_) || wavy_line_stop_; }
 private:
     void add_error(const loia::String &error); // Add an error to be shown in the GUI
     void add_notation(const Notation &notation, engraving::ChordRest *const cr, engraving::Note *const note);
@@ -457,11 +457,11 @@ private:
 struct MusicXmlParserPass2 {
     MusicXmlParserPass2(engraving::Score *score, MusicXmlParserPass1 &pass1, MusicXmlLogger *logger);
 
-    const MusicXmlConfiguration *configuration() const { return pass1_.configuration(); }
+    inline const MusicXmlConfiguration *configuration() const { return pass1_.configuration(); }
 
     engraving::Err parse(loia::Span<const loia::u8> data);
 
-    loia::String errors() const { return errors_; }
+    inline loia::String errors() const { return errors_; }
 
     // part specific data interface functions
     void add_spanner(const MusicXmlSpannerDesc &desc);
@@ -469,27 +469,29 @@ struct MusicXmlParserPass2 {
     void clear_spanner(const MusicXmlSpannerDesc &desc);
     void delete_handled_spanner(engraving::SLine *const &spanner);
 
-    int divs() { return divs_; }
+    inline int divs() { return divs_; }
 
-    engraving::SLine *delayed_ottava() { return delayed_ottava_; }
+    inline engraving::SLine *delayed_ottava() { return delayed_ottava_; }
 
-    void set_delayed_ottava(engraving::SLine *ottava) { delayed_ottava_ = ottava; }
+    inline void set_delayed_ottava(engraving::SLine *ottava) { delayed_ottava_ = ottava; }
 
-    void add_inferred_hairpin(engraving::Hairpin *hp) { inferred_hairpins_.push_back(hp); }
+    inline void add_inferred_hairpin(engraving::Hairpin *hp) { inferred_hairpins_.push_back(hp); }
 
-    const InferredHairpinsStack &get_inferred_hairpins() { return inferred_hairpins_; }
+    inline const InferredHairpinsStack &get_inferred_hairpins() { return inferred_hairpins_; }
 
-    void add_inferred_tempo_line(engraving::GradualTempoChange *hp) { inferred_tempo_lines_.push_back(hp); }
+    inline void add_inferred_tempo_line(engraving::GradualTempoChange *hp) { inferred_tempo_lines_.push_back(hp); }
 
-    const InferredTempoLineStack &get_inferred_tempo_line() { return inferred_tempo_lines_; }
+    inline const InferredTempoLineStack &get_inferred_tempo_line() { return inferred_tempo_lines_; }
 
-    void add_system_element(engraving::EngravingItem *el, const engraving::Fraction &tick) { sys_elements_.emplace(tick.ticks(), el); }
+    inline void add_system_element(engraving::EngravingItem *el, const engraving::Fraction &tick) {
+        sys_elements_.emplace(tick.ticks(), el);
+    }
 
-    const SystemElements system_elements() const { return sys_elements_; }
+    inline const SystemElements system_elements() const { return sys_elements_; }
 
     InferredPercInstr inferred_perc_instr(const engraving::Fraction &tick, const engraving::track_idx_t track_idx);
 
-    void add_inferred_perc_instr(InferredPercInstr instr) { inferred_perc_.push_back(instr); }
+    inline void add_inferred_perc_instr(InferredPercInstr instr) { inferred_perc_.push_back(instr); }
 
     void add_elem_offset(engraving::EngravingItem *el, engraving::track_idx_t track, const loia::String &placement,
                          engraving::Measure *measure, const engraving::Fraction &tick);
@@ -608,17 +610,17 @@ struct MusicXmlParserDirection {
     MusicXmlParserDirection(muse::XmlStreamReader &e, engraving::Score *score, MusicXmlParserPass1 &pass1, MusicXmlParserPass2 &pass2,
                             MusicXmlLogger *logger);
 
-    const MusicXmlConfiguration *configuration() const { return pass1_.configuration(); }
+    inline const MusicXmlConfiguration *configuration() const { return pass1_.configuration(); }
 
     void direction(const loia::String &part_id, engraving::Measure *measure, const engraving::Fraction &tick, MusicXmlSpannerMap &spanners,
                    DelayedDirectionsList &delayed_directions, InferredFingeringsList &inferred_fingerings, HarmonyMap &harmony_map,
                    bool &measure_has_coda, SegnoStack &segnos);
 
-    double total_y() const { return default_y_ + relative_y_; }
+    inline double total_y() const { return default_y_ + relative_y_; }
 
     loia::String placement() const;
 
-    void set_bpm(const double bpm) { tpo_sound_ = bpm; }
+    inline void set_bpm(const double bpm) { tpo_sound_ = bpm; }
 
 private:
     void direction_type(loia::Vec<MusicXmlSpannerDesc> &starts, loia::Vec<MusicXmlSpannerDesc> &stops);
@@ -665,7 +667,7 @@ private:
 
     // void terminateInferredLine(const loia::Vec<TextLineBase*> &lines, const Fraction& tick);
 
-    bool has_total_y() const { return has_relative_y_ || has_default_y_; }
+    inline bool has_total_y() const { return has_relative_y_ || has_default_y_; }
 
     muse::XmlStreamReader &e_;
     engraving::Score *score_ = nullptr; // the score
@@ -718,21 +720,21 @@ private:
  */
 
 struct MusicXmlDelayedDirectionElement {
-    MusicXmlDelayedDirectionElement(double total_y, engraving::EngravingItem *element, engraving::track_idx_t track, loia::String placement,
-                                    engraving::Measure *measure, engraving::Fraction tick)
+    inline MusicXmlDelayedDirectionElement(double total_y, engraving::EngravingItem *element, engraving::track_idx_t track,
+                                           loia::String placement, engraving::Measure *measure, engraving::Fraction tick)
         : total_y_(total_y), element_(element), track_(track), placement_(placement), measure_(measure), tick_(tick) {}
 
-    double total_y() const { return total_y_; }
+    inline double total_y() const { return total_y_; }
 
-    engraving::EngravingItem *element() const { return element_; }
+    inline engraving::EngravingItem *element() const { return element_; }
 
-    engraving::track_idx_t track() const { return track_; }
+    inline engraving::track_idx_t track() const { return track_; }
 
-    const engraving::Fraction &tick() const { return tick_; }
+    inline const engraving::Fraction &tick() const { return tick_; }
 
-    const loia::String &placement() const { return placement_; }
+    inline const loia::String &placement() const { return placement_; }
 
-    engraving::Measure *measure() const { return measure_; }
+    inline engraving::Measure *measure() const { return measure_; }
 
 private:
     double total_y_ = 0.0;
@@ -754,13 +756,13 @@ struct MusicXmlInferredFingering {
     MusicXmlInferredFingering(double total_y, engraving::EngravingItem *element, loia::String &text, engraving::track_idx_t track,
                               loia::String placement, engraving::Measure *measure, engraving::Fraction tick, bool need_use_default_font);
 
-    double total_y() const { return total_y_; }
+    inline double total_y() const { return total_y_; }
 
-    engraving::Fraction tick() const { return tick_; }
+    inline engraving::Fraction tick() const { return tick_; }
 
-    engraving::track_idx_t track() const { return track_; }
+    inline engraving::track_idx_t track() const { return track_; }
 
-    loia::Vec<loia::String> fingerings() const { return fingerings_; }
+    inline loia::Vec<loia::String> fingerings() const { return fingerings_; }
 
     bool find_and_add_to_notes(engraving::Measure *measure);
     MusicXmlDelayedDirectionElement *to_delayed_direction();

@@ -32,23 +32,23 @@ struct ReducedFraction {
     ReducedFraction(int z, int n);
     explicit ReducedFraction(const engraving::Fraction &);
 
-    engraving::Fraction fraction() const { return engraving::Fraction(numerator_, denominator_); }
+    inline engraving::Fraction fraction() const { return engraving::Fraction(numerator_, denominator_); }
 
-    int numerator() const { return numerator_; }
+    inline int numerator() const { return numerator_; }
 
-    int denominator() const { return denominator_; }
+    inline int denominator() const { return denominator_; }
 
     static ReducedFraction from_ticks(int ticks);
     ReducedFraction reduced() const;
 
-    ReducedFraction abs_value() const { return ReducedFraction(loia::abs(numerator_), loia::abs(denominator_)); }
+    inline ReducedFraction abs_value() const { return ReducedFraction(loia::abs(numerator_), loia::abs(denominator_)); }
 
-    double to_double() const { return numerator_ * 1.0 / denominator_; }
+    inline double to_double() const { return numerator_ * 1.0 / denominator_; }
 
     int ticks() const;
     void reduce();
 
-    bool is_identical_to(const ReducedFraction &f) const { return f.numerator_ == numerator_ && f.denominator_ == denominator_; }
+    inline bool is_identical_to(const ReducedFraction &f) const { return f.numerator_ == numerator_ && f.denominator_ == denominator_; }
 
     ReducedFraction &operator+=(const ReducedFraction &);
     ReducedFraction &operator-=(const ReducedFraction &);
@@ -57,17 +57,17 @@ struct ReducedFraction {
     ReducedFraction &operator/=(const ReducedFraction &);
     ReducedFraction &operator/=(int);
 
-    ReducedFraction operator+(const ReducedFraction &v) const { return ReducedFraction(*this) += v; }
+    inline ReducedFraction operator+(const ReducedFraction &v) const { return ReducedFraction(*this) += v; }
 
-    ReducedFraction operator-(const ReducedFraction &v) const { return ReducedFraction(*this) -= v; }
+    inline ReducedFraction operator-(const ReducedFraction &v) const { return ReducedFraction(*this) -= v; }
 
-    ReducedFraction operator*(const ReducedFraction &v) const { return ReducedFraction(*this) *= v; }
+    inline ReducedFraction operator*(const ReducedFraction &v) const { return ReducedFraction(*this) *= v; }
 
-    ReducedFraction operator*(int v) const { return ReducedFraction(*this) *= v; }
+    inline ReducedFraction operator*(int v) const { return ReducedFraction(*this) *= v; }
 
-    ReducedFraction operator/(const ReducedFraction &v) const { return ReducedFraction(*this) /= v; }
+    inline ReducedFraction operator/(const ReducedFraction &v) const { return ReducedFraction(*this) /= v; }
 
-    ReducedFraction operator/(int v) const { return ReducedFraction(*this) /= v; }
+    inline ReducedFraction operator/(int v) const { return ReducedFraction(*this) /= v; }
 
     bool operator==(const ReducedFraction &) const noexcept;
     loia::StrongOrdering operator<=>(const ReducedFraction &) const noexcept;

@@ -33,7 +33,7 @@ struct EngravingItem;
 
 struct ElementMap : loia::HashMap<EngravingItem *, EngravingItem *> {
 public:
-    ElementMap() {}
+    inline ElementMap() {}
 
     EngravingItem *find_new(EngravingItem *o) const;
     void add(EngravingItem *o, EngravingItem *n);

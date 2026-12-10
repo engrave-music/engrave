@@ -78,7 +78,7 @@ struct BendSegment {
     int start_pitch = -1;
     int end_pitch = -1;
 
-    int pitch_diff() const { return end_pitch - start_pitch; }
+    inline int pitch_diff() const { return end_pitch - start_pitch; }
 };
 
 enum class BendType { NORMAL_BEND, PREBEND, HOLD, SLIGHT_BEND };

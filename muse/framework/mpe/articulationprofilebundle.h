@@ -13,7 +13,7 @@ struct ArticulationProfileBundle {
     mutable loia::Array<ArticulationsProfilePtr, static_cast<loia::usize>(SoundCategory::LAST)> profiles;
     const ArticulationProfilesRepository *repository = nullptr;
 
-    ArticulationsProfilePtr default_profile(ArticulationFamily family) const {
+    inline ArticulationsProfilePtr default_profile(ArticulationFamily family) const {
         const auto index = static_cast<loia::usize>(family);
         if (index >= profiles.size()) return loia::nullopt;
         if (repository && !resolved_[index]) {

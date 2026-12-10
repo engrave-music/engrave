@@ -44,13 +44,13 @@ public:
 
     ~TremoloSingleChord();
 
-    Chord *chord() const { return to_chord(ownership_parent()); }
+    inline Chord *chord() const { return to_chord(ownership_parent()); }
 
     void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
 
     void set_tremolo_type(TremoloType t);
 
-    TremoloType tremolo_type() const { return tremolo_type_; }
+    inline TremoloType tremolo_type() const { return tremolo_type_; }
 
     double min_height() const;
 
@@ -61,18 +61,18 @@ public:
 
     Fraction tremolo_len() const;
 
-    bool is_buzz_roll() const { return tremolo_type_ == TremoloType::BUZZ_ROLL; }
+    inline bool is_buzz_roll() const { return tremolo_type_ == TremoloType::BUZZ_ROLL; }
 
-    int lines() const { return lines_; }
+    inline int lines() const { return lines_; }
 
     void spatium_changed_impl(double old_value, double new_value);
     void local_spatium_changed_impl(double old_value, double new_value);
     void style_changed_impl();
     staff_idx_t v_staff_idx_impl() const;
 
-    bool play_tremolo() const { return play_tremolo_; }
+    inline bool play_tremolo() const { return play_tremolo_; }
 
-    void set_play_tremolo(bool v) { play_tremolo_ = v; }
+    inline void set_play_tremolo(bool v) { play_tremolo_ = v; }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
@@ -80,9 +80,9 @@ public:
 
     muse::draw::PainterPath base_path(double stretch = 0) const;
 
-    const muse::draw::PainterPath &path() const { return path_; }
+    inline const muse::draw::PainterPath &path() const { return path_; }
 
-    void set_path(const muse::draw::PainterPath &p) { path_ = p; }
+    inline void set_path(const muse::draw::PainterPath &p) { path_ = p; }
 
     void compute_shape();
 

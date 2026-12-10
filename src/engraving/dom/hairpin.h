@@ -45,7 +45,7 @@ public:
     };
     DECLARE_LAYOUTDATA_METHODS(Hairpin)
 
-    PlacementV placement_impl() const {
+    inline PlacementV placement_impl() const {
         const auto *ld = ldata();
         return is_layout_data_current() && ld->voice_placement ? *ld->voice_placement : directed_placement();
     }
@@ -61,67 +61,67 @@ public:
     const Dynamic *dynamic_snapped_before() const;
     const Dynamic *dynamic_snapped_after() const;
 
-    HairpinType hairpin_type() const { return hairpin_type_; }
+    inline HairpinType hairpin_type() const { return hairpin_type_; }
 
     void set_hairpin_type(HairpinType val);
 
-    bool hairpin_circled_tip() const { return hairpin_circled_tip_; }
+    inline bool hairpin_circled_tip() const { return hairpin_circled_tip_; }
 
-    void set_hairpin_circled_tip(bool val) { hairpin_circled_tip_ = val; }
+    inline void set_hairpin_circled_tip(bool val) { hairpin_circled_tip_ = val; }
 
-    int velo_change() const { return velo_change_; }
+    inline int velo_change() const { return velo_change_; }
 
-    void set_velo_change(int v) { velo_change_ = v; }
+    inline void set_velo_change(int v) { velo_change_ = v; }
 
-    Spatium hairpin_height() const { return hairpin_height_; }
+    inline Spatium hairpin_height() const { return hairpin_height_; }
 
-    void set_hairpin_height(Spatium val) { hairpin_height_ = val; }
+    inline void set_hairpin_height(Spatium val) { hairpin_height_ = val; }
 
-    Spatium hairpin_cont_height() const { return hairpin_cont_height_; }
+    inline Spatium hairpin_cont_height() const { return hairpin_cont_height_; }
 
-    void set_hairpin_cont_height(Spatium val) { hairpin_cont_height_ = val; }
+    inline void set_hairpin_cont_height(Spatium val) { hairpin_cont_height_ = val; }
 
-    bool single_note_dynamics() const { return single_note_dynamics_; }
+    inline bool single_note_dynamics() const { return single_note_dynamics_; }
 
-    void set_single_note_dynamics(bool val) { single_note_dynamics_ = val; }
+    inline void set_single_note_dynamics(bool val) { single_note_dynamics_ = val; }
 
-    ChangeMethod velo_change_method() const { return velo_change_method_; }
+    inline ChangeMethod velo_change_method() const { return velo_change_method_; }
 
-    void set_velo_change_method(ChangeMethod val) { velo_change_method_ = val; }
+    inline void set_velo_change_method(ChangeMethod val) { velo_change_method_ = val; }
 
-    bool is_crescendo() const { return hairpin_type_ == HairpinType::CRESC_HAIRPIN || hairpin_type_ == HairpinType::CRESC_LINE; }
+    inline bool is_crescendo() const { return hairpin_type_ == HairpinType::CRESC_HAIRPIN || hairpin_type_ == HairpinType::CRESC_LINE; }
 
-    bool is_decrescendo() const { return hairpin_type_ == HairpinType::DIM_HAIRPIN || hairpin_type_ == HairpinType::DIM_LINE; }
+    inline bool is_decrescendo() const { return hairpin_type_ == HairpinType::DIM_HAIRPIN || hairpin_type_ == HairpinType::DIM_LINE; }
 
     PropertyValue get_property_impl(Pid id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid id) const;
 
-    bool is_line_type() const { return hairpin_type_ == HairpinType::CRESC_LINE || hairpin_type_ == HairpinType::DIM_LINE; }
+    inline bool is_line_type() const { return hairpin_type_ == HairpinType::CRESC_LINE || hairpin_type_ == HairpinType::DIM_LINE; }
 
     PointF line_pos_impl(Grip grip, System **system) const;
 
     void reset_impl();
 
-    void set_voice_assignment(VoiceAssignment v) { voice_assignment_ = v; }
+    inline void set_voice_assignment(VoiceAssignment v) { voice_assignment_ = v; }
 
-    VoiceAssignment voice_assignment() const { return voice_assignment_; }
+    inline VoiceAssignment voice_assignment() const { return voice_assignment_; }
 
-    void set_direction(DirectionV v) { direction_ = v; }
+    inline void set_direction(DirectionV v) { direction_ = v; }
 
-    DirectionV direction() const { return direction_; }
+    inline DirectionV direction() const { return direction_; }
 
-    void set_center_between_staves(AutoOnOff v) { center_between_staves_ = v; }
+    inline void set_center_between_staves(AutoOnOff v) { center_between_staves_ = v; }
 
-    AutoOnOff center_between_staves() const { return center_between_staves_; }
+    inline AutoOnOff center_between_staves() const { return center_between_staves_; }
 
-    bool snap_to_item_before() const { return snap_to_item_before_; }
+    inline bool snap_to_item_before() const { return snap_to_item_before_; }
 
-    void set_snap_to_item_before(bool v) { snap_to_item_before_ = v; }
+    inline void set_snap_to_item_before(bool v) { snap_to_item_before_ = v; }
 
-    bool snap_to_item_after() const { return snap_to_item_after_; }
+    inline bool snap_to_item_after() const { return snap_to_item_after_; }
 
-    void set_snap_to_item_after(bool v) { snap_to_item_after_ = v; }
+    inline void set_snap_to_item_after(bool v) { snap_to_item_after_ = v; }
 
 private:
     friend struct PropertyDispatch;

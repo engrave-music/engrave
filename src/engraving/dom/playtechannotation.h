@@ -37,9 +37,9 @@ public:
     PlayingTechniqueType technique_type() const;
     void set_technique_type(const PlayingTechniqueType technique_type);
 
-    bool play_play_tech_annotation() const { return play_play_tech_annotation_; }
+    inline bool play_play_tech_annotation() const { return play_play_tech_annotation_; }
 
-    void set_play_play_tech_annotation(bool play) { play_play_tech_annotation_ = play; }
+    inline void set_play_play_tech_annotation(bool play) { play_play_tech_annotation_ = play; }
 
     bool is_handbells_symbol() const;
 

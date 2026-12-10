@@ -47,11 +47,11 @@ public:
     SymbolLineSegmentData *vibrato_segment_at(loia::usize idx);
     const SymbolLineSegmentData *vibrato_segment_at(loia::usize idx) const;
 
-    void set_vibrato_type(VibratoType tt) { vibrato_type_ = tt; }
+    inline void set_vibrato_type(VibratoType tt) { vibrato_type_ = tt; }
 
-    VibratoType vibrato_type() const { return vibrato_type_; }
+    inline VibratoType vibrato_type() const { return vibrato_type_; }
 
-    Segment *segment() const { return (Segment *) ownership_parent(); }
+    inline Segment *segment() const { return (Segment *) ownership_parent(); }
 
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);

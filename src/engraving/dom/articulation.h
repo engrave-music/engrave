@@ -105,14 +105,14 @@ public:
 
     double mag_impl() const;
 
-    SymId sym_id() const { return sym_id_; }
+    inline SymId sym_id() const { return sym_id_; }
 
     void set_sym_id(SymId id);
     int canonical_subtype() const;
 
     void set_text_type(ArticulationTextType text_type);
 
-    ArticulationTextType text_type() const { return text_type_; }
+    inline ArticulationTextType text_type() const { return text_type_; }
 
     void set_visible_impl(bool f);
 
@@ -129,9 +129,9 @@ public:
     void reset_property_impl(Pid id);
     Sid get_property_style_impl(Pid id) const;
 
-    void set_direction(DirectionV d) { direction_ = d; }
+    inline void set_direction(DirectionV d) { direction_ = d; }
 
-    DirectionV direction() const { return direction_; }
+    inline DirectionV direction() const { return direction_; }
 
     ChordRest *chord_rest() const;
     Segment *segment() const;
@@ -139,37 +139,37 @@ public:
     System *system() const;
     Page *page() const;
 
-    ArticulationAnchor anchor() const { return anchor_; }
+    inline ArticulationAnchor anchor() const { return anchor_; }
 
-    void set_anchor(ArticulationAnchor v) { anchor_ = v; }
+    inline void set_anchor(ArticulationAnchor v) { anchor_ = v; }
 
-    OrnamentStyle ornament_style() const { return ornament_style_; }
+    inline OrnamentStyle ornament_style() const { return ornament_style_; }
 
-    void set_ornament_style(OrnamentStyle val) { ornament_style_ = val; }
+    inline void set_ornament_style(OrnamentStyle val) { ornament_style_ = val; }
 
-    bool play_articulation() const { return play_articulation_; }
+    inline bool play_articulation() const { return play_articulation_; }
 
-    void set_play_articulation(bool val) { play_articulation_ = val; }
+    inline void set_play_articulation(bool val) { play_articulation_ = val; }
 
-    loia::String channel_name() const { return channel_name_; }
+    inline loia::String channel_name() const { return channel_name_; }
 
-    void set_channel_name(const loia::String &s) { channel_name_ = s; }
+    inline void set_channel_name(const loia::String &s) { channel_name_ = s; }
 
-    bool is_double() const { return categories_ & ArticulationCategory::DOUBLE; }
+    inline bool is_double() const { return categories_ & ArticulationCategory::DOUBLE; }
 
-    bool is_tenuto() const { return categories_ & ArticulationCategory::TENUTO; }
+    inline bool is_tenuto() const { return categories_ & ArticulationCategory::TENUTO; }
 
-    bool is_staccato() const { return categories_ & ArticulationCategory::STACCATO; }
+    inline bool is_staccato() const { return categories_ & ArticulationCategory::STACCATO; }
 
-    bool is_accent() const { return categories_ & ArticulationCategory::ACCENT; }
+    inline bool is_accent() const { return categories_ & ArticulationCategory::ACCENT; }
 
-    bool is_marcato() const { return categories_ & ArticulationCategory::MARCATO; }
+    inline bool is_marcato() const { return categories_ & ArticulationCategory::MARCATO; }
 
-    bool is_lute_fingering() const { return categories_ & ArticulationCategory::LUTE_FINGERING; }
+    inline bool is_lute_fingering() const { return categories_ & ArticulationCategory::LUTE_FINGERING; }
 
-    bool is_laissez_vib() const { return categories_ & ArticulationCategory::LAISSEZ_VIB; }
+    inline bool is_laissez_vib() const { return categories_ & ArticulationCategory::LAISSEZ_VIB; }
 
-    bool is_handbells_articulation() const { return categories_ & ArticulationCategory::HANDBELLS; }
+    inline bool is_handbells_articulation() const { return categories_ & ArticulationCategory::HANDBELLS; }
 
     bool is_basic_articulation() const;
 
@@ -185,7 +185,7 @@ public:
         ld_field<SymId> sym_id = {"[Articulation] symId", SymId::NO_SYM};
         Text *text = nullptr;
 
-        void reset() {
+        inline void reset() {
             EngravingItem::LayoutData::reset();
             up.reset();
             sym_id.reset();
@@ -195,13 +195,15 @@ public:
     };
     DECLARE_LAYOUTDATA_METHODS(Articulation)
 
-    Text *text() const { return is_layout_data_current() ? ldata()->text : nullptr; }
+    inline Text *text() const { return is_layout_data_current() ? ldata()->text : nullptr; }
 
-    void set_text(Text *t) { mutldata()->text = t; }
+    inline void set_text(Text *t) { mutldata()->text = t; }
 
     void set_up(bool val);
 
-    bool up() const { return is_layout_data_current() && ldata()->up.has_value() ? ldata()->up.value() : direction_ != DirectionV::DOWN; }
+    inline bool up() const {
+        return is_layout_data_current() && ldata()->up.has_value() ? ldata()->up.value() : direction_ != DirectionV::DOWN;
+    }
 
 protected:
     friend struct mu::engraving::Factory;

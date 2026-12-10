@@ -51,20 +51,20 @@ public:
 
     Segment *segment() const;
 
-    loia::String channel_name(voice_idx_t voice) const { return channel_names_[voice]; }
+    inline loia::String channel_name(voice_idx_t voice) const { return channel_names_[voice]; }
 
-    void set_channel_name(voice_idx_t v, const loia::String &s) { channel_names_[v] = s; }
+    inline void set_channel_name(voice_idx_t v, const loia::String &s) { channel_names_[v] = s; }
 
-    void set_swing_parameters(int unit, int ratio) {
+    inline void set_swing_parameters(int unit, int ratio) {
         swing_parameters_.swing_unit = unit;
         swing_parameters_.swing_ratio = ratio;
     }
 
-    const loia::Vec<ChannelActions> &channel_actions() const { return channel_actions_; }
+    inline const loia::Vec<ChannelActions> &channel_actions() const { return channel_actions_; }
 
-    loia::Vec<ChannelActions> &channel_actions() { return channel_actions_; }
+    inline loia::Vec<ChannelActions> &channel_actions() { return channel_actions_; }
 
-    const SwingParameters &swing_parameters() const { return swing_parameters_; }
+    inline const SwingParameters &swing_parameters() const { return swing_parameters_; }
 
     void clear_aeolus_stops();
     void set_aeolus_stop(int group, int idx, bool val);
@@ -72,17 +72,17 @@ public:
     bool get_aeolus_stop(int group, int idx) const;
     int aeolus_stop(int group) const;
 
-    void set_set_aeolus_stops(bool val) { set_aeolus_stops_ = val; }
+    inline void set_set_aeolus_stops(bool val) { set_aeolus_stops_ = val; }
 
-    void set_swing(bool checked) { swing_ = checked; }
+    inline void set_swing(bool checked) { swing_ = checked; }
 
-    void set_capo(int fret_id) { capo_ = fret_id; }
+    inline void set_capo(int fret_id) { capo_ = fret_id; }
 
-    bool set_aeolus_stops() const { return set_aeolus_stops_; }
+    inline bool set_aeolus_stops() const { return set_aeolus_stops_; }
 
-    bool swing() const { return swing_; }
+    inline bool swing() const { return swing_; }
 
-    int capo() const { return capo_; }
+    inline int capo() const { return capo_; }
 
     void added_impl();
     void removed_impl();

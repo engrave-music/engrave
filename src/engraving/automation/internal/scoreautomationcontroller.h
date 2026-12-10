@@ -59,20 +59,20 @@ struct ScoreAutomationController {
 
     void edit_points(const AutomationCurveKey &key, AutomationPointEdits &edits);
 
-    AutomationDataConstPtr automation_data() const { return automation_data_; }
+    inline AutomationDataConstPtr automation_data() const { return automation_data_; }
 
-    void set_automation_data(AutomationDataPtr data) { automation_data_ = loia::move(data); }
+    inline void set_automation_data(AutomationDataPtr data) { automation_data_ = loia::move(data); }
 
     const TempoTimeline &tempo_timeline(bool expand_repeats = true) const;
     void set_tempo_multiplier(const BeatsPerSecond &bps);
 
     void set_tempo_timeline_override(loia::Optional<TempoTimeline> timeline);
 
-    RuntimeTempoState runtime_tempo_state() const { return {tempo_timeline_.tempo_multiplier(), tempo_timeline_override_}; }
+    inline RuntimeTempoState runtime_tempo_state() const { return {tempo_timeline_.tempo_multiplier(), tempo_timeline_override_}; }
 
-    const TempoTimeline *tempo_timeline_override() const { return tempo_timeline_override_ ? &*tempo_timeline_override_ : nullptr; }
+    inline const TempoTimeline *tempo_timeline_override() const { return tempo_timeline_override_ ? &*tempo_timeline_override_ : nullptr; }
 
-    void restore_runtime_tempo_state(RuntimeTempoState state) {
+    inline void restore_runtime_tempo_state(RuntimeTempoState state) {
         set_tempo_multiplier(state.multiplier);
         tempo_timeline_override_ = loia::move(state.override_timeline);
     }
@@ -127,11 +127,11 @@ private:
         PausesMap no_repeat_pauses; // repeat-agnostic twin of pauses
         loia::Vec<AnacrusisMeasureInfo> anacrusis_measures;
 
-        AutomationCurve &tempo_curve() { return curves[tempo_key]; }
+        inline AutomationCurve &tempo_curve() { return curves[tempo_key]; }
 
         const AutomationCurve *existing_tempo = nullptr;
 
-        const AutomationCurve &tempo_for_dynamics() const { return existing_tempo ? *existing_tempo : curves.at(tempo_key); }
+        inline const AutomationCurve &tempo_for_dynamics() const { return existing_tempo ? *existing_tempo : curves.at(tempo_key); }
 
         AutomationCurve no_repeat_tempo_curve; // repeat-agnostic Tempo curve
         loia::Vec<loia::Pair<utick_t, int>> pending_tempo_resets;

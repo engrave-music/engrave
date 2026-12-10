@@ -63,7 +63,7 @@ struct MnxChordTargetPosition {
 };
 
 struct MnxExporter {
-    MnxExporter(engraving::Score *s, bool export_beams = true, bool export_rest_positions = false)
+    inline MnxExporter(engraving::Score *s, bool export_beams = true, bool export_rest_positions = false)
         : score_(s), export_beams_(export_beams), export_rest_positions_(export_rest_positions) {
         root_.mnx.version = model::schema_version;
     }
@@ -71,9 +71,11 @@ struct MnxExporter {
     loia::Expected<void, loia::String> export_mnx();
 
     // The exported document; model::write_document serializes it.
-    const model::Root &document() const { return root_; }
+    inline const model::Root &document() const { return root_; }
 
-    const loia::HashMap<engraving::staff_idx_t, loia::Pair<loia::usize, int>> &staff_to_part_staff() const { return staff_to_part_staff_; }
+    inline const loia::HashMap<engraving::staff_idx_t, loia::Pair<loia::usize, int>> &staff_to_part_staff() const {
+        return staff_to_part_staff_;
+    }
 
     // utility functions
     engraving::EID get_or_assign_eid(engraving::EngravingObject *item);
@@ -87,8 +89,8 @@ private:
     enum class ContentContext { SEQUENCE, GRACE, TUPLET, TREMOLO };
 
     struct ExportContext {
-        ExportContext(const engraving::Part *part_in, const engraving::Measure *measure_in, model::PartMeasure &mnx_measure_in,
-                      engraving::staff_idx_t staff_idx_in, engraving::voice_idx_t voice_in, int mnx_part_staff_in)
+        inline ExportContext(const engraving::Part *part_in, const engraving::Measure *measure_in, model::PartMeasure &mnx_measure_in,
+                             engraving::staff_idx_t staff_idx_in, engraving::voice_idx_t voice_in, int mnx_part_staff_in)
             : part(part_in), measure(measure_in), mnx_measure(mnx_measure_in), staff_idx(staff_idx_in), voice(voice_in),
               mnx_part_staff(mnx_part_staff_in) {}
 

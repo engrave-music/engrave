@@ -35,11 +35,11 @@ constexpr const char *type_name() noexcept {
     return __PRETTY_FUNCTION__;
 }
 
-#define DECLARE_CLASSOF(Type)                                                     \
-public:                                                                           \
-    constexpr ElementType declared_item_type() const noexcept { return Type; }    \
-    static bool classof(const ElementType type) noexcept { return type == Type; } \
-    static bool classof(const EngravingObject *item) noexcept { return item->type() == Type; }
+#define DECLARE_CLASSOF(Type)                                                               \
+public:                                                                                     \
+    constexpr ElementType declared_item_type() const noexcept { return Type; }              \
+    static constexpr bool classof(const ElementType type) noexcept { return type == Type; } \
+    static inline bool classof(const EngravingObject *item) noexcept { return item->type() == Type; }
 
 struct Arpeggio;
 struct Articulation;

@@ -69,7 +69,7 @@ struct ReadContext {
     const MStyle &style() const;
     EngravingFontsProvider *engraving_fonts() const;
 
-    bool paste_mode() const { return paste_mode_value; }
+    inline bool paste_mode() const { return paste_mode_value; }
 
     bool transaction_snapshot = false;
     loia::HashMap<const EngravingItem *, AuthoredChildKey> child_keys;
@@ -77,7 +77,7 @@ struct ReadContext {
     int msc_version() const;
 
     // Excerpts can have a different score version from the file that supplied their XML.
-    bool is_legacy_format() const { return format_version_ < 500; }
+    inline bool is_legacy_format() const { return format_version_ < 500; }
 
     int file_division() const;
     int file_division(int t) const;
@@ -85,9 +85,9 @@ struct ReadContext {
     double spatium() const;
     void set_spatium(double v);
 
-    void set_properties_to_skip(const PropertyIdSet &properties_to_skip) { properties_to_skip_ = properties_to_skip; }
+    inline void set_properties_to_skip(const PropertyIdSet &properties_to_skip) { properties_to_skip_ = properties_to_skip; }
 
-    bool should_skip_property(Pid pid) const { return muse::contains(properties_to_skip_, pid); }
+    inline bool should_skip_property(Pid pid) const { return muse::contains(properties_to_skip_, pid); }
 
     DummyParent *dummy() const;
 
@@ -95,50 +95,50 @@ struct ReadContext {
 
     bool is_same_score(const EngravingObject *obj) const;
 
-    Fraction tick() const { return tick_value + tick_offset_value; }
+    inline Fraction tick() const { return tick_value + tick_offset_value; }
 
     Fraction rtick() const;
 
-    Fraction tick_offset() const { return tick_offset_value; }
+    inline Fraction tick_offset() const { return tick_offset_value; }
 
     void set_tick(const Fraction &f);
     void inc_tick(const Fraction &f);
 
-    void set_tick_offset(const Fraction &val) { tick_offset_value = val; }
+    inline void set_tick_offset(const Fraction &val) { tick_offset_value = val; }
 
-    track_idx_t track() const { return track_value + track_offset_value; }
+    inline track_idx_t track() const { return track_value + track_offset_value; }
 
-    void set_track_offset(int val) { track_offset_value = val; }
+    inline void set_track_offset(int val) { track_offset_value = val; }
 
-    int track_offset() const { return track_offset_value; }
+    inline int track_offset() const { return track_offset_value; }
 
-    void set_track(track_idx_t val) { track_value = val; }
+    inline void set_track(track_idx_t val) { track_value = val; }
 
-    void set_current_measure(Measure *m) { cur_measure = m; }
+    inline void set_current_measure(Measure *m) { cur_measure = m; }
 
-    Measure *current_measure() const { return cur_measure; }
+    inline Measure *current_measure() const { return cur_measure; }
 
-    void set_last_measure(Measure *m) { last_measure_value = m; }
+    inline void set_last_measure(Measure *m) { last_measure_value = m; }
 
-    Measure *last_measure() const { return last_measure_value; }
+    inline Measure *last_measure() const { return last_measure_value; }
 
-    void set_current_measure_index(int idx) { cur_measure_idx = idx; }
+    inline void set_current_measure_index(int idx) { cur_measure_idx = idx; }
 
-    int current_measure_index() const { return cur_measure_idx; }
+    inline int current_measure_index() const { return cur_measure_idx; }
 
-    Interval transpose() const { return transpose_value; }
+    inline Interval transpose() const { return transpose_value; }
 
-    void set_transpose_chromatic(loia::i8 v) { transpose_value.chromatic = v; }
+    inline void set_transpose_chromatic(loia::i8 v) { transpose_value.chromatic = v; }
 
-    void set_transpose_diatonic(loia::i8 v) { transpose_value.diatonic = v; }
+    inline void set_transpose_diatonic(loia::i8 v) { transpose_value.diatonic = v; }
 
-    TracksMap &tracks() { return tracks_value; }
+    inline TracksMap &tracks() { return tracks_value; }
 
     loia::BTreeMap<Measure *, OwnedPtr<Measure>> legacy_mmrests;
 
-    Fraction time_sig_for_next_measure() { return time_sig_for_next_measure_; }
+    inline Fraction time_sig_for_next_measure() { return time_sig_for_next_measure_; }
 
-    void set_time_sig_for_next_measure(Fraction time_sig) { time_sig_for_next_measure_ = time_sig; }
+    inline void set_time_sig_for_next_measure(Fraction time_sig) { time_sig_for_next_measure_ = time_sig; }
 
     Location location(bool force_abs_frac = false) const;
     void fill_location(Location &, bool force_abs_frac = false) const;

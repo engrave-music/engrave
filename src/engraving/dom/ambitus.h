@@ -38,7 +38,7 @@ private:
 public:
     ~Ambitus();
 
-    void clear_dom_links_for_rollback() noexcept {
+    inline void clear_dom_links_for_rollback() noexcept {
         top_accidental_ = {};
         bottom_accidental_ = {};
         EngravingItem::clear_dom_links_for_rollback();
@@ -56,45 +56,45 @@ public:
     void init_from(Ambitus *a);
 
     // getters and setters
-    NoteHeadGroup note_head_group() const { return note_head_group_; }
+    inline NoteHeadGroup note_head_group() const { return note_head_group_; }
 
-    NoteHeadType note_head_type() const { return note_head_type_; }
+    inline NoteHeadType note_head_type() const { return note_head_type_; }
 
-    DirectionH direction() const { return direction_; }
+    inline DirectionH direction() const { return direction_; }
 
-    bool has_line() const { return has_line_; }
+    inline bool has_line() const { return has_line_; }
 
-    Spatium line_width() const { return line_width_; }
+    inline Spatium line_width() const { return line_width_; }
 
-    int top_octave() const { return (top_pitch_ / ::mu::engraving::pitch_delta_octave) - 1; }
+    inline int top_octave() const { return (top_pitch_ / ::mu::engraving::pitch_delta_octave) - 1; }
 
-    int bottom_octave() const { return (bottom_pitch_ / ::mu::engraving::pitch_delta_octave) - 1; }
+    inline int bottom_octave() const { return (bottom_pitch_ / ::mu::engraving::pitch_delta_octave) - 1; }
 
-    int top_pitch() const { return top_pitch_; }
+    inline int top_pitch() const { return top_pitch_; }
 
-    int bottom_pitch() const { return bottom_pitch_; }
+    inline int bottom_pitch() const { return bottom_pitch_; }
 
-    int top_tpc() const { return top_tpc_; }
+    inline int top_tpc() const { return top_tpc_; }
 
-    int bottom_tpc() const { return bottom_tpc_; }
+    inline int bottom_tpc() const { return bottom_tpc_; }
 
     Accidental *top_accidental() const;
 
     Accidental *bottom_accidental() const;
 
-    AccidentalId top_accidental_id() const noexcept { return top_accidental_; }
+    inline AccidentalId top_accidental_id() const noexcept { return top_accidental_; }
 
-    AccidentalId bottom_accidental_id() const noexcept { return bottom_accidental_; }
+    inline AccidentalId bottom_accidental_id() const noexcept { return bottom_accidental_; }
 
-    void set_note_head_group(NoteHeadGroup val) { note_head_group_ = val; }
+    inline void set_note_head_group(NoteHeadGroup val) { note_head_group_ = val; }
 
-    void set_note_head_type(NoteHeadType val) { note_head_type_ = val; }
+    inline void set_note_head_type(NoteHeadType val) { note_head_type_ = val; }
 
-    void set_direction(DirectionH val) { direction_ = val; }
+    inline void set_direction(DirectionH val) { direction_ = val; }
 
-    void set_has_line(bool val) { has_line_ = val; }
+    inline void set_has_line(bool val) { has_line_ = val; }
 
-    void set_line_width(Spatium val) { line_width_ = val; }
+    inline void set_line_width(Spatium val) { line_width_ = val; }
 
     void set_top_pitch(int val, bool apply_logic = true);
     void set_bottom_pitch(int val, bool apply_logic = true);
@@ -102,7 +102,7 @@ public:
     void set_bottom_tpc(int val, bool apply_logic = true);
 
     // some utility functions
-    Segment *segment() const { return (Segment *) ownership_parent(); }
+    inline Segment *segment() const { return (Segment *) ownership_parent(); }
 
     SymId note_head() const;
     double head_width() const;

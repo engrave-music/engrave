@@ -76,33 +76,33 @@ struct Event {
 
     enum class UtilityStatus { NO_OPERATION = 0x00, JR_CLOCK = 0x01, JR_TIMESTAMP = 0x02 };
 
-    Event() : data_{{0, 0, 0, 0}} {}
+    inline Event() : data_{{0, 0, 0, 0}} {}
 
-    Event(const loia::Array<loia::u32, 4> &d) : data_(d) {}
+    inline Event(const loia::Array<loia::u32, 4> &d) : data_(d) {}
 
-    Event(Opcode opcode, MessageType type = MessageType::CHANNEL_VOICE20) {
+    inline Event(Opcode opcode, MessageType type = MessageType::CHANNEL_VOICE20) {
         set_message_type(type);
         set_opcode(opcode);
     }
 
     //! 4.8.1 NOOP Utility message
-    static Event noop() { return Event(); }
+    static inline Event noop() { return Event(); }
 
-    const loia::u32 *midi20_words() const { return data_.data(); }
+    inline const loia::u32 *midi20_words() const { return data_.data(); }
 
-    bool operator==(const Event &other) const noexcept { return data_ == other.data_; }
+    inline bool operator==(const Event &other) const noexcept { return data_ == other.data_; }
 
-    operator bool() const { return *this != noop() && is_valid(); }
+    inline operator bool() const { return *this != noop() && is_valid(); }
 
-    bool operator<(const Event &other) const noexcept { return data_ < other.data_; }
+    inline bool operator<(const Event &other) const noexcept { return data_ < other.data_; }
 
-    bool is_channel_voice() const {
+    inline bool is_channel_voice() const {
         return message_type() == MessageType::CHANNEL_VOICE10 || message_type() == MessageType::CHANNEL_VOICE20;
     }
 
-    bool is_channel_voice20() const { return message_type() == MessageType::CHANNEL_VOICE20; }
+    inline bool is_channel_voice20() const { return message_type() == MessageType::CHANNEL_VOICE20; }
 
-    bool is_message_type_in(loia::Span<const MessageType> types) const {
+    inline bool is_message_type_in(loia::Span<const MessageType> types) const {
         return loia::find(types.begin(), types.end(), message_type()) != types.end();
     }
 
@@ -111,7 +111,7 @@ struct Event {
         return is_message_type_in(loia::Span<const MessageType>(types, N));
     }
 
-    bool is_opcode_in(loia::Span<const Opcode> opcodes) const {
+    inline bool is_opcode_in(loia::Span<const Opcode> opcodes) const {
         return loia::find(opcodes.begin(), opcodes.end(), opcode()) != opcodes.end();
     }
 
@@ -121,7 +121,7 @@ struct Event {
     }
 
     //! check UMP for correct structure
-    bool is_valid() const {
+    inline bool is_valid() const {
         switch (message_type()) {
             case MessageType::UTILITY: {
                 const auto st = static_cast<UtilityStatus>(status());
@@ -146,36 +146,36 @@ struct Event {
         return false;
     }
 
-    MessageType message_type() const { return static_cast<MessageType>(data_[0] >> 28); }
+    inline MessageType message_type() const { return static_cast<MessageType>(data_[0] >> 28); }
 
-    void set_message_type(MessageType type) {
+    inline void set_message_type(MessageType type) {
         loia::u32 mask = static_cast<loia::u32>(type) << 28;
         data_[0] &= 0x0FFFFFFF;
         data_[0] |= mask;
     }
 
-    channel_t group() const { return (data_[0] >> 24) & 0b00001111; }
+    inline channel_t group() const { return (data_[0] >> 24) & 0b00001111; }
 
-    void set_group(channel_t group) {
+    inline void set_group(channel_t group) {
         LOIA_DEBUG_ASSERT(group < 16);
         loia::u32 mask = group << 24;
         data_[0] &= 0xF0FFFFFF;
         data_[0] |= mask;
     }
 
-    Opcode opcode() const {
+    inline Opcode opcode() const {
         assert_channel_voice();
         return static_cast<Opcode>((data_[0] >> 20) & 0b00001111);
     }
 
-    void set_opcode(Opcode code) {
+    inline void set_opcode(Opcode code) {
         assert_channel_voice();
         loia::u32 mask = static_cast<loia::u32>(code) << 20;
         data_[0] &= 0xFF0FFFFF;
         data_[0] |= mask;
     }
 
-    loia::u8 status() const {
+    inline loia::u8 status() const {
         assert_message_type({MessageType::SYSTEM_REAL_TIME, MessageType::UTILITY});
 
         switch (message_type()) {
@@ -186,12 +186,12 @@ struct Event {
         return 0;
     }
 
-    channel_t channel() const {
+    inline channel_t channel() const {
         assert_channel_voice();
         return (data_[0] >> 16) & 0b00001111;
     }
 
-    void set_channel(channel_t channel) {
+    inline void set_channel(channel_t channel) {
         assert_channel_voice();
         LOIA_DEBUG_ASSERT(channel < 16);
         loia::u32 mask = channel << 16;
@@ -199,7 +199,7 @@ struct Event {
         data_[0] |= mask;
     }
 
-    loia::u8 note() const {
+    inline loia::u8 note() const {
         assert_opcode({Opcode::NOTE_ON, Opcode::NOTE_OFF, Opcode::POLY_PRESSURE, Opcode::PER_NOTE_PITCH_BEND, Opcode::PER_NOTE_MANAGEMENT,
                        Opcode::REGISTERED_PER_NOTE_CONTROLLER, Opcode::ASSIGNABLE_PER_NOTE_CONTROLLER});
         switch (message_type()) {
@@ -210,7 +210,7 @@ struct Event {
         return 0;
     }
 
-    void set_note(loia::u8 value) {
+    inline void set_note(loia::u8 value) {
         assert_opcode({Opcode::NOTE_ON, Opcode::NOTE_OFF, Opcode::POLY_PRESSURE, Opcode::PER_NOTE_PITCH_BEND, Opcode::PER_NOTE_MANAGEMENT,
                        Opcode::REGISTERED_PER_NOTE_CONTROLLER, Opcode::ASSIGNABLE_PER_NOTE_CONTROLLER});
         LOIA_DEBUG_ASSERT(value < 128);
@@ -220,7 +220,7 @@ struct Event {
     }
 
     //! return note from Pitch attribute (for NoteOn & NoteOff) events) if exists else return note()
-    loia::u8 pitch_note() const {
+    inline loia::u8 pitch_note() const {
         assert_opcode({Opcode::NOTE_ON, Opcode::NOTE_OFF});
         if (attribute_type() == AttributeType::PITCH) {
             return static_cast<loia::u8>(attribute() >> 9);
@@ -229,7 +229,7 @@ struct Event {
     }
 
     //! return tuning in semitones from Pitch attribute (for NoteOn & NoteOff) events) if exists else return 0.f
-    tuning_t pitch_tuning() const {
+    inline tuning_t pitch_tuning() const {
         assert_opcode({Opcode::NOTE_ON, Opcode::NOTE_OFF});
         if (attribute_type() == AttributeType::PITCH) {
             return static_cast<tuning_t>((attribute() & 0x1FF) / static_cast<tuning_t>(0x200));
@@ -238,10 +238,10 @@ struct Event {
     }
 
     //! return tuning in cents
-    tuning_t pitch_tuning_cents() const { return pitch_tuning() * 100; }
+    inline tuning_t pitch_tuning_cents() const { return pitch_tuning() * 100; }
 
     //! 4.2.14.3 @see pitchNote(), pitchTuning()
-    void set_pitch_note(loia::u8 note, tuning_t tuning) {
+    inline void set_pitch_note(loia::u8 note, tuning_t tuning) {
         assert_opcode({Opcode::NOTE_ON, Opcode::NOTE_OFF});
         assert_message_type({MessageType::CHANNEL_VOICE20});
 
@@ -252,7 +252,7 @@ struct Event {
         set_attribute(attribute);
     }
 
-    loia::u8 velocity7() const {
+    inline loia::u8 velocity7() const {
         assert_opcode({Opcode::NOTE_ON, Opcode::NOTE_OFF});
 
         switch (message_type()) {
@@ -263,7 +263,7 @@ struct Event {
         return 0;
     }
 
-    void set_velocity7(loia::u8 value) {
+    inline void set_velocity7(loia::u8 value) {
         assert_opcode({Opcode::NOTE_ON, Opcode::NOTE_OFF});
         LOIA_DEBUG_ASSERT(value < 128);
 
@@ -282,7 +282,7 @@ struct Event {
         }
     }
 
-    loia::u16 velocity16() const {
+    inline loia::u16 velocity16() const {
         assert_opcode({Opcode::NOTE_ON, Opcode::NOTE_OFF});
 
         switch (message_type()) {
@@ -293,7 +293,7 @@ struct Event {
         return 0;
     }
 
-    void set_velocity16(loia::u16 value) {
+    inline void set_velocity16(loia::u16 value) {
         assert_opcode({Opcode::NOTE_ON, Opcode::NOTE_OFF});
 
         switch (message_type()) {
@@ -311,7 +311,7 @@ struct Event {
         }
     }
 
-    loia::u32 data() const {
+    inline loia::u32 data() const {
         switch (message_type()) {
             case MessageType::CHANNEL_VOICE10:
                 switch (opcode()) {
@@ -344,7 +344,7 @@ struct Event {
         return 0;
     }
 
-    void set_data(loia::u32 data) {
+    inline void set_data(loia::u32 data) {
         switch (message_type()) {
             case MessageType::CHANNEL_VOICE10:
                 switch (opcode()) {
@@ -394,7 +394,7 @@ struct Event {
         }
     }
 
-    loia::u8 data7() const {
+    inline loia::u8 data7() const {
         loia::u32 val = data();
         if (message_type() == MessageType::CHANNEL_VOICE20) {
             val = scale_down(val, 32, 7);
@@ -404,7 +404,7 @@ struct Event {
         return val & 0x7F;
     }
 
-    loia::u32 data14() const {
+    inline loia::u32 data14() const {
         loia::u32 val = data();
         if (message_type() == MessageType::CHANNEL_VOICE20) {
             return scale_down(val, 32, 14);
@@ -412,7 +412,7 @@ struct Event {
         return val;
     }
 
-    loia::u32 pitch_bend14() const {
+    inline loia::u32 pitch_bend14() const {
         LOIA_DEBUG_ASSERT(is_channel_voice() && opcode() == Opcode::PITCH_BEND);
         return data14();
     }
@@ -421,7 +421,7 @@ struct Event {
      *  float value for Pitch attribute of NoteOn
      *  @see: data() can return pitch centered unsigned raw value depenned on MIDI version
      */
-    float pitch() const {
+    inline float pitch() const {
         assert_opcode({Opcode::PITCH_BEND});
         switch (message_type()) {
             case MessageType::CHANNEL_VOICE20: return (data() - 0x80000000) / static_cast<float>(0xFFFFFFFF);
@@ -430,7 +430,7 @@ struct Event {
         return (data() - 8192) / static_cast<float>(0x3FFF); //MIDI1.0
     }
 
-    loia::u8 index() const {
+    inline loia::u8 index() const {
         assert_opcode({Opcode::CONTROL_CHANGE, Opcode::REGISTERED_PER_NOTE_CONTROLLER, Opcode::ASSIGNABLE_PER_NOTE_CONTROLLER,
                        Opcode::REGISTERED_CONTROLLER, Opcode::ASSIGNABLE_CONTROLLER, Opcode::RELATIVE_REGISTERED_CONTROLLER,
                        Opcode::RELATIVE_ASSIGNABLE_CONTROLLER});
@@ -449,7 +449,7 @@ struct Event {
         return 0;
     }
 
-    void set_index(loia::u8 value) {
+    inline void set_index(loia::u8 value) {
         assert_opcode({Opcode::CONTROL_CHANGE, Opcode::REGISTERED_PER_NOTE_CONTROLLER, Opcode::ASSIGNABLE_PER_NOTE_CONTROLLER,
                        Opcode::REGISTERED_CONTROLLER, Opcode::ASSIGNABLE_CONTROLLER, Opcode::RELATIVE_REGISTERED_CONTROLLER,
                        Opcode::RELATIVE_ASSIGNABLE_CONTROLLER});
@@ -476,7 +476,7 @@ struct Event {
         }
     }
 
-    loia::u8 program() const {
+    inline loia::u8 program() const {
         assert_opcode({Opcode::PROGRAM_CHANGE});
         switch (message_type()) {
             case MessageType::CHANNEL_VOICE10: return (data_[0] >> 8) & 0x7F; break;
@@ -486,7 +486,7 @@ struct Event {
         return 0;
     }
 
-    void set_program(loia::u8 value) {
+    inline void set_program(loia::u8 value) {
         assert_opcode({Opcode::PROGRAM_CHANGE});
         LOIA_DEBUG_ASSERT(value < 128);
         switch (message_type()) {
@@ -506,7 +506,7 @@ struct Event {
         }
     }
 
-    loia::u16 bank() const {
+    inline loia::u16 bank() const {
         assert_opcode({Opcode::PROGRAM_CHANGE, Opcode::REGISTERED_CONTROLLER, Opcode::ASSIGNABLE_CONTROLLER,
                        Opcode::RELATIVE_REGISTERED_CONTROLLER, Opcode::RELATIVE_ASSIGNABLE_CONTROLLER});
         assert_message_type({MessageType::CHANNEL_VOICE20});
@@ -516,7 +516,7 @@ struct Event {
         return (data_[0] >> 8) & 0x7F;
     }
 
-    void set_bank(loia::u16 bank) {
+    inline void set_bank(loia::u16 bank) {
         assert_opcode({Opcode::PROGRAM_CHANGE, Opcode::REGISTERED_CONTROLLER, Opcode::ASSIGNABLE_CONTROLLER,
                        Opcode::RELATIVE_REGISTERED_CONTROLLER, Opcode::RELATIVE_ASSIGNABLE_CONTROLLER});
         assert_message_type({MessageType::CHANNEL_VOICE20});
@@ -533,28 +533,28 @@ struct Event {
         data_[0] |= mask;
     }
 
-    bool is_bank_valid() const {
+    inline bool is_bank_valid() const {
         assert_opcode({Opcode::PROGRAM_CHANGE});
         assert_message_type({MessageType::CHANNEL_VOICE20});
         return data_[0] & 0x01;
     }
 
-    AttributeType attribute_type() const {
+    inline AttributeType attribute_type() const {
         assert_opcode({Opcode::NOTE_ON, Opcode::NOTE_OFF});
         assert_message_type({MessageType::CHANNEL_VOICE20});
         return static_cast<AttributeType>(data_[0] & 0xFF);
     }
 
-    void set_attribute_type(AttributeType type) {
+    inline void set_attribute_type(AttributeType type) {
         assert_opcode({Opcode::NOTE_ON, Opcode::NOTE_OFF});
         assert_message_type({MessageType::CHANNEL_VOICE20});
         data_[0] &= 0xFFFFFF00;
         data_[0] |= static_cast<loia::u32>(type);
     }
 
-    void set_attribute_type(loia::u8 type) { set_attribute_type(static_cast<AttributeType>(type)); }
+    inline void set_attribute_type(loia::u8 type) { set_attribute_type(static_cast<AttributeType>(type)); }
 
-    loia::u16 attribute() const {
+    inline loia::u16 attribute() const {
         assert_opcode({Opcode::NOTE_ON, Opcode::NOTE_OFF});
         if (message_type() == MessageType::CHANNEL_VOICE20) {
             return data_[1] & 0xFFFF;
@@ -562,14 +562,14 @@ struct Event {
         return 0x00;
     }
 
-    void set_attribute(loia::u16 value) {
+    inline void set_attribute(loia::u16 value) {
         assert_opcode({Opcode::NOTE_ON, Opcode::NOTE_OFF});
         assert_message_type({MessageType::CHANNEL_VOICE20});
         data_[1] &= 0xFFFF0000;
         data_[1] |= value;
     }
 
-    loia::StrView opcode_string() const {
+    inline loia::StrView opcode_string() const {
         static const auto m = [] {
             using Map = loia::HashMap<Opcode, loia::StrView>;
             const Map::value_type entries[] = {
@@ -594,7 +594,7 @@ struct Event {
         return muse::value(m, opcode());
     }
 
-    loia::String to_string() const {
+    inline loia::String to_string() const {
         loia::String str;
         auto data_to_str = [&str, this]() {
             str += " {";
@@ -689,14 +689,14 @@ private:
         LOIA_DEBUG_ASSERT(is_message_type_in(supported_types));
     }
 
-    void assert_channel_voice() const { LOIA_DEBUG_ASSERT(is_channel_voice()); }
+    inline void assert_channel_voice() const { LOIA_DEBUG_ASSERT(is_channel_voice()); }
 
     template <loia::usize N>
     void assert_opcode([[maybe_unused]] const Opcode (&supported_opcodes)[N]) const {
         LOIA_DEBUG_ASSERT(is_opcode_in(supported_opcodes));
     }
 
-    static loia::u32 scale_up(loia::u32 src_val, loia::usize src_bits, loia::usize dst_bits) {
+    static inline loia::u32 scale_up(loia::u32 src_val, loia::usize src_bits, loia::usize dst_bits) {
         // simple bit shift
         loia::usize scale_bits = dst_bits - src_bits;
         loia::u32 bit_shifted_value = src_val << scale_bits;
@@ -720,7 +720,7 @@ private:
         return bit_shifted_value;
     }
 
-    static loia::u32 scale_down(loia::u32 src_val, loia::usize src_bits, loia::usize dst_bits) {
+    static inline loia::u32 scale_down(loia::u32 src_val, loia::usize src_bits, loia::usize dst_bits) {
         loia::usize scale_bits = (src_bits - dst_bits);
         return src_val >> scale_bits;
     }

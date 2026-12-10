@@ -37,23 +37,23 @@ enum class BeatType : unsigned char;
 //---------------------------------------------------------
 
 struct TDuration {
-    TDuration() : val_(DurationType::V_INVALID), dots_(0) {}
+    inline TDuration() : val_(DurationType::V_INVALID), dots_(0) {}
 
     TDuration(const Fraction &l, bool truncate = false, int max_dots = 4, DurationType max_type = DurationType::V_LONG);
 
-    TDuration(DurationType t) : val_(t), dots_(0) {}
+    inline TDuration(DurationType t) : val_(t), dots_(0) {}
 
-    TDuration(DurationTypeWithDots t) : val_(t.type), dots_(t.dots) {}
+    inline TDuration(DurationTypeWithDots t) : val_(t.type), dots_(t.dots) {}
 
-    DurationType type() const { return val_; }
+    inline DurationType type() const { return val_; }
 
-    DurationTypeWithDots type_with_dots() const { return DurationTypeWithDots(val_, dots_); }
+    inline DurationTypeWithDots type_with_dots() const { return DurationTypeWithDots(val_, dots_); }
 
-    bool is_valid() const { return val_ != DurationType::V_INVALID; }
+    inline bool is_valid() const { return val_ != DurationType::V_INVALID; }
 
-    bool is_zero() const { return val_ == DurationType::V_ZERO; }
+    inline bool is_zero() const { return val_ == DurationType::V_ZERO; }
 
-    bool is_measure() const { return val_ == DurationType::V_MEASURE; }
+    inline bool is_measure() const { return val_ == DurationType::V_MEASURE; }
 
     void set_val(int tick);
     void set_type(DurationType t);
@@ -62,39 +62,39 @@ struct TDuration {
 
     bool operator==(const TDuration &t) const noexcept = default;
 
-    bool operator==(const DurationType &t) const noexcept { return t == val_; }
+    inline bool operator==(const DurationType &t) const noexcept { return t == val_; }
 
-    loia::StrongOrdering operator<=>(const TDuration &t) const noexcept {
+    inline loia::StrongOrdering operator<=>(const TDuration &t) const noexcept {
         if (auto c = t.val_ <=> val_; c != 0) return c;
         return dots_ <=> t.dots_;
     }
 
     TDuration &operator-=(const TDuration &t);
 
-    TDuration operator-(const TDuration &t) const { return TDuration(*this) -= t; }
+    inline TDuration operator-(const TDuration &t) const { return TDuration(*this) -= t; }
 
     TDuration &operator+=(const TDuration &t);
 
-    TDuration operator+(const TDuration &t) const { return TDuration(*this) += t; }
+    inline TDuration operator+(const TDuration &t) const { return TDuration(*this) += t; }
 
     NoteHeadType head_type() const;
     int hooks() const;
     bool has_stem() const;
 
-    TDuration shift(int n_steps) const {
+    inline TDuration shift(int n_steps) const {
         TDuration d(type());
         d.shift_type(n_steps);
         return d;
     } // dots are not retained
 
-    TDuration shift_retain_dots(int n_steps, bool step_dotted = false) const {
+    inline TDuration shift_retain_dots(int n_steps, bool step_dotted = false) const {
         TDuration d(type());
         d.set_dots(dots_);
         d.shift_type(n_steps, step_dotted);
         return d;
     }
 
-    int dots() const { return dots_; }
+    inline int dots() const { return dots_; }
 
     void set_dots(int v);
     Fraction fraction() const;

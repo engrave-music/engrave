@@ -40,7 +40,7 @@ public:
     TripletFeel(const TripletFeel &tf);
     void set_triplet_property();
 
-    TripletFeelType get_triplet_feel_type() const { return triplet_feel_type_; }
+    inline TripletFeelType get_triplet_feel_type() const { return triplet_feel_type_; }
 
     PropertyValue property_default_impl(Pid property_id) const;
     Sid get_property_style_impl(Pid id) const;

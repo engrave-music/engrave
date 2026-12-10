@@ -49,36 +49,36 @@ struct Location {
     void to_absolute(const Location &ref);
     void to_relative(const Location &ref);
 
-    bool is_absolute() const { return !rel_; }
+    inline bool is_absolute() const { return !rel_; }
 
-    bool is_relative() const { return rel_; }
+    inline bool is_relative() const { return rel_; }
 
-    int staff() const { return staff_; }
+    inline int staff() const { return staff_; }
 
-    void set_staff(int staff) { staff_ = staff; }
+    inline void set_staff(int staff) { staff_ = staff; }
 
-    int voice() const { return voice_; }
+    inline int voice() const { return voice_; }
 
-    void set_voice(int voice) { voice_ = voice; }
+    inline void set_voice(int voice) { voice_ = voice; }
 
     int track() const;
     void set_track(int track);
 
-    int measure() const { return measure_; }
+    inline int measure() const { return measure_; }
 
-    void set_measure(int measure) { measure_ = measure; }
+    inline void set_measure(int measure) { measure_ = measure; }
 
-    Fraction frac() const { return frac_; }
+    inline Fraction frac() const { return frac_; }
 
-    void set_frac(Fraction frac) { frac_ = frac; }
+    inline void set_frac(Fraction frac) { frac_ = frac; }
 
-    int grace_index() const { return grace_index_; }
+    inline int grace_index() const { return grace_index_; }
 
-    void set_grace_index(int index) { grace_index_ = index; }
+    inline void set_grace_index(int index) { grace_index_ = index; }
 
-    int note() const { return note_; }
+    inline int note() const { return note_; }
 
-    void set_note(int note) { note_ = note; }
+    inline void set_note(int note) { note_ = note; }
 
     void fill_for_element(const EngravingItem *e, bool absfrac = true);
     void fill_position_for_element(const EngravingItem *e, bool absfrac = true);
@@ -86,9 +86,9 @@ struct Location {
     static Location position_for_element(const EngravingItem *e, bool absfrac = true);
     static PropertyValue get_location_property(Pid pid, const EngravingItem *start, const EngravingItem *end);
 
-    void set_is_time_tick(bool v) { is_time_tick_ = v; }
+    inline void set_is_time_tick(bool v) { is_time_tick_ = v; }
 
-    bool is_time_tick() const { return is_time_tick_; }
+    inline bool is_time_tick() const { return is_time_tick_; }
 
     bool operator==(const Location &other) const;
 

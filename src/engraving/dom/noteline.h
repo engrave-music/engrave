@@ -33,19 +33,19 @@ public:
     NoteLine(EngravingObject *parent);
     NoteLine(const NoteLine &);
 
-    ~NoteLine() {}
+    inline ~NoteLine() {}
 
     PropertyValue property_default_impl(Pid) const;
     PropertyValue get_property_impl(Pid) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
 
-    NoteLineEndPlacement line_end_placement() { return line_end_placement_; }
+    inline NoteLineEndPlacement line_end_placement() { return line_end_placement_; }
 
-    void set_line_end_placement(NoteLineEndPlacement v) { line_end_placement_ = v; }
+    inline void set_line_end_placement(NoteLineEndPlacement v) { line_end_placement_ = v; }
 
     void reset_impl();
 
-    bool enforce_min_length() const { return line_end_placement_ != NoteLineEndPlacement::LEFT_EDGE; }
+    inline bool enforce_min_length() const { return line_end_placement_ != NoteLineEndPlacement::LEFT_EDGE; }
 
 private:
     NoteLineEndPlacement line_end_placement_ = NoteLineEndPlacement::OFFSET_ENDS;

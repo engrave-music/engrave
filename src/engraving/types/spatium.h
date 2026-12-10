@@ -46,11 +46,11 @@ struct Spatium {
 
     constexpr bool operator<(const Spatium &a) const noexcept { return val_ < a.val_; }
 
-    bool operator==(const Spatium &a) const noexcept { return muse::real_is_equal(val_, a.val_); }
+    inline bool operator==(const Spatium &a) const noexcept { return muse::real_is_equal(val_, a.val_); }
 
-    bool operator!=(const Spatium &a) const noexcept { return val_ != a.val_; }
+    inline bool operator!=(const Spatium &a) const noexcept { return val_ != a.val_; }
 
-    bool is_zero() const noexcept { return muse::real_is_null(val_); }
+    inline bool is_zero() const noexcept { return muse::real_is_null(val_); }
 
     constexpr Spatium &operator+=(const Spatium &a) noexcept {
         val_ += a.val_;
