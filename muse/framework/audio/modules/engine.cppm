@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 module;
 
-#include <loia/macros/assert.h>
-
 #include "muse/macros/global.h"
 
 export module muse.audio:engine;
@@ -160,7 +158,7 @@ struct CircularSampleBuffer {
 private:
     template <typename fnc>
     void split_block_offset_function(int start_offset, int n, fnc f) const {
-        LOIA_DEBUG_ASSERT(n <= allocated_size_);
+        MUSE_DEBUG_ASSERT(n <= allocated_size_);
         int first_index = (position_index_ + start_offset) & buffer_size_mask_;
         int n_to_end = allocated_size_ - first_index;
         if (n_to_end > n) {
@@ -265,7 +263,7 @@ struct SampleDelay {
     }
 
     void process_block(SampleT **smp, int num_ch, int num_samples) {
-        LOIA_DEBUG_ASSERT(num_ch <= maxNumChannels);
+        MUSE_DEBUG_ASSERT(num_ch <= maxNumChannels);
         if (delay_samples_ == 0) {
             return;
         }
@@ -322,8 +320,8 @@ struct SparseFirFilter {
     }
 
     inline void process_block(const float *signal_in, float *signal_out, int n) {
-        LOIA_DEBUG_ASSERT(n <= block_size_);
-        LOIA_DEBUG_ASSERT(impulses_.size() > 0);
+        MUSE_DEBUG_ASSERT(n <= block_size_);
+        MUSE_DEBUG_ASSERT(impulses_.size() > 0);
 
         buffer_.write_block(0, n, signal_in);
 
@@ -350,7 +348,7 @@ struct SparseFirFilter {
     inline void clear_impulses() { impulses_.clear(); }
 
     inline void append_impulse(int offset, float value) {
-        LOIA_DEBUG_ASSERT(offset >= 0 && offset <= max_allowed_offset_);
+        MUSE_DEBUG_ASSERT(offset >= 0 && offset <= max_allowed_offset_);
 
         impulses_.push_back({offset, value});
         buffer_.set_size(offset + 1);
@@ -403,7 +401,7 @@ extern const float ivn15_ms[64][15];
 
 struct ImprovedVelvetNoiseDecorrelation {
     inline void configure(int sequence_number, double samplerate, int max_block_size) {
-        LOIA_DEBUG_ASSERT(sequence_number >= 0 && sequence_number < 64);
+        MUSE_DEBUG_ASSERT(sequence_number >= 0 && sequence_number < 64);
 
         filter_.set_format(max_block_size, int(samplerate * 0.03));
         filter_.clear_impulses();
@@ -598,7 +596,7 @@ struct DF1Processor {
     }
 
     void process(float **signal, int num_channels, int n) {
-        LOIA_DEBUG_ASSERT(num_channels <= 2);
+        MUSE_DEBUG_ASSERT(num_channels <= 2);
         int smooth_samples = loia::min(smooth_n, n);
         if (smooth_samples > 0) {
             for (int ch = 0; ch < num_channels; ++ch) {
@@ -1135,7 +1133,7 @@ template <int n>
 inline void hadamard([[maybe_unused]] const float i[n], [[maybe_unused]] float o[n]) {
 
     // Hadamard matrix not defined for this size
-    LOIA_DEBUG_ASSERT(false);
+    MUSE_DEBUG_ASSERT(false);
 }
 
 template <>

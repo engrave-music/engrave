@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 module;
 
-#include <loia/macros/assert.h>
-
 #include "muse/macros/global.h"
 
 export module muse.draw:types;
@@ -435,7 +433,7 @@ inline SizeX<T> operator*(double c, const SizeX<T> &s) noexcept {
 
 template <typename T>
 inline SizeX<T> operator/(const SizeX<T> &s, T c) noexcept {
-    LOIA_DEBUG_ASSERT(!geometry_is_equal(c, T()));
+    MUSE_DEBUG_ASSERT(!geometry_is_equal(c, T()));
     return SizeX<T>(s.width() / c, s.height() / c);
 }
 

@@ -13,8 +13,9 @@
 #define MUSE_DETAIL_DEBUG_ASSERT(cond, expr_str) (static_cast<void>(0))
 #else
 #define MUSE_DETAIL_DEBUG_ASSERT(cond, expr_str) \
-    ((__builtin_expect(!!(cond), 1)) ? static_cast<void>(0) : ::loia::macro_rt::assert_fail(expr_str, __FILE__, __LINE__))
+    (static_cast<bool>(cond) ? static_cast<void>(0) : ::loia::macro_rt::assert_fail(expr_str, __FILE__, __LINE__))
 #endif
+#define MUSE_DEBUG_ASSERT(cond) MUSE_DETAIL_DEBUG_ASSERT(cond, #cond)
 
 // Formatting remains lazy even when a failed condition is checked in release.
 #define MUSE_ASSERT_DIAGNOSTIC_IMPL(msg, stream_name)                                      \

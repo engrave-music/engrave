@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 module;
 
-#include <loia/macros/assert.h>
+#include "muse/macros/global.h"
 
 export module muse.global:base;
 
@@ -688,13 +688,13 @@ struct SlabPool {
                 }
             }
         }
-        LOIA_DEBUG_ASSERT(in_flight_count_ == 0);
+        MUSE_DEBUG_ASSERT(in_flight_count_ == 0);
         release_all_chunks();
     }
 
     template <typename... Args>
     loia::Pair<loia::u32, T *> emplace(Owner *owner, Args &&...args) {
-        LOIA_DEBUG_ASSERT(owner);
+        MUSE_DEBUG_ASSERT(owner);
         const auto slot = acquire_slot();
         auto &chunk = *chunks_[slot / ChunkSize];
         const auto local = slot % ChunkSize;
@@ -727,10 +727,10 @@ struct SlabPool {
     }
 
     T *detach(loia::u32 slot) noexcept {
-        LOIA_DEBUG_ASSERT(slot < next_fresh_);
+        MUSE_DEBUG_ASSERT(slot < next_fresh_);
         auto &chunk = *chunks_[slot / ChunkSize];
         const auto local = slot % ChunkSize;
-        LOIA_DEBUG_ASSERT(chunk.live_mask & bit(local));
+        MUSE_DEBUG_ASSERT(chunk.live_mask & bit(local));
         chunk.live_mask &= ~bit(local);
         chunk.meta[local].owner = nullptr;
         --live_count_;
@@ -741,9 +741,9 @@ struct SlabPool {
     void finish_destroy(loia::u32 slot, T *ptr) noexcept {
         auto &chunk = *chunks_[slot / ChunkSize];
         const auto local = slot % ChunkSize;
-        LOIA_DEBUG_ASSERT(!(chunk.live_mask & bit(local)) && ptr == payload(chunk, local));
+        MUSE_DEBUG_ASSERT(!(chunk.live_mask & bit(local)) && ptr == payload(chunk, local));
         loia::destroy_at(ptr);
-        LOIA_DEBUG_ASSERT(in_flight_count_ > 0);
+        MUSE_DEBUG_ASSERT(in_flight_count_ > 0);
         --in_flight_count_;
         auto &storage = chunk.storage[local];
         poison(&storage, sizeof(storage));
@@ -1360,7 +1360,7 @@ inline T check_valid(T v, T def = T()) noexcept {
     } else {
         bool valid = !loia::is_nan(v) && !loia::is_inf(v);
         if (!valid) {
-            LOIA_DEBUG_ASSERT(!loia::is_nan(v) && !loia::is_inf(v));
+            MUSE_DEBUG_ASSERT(!loia::is_nan(v) && !loia::is_inf(v));
             return def;
         }
         return v;
@@ -1534,7 +1534,7 @@ const T &max(const T &a, const NumberT<T> &b) {
 template <typename T>
 inline T divide(const T &dividend, const T &divisor) {
     if (is_zero(divisor)) {
-        LOIA_DEBUG_ASSERT(!is_zero(divisor));
+        MUSE_DEBUG_ASSERT(!is_zero(divisor));
         return T();
     }
     return dividend / divisor;
