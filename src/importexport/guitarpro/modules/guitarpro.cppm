@@ -5,7 +5,7 @@ export module engrave.iex.guitarpro;
 // `:continuous`, `:gtp_model`, `:gp67_builder`, and `:bend_import` contain no exported declarations
 // themselves, but are interface partitions referenced by `:importgtp`.
 // Pure implementation partitions (`:converter`, `:drumset`, `:importptb`, `:utils`, and `:gp67_xml`
-// which isolates pugixml) live solely in `iex_guitarpro_impl` and are never visible to external importers.
+// which isolates loia.xml) live solely in `iex_guitarpro_impl` and are never visible to external importers.
 export import :continuous;
 export import :gtp_model;
 export import :gp67_builder;

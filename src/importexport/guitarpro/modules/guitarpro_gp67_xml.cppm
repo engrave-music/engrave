@@ -1,13 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// pugixml seam: the only partition that includes pugixml. Not re-exported by the primary interface,
-// so importers of engrave.iex.guitarpro never see pugi types.
-module;
-
-#include <pugixml.hpp>
-
+// Internal XML DOM seam for GP6/GP7 parsing. Not re-exported by the primary interface.
 module engrave.iex.guitarpro:gp67_xml;
 
 import loia;
+import loia.xml;
 import muse.global;
 import engrave.engraving.types;
 import engrave.engraving.dom;
@@ -16,43 +12,43 @@ import :gp67_builder;
 
 namespace mu::iex::guitarpro {
 
-inline loia::StrView xml_node_name(pugi::xml_node node) {
+inline loia::StrView xml_node_name(loia::XmlNode node) {
     if (!node) {
         return {};
     }
     switch (node.type()) {
-        case pugi::node_element:
-        case pugi::node_pi:
-        case pugi::node_declaration:
-        case pugi::node_doctype:
-        case pugi::node_document: return node.name();
-        case pugi::node_pcdata:
-        case pugi::node_cdata:
-        case pugi::node_comment: return node.value();
-        case pugi::node_null:
+        case loia::XmlNodeType::Element:
+        case loia::XmlNodeType::Pi:
+        case loia::XmlNodeType::Declaration:
+        case loia::XmlNodeType::Doctype:
+        case loia::XmlNodeType::Document: return node.name();
+        case loia::XmlNodeType::Pcdata:
+        case loia::XmlNodeType::Cdata:
+        case loia::XmlNodeType::Comment: return node.value();
+        case loia::XmlNodeType::Null:
         default: return {};
     }
 }
 
-inline loia::String xml_text(pugi::xml_node node) {
-    if (!node || node.type() != pugi::node_element) {
+inline loia::String xml_text(loia::XmlNode node) {
+    if (!node || node.type() != loia::XmlNodeType::Element) {
         return {};
     }
     loia::String result;
-    for (pugi::xml_node child = node.first_child(); child; child = child.next_sibling()) {
-        const pugi::xml_node_type type = child.type();
-        if (type == pugi::node_pcdata || type == pugi::node_cdata) {
+    for (loia::XmlNode child = node.first_child(); child; child = child.next_sibling()) {
+        const loia::XmlNodeType type = child.type();
+        if (type == loia::XmlNodeType::Pcdata || type == loia::XmlNodeType::Cdata) {
             result += muse::text_ops::from_utf8(child.value());
         }
     }
     return result;
 }
 
-inline loia::String xml_attr(pugi::xml_node node, const char *name) {
-    if (!node || node.type() != pugi::node_element) {
+inline loia::String xml_attr(loia::XmlNode node, const char *name) {
+    if (!node || node.type() != loia::XmlNodeType::Element) {
         return {};
     }
-    const pugi::xml_attribute attr = node.attribute(name);
+    const loia::XmlAttribute attr = node.attribute(name);
     return attr ? muse::text_ops::from_utf8(attr.value()) : loia::String();
 }
 
@@ -60,54 +56,54 @@ struct GP67DomBuilder::Impl {
 
     explicit Impl(Version version);
 
-    void build_gp_dom_model(pugi::xml_node dom_elem);
+    void build_gp_dom_model(loia::XmlNode dom_elem);
     loia::Box<GPDomModel> get_gp_dom_model();
 
-    void build_gp_score(pugi::xml_node score_node);
-    void build_gp_master_tracks(pugi::xml_node master_track);
-    void build_gp_audio_tracks(pugi::xml_node audio_track);
-    void build_gp_tracks(pugi::xml_node tracks_node, pugi::xml_node version_node);
-    void build_gp_master_bars(pugi::xml_node master_bars);
-    void build_gp_bars(pugi::xml_node bars);
-    void build_gp_voices(pugi::xml_node voices_node);
-    void build_gp_beats(pugi::xml_node beats);
-    void build_gp_notes(pugi::xml_node notes_node);
-    void build_gp_rhythms(pugi::xml_node rhythms);
+    void build_gp_score(loia::XmlNode score_node);
+    void build_gp_master_tracks(loia::XmlNode master_track);
+    void build_gp_audio_tracks(loia::XmlNode audio_track);
+    void build_gp_tracks(loia::XmlNode tracks_node, loia::XmlNode version_node);
+    void build_gp_master_bars(loia::XmlNode master_bars);
+    void build_gp_bars(loia::XmlNode bars);
+    void build_gp_voices(loia::XmlNode voices_node);
+    void build_gp_beats(loia::XmlNode beats);
+    void build_gp_notes(loia::XmlNode notes_node);
+    void build_gp_rhythms(loia::XmlNode rhythms);
 
     void break_lyrics_on_beats_if_need();
     bool is_lyrics_on_beats() const;
 
-    loia::Pair<int, loia::Box<GPTrack>> create_gp_track(pugi::xml_node track_node, pugi::xml_node version_node);
+    loia::Pair<int, loia::Box<GPTrack>> create_gp_track(loia::XmlNode track_node, loia::XmlNode version_node);
 
-    loia::Box<GPMasterTracks> create_gp_master_track(pugi::xml_node metadata);
-    loia::Box<GPMasterBar> create_gp_master_bar(pugi::xml_node master_bar_node);
-    loia::Pair<int, loia::Box<GPBar>> create_gp_bar(pugi::xml_node bar_node);
-    loia::Pair<int, loia::Box<GPVoice>> create_gp_voice(pugi::xml_node voice_node);
-    loia::Pair<int, loia::Arc<GPBeat>> create_gp_beat(pugi::xml_node beat_node);
-    loia::Pair<int, loia::Arc<GPNote>> create_gp_note(pugi::xml_node note_node);
-    loia::Pair<int, loia::Arc<GPRhythm>> create_gp_rhythm(pugi::xml_node rhythm_node);
+    loia::Box<GPMasterTracks> create_gp_master_track(loia::XmlNode metadata);
+    loia::Box<GPMasterBar> create_gp_master_bar(loia::XmlNode master_bar_node);
+    loia::Pair<int, loia::Box<GPBar>> create_gp_bar(loia::XmlNode bar_node);
+    loia::Pair<int, loia::Box<GPVoice>> create_gp_voice(loia::XmlNode voice_node);
+    loia::Pair<int, loia::Arc<GPBeat>> create_gp_beat(loia::XmlNode beat_node);
+    loia::Pair<int, loia::Arc<GPNote>> create_gp_note(loia::XmlNode note_node);
+    loia::Pair<int, loia::Arc<GPRhythm>> create_gp_rhythm(loia::XmlNode rhythm_node);
 
-    void read_note_x_properties(pugi::xml_node properties_node, GPNote *n);
-    void read_note_properties(pugi::xml_node properties_node, GPNote *n);
-    void read_beat_x_properties(pugi::xml_node properties_node, GPBeat *b);
-    loia::Box<GPNote::Bend> create_bend(pugi::xml_node property_node);
-    GPBeat::Whammy read_whammy(pugi::xml_node elem) const;
-    void read_harmonic(pugi::xml_node property_node, GPNote *note) const;
+    void read_note_x_properties(loia::XmlNode properties_node, GPNote *n);
+    void read_note_properties(loia::XmlNode properties_node, GPNote *n);
+    void read_beat_x_properties(loia::XmlNode properties_node, GPBeat *b);
+    loia::Box<GPNote::Bend> create_bend(loia::XmlNode property_node);
+    GPBeat::Whammy read_whammy(loia::XmlNode elem) const;
+    void read_harmonic(loia::XmlNode property_node, GPNote *note) const;
 
-    loia::Vec<GPMasterTracks::Automation> read_tempo_map(pugi::xml_node current_node);
-    GPTrack::RSE read_track_rse(pugi::xml_node track_child_node) const;
-    GPMasterBar::KeySig read_key_sig(pugi::xml_node key_node) const;
-    bool read_use_flats(pugi::xml_node key_node) const;
-    GPMasterBar::TimeSig read_time_sig(pugi::xml_node time_node) const;
-    void read_track_properties(pugi::xml_node properties_node, GPTrack *track, bool ignore_tuning_flats) const;
-    void read_beat_properties(pugi::xml_node properties_node, GPBeat *beat) const;
-    void read_diagram(pugi::xml_node items, GPTrack *track) const;
-    void read_lyrics(pugi::xml_node items, GPTrack *track) const;
-    loia::Vec<GPMasterBar::Fermata> read_fermatas(pugi::xml_node fermatas_node) const;
-    loia::Vec<GPMasterBar::Direction> read_repeats_jumps(pugi::xml_node repeats_jumps_node) const;
-    loia::Pair<loia::String, loia::String> read_master_bar_section(pugi::xml_node section_node) const;
-    GPMasterBar::Repeat read_repeat(pugi::xml_node repeat_node) const;
-    loia::Vec<int> read_ending(pugi::xml_node end_node) const;
+    loia::Vec<GPMasterTracks::Automation> read_tempo_map(loia::XmlNode current_node);
+    GPTrack::RSE read_track_rse(loia::XmlNode track_child_node) const;
+    GPMasterBar::KeySig read_key_sig(loia::XmlNode key_node) const;
+    bool read_use_flats(loia::XmlNode key_node) const;
+    GPMasterBar::TimeSig read_time_sig(loia::XmlNode time_node) const;
+    void read_track_properties(loia::XmlNode properties_node, GPTrack *track, bool ignore_tuning_flats) const;
+    void read_beat_properties(loia::XmlNode properties_node, GPBeat *beat) const;
+    void read_diagram(loia::XmlNode items, GPTrack *track) const;
+    void read_lyrics(loia::XmlNode items, GPTrack *track) const;
+    loia::Vec<GPMasterBar::Fermata> read_fermatas(loia::XmlNode fermatas_node) const;
+    loia::Vec<GPMasterBar::Direction> read_repeats_jumps(loia::XmlNode repeats_jumps_node) const;
+    loia::Pair<loia::String, loia::String> read_master_bar_section(loia::XmlNode section_node) const;
+    GPMasterBar::Repeat read_repeat(loia::XmlNode repeat_node) const;
+    loia::Vec<int> read_ending(loia::XmlNode end_node) const;
 
     loia::HashMap<int, loia::Arc<GPNote>> notes;
     loia::HashMap<int, loia::Arc<GPRhythm>> rhythms_value;
@@ -117,16 +113,16 @@ struct GP67DomBuilder::Impl {
 
     Version version_;
 
-    loia::Pair<int, loia::Box<GPTrack>> create_gp6_track(pugi::xml_node track_node, pugi::xml_node version_node);
-    void set_up_instrument(pugi::xml_node track_child_node, GPTrack *track);
-    GPTrack::SoundAutomation read_rse_pick_up(pugi::xml_node rse_node) const;
+    loia::Pair<int, loia::Box<GPTrack>> create_gp6_track(loia::XmlNode track_node, loia::XmlNode version_node);
+    void set_up_instrument(loia::XmlNode track_child_node, GPTrack *track);
+    GPTrack::SoundAutomation read_rse_pick_up(loia::XmlNode rse_node) const;
 
-    loia::Pair<int, loia::Box<GPTrack>> create_gp7_track(pugi::xml_node track_node, pugi::xml_node version_node);
+    loia::Pair<int, loia::Box<GPTrack>> create_gp7_track(loia::XmlNode track_node, loia::XmlNode version_node);
 
-    int read_midi_channel(pugi::xml_node track_child_node) const;
-    int read_midi_programm(pugi::xml_node track_child_node) const;
-    GPTrack::Sound read_sounds(pugi::xml_node track_child_node) const;
-    GPTrack::SoundAutomation read_track_automation(pugi::xml_node automation_node) const;
+    int read_midi_channel(loia::XmlNode track_child_node) const;
+    int read_midi_programm(loia::XmlNode track_child_node) const;
+    GPTrack::Sound read_sounds(loia::XmlNode track_child_node) const;
+    GPTrack::SoundAutomation read_track_automation(loia::XmlNode automation_node) const;
 
     loia::Box<GPDomModel> gp_dom;
 };

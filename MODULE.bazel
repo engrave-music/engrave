@@ -16,7 +16,6 @@ bazel_dep(name = "lame", version = "3.100")
 bazel_dep(name = "libflac", version = "1.4.3")
 bazel_dep(name = "libopus", version = "1.5.2")
 bazel_dep(name = "libopusenc", version = "0.2.1")
-bazel_dep(name = "pugixml", version = "1.15.bcr.1")
 bazel_dep(name = "stb_vorbis", version = "1.22")
 bazel_dep(name = "zlib", version = "1.3.2")
 

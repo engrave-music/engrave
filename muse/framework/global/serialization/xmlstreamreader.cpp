@@ -22,21 +22,20 @@
 
 module;
 
-#include "pugixml.hpp"
-
 #include "muse/macros/global.h"
 
 module muse.global;
 
 import loia;
+import loia.xml;
 
 using namespace muse;
 using namespace muse::io;
 
 struct XmlStreamReader::Xml {
-    pugi::xml_document doc;
-    pugi::xml_node node{};
-    pugi::xml_parse_result result{};
+    loia::XmlDocument doc;
+    loia::XmlNode node{};
+    loia::XmlError result{};
     loia::String custom_err;
 };
 
@@ -44,7 +43,7 @@ XmlStreamReader::XmlStreamReader() : xml_(loia::make_box<Xml>()) {}
 
 XmlStreamReader::XmlStreamReader(IODevice *device) : xml_(loia::make_box<Xml>()) {
     // Memory-backed devices already expose a stable synchronous input view.
-    // pugi copies it before returning; do not copy a Buffer's entire payload.
+    // loia.xml copies it before returning; do not copy a Buffer's entire payload.
     if (device->is_readable()) {
         if (const loia::u8 *bytes = device->read_data()) {
             const loia::usize end = device->size();
@@ -74,8 +73,8 @@ void XmlStreamReader::set_data(loia::StrView input_data) {
     token_ = TokenType::INVALID;
 
     if (input_data.size() < 4) {
-        xml_->result = pugi::xml_parse_result{}; // zero it
-        xml_->result.status = pugi::status_no_document_element;
+        xml_->result = loia::XmlError{};
+        xml_->result.status = loia::XmlParseStatus::NoDocumentElement;
         xml_->custom_err = loia::String("empty document");
         LOGE() << xml_->custom_err;
         return;
@@ -83,8 +82,8 @@ void XmlStreamReader::set_data(loia::StrView input_data) {
 
     text_ops::XmlEncoding enc = text_ops::xml_encoding(input_data);
     if (enc == text_ops::XmlEncoding::UNKNOWN) {
-        xml_->result = pugi::xml_parse_result{};
-        xml_->result.status = pugi::status_internal_error;
+        xml_->result = loia::XmlError{};
+        xml_->result.status = loia::XmlParseStatus::InternalError;
         xml_->custom_err = loia::String("unknown encoding");
         LOGE() << xml_->custom_err;
         return;
@@ -100,15 +99,18 @@ void XmlStreamReader::set_data(loia::StrView input_data) {
         data = converted.view();
     }
 
-    // pugi needs explicit flags to surface declaration/doctype/comments as nodes
-    unsigned flags = pugi::parse_default | pugi::parse_declaration | pugi::parse_doctype | pugi::parse_comments;
-    xml_->result = xml_->doc.load_buffer(data.data(), data.size(), flags,
-                                         enc == text_ops::XmlEncoding::UTF_8 ? pugi::encoding_auto : pugi::encoding_utf8);
+    // Explicit flags to surface declaration/doctype/comments as nodes
+    const loia::u32 flags =
+        loia::xml_parse::default_flags | loia::xml_parse::declaration | loia::xml_parse::doctype | loia::xml_parse::comments;
+    const auto parsed =
+        xml_->doc.load(data, flags, enc == text_ops::XmlEncoding::UTF_8 ? loia::XmlEncoding::Auto : loia::XmlEncoding::Utf8);
 
-    if (xml_->result.status == pugi::status_ok) {
+    if (parsed) {
+        xml_->result = loia::XmlError{loia::XmlParseStatus::Ok, 0, *parsed};
         token_ = TokenType::NO_TOKEN;
     } else {
-        LOGE() << text_ops::from_utf8(xml_->result.description());
+        xml_->result = parsed.error();
+        LOGE() << text_ops::from_utf8(xml_->result.message());
     }
 }
 
@@ -125,58 +127,58 @@ bool XmlStreamReader::read_next_start_element() {
 
 bool XmlStreamReader::at_end() const { return token_ == TokenType::END_DOCUMENT || token_ == TokenType::INVALID; }
 
-static XmlStreamReader::TokenType resolve_token(pugi::xml_node n, bool is_start_element) {
+static XmlStreamReader::TokenType resolve_token(loia::XmlNode n, bool is_start_element) {
     switch (n.type()) {
-        case pugi::node_element:
+        case loia::XmlNodeType::Element:
             return is_start_element ? XmlStreamReader::TokenType::START_ELEMENT : XmlStreamReader::TokenType::END_ELEMENT;
 
-        case pugi::node_pcdata:
-        case pugi::node_cdata: return XmlStreamReader::TokenType::CHARACTERS;
+        case loia::XmlNodeType::Pcdata:
+        case loia::XmlNodeType::Cdata: return XmlStreamReader::TokenType::CHARACTERS;
 
-        case pugi::node_comment: return XmlStreamReader::TokenType::COMMENT;
+        case loia::XmlNodeType::Comment: return XmlStreamReader::TokenType::COMMENT;
 
-        case pugi::node_declaration: // <?xml ... ?>
+        case loia::XmlNodeType::Declaration: // <?xml ... ?>
             return XmlStreamReader::TokenType::START_DOCUMENT;
 
-        case pugi::node_document: // the document node
+        case loia::XmlNodeType::Document: // the document node
             return XmlStreamReader::TokenType::END_DOCUMENT;
 
-        case pugi::node_doctype: // <!DOCTYPE ...>
+        case loia::XmlNodeType::Doctype: // <!DOCTYPE ...>
             return XmlStreamReader::TokenType::DTD;
 
-        default: // includes node_pi, node_null, etc.
+        default: // includes Pi, Null, etc.
             return XmlStreamReader::TokenType::UNKNOWN;
     }
 }
 
-static loia::Pair<pugi::xml_node, XmlStreamReader::TokenType> resolve_node(pugi::xml_node current_node,
-                                                                           XmlStreamReader::TokenType current_token) {
+static loia::Pair<loia::XmlNode, XmlStreamReader::TokenType> resolve_node(loia::XmlNode current_node,
+                                                                          XmlStreamReader::TokenType current_token) {
     if (current_token == XmlStreamReader::TokenType::START_ELEMENT) {
-        pugi::xml_node child = current_node.first_child();
+        loia::XmlNode child = current_node.first_child();
         if (child) {
             return {child, resolve_token(child, /*isStartElement=*/true)};
         }
 
-        pugi::xml_node sibling = current_node.next_sibling();
-        if (!sibling || sibling.type() == pugi::node_element || sibling.type() == pugi::node_pcdata || sibling.type() == pugi::node_cdata ||
-            sibling.type() == pugi::node_comment) {
+        loia::XmlNode sibling = current_node.next_sibling();
+        if (!sibling || sibling.type() == loia::XmlNodeType::Element || sibling.type() == loia::XmlNodeType::Pcdata ||
+            sibling.type() == loia::XmlNodeType::Cdata || sibling.type() == loia::XmlNodeType::Comment) {
             // Mirror tiny: close the element before stepping to "content" siblings
             return {current_node, XmlStreamReader::TokenType::END_ELEMENT};
         }
         // else: fall through to handle non-content siblings (doctype, declaration, etc.)
     }
 
-    pugi::xml_node sibling = current_node.next_sibling();
+    loia::XmlNode sibling = current_node.next_sibling();
     if (sibling) {
         return {sibling, resolve_token(sibling, /*isStartElement=*/true)};
     }
 
-    pugi::xml_node parent = current_node.parent();
+    loia::XmlNode parent = current_node.parent();
     if (parent) {
         return {parent, resolve_token(parent, /*isStartElement=*/false)};
     }
 
-    return {pugi::xml_node(), XmlStreamReader::TokenType::END_DOCUMENT};
+    return {loia::XmlNode(), XmlStreamReader::TokenType::END_DOCUMENT};
 }
 
 XmlStreamReader::TokenType XmlStreamReader::read_next() {
@@ -184,8 +186,8 @@ XmlStreamReader::TokenType XmlStreamReader::read_next() {
         return token_;
     }
 
-    if (xml_->result.status != pugi::status_ok || token_ == TokenType::END_DOCUMENT) {
-        xml_->node = pugi::xml_node();
+    if (xml_->result.status != loia::XmlParseStatus::Ok || token_ == TokenType::END_DOCUMENT) {
+        xml_->node = loia::XmlNode();
         token_ = TokenType::INVALID;
         return token_;
     }
@@ -197,12 +199,12 @@ XmlStreamReader::TokenType XmlStreamReader::read_next() {
             token_ = TokenType::END_DOCUMENT;
             return token_;
         }
-        token_ =
-            (xml_->node.type() == pugi::node_declaration) ? TokenType::START_DOCUMENT : resolve_token(xml_->node, /*isStartElement=*/true);
+        token_ = (xml_->node.type() == loia::XmlNodeType::Declaration) ? TokenType::START_DOCUMENT :
+                                                                         resolve_token(xml_->node, /*isStartElement=*/true);
         return token_;
     }
 
-    loia::Pair<pugi::xml_node, XmlStreamReader::TokenType> p = resolve_node(xml_->node, token_);
+    loia::Pair<loia::XmlNode, XmlStreamReader::TokenType> p = resolve_node(xml_->node, token_);
 
     xml_->node = p.first;
     token_ = p.second;
@@ -215,7 +217,7 @@ XmlStreamReader::TokenType XmlStreamReader::read_next() {
 }
 
 void XmlStreamReader::try_parse_entity(Xml *xml) {
-    const char *node_value = xml->node.value();
+    const char *node_value = xml->node.value_cstr();
 
     if (!node_value || *node_value == '\0') {
         return;
@@ -301,21 +303,21 @@ void XmlStreamReader::try_parse_entity(Xml *xml) {
 
 // emulate tinyxml2::XMLNode::Value
 loia::String XmlStreamReader::node_value(const Xml *xml) const {
-    const pugi::xml_node n = xml->node;
+    const loia::XmlNode n = xml->node;
 
-    const char *raw = "";
+    loia::StrView raw;
     switch (n.type()) {
-        case pugi::node_element:
-        case pugi::node_pi:
-        case pugi::node_declaration:
-        case pugi::node_doctype:
-        case pugi::node_document: // usually empty
+        case loia::XmlNodeType::Element:
+        case loia::XmlNodeType::Pi:
+        case loia::XmlNodeType::Declaration:
+        case loia::XmlNodeType::Doctype:
+        case loia::XmlNodeType::Document: // usually empty
             raw = n.name();
             break;
 
-        case pugi::node_pcdata:
-        case pugi::node_cdata:
-        case pugi::node_comment: raw = n.value(); break;
+        case loia::XmlNodeType::Pcdata:
+        case loia::XmlNodeType::Cdata:
+        case loia::XmlNodeType::Comment: raw = n.value(); break;
 
         default: break;
     }
@@ -360,17 +362,8 @@ void XmlStreamReader::skip_current_element() {
     }
 }
 
-static pugi::xml_attribute find_attribute(pugi::xml_node node, loia::StrView name) {
-    for (pugi::xml_attribute attr = node.first_attribute(); attr; attr = attr.next_attribute()) {
-        if (loia::StrView(attr.name()) == name) {
-            return attr;
-        }
-    }
-    return pugi::xml_attribute();
-}
-
 loia::StrView XmlStreamReader::name() const {
-    return (xml_->node && xml_->node.type() == pugi::node_element) ? loia::StrView(xml_->node.name()) : loia::StrView();
+    return (xml_->node && xml_->node.type() == loia::XmlNodeType::Element) ? xml_->node.name() : loia::StrView();
 }
 
 bool XmlStreamReader::has_attribute(loia::StrView name) const {
@@ -378,11 +371,11 @@ bool XmlStreamReader::has_attribute(loia::StrView name) const {
         return false;
     }
 
-    if (!xml_->node || xml_->node.type() != pugi::node_element) {
+    if (!xml_->node || xml_->node.type() != loia::XmlNodeType::Element) {
         return false;
     }
 
-    return static_cast<bool>(find_attribute(xml_->node, name));
+    return static_cast<bool>(xml_->node.attribute(name));
 }
 
 loia::String XmlStreamReader::attribute(loia::StrView name) const {
@@ -390,11 +383,11 @@ loia::String XmlStreamReader::attribute(loia::StrView name) const {
         return {};
     }
 
-    if (!xml_->node || xml_->node.type() != pugi::node_element) {
+    if (!xml_->node || xml_->node.type() != loia::XmlNodeType::Element) {
         return {};
     }
 
-    pugi::xml_attribute attr = find_attribute(xml_->node, name);
+    const loia::XmlAttribute attr = xml_->node.attribute(name);
     if (!attr) {
         return {};
     }
@@ -411,12 +404,12 @@ loia::StrView XmlStreamReader::ascii_attribute(loia::StrView name) const {
         return {};
     }
 
-    if (!xml_->node || xml_->node.type() != pugi::node_element) {
+    if (!xml_->node || xml_->node.type() != loia::XmlNodeType::Element) {
         return {};
     }
 
-    pugi::xml_attribute attr = find_attribute(xml_->node, name);
-    return attr ? loia::StrView(attr.value()) : loia::StrView();
+    const loia::XmlAttribute attr = xml_->node.attribute(name);
+    return attr ? attr.value() : loia::StrView();
 }
 
 loia::StrView XmlStreamReader::ascii_attribute(loia::StrView name, loia::StrView def) const {
@@ -439,11 +432,11 @@ loia::Vec<XmlStreamReader::Attribute> XmlStreamReader::attributes() const {
         return attrs;
     }
 
-    if (!xml_->node || xml_->node.type() != pugi::node_element) {
+    if (!xml_->node || xml_->node.type() != loia::XmlNodeType::Element) {
         return attrs;
     }
 
-    for (pugi::xml_attribute xa = xml_->node.first_attribute(); xa; xa = xa.next_attribute()) {
+    for (loia::XmlAttribute xa = xml_->node.first_attribute(); xa; xa = xa.next_attribute()) {
         Attribute a;
         a.name = xa.name();
         a.value = text_ops::from_utf8(xa.value());
@@ -460,26 +453,23 @@ loia::String XmlStreamReader::read_body() const {
         return {};
     }
 
-    struct StringXmlWriter final : pugi::xml_writer {
-        loia::String out;
+    loia::StrBuf out;
+    loia::XmlStrBufWriter writer(out);
 
-        void write(const void *data, loia::usize size) override { out.append(static_cast<const char *>(data), size); }
-    } writer;
-
-    for (pugi::xml_node child = xml_->node.first_child(); child; child = child.next_sibling()) {
-        if (child.type() == pugi::node_element) {
+    for (loia::XmlNode child = xml_->node.first_child(); child; child = child.next_sibling()) {
+        if (child.type() == loia::XmlNodeType::Element) {
             // Match tinyxml2::XMLPrinter default (no indentation/line breaks)
-            child.print(writer, "", pugi::format_raw);
+            child.print(writer, "", loia::xml_format::raw);
         }
     }
 
-    return writer.out;
+    return out.take();
 }
 
 loia::String XmlStreamReader::text() const {
     if (xml_->node) {
-        pugi::xml_node_type t = xml_->node.type();
-        if (t == pugi::node_pcdata || t == pugi::node_cdata || t == pugi::node_comment) {
+        loia::XmlNodeType t = xml_->node.type();
+        if (t == loia::XmlNodeType::Pcdata || t == loia::XmlNodeType::Cdata || t == loia::XmlNodeType::Comment) {
             return node_value(xml_.get());
         }
     }
@@ -488,8 +478,8 @@ loia::String XmlStreamReader::text() const {
 
 loia::StrView XmlStreamReader::ascii_text() const {
     if (xml_->node) {
-        pugi::xml_node_type t = xml_->node.type();
-        if (t == pugi::node_pcdata || t == pugi::node_cdata || t == pugi::node_comment) {
+        loia::XmlNodeType t = xml_->node.type();
+        if (t == loia::XmlNodeType::Pcdata || t == loia::XmlNodeType::Cdata || t == loia::XmlNodeType::Comment) {
             return xml_->node.value();
         }
     }
@@ -552,7 +542,7 @@ XmlStreamReader::Error XmlStreamReader::error() const {
         return CUSTOM_ERROR;
     }
 
-    if (xml_->result.status == pugi::status_ok) {
+    if (xml_->result.status == loia::XmlParseStatus::Ok) {
         return NO_ERROR;
     }
 
@@ -565,7 +555,7 @@ loia::String XmlStreamReader::error_string() const {
     if (!xml_->custom_err.empty()) {
         return xml_->custom_err;
     }
-    return text_ops::from_utf8(xml_->result.description());
+    return text_ops::from_utf8(xml_->result.message());
 }
 
 void XmlStreamReader::raise_error(const loia::String &message) { xml_->custom_err = message; }

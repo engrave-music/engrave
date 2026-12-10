@@ -1,19 +1,18 @@
 module;
 
-#include <pugixml.hpp>
-
 module engrave.iex.guitarpro;
 
 import :gp67_xml;
 
 import loia;
+import loia.xml;
 import muse.global;
 
 using namespace muse;
 
 namespace mu::iex::guitarpro {
-loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::Impl::create_gp6_track(pugi::xml_node track_node,
-                                                                           [[maybe_unused]] pugi::xml_node version_node) {
+loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::Impl::create_gp6_track(loia::XmlNode track_node,
+                                                                           [[maybe_unused]] loia::XmlNode version_node) {
     static const auto s_unused_nodes = [] {
         using Set = loia::HashSet<loia::StrView>;
         const Set::value_type entries[] = {
@@ -33,7 +32,7 @@ loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::Impl::create_gp6_track(pugi:
 
     int track_idx = muse::text_ops::to_int(xml_attr(track_node, "id"));
     auto track = loia::make_box<GPTrack>(track_idx);
-    pugi::xml_node track_child_node = track_node.first_child();
+    loia::XmlNode track_child_node = track_node.first_child();
 
     while (track_child_node) {
         loia::StrView node_name = xml_node_name(track_child_node);
@@ -43,9 +42,9 @@ loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::Impl::create_gp6_track(pugi:
             GPTrack::RSE rse = read_track_rse(track_child_node);
             track->set_rse(rse);
 
-            pugi::xml_node bank_changes_node = track_child_node.child("BankChanges");
+            loia::XmlNode bank_changes_node = track_child_node.child("BankChanges");
             if (bank_changes_node) {
-                pugi::xml_node bank_change = bank_changes_node.first_child();
+                loia::XmlNode bank_change = bank_changes_node.first_child();
                 while (bank_change) {
                     GPTrack::SoundAutomation automation = read_rse_pick_up(bank_change);
                     track->add_sound_automation(automation);
@@ -77,7 +76,7 @@ loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::Impl::create_gp6_track(pugi:
     return loia::Pair{track_idx, loia::move(track)};
 }
 
-void GP67DomBuilder::Impl::set_up_instrument(pugi::xml_node track_child_node, GPTrack *track) {
+void GP67DomBuilder::Impl::set_up_instrument(loia::XmlNode track_child_node, GPTrack *track) {
     loia::String ref = xml_attr(track_child_node, "ref");
     track->set_instrument(ref);
     if (ref.ends_with("-gs") || ref.starts_with('2')) { // grand staff
@@ -92,7 +91,7 @@ void GP67DomBuilder::Impl::set_up_instrument(pugi::xml_node track_child_node, GP
     }
 }
 
-GPTrack::SoundAutomation GP67DomBuilder::Impl::read_rse_pick_up(pugi::xml_node bank_changes_node) const {
+GPTrack::SoundAutomation GP67DomBuilder::Impl::read_rse_pick_up(loia::XmlNode bank_changes_node) const {
     GPTrack::SoundAutomation result;
 
     result.bar = muse::text_ops::to_int(xml_attr(bank_changes_node, "barIndex"));

@@ -204,7 +204,7 @@ cc_module_library(
     ]) + ["engrave/src/runtime/resource_filesystem.cpp"],
     copts = ENGINE_COPTS,
     implementation_deps = [
-        "@pugixml",
+        "@loia//:xml",
         "@zlib",
     ],
     linkopts = ENGINE_LINKOPTS,
@@ -1770,6 +1770,7 @@ cc_module_library(
     name = "iex_guitarpro_gp67_xml_iface",
     copts = ENGINE_COPTS,
     interface = "src/importexport/guitarpro/modules/guitarpro_gp67_xml.cppm",
+    interface_copts = PURE_IFACE_COPTS,
     module_name = "engrave.iex.guitarpro:gp67_xml",
     two_phase = True,
     visibility = ["//visibility:private"],
@@ -1780,7 +1781,7 @@ cc_module_library(
         ":iex_guitarpro_gtp_model_iface",
         ":muse_global_iface",
         "@loia",
-        "@pugixml",
+        "@loia//:xml",
     ],
 )
 
@@ -1841,7 +1842,7 @@ cc_module_library(
         ":iex_guitarpro_gp67_xml_iface",
         ":iex_guitarpro_importptb_iface",
         ":iex_guitarpro_utils_iface",
-        "@pugixml",
+        "@loia//:xml",
     ],
     deps = _ENGRAVING_ALL_IFACES + [
         ":iex_effects_iface",
@@ -2540,7 +2541,7 @@ cc_module_binary(
         "@cairo",
         "@loia//:initializer_list",
         "@loia//:test",
-        "@pugixml",
+        "@loia//:xml",
         "@zlib",
     ] + WIN_MANIFEST_DEPS,
 )
