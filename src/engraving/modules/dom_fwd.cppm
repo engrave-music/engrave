@@ -128,7 +128,22 @@ struct ChordToken;
 struct Clef;
 struct ClefInfo;
 struct ClefList;
-struct ClefTypeList;
+enum class AccidentalType : unsigned char;
+enum class InstrumentNameType : char { LONG, SHORT };
+enum class InstrumentNameRole : char { STAFF, SHARED_STAFF, PART, GROUP };
+
+struct ClefTypeList {
+    ClefType concert_clef = ClefType::G;
+    ClefType transposing_clef = ClefType::G;
+
+    inline ClefTypeList() {}
+
+    inline ClefTypeList(ClefType a, ClefType b) : concert_clef(a), transposing_clef(b) {}
+
+    inline ClefTypeList(ClefType a) : concert_clef(a), transposing_clef(a) {}
+
+    bool operator==(const ClefTypeList &t) const noexcept;
+};
 struct CloneDispatch;
 struct CmdState;
 struct ConnectorInfo;

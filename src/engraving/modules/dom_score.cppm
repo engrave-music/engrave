@@ -44,8 +44,6 @@ import :infra_staff;
 import :object;
 import :item_bases;
 import :measure;
-import :chord_note;
-import :staff;
 import :parts;
 import :page_layout;
 

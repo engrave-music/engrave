@@ -36,14 +36,11 @@ import :fwd;
 import :infra_id;
 import :infra_geom;
 import :infra_pool;
-import :infra_style;
 import :infra_rhythm;
-import :infra_harmony;
 import :infra_staff;
 import :object;
 import :item_bases;
 import :measure;
-import :chord_note;
 
 /**
  \file
@@ -53,19 +50,6 @@ import :chord_note;
 export namespace mu::engraving {
 
 inline const int no_clef = -1000;
-
-struct ClefTypeList {
-    ClefType concert_clef = ClefType::G;
-    ClefType transposing_clef = ClefType::G;
-
-    inline ClefTypeList() {}
-
-    inline ClefTypeList(ClefType a, ClefType b) : concert_clef(a), transposing_clef(b) {}
-
-    inline ClefTypeList(ClefType a) : concert_clef(a), transposing_clef(a) {}
-
-    bool operator==(const ClefTypeList &t) const noexcept;
-};
 
 ///   Info about a clef.
 

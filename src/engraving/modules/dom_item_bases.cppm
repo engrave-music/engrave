@@ -36,10 +36,6 @@ import :fwd;
 import :infra_id;
 import :infra_geom;
 import :infra_pool;
-import :infra_style;
-import :infra_rhythm;
-import :infra_harmony;
-import :infra_staff;
 import :object;
 
 export namespace mu::engraving {

@@ -29,7 +29,6 @@ import muse.mpe;
 import engrave.engraving.types;
 import :fwd;
 import :infra_id;
-import :infra_style;
 import :infra_rhythm;
 
 export namespace mu::engraving {

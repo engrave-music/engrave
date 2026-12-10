@@ -640,7 +640,6 @@ cc_module_library(
         ":engraving_dom_fwd",
         ":engraving_dom_infra_id",
         ":engraving_dom_infra_rhythm",
-        ":engraving_dom_infra_style",
         ":engraving_types_iface",
         ":muse_draw_iface",
         ":muse_global_iface",
@@ -676,7 +675,12 @@ cc_module_library(
     module_name = "engrave.engraving.dom:object",
     two_phase = True,
     visibility = ["//visibility:private"],
-    deps = _DOM_INFRA_PARTS + _DOM_EXT_DEPS + ["@loia//:new_ops"],
+    deps = [
+        ":engraving_dom_fwd",
+        ":engraving_dom_infra_geom",
+        ":engraving_dom_infra_id",
+        ":engraving_dom_infra_pool",
+    ] + _DOM_EXT_DEPS + ["@loia//:new_ops"],
 )
 
 cc_module_library(
@@ -687,7 +691,13 @@ cc_module_library(
     module_name = "engrave.engraving.dom:item_bases",
     two_phase = True,
     visibility = ["//visibility:private"],
-    deps = _DOM_INFRA_PARTS + [":engraving_dom_object"] + _DOM_EXT_DEPS,
+    deps = [
+        ":engraving_dom_fwd",
+        ":engraving_dom_infra_geom",
+        ":engraving_dom_infra_id",
+        ":engraving_dom_infra_pool",
+        ":engraving_dom_object",
+    ] + _DOM_EXT_DEPS,
 )
 
 cc_module_library(
@@ -698,7 +708,13 @@ cc_module_library(
     module_name = "engrave.engraving.dom:measure",
     two_phase = True,
     visibility = ["//visibility:private"],
-    deps = _DOM_INFRA_PARTS + [
+    deps = [
+        ":engraving_dom_fwd",
+        ":engraving_dom_infra_geom",
+        ":engraving_dom_infra_harmony",
+        ":engraving_dom_infra_id",
+        ":engraving_dom_infra_pool",
+        ":engraving_dom_infra_rhythm",
         ":engraving_dom_item_bases",
         ":engraving_dom_object",
     ] + _DOM_EXT_DEPS,
@@ -772,12 +788,37 @@ cc_module_library(
     module_name = "engrave.engraving.dom:page_layout",
     two_phase = True,
     visibility = ["//visibility:private"],
-    deps = _DOM_INFRA_PARTS + [
+    deps = [
+        ":engraving_dom_fwd",
+        ":engraving_dom_infra_geom",
+        ":engraving_dom_infra_id",
+        ":engraving_dom_infra_pool",
+        ":engraving_dom_infra_style",
         ":engraving_dom_item_bases",
         ":engraving_dom_measure",
         ":engraving_dom_object",
         ":engraving_dom_staff",
-        ":engraving_dom_text",
+    ] + _DOM_EXT_DEPS,
+)
+
+cc_module_library(
+    name = "engraving_dom_staff",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/dom_staff.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:staff",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":engraving_dom_fwd",
+        ":engraving_dom_infra_geom",
+        ":engraving_dom_infra_id",
+        ":engraving_dom_infra_pool",
+        ":engraving_dom_infra_rhythm",
+        ":engraving_dom_infra_staff",
+        ":engraving_dom_item_bases",
+        ":engraving_dom_measure",
+        ":engraving_dom_object",
     ] + _DOM_EXT_DEPS,
 )
 
@@ -800,7 +841,6 @@ cc_module_library(
     for domain in [
         "lyrics_harmony",
         "slurs",
-        "staff",
     ]
 ]
 
@@ -829,11 +869,16 @@ cc_module_library(
     module_name = "engrave.engraving.dom:parts",
     two_phase = True,
     visibility = ["//visibility:private"],
-    deps = _DOM_INFRA_PARTS + [
+    deps = [
+        ":engraving_dom_fwd",
+        ":engraving_dom_infra_geom",
+        ":engraving_dom_infra_id",
+        ":engraving_dom_infra_pool",
+        ":engraving_dom_infra_rhythm",
+        ":engraving_dom_infra_staff",
         ":engraving_dom_item_bases",
         ":engraving_dom_measure",
         ":engraving_dom_object",
-        ":engraving_dom_staff",
     ] + _DOM_EXT_DEPS,
 )
 
@@ -846,13 +891,11 @@ cc_module_library(
     two_phase = True,
     visibility = ["//visibility:private"],
     deps = _DOM_INFRA_PARTS + [
-        ":engraving_dom_chord_note",
         ":engraving_dom_item_bases",
         ":engraving_dom_measure",
         ":engraving_dom_object",
         ":engraving_dom_page_layout",
         ":engraving_dom_parts",
-        ":engraving_dom_staff",
     ] + _DOM_EXT_DEPS,
 )
 

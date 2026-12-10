@@ -322,9 +322,6 @@ inline const PlayCountText *to_play_count_text(const EngravingObject *e) {
 } // namespace mu::engraving
 
 export namespace mu::engraving {
-enum class InstrumentNameType : char { LONG, SHORT };
-enum class InstrumentNameRole : char { STAFF, SHARED_STAFF, PART, GROUP };
-
 //---------------------------------------------------------
 //   InstrumentName
 //---------------------------------------------------------
