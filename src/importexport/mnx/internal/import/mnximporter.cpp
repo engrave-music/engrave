@@ -26,6 +26,7 @@ module;
 
 module engrave.iex.mnx;
 
+import :internal;
 import loia;
 import muse.global;
 import engrave.mnx.model;
@@ -36,6 +37,11 @@ import engrave.engraving.editing;
 using namespace mu::engraving;
 
 namespace mu::iex::mnxio {
+
+MnxImporter::MnxImporter(engraving::Score *s, model::Document &&doc) : score_(s), document_(loia::move(doc)) {}
+
+MnxImporter::~MnxImporter() = default;
+
 namespace {
 int tick_span_from(int lines) {
     return ::mu::engraving::barline_span_tic_k1_from + (lines == 0 ? ::mu::engraving::barline_span_1_linestaff_from : 0);

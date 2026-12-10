@@ -26,6 +26,7 @@ module;
 
 module engrave.iex.mnx;
 
+import :internal;
 import loia;
 import muse.global;
 import engrave.mnx.model;

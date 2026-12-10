@@ -26,6 +26,7 @@ module;
 
 module engrave.iex.mnx;
 
+import :internal;
 import loia;
 import muse.global;
 import engrave.engraving.dom;
@@ -33,6 +34,13 @@ import engrave.engraving.dom;
 using namespace mu::engraving;
 
 namespace mu::iex::mnxio {
+
+MnxExporter::MnxExporter(engraving::Score *s, bool export_beams, bool export_rest_positions)
+    : score_(s), export_beams_(export_beams), export_rest_positions_(export_rest_positions) {
+    root_.mnx.version = model::schema_version;
+}
+
+MnxExporter::~MnxExporter() = default;
 
 EID MnxExporter::get_or_assign_eid(EngravingObject *item) {
     EID eid = item->eid();

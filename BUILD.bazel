@@ -1069,7 +1069,22 @@ cc_module_library(
         ":engraving_dom_iface",
         ":engraving_types_iface",
         ":mnx_model_iface",
-        ":muse_global_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "iex_mnx_internal_iface",
+    copts = ENGINE_COPTS,
+    interface = "src/importexport/mnx/modules/mnx_internal.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.iex.mnx:internal",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":engraving_dom_iface",
+        ":engraving_types_iface",
+        ":mnx_model_iface",
         "@loia",
     ],
 )
@@ -1082,6 +1097,7 @@ cc_module_library(
         "src/importexport/mnx/internal/shared/*.cpp",
     ]),
     copts = ENGINE_COPTS,
+    implementation_deps = [":iex_mnx_internal_iface"],
     deps = _ENGRAVING_ALL_IFACES + [
         ":iex_mnx_iface",
         ":mnx_model",
