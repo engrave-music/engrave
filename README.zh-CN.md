@@ -89,7 +89,7 @@
 - **Python 3** 与 **Git**（用于资源安装与清单校验）
 - **[Pixi](https://pixi.sh/)**（可选，仅在运行 `engrave_output_test` 的运行时字体测试时需要）：在 `pixi.toml` / `pixi.lock` 中固定 `font-ttf-ubuntu`。
 
-所有 C/C++ 第三方依赖（Cairo、FreeType、libpng、pixman、zlib、FluidSynth、stb_vorbis、loia、HarfBuzz、libflac、LAME、libopus、libopusenc、pugixml、GoogleTest）均作为静态链接的 Bzlmod 模块固定在 `MODULE.bazel` 中，并由 `engrave-music/bazel-registry` 与 BCR 解析。`@loia`（`<loia/json.h>`）是引擎唯一的 JSON 库。
+所有 C/C++ 第三方依赖（Cairo、FreeType、libpng、pixman、zlib、FluidSynth、stb_vorbis、loia、HarfBuzz、libflac、LAME、libopus、libopusenc、pugixml、GoogleTest）均作为静态链接的 Bzlmod 模块固定在 `MODULE.bazel` 中，并由 `engrave-music/bazel-registry` 与 BCR 解析。`@loia`（`import loia.json;` / `import loia.reflect;`）是引擎唯一的 JSON 库。
 
 ### 构建命令（Windows 与 Linux）
 
@@ -100,7 +100,6 @@ bazelisk build --config=release //:engrave
 ### 配置标志
 
 - `--config=<release|dist|debug|releasedbg|asan|tsan>`：选择优化/调试/消毒器配置（定义于 `bazel/engrave.bazelrc`）。
-- `--//bazel:pch=false`：为 `//:engraving` 禁用二进制预编译头（默认启用）。
 - `--//bazel:playback_harness=true`：启用可选的回放采集插桩（`ENGRAVE_PLAYBACK_HARNESS`）。
 
 `asan` 配置在 Linux 与 Windows x86-64 上均启用 ASan 与致命 UBSan；Linux x86-64 上 ASan 会同时启用 LSan，Windows x86-64 不支持 LSan。`tsan` 配置仅在 glibc Linux 与 macOS 上启用 ThreadSanitizer（Windows 目标会拒绝 `--features=tsan`），并与 `asan` 互斥。
@@ -121,30 +120,30 @@ python tools/install_assets.py <destination_dir> --verify
 
 ## 公共 API
 
-公共头文件位于 `engrave/include/engrave/`：
+公共 C++23 模块接口位于 `engrave/modules/`（由 `//:engrave`、`//:engrave_fs` 与 `//:engrave_testing` 导出）：
 
-- `engrave/engrave.h`：汇总头文件。
-- `engrave/engine.h`：`Engine` 运行时生命周期、字体注册、SoundFont 配置，以及文档创建/打开。
-- `engrave/document.h`：`Document` 操作：排版、编辑（`edit`、`write_phrase`）、原子回滚与命名内存快照（`EditMode::Atomic`、`checkpoint`、`restore_checkpoint`、`drop_checkpoint`）、渲染、音频合成（`render_audio`、`prepare_audio`）、导出、位置数据、音乐读回（`read_music`）与查询（`outline`、`query`、`get`）。
-- `engrave/output.h`：导出与渲染选项（`ExportOptions`、`RenderOptions`、格式定义）。
-- `engrave/audio.h`：音频渲染选项、混音器参数、音轨选择、格式设置与两阶段渲染句柄（`AudioOptions`、`AudioFormat`、`AudioRenderResult`、`ByteSink`、`PreparedAudio`）。
-- `engrave/edit.h`：批量乐谱编辑操作变体与结果类型（`Op`、`Batch`、`OpResult`、`BatchRejection`、`EditResult`），用于原子或前缀批量执行。
-- `engrave/ops/*.h`：强类型批量编辑操作分组（`measures.h`、`notes.h`、`parts.h`、`property.h`、`spanners.h`、`text.h`）。
-- `engrave/query.h`：乐谱结构查询、元素句柄与属性查询。
-- `engrave/music.h`：结构化音乐窗口（音符、记号、跨度记号）与乐句录入类型（`MusicRange`、`MusicWindow`、`MeasureMusic`、`Phrase`、`PhraseLane`）。
-- `engrave/handle.h`：文档作用域 `ElementId`、乐谱/排版地址（`ScoreSel`、`SegmentAddress`、`PageAddress`、`SystemAddress`、`SpannerSegmentAddress`）与编辑引用（`OpRef`、`MeasureIndex`、`StaffIndex`、`RelativePosition`、`Ref`、`EditAddress`、`EntryAddress`）。
-- `engrave/fn.h`：非持有可调用对象引用（`FnRef<Sig>`），用于同步回调参数（例如 `ByteSink`、取消回调）。
-- `engrave/fs.h`：纯 UTF-8、无异常的文件系统、路径与流式文件门面（`engrave::fs::*`、`File`、`engrave::fs::Error` / `loia::IoError` 及 Windows `WideString` 辅助函数），直接透出 `@loia`。
-- `engrave/value.h`：强类型属性与样式值（`Value`、`ValueKind`、`Unit`、`Fraction`、`Point`、`Size`、`Color`、`Enum`、`Transposition`）。
-- `engrave/describe.h`：元素类型、属性与样式目录描述符（`PropInfo`、`TypeInfo`、`StyleInfo`）。
-- `engrave/export_warning.h`：兼容导出器发出的结构化警告。
-- `engrave/error.h`：错误码（`ErrorCode`）与 `Result<T>` 单子封装。
-- `engrave/version.h`：引擎版本信息。
-- `engrave/testing/write470.h`：用于 MuseScore 4.70 兼容导出测试的诊断进度探针（`Write470Progress`、`write470_progress()`）。
+- `engrave.cppm`（`export module engrave;`）：汇总模块接口，重导出所有公开分区（`:engine`、`:document`、`:output`、`:audio`、`:edit`、`:ops`、`:query`、`:music`、`:handle`、`:fn`、`:value`、`:describe`、`:export_warning`、`:error`、`:version`）。
+- `engine.cppm`（`engrave:engine`）：`Engine` 运行时生命周期、字体注册、SoundFont 配置，以及文档创建/打开。
+- `document.cppm`（`engrave:document`）：`Document` 操作：排版、编辑（`edit`、`write_phrase`）、原子回滚与命名内存快照（`EditMode::Atomic`、`checkpoint`、`restore_checkpoint`、`drop_checkpoint`）、渲染、音频合成（`render_audio`、`prepare_audio`）、导出、位置数据、音乐读回（`read_music`）与查询（`outline`、`query`、`get`）。
+- `output.cppm`（`engrave:output`）：导出与渲染选项（`ExportOptions`、`RenderOptions`、格式定义）。
+- `audio.cppm`（`engrave:audio`）：音频渲染选项、混音器参数、音轨选择、格式设置与两阶段渲染句柄（`AudioOptions`、`AudioFormat`、`AudioRenderResult`、`ByteSink`、`PreparedAudio`）。
+- `edit.cppm`（`engrave:edit`）：批量乐谱编辑操作变体与结果类型（`Op`、`Batch`、`OpResult`、`BatchRejection`、`EditResult`），用于原子或前缀批量执行。
+- `ops.cppm`（`engrave:ops`）：强类型批量编辑操作分组（小节、音符、声部、属性、跨度记号、文本）。
+- `query.cppm`（`engrave:query`）：乐谱结构查询、元素句柄与属性查询。
+- `music.cppm`（`engrave:music`）：结构化音乐窗口（音符、记号、跨度记号）与乐句录入类型（`MusicRange`、`MusicWindow`、`MeasureMusic`、`Phrase`、`PhraseLane`）。
+- `handle.cppm`（`engrave:handle`）：文档作用域 `ElementId`、乐谱/排版地址（`ScoreSel`、`SegmentAddress`、`PageAddress`、`SystemAddress`、`SpannerSegmentAddress`）与编辑引用（`OpRef`、`MeasureIndex`、`StaffIndex`、`RelativePosition`、`Ref`、`EditAddress`、`EntryAddress`）。
+- `fn.cppm`（`engrave:fn`）：非持有可调用对象引用（`FnRef<Sig>`），用于同步回调参数（例如 `ByteSink`、取消回调）。
+- `fs.cppm`（`export module engrave.fs;`）：纯 UTF-8、无异常的文件系统、路径与流式文件门面（`engrave::fs::*`、`File`、`engrave::fs::Error` / `loia::IoError` 及 Windows `WideString` 辅助函数），直接透出 `@loia`。
+- `value.cppm`（`engrave:value`）：强类型属性与样式值（`Value`、`ValueKind`、`Unit`、`Fraction`、`Point`、`Size`、`Color`、`Enum`、`Transposition`）。
+- `describe.cppm`（`engrave:describe`）：元素类型、属性与样式目录描述符（`PropInfo`、`TypeInfo`、`StyleInfo`）。
+- `export_warning.cppm`（`engrave:export_warning`）：兼容导出器发出的结构化警告。
+- `error.cppm`（`engrave:error`）：错误码（`ErrorCode`）与 `Result<T>` 单子封装。
+- `version.cppm`（`engrave:version`）：引擎版本信息。
+- `testing_write470.cppm`（`export module engrave.testing;`）：用于 MuseScore 4.70 兼容导出测试的诊断进度探针（`Write470Progress`、`write470_progress()`）。
 
 ### 执行模型与生命周期规则
 
-引擎在每个进程内仅在单个专用 owner 线程上访问 DOM，同时支持分离式音频执行与无 DOM 的内部工作线程（见 `engrave/include/engrave/engine.h`、`engrave/include/engrave/audio.h` 与 [docs/playback.md](docs/playback.md)）：
+引擎在每个进程内仅在单个专用 owner 线程上访问 DOM，同时支持分离式音频执行与无 DOM 的内部工作线程（见 `engrave/modules/engine.cppm`、`engrave/modules/audio.cppm` 与 [docs/playback.md](docs/playback.md)）：
 
 - **每进程单活跃运行时**：当进程内仍有活跃的 `Engine` 或其派生的 `Document` 时，`Engine::create()` 会校验参数并返回 `ErrorCode::UNSUPPORTED`。`Engine` 销毁后，既有 `Document` 仍可在原 owner 线程上继续使用。当 `Engine` 及其最后一个 `Document` 全部销毁后，进程可重新创建新的 `Engine`。初始化失败同样允许重试。
 - **Owner 线程亲和性**：所有 `Engine` 与 `Document` 调用（包括 `Document::prepare_audio()`）都必须发生在创建引擎的同一线程上；跨线程调用会直接中止进程。

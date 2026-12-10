@@ -149,7 +149,7 @@ def read_sources(root):
     """{relative path: stripped text} for every engine source, in sorted order."""
     sources = {}
     for path in sorted((root / "src" / "engraving").rglob("*")):
-        if path.suffix in (".h", ".cpp"):
+        if path.suffix in (".h", ".cpp", ".cppm"):
             text = path.read_text(encoding="utf-8", errors="replace")
             sources[path.relative_to(root).as_posix()] = strip_code(text)
     return sources
@@ -158,21 +158,27 @@ def read_sources(root):
 def parse_classes(sources):
     """class -> {"bases": [...], "types": [...]}."""
     classes = {}
-    head = re.compile(r"\b(?:class|struct)\s+(\w+)\s*(?:final)?\s*(?::([^{;]*))?\{")
+    # Match namespace-scope (non-nested) class/struct definitions; skip `enum class`/`enum struct`
+    # and out-of-line qualified definitions such as `struct Outer::Inner {`.
+    head = re.compile(r"(?<!\benum\s)\b(?:class|struct)\s+(\w+)(?!\s*::)\s*(?:final\s*)?(?::(?!:)([^{;]*))?\{")
     for text in sources.values():
+        top_spans = []
         for match in head.finditer(text):
+            start, end = blocks(text, match.end() - 1)
+            if any(outer_start < match.start() < outer_end for outer_start, outer_end in top_spans):
+                continue
+            top_spans.append((start, end))
             bases = []
             for part in (match.group(2) or "").split(","):
                 names = re.findall(r"\w+", re.sub(r"\b(?:public|protected|private|virtual)\b", " ", part))
                 if names:
                     bases.append(names[-1])
-            classes.setdefault(match.group(1), {"bases": [], "types": []})["bases"] = bases
-    for text in sources.values():
-        for match in head.finditer(text):
-            start, end = blocks(text, match.end() - 1)
+            entry = classes.setdefault(match.group(1), {"bases": [], "types": []})
+            if bases or not entry["bases"]:
+                entry["bases"] = bases
             types = [t for t in re.findall(r"DECLARE_CLASSOF\(ElementType::(\w+)\)", text[start:end]) if t != "INVALID"]
             if types:
-                classes[match.group(1)]["types"] = types
+                entry["types"] = types
     return classes
 
 

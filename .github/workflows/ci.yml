@@ -52,7 +52,7 @@ jobs:
         run: >
           python tools/mnx_codegen.py --check
           src/importexport/mnx/model/mnx-schema.json
-          src/importexport/mnx/model/mnx_model.h
+          src/importexport/mnx/model/mnx_model_schema.cppm
 
   build-test:
     name: build-test (${{ matrix.name }})

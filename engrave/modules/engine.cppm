@@ -186,6 +186,8 @@ struct Engine {
     loia::Vec<StyleInfo> describe_styles() const;
 
 private:
+    friend struct EngineAccess;
+
     struct PrivateTag {
         explicit PrivateTag() = default;
     };

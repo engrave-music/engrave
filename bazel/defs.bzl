@@ -65,13 +65,14 @@ ENGINE_LINKOPTS = select({
     "//conditions:default": [],
 })
 
-def staged_binary_group(name, srcs):
+def staged_binary_group(name, srcs, testonly = False):
     # Bazel filegroups do not forward their sources' named output groups.
     runtime = name + "_runtime"
     native.filegroup(
         name = runtime,
         srcs = srcs,
         output_group = "runtime_dynamic_libraries",
+        testonly = testonly,
         visibility = ["//visibility:private"],
     )
     pdb = name + "_pdb"
@@ -79,11 +80,13 @@ def staged_binary_group(name, srcs):
         name = pdb,
         srcs = srcs,
         output_group = "pdb_file",
+        testonly = testonly,
         visibility = ["//visibility:private"],
     )
     native.filegroup(
         name = name,
         srcs = srcs + [":" + runtime, ":" + pdb],
+        testonly = testonly,
     )
 
 def _win_manifest_res_impl(ctx):

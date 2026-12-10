@@ -15,12 +15,6 @@ PURE_IFACE_COPTS = [
     "-nostdinc++",
 ]
 
-AUDIO_ENGINE_DEFINES = [
-    "NO_GLIB",
-    "NO_THREADS",
-    "SYSTEM_LAME",
-]
-
 win_manifest_library(
     name = "test_utf8_manifest",
     manifest = "engrave/tests/utf8.manifest",
@@ -126,6 +120,10 @@ cc_module_library(
     interface = "src/importexport/mnx/model/mnx_model.cppm",
     interface_copts = PURE_IFACE_COPTS,
     module_name = "engrave.mnx.model",
+    partitions = {
+        "src/importexport/mnx/model/mnx_model_support.cppm": "engrave.mnx.model:support",
+        "src/importexport/mnx/model/mnx_model_schema.cppm": "engrave.mnx.model:schema",
+    },
     two_phase = True,
     deps = [
         ":cxxabi_shim",
@@ -316,7 +314,6 @@ cc_library(
 cc_module_library(
     name = "muse_audio_iface",
     copts = ENGINE_COPTS,
-    defines = AUDIO_ENGINE_DEFINES,
     interface = "muse/framework/audio/modules/audio.cppm",
     interface_copts = PURE_IFACE_COPTS,
     module_name = "muse.audio",
@@ -366,6 +363,7 @@ cc_module_library(
         "@libopusenc",
         "@stb_vorbis//:stb_vorbis",
     ],
+    local_defines = ["SYSTEM_LAME"],
     deps = [
         ":muse_audio_iface",
         ":muse_global_iface",
@@ -1168,6 +1166,7 @@ cc_module_library(
     interface_copts = PURE_IFACE_COPTS,
     module_name = "engrave.audio.internal",
     two_phase = True,
+    visibility = ["//visibility:private"],
     deps = [
         ":engrave_api",
         ":engraving_dom_iface",
@@ -1187,6 +1186,7 @@ cc_module_library(
     interface_copts = PURE_IFACE_COPTS,
     module_name = "engrave.internal",
     two_phase = True,
+    visibility = ["//visibility:private"],
     deps = [
         ":engrave_api",
         ":engrave_audio_internal_iface",
@@ -1224,6 +1224,7 @@ cc_module_library(
         "@cairo",
         "@engrave_config//:muse_generated",
     ],
+    visibility = ["//visibility:private"],
     deps = [
         ":engrave_api",
         ":engrave_audio_internal_iface",
@@ -1248,6 +1249,7 @@ cc_module_library(
         "engrave/src/runtime/engine_context_audio.cpp",
     ],
     copts = ENGINE_COPTS,
+    visibility = ["//visibility:private"],
     deps = [
         ":engrave_audio_internal_iface",
         ":engrave_core_internal",

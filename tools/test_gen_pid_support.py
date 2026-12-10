@@ -63,6 +63,43 @@ static constexpr auto element_types = std::to_array<ElementItem>({
         self.assertEqual(names["SLUR_SEGMENT"], "SlurSegment")
         self.assertGreater(len(names), 100)
 
+    def test_parse_classes_ignores_nested_and_enum_collisions(self):
+        sources = {
+            "src/engraving/modules/dom_leaf_c.cppm": gen.strip_code(
+                """
+                export module engrave.engraving.dom:leaf_c;
+                export namespace mu::engraving {
+                class Marker : public TextBase {
+                    DECLARE_CLASSOF(ElementType::MARKER)
+                };
+                enum struct Parenthesis : char { NONE, LEFT };
+                }
+                """
+            ),
+            "src/engraving/modules/dom_leaf_d.cppm": gen.strip_code(
+                """
+                export module engrave.engraving.dom:leaf_d;
+                export namespace mu::engraving {
+                class FretDiagram : public EngravingItem {
+                    struct Marker { int x; };
+                    DECLARE_CLASSOF(ElementType::FRET_DIAGRAM)
+                };
+                }
+                """
+            ),
+            "src/engraving/dom/checkpoint.cpp": gen.strip_code(
+                """
+                struct CheckpointAccess::Impl { int y; };
+                """
+            ),
+        }
+        classes = gen.parse_classes(sources)
+        self.assertEqual(classes["Marker"]["bases"], ["TextBase"])
+        self.assertEqual(classes["Marker"]["types"], ["MARKER"])
+        self.assertEqual(classes["FretDiagram"]["bases"], ["EngravingItem"])
+        self.assertNotIn("Parenthesis", classes)
+        self.assertNotIn("CheckpointAccess", classes)
+
 
 if __name__ == "__main__":
     unittest.main()

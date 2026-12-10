@@ -15,10 +15,10 @@ Enforced by [.clang-tidy](../.clang-tidy):
 
 ## Basic Types
 
-Prefer the concise fixed-width and pointer-sized aliases from `<loia/types.h>` (compiler built-in aliases with zero `<cstdint>` or `<cstddef>` include; also re-exported by `<loia/traits.h>` and `loia::types`):
+Prefer the concise fixed-width and pointer-sized aliases from `loia.core` (compiler built-in aliases with zero `<cstdint>` or `<cstddef>` include; also re-exported by `loia` and `loia::types`):
 
 ```cpp
-#include <loia/types.h>
+import loia.core;
 
 // Fixed-width, pointer-sized, and floating-point aliases in namespace loia (and loia::types):
 // loia::i8, loia::i16, loia::i32, loia::i64
@@ -27,13 +27,13 @@ Prefer the concise fixed-width and pointer-sized aliases from `<loia/types.h>` (
 // loia::f32, loia::f64
 ```
 
-Use `engrave-music/loia` (`@loia`, `<loia/...>`) across headers and implementations to avoid pulling heavy `libc++` headers (`<array>`, `<string_view>`, `<utility>`, `<type_traits>`, `<concepts>`, `<functional>`, `<algorithm>`, `<span>`, `<optional>`, `<expected>`, `<variant>`, `<tuple>`, `<vector>`, `<deque>`, `<string>`, `<memory>`, `<atomic>`, `<random>`, `<limits>`, `<format>`, `<charconv>`, `<bit>`, `<bitset>`, `<cctype>`, `<cmath>`, `<cstring>`, `<cstdint>`, `<thread>`, `<mutex>`, `<condition_variable>`, `<chrono>`):
+Use `engrave-music/loia` C++23 modules (`import loia.core;`, `loia.text;`, `loia.mem;`, `loia.containers.seq;`, `loia.containers.hash;`, `loia.containers.ord;`, `loia.sys;`, `loia.json;`, `loia.json.meta;`, `loia.reflect;`, `loia.compare;`, `loia.dyn;`, or umbrella `import loia;`; with only pure-#define companion macro headers `<loia/macros/{assert,try,test}.h>` in `.cpp` global module fragments) to avoid pulling heavy `libc++` headers:
 
 - Views & sum types: `loia::StrView` (`npos`-free; `find*`/`rfind*` return `loia::Optional<loia::usize>`), `loia::Span`, `loia::Array`, `loia::Optional` (including `loia::Optional<T&>` and niche-optimized `loia::Optional<loia::Box<T>>` / `loia::Optional<loia::FnRef<Sig>>`), `loia::Expected` (including `loia::Expected<T&, E>`; check `Optional<bool>` and `Expected<bool, E>` explicitly via `.has_value()` / `.is_ok()`), `loia::Variant`, `loia::Tuple`, non-null `loia::FnRef`, `loia::Pair`, `loia::Defer`.
-- Owned containers & pointers: `loia::Vec<T>` (1.5× growth, `Vec::filled(count, val)`, `realloc`/`memmove` fast paths via `loia::TriviallyRelocatable<T>`), `loia::SmallVec<T, N>` (non-self-referential inline storage), `loia::Ring<T>` (circular deque), `loia::String` (24-byte non-self-referential SSO, `npos`-free, `String::repeated(ch, count)` / `append_repeated` / `assign_repeated`), non-null deep-`const` `loia::Box<T>` (use 8-byte niche `loia::Optional<loia::Box<T>>` when nullable and `loia::move(b).into_raw()` to release), `loia::Arc<T>` / `loia::Weak<T>`, backed by the centralized link-time allocator seam (`<loia/alloc.h>`).
-- Bits, ASCII, formatting, charconv & concurrency: `<loia/bit.h>` (`loia::popcount`, `loia::countr_zero`, etc.), `<loia/bitset.h>` (`loia::BitSet<N>` with `find_first`/`find_next`), `<loia/ascii.h>` (`loia::to_ascii_lower`, `loia::is_ascii_digit`, `loia::is_ascii_space`, etc.), `loia::format` / `loia::format_to` / `loia::StrBuf` (`consteval`-checked `<loia/fmt.h>`), locale-independent `<loia/charconv.h>` (`loia::from_chars` / `loia::from_chars_prefix` / `loia::from_chars_hex*` / `loia::to_chars` / `loia::append_chars` for radix `[2, 36]` integers, IEEE-754 decimal/scientific floats with shortest round-trip and `loia::FloatFormat::{General, Fixed, Scientific}`, and C99 hex floats), `loia::Atomic<T>`, data-owning `loia::Mutex<T>` (or `loia::Mutex<void>`) with `loia::MutexGuard<T>`, predicate-required `loia::CondVar`, `loia::OnceFlag`/`loia::call_once`, auto-joining `loia::Thread` with built-in `loia::StopToken` (and `loia::Thread::spawn_detached`), and `loia::Duration`/`loia::SteadyClock`/`loia::SystemClock`/`loia::SystemTime`.
-- **UTF-8 everywhere**: Use UTF-8 `loia::String`, `loia::StrView`, and `muse::text_ops` across engine internals (legacy `muse::String`, `muse::Char`, `UtfCodec`, and `textscan.h` are retired); never add `std::string` or `std::u16string` usage. External UTF-16 belongs strictly at Win32 OS boundaries (already isolated in `<loia/fs.h>`) and XML/legacy-importer ingress decoding.
-- Public `engrave/include/engrave/` headers use `@loia` (`loia::String`, `loia::StrView`, `loia::Vec`, `loia::Span`, `loia::u8`, `loia::Optional`, `loia::Expected`, `loia::Variant`, `loia::Tuple`, `loia::Box`, `<engrave/fn.h>`, `<engrave/fs.h>`) with no JSON, third-party container, or engine-internal leaks.
+- Owned containers & pointers: `loia::Vec<T>` (1.5× growth, `Vec::filled(count, val)`, `realloc`/`memmove` fast paths via `loia::TriviallyRelocatable<T>`), `loia::SmallVec<T, N>` (non-self-referential inline storage), `loia::Ring<T>` (circular deque), `loia::String` (24-byte non-self-referential SSO, `npos`-free, `String::repeated(ch, count)` / `append_repeated` / `assign_repeated`), non-null deep-`const` `loia::Box<T>` (use 8-byte niche `loia::Optional<loia::Box<T>>` when nullable and `loia::move(b).into_raw()` to release), `loia::Arc<T>` / `loia::Weak<T>`, backed by the centralized link-time allocator seam (`loia.alloc`).
+- Bits, ASCII, formatting, charconv & concurrency: `loia.core` (`loia::popcount`, `loia::countr_zero`, `loia::BitSet<N>` with `find_first`/`find_next`), `loia.text` (`loia::to_ascii_lower`, `loia::is_ascii_digit`, `loia::is_ascii_space`, `consteval`-checked `loia::format` / `loia::format_to` / `loia::StrBuf`, locale-independent `loia::from_chars` / `loia::from_chars_prefix` / `loia::from_chars_hex*` / `loia::to_chars` / `loia::append_chars` for radix `[2, 36]` integers, IEEE-754 decimal/scientific floats with shortest round-trip and `loia::FloatFormat::{General, Fixed, Scientific}`, and C99 hex floats), and `loia.sys` (`loia::Atomic<T>`, data-owning `loia::Mutex<T>` or `loia::Mutex<void>` with `loia::MutexGuard<T>`, predicate-required `loia::CondVar`, `loia::OnceFlag`/`loia::call_once`, auto-joining `loia::Thread` with built-in `loia::StopToken` and `loia::Thread::spawn_detached`, and `loia::Duration`/`loia::SteadyClock`/`loia::SystemClock`/`loia::SystemTime`).
+- **UTF-8 everywhere**: Use UTF-8 `loia::String`, `loia::StrView`, and `muse::text_ops` across engine internals (legacy `muse::String`, `muse::Char`, `UtfCodec`, and `textscan.h` are retired); never add `std::string` or `std::u16string` usage. External UTF-16 belongs strictly at Win32 OS boundaries (already isolated in `loia.sys`) and XML/legacy-importer ingress decoding.
+- Public `engrave/modules/` interfaces (`engrave`, `engrave.fs`, `engrave.testing`) import only `@loia` modules (`loia.core`, `loia.text`, `loia.mem`, `loia.containers.seq`, `loia.compare`, and `loia.sys` in `engrave.fs`) with no `#include` directives, JSON, third-party container, or engine-internal leaks.
 
 ### `loia` Contracts
 
@@ -57,50 +57,44 @@ Always use `struct`, do not use `class` for custom types. This avoids `public:` 
 Never introduce `virtual` functions, abstract base classes, or vtable hierarchies. Pick the mechanism that matches how the code varies and keep compile-time coupling bounded:
 
 - **Typed pools + handles (default for domain entities)**: When the type set is small and known and objects live in collections, store each concrete type in its own pool and reference heterogeneous sequences via compact handles rather than storing type-erased objects.
-- **Behavioral polymorphism via `<loia/dyn.h>`**: Use macro-free fat-pointer traits (`loia::DynRef<[const] Trait>`, `loia::Box<loia::Dyn<Trait>>`, and their 16-byte niche `loia::Optional<...>` specializations) only for open behavioral seams where the trait contract is stable and adding new implementations should keep consumers decoupled (such as `AudioEncoder` codecs). Do not store owning `loia::Box<loia::Dyn<...>>` objects in heterogeneous data arrays, and isolate `<loia/dyn.h>` to seam headers rather than pulling it into ubiquitous core headers.
-- **Closed sum types via `loia::Variant`**: Use `loia::Variant` only for genuine sum-type payloads where the set of alternatives is small and closed and callers mainly add new operations (such as wire DTOs, command/AST nodes, or small cold metadata unions). Avoid `loia::Vec<loia::Variant<...>>` for hot-path or large domain stores, and avoid pulling wide variants into widely included headers because every consumer inherits all alternative definitions.
+- **Behavioral polymorphism via `loia.dyn`**: Use macro-free fat-pointer traits (`loia::DynRef<[const] Trait>`, `loia::Box<loia::Dyn<Trait>>`, and their 16-byte niche `loia::Optional<...>` specializations) only for open behavioral seams where the trait contract is stable and adding new implementations should keep consumers decoupled (such as `AudioEncoder` codecs). Do not store owning `loia::Box<loia::Dyn<...>>` objects in heterogeneous data arrays, and isolate `loia.dyn` to seam module interfaces rather than pulling it into ubiquitous core modules.
+- **Closed sum types via `loia::Variant`**: Use `loia::Variant` only for genuine sum-type payloads where the set of alternatives is small and closed and callers mainly add new operations (such as wire DTOs, command/AST nodes, or small cold metadata unions). Avoid `loia::Vec<loia::Variant<...>>` for hot-path or large domain stores, and avoid pulling wide variants into widely imported module interfaces because every consumer inherits all alternative definitions.
 - **Single-signature callables**:
   - **Non-storing inline callbacks**: When a callback does not cross a compilation boundary and is not stored, prefer a template parameter (`template <class Fn>`).
-  - **Non-owning synchronous callbacks**: Use non-null `loia::FnRef<Sig>` (`<loia/fn.h>`) internally or `engrave::FnRef<Sig>` (`<engrave/fn.h>`) in public APIs — a 16-byte trivially copyable view with zero heap allocation. Wrap optional callbacks in 16-byte niche-optimized `loia::Optional<loia::FnRef<Sig>> = loia::nullopt`.
-  - **Owning stored callbacks**: Use `loia::UniqueFn<Sig, InlineBytes>` (`<loia/unique_fn.h>`, supporting `R(Args...) [const | &&] [noexcept]` with configurable inline SBO) instead of `std::function`. Public `engrave/include/engrave/` headers rely only on `@loia` (including `<engrave/fn.h>` and `<engrave/fs.h>`, backed by `<loia/path.h>`, `<loia/fs.h>`, `<loia/io_error.h>`) and `<compare>` — never `std::function`, `<filesystem>`, `<system_error>`, `<cstdio>`, JSON, or third-party container headers. Prefer `<loia/path.h>`, `<loia/fs.h>`, `<loia/env.h>`, and `<loia/io.h>` for path, filesystem, environment, and stdout/stderr I/O.
+  - **Non-owning synchronous callbacks**: Use non-null `loia::FnRef<Sig>` (`loia.core`) internally or `engrave::FnRef<Sig>` (`engrave:fn`) in public APIs — a 16-byte trivially copyable view with zero heap allocation. Wrap optional callbacks in 16-byte niche-optimized `loia::Optional<loia::FnRef<Sig>> = loia::nullopt`.
+  - **Owning stored callbacks**: Use `loia::UniqueFn<Sig, InlineBytes>` (`loia.mem`, supporting `R(Args...) [const | &&] [noexcept]` with configurable inline SBO) instead of `std::function`. Public `engrave/modules/` interfaces rely only on `@loia` (including `engrave:fn`, `engrave.fs`, and `loia.compare`) — never `std::function`, `<filesystem>`, `<system_error>`, `<cstdio>`, JSON, or third-party headers. Prefer `loia.sys` for path, filesystem, environment, and stdout/stderr I/O.
 
 ## Containers and JSON
 
-- **No node-based associative containers**: Do not use `std::map`, `std::unordered_map`, `std::set`, `std::unordered_set`, `std::multimap`, or `std::multiset`. Use `@loia` containers directly (with thin internal vocabulary headers under `muse/framework/global/` only where noted):
-  - `loia::HashMap`, `loia::HashSet`, `loia::SegmentedHashMap`, `loia::SegmentedHashSet`, and `loia::Hash` (`<loia/hash_map.h>`, `<loia/hash.h>`) for lookup-only data (`loia::String` and `std::string` keys support transparent `loia::StrView` lookup; use `Segmented*` when references or pointers must survive insertion).
-  - `loia::BTreeMap`, `loia::BTreeSet`, `loia::BTreeMultiMap`, `loia::BTreeMultiSet` (`<loia/btree.h>`) for large or dynamically mutated ordered containers (`BTreeMap` provides aliasing-safe `insert_or_assign` and transparent lookup).
-  - `loia::FlatMap` and `loia::FlatSet` (`<loia/flat_set.h>`) for small or monotonically built ordered data.
-  - `muse::SlabPool` (`"global/slab_pool.h"`, backed by `loia::Vec<loia::Box<Chunk>>`) for pointer-stable homogeneous typed pools indexed by compact `uint32_t` slots with re-entrant `detach`/`finish_destroy` teardown and ASan slot poisoning.
-- **JSON via `<loia/json.h>` and `<loia/json_reflect.h>`**: Prefer reflected structs (`loia::from_json` / `loia::to_json`, `JsonMeta`, `JsonNullPolicy::Reject` / `json_reject_null`, `JsonEnum`, `JsonCodec`, `JsonNullable`) for typed wire and schema models (such as MNX), total `loia::JsonRef` (`try_*`, `try_int<T>`, `*_or`, `elements()`, `members()`) for dynamic or lenient DOM access, and streaming `loia::JsonReader` / `loia::JsonWriter` for selective partial reads or archive serialization (prefer zero-copy `JsonReader::read_string_view`, `next_object_key_view`, and `next_object_key_view_with_offset` with a reusable scratch `loia::String` when strings or keys are inspected transiently rather than owned). Public `engrave/include/engrave/` headers must not expose any JSON or reflection header.
+- **No node-based associative containers**: Do not use `std::map`, `std::unordered_map`, `std::set`, `std::unordered_set`, `std::multimap`, or `std::multiset`. Use `@loia` containers directly:
+  - `loia::HashMap`, `loia::HashSet`, `loia::SegmentedHashMap`, `loia::SegmentedHashSet`, and `loia::Hash` (`loia.containers.hash`) for lookup-only data (`loia::String` keys support transparent `loia::StrView` lookup; use `Segmented*` when references or pointers must survive insertion).
+  - `loia::BTreeMap`, `loia::BTreeSet`, `loia::BTreeMultiMap`, `loia::BTreeMultiSet` (`loia.containers.ord`) for large or dynamically mutated ordered containers (`BTreeMap` provides aliasing-safe `insert_or_assign` and transparent lookup).
+  - `loia::FlatMap` and `loia::FlatSet` (`loia.containers.ord`) for small or monotonically built ordered data.
+  - `muse::SlabPool` (`muse.global`, backed by `loia::Vec<loia::Box<Chunk>>`) for pointer-stable homogeneous typed pools indexed by compact `uint32_t` slots with re-entrant `detach`/`finish_destroy` teardown and ASan slot poisoning.
+- **JSON via `loia.json`, `loia.json.meta`, and `loia.reflect`**: Prefer reflected structs (`loia::from_json` / `loia::to_json`, `JsonMeta`, `JsonNullPolicy::Reject` / `json_reject_null`, `JsonEnum`, `JsonCodec`, `JsonNullable`) for typed wire and schema models (such as MNX), total `loia::JsonRef` (`try_*`, `try_int<T>`, `*_or`, `elements()`, `members()`) for dynamic or lenient DOM access, and streaming `loia::JsonReader` / `loia::JsonWriter` for selective partial reads or archive serialization (prefer zero-copy `JsonReader::read_string_view`, `next_object_key_view`, and `next_object_key_view_with_offset` with a reusable scratch `loia::String` when strings or keys are inspected transiently rather than owned). Public `engrave/modules/` interfaces must not import `loia.json` or `loia.reflect`.
 - **No Boost**: Do not introduce Boost dependencies.
 
-## Headers
+## Modules & Interfaces
 
-Use `#pragma once` (never `#ifndef` include guards). Group includes in the following order, separated by blank lines:
+All owned engine code uses C++23 named modules (`.cppm` interfaces/partitions and `.cpp` implementation units; no owned C++ headers except pure-`#define` companion macro headers in `muse/macros/` and C/thirdparty interop seams in `.cpp` global module fragments). Group imports cleanly after the `module` declaration:
 
 ```cpp
-// 1. Interface header of the current .cpp file
-#include "sniff.h"
+module;
 
-// 2. Standard library headers
-#include <cassert>
+#include <loia/macros/try.h> // pure-#define macros only when needed
 
-// 3. Third-party headers
-#include <loia/algo.h>
-#include <loia/ascii.h>
-#include <loia/dyn.h>
-#include <loia/hash_map.h>
-#include <loia/json.h>
-#include <loia/str_view.h>
+module engrave.iex.musicxml;
 
-// 4. Project headers (muse/..., engraving/..., engrave/...)
-#include "global/io/buffer.h"
-#include "global/serialization/xmlstreamreader.h"
+import loia.core;
+import loia.text;
+import muse.global;
+import engrave.engraving.dom;
 ```
 
-- **No translation-unit-local entities in headers**: Namespace-scope functions and variables in headers are `inline` (`inline constexpr` for constants), never `static`, and headers never open an anonymous namespace. Internal linkage in a header is a TU-local exposure that blocks C++ modules.
-- **Casts travel with the type**: A `to_<type>()` downcast is defined right after its type in that type's header as a `static_cast`. Code that casts includes the type's header; a header that would need an include cycle for it defines the accessor out of line instead.
-- **No late definitions**: Do not define a member of one type at the bottom of another type's header to dodge include order. Move the body to a `.cpp` or make the dependency explicit. DOM handles resolve through `resolve_dom_handle()` (`infrastructure/dompoolstore.h`), which needs neither `Score` nor a leaf type to be complete.
+- **Explicit `inline` on small methods in `.cppm` (P1779)**: Under C++23 module rules, member functions defined inside a class body in a module interface are NOT implicitly `inline`. Always mark short hot accessors and trivial constructors/getters `inline` in `.cppm` files so importers can inline them across BMI boundaries without generating strong out-of-line symbols.
+- **No `#pragma once` in `.cppm` and no TU-local exposures**: Module interfaces never use `#pragma once`, never declare namespace-scope `static` functions/variables or anonymous namespaces, and never `#include` C++ or OS headers.
+- **Casts travel with the type**: A `to_<type>()` downcast is defined right after its type in that type's module partition as an `inline` `static_cast`.
+- **No late definitions**: Do not define a member of one type in another partition to dodge dependency order. Move the body to a `.cpp` or make the partition import explicit. DOM handles resolve through `resolve_dom_handle()` (`engrave.engraving.dom:dompoolstore`), which needs neither `Score` nor a leaf type to be complete.
 
 ## Unused Values, Assertions, and Error Handling
 

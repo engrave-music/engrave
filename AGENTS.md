@@ -74,8 +74,9 @@ from MuseScore core and consumed by `engrave-mcp` as `vendor/engrave`.
     fidelity, audio quality, and MuseScore 4.6–5.0 interop are verified and the
     delta is justified.
 - **Formatting & linting**: Keep owned C++ files formatted (`tools/format.py`)
-  and clang-tidy clean (`tools/lint.py`). Keep public `engrave/include/engrave/`
-  headers free of internal engine, JSON, or third-party container leaks.
+  and lint-clean (`tools/lint.py`, using `clice 1.2+` for modular C++23 units).
+  Keep public `engrave/modules/` interfaces (`engrave`, `engrave.fs`,
+  `engrave.testing`) free of internal engine, JSON, or third-party leaks.
 
 ## Engineering Discipline
 

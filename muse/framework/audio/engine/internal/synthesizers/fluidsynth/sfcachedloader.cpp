@@ -58,14 +58,29 @@ int read_sound_font(void *buf, fluid_long_long_t count, void *handle) {
     return fread(buf, 1, static_cast<size_t>(count), static_cast<FILE *>(handle)) == static_cast<size_t>(count) ? FLUID_OK : FLUID_FAILED;
 }
 
-int seek_sound_font(void *handle, fluid_long_long_t offset, int origin) { return fseek(static_cast<FILE *>(handle), offset, origin); }
+int seek_sound_font(void *handle, fluid_long_long_t offset, int origin) {
+#ifdef _WIN32
+    return _fseeki64(static_cast<FILE *>(handle), static_cast<long long>(offset), origin);
+#else
+    return fseek(static_cast<FILE *>(handle), static_cast<long>(offset), origin);
+#endif
+}
 
-int close_sound_font(void *) {
+int close_sound_font(void *handle) {
     // Do not close cached file streams here; SoundFontCache::clear_unused() owns their lifetime.
+    if (!g_file_cache_bridge && handle) {
+        fclose(static_cast<FILE *>(handle));
+    }
     return FLUID_OK;
 }
 
-fluid_long_long_t tell_sound_font(void *handle) { return ftell(static_cast<FILE *>(handle)); }
+fluid_long_long_t tell_sound_font(void *handle) {
+#ifdef _WIN32
+    return static_cast<fluid_long_long_t>(_ftelli64(static_cast<FILE *>(handle)));
+#else
+    return static_cast<fluid_long_long_t>(ftell(static_cast<FILE *>(handle)));
+#endif
+}
 
 int delete_sound_font(fluid_sfont_t *) {
     // Do not delete cached sound-fonts here; SoundFontCache::clear_unused() owns their lifetime.
@@ -158,6 +173,11 @@ void install_cached_sfloader(void *synth, void *settings, SoundFontCache *cache)
     auto *raw = loia::alloc_bytes(sizeof(FluidLoaderData), alignof(FluidLoaderData));
     auto *data = loia::construct_at(static_cast<FluidLoaderData *>(raw), FluidLoaderData{static_cast<fluid_settings_t *>(settings), cache});
     fluid_sfloader_t *sfloader = new_fluid_sfloader(load_sound_font, free_cached_sfloader);
+    if (!sfloader) {
+        loia::destroy_at(data);
+        loia::free_bytes(data, sizeof(FluidLoaderData), alignof(FluidLoaderData));
+        return;
+    }
     fluid_sfloader_set_data(sfloader, data);
     fluid_synth_add_sfloader(static_cast<fluid_synth_t *>(synth), sfloader);
 }

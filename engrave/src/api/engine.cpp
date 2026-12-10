@@ -72,23 +72,18 @@ void apply_metadata(mu::engraving::MasterScore *score, const CreateOptions &opti
 }
 } // namespace
 
-namespace {
-loia::Atomic<EngineState *(*)(const void *) noexcept> s_engine_impl_state_fn{nullptr};
-} // namespace
-
 struct Engine::Impl {
     loia::Arc<EngineState> state;
     Result<loia::Box<Document>> open_input(loia::StrView bytes, const OpenOptions &options);
 };
 
-extern "C" void *engrave_internal_engine_impl_state(const void *engine_impl) noexcept {
-    return s_engine_impl_state_fn.load(loia::MemoryOrder::Acquire)(engine_impl);
-}
+struct EngineAccess {
+    static EngineState *impl_state(const void *engine_impl) noexcept { return static_cast<const Engine::Impl *>(engine_impl)->state.get(); }
+};
 
-Engine::Engine(PrivateTag, loia::Box<Impl> impl) : impl_(loia::move(impl)) {
-    s_engine_impl_state_fn.store([](const void *p) noexcept -> EngineState * { return static_cast<const Engine::Impl *>(p)->state.get(); },
-                                 loia::MemoryOrder::Release);
-}
+extern "C" void *engrave_internal_engine_impl_state(const void *engine_impl) noexcept { return EngineAccess::impl_state(engine_impl); }
+
+Engine::Engine(PrivateTag, loia::Box<Impl> impl) : impl_(loia::move(impl)) {}
 
 Result<loia::Box<Engine>> Engine::create(const EngineOptions &options) {
     if (options.resources.empty()) return fail(ErrorCode::NOT_FOUND, "no engrave resources in '" + options.resources + "'");

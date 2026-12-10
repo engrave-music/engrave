@@ -143,9 +143,10 @@ _PRODUCTION_MODULE_INTERFACE_EXTENSIONS = frozenset({".cppm", ".ixx", ".ccm"})
 _PRODUCTION_INTERFACE_EXTENSIONS = _PRODUCTION_HEADER_EXTENSIONS | _PRODUCTION_MODULE_INTERFACE_EXTENSIONS
 _PRODUCTION_INCLUDE_DIRECTIVE = re.compile(r'^\s*#\s*include\s*(?:<([^>]+)>|"([^"]+)")')
 _FORBIDDEN_PRODUCTION_IMPORT_RE = re.compile(
-    r"^\s*(?:export\s+)?import\s+(?:std(?:\.compat)?\s*;|<[^>]+>\s*;)",
+    r'^\s*(?:export\s+)?import\s+(?:std(?:\.compat)?\s*;|<[^>]+>\s*;|"[^"]+"\s*;)',
     re.MULTILINE,
 )
+_DIRECTIVE_QUOTED_PREFIX_RE = re.compile(r"^\s*(?:#\s*include|(?:export\s+)?import)\s+$")
 
 # C++ STL headers, <c*> C-wrapper headers, and banned C integer/limit headers
 # (replaced by @loia headers in engine production code).
@@ -313,9 +314,16 @@ _FORBIDDEN_HEADER_OS_PREFIXES = ("sys/", "linux/", "netinet/", "arpa/")
 _FORBIDDEN_PRODUCTION_RTTI_RE = re.compile(r"\b(dynamic_cast|typeid)\b")
 
 
-def _strip_cpp_comments_and_strings(text: str) -> str:
-    """Replace C/C++ comments and string/char literals with spaces while preserving line numbers."""
+def _strip_cpp_comments_and_strings(text: str, *, preserve_directive_quotes: bool = False) -> str:
+    """Replace C/C++ comments and string/char literals with spaces while preserving line numbers.
+
+    When preserve_directive_quotes is True, single-line header-name quotes immediately following
+    ``#include`` or ``[export] import`` on a line are retained verbatim so directive scanners can
+    still catch quoted includes and quoted header-unit imports while ignoring comments and raw
+    or ordinary string literals.
+    """
     out: list[str] = []
+    line_start_idx = 0
     i = 0
     n = len(text)
     while i < n:
@@ -336,7 +344,11 @@ def _strip_cpp_comments_and_strings(text: str) -> str:
                     out.append("  ")
                     i += 2
                     break
-                out.append("\n" if text[i] == "\n" else " ")
+                if text[i] == "\n":
+                    out.append("\n")
+                    line_start_idx = len(out)
+                else:
+                    out.append(" ")
                 i += 1
             continue
 
@@ -357,20 +369,38 @@ def _strip_cpp_comments_and_strings(text: str) -> str:
                 if end_idx != -1:
                     end_pos = end_idx + len(end_seq)
                     for c in text[i:end_pos]:
-                        out.append("\n" if c == "\n" else " ")
+                        if c == "\n":
+                            out.append("\n")
+                            line_start_idx = len(out)
+                        else:
+                            out.append(" ")
                     i = end_pos
                     continue
 
         if ch == '"':
-            out.append(" ")
+            keep_quotes = preserve_directive_quotes and bool(
+                _DIRECTIVE_QUOTED_PREFIX_RE.match("".join(out[line_start_idx:]))
+            )
+            out.append('"' if keep_quotes else " ")
             i += 1
             while i < n:
                 c = text[i]
-                if c == "\\" and i + 1 < n:
-                    out.append("\n" if text[i + 1] == "\n" else " ")
+                if not keep_quotes and c == "\\" and i + 1 < n:
+                    if text[i + 1] == "\n":
+                        out.append("\n")
+                        line_start_idx = len(out)
+                    else:
+                        out.append(" ")
                     i += 2
                     continue
-                out.append("\n" if c == "\n" else " ")
+                if c == "\n":
+                    out.append("\n")
+                    line_start_idx = len(out)
+                    i += 1
+                    if keep_quotes:
+                        break
+                    continue
+                out.append(c if keep_quotes else " ")
                 i += 1
                 if c == '"':
                     break
@@ -390,15 +420,25 @@ def _strip_cpp_comments_and_strings(text: str) -> str:
                     out.append(" ")
                     i += 2
                     continue
-                out.append("\n" if c == "\n" else " ")
+                if c == "\n":
+                    out.append("\n")
+                    line_start_idx = len(out)
+                else:
+                    out.append(" ")
                 i += 1
                 if c == "'":
                     break
             continue
 
         out.append(ch)
+        if ch == "\n":
+            line_start_idx = len(out)
         i += 1
     return "".join(out)
+
+
+def _strip_cpp_comments_for_directives(text: str) -> str:
+    return _strip_cpp_comments_and_strings(text, preserve_directive_quotes=True)
 
 
 def audit_production_includes(engine_source: Path) -> list[str]:
@@ -425,7 +465,8 @@ def audit_production_includes(engine_source: Path) -> list[str]:
         suffix = source.suffix.lower()
         is_interface = suffix in _PRODUCTION_INTERFACE_EXTENSIONS
         text = source.read_text(encoding="utf-8", errors="replace")
-        for lineno, line in enumerate(text.splitlines(), 1):
+        directive_text = _strip_cpp_comments_for_directives(text) if ("include" in text or "import" in text) else text
+        for lineno, line in enumerate(directive_text.splitlines(), 1):
             match = _PRODUCTION_INCLUDE_DIRECTIVE.match(line)
             if not match:
                 continue
@@ -439,13 +480,14 @@ def audit_production_includes(engine_source: Path) -> list[str]:
             ):
                 kind = "module interface" if suffix in _PRODUCTION_MODULE_INTERFACE_EXTENSIONS else "header"
                 errors.append(f"{rel_path}:{lineno}: OS/platform header {target!r} must not be included from a {kind}")
-        if "dynamic_cast" in text or "typeid" in text or "import" in text:
+        if "dynamic_cast" in text or "typeid" in text:
             stripped = _strip_cpp_comments_and_strings(text)
             for rtti_match in _FORBIDDEN_PRODUCTION_RTTI_RE.finditer(stripped):
                 lineno = stripped.count("\n", 0, rtti_match.start()) + 1
                 errors.append(f"{rel_path}:{lineno}: forbidden RTTI construct {rtti_match.group(0)!r} (-fno-rtti)")
-            for imp_match in _FORBIDDEN_PRODUCTION_IMPORT_RE.finditer(stripped):
-                lineno = stripped.count("\n", 0, imp_match.start()) + 1
+        if "import" in text:
+            for imp_match in _FORBIDDEN_PRODUCTION_IMPORT_RE.finditer(directive_text):
+                lineno = directive_text.count("\n", 0, imp_match.start()) + 1
                 errors.append(
                     f"{rel_path}:{lineno}: forbidden module import {imp_match.group(0).strip()!r} (no std/header-unit imports)"
                 )
@@ -662,7 +704,7 @@ def main():
         r"\bmuse::|\bmu::|\bkors\b|\bnlohmann\b|\bglz::|\bloia::Json\w*\b|\bQt\b|\bQ[A-Z]\w*\b|\bstd::"
     )
     include_directive = re.compile(r'^\s*#\s*include\s*([<"])([^>"]+)[>"]', re.MULTILINE)
-    import_directive = re.compile(r"^\s*(?:export\s+)?import\s+([^;\s]+)\s*;", re.MULTILINE)
+    import_directive = re.compile(r'^\s*(?:export\s+)?import\s+("[^"]+"|<[^>]+>|[^;\s]+)\s*;', re.MULTILINE)
     allowed_engrave_imports = frozenset(
         {
             "loia.compare",
@@ -691,10 +733,11 @@ def main():
         for mod_file in modules:
             text = mod_file.read_text(encoding="utf-8")
             stripped = _strip_cpp_comments_and_strings(text)
+            directive_text = _strip_cpp_comments_for_directives(text)
             token_match = forbidden_tokens.search(stripped)
             if token_match:
                 raise RuntimeError(f"public module leak in {mod_file}: forbidden token {token_match.group(0)!r}")
-            for inc_match in include_directive.finditer(stripped):
+            for inc_match in include_directive.finditer(directive_text):
                 raise RuntimeError(f"public module leak in {mod_file}: forbidden #include {inc_match.group(0).strip()}")
             rel_name = mod_file.relative_to(public_root).as_posix()
             if rel_name == "fs.cppm":
@@ -703,7 +746,7 @@ def main():
                 allowed = allowed_testing_imports
             else:
                 allowed = allowed_engrave_imports
-            for imp_match in import_directive.finditer(stripped):
+            for imp_match in import_directive.finditer(directive_text):
                 target = imp_match.group(1)
                 if target.startswith(":") and rel_name not in {"fs.cppm", "testing_write470.cppm"}:
                     continue

@@ -89,11 +89,11 @@ Capabilities can be queried programmatically via `Engine::capabilities()`.
 - **Python** 3 and **Git** (for asset installation and manifest verification)
 - **[Pixi](https://pixi.sh/)** (optional, for running `engrave_output_test`'s runtime-font tests): pins `font-ttf-ubuntu` in `pixi.toml` / `pixi.lock`.
 
-All C/C++ third-party dependencies (Cairo, FreeType, libpng, pixman, zlib, FluidSynth, stb_vorbis, loia, HarfBuzz, libflac, LAME, libopus, libopusenc, pugixml, GoogleTest) are statically linked Bzlmod modules pinned in `MODULE.bazel` from `engrave-music/bazel-registry` / BCR. `@loia` (`<loia/json.h>`) is the engine's only JSON library.
+All C/C++ third-party dependencies (Cairo, FreeType, libpng, pixman, zlib, FluidSynth, stb_vorbis, loia, HarfBuzz, libflac, LAME, libopus, libopusenc, pugixml, GoogleTest) are statically linked Bzlmod modules pinned in `MODULE.bazel` from `engrave-music/bazel-registry` / BCR. `@loia` (`import loia.json;` / `import loia.reflect;`) is the engine's only JSON library.
 
 ### Runtime & Link Model
 
-Non-sanitizer profiles (`release`, `dist`, `debug`, `releasedbg`) link with `-nostdlib++ --unwindlib=none` and `engrave/src/runtime/cxxabi_shim.cpp` (`//:cxxabi_shim`, propagated transitively by `//:public_headers`), resulting in zero `libc++`, `libc++abi`, or `libunwind` runtime dependencies:
+Non-sanitizer profiles (`release`, `dist`, `debug`, `releasedbg`) link with `-nostdlib++ --unwindlib=none` and `engrave/src/runtime/cxxabi_shim.cpp` (`//:cxxabi_shim`, propagated transitively by `//:engrave_api`), resulting in zero `libc++`, `libc++abi`, or `libunwind` runtime dependencies:
 
 - **Allocation & OOM**: `cxxabi_shim` provides weak replaceable global `operator new`/`delete` overloads backed by `malloc`/`free` and `_aligned_malloc`/`posix_memalign`. Under `-fno-exceptions`, the default `operator new` traps on OOM and nothrow overloads delegate to the base overloads to preserve 1:1 allocator pairing for partial replacements (embedders needing custom nothrow OOM recovery replace the nothrow overloads as well).
 - **Thread-local exit ordering (Linux)**: PIE builds resolve glibc 2.18+ `__cxa_thread_atexit_impl` at load time, preserving TLS-before-static shutdown order. The `pthread_key_create` + `__cxa_atexit` fallback applies only to glibc 2.17 / non-PIE static executables (where main-thread TLS destructors interleave with `__cxa_atexit` statics and DSO unload is unsupported). Windows uses MinGW's `libmingw32.a(tls_atexit.o)`.
@@ -109,7 +109,6 @@ bazelisk build --config=release //:engrave
 ### Configuration Flags
 
 - `--config=<release|dist|debug|releasedbg|asan|tsan>`: Select optimization/debug/sanitizer profile (`bazel/engrave.bazelrc`).
-- `--//bazel:pch=false`: Disable binary precompiled headers for `//:engraving` (enabled by default).
 - `--//bazel:playback_harness=true`: Enable opt-in playback capture instrumentation (`ENGRAVE_PLAYBACK_HARNESS`).
 
 The `asan` profile enables ASan and fatal UBSan on Linux and Windows x86-64. ASan enables LSan on Linux x86-64; Windows x86-64 has no LSan support. The `tsan` profile enables ThreadSanitizer on glibc Linux and macOS only (Windows targets reject `--features=tsan`) and is mutually exclusive with `asan`.
@@ -130,30 +129,30 @@ Pass `<destination_dir>` to `EngineOptions::resources` when initializing the eng
 
 ## Public API
 
-Public headers live under `engrave/include/engrave/`:
+Public C++23 module interfaces live under `engrave/modules/` (exported by `//:engrave`, `//:engrave_fs`, and `//:engrave_testing`):
 
-- `engrave/engrave.h`: Umbrella include header.
-- `engrave/engine.h`: `Engine` runtime lifecycle, font registration, SoundFont configuration, and document creation/opening.
-- `engrave/document.h`: `Document` operations: layout, editing (`edit`, `write_phrase`), atomic rollback and named in-memory snapshots (`EditMode::Atomic`, `checkpoint`, `restore_checkpoint`, `drop_checkpoint`), rendering, audio synthesis (`render_audio`, `prepare_audio`), export, positions, music readback (`read_music`), and queries (`outline`, `query`, `get`).
-- `engrave/output.h`: Export and render options (`ExportOptions`, `RenderOptions`, formats).
-- `engrave/audio.h`: Audio rendering options, mixer parameters, track selection, format settings, and two-phase render handles (`AudioOptions`, `AudioFormat`, `AudioRenderResult`, `ByteSink`, `PreparedAudio`).
-- `engrave/edit.h`: Batch score edit operation variant and result types (`Op`, `Batch`, `OpResult`, `BatchRejection`, `EditResult`) for atomic or prefix execution.
-- `engrave/ops/*.h`: Typed batch edit operation groups (`measures.h`, `notes.h`, `parts.h`, `property.h`, `spanners.h`, `text.h`).
-- `engrave/query.h`: Score inspection, element handles, and property queries.
-- `engrave/music.h`: Structured musical window (notes, markings, spanners) and phrase-entry types (`MusicRange`, `MusicWindow`, `MeasureMusic`, `Phrase`, `PhraseLane`).
-- `engrave/handle.h`: Document-scoped `ElementId` values, score/layout addresses (`ScoreSel`, `SegmentAddress`, `PageAddress`, `SystemAddress`, `SpannerSegmentAddress`), and edit references (`OpRef`, `MeasureIndex`, `StaffIndex`, `RelativePosition`, `Ref`, `EditAddress`, `EntryAddress`).
-- `engrave/fn.h`: Non-owning callable reference (`FnRef<Sig>`) used for synchronous callback parameters (e.g., `ByteSink`, cancellation hooks).
-- `engrave/fs.h`: Pure-UTF-8, zero-exception filesystem, path, and streaming file facade (`engrave::fs::*`, `File`, `engrave::fs::Error` / `loia::IoError`, Windows `WideString` helpers) re-exported directly from `@loia`.
-- `engrave/value.h`: Typed property and style values (`Value`, `ValueKind`, `Unit`, `Fraction`, `Point`, `Size`, `Color`, `Enum`, `Transposition`).
-- `engrave/describe.h`: Element type, property, and style catalogue descriptors (`PropInfo`, `TypeInfo`, `StyleInfo`).
-- `engrave/export_warning.h`: Structured warnings emitted by compatibility exporters.
-- `engrave/error.h`: Error codes (`ErrorCode`) and `Result<T>` monadic wrapper.
-- `engrave/version.h`: Engine version information.
-- `engrave/testing/write470.h`: Diagnostic progress seam (`Write470Progress`, `write470_progress()`) for MuseScore 4.70 compatibility export tests.
+- `engrave.cppm` (`export module engrave;`): Primary public module umbrella re-exporting all `:engine`, `:document`, `:output`, `:audio`, `:edit`, `:ops`, `:query`, `:music`, `:handle`, `:fn`, `:value`, `:describe`, `:export_warning`, `:error`, and `:version` partitions.
+- `engine.cppm` (`engrave:engine`): `Engine` runtime lifecycle, font registration, SoundFont configuration, and document creation/opening.
+- `document.cppm` (`engrave:document`): `Document` operations: layout, editing (`edit`, `write_phrase`), atomic rollback and named in-memory snapshots (`EditMode::Atomic`, `checkpoint`, `restore_checkpoint`, `drop_checkpoint`), rendering, audio synthesis (`render_audio`, `prepare_audio`), export, positions, music readback (`read_music`), and queries (`outline`, `query`, `get`).
+- `output.cppm` (`engrave:output`): Export and render options (`ExportOptions`, `RenderOptions`, formats).
+- `audio.cppm` (`engrave:audio`): Audio rendering options, mixer parameters, track selection, format settings, and two-phase render handles (`AudioOptions`, `AudioFormat`, `AudioRenderResult`, `ByteSink`, `PreparedAudio`).
+- `edit.cppm` (`engrave:edit`): Batch score edit operation variant and result types (`Op`, `Batch`, `OpResult`, `BatchRejection`, `EditResult`) for atomic or prefix execution.
+- `ops.cppm` (`engrave:ops`): Typed batch edit operation groups (measures, notes, parts, property, spanners, text).
+- `query.cppm` (`engrave:query`): Score inspection, element handles, and property queries.
+- `music.cppm` (`engrave:music`): Structured musical window (notes, markings, spanners) and phrase-entry types (`MusicRange`, `MusicWindow`, `MeasureMusic`, `Phrase`, `PhraseLane`).
+- `handle.cppm` (`engrave:handle`): Document-scoped `ElementId` values, score/layout addresses (`ScoreSel`, `SegmentAddress`, `PageAddress`, `SystemAddress`, `SpannerSegmentAddress`), and edit references (`OpRef`, `MeasureIndex`, `StaffIndex`, `RelativePosition`, `Ref`, `EditAddress`, `EntryAddress`).
+- `fn.cppm` (`engrave:fn`): Non-owning callable reference (`FnRef<Sig>`) used for synchronous callback parameters (e.g., `ByteSink`, cancellation hooks).
+- `fs.cppm` (`export module engrave.fs;`): Pure-UTF-8, zero-exception filesystem, path, and streaming file facade (`engrave::fs::*`, `File`, `engrave::fs::Error` / `loia::IoError`, Windows `WideString` helpers) re-exported directly from `@loia`.
+- `value.cppm` (`engrave:value`): Typed property and style values (`Value`, `ValueKind`, `Unit`, `Fraction`, `Point`, `Size`, `Color`, `Enum`, `Transposition`).
+- `describe.cppm` (`engrave:describe`): Element type, property, and style catalogue descriptors (`PropInfo`, `TypeInfo`, `StyleInfo`).
+- `export_warning.cppm` (`engrave:export_warning`): Structured warnings emitted by compatibility exporters.
+- `error.cppm` (`engrave:error`): Error codes (`ErrorCode`) and `Result<T>` monadic wrapper.
+- `version.cppm` (`engrave:version`): Engine version information.
+- `testing_write470.cppm` (`export module engrave.testing;`): Diagnostic progress seam (`Write470Progress`, `write470_progress()`) for MuseScore 4.70 compatibility export tests.
 
 ### Execution Model and Lifecycle Rules
 
-The engine operates on a single dedicated owner thread per process for DOM access, with detached audio execution and internal DOM-free worker threads (see `engrave/include/engrave/engine.h`, `engrave/include/engrave/audio.h`, and [docs/playback.md](docs/playback.md)):
+The engine operates on a single dedicated owner thread per process for DOM access, with detached audio execution and internal DOM-free worker threads (see `engrave/modules/engine.cppm`, `engrave/modules/audio.cppm`, and [docs/playback.md](docs/playback.md)):
 
 - **One Active Runtime Per Process**: `Engine::create()` validates options and returns `ErrorCode::UNSUPPORTED` while an Engine or its Documents are active. Documents remain usable on the original thread after their Engine is destroyed. Once the Engine and its last Document are destroyed, the process can create another Engine. Initialization failures also allow retries.
 - **Owner Thread Affiliation**: Every `Engine` and `Document` call (including `Document::prepare_audio()`) must occur on the thread that created the engine; calling from another thread aborts.
