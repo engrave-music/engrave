@@ -26,6 +26,8 @@ module;
 
 module engrave.iex.guitarpro;
 
+import :importptb;
+
 import loia;
 import muse.global;
 import engrave.engraving.types;

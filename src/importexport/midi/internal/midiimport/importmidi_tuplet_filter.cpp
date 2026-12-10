@@ -26,6 +26,8 @@ module;
 
 module engrave.iex.midi;
 
+import :meter_quant;
+
 import loia;
 import engrave.engraving.dom;
 

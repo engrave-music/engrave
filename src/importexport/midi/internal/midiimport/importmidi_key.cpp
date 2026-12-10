@@ -22,6 +22,9 @@
 
 module engrave.iex.midi;
 
+import :operations;
+import :passes;
+
 import loia;
 import engrave.engraving.dom;
 import engrave.engraving.editing;

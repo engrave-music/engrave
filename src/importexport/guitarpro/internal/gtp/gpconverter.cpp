@@ -4,6 +4,10 @@ module;
 
 module engrave.iex.guitarpro;
 
+import :converter;
+import :drumset;
+import :utils;
+
 import loia;
 import muse.global;
 import engrave;

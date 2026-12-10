@@ -22,6 +22,8 @@
 
 module engrave.iex.musicxml;
 
+import :common;
+
 import muse.global;
 
 using namespace mu::engraving;

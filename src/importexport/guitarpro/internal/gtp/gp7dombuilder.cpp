@@ -4,13 +4,15 @@ module;
 
 module engrave.iex.guitarpro;
 
+import :gp67_xml;
+
 import loia;
 import muse.global;
 
 using namespace muse;
 
 namespace mu::iex::guitarpro {
-loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::create_gp7_track(pugi::xml_node track_node, pugi::xml_node version_node) {
+loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::Impl::create_gp7_track(pugi::xml_node track_node, pugi::xml_node version_node) {
     static const auto s_unused = [] {
         using Set = loia::HashSet<loia::StrView>;
         const Set::value_type entries[] = {"Color",
@@ -104,19 +106,19 @@ loia::Pair<int, loia::Box<GPTrack>> GP67DomBuilder::create_gp7_track(pugi::xml_n
     return loia::Pair{track_idx, loia::move(track)};
 }
 
-int GP67DomBuilder::read_midi_channel(pugi::xml_node track_child_node) const {
+int GP67DomBuilder::Impl::read_midi_channel(pugi::xml_node track_child_node) const {
     int channel = muse::text_ops::to_int(xml_text(track_child_node.child("PrimaryChannel")));
 
     return channel;
 }
 
-int GP67DomBuilder::read_midi_programm(pugi::xml_node track_child_node) const {
+int GP67DomBuilder::Impl::read_midi_programm(pugi::xml_node track_child_node) const {
     int programm = muse::text_ops::to_int(xml_text(track_child_node.first_child().child("MIDI").child("Program")));
 
     return programm;
 }
 
-GPTrack::Sound GP67DomBuilder::read_sounds(pugi::xml_node sound_node) const {
+GPTrack::Sound GP67DomBuilder::Impl::read_sounds(pugi::xml_node sound_node) const {
     GPTrack::Sound result;
 
     result.programm = muse::text_ops::to_int(xml_text(sound_node.child("MIDI").child("Program")));
@@ -128,7 +130,7 @@ GPTrack::Sound GP67DomBuilder::read_sounds(pugi::xml_node sound_node) const {
     return result;
 }
 
-GPTrack::SoundAutomation GP67DomBuilder::read_track_automation(pugi::xml_node automation_node) const {
+GPTrack::SoundAutomation GP67DomBuilder::Impl::read_track_automation(pugi::xml_node automation_node) const {
     GPTrack::SoundAutomation result;
 
     loia::String type = xml_text(automation_node.child("Type"));

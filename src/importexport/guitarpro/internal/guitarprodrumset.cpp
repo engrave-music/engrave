@@ -22,6 +22,8 @@
 
 module engrave.iex.guitarpro;
 
+import :drumset;
+
 import engrave.engraving.types;
 import engrave.engraving.dom;
 
