@@ -1,13 +1,18 @@
 module;
 #include "muse/macros/global.h"
 
-module engrave.engraving.dom;
+module engrave.engraving.dom:impl_mscwriter;
 
 import loia;
 import engrave;
 import muse.global;
 import muse.draw;
 import engrave.engraving.types;
+import :fwd;
+import :infra_id;
+import :infra_geom;
+import :infra_pool;
+import :infra_style;
 
 /*
  * SPDX-License-Identifier: GPL-3.0-only

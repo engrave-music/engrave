@@ -1,9 +1,12 @@
-module engrave.engraving.dom;
+module engrave.engraving.dom:impl_interval;
 
 import loia;
 import muse.global;
 import muse.draw;
 import engrave.engraving.types;
+import :fwd;
+import :infra_id;
+import :infra_rhythm;
 
 /*
  * SPDX-License-Identifier: GPL-3.0-only

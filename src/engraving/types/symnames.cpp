@@ -1,4 +1,4 @@
-module engrave.engraving.types;
+module engrave.engraving.types.symid;
 
 import loia;
 import muse.global;

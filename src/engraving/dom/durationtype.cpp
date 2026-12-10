@@ -3,14 +3,25 @@ module;
 
 #include "muse/macros/global.h"
 
-module engrave.engraving.dom;
+module engrave.engraving.dom:impl_durationtype;
 
 import loia;
 import muse.global;
 import muse.draw;
 import engrave.engraving.types;
+import :fwd;
+import :infra_id;
+import :infra_geom;
+import :infra_pool;
+import :infra_style;
+import :infra_rhythm;
+import :infra_harmony;
+import :infra_staff;
+import :object;
+import :item_bases;
+import :measure;
+import :chord_note;
 
-extern "C++" {
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -697,4 +708,3 @@ bool TDuration::is_valid(Fraction f) {
     return t.is_valid() && (t.fraction() - f).numerator() == 0;
 }
 } // namespace mu::engraving
-} // extern "C++"

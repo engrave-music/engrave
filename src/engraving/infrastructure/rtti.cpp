@@ -1,9 +1,11 @@
-module engrave.engraving.dom;
+module engrave.engraving.dom:impl_rtti;
 
 import loia;
 import muse.global;
 import muse.draw;
 import engrave.engraving.types;
+import :fwd;
+import :infra_id;
 
 namespace mu::engraving {
 void report_bad_cast(const char *from, const char *to, const char *file, int line) {

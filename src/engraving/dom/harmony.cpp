@@ -61,6 +61,8 @@ const ChordDescription *HarmonyInfo::descr() const {
 //    return chord description if found, or null
 //---------------------------------------------------------
 
+ChordList *HarmonyInfo::chord_list() const { return score_ ? score_->chord_list() : nullptr; }
+
 const ChordDescription *HarmonyInfo::descr(const loia::String &name, const ParsedChord *pc) const {
     const ChordDescription *match = nullptr;
     if (!chord_list()) {

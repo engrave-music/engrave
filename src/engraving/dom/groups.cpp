@@ -3,14 +3,26 @@ module;
 
 #include "muse/macros/global.h"
 
-module engrave.engraving.dom;
+module engrave.engraving.dom:impl_groups;
 
 import loia;
 import muse.global;
 import muse.draw;
 import engrave.engraving.types;
+import :fwd;
+import :infra_id;
+import :infra_geom;
+import :infra_pool;
+import :infra_style;
+import :infra_rhythm;
+import :infra_harmony;
+import :infra_staff;
+import :object;
+import :item_bases;
+import :measure;
+import :chord_note;
+import :staff;
 
-extern "C++" {
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-Studio-CLA-applies
@@ -394,4 +406,3 @@ void Groups::dump(const char *m) const {
     }
 }
 } // namespace mu::engraving
-} // extern "C++"
