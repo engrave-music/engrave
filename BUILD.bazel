@@ -499,83 +499,343 @@ cc_module_library(
 )
 
 cc_module_library(
-    name = "engraving_dom_infra",
+    name = "engraving_dom_fwd",
     copts = ENGINE_COPTS,
-    interface = "src/engraving/modules/dom_infra.cppm",
+    interface = "src/engraving/modules/dom_fwd.cppm",
     interface_copts = PURE_IFACE_COPTS,
-    module_name = "engrave.engraving.dom:infra",
+    module_name = "engrave.engraving.dom:fwd",
     two_phase = True,
     visibility = ["//visibility:private"],
     deps = [
         ":engraving_types_iface",
-        ":muse_draw_iface",
         ":muse_global_iface",
-        ":muse_mpe_iface",
         "@loia",
         "@loia//:new_ops",
     ],
 )
 
 cc_module_library(
-    name = "engraving_dom_base",
+    name = "engraving_dom_infra_id",
     copts = ENGINE_COPTS,
-    interface = "src/engraving/modules/dom_base.cppm",
+    interface = "src/engraving/modules/dom_infra_id.cppm",
     interface_copts = PURE_IFACE_COPTS,
-    module_name = "engrave.engraving.dom:base",
+    module_name = "engrave.engraving.dom:infra_id",
     two_phase = True,
     visibility = ["//visibility:private"],
     deps = [
-        ":engraving_dom_infra",
+        ":engraving_dom_fwd",
         ":engraving_types_iface",
         ":muse_draw_iface",
         ":muse_global_iface",
         ":muse_mpe_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "engraving_dom_infra_geom",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/dom_infra_geom.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:infra_geom",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":engraving_dom_fwd",
+        ":engraving_dom_infra_id",
+        ":engraving_types_iface",
+        ":muse_draw_iface",
+        ":muse_global_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "engraving_dom_infra_pool",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/dom_infra_pool.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:infra_pool",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":engraving_dom_fwd",
+        ":engraving_dom_infra_geom",
+        ":engraving_dom_infra_id",
+        ":engraving_types_iface",
+        ":muse_draw_iface",
+        ":muse_global_iface",
         "@loia",
         "@loia//:new_ops",
     ],
 )
 
 cc_module_library(
-    name = "engraving_dom_mid",
+    name = "engraving_dom_infra_style",
     copts = ENGINE_COPTS,
-    interface = "src/engraving/modules/dom_mid.cppm",
+    interface = "src/engraving/modules/dom_infra_style.cppm",
     interface_copts = PURE_IFACE_COPTS,
-    module_name = "engrave.engraving.dom:mid",
+    module_name = "engrave.engraving.dom:infra_style",
     two_phase = True,
     visibility = ["//visibility:private"],
     deps = [
-        ":engraving_dom_base",
-        ":engraving_dom_infra",
+        ":engraving_dom_fwd",
+        ":engraving_dom_infra_geom",
+        ":engraving_dom_infra_id",
+        ":engraving_types_iface",
+        ":muse_draw_iface",
+        ":muse_global_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "engraving_dom_infra_rhythm",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/dom_infra_rhythm.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:infra_rhythm",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":engraving_dom_fwd",
+        ":engraving_dom_infra_id",
         ":engraving_types_iface",
         ":muse_draw_iface",
         ":muse_global_iface",
         ":muse_mpe_iface",
         "@loia",
     ],
+)
+
+cc_module_library(
+    name = "engraving_dom_infra_harmony",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/dom_infra_harmony.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:infra_harmony",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":engraving_dom_fwd",
+        ":engraving_dom_infra_id",
+        ":engraving_dom_infra_rhythm",
+        ":engraving_types_iface",
+        ":muse_draw_iface",
+        ":muse_global_iface",
+        ":muse_mpe_iface",
+        "@loia",
+    ],
+)
+
+cc_module_library(
+    name = "engraving_dom_infra_staff",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/dom_infra_staff.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:infra_staff",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = [
+        ":engraving_dom_fwd",
+        ":engraving_dom_infra_id",
+        ":engraving_dom_infra_rhythm",
+        ":engraving_dom_infra_style",
+        ":engraving_types_iface",
+        ":muse_draw_iface",
+        ":muse_global_iface",
+        ":muse_mpe_iface",
+        "@loia",
+    ],
+)
+
+_DOM_INFRA_PARTS = [
+    ":engraving_dom_fwd",
+    ":engraving_dom_infra_geom",
+    ":engraving_dom_infra_harmony",
+    ":engraving_dom_infra_id",
+    ":engraving_dom_infra_pool",
+    ":engraving_dom_infra_rhythm",
+    ":engraving_dom_infra_staff",
+    ":engraving_dom_infra_style",
+]
+
+_DOM_EXT_DEPS = [
+    ":engraving_types_iface",
+    ":muse_draw_iface",
+    ":muse_global_iface",
+    ":muse_mpe_iface",
+    "@loia",
+]
+
+cc_module_library(
+    name = "engraving_dom_object",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/dom_object.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:object",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = _DOM_INFRA_PARTS + _DOM_EXT_DEPS + ["@loia//:new_ops"],
+)
+
+cc_module_library(
+    name = "engraving_dom_item_bases",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/dom_item_bases.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:item_bases",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = _DOM_INFRA_PARTS + [":engraving_dom_object"] + _DOM_EXT_DEPS,
+)
+
+cc_module_library(
+    name = "engraving_dom_measure",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/dom_measure.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:measure",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = _DOM_INFRA_PARTS + [
+        ":engraving_dom_item_bases",
+        ":engraving_dom_object",
+    ] + _DOM_EXT_DEPS,
+)
+
+cc_module_library(
+    name = "engraving_dom_chord_note",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/dom_chord_note.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:chord_note",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = _DOM_INFRA_PARTS + [
+        ":engraving_dom_item_bases",
+        ":engraving_dom_measure",
+        ":engraving_dom_object",
+    ] + _DOM_EXT_DEPS,
+)
+
+cc_module_library(
+    name = "engraving_dom_beam",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/dom_beam.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:beam",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = _DOM_INFRA_PARTS + [
+        ":engraving_dom_chord_note",
+        ":engraving_dom_item_bases",
+        ":engraving_dom_measure",
+        ":engraving_dom_object",
+    ] + _DOM_EXT_DEPS,
+)
+
+cc_module_library(
+    name = "engraving_dom_lines",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/dom_lines.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:lines",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = _DOM_INFRA_PARTS + [
+        ":engraving_dom_item_bases",
+        ":engraving_dom_object",
+    ] + _DOM_EXT_DEPS,
+)
+
+cc_module_library(
+    name = "engraving_dom_text",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/dom_text.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:text",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = _DOM_INFRA_PARTS + [
+        ":engraving_dom_item_bases",
+        ":engraving_dom_measure",
+        ":engraving_dom_object",
+    ] + _DOM_EXT_DEPS,
+)
+
+cc_module_library(
+    name = "engraving_dom_page_layout",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/dom_page_layout.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:page_layout",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = _DOM_INFRA_PARTS + [
+        ":engraving_dom_item_bases",
+        ":engraving_dom_measure",
+        ":engraving_dom_object",
+        ":engraving_dom_staff",
+        ":engraving_dom_text",
+    ] + _DOM_EXT_DEPS,
 )
 
 [
     cc_module_library(
-        name = "engraving_dom_leaf_" + shard,
+        name = "engraving_dom_" + domain,
         copts = ENGINE_COPTS,
-        interface = "src/engraving/modules/dom_leaf_%s.cppm" % shard,
+        interface = "src/engraving/modules/dom_%s.cppm" % domain,
         interface_copts = PURE_IFACE_COPTS,
-        module_name = "engrave.engraving.dom:leaf_" + shard,
+        module_name = "engrave.engraving.dom:" + domain,
         two_phase = True,
         visibility = ["//visibility:private"],
-        deps = [
-            ":engraving_dom_base",
-            ":engraving_dom_infra",
-            ":engraving_dom_mid",
-            ":engraving_types_iface",
-            ":muse_draw_iface",
-            ":muse_global_iface",
-            ":muse_mpe_iface",
-            "@loia",
-        ],
+        deps = _DOM_INFRA_PARTS + [
+            ":engraving_dom_chord_note",
+            ":engraving_dom_item_bases",
+            ":engraving_dom_measure",
+            ":engraving_dom_object",
+        ] + _DOM_EXT_DEPS,
     )
-    for shard in ["a", "b", "c", "d"]
+    for domain in [
+        "lyrics_harmony",
+        "slurs",
+        "staff",
+    ]
 ]
+
+cc_module_library(
+    name = "engraving_dom_notation",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/dom_notation.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:notation",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = _DOM_INFRA_PARTS + [
+        ":engraving_dom_chord_note",
+        ":engraving_dom_item_bases",
+        ":engraving_dom_measure",
+        ":engraving_dom_object",
+        ":engraving_dom_slurs",
+    ] + _DOM_EXT_DEPS,
+)
+
+cc_module_library(
+    name = "engraving_dom_parts",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/dom_parts.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:parts",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = _DOM_INFRA_PARTS + [
+        ":engraving_dom_item_bases",
+        ":engraving_dom_measure",
+        ":engraving_dom_object",
+        ":engraving_dom_staff",
+    ] + _DOM_EXT_DEPS,
+)
 
 cc_module_library(
     name = "engraving_dom_score",
@@ -585,20 +845,41 @@ cc_module_library(
     module_name = "engrave.engraving.dom:score",
     two_phase = True,
     visibility = ["//visibility:private"],
-    deps = [
-        ":engraving_dom_base",
-        ":engraving_dom_infra",
-        ":engraving_dom_leaf_a",
-        ":engraving_dom_leaf_b",
-        ":engraving_dom_leaf_c",
-        ":engraving_dom_leaf_d",
-        ":engraving_dom_mid",
-        ":engraving_types_iface",
-        ":muse_draw_iface",
-        ":muse_global_iface",
-        ":muse_mpe_iface",
-        "@loia",
-    ],
+    deps = _DOM_INFRA_PARTS + [
+        ":engraving_dom_chord_note",
+        ":engraving_dom_item_bases",
+        ":engraving_dom_measure",
+        ":engraving_dom_object",
+        ":engraving_dom_page_layout",
+        ":engraving_dom_parts",
+        ":engraving_dom_staff",
+    ] + _DOM_EXT_DEPS,
+)
+
+cc_module_library(
+    name = "engraving_dom_factory",
+    copts = ENGINE_COPTS,
+    interface = "src/engraving/modules/dom_factory.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.engraving.dom:factory",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = _DOM_INFRA_PARTS + [
+        ":engraving_dom_beam",
+        ":engraving_dom_chord_note",
+        ":engraving_dom_item_bases",
+        ":engraving_dom_lines",
+        ":engraving_dom_lyrics_harmony",
+        ":engraving_dom_measure",
+        ":engraving_dom_notation",
+        ":engraving_dom_object",
+        ":engraving_dom_page_layout",
+        ":engraving_dom_parts",
+        ":engraving_dom_score",
+        ":engraving_dom_slurs",
+        ":engraving_dom_staff",
+        ":engraving_dom_text",
+    ] + _DOM_EXT_DEPS,
 )
 
 cc_module_library(
@@ -608,21 +889,23 @@ cc_module_library(
     interface_copts = PURE_IFACE_COPTS,
     module_name = "engrave.engraving.dom",
     two_phase = True,
-    deps = [
-        ":engraving_dom_base",
-        ":engraving_dom_infra",
-        ":engraving_dom_leaf_a",
-        ":engraving_dom_leaf_b",
-        ":engraving_dom_leaf_c",
-        ":engraving_dom_leaf_d",
-        ":engraving_dom_mid",
+    deps = _DOM_INFRA_PARTS + [
+        ":engraving_dom_beam",
+        ":engraving_dom_chord_note",
+        ":engraving_dom_factory",
+        ":engraving_dom_item_bases",
+        ":engraving_dom_lines",
+        ":engraving_dom_lyrics_harmony",
+        ":engraving_dom_measure",
+        ":engraving_dom_notation",
+        ":engraving_dom_object",
+        ":engraving_dom_page_layout",
+        ":engraving_dom_parts",
         ":engraving_dom_score",
-        ":engraving_types_iface",
-        ":muse_draw_iface",
-        ":muse_global_iface",
-        ":muse_mpe_iface",
-        "@loia",
-    ],
+        ":engraving_dom_slurs",
+        ":engraving_dom_staff",
+        ":engraving_dom_text",
+    ] + _DOM_EXT_DEPS,
 )
 
 cc_module_library(
