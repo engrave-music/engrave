@@ -116,7 +116,7 @@ python tools/install_assets.py <destination_dir>
 python tools/install_assets.py <destination_dir> --verify
 ```
 
-初始化引擎时，将 `<destination_dir>` 传入 `EngineOptions::resources`。详见 [docs/assets.md](docs/assets.md)。
+初始化引擎时，将 `<destination_dir>` 传入 `EngineOptions::resources`。
 
 ## 公共 API
 
@@ -213,12 +213,9 @@ python tests/integration/test_assets.py --binary build/gate/assets_test.exe --as
 
 ## 文档与代码风格工具
 
-- [docs/code-style-guide.md](docs/code-style-guide.md)：代码风格、命名规范与贡献指南。
-- [docs/playback.md](docs/playback.md)：离线音频渲染管线、合成架构与协作式取消契约。
-- [docs/playback-harness.md](docs/playback-harness.md)：可选的回放标识、计时与内存分配计数测试框架（`ENGRAVE_PLAYBACK_HARNESS`）。
-- [docs/mnx.md](docs/mnx.md)：引擎自有的 MNX 文档模型与 schema 差异说明。
+- [docs/playback.md](docs/playback.md)：音频渲染线程不变量与乐理优先级规则。
+- [docs/mnx.md](docs/mnx.md)：MNX schema 与导入器刻意差异说明。
 - [docs/write470.md](docs/write470.md)：有界 MuseScore 4.70 兼容导出契约。
-- [docs/assets.md](docs/assets.md)：运行时资源清单与安装说明。
 
 代码风格工具使用 `PATH` 中的 `clang-format` / `clang-tidy` 23.1.4。在外层 `engrave-mcp` 检出中，通过 `pixi run compdb` 生成编译数据库，然后在宿主根目录运行 `pixi run lint -- --engine` 检查引擎。在独立分叉仓库检出中（且仓库根目录或 `build/<profile>/` 下已有 `compile_commands.json` 时），可在分叉根目录运行：
 

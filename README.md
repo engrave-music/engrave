@@ -125,7 +125,7 @@ python tools/install_assets.py <destination_dir>
 python tools/install_assets.py <destination_dir> --verify
 ```
 
-Pass `<destination_dir>` to `EngineOptions::resources` when initializing the engine. See [docs/assets.md](docs/assets.md) for details.
+Pass `<destination_dir>` to `EngineOptions::resources` when initializing the engine.
 
 ## Public API
 
@@ -222,12 +222,9 @@ python tests/integration/test_assets.py --binary build/gate/assets_test.exe --as
 
 ## Documentation and Style Tools
 
-- [docs/code-style-guide.md](docs/code-style-guide.md): Code style, naming conventions, and contribution guidelines.
-- [docs/playback.md](docs/playback.md): Offline audio render pipeline, synthesis architecture, and cooperative cancellation contract.
-- [docs/playback-harness.md](docs/playback-harness.md): Opt-in playback identity, timing, and allocation-counting harness (`ENGRAVE_PLAYBACK_HARNESS`).
-- [docs/mnx.md](docs/mnx.md): Engine-owned MNX document model and schema departures.
+- [docs/playback.md](docs/playback.md): Audio render threading invariants and deliberate musical precedence rules.
+- [docs/mnx.md](docs/mnx.md): Deliberate MNX schema and importer departures.
 - [docs/write470.md](docs/write470.md): Bounded MuseScore 4.70 compatibility export contract.
-- [docs/assets.md](docs/assets.md): Runtime asset manifest and installation.
 
 Style tools use `clang-format` / `clang-tidy` 23.1.4 on `PATH`. From an enclosing `engrave-mcp` checkout, generate the compilation database with `pixi run compdb` and lint the engine from the host root with `pixi run lint -- --engine`. In a standalone fork checkout (with `compile_commands.json` at the fork root or under `build/<profile>/`), run from the fork root:
 
