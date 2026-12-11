@@ -26,12 +26,13 @@ module;
 #include <cairo/cairo.h>
 #include <ft2build.h>
 #include FT_FREETYPE_H
+#include <hb-ft.h>
+#include <hb.h>
 
 #include "muse/macros/global.h"
 
 module muse.draw;
 
-import harfbuzz;
 import loia;
 import muse.global;
 
@@ -280,7 +281,7 @@ struct FtFaceEntry {
     loia::Optional<loia::Arc<const loia::Vec<loia::u8>>> resource_owner;
     loia::Vec<loia::u8> owned_bytes;
     FT_Face ft = nullptr;
-    hb::Face hb;
+    hb_face_t *hb = nullptr;
     unsigned int ft_upem = 1000;
     unsigned int hb_upem = 1000;
     int ascender = 0;
@@ -294,7 +295,10 @@ struct FtFaceEntry {
         for (FT_Face variant : variant_faces) {
             if (variant) FT_Done_Face(variant);
         }
-        hb.reset();
+        if (hb) {
+            hb_face_destroy(hb);
+            hb = nullptr;
+        }
         if (ft) {
             FT_Done_Face(ft);
             ft = nullptr;
@@ -467,11 +471,11 @@ struct CairoFontCache::Impl {
         entry->underline_position_value = static_cast<int>(entry->ft->underline_position);
         entry->underline_thickness_value = static_cast<int>(entry->ft->underline_thickness);
 
-        entry->hb = hb::Face::from_ft_referenced(entry->ft);
+        entry->hb = hb_ft_face_create_referenced(entry->ft);
         if (!entry->hb) {
             return loia::err(loia::String("Painter: hb_ft_face_create_referenced failed"));
         }
-        entry->hb_upem = entry->hb.upem();
+        entry->hb_upem = hb_face_get_upem(entry->hb);
         if (!entry->hb_upem) {
             entry->hb_upem = entry->ft_upem;
         }
@@ -1510,27 +1514,30 @@ loia::Optional<ShapedLine> Painter::Impl::shape_text(const FtFaceEntry &entry, c
     }
     const double scale = *pixel_size / double(entry.hb_upem ? entry.hb_upem : entry.ft_upem);
 
-    hb::Font hb_font = hb::Font::from_face(entry.hb);
+    hb_font_t *hb_font = hb_font_create(entry.hb);
     if (!hb_font) {
         set_error(PainterError::Kind::Runtime, "Painter: hb_font_create failed");
         return loia::nullopt;
     }
-    hb_font.set_scale(static_cast<int>(entry.hb_upem), static_cast<int>(entry.hb_upem));
+    hb_font_set_scale(hb_font, static_cast<int>(entry.hb_upem), static_cast<int>(entry.hb_upem));
 
-    hb::Buffer buffer = hb::Buffer::create();
+    hb_buffer_t *buffer = hb_buffer_create();
     if (!buffer) {
+        hb_font_destroy(hb_font);
         set_error(PainterError::Kind::Runtime, "Painter: hb_buffer_create failed");
         return loia::nullopt;
     }
 
-    buffer.add_utf8(text.data(), static_cast<int>(text.size()), 0, static_cast<int>(text.size()));
-    buffer.guess_segment_properties();
-    hb::shape(hb_font, buffer);
+    hb_buffer_add_utf8(buffer, text.data(), static_cast<int>(text.size()), 0, static_cast<int>(text.size()));
+    hb_buffer_guess_segment_properties(buffer);
+    hb_shape(hb_font, buffer, nullptr, 0);
 
-    const unsigned int count = buffer.length();
-    const loia::Span<const hb::GlyphInfo> infos = buffer.glyph_infos();
-    const loia::Span<const hb::GlyphPosition> positions = buffer.glyph_positions();
-    if (count > 0 && (infos.size() < count || positions.size() < count)) {
+    unsigned int count = 0;
+    const hb_glyph_info_t *infos = hb_buffer_get_glyph_infos(buffer, &count);
+    const hb_glyph_position_t *positions = hb_buffer_get_glyph_positions(buffer, nullptr);
+    if (count > 0 && (!infos || !positions)) {
+        hb_buffer_destroy(buffer);
+        hb_font_destroy(hb_font);
         set_error(PainterError::Kind::Runtime, "Painter: HarfBuzz returned an incomplete glyph buffer");
         return loia::nullopt;
     }
@@ -1567,6 +1574,8 @@ loia::Optional<ShapedLine> Painter::Impl::shape_text(const FtFaceEntry &entry, c
         line.width = pen_x;
     }
 
+    hb_buffer_destroy(buffer);
+    hb_font_destroy(hb_font);
     return line;
 }
 

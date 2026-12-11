@@ -27,12 +27,12 @@ module;
 #include FT_GLYPH_H
 #include FT_BBOX_H
 #include FT_TRUETYPE_TABLES_H
+#include <hb-ft.h>
 
 #include "muse/macros/global.h"
 
 module muse.draw;
 
-import harfbuzz;
 import loia;
 import muse.global;
 
@@ -40,15 +40,17 @@ import muse.global;
 
 using namespace muse::draw;
 
-static constexpr hb::Tag kern_tag = hb::make_tag('k', 'e', 'r', 'n'); // kerning operations
-static constexpr hb::Tag liga_tag = hb::make_tag('l', 'i', 'g', 'a'); // standard ligature substitution
-static constexpr hb::Tag clig_tag = hb::make_tag('c', 'l', 'i', 'g'); // contextual ligature substitution
-static constexpr hb::Tag dlig_tag = hb::make_tag('d', 'l', 'i', 'g'); // contextual ligature substitution
-static constexpr hb::Tag hlig_tag = hb::make_tag('h', 'l', 'i', 'g'); // contextual ligature substitution
+static const hb_tag_t kern_tag = HB_TAG('k', 'e', 'r', 'n'); // kerning operations
+static const hb_tag_t liga_tag = HB_TAG('l', 'i', 'g', 'a'); // standard ligature substitution
+static const hb_tag_t clig_tag = HB_TAG('c', 'l', 'i', 'g'); // contextual ligature substitution
+static const hb_tag_t dlig_tag = HB_TAG('d', 'l', 'i', 'g'); // contextual ligature substitution
+static const hb_tag_t hlig_tag = HB_TAG('h', 'l', 'i', 'g'); // contextual ligature substitution
 
-static constexpr loia::Array<hb::Feature, 5> hb_features = {{hb::make_global_feature(::kern_tag, 1), hb::make_global_feature(::liga_tag, 1),
-                                                             hb::make_global_feature(::clig_tag, 1), hb::make_global_feature(::dlig_tag, 1),
-                                                             hb::make_global_feature(::hlig_tag, 1)}};
+static constexpr loia::Array<hb_feature_t, 5> hb_features = {{{::kern_tag, 1, HB_FEATURE_GLOBAL_START, HB_FEATURE_GLOBAL_END},
+                                                              {::liga_tag, 1, HB_FEATURE_GLOBAL_START, HB_FEATURE_GLOBAL_END},
+                                                              {::clig_tag, 1, HB_FEATURE_GLOBAL_START, HB_FEATURE_GLOBAL_END},
+                                                              {::dlig_tag, 1, HB_FEATURE_GLOBAL_START, HB_FEATURE_GLOBAL_END},
+                                                              {::hlig_tag, 1, HB_FEATURE_GLOBAL_START, HB_FEATURE_GLOBAL_END}}};
 
 static FT_Library ftlib = nullptr;
 
@@ -95,7 +97,7 @@ struct HeightMetrics {
 struct muse::draw::FData {
     loia::Span<const loia::u8> font_data;
     FT_Face face = nullptr;
-    hb::Font hb_font;
+    hb_font_t *hb_font = nullptr;
     mutable loia::SegmentedHashMap<glyph_idx_t, GlyphMetrics> glyphs_metrics;
     mutable loia::SegmentedHashMap<glyph_idx_t, SymbolMetrics> symbol_metrics;
     FT_Size_Metrics metrics;
@@ -174,7 +176,9 @@ static void initialize_height_metrics(FData *data, int pixel_size) { data->heigh
 FontFaceFT::FontFaceFT() : data_(loia::make_box<FData>()) {}
 
 FontFaceFT::~FontFaceFT() {
-    data_->hb_font.reset();
+    if (data_->hb_font) {
+        hb_font_destroy(data_->hb_font);
+    }
     FT_Done_Face(data_->face);
 }
 
@@ -212,7 +216,7 @@ bool FontFaceFT::load(const FaceKey &key, FontData font_data, bool is_symbol_mod
         matrix.yx = 0;
         FT_Set_Transform(data_->face, &matrix, nullptr);
 
-        data_->hb_font = hb::Font::from_ft(data_->face);
+        data_->hb_font = hb_ft_font_create(data_->face, nullptr);
     }
 
     data_->metrics = data_->face->size->metrics;
@@ -245,21 +249,22 @@ loia::Vec<ShapedGlyph> FontFaceFT::glyphs(const char32_t *text, int text_length)
             result.push_back(loia::move(p));
         }
     } else {
-        hb::Buffer hb_buffer = hb::Buffer::create();
-        const hb::SegmentProperties props = hb::default_segment_properties();
+        hb_buffer_t *hb_buffer = hb_buffer_create();
+        hb_segment_properties_t props = HB_SEGMENT_PROPERTIES_DEFAULT;
 
-        hb_buffer.add_utf32(reinterpret_cast<const loia::u32 *>(text), text_length, 0, -1);
-        hb_buffer.set_direction(props.direction);
-        hb_buffer.set_script(props.script);
+        hb_buffer_add_utf32(hb_buffer, (loia::u32 *) text, text_length, 0, -1);
+        hb_buffer_set_direction(hb_buffer, props.direction);
+        hb_buffer_set_script(hb_buffer, props.script);
 
-        hb_buffer.set_segment_properties(props);
-        hb_buffer.guess_segment_properties();
+        hb_buffer_set_segment_properties(hb_buffer, &props);
+        hb_buffer_guess_segment_properties(hb_buffer);
 
-        hb::shape(data_->hb_font, hb_buffer, ::hb_features);
-        const loia::Span<const hb::GlyphInfo> info = hb_buffer.glyph_infos();
-        const loia::Span<const hb::GlyphPosition> pos = hb_buffer.glyph_positions();
-        const unsigned int len = static_cast<unsigned int>(loia::min(info.size(), pos.size()));
+        hb_shape(data_->hb_font, hb_buffer, &::hb_features[0], static_cast<unsigned int>(::hb_features.size()));
+        unsigned int len = hb_buffer_get_length(hb_buffer);
         result.reserve(len);
+
+        hb_glyph_info_t *info = hb_buffer_get_glyph_infos(hb_buffer, nullptr);
+        hb_glyph_position_t *pos = hb_buffer_get_glyph_positions(hb_buffer, nullptr);
 
         for (unsigned int i = 0; i < len; i++) {
             f26dot6_t x_advance_value;
@@ -267,7 +272,7 @@ loia::Vec<ShapedGlyph> FontFaceFT::glyphs(const char32_t *text, int text_length)
                 x_advance_value = glyph_advance(0);
             } else {
                 x_advance_value = static_cast<f26dot6_t>(pos[i].x_advance);
-                hb::Position hb_advance = data_->hb_font.glyph_h_advance(info[i].codepoint);
+                hb_position_t hb_advance = hb_font_get_glyph_h_advance(data_->hb_font, info[i].codepoint);
                 if (GlyphMetrics *metrics = glyph_metrics(info[i].codepoint)) {
                     x_advance_value += metrics->linear_advance - hb_advance;
                 }
@@ -275,6 +280,8 @@ loia::Vec<ShapedGlyph> FontFaceFT::glyphs(const char32_t *text, int text_length)
 
             result.push_back({info[i].codepoint, x_advance_value, info[i].cluster});
         }
+
+        hb_buffer_destroy(hb_buffer);
     }
 
     return result;
