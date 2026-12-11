@@ -104,6 +104,38 @@ class GenerateTests(unittest.TestCase):
         )
         return gen.generate(args)
 
+    def test_reexports_become_public_deps_of_a_sourceless_facade(self):
+        config = json.loads((self.root / "bazel/module_deps.json").read_text(encoding="utf-8"))
+        config["reexports"] = {"facade": [":a"]}
+        (self.root / "bazel/module_deps.json").write_text(json.dumps(config), encoding="utf-8")
+        self.rules["facade"] = dict(deps=["//:a"])
+        _, result, targets, cfg = self.run_gen()
+        self.assertEqual(result.deps["facade"], {None: {":a"}})
+        self.assertFalse(any(":facade" in e for e in gen.check_wiring(targets, result, cfg)))
+        config["reexports"] = {"facde": [":a"]}
+        (self.root / "bazel/module_deps.json").write_text(json.dumps(config), encoding="utf-8")
+        with self.assertRaisesRegex(gen.GenError, "facde"):
+            self.run_gen()
+
+    def test_build_keys_must_name_module_targets(self):
+        _, _, targets, _ = self.run_gen()
+        build = (
+            'x = MODULE_DEPS.get("a", [])\n'
+            'y = MODULE_IMPL_DEPS.get("mian", [])\n'
+            'z = SRC_IMPORTS["main"]\n'
+            'w = MODULE_DEPS.get("pre_" + n, [])\n'
+        )
+        self.assertEqual(
+            gen.check_build_keys(build, "BUILD.bazel", targets),
+            ['BUILD.bazel:2: MODULE_IMPL_DEPS key "mian" names no module target'],
+        )
+
+    def test_missing_entries_name_targets_absent_from_the_checked_in_file(self):
+        text, result, _, _ = self.run_gen()
+        self.assertEqual(gen.missing_entries(text, result), [])
+        stale = text.replace('    "main": ', '    "old_main": ')
+        self.assertEqual(gen.missing_entries(stale, result), ["main"])
+
     def test_interface_imports_are_public_and_source_imports_private(self):
         _, result, _, _ = self.run_gen()
         self.assertEqual(result.deps["a"], {None: {"@ext", "@ext//:core"}})
@@ -135,37 +167,64 @@ class GenerateTests(unittest.TestCase):
         self.assertFalse(any("@other" in e for e in errors))
 
 
-class BootstrapTests(unittest.TestCase):
-    def test_new_target_keys_get_placeholders_and_the_file_is_restored(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            output = Path(tmp, "bazel/module_deps.bzl")
-            output.parent.mkdir()
-            output.write_text('MODULE_DEPS = {"old": []}\n', encoding="utf-8")
-            seen = []
+class CacheTests(unittest.TestCase):
+    """The query is reused while its inputs are unchanged; unit scans are reused per source content."""
 
-            def run():
-                text = output.read_text(encoding="utf-8")
-                seen.append(text)
-                for key in ("new_a", "new_b"):
-                    if f'MODULE_DEPS.setdefault("{key}", [])' not in text:
-                        raise gen.GenError(f'Error: key "{key}" not found in dictionary')
-                return ["ok"]
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name, "pkg")
+        (self.root / "bazel").mkdir(parents=True)
+        (self.root / "BUILD.bazel").write_text("# build\n", encoding="utf-8")
+        (self.root / "a.cppm").write_text("export module a;\n", encoding="utf-8")
+        (self.root / "main.cpp").write_text("import a;\n", encoding="utf-8")
+        self.queries = 0
+        self.real_run_query = gen.run_query
 
-            self.assertEqual(gen.query_with_bootstrap(output, run), ["ok"])
-            self.assertEqual(len(seen), 3)
-            self.assertIn('SRC_IMPORTS.setdefault("new_b", {})', seen[-1])
-            self.assertEqual(output.read_text(encoding="utf-8"), 'MODULE_DEPS = {"old": []}\n')
+        def fake_query(*_):
+            self.queries += 1
+            return [_rule("a", interface="a.cppm", module_name="a"), _rule("main", srcs=["//:main.cpp"])]
 
-    def test_other_query_failures_propagate(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            output = Path(tmp, "module_deps.bzl")
+        gen.run_query = fake_query
 
-            def run():
-                raise gen.GenError("no such package")
+    def tearDown(self):
+        gen.run_query = self.real_run_query
+        self.tmp.cleanup()
 
-            with self.assertRaisesRegex(gen.GenError, "no such package"):
-                gen.query_with_bootstrap(output, run)
-            self.assertFalse(output.exists())
+    def run_gen(self):
+        args = gen.argparse.Namespace(
+            package_root=self.root,
+            config=gen.DEFAULT_CONFIG,
+            output=gen.DEFAULT_OUTPUT,
+            query_file=None,
+            workspace=None,
+            bazel="bazel",
+            package="//",
+            startup_arg=[],
+            query_arg=[],
+            regenerate_hint=None,
+            cache_dir=Path(self.tmp.name, "cache"),
+        )
+        return gen.generate(args)[1]
+
+    def test_query_reruns_only_when_build_inputs_or_file_names_change(self):
+        self.run_gen()
+        self.run_gen()
+        self.assertEqual(self.queries, 1)
+        (self.root / "bazel/module_deps.bzl").write_text("MODULE_DEPS = {}\n", encoding="utf-8")
+        self.run_gen()
+        self.assertEqual(self.queries, 1, "the generated output is not a query input")
+        (self.root / "BUILD.bazel").write_text("# build 2\n", encoding="utf-8")
+        self.run_gen()
+        self.assertEqual(self.queries, 2)
+        (self.root / "new.cpp").write_text("", encoding="utf-8")
+        self.run_gen()
+        self.assertEqual(self.queries, 3)
+
+    def test_changed_import_line_is_rescanned_without_a_query(self):
+        self.assertEqual(self.run_gen().src_imports["main"], {None: {"main.cpp": ["a"]}})
+        (self.root / "main.cpp").write_text("", encoding="utf-8")
+        self.assertEqual(self.run_gen().src_imports["main"], {None: {"main.cpp": []}})
+        self.assertEqual(self.queries, 1)
 
 
 if __name__ == "__main__":

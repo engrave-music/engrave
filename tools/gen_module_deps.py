@@ -21,19 +21,29 @@ the package's config file (default <package>/bazel/module_deps.json):
   {
     "externals": {"loia.core": "@loia//:core", ...},
     "local_macros": ["TEST_HAS_ENGRAVING"],
-    "config_macros": {"ENGRAVE_PLAYBACK_HARNESS": "//bazel:playback_harness_enabled"}
+    "config_macros": {"ENGRAVE_PLAYBACK_HARNESS": "//bazel:playback_harness_enabled"},
+    "reexports": {"engrave_core": [":engrave_api"]}
   }
 
 Imports under `#if` are decided per target when the condition only uses `local_macros`
 (defined iff in the target's local_defines), become a `select()` on the mapped
 config_setting for `config_macros`, and otherwise count for every branch with a warning.
+`reexports` adds public deps a target has no import line for: a source-less facade that
+forwards another target's modules to its consumers.
+
+BUILD reads the values with `MODULE_DEPS.get("t", [])`, `MODULE_IMPL_DEPS.get("t", [])` and
+`SRC_IMPORTS.get("t", {})`, so a target the file does not know yet still loads.
 
     tools/gen_module_deps.py --package-root .            rewrite bazel/module_deps.bzl
     tools/gen_module_deps.py --package-root . --check    exit 1 with a diff when stale, or
                                                          when BUILD does not use the values
+    ... --cache-dir DIR                                  reuse the query while BUILD/.bzl files and
+                                                         file names are unchanged, and the scans
+                                                         of unchanged sources
 
---check also verifies the BUILD wiring: each target's deps / implementation_deps contain the
-generated providers, no other module provider is listed by hand, and src_imports matches.
+--check (never cached) also verifies the BUILD wiring: each target's deps / implementation_deps
+contain the generated providers, no other module provider is listed by hand, src_imports
+matches, and every key BUILD reads names a module target.
 Output is deterministic: sorted keys and labels, LF endings.
 """
 
@@ -41,6 +51,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import hashlib
 import json
 import os
 import re
@@ -176,7 +187,11 @@ def _negate(cond: tuple) -> tuple:
 
 
 def scan_unit(path: Path, rel: str) -> Unit:
-    text = path.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
+    return scan_text(path.read_text(encoding="utf-8", errors="replace"), rel)
+
+
+def scan_text(text: str, rel: str) -> Unit:
+    text = text.replace("\r\n", "\n")
     stripped = strip_comments_and_literals(text)
     # Join backslash continuations so multi-line directives parse as one line.
     lines = stripped.split("\n")
@@ -331,39 +346,6 @@ def run_query(bazel: str, workspace: Path, package: str, startup: list[str], que
     return r.stdout.splitlines()
 
 
-_MISSING_KEY = re.compile(r'key "([^"]+)" not found in dictionary')
-_BOOTSTRAP = "MODULE_DEPS = {}\nMODULE_IMPL_DEPS = {}\nSRC_IMPORTS = {}\n"
-
-
-def query_with_bootstrap(output: Path, run) -> list[str]:
-    """Runs `run()` (the query); BUILD cannot load while it indexes a target the .bzl lacks (a new target),
-    so such keys get empty placeholder entries until the query passes. The .bzl is restored afterwards."""
-    original = output.read_bytes() if output.is_file() else None
-    text = original.decode("utf-8") if original is not None else _BOOTSTRAP
-    added: list[str] = []
-    try:
-        if original is None:
-            output.parent.mkdir(parents=True, exist_ok=True)
-            output.write_text(text, encoding="utf-8", newline="\n")
-        while True:
-            try:
-                return run()
-            except GenError as exc:
-                missing = _MISSING_KEY.search(str(exc))
-                if not missing or missing.group(1) in added or len(added) >= 200:
-                    raise
-            key = json.dumps(missing.group(1))
-            added.append(missing.group(1))
-            text += f"MODULE_DEPS.setdefault({key}, [])\nMODULE_IMPL_DEPS.setdefault({key}, [])\n"
-            text += f"SRC_IMPORTS.setdefault({key}, {{}})\n"
-            output.write_text(text, encoding="utf-8", newline="\n")
-    finally:
-        if original is None:
-            output.unlink(missing_ok=True)
-        elif added:
-            output.write_bytes(original)
-
-
 # ---------------------------------------------------------------------------
 # Resolution
 # ---------------------------------------------------------------------------
@@ -374,17 +356,19 @@ class Config:
     externals: dict[str, str]
     local_macros: frozenset[str]
     config_macros: dict[str, str]
+    reexports: dict[str, list[str]] = field(default_factory=dict)
 
 
 def load_config(path: Path) -> Config:
     data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-    unknown = set(data) - {"externals", "local_macros", "config_macros", "$comment"}
+    unknown = set(data) - {"externals", "local_macros", "config_macros", "reexports", "$comment"}
     if unknown:
         raise GenError(f"{path}: unknown keys {sorted(unknown)}")
     return Config(
         externals=dict(data.get("externals", {})),
         local_macros=frozenset(data.get("local_macros", [])),
         config_macros=dict(data.get("config_macros", {})),
+        reexports={k: list(v) for k, v in data.get("reexports", {}).items()},
     )
 
 
@@ -460,6 +444,10 @@ def resolve(targets: dict[str, Target], units: dict[str, Unit], config: Config) 
                 decl = ("export " if unit.exported else "") + f"module {unit.declared}"
                 raise GenError(f"{src}: declares `{decl}` but :{t.name} lists it as {module}")
 
+    unknown = sorted(set(config.reexports) - set(targets))
+    if unknown:
+        raise GenError(f"reexports names targets that do not exist: {unknown}")
+
     warnings: list[str] = []
     result = Result({}, {}, {}, warnings)
     for t in sorted(targets.values(), key=lambda t: t.name):
@@ -508,6 +496,8 @@ def resolve(targets: dict[str, Target], units: dict[str, Unit], config: Config) 
             per_src[src] = found
             for module, symbolic in found:
                 add(private, src, module, symbolic)
+
+        public.setdefault(None, set()).update(normalize_label(label) for label in config.reexports.get(t.name, []))
 
         # A provider listed unconditionally is not repeated under a select or in implementation_deps.
         always_public = public.setdefault(None, set())
@@ -632,6 +622,107 @@ def check_wiring(targets: dict[str, Target], result: Result, config: Config) -> 
     return errors
 
 
+# A literal key; computed keys ("prefix_" + name) are covered by the attribute comparison.
+_BUILD_KEY = re.compile(r'\b(MODULE_DEPS|MODULE_IMPL_DEPS|SRC_IMPORTS)\s*(?:\.\s*get\s*\(|\[)\s*"([^"]*)"\s*[,\]]')
+_ENTRY = re.compile(r'^    "([^"]+)": ', re.M)
+
+
+def check_build_keys(build_text: str, build_name: str, targets: dict[str, Target]) -> list[str]:
+    """Every generated-dict key BUILD reads must name a module target of the package."""
+    errors = []
+    for m in _BUILD_KEY.finditer(build_text):
+        if m.group(2) not in targets:
+            line = build_text.count("\n", 0, m.start()) + 1
+            errors.append(f'{build_name}:{line}: {m.group(1)} key "{m.group(2)}" names no module target')
+    return errors
+
+
+def missing_entries(current: str, result: Result) -> list[str]:
+    """Targets with no entry in the checked-in file (a target added without regenerating)."""
+    present = set(_ENTRY.findall(current))
+    return sorted(set(result.deps) - present)
+
+
+# ---------------------------------------------------------------------------
+# Cache (regeneration without --check)
+# ---------------------------------------------------------------------------
+
+CACHE_VERSION = 1
+_WORKSPACE_FILES = ("MODULE.bazel", "MODULE.bazel.lock", ".bazelrc", "user.bazelrc")
+
+
+def _ignored_dirs(root: Path) -> set[str]:
+    path = root / ".bazelignore"
+    if not path.is_file():
+        return set()
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return {line.strip().strip("/") for line in lines if line.strip() and not line.startswith("#")}
+
+
+def query_key(root: Path, workspace: Path, output: Path, config: Path, args: argparse.Namespace) -> str:
+    """Digest of what the query result depends on, short of external repositories: the generator,
+    query flags, workspace module/rc files, the config, the content of every BUILD/.bzl/.bazelrc in
+    the package tree (not the generated output: target facts do not read it), and the names of all
+    other files there (a new source can change a glob)."""
+    h = hashlib.sha256()
+
+    def add(*parts: str | bytes) -> None:
+        for part in parts:
+            h.update(part.encode("utf-8") if isinstance(part, str) else part)
+            h.update(b"\0")
+
+    add(str(CACHE_VERSION), Path(__file__).read_bytes(), args.package, *args.startup_arg, "|", *args.query_arg)
+    for name in _WORKSPACE_FILES:
+        path = workspace / name
+        add(name, path.read_bytes() if path.is_file() else b"<none>")
+    add("config", config.read_bytes() if config.is_file() else b"<none>")
+    skip = {output.resolve(), config.resolve()}
+    ignored = _ignored_dirs(root)
+    for dirpath, dirnames, filenames in os.walk(root):
+        rel_dir = Path(dirpath).relative_to(root).as_posix()
+        rel_dir = "" if rel_dir == "." else rel_dir + "/"
+        dirnames[:] = sorted(d for d in dirnames if not d.startswith((".", "bazel-")) and rel_dir + d not in ignored)
+        for name in sorted(filenames):
+            path = Path(dirpath, name)
+            if name in ("BUILD", "BUILD.bazel") or name.endswith((".bzl", ".bazelrc")):
+                if path.resolve() not in skip:
+                    add(rel_dir + name, path.read_bytes())
+            else:
+                add(rel_dir + name)
+    return h.hexdigest()
+
+
+def _unit_to_json(unit: Unit) -> dict:
+    return {
+        "primary": unit.decl_primary,
+        "partition": unit.decl_partition,
+        "exported": unit.exported,
+        "imports": [[i.module, [list(term) for term in i.cond], i.line] for i in unit.imports],
+    }
+
+
+def _unit_from_json(rel: str, data: dict) -> Unit:
+    imports = [Import(m, tuple(tuple(term) for term in cond), line) for m, cond, line in data["imports"]]
+    return Unit(rel, data["primary"], data["partition"], data["exported"], imports)
+
+
+def _read_cache(path: Path | None) -> dict:
+    if path is None or not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) and data.get("version") == CACHE_VERSION else {}
+
+
+def _write_cache(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(f".{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+    os.replace(tmp, path)
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -647,25 +738,45 @@ def find_bazel() -> str:
 
 def generate(args: argparse.Namespace) -> tuple[str, Result, dict[str, Target], Config]:
     root = args.package_root.resolve()
-    config = load_config(root / args.config)
+    config_path = root / args.config
+    config = load_config(config_path)
+    cache_path = None
+    if getattr(args, "cache_dir", None) is not None:
+        tag = hashlib.sha256(f"{root}|{args.package}".encode()).hexdigest()[:16]
+        cache_path = args.cache_dir.resolve() / f"module_deps-{tag}.json"
+    cache = _read_cache(cache_path)
+    key = None
     if args.query_file:
         lines = args.query_file.read_text(encoding="utf-8").splitlines()
     else:
         workspace = (args.workspace or root).resolve()
-        bazel = args.bazel or find_bazel()
-        lines = query_with_bootstrap(
-            root / args.output,
-            lambda: run_query(bazel, workspace, args.package, args.startup_arg, args.query_arg),
-        )
+        if cache_path is not None:
+            key = query_key(root, workspace, root / args.output, config_path, args)
+        if key is not None and cache.get("query_key") == key:
+            lines = cache["query"]
+        else:
+            lines = run_query(args.bazel or find_bazel(), workspace, args.package, args.startup_arg, args.query_arg)
     targets = parse_query(lines, args.package)
+    cached_units = cache.get("units", {})
     units: dict[str, Unit] = {}
+    unit_cache: dict[str, list] = {}
     for t in targets.values():
         files = [*([t.interface] if t.interface else []), *t.partitions, *t.internal_partitions]
         files += [s for s in t.srcs if Path(s).suffix in CPP_SOURCE_SUFFIXES]
         for rel in files:
-            if rel not in units:
-                units[rel] = scan_unit(root / rel, rel)
+            if rel in units:
+                continue
+            data = (root / rel).read_bytes()
+            digest = hashlib.sha1(data).hexdigest()
+            hit = cached_units.get(rel)
+            if hit and hit[0] == digest:
+                units[rel] = _unit_from_json(rel, hit[1])
+            else:
+                units[rel] = scan_text(data.decode("utf-8", errors="replace"), rel)
+            unit_cache[rel] = [digest, _unit_to_json(units[rel])]
     result = resolve(targets, units, config)
+    if cache_path is not None and key is not None:
+        _write_cache(cache_path, {"version": CACHE_VERSION, "query_key": key, "query": lines, "units": unit_cache})
     regenerate = "python tools/gen_module_deps.py --package-root ."
     if args.regenerate_hint:
         regenerate = args.regenerate_hint
@@ -687,10 +798,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--startup-arg", action="append", default=[], help="bazel startup option (repeatable)")
     p.add_argument("--query-arg", action="append", default=[], help="bazel query option (repeatable)")
     p.add_argument("--query-file", type=Path, help="use saved streamed_jsonproto output instead of running bazel")
+    p.add_argument(
+        "--cache-dir", type=Path, help="reuse the query result and unit scans across runs (not with --check)"
+    )
     p.add_argument("--regenerate-hint", help="command line written into the generated header")
     p.add_argument("--check", action="store_true", help="fail with a diff when the output is stale or BUILD is unwired")
     p.add_argument("-q", "--quiet", action="store_true", help="print warnings only")
     args = p.parse_args(argv)
+    if args.check and args.cache_dir:
+        p.error("--check always queries and scans afresh; drop --cache-dir")
     try:
         text, result, targets, config = generate(args)
     except GenError as exc:
@@ -698,9 +814,17 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     for warning in result.warnings:
         print(f"gen_module_deps: warning: {warning}", file=sys.stderr)
-    output = args.package_root.resolve() / args.output
+    root = args.package_root.resolve()
+    output = root / args.output
     current = output.read_text(encoding="utf-8").replace("\r\n", "\n") if output.is_file() else ""
     if args.check:
+        errors = [
+            f"{args.output} has no entry for :{name}; rerun without --check"
+            for name in missing_entries(current, result)
+        ]
+        build = next((root / n for n in ("BUILD.bazel", "BUILD") if (root / n).is_file()), None)
+        if build is not None:
+            errors += check_build_keys(build.read_text(encoding="utf-8"), build.name, targets)
         if current != text:
             sys.stdout.writelines(
                 difflib.unified_diff(
@@ -710,9 +834,9 @@ def main(argv: list[str] | None = None) -> int:
                     f"{args.output} (generated)",
                 )
             )
-            print(f"gen_module_deps: {output} is stale; rerun without --check", file=sys.stderr)
-            return 1
-        errors = check_wiring(targets, result, config)
+            errors.append(f"{output} is stale; rerun without --check")
+        else:
+            errors += check_wiring(targets, result, config)
         if errors:
             print("\n".join(f"gen_module_deps: {e}" for e in errors), file=sys.stderr)
             return 1

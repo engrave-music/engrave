@@ -1,5 +1,5 @@
 {
-  "$comment": "Inputs of tools/gen_module_deps.py: providers of modules from other repositories, and how #if conditions around imports are decided.",
+  "$comment": "Inputs of tools/gen_module_deps.py: providers of modules from other repositories, how #if conditions around imports are decided, and public deps of source-less facades that have no import line to derive them from.",
   "externals": {
     "loia": "@loia",
     "loia.alloc": "@loia//:alloc",
@@ -23,5 +23,9 @@
   "local_macros": ["TEST_HAS_ENGRAVING"],
   "config_macros": {
     "ENGRAVE_PLAYBACK_HARNESS": "//bazel:playback_harness_enabled"
+  },
+  "reexports": {
+    "engrave_audio": [":engrave_api"],
+    "engrave_core": [":engrave_api"]
   }
 }

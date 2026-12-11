@@ -20,7 +20,9 @@ MODULE_DEPS = {
         "@loia//:mem",
         "@loia//:text",
     ],
-    "engrave_audio": [],
+    "engrave_audio": [
+        ":engrave_api",
+    ],
     "engrave_audio_internal": [],
     "engrave_audio_internal_iface": [
         ":engrave_api",
@@ -36,7 +38,9 @@ MODULE_DEPS = {
         ],
         "//conditions:default": [],
     }),
-    "engrave_core": [],
+    "engrave_core": [
+        ":engrave_api",
+    ],
     "engrave_core_internal": [],
     "engrave_core_tests": [],
     "engrave_fs": [
