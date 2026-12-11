@@ -48,8 +48,6 @@ using namespace mu::engraving;
 
 EngravingConfiguration::EngravingConfiguration() = default;
 
-void EngravingConfiguration::init() {}
-
 loia::String EngravingConfiguration::default_style_file_path() const { return {}; }
 
 loia::String EngravingConfiguration::part_style_file_path() const { return {}; }

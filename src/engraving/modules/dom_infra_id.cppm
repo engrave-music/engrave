@@ -605,7 +605,12 @@ struct MScore {
     static constexpr bool no_vertical_stretch = false;
     static constexpr bool use_fallback_font = true;
     static constexpr bool debug_mode = false;
+    // Legacy MuseScore unit-test mode: skips pitch/tpc repair on read, the MusicXML
+    // title-frame fit, and environment-dependent writer output. Only test code sets it.
     static bool test_mode;
+    // Sequential element ids instead of random ones (EngineOptions::deterministic_ids).
+    // Changes nothing but the ids.
+    static bool deterministic_ids;
     static constexpr bool test_write_style_to_score = true;
 
     static constexpr bool save_template_mode = false;
@@ -1248,8 +1253,6 @@ struct EngravingConfiguration {
     bool read_external_images = false;
 
     EngravingConfiguration();
-
-    void init();
 
     loia::String default_style_file_path() const;
     loia::String part_style_file_path() const;

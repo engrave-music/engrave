@@ -95,9 +95,9 @@ struct EID {
 
     static inline EID invalid() { return EID(::mu::engraving::EID::invalid_value, ::mu::engraving::EID::invalid_value); }
 
-    // FOR UNIT TESTING
-    static EID new_unique_test_mode(loia::u64 &max_val);
-    static void update_max_val_test_mode(const EID &cur_eid, loia::u64 &max_val);
+    // Sequential ids for MScore::deterministic_ids.
+    static EID new_unique_sequential(loia::u64 &max_val);
+    static void update_max_sequential_val(const EID &cur_eid, loia::u64 &max_val);
 
 private:
     EID() = delete;

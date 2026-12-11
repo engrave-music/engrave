@@ -1311,23 +1311,22 @@ Err MusicXmlParserPass1::parse() {
             found = true;
             score_partwise();
         } else {
-            logger_->log_error(muse::text_ops::arg("this is not a MusicXML score-partwise file (top-level node '%1')",
-                                                   muse::text_ops::from_ascii(e_.name())),
-                               &e_);
+            add_error(muse::text_ops::arg("this is not a MusicXML score-partwise file (top-level node '%1')",
+                                          muse::text_ops::from_ascii(e_.name())));
             e_.skip_current_element();
             return Err::FILE_BAD_FORMAT;
         }
     }
 
     if (!found) {
-        logger_->log_error("this is not a MusicXML score-partwise file, node <score-partwise> not found", &e_);
-        if (!e_.error_string().empty()) {
-            errors_ += error_string_with_location(e_.byte_offset(), e_.error_string()) + '\n';
-        }
+        add_error(loia::String("this is not a MusicXML score-partwise file, node <score-partwise> not found"));
+        add_error(e_.error_string());
         return Err::FILE_BAD_FORMAT;
     }
 
     if (e_.is_error()) {
+        // A raised error usually recorded its reason already; keep the reader's otherwise.
+        if (errors_.empty()) add_error(e_.error_string());
         return Err::FILE_BAD_FORMAT;
     }
 
@@ -1425,9 +1424,8 @@ void MusicXmlParserPass1::score_partwise() {
         if (group.start < 0 || group.span < 0 || static_cast<loia::usize>(group.start) >= il.size() ||
             static_cast<loia::usize>(group.span) > il.size() - static_cast<loia::usize>(group.start)) {
             add_error(loia::String("MusicXML part group out of range"));
-            if (loia::try_perform<mu::iex::OnImportDiagnostic>(
-                    mu::iex::OnImportDiagnostic::Request{engrave::Severity::WARNING, "MusicXML part group out of range"})
-                    .value_or(mu::iex::ImportRecovery::Abort) == mu::iex::ImportRecovery::Abort) {
+            if (loia::perform<mu::iex::OnImportDiagnostic>(mu::iex::OnImportDiagnostic::Request{
+                    engrave::Severity::WARNING, "MusicXML part group out of range"}) == mu::iex::ImportRecovery::Abort) {
                 e_.raise_error(loia::String("MusicXML part group out of range"));
                 return;
             }

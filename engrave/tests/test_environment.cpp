@@ -183,6 +183,7 @@ loia::Expected<void, loia::String> setup_test_environment([[maybe_unused]] const
 
     // 2. Set MScore test flags
     mu::engraving::MScore::test_mode = true;
+    mu::engraving::MScore::deterministic_ids = true;
 
     // 3. Configure ScoreRW root path for resolving relative test score paths (e.g. playback/...)
     mu::engraving::ScoreRW::set_root_path(config.engraving_data_dir);

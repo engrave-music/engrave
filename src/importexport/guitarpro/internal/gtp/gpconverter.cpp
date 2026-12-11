@@ -409,7 +409,6 @@ void GPConverter::convert_bar(const GPBar *bar, Context ctx) {
 }
 
 void GPConverter::add_barline(const GPMasterBar *m_b, Measure *measure, loia::i32 master_bar_index) {
-    static bool inside_free_time = false;
     loia::usize staves = score_value->staves().size();
     bool last_measure = (master_bar_index == static_cast<loia::i32>(gp_dom_value->master_bars().size() - 1));
 
@@ -434,38 +433,35 @@ void GPConverter::add_barline(const GPMasterBar *m_b, Measure *measure, loia::i3
                 measure->set_end_bar_line_type(mu::engraving::BarLineType::BROKEN, staff_idx * ::mu::iex::guitarpro::GPConverter::voices);
             }
         }
-        if (!inside_free_time) {
-            inside_free_time = true;
+        if (!inside_free_time_) {
+            inside_free_time_ = true;
 
-            // Free time text
+            // add_time_sig already rejected an invalid signature and left the measure
+            // in 4/4; only a valid one is restated in parentheses.
+            const bool restate_time_sig = sig.numerator > 0 && sig.denominator > 0;
             for (loia::usize staff_idx = 0; staff_idx < staves; ++staff_idx) {
                 Segment *s = measure->get_segment(SegmentType::TIME_SIG, measure->tick());
+                const track_idx_t track = staff_idx * ::mu::iex::guitarpro::GPConverter::voices;
                 StaffText *st = Factory::create_staff_text(s);
-                st->set_track(staff_idx * ::mu::iex::guitarpro::GPConverter::voices);
+                st->set_track(track);
                 st->set_plain_text(loia::String("Free time"));
                 s->add(st);
 
-                // if timeSig is different, it was added before, here we handle "freetime"
-                if (last_time_sig.numerator != sig.numerator || last_time_sig.denominator != sig.denominator) {
-                    return;
-                }
-                const track_idx_t ts_track = staff_idx * ::mu::iex::guitarpro::GPConverter::voices;
-                if (EngravingItem *existing = s->element(ts_track)) {
+                if (!restate_time_sig) continue;
+                if (EngravingItem *existing = s->element(track)) {
                     s->remove(existing);
                     delete existing;
                 }
                 TimeSig *ts = Factory::create_time_sig(s);
                 ts->set_sig(score_time_sig);
-                ts->set_track(ts_track);
+                ts->set_track(track);
                 ts->set_large_parentheses(true);
                 s->add(ts);
             }
         }
     } else {
-        inside_free_time = false;
+        inside_free_time_ = false;
     }
-    last_time_sig.numerator = sig.numerator;
-    last_time_sig.denominator = sig.denominator;
 }
 
 void GPConverter::convert_voices(const loia::Vec<loia::Box<GPVoice>> &voices, Context ctx) {
@@ -687,9 +683,8 @@ void GPConverter::configure_grace_chord(const GPBeat *beat, ChordRest *cr, GPBea
 void GPConverter::add_time_sig(const GPMasterBar *m_b, Measure *measure) {
     GPMasterBar::TimeSig sig = m_b->time_sig();
     if (sig.numerator <= 0 || sig.denominator <= 0) {
-        if (loia::try_perform<mu::iex::OnImportDiagnostic>(
-                mu::iex::OnImportDiagnostic::Request{engrave::Severity::WARNING, "invalid GP time signature"})
-                .value_or(mu::iex::ImportRecovery::Abort) == mu::iex::ImportRecovery::Abort) {
+        if (loia::perform<mu::iex::OnImportDiagnostic>(mu::iex::OnImportDiagnostic::Request{
+                engrave::Severity::WARNING, "invalid GP time signature"}) == mu::iex::ImportRecovery::Abort) {
             loia::emit_diag(loia::String("invalid GP time signature"));
         }
         measure->set_ticks(Fraction(4, 4));

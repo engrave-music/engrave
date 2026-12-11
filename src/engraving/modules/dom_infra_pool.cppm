@@ -1171,7 +1171,7 @@ private:
 
     EIDRepairCount repairs_;
 
-    loia::u64 max_val_test_mode_ = 0;
+    loia::u64 max_sequential_val_ = 0;
 };
 } // namespace mu::engraving
 

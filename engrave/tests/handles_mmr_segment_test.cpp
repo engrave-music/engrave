@@ -152,3 +152,41 @@ TEST("SegmentOutput/MixedBarlineKeepsAuthoredContentAndSourceIdentity") {
         CHECK(engrave::document_objects(master) == objects);
     }
 }
+
+TEST("Normalize/ClefBeforeRepeatChecksEveryStaff") {
+    // The second staff returns to the repeat's opening F clef right after the end
+    // repeat. With changes before the barline at repeats (the default), that clef
+    // applies to the repeat and the continuation, so it moves before the barline,
+    // both in source normalization and in the MMR copy of it. The staff scan once
+    // compared tracks with the staff count and saw only the first staff.
+    using namespace mu::engraving;
+    constexpr loia::StrView source = R"(<museScore version="5.00"><Score><Division>480</Division>
+<Part><Staff id="1"/><Instrument><trackName>A</trackName></Instrument></Part>
+<Part><Staff id="2"/><Instrument><trackName>B</trackName></Instrument></Part>
+<Staff id="1">
+<Measure><startRepeat/><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+<Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure>
+<Measure><endRepeat>2</endRepeat><voice><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure>
+<Measure><voice><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure></Staff>
+<Staff id="2">
+<Measure><startRepeat/><voice><Clef><concertClefType>F</concertClefType><transposingClefType>F</transposingClefType></Clef><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+<Rest><durationType>measure</durationType><duration>4/4</duration></Rest><Clef><concertClefType>G</concertClefType><transposingClefType>G</transposingClefType></Clef></voice></Measure>
+<Measure><endRepeat>2</endRepeat><voice><Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure>
+<Measure><voice><Clef><concertClefType>F</concertClefType><transposingClefType>F</transposingClefType></Clef>
+<Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure></Staff></Score></museScore>)";
+    auto document = open_text(source);
+    REQUIRE(document);
+    auto &master = master_of(**document);
+    REQUIRE(master.nstaves() == 2u);
+    auto *repeat_end = master.first_measure()->next_measure();
+    REQUIRE(repeat_end != nullptr);
+    REQUIRE(repeat_end->repeat_end());
+    auto *continuation = repeat_end->next_measure();
+    REQUIRE(continuation != nullptr);
+    auto *before = repeat_end->find_segment_r(SegmentType::CLEF, repeat_end->ticks());
+    REQUIRE(before != nullptr, "the clef stayed after the end repeat");
+    REQUIRE(before->element(4) != nullptr);
+    CHECK(to_clef(before->element(4))->clef_type() == ClefType::F);
+    auto *after = continuation->find_segment_r(SegmentType::CLEF, Fraction(0, 1));
+    CHECK((!after || !after->element(4)), "the clef stayed after the end repeat");
+}

@@ -2183,6 +2183,7 @@ Err MusicXmlParserPass2::parse() {
     }
 
     if (e_.is_error()) {
+        if (errors_.empty()) add_error(e_.error_string());
         return Err::FILE_BAD_FORMAT;
     }
 
@@ -7257,9 +7258,8 @@ Note *MusicXmlParserPass2::note(const loia::String &part_id, Measure *measure, c
                 static constexpr loia::Array<loia::StrView, 7> names = {"Do", "Re", "Mi", "Fa", "Sol", "La", "Si"};
                 if (mnp.step() < 0 || static_cast<loia::usize>(mnp.step()) >= names.size()) {
                     add_error(loia::String("invalid MusicXML pitch step"));
-                    if (loia::try_perform<mu::iex::OnImportDiagnostic>(
-                            mu::iex::OnImportDiagnostic::Request{engrave::Severity::WARNING, "invalid MusicXML pitch step"})
-                            .value_or(mu::iex::ImportRecovery::Abort) == mu::iex::ImportRecovery::Abort) {
+                    if (loia::perform<mu::iex::OnImportDiagnostic>(mu::iex::OnImportDiagnostic::Request{
+                            engrave::Severity::WARNING, "invalid MusicXML pitch step"}) == mu::iex::ImportRecovery::Abort) {
                         e_.raise_error(loia::String("invalid MusicXML pitch step"));
                         while (e_.read_next_start_element()) {
                             e_.skip_current_element();

@@ -81,6 +81,12 @@ loia::Unexpected<engrave::Error> engine_failure(loia::String message) {
     return loia::Unexpected(engrave::Error{engrave::ErrorCode::ENGINE_FAILURE, loia::move(message)});
 }
 
+// The writers report why they stopped through DiagScope<String>; keep that reason.
+loia::Unexpected<engrave::Error> engine_failure(loia::StrView message, const loia::DiagScope<loia::String> &diag) {
+    if (const auto *detail = diag.get_if()) return engine_failure(loia::format("{}: {}", message, *detail));
+    return engine_failure(loia::String(message));
+}
+
 loia::String bytes(loia::Span<const loia::u8> data) { return loia::String(reinterpret_cast<const char *>(data.data()), data.size()); }
 
 loia::Vec<loia::u8> byte_vec(loia::StrView data) {
@@ -231,9 +237,12 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, lo
                 return invalid_input("Embedded score images are not yet supported by the native backend");
         }
         if (scan.error() != XmlStreamReader::NO_ERROR) return invalid_input("Malformed MusicXML");
+        loia::DiagScope<loia::String> diag;
         if (iex::musicxml::import_music_xmlfrom_buffer(project->master_score(), "input.musicxml", data, context.music_xml()) !=
-            engraving::Err::NO_ERROR)
+            engraving::Err::NO_ERROR) {
+            if (const auto *detail = diag.get_if()) return invalid_input(loia::format("MusicXML import failed: {}", *detail));
             return invalid_input("MusicXML import failed");
+        }
     } else if (format == "gp" || format == "gp3" || format == "gp4" || format == "gp5" || format == "gp6" || format == "gp7" ||
                format == "gpx" || format == "gtp" || format == "ptb") {
         if (auto imported = import_guitarpro_score(project->master_score(), input); !imported)
@@ -286,6 +295,7 @@ engrave::Result<loia::String> export_native_score(const EngineContext &context, 
     }
     if (format == "svg" || format == "png" || format == "pdf") return render_score(context, score, format, options);
 
+    loia::DiagScope<loia::String> diag;
     loia::Vec<loia::u8> data;
     CaptureOutputBuffer buffer(&data);
     buffer.open(io::IODevice::WRITE_ONLY);
@@ -312,7 +322,7 @@ engrave::Result<loia::String> export_native_score(const EngineContext &context, 
         engraving::MscWriter writer(params);
         if (auto opened = writer.open(); !opened) {
             if (auto *budget = io::active_write_budget; budget && budget->failed()) return budget_error(*budget);
-            return engine_failure(opened.error().message);
+            return engine_failure(opened.error().message, diag);
         }
         if (options.excerpt_id == -1) {
             engraving::write::WriteContext write_ctx(project->master_score());
@@ -343,7 +353,7 @@ engrave::Result<loia::String> export_native_score(const EngineContext &context, 
         return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "Unsupported export format"});
     buffer.close();
     if (auto *budget = io::active_write_budget; budget && budget->failed()) return budget_error(*budget);
-    if (!success || data.empty()) return engine_failure("Score export failed");
+    if (!success || data.empty()) return engine_failure("Score export failed", diag);
     if (auto *budget = io::active_write_budget; options.transaction_snapshot && budget && budget->cancelled) {
         loia::String result;
         result.reserve(data.size());
@@ -375,6 +385,7 @@ engrave::Result<engrave::ExportOutput> export_native_score_470(engraving::Score 
     }
 
     Write470SerializeScope serialize_scope;
+    loia::DiagScope<loia::String> diag;
 
     loia::Vec<loia::u8> xml_data;
     CaptureOutputBuffer xml_buffer(&xml_data, !archive);
@@ -385,7 +396,7 @@ engrave::Result<engrave::ExportOutput> export_native_score_470(engraving::Score 
     xml_device.close();
     xml_buffer.close();
     if (budget && budget->failed()) return budget_error(*budget);
-    if (!ok) return engine_failure("could not write 4.70 score");
+    if (!ok) return engine_failure("could not write 4.70 score", diag);
 
     loia::Vec<loia::u8> data;
     if (!archive) {
@@ -400,7 +411,7 @@ engrave::Result<engrave::ExportOutput> export_native_score_470(engraving::Score 
         engraving::MscWriter msc_writer(params);
         if (!msc_writer.open()) {
             if (budget && budget->failed()) return budget_error(*budget);
-            return engine_failure("could not open 4.70 archive writer");
+            return engine_failure("could not open 4.70 archive writer", diag);
         }
         msc_writer.write_score_file(xml_data);
         if (budget && budget->failed()) {
@@ -418,13 +429,13 @@ engrave::Result<engrave::ExportOutput> export_native_score_470(engraving::Score 
                 if (!cl->write_470(chord_xml, false)) {
                     msc_writer.set_error();
                     if (budget && budget->failed()) return budget_error(*budget);
-                    return engine_failure("could not write 4.70 chord list");
+                    return engine_failure("could not write 4.70 chord list", diag);
                 }
                 chord_xml.flush();
                 if (chord_xml.has_error()) {
                     msc_writer.set_error();
                     if (budget && budget->failed()) return budget_error(*budget);
-                    return engine_failure("could not write 4.70 chord list");
+                    return engine_failure("could not write 4.70 chord list", diag);
                 }
             }
             chord_device.close();
@@ -437,7 +448,7 @@ engrave::Result<engrave::ExportOutput> export_native_score_470(engraving::Score 
         }
         msc_writer.close();
         if (budget && budget->failed()) return budget_error(*budget);
-        if (msc_writer.has_error()) return engine_failure("could not write 4.70 archive");
+        if (msc_writer.has_error()) return engine_failure("could not write 4.70 archive", diag);
         output.close();
     }
     return engrave::ExportOutput{loia::move(data), loia::move(plan.warnings)};

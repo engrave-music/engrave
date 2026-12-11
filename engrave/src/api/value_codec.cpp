@@ -53,6 +53,17 @@ Result<PropertyValue> out_of_range(loia::StrView what) {
     return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::format("{} is out of range", what)});
 }
 
+// An enum exchanged as its integer accepts exactly its contiguous enumerators
+// [first, last]; a cast would store a value no enumerator names.
+template <typename T>
+Result<PropertyValue> int_enum_value(loia::i64 value, T first, T last) {
+    if (value < static_cast<loia::i64>(first) || value > static_cast<loia::i64>(last)) {
+        return out_of_range(
+            loia::format("the value {} (expected {}..{})", value, static_cast<loia::i64>(first), static_cast<loia::i64>(last)));
+    }
+    return PropertyValue(static_cast<T>(value));
+}
+
 // A stored value of the type the pid declares, including the engine's own
 // int-to-enum and enum-to-int tolerances (PropertyValue::value).
 template <typename T>
@@ -957,16 +968,21 @@ Result<PropertyValue> from_value(PType type, const Value &value) {
             if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<HookType>(token->token, HookType::NONE);
             return fail(ValueKind::ENUM);
         case PType::ORNAMENT_SHOW_ACCIDENTAL:
-            if (const auto *v = loia::get_if<loia::i64>(&value)) return PropertyValue(OrnamentShowAccidental(*v));
+            if (const auto *v = loia::get_if<loia::i64>(&value))
+                return int_enum_value(*v, OrnamentShowAccidental::DEFAULT, OrnamentShowAccidental::ALWAYS);
             return fail(ValueKind::INT);
         case PType::CLEF_TO_BARLINE_POS:
-            if (const auto *v = loia::get_if<loia::i64>(&value)) return PropertyValue(ClefToBarlinePosition(*v));
+            if (const auto *v = loia::get_if<loia::i64>(&value))
+                return int_enum_value(*v, ClefToBarlinePosition::AUTO, ClefToBarlinePosition::AFTER);
             return fail(ValueKind::INT);
         case PType::SLUR_STYLE_TYPE:
-            if (const auto *v = loia::get_if<loia::i64>(&value)) return PropertyValue(SlurStyleType(*v));
+            // UNDEFINED is a slur's unset style, which to_value reports as -1.
+            if (const auto *v = loia::get_if<loia::i64>(&value))
+                return int_enum_value(*v, SlurStyleType::UNDEFINED, SlurStyleType::WIDE_DASHED);
             return fail(ValueKind::INT);
         case PType::NOTELINE_PLACEMENT_TYPE:
-            if (const auto *v = loia::get_if<loia::i64>(&value)) return PropertyValue(NoteLineEndPlacement(*v));
+            if (const auto *v = loia::get_if<loia::i64>(&value))
+                return int_enum_value(*v, NoteLineEndPlacement::LEFT_EDGE, NoteLineEndPlacement::OFFSET_ENDS);
             return fail(ValueKind::INT);
         case PType::DRAW_PATH:
         case PType::GROUPS:

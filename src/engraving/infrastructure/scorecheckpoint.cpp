@@ -76,7 +76,7 @@ struct CheckpointAccess::Impl {
         loia::HashMap<EID, DomId> eid_to_id;
         bool membership_ready = false;
         EIDRepairCount repairs;
-        loia::u64 max_val_test_mode = 0;
+        loia::u64 max_sequential_val = 0;
     };
 
     struct AutomationSnapshot {
@@ -376,7 +376,7 @@ struct CheckpointAccess::Impl {
             data.eid_register.eid_to_id = reg.eid_to_id_;
             data.eid_register.membership_ready = reg.membership_ready_;
             data.eid_register.repairs = reg.repairs_;
-            data.eid_register.max_val_test_mode = reg.max_val_test_mode_;
+            data.eid_register.max_sequential_val = reg.max_sequential_val_;
 
             auto is_live_score_ptr = [&](const EngravingObject *obj) noexcept {
                 if (obj == &master) return true;
@@ -688,7 +688,7 @@ struct CheckpointAccess::Impl {
             reg.eid_to_id_ = loia::move(data.eid_register.eid_to_id);
             reg.membership_ready_ = data.eid_register.membership_ready;
             reg.repairs_ = data.eid_register.repairs;
-            reg.max_val_test_mode_ = data.eid_register.max_val_test_mode;
+            reg.max_sequential_val_ = data.eid_register.max_sequential_val;
             for (loia::usize i = 1; i < reg.side_slots_.size() && i < prev_side_gens.size(); ++i) {
                 if (!reg.side_slots_[i].item && prev_side_gens[i] > reg.side_slots_[i].generation &&
                     prev_side_gens[i] < DomId::max_generation) {

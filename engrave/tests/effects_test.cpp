@@ -237,10 +237,14 @@ TEST("Tier1Effects/OnImportDiagnosticDefaultAbortsAndSkipRecovers") {
   </part>
 </score-partwise>)";
 
-    // Default (no EffectScope): aborts on diagnostic.
+    // Default (no EffectScope): the tag's own default aborts, and so does the import.
+    REQUIRE(!loia::has_handler<OnImportDiagnostic>());
+    CHECK(loia::perform<OnImportDiagnostic>(OnImportDiagnostic::Request{}) == ImportRecovery::Abort);
     const auto default_res = g_engine->open(as_bytes(malformed_notehead), {.format = engrave::Format::MUSIC_XML});
     REQUIRE(!default_res);
     CHECK(default_res.error().code == ErrorCode::INVALID_INPUT);
+    // The parser's own message reaches the caller.
+    CHECK(default_res.error().message.contains("invalid MusicXML pitch step"), "{}", default_res.error().message.c_str());
 
     // Explicit Abort handler: invoked with the diagnostic detail and rejects.
     int abort_calls = 0;
@@ -271,4 +275,13 @@ TEST("Tier1Effects/OnImportDiagnosticDefaultAbortsAndSkipRecovers") {
         REQUIRE(skip_res, "{}", skip_res.error().message.c_str());
     }
     CHECK(skip_calls >= 1);
+}
+
+TEST("Tier1Effects/MusicXmlImportFailureCarriesTheParserMessage") {
+    constexpr loia::StrView timewise = R"(<?xml version="1.0" encoding="UTF-8"?>
+<score-timewise version="4.0"><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list></score-timewise>)";
+    const auto res = g_engine->open(as_bytes(timewise), {.format = engrave::Format::MUSIC_XML});
+    REQUIRE(!res);
+    CHECK(res.error().code == ErrorCode::INVALID_INPUT);
+    CHECK(res.error().message.contains("not a MusicXML score-partwise file"), "{}", res.error().message.c_str());
 }

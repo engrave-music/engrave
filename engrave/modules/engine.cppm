@@ -32,8 +32,8 @@ struct EngineOptions {
     // Sequential element ids instead of random ones, so that two opens of the same
     // file agree.  Only for tests that never round-trip a score: the sequence
     // collides with the ids a read-back score already has, and the reader then
-    // renumbers them.  It also changes what the writer stores, so leave it off
-    // otherwise.
+    // renumbers them.  Nothing else changes: import repair, layout, and exported
+    // bytes other than the ids are the same as without it.
     bool deterministic_ids = false;
     // Threads that synthesize a render's active tracks concurrently; the mix is
     // bit-identical for every value. 0 picks hardware_concurrency - 1, clamped

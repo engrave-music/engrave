@@ -143,7 +143,15 @@ loia::Vec<PType> all_types() {
 Value sample(PType type) {
     switch (engrave::api::kind_of(type)) {
         case ValueKind::BOOL: return true;
-        case ValueKind::INT: return loia::i64(42);
+        case ValueKind::INT:
+            switch (type) {
+                // Enums exchanged as their integer accept only their enumerators.
+                case PType::ORNAMENT_SHOW_ACCIDENTAL:
+                case PType::CLEF_TO_BARLINE_POS:
+                case PType::SLUR_STYLE_TYPE:
+                case PType::NOTELINE_PLACEMENT_TYPE: return loia::i64(1);
+                default: return loia::i64(42);
+            }
         case ValueKind::REAL: return 1.5;
         case ValueKind::STRING: return loia::String("text");
         case ValueKind::POINT: return Point{1.5, -2.5};
@@ -267,6 +275,29 @@ TEST("ValueCodec/RejectsWhatDoesNotFitTheType") {
         const auto read_only = engrave::api::from_value(type, Opaque{"draw_path"});
         REQUIRE(!read_only);
         CHECK(read_only.error().code == ErrorCode::UNSUPPORTED, "{}", int(type));
+    }
+}
+
+TEST("ValueCodec/IntCodedEnumsAcceptOnlyTheirEnumerators") {
+    struct Range {
+        PType type;
+        loia::i64 first;
+        loia::i64 last;
+    };
+
+    // A cast used to store 256 as 0 and 3 as a value no enumerator names.
+    for (const Range range : {Range{PType::ORNAMENT_SHOW_ACCIDENTAL, 0, 2}, Range{PType::CLEF_TO_BARLINE_POS, 0, 2},
+                              Range{PType::SLUR_STYLE_TYPE, -1, 3}, Range{PType::NOTELINE_PLACEMENT_TYPE, 0, 1}}) {
+        for (loia::i64 v = range.first; v <= range.last; ++v) {
+            const auto property = engrave::api::from_value(range.type, v);
+            REQUIRE(property, "{} {}: {}", int(range.type), v, property.error().message.c_str());
+            CHECK(engrave::api::to_value(range.type, *property) == Value(v), "{} {}", int(range.type), v);
+        }
+        for (const loia::i64 v : {range.first - 1, range.last + 1, loia::i64{256}, loia::i64{-256}, loia::i64{4294967297LL}}) {
+            const auto rejected = engrave::api::from_value(range.type, v);
+            REQUIRE(!rejected, "{} {}", int(range.type), v);
+            CHECK(rejected.error().code == ErrorCode::INVALID_ARGUMENT, "{} {}", int(range.type), v);
+        }
     }
 }
 

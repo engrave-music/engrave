@@ -18,8 +18,8 @@ using namespace muse;
 namespace mu::iex::guitarpro {
 
 static void report_gp_error(loia::StrView detail) {
-    if (loia::try_perform<mu::iex::OnImportDiagnostic>(mu::iex::OnImportDiagnostic::Request{engrave::Severity::WARNING, detail})
-            .value_or(mu::iex::ImportRecovery::Abort) == mu::iex::ImportRecovery::Abort) {
+    if (loia::perform<mu::iex::OnImportDiagnostic>(mu::iex::OnImportDiagnostic::Request{engrave::Severity::WARNING, detail}) ==
+        mu::iex::ImportRecovery::Abort) {
         loia::emit_diag(loia::String(detail));
     }
 }

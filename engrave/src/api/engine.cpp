@@ -129,7 +129,7 @@ Result<loia::Box<Engine>> Engine::create(const EngineOptions &options) {
     LOIA_TRY_LET(auto context, music::EngineContext::create(state->resources.view(),
                                                             options.cache_dir.empty() ? loia::StrView{} : state->cache_dir.view()));
     state->context = loia::move(context);
-    mu::engraving::MScore::test_mode = options.deterministic_ids;
+    mu::engraving::MScore::deterministic_ids = options.deterministic_ids;
     for (const auto &font : options.fonts) {
         auto abs_font = fs::absolute(font);
         if (!abs_font) return fail(ErrorCode::INVALID_INPUT, loia::move(abs_font.error().message));

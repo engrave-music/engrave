@@ -130,8 +130,9 @@ static void normalize_segments(Measure *measure, Score &score) {
                 continue;
             }
             const Fraction start_tick = repeat_measure->tick();
-            for (track_idx_t track = 0; track < score.nstaves(); track += ::mu::engraving::voices) {
-                const Staff *staff = score.staff(track2staff(track));
+            // Key and time signatures are decided by the first staff; a clef change on any staff counts.
+            for (staff_idx_t staff_idx = 0; staff_idx < score.nstaves(); ++staff_idx) {
+                const Staff *staff = score.staff(staff_idx);
 
                 if (seg.is_key_sig_type()) {
                     const Key continuation_key = staff->key(seg.tick());
@@ -186,6 +187,13 @@ static void normalize_segments(Measure *measure, Score &score) {
     const bool sigs_should_be_in_this_measure =
         ((measure->repeat_end() && score.style().style_b(Sid::CHANGES_BEFORE_BARLINE_REPEATS)) ||
          (measure->repeat_jump() && score.style().style_b(Sid::CHANGES_BEFORE_BARLINE_OTHER_JUMPS)));
+    // An AUTO clef at an end repeat goes before the barline when clefs are placed before
+    // repeats, or when changes go before the barline and the clef also applies to the
+    // repeat. Both directions use this one rule, so another pass never moves it back.
+    auto clef_before_repeat_barline = [&](const Segment &seg) -> bool {
+        return score.style().style_b(Sid::PLACE_CLEFS_BEFORE_REPEATS) ||
+               (sigs_should_be_in_this_measure && change_applies_to_repeat_and_continuation(seg));
+    };
     loia::Vec<Segment *> segs_to_remove;
 
     loia::Vec<Segment *> segs_to_move_to_next_measure;
@@ -211,9 +219,7 @@ static void normalize_segments(Measure *measure, Score &score) {
             }
 
             // Otherwise, pos is AUTO
-            // Place changes before barline & clefs before repeats style settings
-            if ((!sigs_should_be_in_this_measure && !change_applies_to_repeat_and_continuation(seg)) ||
-                (measure->repeat_end() && !score.style().style_b(Sid::PLACE_CLEFS_BEFORE_REPEATS))) {
+            if (!clef_before_repeat_barline(seg)) {
                 segs_to_move_to_next_measure.push_back(&seg);
                 continue;
             }
@@ -261,9 +267,7 @@ static void normalize_segments(Measure *measure, Score &score) {
             }
 
             // Otherwise, pos is AUTO
-            // Place changes before barline & clefs before repeats style settings
-            if ((sigs_should_be_in_this_measure && change_applies_to_repeat_and_continuation(seg)) || !measure->repeat_end() ||
-                score.style().style_b(Sid::PLACE_CLEFS_BEFORE_REPEATS)) {
+            if (clef_before_repeat_barline(seg)) {
                 segs_to_move_to_this_measure.push_back(&seg);
             }
         }

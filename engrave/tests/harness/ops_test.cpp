@@ -741,9 +741,9 @@ TEST("Edit/DeferredNoteEntryMatchesSequentialIdDiffPrefixRejectionAndOverflowGua
         REQUIRE(input);
 
         struct DeterministicIds {
-            bool previous = loia::exchange(mu::engraving::MScore::test_mode, true);
+            bool previous = loia::exchange(mu::engraving::MScore::deterministic_ids, true);
 
-            ~DeterministicIds() { mu::engraving::MScore::test_mode = previous; }
+            ~DeterministicIds() { mu::engraving::MScore::deterministic_ids = previous; }
         } deterministic;
 
         auto batched = g_engine->open(input->as_span());

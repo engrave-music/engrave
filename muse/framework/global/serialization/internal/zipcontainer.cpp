@@ -696,11 +696,20 @@ void ZipContainer::Impl::add_entry(EntryType type, loia::StrView input_file_name
 
             switch (res) {
                 case Z_OK: data.resize(len); break;
-                case Z_MEM_ERROR:
-                    LOGW("Zip: Z_MEM_ERROR: Not enough memory to compress file, skipping");
-                    data.resize(0);
+                case Z_BUF_ERROR:
+                    // zlib's bound is exact, so this only repeats for inputs past uInt.
+                    if (len > loia::max_value<uInt>() / 2) {
+                        LOGW("Zip: entry too large to compress");
+                        status = ZipContainer::FILE_WRITE_ERROR;
+                        return;
+                    }
+                    len *= 2;
                     break;
-                case Z_BUF_ERROR: len *= 2; break;
+                default:
+                    // Never write an entry whose payload is not the deflated contents.
+                    LOGW("Zip: deflate failed with zlib error %d", res);
+                    status = ZipContainer::FILE_WRITE_ERROR;
+                    return;
             }
         } while (res == Z_BUF_ERROR);
     }

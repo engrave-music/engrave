@@ -180,15 +180,15 @@ EID EID::new_unique() {
     return EID(s_engine.next_u64(), s_engine.next_u64());
 }
 
-// FOR UNIT TESTING
-// EIDs are creates sequentially instead of randomly for test repeatability
+// With MScore::deterministic_ids, EIDs are created sequentially instead of randomly
+// so that two opens of the same file agree.
 
-EID EID::new_unique_test_mode(loia::u64 &max_val) {
+EID EID::new_unique_sequential(loia::u64 &max_val) {
     ++max_val;
     return EID(max_val, max_val);
 }
 
-void EID::update_max_val_test_mode(const EID &cur_eid, loia::u64 &max_val) {
+void EID::update_max_sequential_val(const EID &cur_eid, loia::u64 &max_val) {
     max_val = loia::max(max_val, cur_eid.first_);
     max_val = loia::max(max_val, cur_eid.second_);
 }

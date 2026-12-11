@@ -169,6 +169,23 @@ TEST("NativeSave/TestModeKeepsAuthoredOverridesAndOmitsGeometry") {
     }
 }
 
+TEST("NativeSave/WriterFailureCarriesItsDiagnostic") {
+    // The writer reports why it stopped; the export error used to say only that it failed.
+    auto document = open_path(corpus_file({".mscx"}));
+    REQUIRE(document);
+    auto &master = master_of(**document);
+    auto *note = first_note(master);
+    REQUIRE(note != nullptr);
+    master.eid_register()->remove_item(note);
+    REQUIRE(!note->eid().is_valid());
+    for (const auto format : {engrave::Format::MSCX, engrave::Format::MSCZ}) {
+        const auto saved = (*document)->export_score({.format = format});
+        REQUIRE(!saved, "{}", int(format));
+        CHECK(saved.error().code == engrave::ErrorCode::ENGINE_FAILURE, "{}", int(format));
+        CHECK(saved.error().message.contains("missing EID for Note"), "{}", saved.error().message.c_str());
+    }
+}
+
 TEST("NativeSave/LinkedPartEditSavesColdAndPreservesAppearanceUnlink") {
     using namespace mu::engraving;
     auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/linked_parts.mscx"));

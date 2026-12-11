@@ -524,11 +524,94 @@ TEST("EngineLifecycle/FontFailureReleasesInitializedRuntime") {
         engrave::Engine::create({.resources = g_resources, .fonts = loia::Vec<loia::String>::of(bad_font), .deterministic_ids = true});
     REQUIRE(!failed);
     CHECK(failed.error().code == ErrorCode::INVALID_INPUT);
+    CHECK(!mu::engraving::MScore::deterministic_ids);
     CHECK(!mu::engraving::MScore::test_mode);
 
     const auto retried = engrave::Engine::create({.resources = g_resources});
     REQUIRE(retried, "{}", retried.error().message.c_str());
     CHECK((*retried)->runtime_fonts().empty());
+}
+
+TEST("EngineLifecycle/DeterministicIdsChangeOnlyIds") {
+    // The legacy test mode skips pitch repair on read and drops environment data on
+    // export; deterministic ids must not switch it on.
+    const EngineLifecycle lifecycle;
+    auto engine = engrave::Engine::create({.resources = g_resources, .deterministic_ids = true});
+    REQUIRE(engine, "{}", engine.error().message.c_str());
+    CHECK(mu::engraving::MScore::deterministic_ids);
+    CHECK(!mu::engraving::MScore::test_mode);
+
+    auto created = (*engine)->create_document({.template_id = "Treble_Clef"});
+    REQUIRE(created, "{}", created.error().message.c_str());
+    CHECK(exported(**created, Format::MSCX).contains("<programVersion>"));
+    CHECK(exported(**created, Format::MUSIC_XML).contains("<instrument-sound>keyboard.piano</instrument-sound>"));
+
+    // tpc 14 is C, so read repair moves the inconsistent pitch 61 to 60.
+    const auto source = bytes_of(R"(<museScore version="5.00"><Score><Division>480</Division>
+<Part><Staff id="1"/><Instrument><trackName>Piano</trackName></Instrument></Part>
+<Staff id="1"><Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+<Chord><durationType>whole</durationType><Note><pitch>61</pitch><tpc>14</tpc></Note></Chord>
+</voice></Measure></Staff></Score></museScore>)");
+    auto first = (*engine)->open(source.as_span());
+    REQUIRE(first, "{}", first.error().message.c_str());
+    auto second = (*engine)->open(source.as_span());
+    REQUIRE(second, "{}", second.error().message.c_str());
+    const auto saved = exported(**first, Format::MSCX);
+    CHECK(saved.contains("<pitch>60</pitch>"));
+    CHECK(!saved.contains("<pitch>61</pitch>"));
+    CHECK(saved == exported(**second, Format::MSCX), "two opens of one file disagree");
+}
+
+TEST("EngineLifecycle/BadStartupDataFailsAndStaysRetryable") {
+    const EngineLifecycle lifecycle;
+    const auto id = loia::SteadyClock::now().since_epoch().as_ns();
+    const auto alternate = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), loia::format("engrave-bad-startup-{}", id));
+
+    struct Cleanup {
+        const loia::String &path;
+
+        ~Cleanup() { loia::ignore = engrave::fs::remove_all(path); }
+    } cleanup{alternate};
+
+    // Everything but the templates, which startup does not read.
+    const auto copy_tree = [](auto &&self, loia::StrView src, loia::StrView dst) -> void {
+        REQUIRE(engrave::fs::create_directories(dst).is_ok());
+        const auto entries = engrave::fs::list_directory(src);
+        REQUIRE(entries);
+        for (const auto &entry : *entries) {
+            if (entry.name == "templates") continue;
+            const auto target = engrave::fs::join(dst, entry.name);
+            if (engrave::fs::is_directory(entry.path))
+                self(self, entry.path, target);
+            else
+                REQUIRE(engrave::fs::copy_file(entry.path, target, true));
+        }
+    };
+    copy_tree(copy_tree, g_resources, alternate);
+
+    struct Case {
+        loia::StrView file;
+        loia::StrView bad;
+        loia::StrView message;
+    };
+
+    for (const Case c : {Case{"engraving/instruments/instruments.xml", "<museScore><instrument-group id=\"x\"></wrong></museScore>",
+                              "instrument templates"},
+                         Case{"fonts/fonts_figuredbass.xml", "<notMuseScore/>", "figured bass fonts"}}) {
+        INFO("{}", c.file);
+        const auto path = engrave::fs::join(alternate, c.file);
+        const auto good = engrave::fs::read_file_string(path);
+        REQUIRE(good);
+        REQUIRE(engrave::fs::write_file_string(path, c.bad).is_ok());
+        const auto failed = engrave::Engine::create({.resources = alternate});
+        REQUIRE(!failed);
+        CHECK(failed.error().code == ErrorCode::ENGINE_FAILURE);
+        CHECK(failed.error().message.contains(c.message), "{}", failed.error().message.c_str());
+        REQUIRE(engrave::fs::write_file_string(path, *good).is_ok());
+        // The failed attempt released the process-wide context.
+        const auto retried = engrave::Engine::create({.resources = alternate});
+        REQUIRE(retried, "{}", retried.error().message.c_str());
+    }
 }
 
 TEST("EngineLifecycle/CairoFontsRefreshAcrossResourceDirectories") {
@@ -634,8 +717,10 @@ TEST("EngineLifecycle/LastDocumentReleasesRuntimeForAnotherEngine") {
 
     sm_drumset->set_percussion_panel_columns(42);
     MScore::test_mode = true;
+    MScore::deterministic_ids = true;
     other.reset();
     CHECK(!MScore::test_mode);
+    CHECK(!MScore::deterministic_ids);
 
     auto second = engrave::Engine::create({.resources = g_resources});
     REQUIRE(second, "{}", second.error().message.c_str());

@@ -75,9 +75,12 @@ Err import_music_xmlfrom_buffer(Score *score, const loia::String & /*name*/, loi
         }
     }
 
-    // report result
-    const loia::String pass2_errors = pass2.errors();
-    if (!(pass1_errors.empty() && pass2_errors.empty())) {}
+    // Hand the parsers' messages to the caller's DiagScope<String>: they explain a
+    // failed import, and a caller may also surface them for a partial one.
+    loia::String errors = pass1_errors;
+    errors += pass2.errors();
+    while (!errors.empty() && errors.back() == '\n') errors.pop_back();
+    if (!errors.empty()) loia::emit_diag(loia::move(errors));
 
     return res;
 }

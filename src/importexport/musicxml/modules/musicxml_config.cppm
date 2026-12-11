@@ -9,8 +9,6 @@ export namespace mu::iex::musicxml {
 struct MusicXmlConfiguration {
     enum class MusicXmlExportBreaksType { ALL, MANUAL, NO };
 
-    void init();
-
     bool import_breaks() const;
     void set_import_breaks(bool value);
 

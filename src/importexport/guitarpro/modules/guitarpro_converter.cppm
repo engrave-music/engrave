@@ -152,6 +152,7 @@ private:
     loia::Vec<loia::Pair<Note *, SlideHammerOn>> slide_hammer_on_map;
 
     GPMasterBar::TimeSig last_time_sig;
+    bool inside_free_time_ = false;
     GPMasterBar::TripletFeelType last_triplet_feel = GPMasterBar::TripletFeelType::NONE;
     loia::HashMap<loia::usize, GPMasterBar::KeySig> last_key_sigs;
     loia::Vec<loia::Pair<Measure *, GPMasterBar::Fermata>> fermatas;

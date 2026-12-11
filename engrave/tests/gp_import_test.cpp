@@ -109,6 +109,36 @@ TEST("GuitarProImport/EveryTestDataFileOpensOrReturnsAnError") {
     for (const loia::String &name : malformed_fixtures) CHECK(rejected.contains(name), "{} is malformed but opened", name);
 }
 
+// Tracks of the "Free time" staff texts, in score order.
+loia::Vec<mu::engraving::track_idx_t> free_time_tracks(mu::engraving::Score *score) {
+    loia::Vec<mu::engraving::track_idx_t> tracks;
+    for (mu::engraving::Measure *measure = score->first_measure(); measure; measure = measure->next_measure())
+        for (mu::engraving::Segment *segment = measure->first(); segment; segment = segment->next())
+            for (mu::engraving::EngravingItem *item : segment->annotations())
+                if (item->is_staff_text() && mu::engraving::to_staff_text(item)->plain_text() == "Free time")
+                    tracks.push_back(item->track());
+    loia::sort(tracks.begin(), tracks.end());
+    return tracks;
+}
+
+TEST("GuitarProImport/FreeTimeStateDoesNotLeakIntoTheNextImport") {
+    // free-time.gp ends inside free time; a second import must mark its own start again.
+    const loia::String path = engrave::fs::join(test_data(), "free-time.gp");
+    for (int pass = 0; pass < 2; ++pass) {
+        INFO("import {}", pass);
+        auto document = g_engine->open(path);
+        REQUIRE(document, "{}", document.error().message.c_str());
+        CHECK(free_time_tracks(engrave::DocAccess::master_score(**document)) == loia::Vec<mu::engraving::track_idx_t>::of(0u));
+    }
+}
+
+TEST("GuitarProImport/FreeTimeMarksEveryStaff") {
+    // Two staves, two free-time sections: each staff carries both marks.
+    auto document = g_engine->open(engrave::fs::join(test_data(), "barline-last-measure.gp"));
+    REQUIRE(document, "{}", document.error().message.c_str());
+    CHECK(free_time_tracks(engrave::DocAccess::master_score(**document)) == loia::Vec<mu::engraving::track_idx_t>::of(0u, 0u, 4u, 4u));
+}
+
 struct SlideImporter : mu::iex::guitarpro::GuitarPro3 {
     explicit SlideImporter(mu::engraving::MasterScore *s) : GuitarPro3(s, 300) { slurs.resize(s->nstaves(), nullptr); }
 

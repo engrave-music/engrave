@@ -128,6 +128,7 @@ void EngineContext::Impl::teardown() noexcept {
     if (engraving_fonts) (*engraving_fonts)->deinit();
     engraving_fonts.reset();
     MScore::test_mode = false;
+    MScore::deterministic_ids = false;
 
     if (assets) {
         FontMetrics::set_provider(nullptr);
@@ -172,20 +173,22 @@ engrave::Result<loia::Box<EngineContext>> EngineContext::create(loia::StrView as
 
     register_builtin_fonts((*d.assets)->fonts_database(), **d.engraving_fonts);
 
-    (*d.configuration)->init();
     DefaultStyle::instance()->init((*d.configuration)->default_style_file_path(), (*d.configuration)->part_style_file_path(),
                                    (*d.configuration)->default_page_size());
     StaffType::init_staff_types((*d.configuration)->default_color());
 
     Drumset::init_drumset();
-    FiguredBass::read_config_file(loia::String());
+    // Returning drops `context`, whose destructor tears the partial state down.
+    if (!FiguredBass::read_config_file(loia::String())) {
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::ENGINE_FAILURE, "Failed to load the figured bass fonts"});
+    }
     FretDiagram::clear_harmony_caches();
-
-    (*d.music_xml)->init();
 
     d.images = loia::make_box<ImageStore>();
     d.catalog = loia::make_box<InstrumentCatalog>();
-    load_instrument_templates(":/engraving/instruments/instruments.xml");
+    if (!load_instrument_templates(":/engraving/instruments/instruments.xml")) {
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::ENGINE_FAILURE, "Failed to load the instrument templates"});
+    }
     return context;
 }
 

@@ -19,7 +19,8 @@ struct OnImportDiagnostic {
 
     using Reply = ImportRecovery;
 
-    static inline Reply default_handle(const Request &) noexcept { return ImportRecovery::Skip; }
+    // Without a handler, a diagnostic fails the import.
+    static inline Reply default_handle(const Request &) noexcept { return ImportRecovery::Abort; }
 };
 
 static_assert(loia::EffectTag<OnImportDiagnostic>);

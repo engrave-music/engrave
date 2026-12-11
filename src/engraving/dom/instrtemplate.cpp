@@ -686,6 +686,10 @@ bool load_instrument_templates(loia::StrView instr_templates_path) {
         }
     }
 
+    if (e.is_error()) {
+        LOGE() << "Malformed instrument templates in " << instr_templates_path << ": " << e.error_string();
+        return false;
+    }
     return true;
 }
 

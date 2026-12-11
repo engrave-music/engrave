@@ -893,7 +893,7 @@ bool FiguredBass::read_config_file(const loia::String &file_name) {
                     e.unknown();
                 }
             }
-            return true;
+            return !e.is_error();
         }
     }
     return false;

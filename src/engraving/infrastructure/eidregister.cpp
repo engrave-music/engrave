@@ -157,9 +157,9 @@ void EIDRegister::reset_slot(DomId id) {
 }
 
 EID EIDRegister::new_eid(bool sequential) {
-    EID eid = MScore::test_mode && sequential ? EID::new_unique_test_mode(max_val_test_mode_) : EID::new_unique();
+    EID eid = MScore::deterministic_ids && sequential ? EID::new_unique_sequential(max_sequential_val_) : EID::new_unique();
     while (eid_to_id_.contains(eid))
-        eid = MScore::test_mode && sequential ? EID::new_unique_test_mode(max_val_test_mode_) : EID::new_unique();
+        eid = MScore::deterministic_ids && sequential ? EID::new_unique_sequential(max_sequential_val_) : EID::new_unique();
     return eid;
 }
 
@@ -194,7 +194,7 @@ bool EIDRegister::register_item_eid(const EID &eid, const EngravingObject *item)
         if (meta.eid.is_valid()) eid_to_id_.erase(meta.eid);
         meta.eid = eid;
     }
-    if (MScore::test_mode) EID::update_max_val_test_mode(eid, max_val_test_mode_);
+    if (MScore::deterministic_ids) EID::update_max_sequential_val(eid, max_sequential_val_);
     return true;
 }
 
@@ -207,7 +207,7 @@ EID EIDRegister::resolve_carrier_eid(const EID &eid) {
         ++repairs_.duplicate;
         return new_eid();
     }
-    if (MScore::test_mode) EID::update_max_val_test_mode(eid, max_val_test_mode_);
+    if (MScore::deterministic_ids) EID::update_max_sequential_val(eid, max_sequential_val_);
     return eid;
 }
 

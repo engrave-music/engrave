@@ -24,18 +24,6 @@ module engrave.iex.musicxml;
 
 using namespace mu::iex::musicxml;
 
-void MusicXmlConfiguration::init() {
-    import_breaks_ = true;
-    import_layout_ = true;
-    export_layout_ = true;
-    export_mu3_compat_ = false;
-    export_breaks_type_ = MusicXmlExportBreaksType::ALL;
-    export_invisible_elements_ = false;
-    need_use_default_font_ = false;
-    need_ask_about_applying_new_style_ = true;
-    infer_text_type_ = false;
-}
-
 bool MusicXmlConfiguration::import_breaks() const { return import_breaks_; }
 
 void MusicXmlConfiguration::set_import_breaks(bool value) { import_breaks_ = value; }
