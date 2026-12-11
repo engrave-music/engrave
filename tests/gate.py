@@ -648,6 +648,26 @@ def main():
             a.assets,
         ],
     )
+    rev = subprocess.check_output(["git", "-C", str(a.engine_source), "rev-parse", "HEAD"], text=True).strip()[:7]
+    if not a.goldens_only:
+        # BUILD module deps are generated from import declarations; a stale file fails here, before the build.
+        run(
+            "module-deps",
+            [
+                sys.executable,
+                "-B",
+                a.engine_source / "tools/gen_module_deps.py",
+                "--check",
+                "--package-root",
+                a.engine_source,
+                "--bazel",
+                _find_bazel(env_prefix),
+                f"--query-arg=--repository_cache={a.repo_cache}",
+                "--query-arg=--repo_contents_cache=",
+                f"--query-arg=--repo_env=ENGRAVE_GIT_REVISION={rev}",
+            ],
+            cwd=a.engine_source,
+        )
     if not a.skip_build:
         if not a.goldens_only and manifest.is_file() and not (env_prefix / "fonts/Ubuntu-M.ttf").is_file():
             run("pixi-install", ["pixi", "install", "--locked", "--manifest-path", manifest])
@@ -655,7 +675,6 @@ def main():
         a.repo_cache.mkdir(parents=True, exist_ok=True)
         a.disk_cache.mkdir(parents=True, exist_ok=True)
         a.build_dir.mkdir(parents=True, exist_ok=True)
-        rev = subprocess.check_output(["git", "-C", str(a.engine_source), "rev-parse", "HEAD"], text=True).strip()[:7]
         with tempfile.NamedTemporaryFile(dir=a.build_dir, prefix=".bep-", suffix=".json", delete=False) as tf:
             bep_path = Path(tf.name)
         try:
@@ -945,6 +964,13 @@ def main():
         dict(
             name="pid-support-generator",
             command=[sys.executable, "-B", a.engine_source / "tools/test_gen_pid_support.py"],
+            cwd=a.engine_source / "tools",
+        )
+    )
+    tasks.append(
+        dict(
+            name="module-deps-generator",
+            command=[sys.executable, "-B", a.engine_source / "tools/test_gen_module_deps.py"],
             cwd=a.engine_source / "tools",
         )
     )

@@ -73,6 +73,10 @@ from MuseScore core and consumed by `engrave-mcp` as `vendor/engrave`.
     (`tests/data/golden` + `tests/data/golden/allow.json`) when musical
     fidelity, audio quality, and MuseScore 4.6–5.0 interop are verified and the
     delta is justified.
+- **Module deps**: module targets take `deps`, `implementation_deps`, and
+  `src_imports` from the generated `bazel/module_deps.bzl`
+  (`tools/gen_module_deps.py`, from `import` lines; `tests/gate.py` runs
+  `--check`). Only non-module deps are written by hand in `BUILD.bazel`.
 - **Formatting & linting**: Keep owned C++ files formatted (`tools/format.py`)
   and lint-clean (`tools/lint.py`, using `clice 1.2+` for modular C++23 units).
   Keep public `engrave/modules/` interfaces (`engrave`, `engrave.fs`,

@@ -1,0 +1,27 @@
+{
+  "$comment": "Inputs of tools/gen_module_deps.py: providers of modules from other repositories, and how #if conditions around imports are decided.",
+  "externals": {
+    "loia": "@loia",
+    "loia.alloc": "@loia//:alloc",
+    "loia.compare": "@loia//:compare",
+    "loia.containers": "@loia//:containers",
+    "loia.containers.hash": "@loia//:containers_hash",
+    "loia.containers.seq": "@loia//:containers_seq",
+    "loia.containers.tree": "@loia//:containers_tree",
+    "loia.core": "@loia//:core",
+    "loia.initializer_list": "@loia//:initializer_list",
+    "loia.json": "@loia//:json",
+    "loia.json_meta": "@loia//:json_meta",
+    "loia.mem": "@loia//:mem",
+    "loia.new_ops": "@loia//:new_ops",
+    "loia.reflect": "@loia//:reflect",
+    "loia.sys": "@loia//:sys",
+    "loia.test": "@loia//:test",
+    "loia.text": "@loia//:text",
+    "loia.xml": "@loia//:xml"
+  },
+  "local_macros": ["TEST_HAS_ENGRAVING"],
+  "config_macros": {
+    "ENGRAVE_PLAYBACK_HARNESS": "//bazel:playback_harness_enabled"
+  }
+}
