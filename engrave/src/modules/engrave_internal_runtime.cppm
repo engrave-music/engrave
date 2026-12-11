@@ -117,6 +117,23 @@ struct ScoreMetadataTrack {
     bool force_mute = false;
 };
 
+// The scalar header fields of score_metadata, derived the same way without
+// building the JSON (lyrics, parts, frames, tracks and excerpts are left out).
+struct ScoreSummary {
+    loia::String title;
+    loia::String subtitle;
+    loia::String composer;
+    loia::String poet;
+    loia::String timesig;
+    loia::String mscore_version;
+    int file_version = 0;
+    int measures = 0;
+    int keysig = 0;
+    int duration = 0; // seconds, repeats expanded
+};
+
+ScoreSummary score_summary(const mu::engraving::Score &score);
+
 // Emits score metadata with "tracks" populated from the score's actual tracks
 // (via score_audio_track_info) in deterministic score order. The base overload
 // has no audiosettings.json context, so it reports neutral output values and

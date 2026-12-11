@@ -390,7 +390,7 @@ struct MusicXmlParserPass2 {
 
     inline const MusicXmlConfiguration *configuration() const { return pass1_.configuration(); }
 
-    engraving::Err parse(loia::Span<const loia::u8> data);
+    engraving::Err parse(const muse::XmlStreamReader &parsed);
 
     inline loia::String errors() const { return errors_; }
 

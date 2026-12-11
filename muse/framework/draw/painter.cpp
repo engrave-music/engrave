@@ -585,6 +585,27 @@ struct Painter::Impl {
     loia::HashMap<unsigned int, CachedSurface> surfaces;
     PainterError error;
 
+    // HarfBuzz output for one shaped code point, in font units (the shaping scale is
+    // the face's units per em, so it does not depend on the font size).
+    struct SymbolGlyph {
+        unsigned int index = 0;
+        int x_offset = 0;
+        int y_offset = 0;
+        int x_advance = 0;
+        int y_advance = 0;
+    };
+
+    // Shaped code points of one face. The entry is held so its address, the key,
+    // cannot be reused by another face while this painter lives.
+    struct SymbolFace {
+        loia::Arc<FtFaceEntry> entry;
+        loia::HashMap<loia::u32, loia::Vec<SymbolGlyph>> shaped;
+    };
+
+    loia::Vec<SymbolFace> symbol_faces;
+    // Font options by antialiasing state, created once and copied into the context.
+    loia::Array<cairo_font_options_t *, 2> font_options{};
+
     Impl(cairo_t *context, CairoFontCache &font_cache, double device_dpi);
     ~Impl();
 
@@ -649,6 +670,8 @@ private:
     bool apply_device_clip_rects(loia::Span<const cairo_rectangle_t> rects);
     void clear_user_clip();
 
+    template <typename Emit>
+    bool with_shaped_glyphs(const FtFaceEntry &entry, loia::StrView text, Emit emit);
     loia::Optional<ShapedLine> shape_text(const FtFaceEntry &entry, const Font &font, loia::StrView text);
     loia::Optional<double> measure_text(const FtFaceEntry &entry, const Font &font, loia::StrView text);
     loia::Vec<loia::String> wrap_paragraph(const FtFaceEntry &entry, const Font &font, loia::StrView paragraph, double max_width,
@@ -656,6 +679,8 @@ private:
     loia::Vec<ShapedLine> layout_lines(const FtFaceEntry &entry, const Font &font, loia::StrView text, const RectF &rect,
                                        TextFlags text_flags);
     bool apply_font_state(const CachedFont &cached, const Font &font, double pixel_size);
+    const loia::Vec<SymbolGlyph> *shape_symbol(const CachedFont &cached, char32_t ucs4_code);
+    void draw_symbol_glyphs(const CachedFont &cached, const Font &font, const PointF &point, char32_t ucs4_code);
     void draw_text_decorations(const FtFaceEntry &entry, const Font &font, double pixel_size, double x, double baseline, double width);
     void draw_shaped_line(const CachedFont &cached, const Font &font, const ShapedLine &line, double x, double baseline, bool justify,
                           double target_width);
@@ -724,6 +749,9 @@ Painter::Impl::~Impl() {
             cairo_surface_destroy(item.second.surface);
             item.second.surface = nullptr;
         }
+    }
+    for (cairo_font_options_t *options : font_options) {
+        if (options) cairo_font_options_destroy(options);
     }
 }
 
@@ -1496,6 +1524,43 @@ void Painter::Impl::draw_polygon(const PointF *points, loia::usize point_count, 
     ensure_ok("drawPolygon");
 }
 
+// Keep the font units and HarfBuzz features identical for text and cached symbols.
+template <typename Emit>
+bool Painter::Impl::with_shaped_glyphs(const FtFaceEntry &entry, loia::StrView text, Emit emit) {
+    hb_font_t *hb_font = hb_font_create(entry.hb);
+    if (!hb_font) {
+        set_error(PainterError::Kind::Runtime, "Painter: hb_font_create failed");
+        return false;
+    }
+    hb_font_set_scale(hb_font, static_cast<int>(entry.hb_upem), static_cast<int>(entry.hb_upem));
+
+    hb_buffer_t *buffer = hb_buffer_create();
+    if (!buffer) {
+        hb_font_destroy(hb_font);
+        set_error(PainterError::Kind::Runtime, "Painter: hb_buffer_create failed");
+        return false;
+    }
+
+    hb_buffer_add_utf8(buffer, text.data(), static_cast<int>(text.size()), 0, static_cast<int>(text.size()));
+    hb_buffer_guess_segment_properties(buffer);
+    hb_shape(hb_font, buffer, nullptr, 0);
+
+    unsigned int count = 0;
+    const hb_glyph_info_t *infos = hb_buffer_get_glyph_infos(buffer, &count);
+    const hb_glyph_position_t *positions = hb_buffer_get_glyph_positions(buffer, nullptr);
+    if (count > 0 && (!infos || !positions)) {
+        hb_buffer_destroy(buffer);
+        hb_font_destroy(hb_font);
+        set_error(PainterError::Kind::Runtime, "Painter: HarfBuzz returned an incomplete glyph buffer");
+        return false;
+    }
+
+    emit(count, infos, positions);
+    hb_buffer_destroy(buffer);
+    hb_font_destroy(hb_font);
+    return true;
+}
+
 loia::Optional<ShapedLine> Painter::Impl::shape_text(const FtFaceEntry &entry, const Font &font, loia::StrView text) {
     ShapedLine line;
     line.text = text;
@@ -1513,68 +1578,41 @@ loia::Optional<ShapedLine> Painter::Impl::shape_text(const FtFaceEntry &entry, c
     }
     const double scale = *pixel_size / double(entry.hb_upem ? entry.hb_upem : entry.ft_upem);
 
-    hb_font_t *hb_font = hb_font_create(entry.hb);
-    if (!hb_font) {
-        set_error(PainterError::Kind::Runtime, "Painter: hb_font_create failed");
-        return loia::nullopt;
-    }
-    hb_font_set_scale(hb_font, static_cast<int>(entry.hb_upem), static_cast<int>(entry.hb_upem));
+    const bool ok =
+        with_shaped_glyphs(entry, text, [&](unsigned int count, const hb_glyph_info_t *infos, const hb_glyph_position_t *positions) {
+            line.glyphs.reserve(count);
+            line.clusters.reserve(count);
 
-    hb_buffer_t *buffer = hb_buffer_create();
-    if (!buffer) {
-        hb_font_destroy(hb_font);
-        set_error(PainterError::Kind::Runtime, "Painter: hb_buffer_create failed");
-        return loia::nullopt;
-    }
+            double pen_x = 0.0;
+            double pen_y = 0.0;
+            for (unsigned int i = 0; i < count; ++i) {
+                const double x_offset_value = double(positions[i].x_offset) * scale;
+                const double y_offset_value = double(positions[i].y_offset) * scale;
 
-    hb_buffer_add_utf8(buffer, text.data(), static_cast<int>(text.size()), 0, static_cast<int>(text.size()));
-    hb_buffer_guess_segment_properties(buffer);
-    hb_shape(hb_font, buffer, nullptr, 0);
+                cairo_glyph_t glyph;
+                glyph.index = static_cast<unsigned long>(infos[i].codepoint);
+                glyph.x = pen_x + x_offset_value;
+                glyph.y = pen_y - y_offset_value;
+                line.glyphs.push_back(glyph);
+                line.clusters.push_back(static_cast<unsigned int>(infos[i].cluster));
 
-    unsigned int count = 0;
-    const hb_glyph_info_t *infos = hb_buffer_get_glyph_infos(buffer, &count);
-    const hb_glyph_position_t *positions = hb_buffer_get_glyph_positions(buffer, nullptr);
-    if (count > 0 && (!infos || !positions)) {
-        hb_buffer_destroy(buffer);
-        hb_font_destroy(hb_font);
-        set_error(PainterError::Kind::Runtime, "Painter: HarfBuzz returned an incomplete glyph buffer");
-        return loia::nullopt;
-    }
+                pen_x += double(positions[i].x_advance) * scale;
+                // HarfBuzz y advances point up; Cairo user space points down.
+                pen_y -= double(positions[i].y_advance) * scale;
+            }
 
-    line.glyphs.reserve(count);
-    line.clusters.reserve(count);
-
-    double pen_x = 0.0;
-    double pen_y = 0.0;
-    for (unsigned int i = 0; i < count; ++i) {
-        const double x_offset_value = double(positions[i].x_offset) * scale;
-        const double y_offset_value = double(positions[i].y_offset) * scale;
-
-        cairo_glyph_t glyph;
-        glyph.index = static_cast<unsigned long>(infos[i].codepoint);
-        glyph.x = pen_x + x_offset_value;
-        glyph.y = pen_y - y_offset_value;
-        line.glyphs.push_back(glyph);
-        line.clusters.push_back(static_cast<unsigned int>(infos[i].cluster));
-
-        pen_x += double(positions[i].x_advance) * scale;
-        // HarfBuzz y advances point up; Cairo user space points down.
-        pen_y -= double(positions[i].y_advance) * scale;
-    }
-
-    if (pen_x < 0.0) {
-        // RTL shaping can produce a negative pen position; shift the visual
-        // run so the line origin stays at zero.
-        for (cairo_glyph_t &glyph : line.glyphs) {
-            glyph.x -= pen_x;
-        }
-        line.width = -pen_x;
-    } else {
-        line.width = pen_x;
-    }
-
-    hb_buffer_destroy(buffer);
-    hb_font_destroy(hb_font);
+            if (pen_x < 0.0) {
+                // RTL shaping can produce a negative pen position; shift the visual
+                // run so the line origin stays at zero.
+                for (cairo_glyph_t &glyph : line.glyphs) {
+                    glyph.x -= pen_x;
+                }
+                line.width = -pen_x;
+            } else {
+                line.width = pen_x;
+            }
+        });
+    if (!ok) return loia::nullopt;
     return line;
 }
 
@@ -1716,12 +1754,21 @@ bool Painter::Impl::apply_font_state(const CachedFont &cached, const Font &font,
     cairo_set_font_face(cr, *face);
     cairo_set_font_size(cr, pixel_size);
 
-    cairo_font_options_t *options = cairo_font_options_create();
-    cairo_font_options_set_antialias(options, state.antialiasing ? CAIRO_ANTIALIAS_GRAY : CAIRO_ANTIALIAS_NONE);
-    cairo_font_options_set_hint_style(options, CAIRO_HINT_STYLE_NONE);
-    cairo_font_options_set_hint_metrics(options, CAIRO_HINT_METRICS_OFF);
+    cairo_font_options_t *&options = font_options[state.antialiasing ? 1u : 0u];
+    if (!options) {
+        cairo_font_options_t *created = cairo_font_options_create();
+        cairo_font_options_set_antialias(created, state.antialiasing ? CAIRO_ANTIALIAS_GRAY : CAIRO_ANTIALIAS_NONE);
+        cairo_font_options_set_hint_style(created, CAIRO_HINT_STYLE_NONE);
+        cairo_font_options_set_hint_metrics(created, CAIRO_HINT_METRICS_OFF);
+        if (cairo_font_options_status(created) != CAIRO_STATUS_SUCCESS) {
+            // An allocation failure: apply it once (Cairo records the error) and do not keep it.
+            cairo_set_font_options(cr, created);
+            cairo_font_options_destroy(created);
+            return ensure_ok("font");
+        }
+        options = created;
+    }
     cairo_set_font_options(cr, options);
-    cairo_font_options_destroy(options);
 
     return ensure_ok("font");
 }
@@ -1952,11 +1999,122 @@ void Painter::Impl::draw_text(const RectF &rect, Alignment alignment, TextFlags 
     ensure_ok("drawText");
 }
 
+const loia::Vec<Painter::Impl::SymbolGlyph> *Painter::Impl::shape_symbol(const CachedFont &cached, char32_t ucs4_code) {
+    const FtFaceEntry &entry = *cached.entry;
+    SymbolFace *face = nullptr;
+    for (SymbolFace &candidate : symbol_faces) {
+        if (candidate.entry.get() == &entry) {
+            face = &candidate;
+            break;
+        }
+    }
+    if (!face) {
+        symbol_faces.push_back(SymbolFace{cached.entry, {}});
+        face = &symbol_faces.back();
+    }
+    const auto key = static_cast<loia::u32>(ucs4_code);
+    if (const auto found = face->shaped.find(key); found != face->shaped.end()) {
+        return &found->second;
+    }
+
+    // Shape exactly as shape_text() shapes the code point's UTF-8 text.
+    const loia::String text = text_ops::from_ucs4(ucs4_code);
+    loia::Vec<SymbolGlyph> glyphs;
+    const bool ok =
+        with_shaped_glyphs(entry, text, [&](unsigned int count, const hb_glyph_info_t *infos, const hb_glyph_position_t *positions) {
+            glyphs.reserve(count);
+            for (unsigned int i = 0; i < count; ++i) {
+                glyphs.push_back(
+                    {infos[i].codepoint, positions[i].x_offset, positions[i].y_offset, positions[i].x_advance, positions[i].y_advance});
+            }
+        });
+    if (!ok) return nullptr;
+    return &face->shaped.emplace(key, loia::move(glyphs)).first->second;
+}
+
+// draw_text_at_point() for a one-line, one-code-point text with its shaping cached:
+// the same glyph positions, font state, colour and decorations, without the text,
+// paragraph and HarfBuzz buffers of the general path.
+void Painter::Impl::draw_symbol_glyphs(const CachedFont &cached, const Font &font, const PointF &point, char32_t ucs4_code) {
+    const FtFaceEntry &entry = *cached.entry;
+    const auto pixel_size = font_size_pixels(font);
+    if (!pixel_size) {
+        return;
+    }
+    const loia::Vec<SymbolGlyph> *shaped = shape_symbol(cached, ucs4_code);
+    if (!shaped || shaped->empty()) {
+        return;
+    }
+    const double scale = *pixel_size / double(entry.hb_upem ? entry.hb_upem : entry.ft_upem);
+
+    constexpr loia::usize inline_glyphs = 4;
+    loia::Array<cairo_glyph_t, inline_glyphs> local{};
+    loia::Vec<cairo_glyph_t> spilled;
+    cairo_glyph_t *glyphs = local.data();
+    if (shaped->size() > inline_glyphs) {
+        spilled.resize(shaped->size());
+        glyphs = spilled.data();
+    }
+    double pen_x = 0.0;
+    double pen_y = 0.0;
+    for (loia::usize i = 0; i < shaped->size(); ++i) {
+        const SymbolGlyph &source = (*shaped)[i];
+        const double x_offset_value = double(source.x_offset) * scale;
+        const double y_offset_value = double(source.y_offset) * scale;
+        glyphs[i].index = static_cast<unsigned long>(source.index);
+        glyphs[i].x = pen_x + x_offset_value;
+        glyphs[i].y = pen_y - y_offset_value;
+        pen_x += double(source.x_advance) * scale;
+        pen_y -= double(source.y_advance) * scale;
+    }
+    double width = pen_x;
+    if (pen_x < 0.0) {
+        for (loia::usize i = 0; i < shaped->size(); ++i) glyphs[i].x -= pen_x;
+        width = -pen_x;
+    }
+
+    if (!apply_font_state(cached, font, *pixel_size)) {
+        return;
+    }
+    set_source_color(state.pen.color());
+    const double x = point.x();
+    const double baseline = point.y();
+    for (loia::usize i = 0; i < shaped->size(); ++i) {
+        glyphs[i].x += x;
+        glyphs[i].y += baseline;
+    }
+    cairo_show_glyphs(cr, glyphs, static_cast<int>(shaped->size()));
+    if (!ensure_ok("drawText")) {
+        return;
+    }
+    draw_text_decorations(entry, font, *pixel_size, x, baseline, width);
+}
+
 void Painter::Impl::draw_symbol(const PointF &point, char32_t ucs4_code) {
     if (failed() || !active) [[unlikely]] {
         return;
     }
-    draw_text(point, text_ops::from_ucs4(ucs4_code));
+    // Text that normalization or paragraph splitting would change, and values that
+    // are not Unicode scalars, take the general text path.
+    const bool plain_scalar = ucs4_code != 0 && ucs4_code != U'\r' && ucs4_code != U'\n' && ucs4_code != U'\t' && ucs4_code <= 0x10FFFF &&
+                              (ucs4_code < 0xD800 || ucs4_code > 0xDFFF);
+    if (!plain_scalar) {
+        draw_text(point, text_ops::from_ucs4(ucs4_code));
+        return;
+    }
+    if (!ensure_ok("drawText")) {
+        return;
+    }
+    if (!finite_point(point)) {
+        set_error(PainterError::Kind::InvalidArgument, "Painter: drawText point is not finite");
+        return;
+    }
+    const auto cached = face_for(state.font);
+    if (!cached) {
+        return;
+    }
+    draw_symbol_glyphs(**cached, state.font, point, ucs4_code);
+    ensure_ok("drawText");
 }
 
 cairo_surface_t *Painter::Impl::pixmap_surface(const Pixmap &pm) {

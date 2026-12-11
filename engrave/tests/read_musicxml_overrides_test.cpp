@@ -492,3 +492,48 @@ TEST("Read/AuthoredChildOverridesSurviveLayoutDiscardAndReopen") {
     REQUIRE(restored_chord->stem() != nullptr);
     CHECK(restored_chord->stem()->offset / copy.style().spatium() == PointF(0.25, -0.5));
 }
+
+TEST("Read/MusicXmlPassesHaveIndependentCursorsOnOneDocument") {
+    muse::XmlStreamReader parsed("<score-partwise><part-list/><part/></score-partwise>");
+    REQUIRE(parsed.read_next_start_element());
+    const auto root_name = parsed.name();
+    REQUIRE(parsed.read_next_start_element());
+    muse::XmlStreamReader first, second;
+    first.share_document(parsed);
+    second.share_document(first);
+    REQUIRE(first.read_next_start_element());
+    REQUIRE(second.read_next_start_element());
+    CHECK(first.name().data() == root_name.data());
+    CHECK(second.name().data() == root_name.data());
+    parsed.set_data("<replacement/>");
+    first.raise_error("first pass");
+    CHECK(!second.is_error());
+    REQUIRE(second.read_next_start_element());
+    CHECK(second.name() == "part-list");
+    second.skip_current_element();
+    REQUIRE(second.read_next_start_element());
+    CHECK(second.name() == "part");
+}
+
+TEST("Read/MusicXmlSlurStopsPrecedeStartsAtSharedChord") {
+    constexpr loia::StrView xml = R"(<score-partwise version="4.0">
+<part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+<part id="P1"><measure number="1"><attributes><divisions>1</divisions></attributes>
+<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type><notations><slur type="start" number="1"/></notations></note>
+<note><pitch><step>D</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type><notations><slur type="stop" number="1"/><slur type="start" number="2"/></notations></note>
+<note><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type><notations><slur type="stop" number="2"/></notations></note>
+</measure></part></score-partwise>)";
+    auto opened = g_engine->open(as_bytes(xml), {.format = engrave::Format::MUSIC_XML});
+    REQUIRE(opened);
+    const auto bytes = (*opened)->export_score({.format = engrave::Format::MUSIC_XML});
+    REQUIRE(bytes);
+    muse::XmlStreamReader reader(*bytes);
+    loia::Vec<loia::String> marks;
+    int note = 0;
+    while (reader.read_next() != muse::XmlStreamReader::INVALID) {
+        if (!reader.is_start_element()) continue;
+        if (reader.name() == "note") ++note;
+        if (reader.name() == "slur") marks.push_back(loia::format("{} {} {}", note, reader.attribute("type"), reader.attribute("number")));
+    }
+    CHECK(marks == loia::Vec<loia::String>::of("1 start 1", "2 stop 1", "2 start 1", "3 stop 1"));
+}

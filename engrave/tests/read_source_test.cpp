@@ -239,3 +239,71 @@ TEST("Read/DeletingSnappedItemDisconnectsTheSurvivingItem") {
     CHECK(!first->ldata()->snapped_after());
     CHECK(master.layout_state.whole_count + master.layout_state.range_count == 0u);
 }
+
+TEST("Read/OutlineMetadataAndMeasureIdsMatchForMasterAndExcerpt") {
+    auto opened = g_engine->open(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/golden/linked_parts.mscx"));
+    REQUIRE(opened);
+    auto &doc = **opened;
+    auto &master = master_of(doc);
+    REQUIRE(!master.excerpts().empty());
+    for (auto *score : master.score_list()) {
+        auto selection = engrave::selection_of(*score);
+        const auto outline = doc.outline(selection);
+        const auto ids = doc.measure_ids(selection);
+        REQUIRE(outline);
+        REQUIRE(ids);
+        REQUIRE(ids->size() == outline->measures.size());
+        for (loia::usize i = 0; i < ids->size(); ++i) CHECK((*ids)[i] == outline->measures[i].id);
+        const auto metadata = music::score_metadata(score, loia::Span<const music::ScoreMetadataTrack>{});
+        const auto text = [&](loia::StrView key) { return music::json_as<loia::String>(music::json_at(metadata, key)); };
+        CHECK(outline->title == text("title"));
+        CHECK(outline->subtitle == text("subtitle"));
+        CHECK(outline->composer == text("composer"));
+        CHECK(outline->poet == text("poet"));
+        CHECK(outline->timesig == text("timesig"));
+        CHECK(outline->mscore_version == text("mscoreVersion"));
+        CHECK(outline->file_version == music::json_as<int>(music::json_at(metadata, "fileVersion")));
+        CHECK(outline->key == music::json_as<int>(music::json_at(metadata, "keysig")));
+        CHECK(outline->measure_count == music::json_as<int>(music::json_at(metadata, "measures")));
+        CHECK(outline->duration == music::json_as<double>(music::json_at(metadata, "duration")));
+        CHECK(!outline->pages);
+        CHECK(layout_count(*score) == 0u);
+    }
+}
+
+TEST("Read/PagedGeometryValidatesCursorBeforeLayout") {
+    auto opened = g_engine->open(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/golden/linked_parts.mscx"));
+    REQUIRE(opened);
+    auto &doc = **opened;
+    auto &master = master_of(doc);
+    engrave::Query query;
+    query.types = loia::Vec<loia::String>::of("Note");
+    query.props = loia::Vec<loia::String>::of("pitch");
+    query.layout_boxes = true;
+    query.cursor = loia::max_value<loia::usize>();
+    expect_code(doc.query(query), ErrorCode::INVALID_ARGUMENT, "cursor past last note");
+    CHECK(layout_count(master) == 0u);
+    query.cursor = 0;
+    query.limit = engrave::max_query_results;
+    const auto full = doc.query(query);
+    REQUIRE(full);
+    REQUIRE(full->elements.size() > 1u);
+    query.cursor = 1;
+    query.limit = 1;
+    const auto page = doc.query(query);
+    REQUIRE(page);
+    REQUIRE(page->elements.size() == 1u);
+    CHECK(page->total == full->total);
+    const auto &row = page->elements.front();
+    const auto &expected = full->elements[1];
+    CHECK(row.id == expected.id);
+    CHECK(row.tick == expected.tick);
+    CHECK(row.parent == expected.parent);
+    CHECK(row.links == expected.links);
+    REQUIRE(row.box);
+    REQUIRE(expected.box);
+    CHECK(row.box->page == expected.box->page);
+    CHECK(row.box->x == expected.box->x);
+    REQUIRE(row.props.size() == 1u);
+    CHECK(row.props.front().value == expected.props.front().value);
+}

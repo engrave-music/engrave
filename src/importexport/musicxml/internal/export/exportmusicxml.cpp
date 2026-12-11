@@ -145,8 +145,58 @@ private:
 //   slur handler -- prints <slur> tags
 //---------------------------------------------------------
 
+// The score's spanners in spanner-map order, with the positions of the slurs that
+// start or end at each element and of the spanners that end at each tick, so a
+// chord or segment visits only its candidates, in the order a scan of the whole
+// map would visit them. Built once per export; the export does not edit the score.
+struct SpannerIndex {
+    void build(const Score *score) {
+        score_ = score;
+        spanners_.clear();
+        slurs_at_.clear();
+        ending_at_.clear();
+        for (const auto &it : score->spanner()) {
+            const Spanner *sp = it.second;
+            const auto position = static_cast<loia::u32>(spanners_.size());
+            spanners_.push_back(sp);
+            if (!sp->generated() && sp->is_slur()) {
+                const EngravingItem *start = sp->start_element();
+                const EngravingItem *end = sp->end_element();
+                if (start) slurs_at_[start].push_back(position);
+                if (end && end != start) slurs_at_[end].push_back(position);
+            }
+            ending_at_[sp->tick2().ticks()].push_back(position);
+        }
+    }
+
+    inline const Score *score() const { return score_; }
+
+    // Positions of the non-generated slurs that start or end at item, ascending.
+    loia::Span<const loia::u32> slurs_at(const EngravingItem *item) const {
+        const auto found = slurs_at_.find(item);
+        return found == slurs_at_.end() ? loia::Span<const loia::u32>{} : found->second.span();
+    }
+
+    // Positions of the spanners whose end tick rounds to ticks, ascending; callers
+    // still compare the exact end tick.
+    loia::Span<const loia::u32> ending_at(int ticks) const {
+        const auto found = ending_at_.find(ticks);
+        return found == ending_at_.end() ? loia::Span<const loia::u32>{} : found->second.span();
+    }
+
+    inline const Spanner *at(loia::u32 position) const { return spanners_[position]; }
+
+private:
+    const Score *score_ = nullptr;
+    loia::Vec<const Spanner *> spanners_;
+    loia::HashMap<const EngravingItem *, loia::Vec<loia::u32>> slurs_at_;
+    loia::HashMap<int, loia::Vec<loia::u32>> ending_at_;
+};
+
 struct SlurHandler {
     SlurHandler();
+
+    void set_spanner_index(const SpannerIndex *index) { index_ = index; }
 
     void set_export_layout(bool export_layout) { export_layout_ = export_layout; }
 
@@ -157,9 +207,12 @@ private:
     void do_slur_stop(const Slur *s, Notations &notations, loia::String tag_name, XmlWriter &xml);
     int find_slur(const Slur *s) const;
 
+    void do_slur(const Spanner *sp, const ChordRest *chord_rest, bool starts, Notations &notations, XmlWriter &xml);
+
     const Slur *slur_[::mu::iex::musicxml::max_number_level];
     bool started_[::mu::iex::musicxml::max_number_level];
     bool export_layout_ = true;
+    const SpannerIndex *index_ = nullptr;
 };
 
 //---------------------------------------------------------
@@ -272,6 +325,8 @@ struct ExportMusicXml {
 
     Score *score() const { return score_; }
 
+    inline const SpannerIndex &spanner_index() const { return spanner_index_; }
+
     void set_mxl(bool v) { is_mxl_ = v; }
 
     double get_tenths_from_inches(double) const;
@@ -335,6 +390,7 @@ private:
     XmlWriter xml_;
     const MusicXmlConfiguration &configuration_;
     SlurHandler sh_;
+    SpannerIndex spanner_index_;
     GlissandoHandler gh_;
     Fraction tick_;
     Attributes attr_;
@@ -722,38 +778,42 @@ static const ChordRest *find_first_chord_rest(const Slur *s) {
 //   doSlurs
 //---------------------------------------------------------
 
+void SlurHandler::do_slur(const Spanner *sp, const ChordRest *chord_rest, bool starts, Notations &notations, XmlWriter &xml) {
+    loia::String tag_name = "slur";
+    if (sp->is_hammer_on_pull_off() && !to_hammer_on_pull_off(sp)->slur_segments().empty()) {
+        const SlurTieSegmentData *hopo_seg = to_hammer_on_pull_off(sp)->front_slur_segment();
+        if (!hopo_seg->hopo_texts.empty()) {
+            tag_name = hopo_seg->hopo_texts.front().is_hammer_on ? "hammer-on" : "pull-off";
+        }
+    }
+    const Slur *s = to_slur(sp);
+    const ChordRest *first_chord_rest = find_first_chord_rest(s);
+    if (!first_chord_rest) {
+        return;
+    }
+    if (!starts && first_chord_rest != chord_rest) {
+        do_slur_stop(s, notations, tag_name, xml);
+    } else if (starts && first_chord_rest == chord_rest) {
+        do_slur_start(s, notations, tag_name, xml);
+    }
+}
+
 void SlurHandler::do_slurs(const ChordRest *chord_rest, Notations &notations, XmlWriter &xml) {
-    // loop over all slurs twice, first to handle the stops, then the starts
+    // visit the slurs at this chord twice, first to handle the stops, then the starts
     for (int i = 0; i < 2; ++i) {
-        // search for slur(s) starting or stopping at this chord
+        if (index_ && index_->score() == chord_rest->score()) {
+            for (const loia::u32 position : index_->slurs_at(chord_rest)) {
+                do_slur(index_->at(position), chord_rest, i == 1, notations, xml);
+            }
+            continue;
+        }
         for (const auto &it : chord_rest->score()->spanner()) {
-            loia::String tag_name = "slur";
-            auto sp = it.second;
+            const Spanner *sp = it.second;
             if (sp->generated() || !sp->is_slur()) {
                 continue;
             }
-            if (sp->is_hammer_on_pull_off() && !to_hammer_on_pull_off(sp)->slur_segments().empty()) {
-                const SlurTieSegmentData *hopo_seg = to_hammer_on_pull_off(sp)->front_slur_segment();
-                if (!hopo_seg->hopo_texts.empty()) {
-                    tag_name = hopo_seg->hopo_texts.front().is_hammer_on ? "hammer-on" : "pull-off";
-                }
-            }
             if (chord_rest == sp->start_element() || chord_rest == sp->end_element()) {
-                const Slur *s = to_slur(sp);
-                const ChordRest *first_chord_rest = find_first_chord_rest(s);
-                if (first_chord_rest) {
-                    if (i == 0) {
-                        // first time: do slur stops
-                        if (first_chord_rest != chord_rest) {
-                            do_slur_stop(s, notations, tag_name, xml);
-                        }
-                    } else {
-                        // second time: do slur starts
-                        if (first_chord_rest == chord_rest) {
-                            do_slur_start(s, notations, tag_name, xml);
-                        }
-                    }
-                }
+                do_slur(sp, chord_rest, i == 1, notations, xml);
             }
         }
     }
@@ -6526,8 +6586,9 @@ static void spanner_start(ExportMusicXml *exp, track_idx_t strack, track_idx_t e
 
 static void spanner_stop(ExportMusicXml *exp, track_idx_t strack, track_idx_t etrack, const Fraction &tick2, staff_idx_t sstaff,
                          loia::HashSet<const Spanner *> &stopped) {
-    for (auto it : exp->score()->spanner()) {
-        const Spanner *e = it.second;
+    const SpannerIndex &index = exp->spanner_index();
+    for (const loia::u32 position : index.ending_at(tick2.ticks())) {
+        const Spanner *e = index.at(position);
 
         if (!exp->can_write(e)) {
             continue;
@@ -8344,6 +8405,8 @@ void ExportMusicXml::write(muse::io::IODevice *dev) {
     }
 
     jump_elements_ = find_jump_elements(score_);
+    spanner_index_.build(score_);
+    sh_.set_spanner_index(&spanner_index_);
 
     xml_.set_device(dev);
     xml_.start_document();

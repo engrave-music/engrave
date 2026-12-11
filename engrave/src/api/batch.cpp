@@ -94,25 +94,11 @@ bool can_defer_note_entry(const MasterScore &master, const Batch &batch) {
     for (const auto *staff : master.staves())
         if (staff->has_links()) return false;
 
+    // Resolve only the prefix needed by the entry addresses. Reject invalid
+    // durations, occupied measures and overlapping spans before checking the
+    // rest of the score for dependencies that prevent deferral.
     loia::Vec<const mu::engraving::Measure *> measures;
-    for (auto *measure = master.first_measure(); measure; measure = measure->next_measure()) {
-        if (measure->repeat_start() || measure->repeat_end()) return false;
-        measures.push_back(measure);
-        for (const auto &segment : measure->segments()) {
-            if (!segment.is_chord_rest_type()) continue;
-            for (const auto *item : segment.elist()) {
-                if (!item) continue;
-                if (!item->is_rest() && !item->is_chord()) return false;
-                const auto *rhythm = mu::engraving::to_chord_rest(item);
-                if (rhythm->tuplet() || !rhythm->lyrics().empty() || rhythm->staff_move() || rhythm->stored_staff_move()) return false;
-                if (!item->is_chord()) continue;
-                const auto *chord = mu::engraving::to_chord(item);
-                if (chord->tremolo_two_chord() || !chord->grace_notes().empty()) return false;
-                for (const auto *note : chord->notes())
-                    if (note->tie_for() || note->tie_back() || !note->spanner_for().empty() || !note->spanner_back().empty()) return false;
-            }
-        }
-    }
+    auto *next = master.first_measure();
 
     struct EntrySpan {
         int staff;
@@ -126,6 +112,10 @@ bool can_defer_note_entry(const MasterScore &master, const Batch &batch) {
     for (const auto &op : batch.ops) {
         const auto &entry = loia::get<EnterNotes>(op);
         const auto &at = loia::get<RelativePosition>(entry.at);
+        while (next && at.measure.index >= 0 && measures.size() <= static_cast<loia::usize>(at.measure.index)) {
+            measures.push_back(next);
+            next = next->next_measure();
+        }
         if (at.measure.index < 0 || static_cast<loia::usize>(at.measure.index) >= measures.size() || at.staff < 0 ||
             static_cast<loia::usize>(at.staff) >= master.nstaves() || at.voice != 0 || at.offset.num < 0 || entry.duration.num <= 0)
             return false;
@@ -170,6 +160,24 @@ bool can_defer_note_entry(const MasterScore &master, const Batch &batch) {
     for (loia::usize i = 1; i < spans.size(); ++i)
         if (spans[i - 1].staff == spans[i].staff && spans[i - 1].measure == spans[i].measure && spans[i - 1].end > spans[i].begin)
             return false;
+    for (auto *measure = master.first_measure(); measure; measure = measure->next_measure()) {
+        if (measure->repeat_start() || measure->repeat_end()) return false;
+        for (const auto &segment : measure->segments()) {
+            if (!segment.is_chord_rest_type()) continue;
+            for (const auto *item : segment.elist()) {
+                if (!item) continue;
+                if (!item->is_rest() && !item->is_chord()) return false;
+                const auto *rhythm = mu::engraving::to_chord_rest(item);
+                if (rhythm->tuplet() || !rhythm->lyrics().empty() || rhythm->staff_move() || rhythm->stored_staff_move()) return false;
+                if (!item->is_chord()) continue;
+                const auto *chord = mu::engraving::to_chord(item);
+                if (chord->tremolo_two_chord() || !chord->grace_notes().empty()) return false;
+                for (const auto *note : chord->notes())
+                    if (note->tie_for() || note->tie_back() || !note->spanner_for().empty() || !note->spanner_back().empty()) return false;
+            }
+        }
+    }
+
     return true;
 }
 

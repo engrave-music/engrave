@@ -238,7 +238,8 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, lo
         }
         if (scan.error() != XmlStreamReader::NO_ERROR) return invalid_input("Malformed MusicXML");
         loia::DiagScope<loia::String> diag;
-        if (iex::musicxml::import_music_xmlfrom_buffer(project->master_score(), "input.musicxml", data, context.music_xml()) !=
+        // The passes traverse the document scan parsed.
+        if (iex::musicxml::import_music_xml_document(project->master_score(), "input.musicxml", scan, context.music_xml()) !=
             engraving::Err::NO_ERROR) {
             if (const auto *detail = diag.get_if()) return invalid_input(loia::format("MusicXML import failed: {}", *detail));
             return invalid_input("MusicXML import failed");

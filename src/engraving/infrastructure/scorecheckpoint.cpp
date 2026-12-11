@@ -261,7 +261,7 @@ struct CheckpointAccess::Impl {
 
         score.spanner_.clear();
         score.spanner_.map_ = loia::move(snap.spanner_map);
-        score.spanner_.dirty_ = true;
+        for (const auto &entry : score.spanner_.map_) score.spanner_.index_member(entry.second, entry.first);
 
         score.unmanaged_spanner_ = loia::move(snap.unmanaged_spanner);
         score.brackets_ = loia::move(snap.brackets);

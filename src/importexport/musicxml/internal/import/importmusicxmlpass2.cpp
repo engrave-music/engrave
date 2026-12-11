@@ -2148,9 +2148,9 @@ void MusicXmlParserPass2::skip_log_curr_elem() {
  Parse MusicXML in \a device and extract pass 2 data.
  */
 
-Err MusicXmlParserPass2::parse(loia::Span<const loia::u8> data) {
+Err MusicXmlParserPass2::parse(const XmlStreamReader &parsed) {
     //LOGD("MusicXmlParserPass2::parse()");
-    e_.set_data(data);
+    e_.share_document(parsed);
     Err res = parse();
     //LOGD("MusicXmlParserPass2::parse() res %d", int(res));
     return res;

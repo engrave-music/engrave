@@ -142,6 +142,9 @@ struct XmlStreamReader {
 
     void set_data(loia::Span<const loia::u8> data);
     void set_data(loia::StrView data);
+    // Start a fresh cursor over the same parsed document. Each reader owns a
+    // reference and can advance, raise errors or replace its input independently.
+    void share_document(const XmlStreamReader &parsed);
 
     bool read_next_start_element();
     bool at_end() const;

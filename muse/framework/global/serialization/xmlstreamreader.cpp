@@ -33,7 +33,7 @@ using namespace muse;
 using namespace muse::io;
 
 struct XmlStreamReader::Xml {
-    loia::XmlDocument doc;
+    loia::Optional<loia::Arc<loia::XmlDocument>> doc;
     loia::XmlNode node{};
     loia::XmlError result{};
     loia::String custom_err;
@@ -69,6 +69,8 @@ void XmlStreamReader::set_data(loia::Span<const loia::u8> data) {
 void XmlStreamReader::set_data(loia::StrView input_data) {
 
     xml_->doc.reset();
+    entities_.clear();
+    xml_->node = loia::XmlNode();
     xml_->custom_err.clear();
     token_ = TokenType::INVALID;
 
@@ -102,8 +104,9 @@ void XmlStreamReader::set_data(loia::StrView input_data) {
     // Explicit flags to surface declaration/doctype/comments as nodes
     const loia::u32 flags =
         loia::xml_parse::default_flags | loia::xml_parse::declaration | loia::xml_parse::doctype | loia::xml_parse::comments;
+    xml_->doc = loia::make_arc<loia::XmlDocument>();
     const auto parsed =
-        xml_->doc.load(data, flags, enc == text_ops::XmlEncoding::UTF_8 ? loia::XmlEncoding::Auto : loia::XmlEncoding::Utf8);
+        (*xml_->doc)->load(data, flags, enc == text_ops::XmlEncoding::UTF_8 ? loia::XmlEncoding::Auto : loia::XmlEncoding::Utf8);
 
     if (parsed) {
         xml_->result = loia::XmlError{loia::XmlParseStatus::Ok, 0, *parsed};
@@ -112,6 +115,18 @@ void XmlStreamReader::set_data(loia::StrView input_data) {
         xml_->result = parsed.error();
         LOGE() << text_ops::from_utf8(xml_->result.message());
     }
+}
+
+void XmlStreamReader::share_document(const XmlStreamReader &parsed) {
+    xml_->doc = parsed.xml_->doc;
+    entities_.clear();
+    xml_->node = loia::XmlNode();
+    xml_->result = parsed.xml_->result;
+    if (xml_->result.status == loia::XmlParseStatus::Ok)
+        xml_->custom_err.clear();
+    else
+        xml_->custom_err = parsed.xml_->custom_err;
+    token_ = xml_->result.status == loia::XmlParseStatus::Ok ? TokenType::NO_TOKEN : TokenType::INVALID;
 }
 
 bool XmlStreamReader::read_next_start_element() {
@@ -193,7 +208,7 @@ XmlStreamReader::TokenType XmlStreamReader::read_next() {
     }
 
     if (!xml_->node) {
-        xml_->node = xml_->doc.first_child();
+        xml_->node = xml_->doc ? (*xml_->doc)->first_child() : loia::XmlNode{};
         if (!xml_->node) {
             // Empty doc — treat as end
             token_ = TokenType::END_DOCUMENT;

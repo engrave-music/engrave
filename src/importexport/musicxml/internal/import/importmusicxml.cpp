@@ -51,8 +51,9 @@ namespace mu::iex::musicxml {
 //   importMusicXmlfromBuffer
 //---------------------------------------------------------
 
-Err import_music_xmlfrom_buffer(Score *score, const loia::String & /*name*/, loia::Span<const loia::u8> data,
-                                const MusicXmlConfiguration &configuration) {
+// Both passes traverse the one parsed document.
+Err import_music_xml_document(Score *score, const loia::String & /*name*/, const XmlStreamReader &parsed,
+                              const MusicXmlConfiguration &configuration) {
     MusicXmlLogger logger;
     logger.set_logging_level(MusicXmlLogger::Level::MXML_ERROR); // errors only
     //logger.setLoggingLevel(MusicXmlLogger::Level::MXML_INFO);
@@ -60,13 +61,13 @@ Err import_music_xmlfrom_buffer(Score *score, const loia::String & /*name*/, loi
 
     // pass 1
     MusicXmlParserPass1 pass1(score, configuration, &logger);
-    Err res = pass1.parse(data);
+    Err res = pass1.parse(parsed);
     const loia::String pass1_errors = pass1.errors();
 
     // pass 2
     MusicXmlParserPass2 pass2(score, pass1, &logger);
     if (res == Err::NO_ERROR) {
-        res = pass2.parse(data);
+        res = pass2.parse(parsed);
     }
 
     for (const Part *part : score->parts()) {
@@ -83,6 +84,12 @@ Err import_music_xmlfrom_buffer(Score *score, const loia::String & /*name*/, loi
     if (!errors.empty()) loia::emit_diag(loia::move(errors));
 
     return res;
+}
+
+Err import_music_xmlfrom_buffer(Score *score, const loia::String &name, loia::Span<const loia::u8> data,
+                                const MusicXmlConfiguration &configuration) {
+    const XmlStreamReader parsed(data);
+    return import_music_xml_document(score, name, parsed, configuration);
 }
 
 //---------------------------------------------------------

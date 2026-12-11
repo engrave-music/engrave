@@ -139,8 +139,14 @@ void source_child_added(EngravingObject &owner, EngravingObject *item) {
     if (!item || item == &owner) return;
     if (item->score() && owner.score() && item->score()->master_score() != owner.score()->master_score()) return;
     auto *registry = active_register(owner);
-    if (registry && source_object(owner) && source_object(*item))
-        set_subtree_live(*registry, *item, registry->live_item(registry->handle_of(&owner)) != nullptr);
+    if (!registry || !source_object(owner)) return;
+    // Authored measure labels carry native IDs but are outside source membership.
+    // A batch assigns their IDs after the ordinary source IDs, in measure order.
+    if (owner.is_measure() && (item->is_measure_number() || item->is_mm_rest_range())) {
+        if (!to_engraving_item(item)->generated()) registry->touch(owner);
+        return;
+    }
+    if (source_object(*item)) set_subtree_live(*registry, *item, registry->live_item(registry->handle_of(&owner)) != nullptr);
 }
 
 void source_child_removed(EngravingObject &owner, EngravingObject *item) {

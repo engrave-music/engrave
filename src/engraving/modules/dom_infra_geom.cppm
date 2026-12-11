@@ -840,11 +840,20 @@ struct SpannerMap {
 
     inline loia::usize size() const noexcept { return map_.size(); }
 
+    inline bool contains(SpannerId id) const noexcept { return members_.contains(id); }
+
+    inline loia::Optional<int> registered_tick(SpannerId id) const noexcept {
+        const auto it = members_.find(id);
+        if (it == members_.end()) return loia::nullopt;
+        return it->second.first_tick;
+    }
+
     void add_spanner(Spanner *s);
     bool remove_spanner(Spanner *s);
 
     inline void clear() {
         map_.clear();
+        members_.clear();
         index_.clear();
         collision_free_index_.clear();
         id_results_.clear();
@@ -866,6 +875,15 @@ private:
 
     const Score *score_ = nullptr;
     StorageMap map_;
+
+    // Keep the stored key: set_tick can move a spanner before normalization rekeys it.
+    struct Membership {
+        int first_tick = 0;
+        loia::usize count = 0;
+    };
+
+    loia::HashMap<SpannerId, Membership> members_;
+    void index_member(SpannerId id, int tick);
     mutable bool dirty_ = true;
     mutable FlatIntervalIndex<SpannerId> index_;
     mutable FlatIntervalIndex<SpannerId> collision_free_index_;

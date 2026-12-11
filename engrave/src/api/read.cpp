@@ -675,7 +675,7 @@ struct Order {
     Fraction tick;
     loia::i32 staff = -1;
     loia::i32 voice = -1;
-    loia::String type;
+    loia::StrView type; // the engine's static type name
     ElementId id;
 
     friend bool operator<(const Order &a, const Order &b) noexcept {
@@ -689,10 +689,6 @@ struct Order {
     }
 };
 
-Order order_of(const ElementInfo &element, int score) {
-    return Order{score, element.measure_index, element.tick, element.staff, element.voice, element.type, element.id};
-}
-
 } // namespace
 
 Result<Outline> Document::outline(const ScoreSel &selection) {
@@ -703,39 +699,21 @@ Result<Outline> Document::outline(const ScoreSel &selection) {
     Score &score = **selected;
 
     Outline outline;
-    // The metadata is the engine's own derivation (title recognition, the tempo and
-    // time signature summary, the page and measure counts); only the track list is
-    // left out, because it is the audio engine's.
-    const music::Json metadata = music::score_metadata(&score, loia::Span<const music::ScoreMetadataTrack>{});
-    const auto text = [&metadata](loia::StrView key) -> loia::String {
-        if (const auto *found = metadata.find(key)) {
-            if (const auto *str = found->try_string()) return *str;
-        }
-        return {};
-    };
-    const auto int_field = [&metadata](loia::StrView key) -> loia::i32 {
-        if (const auto *found = metadata.find(key)) {
-            if (const auto value = found->try_int<loia::i32>()) return *value;
-        }
-        return 0;
-    };
-    const auto double_field = [&metadata](loia::StrView key) -> double {
-        if (const auto *found = metadata.find(key)) {
-            if (const auto value = found->try_f64()) return *value;
-        }
-        return 0.0;
-    };
-    outline.title = text("title");
-    outline.subtitle = text("subtitle");
-    outline.composer = text("composer");
-    outline.poet = text("poet");
-    outline.timesig = text("timesig");
-    outline.mscore_version = text("mscoreVersion");
-    outline.file_version = int_field("fileVersion");
+    // The engine's own metadata derivation (title recognition, the tempo and time
+    // signature summary, the measure count), read directly rather than through the
+    // full metadata JSON, which would also extract lyrics, parts and frame text.
+    music::ScoreSummary summary = music::score_summary(score);
+    outline.title = loia::move(summary.title);
+    outline.subtitle = loia::move(summary.subtitle);
+    outline.composer = loia::move(summary.composer);
+    outline.poet = loia::move(summary.poet);
+    outline.timesig = loia::move(summary.timesig);
+    outline.mscore_version = loia::move(summary.mscore_version);
+    outline.file_version = summary.file_version;
     outline.pages = current_pages(score, DocAccess::impl(*this).revision, DocAccess::impl(*this).engine->font_generation);
-    outline.measure_count = int_field("measures");
-    outline.key = int_field("keysig");
-    outline.duration = double_field("duration");
+    outline.measure_count = summary.measures;
+    outline.key = summary.keysig;
+    outline.duration = summary.duration;
 
     fill_parts(outline, score);
     fill_measures(outline, score);
@@ -744,13 +722,23 @@ Result<Outline> Document::outline(const ScoreSel &selection) {
     return outline;
 }
 
+Result<loia::Vec<ElementId>> Document::measure_ids(const ScoreSel &selection) {
+    DocAccess::impl(*this).engine->check_thread();
+    MasterScore &master = *DocAccess::impl(*this).project->master_score();
+    const Result<Score *> selected = select_score(master, selection);
+    if (!selected) return loia::Unexpected(selected.error());
+    loia::Vec<ElementId> ids;
+    for (Measure *measure = (*selected)->first_measure(); measure; measure = measure->next_measure())
+        ids.push_back(measure->eid().is_valid() ? from_engine(measure->eid()) : ElementId{});
+    return ids;
+}
+
 Result<QueryResult> Document::query(const Query &request) {
     DocAccess::impl(*this).engine->check_thread();
     MasterScore &master = *DocAccess::impl(*this).project->master_score();
     const Result<Score *> selected = select_score(master, request.score);
     if (!selected) return loia::Unexpected(selected.error());
     Score &score = **selected;
-    if (request.layout_boxes) DocAccess::impl(*this).ensure_layout(score);
 
     if (request.limit == 0) return fail(ErrorCode::INVALID_ARGUMENT, "a query limit is at least 1");
     if (request.limit > max_query_results) {
@@ -803,25 +791,55 @@ Result<QueryResult> Document::query(const Query &request) {
         if (request.to_tick && !before(where.tick, *request.to_tick)) return loia::nullopt;
         return where;
     };
-    loia::Vec<loia::Pair<Order, ElementInfo>> rows;
+
+    // Matches are ordered by cheap keys first; only the reported page is built in full
+    // (parent, links, layout box and properties).
+    struct Row {
+        Order order;
+        EngravingObject *object;
+        Where where;
+    };
+
+    loia::Vec<Row> rows;
     for (const LiveId &entry : live_ids(master)) {
-        const auto matched = matches(entry);
+        auto matched = matches(entry);
         if (!matched) continue;
         EngravingObject &object = *entry.object;
-        const loia::StrView type = object.type_name();
         const auto [staff, voice] = staff_and_voice(object);
-        const Where &where = *matched;
+        Order order{index, matched->measure_index, matched->tick, staff, voice, object.type_name(), entry.id};
+        rows.push_back(Row{loia::move(order), &object, loia::move(*matched)});
+    }
+
+    if (rows.size() > max_query_results) {
+        return fail(ErrorCode::RESOURCE_LIMIT,
+                    loia::format("the query matches {} elements; one query reports at most {}", rows.size(), max_query_results));
+    }
+    if (request.cursor > rows.size()) {
+        return fail(ErrorCode::INVALID_ARGUMENT,
+                    loia::format("the cursor {} is past the {} element(s) the query matches", request.cursor, rows.size()));
+    }
+    loia::sort(rows.begin(), rows.end(), [](const Row &a, const Row &b) noexcept { return a.order < b.order; });
+
+    QueryResult result;
+    result.total = rows.size();
+    const loia::usize end = loia::min(rows.size(), request.cursor + request.limit);
+    if (request.layout_boxes) DocAccess::impl(*this).ensure_layout(score);
+    result.elements.reserve(end - request.cursor);
+    for (loia::usize i = request.cursor; i < end; ++i) {
+        Row &row = rows[i];
+        EngravingObject &object = *row.object;
+        const loia::StrView type = object.type_name();
 
         ElementInfo info;
-        info.id = entry.id;
+        info.id = row.order.id;
         info.type = loia::String(type);
         info.score = selection;
-        info.measure = where.measure;
-        info.measure_index = where.measure_index;
-        info.staff = staff;
-        info.voice = voice;
-        info.tick = where.tick;
-        info.duration = where.duration;
+        info.measure = loia::move(row.where.measure);
+        info.measure_index = row.where.measure_index;
+        info.staff = row.order.staff;
+        info.voice = row.order.voice;
+        info.tick = row.where.tick;
+        info.duration = row.where.duration;
         info.parent = parent_of(object);
         info.links = links_of(object, master);
         if (object.is_engraving_item()) {
@@ -835,24 +853,8 @@ Result<QueryResult> Document::query(const Query &request) {
                 if (has_property(known, pid)) info.props.push_back(read_property(object, pid));
             }
         }
-        rows.emplace_back(order_of(info, index), loia::move(info));
+        result.elements.push_back(loia::move(info));
     }
-
-    if (rows.size() > max_query_results) {
-        return fail(ErrorCode::RESOURCE_LIMIT,
-                    loia::format("the query matches {} elements; one query reports at most {}", rows.size(), max_query_results));
-    }
-    loia::sort(rows.begin(), rows.end(), [](const auto &a, const auto &b) noexcept { return a.first < b.first; });
-    if (request.cursor > rows.size()) {
-        return fail(ErrorCode::INVALID_ARGUMENT,
-                    loia::format("the cursor {} is past the {} element(s) the query matches", request.cursor, rows.size()));
-    }
-
-    QueryResult result;
-    result.total = rows.size();
-    const loia::usize end = loia::min(rows.size(), request.cursor + request.limit);
-    result.elements.reserve(end - request.cursor);
-    for (loia::usize i = request.cursor; i < end; ++i) result.elements.push_back(loia::move(rows[i].second));
     if (end < rows.size()) result.next_cursor = end;
     return result;
 }

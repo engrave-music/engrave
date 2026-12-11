@@ -31,11 +31,13 @@ struct TypePids {
 #include "engrave/src/api/pid_support.generated.inc"
 
 const TypePids *find_type_row(loia::StrView type) {
-    for (const TypePids &row : type_pids) {
-        if (loia::StrView(row.type) == type) return &row;
-    }
-    return nullptr;
+    const auto *end = type_pids + sizeof(type_pids) / sizeof(type_pids[0]);
+    const auto *found = loia::lower_bound(type_pids, end, type,
+                                          [](const TypePids &row, loia::StrView key) noexcept { return loia::StrView(row.type) < key; });
+    return found != end && loia::StrView(found->type) == type ? found : nullptr;
 }
+
+static_assert(sizeof(pids_by_name) / sizeof(pids_by_name[0]) == static_cast<loia::usize>(Pid::END));
 
 loia::StrView group_name(PropertyGroup group) {
     switch (group) {
@@ -79,9 +81,10 @@ loia::StrView api::name_of(Pid pid) {
 }
 
 Pid api::pid_of(loia::StrView name) {
-    for (int pid = 0; pid < int(Pid::END); ++pid)
-        if (name_of(Pid(pid)) == name) return Pid(pid);
-    return Pid::END;
+    const auto *end = pids_by_name + sizeof(pids_by_name) / sizeof(pids_by_name[0]);
+    const auto *found = loia::lower_bound(pids_by_name, end, name,
+                                          [](const PidName &row, loia::StrView key) noexcept { return loia::StrView(row.name) < key; });
+    return found != end && loia::StrView(found->name) == name ? found->pid : Pid::END;
 }
 
 bool api::has_type(loia::StrView type) { return find_type_row(type) != nullptr; }

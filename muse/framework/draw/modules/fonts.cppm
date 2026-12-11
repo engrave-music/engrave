@@ -638,6 +638,9 @@ public:
 
     // Text
     double horizontal_advance(const Font &f, loia::StrView string) const;
+    // The string overload for text already in code points: shaped, with fallback faces.
+    double horizontal_advance(const Font &f, loia::Span<const char32_t> text) const;
+    // The nominal glyph advance in the primary face only.
     double horizontal_advance(const Font &f, char32_t ucs4) const;
 
     RectF bounding_rect(const Font &f, loia::StrView string) const;

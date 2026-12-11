@@ -128,6 +128,11 @@ struct Document {
     // something other than a score.
     Result<Outline> outline(const ScoreSel &score = {});
 
+    // The ids of the score's measures in score order, the same as outline().measures
+    // reports them, without the metadata, parts, signatures or layout. Selection
+    // errors are the same as outline().
+    Result<loia::Vec<ElementId>> measure_ids(const ScoreSel &score = {});
+
     // Read source notation in measure order without preparing layout. A window
     // that exceeds the capture budget returns ResourceLimit.
     Result<MusicWindow> read_music(const MusicRange &range) const;

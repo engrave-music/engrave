@@ -471,20 +471,21 @@ Json metadata_tracks_json_array(loia::Span<const ScoreMetadataTrack> tracks) {
 Json make_score_metadata_json(Score *score, Json json_tracks) {
     loia::JsonObject json = loia::JsonObject::sorted();
 
-    json.set("title", title(score));
-    json.set("subtitle", subtitle(score));
-    json.set("composer", composer(score));
-    json.set("poet", poet(score));
-    json.set("mscoreVersion", score->mscore_version().view());
-    json.set("fileVersion", score->msc_version());
+    const ScoreSummary summary = score_summary(*score);
+    json.set("title", summary.title);
+    json.set("subtitle", summary.subtitle);
+    json.set("composer", summary.composer);
+    json.set("poet", summary.poet);
+    json.set("mscoreVersion", summary.mscore_version.view());
+    json.set("fileVersion", summary.file_version);
     json.set("pages", static_cast<int>(score->npages()));
-    json.set("measures", static_cast<int>(score->nmeasures()));
+    json.set("measures", summary.measures);
     json.set("hasLyrics", bool_to_string(score->has_lyrics()));
     json.set("hasHarmonies", bool_to_string(score->has_harmonies()));
-    json.set("keysig", score->keysig());
+    json.set("keysig", summary.keysig);
     json.set("previousSource", score->meta_tag("source").view());
-    json.set("timesig", timesig(score));
-    json.set("duration", score->duration());
+    json.set("timesig", summary.timesig);
+    json.set("duration", summary.duration);
     json.set("lyrics", score->extract_lyrics().view());
 
     auto tempo_value = tempo(score);
@@ -500,6 +501,21 @@ Json make_score_metadata_json(Score *score, Json json_tracks) {
     return Json(loia::move(json));
 }
 } // namespace
+
+ScoreSummary score_summary(const mu::engraving::Score &score) {
+    return ScoreSummary{
+        .title = title(&score),
+        .subtitle = subtitle(&score),
+        .composer = composer(&score),
+        .poet = poet(&score),
+        .timesig = timesig(&score),
+        .mscore_version = score.mscore_version(),
+        .file_version = score.msc_version(),
+        .measures = static_cast<int>(score.nmeasures()),
+        .keysig = score.keysig(),
+        .duration = score.duration(),
+    };
+}
 
 Json score_metadata(mu::engraving::Score *score, loia::Span<const ScoreMetadataTrack> tracks) {
     if (!score) {

@@ -172,12 +172,20 @@ void SpannerMap::collect_intervals(IdIntervalList &regular_intervals, IdInterval
 //   addSpanner
 //---------------------------------------------------------
 
+void SpannerMap::index_member(SpannerId id, int tick) {
+    auto &member = members_[id];
+    if (member.count++ == 0 || tick < member.first_tick) member.first_tick = tick;
+}
+
 void SpannerMap::add_spanner(Spanner *s) {
     LOIA_DEBUG_ASSERT(s != nullptr && !s->dom_id().is_null());
     if (!score_) {
         score_ = s->score();
     }
-    map_.emplace(s->tick().ticks(), SpannerId{s->dom_id()});
+    const SpannerId id{s->dom_id()};
+    const int tick = s->tick().ticks();
+    map_.emplace(tick, id);
+    index_member(id, tick);
     results_.clear();
     dirty_ = true;
 }
@@ -191,9 +199,20 @@ bool SpannerMap::remove_spanner(Spanner *s) {
         return false;
     }
     const SpannerId target{s->dom_id()};
-    for (auto i = map_.begin(); i != map_.end(); ++i) {
-        if (i->second == target) {
-            map_.erase(i);
+    const auto member = members_.find(target);
+    if (member != members_.end()) {
+        const int tick = member->second.first_tick;
+        for (auto i = map_.lower_bound(tick); i != map_.end() && i->first == tick; ++i) {
+            if (i->second != target) continue;
+            auto next = map_.erase(i);
+            if (--member->second.count == 0) {
+                members_.erase(target);
+            } else {
+                // A multimap can hold another occurrence, including at a later tick.
+                while (next != map_.end() && next->second != target) ++next;
+                LOIA_DEBUG_ASSERT(next != map_.end());
+                member->second.first_tick = next->first;
+            }
             results_.clear();
             dirty_ = true;
             return true;

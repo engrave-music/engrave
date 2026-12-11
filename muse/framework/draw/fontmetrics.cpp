@@ -58,7 +58,14 @@ double FontMetrics::strike_out_pos() const { return font_provider()->strike_out_
 
 double FontMetrics::width(loia::StrView string) const { return horizontal_advance(string); }
 
-double FontMetrics::width(char32_t ch) const { return horizontal_advance(text_ops::from_ucs4(ch)); }
+double FontMetrics::width(char32_t ch) const {
+    // Shaped like a one-character string (fallback faces included), which the
+    // nominal-advance char32_t overload is not; a Unicode scalar skips the UTF-8
+    // round trip, anything else is encoded as the string path encodes it.
+    if (ch <= 0x10FFFF && (ch < 0xD800 || ch > 0xDFFF))
+        return font_provider()->horizontal_advance(font_, loia::Span<const char32_t>(&ch, 1));
+    return horizontal_advance(text_ops::from_ucs4(ch));
+}
 
 double FontMetrics::horizontal_advance(loia::StrView string) const { return font_provider()->horizontal_advance(font_, string); }
 

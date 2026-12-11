@@ -390,7 +390,7 @@ def build(root):
         raise ValueError(f"no name for {missing}")
     # Only the Pids whose name is not their xml name need a row of their own.
     overrides = sorted((pid, name) for pid, name in api_names.items() if name != xml_names.get(pid, ""))
-    return rows, overrides
+    return rows, overrides, sorted((name, pid) for pid, name in api_names.items() if pid != "END")
 
 
 def wrap(entries, indent="    ", width=118):
@@ -407,7 +407,7 @@ def wrap(entries, indent="    ", width=118):
     return lines
 
 
-def render(rows, overrides):
+def render(rows, overrides, by_name):
     lines = [HEADER.format(deny=", ".join(sorted(DENY)))]
     lines.append("constexpr TypePids type_pids[] = {")
     first = 0
@@ -424,6 +424,10 @@ def render(rows, overrides):
     lines.append("// name keeps it, the rest use the Pid name.")
     lines.append("constexpr PidName pid_names[] = {")
     for pid, name in overrides:
+        lines.append(f'    {{ Pid::{pid}, "{name}" }},')
+    lines.append("};\n")
+    lines.append("constexpr PidName pids_by_name[] = {")
+    for name, pid in by_name:
         lines.append(f'    {{ Pid::{pid}, "{name}" }},')
     lines.append("};")
     return "\n".join(lines) + "\n"

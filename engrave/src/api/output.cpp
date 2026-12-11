@@ -220,7 +220,6 @@ Result<RenderOutput> Document::render(const RenderOptions &options) {
     const Result<mu::engraving::Score *> selected = select_score(*DocAccess::impl(*this).project->master_score(), options.score);
     if (!selected) return loia::Unexpected(selected.error());
     mu::engraving::Score &score = **selected;
-    DocAccess::impl(*this).ensure_layout(score);
 
     if (options.dpi < min_render_dpi || options.dpi > max_render_dpi) {
         return fail(ErrorCode::INVALID_ARGUMENT,
@@ -230,6 +229,8 @@ Result<RenderOutput> Document::render(const RenderOptions &options) {
     if (options.format != RenderFormat::PNG && options.dpi != RenderOptions{}.dpi) {
         return fail(ErrorCode::INVALID_ARGUMENT, loia::format("dpi applies to PNG, not to {}", to_string(options.format)));
     }
+    // The page range is checked against the laid-out page count, so it follows layout.
+    DocAccess::impl(*this).ensure_layout(score);
     const auto npages = static_cast<loia::i32>(score.npages());
     if (npages == 0) return fail(ErrorCode::INVALID_ARGUMENT, "the score has no pages");
     const loia::i32 first = options.first_page;
@@ -301,34 +302,36 @@ Result<Positions> Document::positions(PositionKind kind, const ScoreSel &selecti
     if ((*selected)->npages() == 0) return fail(ErrorCode::INVALID_ARGUMENT, "the score has no pages");
 
     if (cancelled()) return fail(ErrorCode::CANCELLED, "position capture cancelled");
-    loia::usize element_count = 0, event_count = 0;
-    loia::u64 bytes = 0;
-    bool limit_exceeded = false;
-    const auto count = [&](loia::usize amount, loia::usize &items) {
-        if (cancelled()) return false;
-        const auto limit = capture.max_bytes.value_or(loia::max_value<loia::u64>());
-        if (bytes > limit || amount > limit - bytes) {
-            limit_exceeded = true;
-            return false;
-        }
-        bytes += amount;
-        ++items;
-        return true;
-    };
     const bool segments = kind == PositionKind::SEGMENT;
-    LOIA_TRY_LET(const auto size, music::visit_score_positions(*selected, segments,
-                                                               {[&](int, double, double, double, double, int) {
-                                                                    return count(sizeof(PositionElement), element_count);
-                                                                },
-                                                                [&](int, int) { return count(sizeof(PositionEvent), event_count); }},
-                                                               false));
-    if (limit_exceeded) return fail(ErrorCode::RESOURCE_LIMIT, "position capture byte limit exceeded");
-    if (!size) return fail(ErrorCode::CANCELLED, "position capture cancelled");
     Positions result;
-    result.page_width = size->first;
-    result.page_height = size->second;
-    result.elements.reserve(element_count);
-    result.events.reserve(event_count);
+    loia::usize element_count = 0;
+    // Bounded and cancellable captures preflight the traversal before allocating.
+    if (capture.max_bytes || capture.cancelled) {
+        loia::usize event_count = 0;
+        loia::u64 bytes = 0;
+        bool limit_exceeded = false;
+        const auto count = [&](loia::usize amount, loia::usize &items) {
+            if (cancelled()) return false;
+            const auto limit = capture.max_bytes.value_or(loia::max_value<loia::u64>());
+            if (bytes > limit || amount > limit - bytes) {
+                limit_exceeded = true;
+                return false;
+            }
+            bytes += amount;
+            ++items;
+            return true;
+        };
+        LOIA_TRY_LET(const auto size, music::visit_score_positions(*selected, segments,
+                                                                   {[&](int, double, double, double, double, int) {
+                                                                        return count(sizeof(PositionElement), element_count);
+                                                                    },
+                                                                    [&](int, int) { return count(sizeof(PositionEvent), event_count); }},
+                                                                   false));
+        if (limit_exceeded) return fail(ErrorCode::RESOURCE_LIMIT, "position capture byte limit exceeded");
+        if (!size) return fail(ErrorCode::CANCELLED, "position capture cancelled");
+        result.elements.reserve(element_count);
+        result.events.reserve(event_count);
+    }
     LOIA_TRY_LET(const auto emitted, music::visit_score_positions(*selected, segments,
                                                                   {[&](int id, double x, double y, double sx, double sy, int page) {
                                                                        if (cancelled()) return false;
@@ -342,6 +345,8 @@ Result<Positions> Document::positions(PositionKind kind, const ScoreSel &selecti
                                                                    }},
                                                                   true, element_count));
     if (!emitted || cancelled()) return fail(ErrorCode::CANCELLED, "position capture cancelled");
+    result.page_width = emitted->first;
+    result.page_height = emitted->second;
     return result;
 }
 

@@ -55,6 +55,13 @@ static constexpr auto element_types = std::to_array<ElementItem>({
         with self.assertRaises(ValueError):
             gen.parse_type_names_text(snippet)
 
+    def test_reverse_property_index_uses_unique_public_names(self):
+        root = Path(__file__).resolve().parent.parent
+        _, names = gen.parse_pid_names(root)
+        self.assertEqual(names["SUBTYPE"], "subtype")
+        self.assertEqual(names["ACCIDENTAL_TYPE"], "ACCIDENTAL_TYPE")
+        self.assertEqual(len(set(names.values())), len(names))
+
     def test_repository_typesconv_matches_known_entries(self):
         root = Path(__file__).resolve().parent.parent
         names = gen.parse_type_names(root)

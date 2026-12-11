@@ -192,7 +192,8 @@ struct MusicXmlParserPass1 {
     inline const MusicXmlConfiguration *configuration() const { return &configuration_; }
 
     void init_part_state(const loia::String &part_id);
-    engraving::Err parse(loia::Span<const loia::u8> data);
+    // Parse the document parsed (already parsed once for all passes).
+    engraving::Err parse(const muse::XmlStreamReader &parsed);
     engraving::Err parse();
 
     inline loia::String errors() const { return errors_; }

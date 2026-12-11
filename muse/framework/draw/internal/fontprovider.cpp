@@ -62,6 +62,10 @@ double FontProvider::horizontal_advance(const muse::draw::Font &f, loia::StrView
     return engine_.horizontal_advance(f, u32.span());
 }
 
+double FontProvider::horizontal_advance(const muse::draw::Font &f, loia::Span<const char32_t> text) const {
+    return engine_.horizontal_advance(f, text);
+}
+
 double FontProvider::horizontal_advance(const muse::draw::Font &f, char32_t ucs4) const { return engine_.horizontal_advance(f, ucs4); }
 
 RectF FontProvider::bounding_rect(const muse::draw::Font &f, loia::StrView string) const {

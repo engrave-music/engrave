@@ -45,6 +45,51 @@ loia::Optional<Fraction> address_tick(const mu::engraving::Fraction &value) {
     return Fraction{num < 0 ? -signed_num : signed_num, static_cast<loia::i64>(reduced_den)};
 }
 
+using mu::engraving::MeasureBase;
+
+template <typename Function>
+void visit_measure_base(MeasureBase *mb, const Function &visit) {
+    // scanElements skips what is on a hidden staff and never hands out a chord
+    // itself (only its notes, stem and the rest), so a measure's own lists and
+    // segments are walked as well, and a chord is reached through its parts.
+    const auto visit_item = [&visit](EngravingItem *item) {
+        visit(item);
+        if (item->is_note() && mu::engraving::source_object(*item)) {
+            const auto &note = *mu::engraving::to_note(item);
+            visit(note.tie_for());
+            if (auto *tie = note.tie_back(); tie && tie->is_partial_tie() && !tie->start_element()) visit(tie);
+            for (auto *spanner : note.spanner_for())
+                if (spanner->anchor() == Spanner::Anchor::NOTE) visit(spanner);
+        }
+        EngravingObject *parent = item->parent();
+        if (parent && parent->is_chord_rest()) visit(parent);
+        // A beam is referred to by the chords it joins, not held by a measure.
+        if (item->is_chord_rest()) visit(mu::engraving::to_chord_rest(item)->authored_beam());
+    };
+    const auto visit_tree = [&visit_item](EngravingItem *item) {
+        visit_item(item);
+        item->scan_elements(visit_item);
+    };
+    visit(mb);
+    if (!mb->is_measure()) {
+        visit_tree(mb);
+        return;
+    }
+    Measure *measure = mu::engraving::to_measure(mb);
+
+    for (EngravingItem *item : measure->el()) visit_tree(item);
+    for (const auto &staff : measure->mstaves()) {
+        if (auto *spacer = staff.vspacer_up()) visit_tree(spacer);
+        if (auto *spacer = staff.vspacer_down()) visit_tree(spacer);
+    }
+    for (Segment *segment = measure->first(); segment; segment = segment->next()) {
+        for (EngravingItem *item : segment->elist()) {
+            if (item) visit_tree(item);
+        }
+        for (EngravingItem *item : segment->annotations()) visit_tree(item);
+    }
+}
+
 template <typename Function>
 void for_each_object(MasterScore &master, const Function &func) {
     loia::HashSet<const EngravingObject *> seen;
@@ -55,48 +100,8 @@ void for_each_object(MasterScore &master, const Function &func) {
         visit(score);
         for (Part *part : score->parts()) visit(part);
         for (Staff *staff : score->staves()) visit(staff);
-        for (Spanner *spanner : score->spanner_list()) visit(spanner);
-        // scanElements skips what is on a hidden staff and never hands out a chord
-        // itself (only its notes, stem and the rest), so a measure's own lists and
-        // segments are walked as well, and a chord is reached through its parts.
-        const auto visit_item = [&visit](EngravingItem *item) {
-            visit(item);
-            if (item->is_note() && mu::engraving::source_object(*item)) {
-                const auto &note = *mu::engraving::to_note(item);
-                visit(note.tie_for());
-                if (auto *tie = note.tie_back(); tie && tie->is_partial_tie() && !tie->start_element()) visit(tie);
-                for (auto *spanner : note.spanner_for())
-                    if (spanner->anchor() == Spanner::Anchor::NOTE) visit(spanner);
-            }
-            EngravingObject *parent = item->parent();
-            if (parent && parent->is_chord_rest()) visit(parent);
-            // A beam is referred to by the chords it joins, not held by a measure.
-            if (item->is_chord_rest()) visit(mu::engraving::to_chord_rest(item)->authored_beam());
-        };
-        const auto visit_tree = [&visit_item](EngravingItem *item) {
-            visit_item(item);
-            item->scan_elements(visit_item);
-        };
-        for (mu::engraving::MeasureBase *mb = score->first(); mb; mb = mb->next()) {
-            visit(mb);
-            if (!mb->is_measure()) {
-                visit_tree(mb);
-                continue;
-            }
-            Measure *measure = mu::engraving::to_measure(mb);
-
-            for (EngravingItem *item : measure->el()) visit_tree(item);
-            for (const auto &staff : measure->mstaves()) {
-                if (auto *spacer = staff.vspacer_up()) visit_tree(spacer);
-                if (auto *spacer = staff.vspacer_down()) visit_tree(spacer);
-            }
-            for (Segment *segment = measure->first(); segment; segment = segment->next()) {
-                for (EngravingItem *item : segment->elist()) {
-                    if (item) visit_tree(item);
-                }
-                for (EngravingItem *item : segment->annotations()) visit_tree(item);
-            }
-        }
+        for (auto entry : score->spanner()) visit(entry.second);
+        for (auto *mb = score->first(); mb; mb = mb->next()) visit_measure_base(mb, visit);
     }
 }
 
@@ -105,14 +110,16 @@ void for_each_object(MasterScore &master, const Function &func) {
 bool in_score(MasterScore &master, const EngravingObject *object) {
     const EngravingObject *top = object;
     while (const EngravingObject *parent = top->ownership_parent()) top = parent;
-    for (const Score *score : master.score_list()) {
-        if (static_cast<const EngravingObject *>(score) == top) return true;
+    if (top == &master) return true;
+    if (top->is_score()) {
+        for (const auto *excerpt : master.excerpts())
+            if (excerpt->excerpt_score() == top) return true;
+        return false;
     }
     // Unplaced spanner segments and their children belong to the registered
     // source spanner even before a system exposes them through scan_elements.
     if (!top->is_spanner() || !top->score()) return false;
-    const auto spanners = top->score()->spanner_list();
-    return loia::find(spanners.begin(), spanners.end(), mu::engraving::to_spanner(top)) != spanners.end();
+    return top->score()->spanner_map().contains(mu::engraving::SpannerId{top->dom_id()});
 }
 
 namespace {
@@ -208,9 +215,7 @@ IdClass id_class(const EngravingObject &object) {
         const Score *score = object.score();
         if (!score) return IdClass::SESSION;
         if (mu::engraving::to_spanner(&object)->anchor() == Spanner::Anchor::NOTE) return IdClass::PERSISTED;
-        const auto spanners = score->spanner_list();
-        const auto found = loia::find(spanners.begin(), spanners.end(), mu::engraving::to_spanner(&object));
-        return found == spanners.end() ? IdClass::SESSION : IdClass::PERSISTED;
+        return score->spanner_map().contains(mu::engraving::SpannerId{object.dom_id()}) ? IdClass::PERSISTED : IdClass::SESSION;
     }
     // Whatever layout hangs off a layout object (the text of a tuplet, a notehead of a
     // grace group) is rebuilt with it.
@@ -245,12 +250,111 @@ static void initialize_membership(MasterScore &master) {
         for (Part *part : score->parts()) mu::engraving::source_child_added(*score, part);
         for (Staff *staff : score->staves())
             if (staff->part()) mu::engraving::source_child_added(*staff->part(), staff);
-        for (Spanner *spanner : score->spanner_list()) mu::engraving::source_child_added(*score, spanner);
+        for (auto entry : score->spanner()) mu::engraving::source_child_added(*score, entry.second);
         for (auto *base = score->first(); base; base = base->next()) mu::engraving::source_child_added(*score, base);
     }
 }
 
+static void identify_measure_text(Measure &measure) {
+    for (const auto &staff : measure.mstaves()) {
+        const auto identify = [](EngravingItem *text) {
+            if (text && !text->generated() && !text->eid().is_valid()) text->assign_new_eid();
+        };
+        identify(staff.measure_number());
+        identify(staff.mm_range_text());
+    }
+}
+
+// Use the same source order as the bootstrap walk. Pool slot order differs from
+// score order, which is observable when IDs are sequential.
+static void assign_touched_ids(MasterScore &master) {
+    struct Pending {
+        bool score_roots = false;
+        // A singleton can be published directly. For ties, consume that tick's
+        // map range to retain the ordering of simultaneous spanners.
+        loia::BTreeMap<int, EngravingObject *> spanners;
+        loia::BTreeMap<loia::u32, MeasureBase *> bases;
+
+        void include_base(EngravingObject *object) {
+            for (auto *parent = object; parent; parent = parent->ownership_parent()) {
+                if (!parent->is_measure_base()) continue;
+                auto *base = mu::engraving::to_measure_base(parent)->top();
+                if (base->list_index() != MeasureBase::invalid_list_index) bases.emplace(base->list_index(), base);
+                return;
+            }
+        }
+    };
+
+    loia::HashMap<Score *, Pending> pending;
+    auto &registry = *master.eid_register();
+    for (const auto &slot : registry.touched_slots()) {
+        const mu::engraving::SourceHandle handle{registry.document_id(), slot.id};
+        auto *object = registry.live_item(handle);
+        if (!object) continue;
+        if (!object->is_measure() && (registry.published(handle) || !takes_id(*object))) continue;
+        auto &work = pending[object->score()];
+        if (!object->is_engraving_item() || object->is_staff()) {
+            work.score_roots = true;
+            continue;
+        }
+        if (object->is_spanner()) {
+            if (const auto tick = object->score()->spanner_map().registered_tick(mu::engraving::SpannerId{object->dom_id()})) {
+                auto [it, inserted] = work.spanners.emplace(*tick, object);
+                if (!inserted) it->second = nullptr;
+                continue;
+            }
+        }
+        if (object->is_beam()) {
+            for (auto *anchor : mu::engraving::to_beam(object)->elements()) work.include_base(anchor);
+        } else if (object->is_spanner()) {
+            const auto *spanner = mu::engraving::to_spanner(object);
+            work.include_base(spanner->start_element() ? spanner->start_element() : spanner->end_element());
+        } else {
+            work.include_base(object);
+        }
+    }
+    if (pending.empty()) return;
+    const auto identify = [&](EngravingObject *object) {
+        if (!object || registry.published(registry.handle_of(object)) || !mu::engraving::source_object(*object) || !takes_id(*object))
+            return;
+        if (!object->eid().is_valid()) object->assign_new_eid();
+        registry.publish(*object);
+    };
+    const auto scores = master.score_list();
+    for (Score *score : scores) {
+        const auto found = pending.find(score);
+        if (found == pending.end()) continue;
+        auto &work = found->second;
+        if (work.score_roots) {
+            identify(score);
+            for (auto *part : score->parts()) identify(part);
+            for (auto *staff : score->staves()) identify(staff);
+        }
+        const auto spanners = score->spanner();
+        for (const auto &[tick, single] : work.spanners) {
+            if (single) {
+                identify(single);
+            } else {
+                const auto end = spanners.upper_bound(tick);
+                for (auto it = spanners.lower_bound(tick); it != end; ++it) identify(it->second);
+            }
+        }
+        for (auto entry : work.bases) visit_measure_base(entry.second, identify);
+    }
+    // Native measure labels have EIDs but are outside the public source registry.
+    for (Score *score : scores) {
+        const auto found = pending.find(score);
+        if (found != pending.end())
+            for (auto entry : found->second.bases)
+                if (entry.second->is_measure()) identify_measure_text(*mu::engraving::to_measure(entry.second));
+    }
+}
+
 void assign_missing_ids(MasterScore &master) {
+    if (master.eid_register()->tracking_ids() && master.eid_register()->membership_ready()) {
+        assign_touched_ids(master);
+        return;
+    }
     loia::HashSet<const EngravingObject *> document;
     const bool initial = !master.eid_register()->membership_ready();
     for_each_object(master, [&document, &master](EngravingObject &object) {
@@ -260,17 +364,8 @@ void assign_missing_ids(MasterScore &master) {
             master.eid_register()->publish(object);
         }
     });
-    const auto identify = [](EngravingObject *item) {
-        if (item && !item->eid().is_valid()) item->assign_new_eid();
-    };
-    for (Score *score : master.score_list()) {
-        for (Measure *measure = score->first_measure(); measure; measure = measure->next_measure()) {
-            for (const auto &staff : measure->mstaves()) {
-                if (auto *number = staff.measure_number(); number && !number->generated()) identify(number);
-                if (auto *range = staff.mm_range_text(); range && !range->generated()) identify(range);
-            }
-        }
-    }
+    for (Score *score : master.score_list())
+        for (Measure *measure = score->first_measure(); measure; measure = measure->next_measure()) identify_measure_text(*measure);
     // An id whose element is no longer part of the document must go as well: a read can
     // replace what it built (an excerpt score's first pass, a tie whose other end is
     // missing), and such an entry would answer for an element no caller can address.

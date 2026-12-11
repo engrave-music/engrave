@@ -556,6 +556,57 @@ TEST("Edit/RemovingTimeSigRejectsTupletAcrossRestoredBarBoundary") {
     }
 }
 
+TEST("Edit/SpannerMembershipUsesRegisteredTicksAcrossMovesAndDuplicateEntries") {
+    auto document = make_doc();
+    REQUIRE(document);
+    auto &master = master_of(**document);
+    mu::engraving::OwnedPtr<mu::engraving::Slur> slur(mu::engraving::Factory::create_slur(master.dummy()));
+    auto &map = master.spanner_map();
+    const mu::engraving::SpannerId id{slur->dom_id()};
+    CHECK(!map.contains(id));
+    slur->set_tick({1, 4});
+    map.add_spanner(slur.get());
+    CHECK(engrave::id_class(*slur) == engrave::IdClass::PERSISTED);
+    slur->set_tick({0, 1});
+    map.add_spanner(slur.get());
+    CHECK(map.registered_tick(id) == 0);
+    slur->set_tick({2, 4});
+    REQUIRE(map.remove_spanner(slur.get()));
+    CHECK(map.registered_tick(id) == mu::engraving::Fraction(1, 4).ticks());
+    REQUIRE(map.remove_spanner(slur.get()));
+    CHECK(!map.contains(id));
+    CHECK(engrave::id_class(*slur) == engrave::IdClass::SESSION);
+}
+
+TEST("Edit/SpannerCommitDiffMatchesFullIdTraversal") {
+    auto document = open_golden("hairpins_and_repeats.mscx");
+    REQUIRE(document);
+    auto &master = master_of(**document);
+    auto *first = master.first_measure();
+    auto *last = first->next_measure();
+    REQUIRE(last);
+    auto *start = master.find_cr(first->tick(), 0);
+    auto *end = master.find_cr(last->tick(), 0);
+    REQUIRE((start && end));
+    const auto before = engrave::live_ids(master);
+    const auto edit =
+        (*document)->edit(batch_of(engrave::AddSpanner{"Slur", engrave::from_engine(start->eid()), engrave::from_engine(end->eid()), {}},
+                                   engrave::AddStaff{engrave::from_engine(master.parts().front()->eid())}));
+    REQUIRE((edit && !edit->rejection));
+    REQUIRE(edit->ops[0].created.front());
+    const auto slur = engrave::resolve(master, *edit->ops[0].created.front());
+    REQUIRE(slur);
+    CHECK(engrave::id_class(*slur->object) == engrave::IdClass::PERSISTED);
+    CHECK(master.spanner_map().contains(mu::engraving::SpannerId{slur->object->dom_id()}));
+    const auto native = native_source(**document);
+    engrave::assign_missing_ids(master); // Independent bootstrap walk outside a batch.
+    CHECK(native_source(**document) == native);
+    const auto expected = engrave::diff_ids(before.as_span(), engrave::live_ids(master).as_span());
+    CHECK(edit->created == expected.created);
+    CHECK(edit->removed == expected.removed);
+    CHECK(edit->replaced == expected.replaced);
+}
+
 TEST("Edit/NonrepresentableRewritePoisonsAndCheckpointRestoresExactBytes") {
     auto document = open_golden("hairpins_and_repeats.mscx");
     REQUIRE(document);

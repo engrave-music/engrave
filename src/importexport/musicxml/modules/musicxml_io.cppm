@@ -19,6 +19,9 @@ bool save_xml(engraving::Score *, const loia::String &, const MusicXmlConfigurat
 
 engraving::Err import_music_xmlfrom_buffer(engraving::Score *score, const loia::String &, loia::Span<const loia::u8> data,
                                            const MusicXmlConfiguration &configuration);
+// Each pass starts at the root regardless of the input cursor position.
+engraving::Err import_music_xml_document(engraving::Score *score, const loia::String &, const muse::XmlStreamReader &parsed,
+                                         const MusicXmlConfiguration &configuration);
 engraving::Err import_compressed_music_xml(engraving::MasterScore *score, const loia::String &name, bool force_mode,
                                            const MusicXmlConfiguration &configuration);
 engraving::Err import_music_xml(engraving::MasterScore *score, const loia::String &name, bool force_mode,
