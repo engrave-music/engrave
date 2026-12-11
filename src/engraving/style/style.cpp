@@ -371,7 +371,7 @@ void MStyle::save(XmlWriter &xml, bool optimize) {
             PropertyValue val = value(idx);
             //! NOTE for compatibility
             if (val.is_enum()) {
-                val = val.value<int>();
+                val = val.enum_int();
             }
             xml.tag_property(st.xml_name, val);
         }
@@ -450,7 +450,7 @@ void write_style_tag_470(XmlWriter &xml, const StyleDef::StyleValue &st, const P
         default: {
             PropertyValue emitted = val;
             if (emitted.is_enum()) {
-                emitted = emitted.value<int>();
+                emitted = emitted.enum_int();
             }
             xml.tag_property(st.xml_name, emitted);
         } break;

@@ -176,7 +176,6 @@ public:
     Score(const Score &) = delete;
     Score &operator=(const Score &) = delete;
     ~Score();
-    Score *clone();
 
     inline bool is_master() const { return is_master_; }
 
@@ -381,14 +380,6 @@ public:
 
     bool dirty() const;
 
-    inline bool saved_capture() const { return saved_capture_; }
-
-    inline void set_saved_capture(bool v) { saved_capture_ = v; }
-
-    inline bool has_corrupted_measures() const { return corrupted_; }
-
-    inline void set_has_corrupted_measures(bool val) { corrupted_ = val; }
-
     bool is_open() const;
     void set_is_open(bool open);
 
@@ -528,7 +519,6 @@ public:
 
     inline int file_division() const { return file_division_; } ///< division of current loading *.msc file
 
-    void split_staff(staff_idx_t staff_idx, int split_point);
     void expand_voice(Segment *s, track_idx_t track);
 
     void cmd_create_tuplet(ChordRest *, Tuplet *);
@@ -726,13 +716,7 @@ public:
     int duration() const;
     int duration_without_repeats() const;
 
-    Measure *first_trailing_measure(ChordRest **cr = nullptr);
-
     EngravingResult<void> sanity_check_local();
-
-    bool check_keys();
-
-    void switch_to_page_mode();
 
     PropertyValue get_property_impl(Pid) const;
     bool set_property_impl(Pid, const PropertyValue &);
@@ -741,8 +725,6 @@ public:
     /// For MasterScores: returns the filename without extension
     /// For Scores: returns the excerpt name
     loia::String name() const;
-
-    void for_all_lyrics(loia::FnRef<void(Lyrics *)> f);
 
     void update_padding_tables();
 
@@ -874,8 +856,6 @@ private:
     bool show_pageborders_ = false;
     bool show_sound_flags_ = true;
     bool mark_irregular_measures_ = true;
-    bool saved_capture_ = false; // True if we saved an image capture
-    bool corrupted_ = false;
     bool need_update_ticks_and_time_sig_map_ = false;
 
     loia::Optional<loia::Box<ScoreOrder>> score_order_;
@@ -967,7 +947,6 @@ public:
     explicit MasterScore(const EngravingServices &services, loia::Weak<EngravingProject> project = {});
     MasterScore(const EngravingServices &services, const MStyle &, loia::Weak<EngravingProject> project = {});
     ~MasterScore();
-    MasterScore *clone();
 
     Score *create_score();
     Score *create_score(const MStyle &s);
@@ -1042,10 +1021,6 @@ public:
 
     inline void update() { update(true); }
 
-    inline int midi_port_count() const { return midi_port_count_; }
-
-    inline void set_midi_port_count(int val) { midi_port_count_ = val; }
-
     inline loia::Vec<MidiMapping> &midi_mapping() { return midi_mapping_; }
 
     inline MidiMapping *midi_mapping(int channel) { return &midi_mapping_[channel]; }
@@ -1065,9 +1040,6 @@ public:
     int get_next_free_midi_mapping(loia::HashSet<int> &occupied_midi_channels, unsigned int &search_midi_mapping_from, int p = -1,
                                    int ch = -1);
     int get_next_free_drum_midi_mapping(loia::HashSet<int> &occupied_midi_channels);
-    void rebuild_and_update_expressive(Synthesizer *synth);
-    void update_expressive(Synthesizer *synth);
-    void update_expressive(Synthesizer *synth, bool expressive, bool force = false);
 
     using Score::loop_boundary_tick;
     Fraction loop_boundary_tick(LoopBoundaryType type) const;
@@ -1075,11 +1047,9 @@ public:
 
     void add_excerpt(Excerpt *, loia::usize index = muse::nidx);
     void remove_excerpt(Excerpt *);
-    void delete_excerpt(Excerpt *);
 
     void init_and_add_excerpt(Excerpt *, bool);
     void init_excerpt(Excerpt *);
-    void init_empty_excerpt(Excerpt *);
 
     void init_automation(); // TODO: Placeholder?
 
@@ -1114,9 +1084,9 @@ private:
     void rebuild_excerpts_midi_mapping();
     void remove_deleted_midi_mapping();
 
-    int update_midi_mapping();
-    void do_update_midi_mapping(int &maxport, loia::HashSet<int> &occupied_midi_channels, unsigned int &search_midi_mapping_from,
-                                Part *part, InstrChannel *channel, bool use_drumset);
+    void update_midi_mapping();
+    void do_update_midi_mapping(loia::HashSet<int> &occupied_midi_channels, unsigned int &search_midi_mapping_from, Part *part,
+                                InstrChannel *channel, bool use_drumset);
 
     friend struct CheckpointAccess;
     friend struct Score;
@@ -1147,7 +1117,6 @@ private:
 
     loia::Array<Fraction, 2> loop_boundaries_; ///< 0 - LoopIn, 1 - LoopOut
 
-    int midi_port_count_ = 0; // A count of ALSA midi out ports
     loia::Vec<MidiMapping> midi_mapping_;
     bool is_simple_midi_mapping_ = false; // midi mapping is simple if all ports and channels
     // don't decrease and don't have gaps

@@ -231,7 +231,6 @@ struct DomAccessor {
     void remove_element_linked(EngravingItem *item);
     void add_element(EngravingItem *item);
     void remove_element(EngravingItem *item);
-    void update_locks_on_create_mm_rest(Measure *first, Measure *last);
     void change_parent(EngravingItem *element, EngravingItem *parent, staff_idx_t staff, bool change_links_parents = true);
 
     void add_unmanaged_spanner(Spanner *s);

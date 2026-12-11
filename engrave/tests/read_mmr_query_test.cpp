@@ -1211,7 +1211,7 @@ TEST("Read/GetReadsProperties") {
         Command command(master);
         const auto dynamic = engrave::resolve(master, dynamic_id);
         REQUIRE(dynamic, "{}", dynamic.error().message.c_str());
-        dynamic->object->change_property(mu::engraving::Pid::MIN_DISTANCE, mu::engraving::PropertyValue::from_value(2.5),
+        dynamic->object->change_property(mu::engraving::Pid::MIN_DISTANCE, mu::engraving::PropertyValue(mu::engraving::Spatium(2.5)),
                                          mu::engraving::PropertyFlags::UNSTYLED);
         command.commit();
     }

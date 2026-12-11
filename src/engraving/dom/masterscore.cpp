@@ -240,24 +240,6 @@ void MasterScore::remove_excerpt(Excerpt *ex) {
 //   clone
 //---------------------------------------------------------
 
-MasterScore *MasterScore::clone() {
-    auto buffer = Buffer::opened(IODevice::WRITE_ONLY);
-
-    write::Writer().write_score(this, &buffer);
-
-    buffer.close();
-
-    const loia::Vec<loia::u8> &score_data = buffer.data();
-    MasterScore *score = new MasterScore(services(), style(), project_);
-
-    XmlReader r(score_data);
-    loia::ignore = MscLoader().read_master_score(score, r, true);
-
-    score->do_layout();
-    score->init_automation();
-    return score;
-}
-
 Score *MasterScore::create_score() { return new Score(this, DefaultStyle::base_style()); }
 
 Score *MasterScore::create_score(const MStyle &s) { return new Score(this, s); }
@@ -397,73 +379,6 @@ void MasterScore::set_playback_score(Score *score) {
             }
         }
     }
-}
-
-//---------------------------------------------------------
-//   updateExpressive
-//    change patches to their expressive equivalent or vica versa, if possible
-//    This works only with MuseScore general soundfont
-//
-//    The first version of the function decides whether to make patches expressive
-//    or not, based on the synth settings. The second will switch patches based on
-//    the value of the expressive parameter.
-//---------------------------------------------------------
-
-void MasterScore::update_expressive(Synthesizer *synth) {
-    SynthesizerState s = synthesizer_state();
-    SynthesizerGroup g = s.group("master");
-
-    int method = 1;
-    for (const IdValue &id_val : g) {
-        if (id_val.id == 4) {
-            method = muse::text_ops::to_int(id_val.data);
-            break;
-        }
-    }
-
-    update_expressive(synth, (method != 0));
-}
-
-void MasterScore::update_expressive(Synthesizer *synth, bool expressive, bool force /* = false */) {
-    if (!synth) {
-        return;
-    }
-
-    if (!force) {
-        SynthesizerState s = synthesizer_state();
-        SynthesizerGroup g = s.group("master");
-
-        for (const IdValue &id_val : g) {
-            if (id_val.id == 4) {
-                int method = muse::text_ops::to_int(id_val.data);
-                if (expressive == (method == 0)) {
-                    return; // method and expression change don't match, so don't switch
-                }
-            }
-        }
-    }
-
-    for (Part *p : parts()) {
-        for (const auto &pair : p->instruments()) {
-            pair.second->switch_expressive(this, synth, expressive, force);
-        }
-    }
-}
-
-//---------------------------------------------------------
-//   rebuildAndUpdateExpressive
-//    implicitly rebuild midi mappings as well. Should be preferred over
-//    just updateExpressive, in most cases.
-//---------------------------------------------------------
-
-void MasterScore::rebuild_and_update_expressive(Synthesizer *synth) {
-    // Rebuild midi mappings to make sure we have playback channels
-    rebuild_midi_mapping();
-
-    update_expressive(synth);
-
-    // Rebuild midi mappings again to be safe
-    rebuild_midi_mapping();
 }
 
 //---------------------------------------------------------

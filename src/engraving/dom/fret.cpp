@@ -616,7 +616,7 @@ Font FretDiagram::fret_num_font() const {
     const MStyle &st = style();
     Font f(st.style_st(Sid::FRET_DIAGRAM_FRET_NUMBER_FONT_FACE), Font::Type::TEXT);
     f.set_point_size_f(st.style_d(Sid::FRET_DIAGRAM_FRET_NUMBER_FONT_SIZE) * display_mag());
-    FontStyle f_style = st.style_v(Sid::FRET_DIAGRAM_FRET_NUMBER_FONT_STYLE).value<FontStyle>();
+    FontStyle f_style = static_cast<FontStyle>(st.style_v(Sid::FRET_DIAGRAM_FRET_NUMBER_FONT_STYLE).to_int());
     f.set_bold(f_style & FontStyle::BOLD);
     f.set_italic(f_style & FontStyle::ITALIC);
     f.set_underline(f_style & FontStyle::UNDERLINE);
@@ -628,7 +628,7 @@ Font FretDiagram::fingering_font() const {
     const MStyle &st = style();
     Font f(st.style_st(Sid::FRET_DIAGRAM_FINGERING_FONT_FACE), Font::Type::TEXT);
     f.set_point_size_f(st.style_d(Sid::FRET_DIAGRAM_FINGERING_FONT_SIZE) * display_mag());
-    FontStyle f_style = st.style_v(Sid::FRET_DIAGRAM_FINGERING_FONT_STYLE).value<FontStyle>();
+    FontStyle f_style = static_cast<FontStyle>(st.style_v(Sid::FRET_DIAGRAM_FINGERING_FONT_STYLE).to_int());
     f.set_bold(f_style & FontStyle::BOLD);
     f.set_italic(f_style & FontStyle::ITALIC);
     f.set_underline(f_style & FontStyle::UNDERLINE);
@@ -782,8 +782,8 @@ PropertyValue FretDiagram::property_default_impl(Pid pid) const {
 
     for (const StyledProperty &p : *styled_properties()) {
         if (p.pid == pid) {
-            if (property_type(pid) == PType::ABSOLUTE) {
-                return style().style_absolute(p.sid);
+            if (property_type(pid) == PType::ABSOLUTE || property_type(pid) == PType::ORIENTATION) {
+                return style_value(pid, p.sid);
             }
             return style().style_v(p.sid);
         }

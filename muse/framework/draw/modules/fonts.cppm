@@ -801,9 +801,6 @@ struct Painter {
     [[nodiscard]] const PainterError &error() const noexcept;
     void set_error(PainterError::Kind kind, loia::StrView message) noexcept;
 
-    void begin_object(loia::StrView name);
-    void end_object();
-
     void set_antialiasing(bool arg);
     void set_composition_mode(CompositionMode mode);
 

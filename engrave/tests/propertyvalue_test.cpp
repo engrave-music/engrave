@@ -18,22 +18,28 @@ TEST("PropertyValue/ConversionsAndEquality") {
     CHECK((PropertyValue(BeamMode::AUTO).value<BeamMode>()) == BeamMode::AUTO);
     CHECK(PropertyValue(BeamMode::AUTO).is_enum());
     CHECK(!PropertyValue(1).is_enum());
-    CHECK(PropertyValue(BeamMode::AUTO).to_int() == (static_cast<int>(BeamMode::AUTO)));
-    CHECK((PropertyValue(3).value<BeamMode>()) == (static_cast<BeamMode>(3)));
-    CHECK(PropertyValue(true).to_int() == 1);
-    CHECK(PropertyValue(2).to_bool());
-    CHECK(PropertyValue(loia::usize(7)).to_int() == 7);
-    CHECK((PropertyValue(2.5).value<Spatium>().val()) == 2.5);
-    CHECK(PropertyValue(Spatium(2.5)).to_real() == 2.5);
-    CHECK((PropertyValue(Fraction(1, 2)).value<loia::String>()) == Fraction(1, 2).to_string());
+    CHECK(PropertyValue(BeamMode::AUTO).enum_int() == (static_cast<int>(BeamMode::AUTO)));
+    CHECK((PropertyValue(loia::usize(7)).value<loia::usize>()) == 7u);
+    CHECK((PropertyValue(Spatium(2.5)).value<Spatium>().val()) == 2.5);
     CHECK(PropertyValue(true) == PropertyValue(2));
     CHECK(PropertyValue(BeamMode::AUTO) == PropertyValue(static_cast<int>(BeamMode::AUTO)));
     CHECK(PropertyValue(Spatium(2.5)) == PropertyValue(2.5));
+    CHECK(PropertyValue(loia::usize(7)) == PropertyValue(7));
+    CHECK(PropertyValue(2.5) != PropertyValue(0));
     CHECK(PropertyValue(Fraction(1, 2)) != PropertyValue(Fraction(2, 4)));
 #ifdef NDEBUG
+    // Values are not coerced between types.
     CHECK(PropertyValue(2.5).to_int() == 0);
     CHECK((PropertyValue(2).value<loia::String>()) == loia::String());
     CHECK((PropertyValue(BeamMode::AUTO).value<PlacementV>()) == PlacementV{});
+    CHECK(PropertyValue(BeamMode::AUTO).to_int() == 0);
+    CHECK((PropertyValue(3).value<BeamMode>()) == BeamMode{});
+    CHECK(PropertyValue(true).to_int() == 0);
+    CHECK(!PropertyValue(2).to_bool());
+    CHECK(PropertyValue(loia::usize(7)).to_int() == 0);
+    CHECK((PropertyValue(2.5).value<Spatium>().val()) == 0.0);
+    CHECK(PropertyValue(Spatium(2.5)).to_real() == 0.0);
+    CHECK((PropertyValue(Fraction(1, 2)).value<loia::String>()) == loia::String());
 #endif
 }
 

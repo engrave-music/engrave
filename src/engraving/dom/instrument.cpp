@@ -458,19 +458,6 @@ void InstrChannel::set_user_bank_controller(bool val) {
 }
 
 //---------------------------------------------------------
-//   switchExpressive
-//    Switches channel from non-expressive to expressive patch or vice versa
-//    This works only with MuseScore General soundfont
-//---------------------------------------------------------
-
-void InstrChannel::switch_expressive([[maybe_unused]] Synthesizer *synth, [[maybe_unused]] bool expressive,
-                                     [[maybe_unused]] bool force /* = false */) {
-    // MuseScore General expressive patches retain the MIDI program and use the
-    // next bank within each 129-bank group, except banks 0 and 8 map to 17 and 18.
-    MUSE_NOT_IMPLEMENTED;
-}
-
-//---------------------------------------------------------
 //   updateInitList
 //---------------------------------------------------------
 
@@ -635,24 +622,6 @@ void Instrument::update_gate_time(int *gate_time, const loia::String &name) cons
             // so we have to take the minimum value from all articulations
             *gate_time = loia::min(*gate_time, a.gate_time);
             break;
-        }
-    }
-}
-
-//---------------------------------------------------------
-//   switchExpressive
-//---------------------------------------------------------
-
-void Instrument::switch_expressive(MasterScore *score, Synthesizer *synth, bool expressive, bool force /* = false */) {
-    // Only switch to expressive where necessary
-    if (!synth || (expressive && !single_note_dynamics())) {
-        return;
-    }
-
-    for (InstrChannel *c : channel()) {
-        c->switch_expressive(synth, expressive, force);
-        if (score->playback_channel(c)) {
-            score->playback_channel(c)->switch_expressive(synth, expressive, force);
         }
     }
 }

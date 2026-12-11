@@ -1292,7 +1292,7 @@ InstrumentLabelVisibility SystemHeaderLayout::resolve_instrument_label_visibilit
     }
 
     const Sid sid = first_system ? Sid::FIRST_SYSTEM_INST_NAME_VISIBILITY : Sid::SUBS_SYSTEM_INST_NAME_VISIBILITY;
-    const InstrumentLabelVisibility style_visibility = ctx.conf().style_v(sid).value<InstrumentLabelVisibility>();
+    const InstrumentLabelVisibility style_visibility = static_cast<InstrumentLabelVisibility>(ctx.conf().style_v(sid).to_int());
     if (first_system && style_visibility == InstrumentLabelVisibility::LONG && !ctx.state().start_with_long_names()) {
         return InstrumentLabelVisibility::SHORT;
     }
@@ -1315,8 +1315,8 @@ void SystemHeaderLayout::set_instrument_names(System *system, LayoutContext &ctx
 
     Fraction tick = first_measure->tick();
 
-    bool subs_sys_long_name =
-        ctx.conf().style_v(Sid::SUBS_SYSTEM_INST_NAME_VISIBILITY).value<InstrumentLabelVisibility>() == InstrumentLabelVisibility::LONG;
+    bool subs_sys_long_name = static_cast<InstrumentLabelVisibility>(ctx.conf().style_v(Sid::SUBS_SYSTEM_INST_NAME_VISIBILITY).to_int()) ==
+                              InstrumentLabelVisibility::LONG;
     bool long_name = ctx.mut_state().first_system() ? ctx.mut_state().start_with_long_names() : subs_sys_long_name;
 
     System::LayoutData *ldata = system->mutldata();

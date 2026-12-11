@@ -59,7 +59,7 @@ bool BracketItem::set_property_impl(Pid id, const PropertyValue &v) {
                                                 BracketType(v.to_int())); // change bracket type global
             break;
         case Pid::BRACKET_COLUMN:
-            EditStaffBrackets::change_bracket_column(score(), start_staff_idx(), column(), static_cast<loia::usize>(v.to_int()));
+            EditStaffBrackets::change_bracket_column(score(), start_staff_idx(), column(), v.value<loia::usize>());
             break;
         case Pid::BRACKET_SPAN: bracket_span_ = static_cast<loia::usize>(v.to_int()); break;
         case Pid::VISIBLE: set_visible(v.to_bool()); break;

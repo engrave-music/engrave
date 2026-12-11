@@ -378,7 +378,7 @@ export namespace mu::engraving {
 struct Excerpt {
     inline Excerpt(MasterScore *master_score = nullptr) { master_score_ = master_score; }
 
-    Excerpt(const Excerpt &ex, bool copy_contents = true);
+    Excerpt(const Excerpt &) = delete;
     Excerpt &operator=(const Excerpt &) = delete;
 
     ~Excerpt();

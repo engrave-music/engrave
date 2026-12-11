@@ -56,8 +56,8 @@ System *SystemLayout::collect_system(LayoutContext &ctx) {
         measure = measure->mb_with_preceding_section_break();
     }
 
-    bool first_sys_long_name =
-        ctx.conf().style_v(Sid::FIRST_SYSTEM_INST_NAME_VISIBILITY).value<InstrumentLabelVisibility>() == InstrumentLabelVisibility::LONG;
+    bool first_sys_long_name = static_cast<InstrumentLabelVisibility>(
+                                   ctx.conf().style_v(Sid::FIRST_SYSTEM_INST_NAME_VISIBILITY).to_int()) == InstrumentLabelVisibility::LONG;
     if (measure) {
         ctx.mut_state().set_first_system(measure->section_break() && !ctx.conf().is_float_mode());
         if (const LayoutBreak *layout_break = measure->section_break_element()) {
@@ -1188,7 +1188,8 @@ void SystemLayout::layout_system_elements(System *system, LayoutContext &ctx) {
      * staff. We changed the stacking order of lyrics, from after pedals to before dynamics, so we use
      * this style to keep compatibility for <5.0 scores. This will no longer be necessary if we implement
      * a proper customisable stacking order. */
-    const LyricsStackingOrder lyrics_stacking_order = ctx.conf().style_v(Sid::LYRICS_STACKING_ORDER).value<LyricsStackingOrder>();
+    const LyricsStackingOrder lyrics_stacking_order =
+        static_cast<LyricsStackingOrder>(ctx.conf().style_v(Sid::LYRICS_STACKING_ORDER).to_int());
 
     layout_ties_and_bends(elements_to_layout, ctx);
 

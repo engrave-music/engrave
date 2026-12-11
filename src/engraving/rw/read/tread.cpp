@@ -145,8 +145,8 @@ void TRead::read_item(EngravingItem *item, XmlReader &xml, ReadContext &ctx) {
 PropertyValue TRead::read_property_value(Pid id, XmlReader &e, ReadContext &ctx) {
     switch (property_type(id)) {
         case PType::BOOL: return PropertyValue(bool(e.read_int()));
-        case PType::INT:
-        case PType::SIZE_T: return PropertyValue(e.read_int());
+        case PType::INT: return PropertyValue(e.read_int());
+        case PType::SIZE_T: return PropertyValue(static_cast<loia::usize>(e.read_int()));
         case PType::REAL: return PropertyValue(e.read_double());
         case PType::SPATIUM: return PropertyValue(Spatium(e.read_double()));
         case PType::ABSOLUTE: return PropertyValue(Spatium(e.read_double())); //! NOTE type mm, but stored in xml as spatium
@@ -200,7 +200,7 @@ PropertyValue TRead::read_property_value(Pid id, XmlReader &e, ReadContext &ctx)
 
         case PType::CHANGE_METHOD: return PropertyValue(TConv::from_xml(e.read_ascii_text(), ChangeMethod::NORMAL));
 
-        case PType::BEAM_MODE: return PropertyValue(int(0));
+        case PType::BEAM_MODE: return PropertyValue(BeamMode::AUTO);
         case PType::GROUPS: {
             Groups g;
             TRead::read(&g, e, ctx);

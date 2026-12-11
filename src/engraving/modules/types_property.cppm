@@ -346,6 +346,9 @@ struct PropertyValue {
 
     inline const loia::String *string_value() const noexcept { return loia::get_if<loia::String>(&data_); }
 
+    //! Returns the stored T. Values are not coerced between types: a style or property
+    //! stored as int must be read with to_int(), and an enum without a PType of its own
+    //! is stored as int, so it is read as static_cast<E>(to_int()).
     template <typename T>
     T value() const {
         if (type_ == PType::UNDEFINED) {
@@ -353,81 +356,22 @@ struct PropertyValue {
         }
 
         if constexpr (loia::is_enum_v<T>) {
-            if constexpr (requires { enum_type(T{}); }) {
-                if (type_ == enum_type(T{})) return static_cast<T>(loia::get<EnumValue>(data_).value);
-            }
+            static_assert(requires { enum_type(T{}); }, "enum without a PType is stored as int; use static_cast<E>(to_int())");
+            const bool matches = type_ == enum_type(T{});
+            LOIA_DEBUG_ASSERT(matches);
+            return matches ? static_cast<T>(loia::get<EnumValue>(data_).value) : T();
+        } else {
+            const T *at = get<T>();
+            LOIA_DEBUG_ASSERT(at);
+            return at ? *at : T();
         }
-        const T *at = get<T>();
-        if (!at) {
-            //! HACK Temporary hack for int to enum
-            if constexpr (loia::is_enum_v<T>) {
-                if (PType::INT == type_) {
-                    return static_cast<T>(value<int>());
-                }
-            }
+    }
 
-            //! HACK Temporary hack for enum to int
-            if constexpr (loia::is_same_v<T, int>) {
-                if (is_enum()) {
-                    return loia::get<EnumValue>(data_).value;
-                }
-            }
-
-            //! HACK Temporary hack for bool to int
-            if constexpr (loia::is_same_v<T, int>) {
-                if (PType::BOOL == type_) {
-                    return value<bool>();
-                }
-            }
-
-            //! HACK Temporary hack for int to bool
-            if constexpr (loia::is_same_v<T, bool>) {
-                return value<int>();
-            }
-
-            //! HACK Temporary hack for int to size_t
-            if constexpr (loia::is_same_v<T, int>) {
-                if (PType::SIZE_T == type_) {
-                    return static_cast<int>(value<loia::usize>());
-                }
-            }
-
-            //! HACK Temporary hack for real to Spatium
-            if constexpr (loia::is_same_v<T, Spatium>) {
-                if (PType::REAL == type_) {
-                    const double *srv = get<double>();
-                    LOIA_DEBUG_ASSERT(srv);
-                    return srv ? Spatium(*srv) : Spatium();
-                }
-            }
-
-            //! HACK Temporary hack for Spatium to real
-            if constexpr (loia::is_same_v<T, double>) {
-                if (PType::SPATIUM == type_) {
-                    return value<Spatium>().val();
-                }
-            }
-
-            //! HACK Temporary hack for Spatium to real
-            if constexpr (loia::is_same_v<T, double>) {
-                if (PType::ABSOLUTE == type_) {
-                    return value<double>();
-                }
-            }
-
-            if constexpr (loia::is_same_v<T, loia::String>) {
-                //! HACK Temporary hack for Fraction to String
-                if (PType::FRACTION == type_) {
-                    return value<Fraction>().to_string();
-                }
-            }
-        }
-
-        LOIA_DEBUG_ASSERT(at);
-        if (!at) {
-            return T();
-        }
-        return *at;
+    //! The integer of an enum value, for serializers that write enums as numbers.
+    inline int enum_int() const noexcept {
+        const auto *e = loia::get_if<EnumValue>(&data_);
+        LOIA_DEBUG_ASSERT(e);
+        return e ? e->value : 0;
     }
 
     inline bool to_bool() const { return value<bool>(); }
@@ -476,6 +420,10 @@ private:
         int value;
         bool operator==(const EnumValue &) const = default;
     };
+
+    // Numeric views for operator==, which compares numbers across representations.
+    loia::Optional<loia::i64> integral() const noexcept;
+    loia::Optional<double> real() const noexcept;
 
     using Storage = loia::Variant<loia::Monostate, EnumValue, bool, int, loia::Vec<int>, loia::usize, double, loia::String, PointF, PairF,
                                   SizeF, PathValue, ScaleF, Spatium, Color, Align, Fraction, DurationTypeWithDots, PitchValues,
@@ -1116,7 +1064,6 @@ enum class PropertyGroup : unsigned char {
 
 using PropertyIdSet = loia::HashSet<Pid>;
 
-extern PropertyValue property_from_string(PType type, loia::String value);
 extern loia::String property_to_string(Pid, const PropertyValue &value, bool mscx);
 extern PType property_type(Pid);
 extern const char *property_name(Pid);

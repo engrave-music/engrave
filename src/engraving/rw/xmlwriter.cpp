@@ -132,8 +132,8 @@ void XmlWriter::tag_property(loia::StrView name, PType type, const PropertyValue
         case PType::UNDEFINED: UNREACHABLE; break;
         // base
         case PType::BOOL: element(name, int(data.value<bool>())); break;
-        case PType::INT:
-        case PType::SIZE_T: element(name, data.value<int>()); break;
+        case PType::INT: element(name, data.value<int>()); break;
+        case PType::SIZE_T: element(name, static_cast<int>(data.value<loia::usize>())); break;
         case PType::REAL: element(name, data.value<double>()); break;
         case PType::STRING: element(name, data.value<loia::String>()); break;
         // geometry

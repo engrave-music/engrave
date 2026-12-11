@@ -67,7 +67,8 @@ LHTappingShowItems Tapping::lh_show_items() const {
     const MStyle &s = style();
     bool tab_staff = staff_type()->is_tab_staff();
 
-    return s.style_v(tab_staff ? Sid::LH_TAPPING_SHOW_ITEMS_TAB : Sid::LH_TAPPING_SHOW_ITEMS_NORMAL_STAVE).value<LHTappingShowItems>();
+    return static_cast<LHTappingShowItems>(
+        s.style_v(tab_staff ? Sid::LH_TAPPING_SHOW_ITEMS_TAB : Sid::LH_TAPPING_SHOW_ITEMS_NORMAL_STAVE).to_int());
 }
 
 void Tapping::style_changed_impl() {

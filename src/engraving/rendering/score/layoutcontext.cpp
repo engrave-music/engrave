@@ -323,12 +323,6 @@ void DomAccessor::remove_element(EngravingItem *item) {
     score()->remove_element(item);
 }
 
-void DomAccessor::update_locks_on_create_mm_rest(Measure *first, Measure *last) {
-    IF_ASSERT_FAILED(score()) { return; }
-    EditPageLocks::update_page_locks_on_create_mm_rests(score(), first, last);
-    EditSystemLocks::update_system_locks_on_create_mm_rests(score(), first, last);
-}
-
 void DomAccessor::change_parent(EngravingItem *element, EngravingItem *parent, staff_idx_t staff, bool change_links_parents) {
     IF_ASSERT_FAILED(score()) { return; }
     score()->change_parent(element, parent, staff, change_links_parents);

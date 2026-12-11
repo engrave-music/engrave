@@ -1342,12 +1342,12 @@ bool Note::should_hide_fret() const {
         return true;
     }
 
-    ShowTiedFret show_tied_fret = style().value(Sid::TAB_SHOW_TIED_FRET).value<ShowTiedFret>();
+    ShowTiedFret show_tied_fret = static_cast<ShowTiedFret>(style().value(Sid::TAB_SHOW_TIED_FRET).to_int());
     if (show_tied_fret == ShowTiedFret::TIE_AND_FRET) {
         return false;
     }
 
-    ParenthesizeTiedFret parenth_tied_fret = style().value(Sid::TAB_PARENTHESIZE_TIED_FRET).value<ParenthesizeTiedFret>();
+    ParenthesizeTiedFret parenth_tied_fret = static_cast<ParenthesizeTiedFret>(style().value(Sid::TAB_PARENTHESIZE_TIED_FRET).to_int());
     if (parenth_tied_fret == ParenthesizeTiedFret::NEVER || !rtick().is_zero()) {
         return true;
     }

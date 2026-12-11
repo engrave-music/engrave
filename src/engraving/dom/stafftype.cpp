@@ -275,7 +275,7 @@ void StaffType::set_fret_text_style(const TextStyleType &val) {
                 set_fret_font_size(font_size);
             } break;
             case TextStylePropertyType::FONT_STYLE: {
-                FontStyle f_style = style().style_v(property.sid).value<FontStyle>();
+                FontStyle f_style = static_cast<FontStyle>(style().style_v(property.sid).to_int());
                 fret_font_.set_bold(f_style & FontStyle::BOLD);
                 fret_font_.set_italic(f_style & FontStyle::ITALIC);
                 fret_font_.set_underline(f_style & FontStyle::UNDERLINE);
@@ -300,7 +300,7 @@ void StaffType::set_jianpu_text_style(const TextStyleType &val) {
             case TextStylePropertyType::FONT_FACE: jianpu_font_.set_family(style().style_st(property.sid), Font::Type::TABLATURE); break;
             case TextStylePropertyType::FONT_SIZE: jianpu_font_size_ = style().style_d(property.sid); break;
             case TextStylePropertyType::FONT_STYLE: {
-                FontStyle f_style = style().style_v(property.sid).value<FontStyle>();
+                FontStyle f_style = static_cast<FontStyle>(style().style_v(property.sid).to_int());
                 jianpu_font_.set_bold(f_style & FontStyle::BOLD);
                 jianpu_font_.set_italic(f_style & FontStyle::ITALIC);
                 jianpu_font_.set_underline(f_style & FontStyle::UNDERLINE);

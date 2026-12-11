@@ -2246,10 +2246,6 @@ const PainterError &Painter::error() const noexcept { return impl_->error; }
 
 void Painter::set_error(PainterError::Kind kind, loia::StrView message) noexcept { impl_->set_error(kind, message); }
 
-void Painter::begin_object(loia::StrView) {}
-
-void Painter::end_object() {}
-
 void Painter::set_antialiasing(bool arg) {
     if (impl_->failed()) [[unlikely]] {
         return;

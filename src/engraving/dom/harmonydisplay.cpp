@@ -136,7 +136,7 @@ struct DisplayBuilder {
     void chord(HarmonyInfo *info) {
         const auto &style = harmony.style();
         const int root = info->root_tpc(), bass = info->bass_tpc();
-        const auto display = style.style_v(Sid::DISPLAY_CAPO_CHORDS).value<DisplayCapoChordType>();
+        const auto display = static_cast<DisplayCapoChordType>(style.style_v(Sid::DISPLAY_CAPO_CHORDS).to_int());
         if (display == DisplayCapoChordType::BOTH || display == DisplayCapoChordType::CONCERT) single(info, root, bass);
         const int capo = style.style_i(Sid::CAPO_POSITION);
         if (!capo) return;

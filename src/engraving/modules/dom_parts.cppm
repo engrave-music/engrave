@@ -43,7 +43,6 @@ import :item_bases;
 import :measure;
 
 export namespace mu::engraving {
-struct Synthesizer;
 
 //---------------------------------------------------------
 //   NamedEventList
@@ -154,8 +153,6 @@ struct InstrChannel {
     void add_listener(ChannelListener *l);
     void remove_listener(ChannelListener *l);
 
-    void switch_expressive(Synthesizer *synth, bool expressive, bool force = false);
-
     inline void set_notify_about_changed_enabled(bool arg) { notify_about_changed_enabled_ = arg; }
 
 private:
@@ -188,7 +185,7 @@ private:
 
     // MuseScore General-specific SND flags:
     //! TODO Needs porting to MU4
-    bool user_bank_controller_ = false; // if the user has changed the bank controller as opposed to switchExpressive
+    bool user_bank_controller_ = false; // if the user has changed the bank controller
     //bool _switchedToExpressive = false;   // if the patch has been automatically switched to an expr variant
 
     mutable loia::Vec<MidiCoreEvent> init_;
@@ -417,7 +414,6 @@ struct Instrument {
 
     void set_single_note_dynamics_from_template();
     bool get_single_note_dynamics_from_template() const;
-    void switch_expressive(MasterScore *score, Synthesizer *synth, bool expressive, bool force = false);
 
     bool is_vocal_instrument() const;
     bool is_normally_multi_stave_instrument() const;

@@ -414,7 +414,8 @@ void MaskLayout::compute_slur_tie_masks(SlurTie *slur_tie, SlurTieSegmentData &s
 
     Shape mask;
     const double spatium = slur_tie->spatium();
-    const double mask_padding = spatium * StyleDef::style_values[loia::usize(Sid::KEYSIG_LEFT_MARGIN)].default_value.to_double() / 2;
+    const double mask_padding =
+        spatium * StyleDef::style_values[loia::usize(Sid::KEYSIG_LEFT_MARGIN)].default_value.value<Spatium>().val() / 2;
     const double horizontal_collision_padding = mask_padding;
     const double vertical_collision_padding = spatium * 0.1;
 

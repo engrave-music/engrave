@@ -291,35 +291,6 @@ void Score::remove_owned_child(ObjectId id) {
     }
 }
 
-//   Score::clone
-//         To create excerpt clone to show when changing PageSettings
-//         Use MasterScore::clone() instead
-
-Score *Score::clone() {
-    // TODO: see comments regarding setting version in corresponding code in 3.x branch
-    // and also compare to MasterScore::clone()
-    Excerpt *excerpt = new Excerpt(master_score());
-    excerpt->set_name(name());
-
-    TracksMap tracks;
-
-    for (Part *part : parts()) {
-        excerpt->append_part(part);
-
-        const TrackRange range = part->track_range();
-        for (track_idx_t track = range.start_track; track < range.end_track; ++track) {
-            tracks.insert({track, track});
-        }
-    }
-
-    excerpt->set_tracks_mapping(tracks);
-
-    master_score()->init_and_add_excerpt(excerpt, true);
-    master_score()->remove_excerpt(excerpt);
-
-    return excerpt->excerpt_score();
-}
-
 //! A bracket is a rendering of its bracket item, rebuilt from it on every layout, so
 //! one whose item is gone has nothing left to represent.
 static void on_bracket_item_destruction(Score *score, const BracketItem *item) {
@@ -941,165 +912,6 @@ void Score::set_synthesizer_state(const SynthesizerState &s) {
     synthesizer_state_ = s;
 }
 
-void Score::split_staff(staff_idx_t staff_idx, int split_point) {
-    //      LOGD("split staff %d point %d", staffIdx, splitPoint);
-
-    //
-    // create second staff
-    //
-    Staff *st = staff(staff_idx);
-    Part *p = st->part();
-    Staff *ns = Factory::create_staff(p);
-    ns->init(st);
-
-    // convert staffIdx from score-relative to part-relative
-    staff_idx_t staff_idx_part = staff_idx - p->staff(0)->idx();
-    insert_staff_tracked(ns, staff_idx_part + 1, false);
-
-    Segment *seg = first_measure()->get_segment(SegmentType::HEADER_CLEF, Fraction(0, 1));
-    Clef *clef = Factory::create_clef(seg);
-    clef->set_clef_type(ClefType::F);
-    clef->set_track((staff_idx + 1) * ::mu::engraving::voices);
-    add_element_linked(clef);
-
-    EditKeySig::change_key_sig(this, ns, Fraction(0, 1), st->key_sig_event(Fraction(0, 1)));
-
-    master_score()->rebuild_midi_mapping();
-    cmd_state().instruments_changed = true;
-    do_layout();
-
-    //
-    // move notes
-    //
-    track_idx_t strack = staff_idx * ::mu::engraving::voices;
-    track_idx_t dtrack = (staff_idx + 1) * ::mu::engraving::voices;
-
-    // Keep track of ties to be reconnected.
-    struct OldTie {
-        Tie *tie;
-        Note *nnote;
-    };
-
-    loia::HashMap<Note *, OldTie> old_ties;
-
-    // Notes under the split point can be part of a tuplet, so keep track
-    // of the tuplet mapping too!
-    loia::HashMap<Tuplet *, Tuplet *> tuplet_mapping;
-    Tuplet *tuplet_src[::mu::engraving::voices] = {};
-    Tuplet *tuplet_dst[::mu::engraving::voices] = {};
-
-    for (Segment *s = first_segment(SegmentType::CHORD_REST); s; s = s->next1(SegmentType::CHORD_REST)) {
-        for (voice_idx_t voice = 0; voice < ::mu::engraving::voices; ++voice) {
-            EngravingItem *e = s->element(strack + voice);
-
-            if (!e) {
-                continue;
-            }
-            if (to_duration_element(e)->tuplet()) {
-                tuplet_src[voice] = to_duration_element(e)->tuplet();
-                if (muse::contains(tuplet_mapping, tuplet_src[voice])) {
-                    tuplet_dst[voice] = tuplet_mapping[tuplet_src[voice]];
-                } else {
-                    tuplet_dst[voice] = Factory::copy_tuplet(*tuplet_src[voice]);
-                    tuplet_dst[voice]->set_track(dtrack);
-                    tuplet_mapping.insert({tuplet_src[voice], tuplet_dst[voice]});
-                }
-            } else {
-                tuplet_src[voice] = nullptr;
-                tuplet_dst[voice] = nullptr;
-            }
-
-            bool create_rest_dst = true;
-            bool create_rest_src = false;
-            TDuration length_dst = to_chord_rest(e)->actual_duration_type();
-            TDuration length_src = TDuration();
-
-            if (e->is_chord()) {
-                Chord *c = to_chord(e);
-                loia::Vec<Note *> remove_notes;
-                for (Note *note : c->notes()) {
-                    if (note->pitch() >= split_point) {
-                        continue;
-                    } else {
-                        Chord *chord = to_chord(s->element(dtrack + voice));
-                        LOIA_DEBUG_ASSERT(!chord || (chord->is_chord()));
-                        if (!chord) {
-                            chord = Factory::copy_chord(*c);
-                            chord->delete_all_notes();
-                            chord->set_tuplet(tuplet_dst[voice]);
-                            chord->set_track(dtrack + voice);
-                            add_element_linked(chord);
-                        }
-                        Note *nnote = Factory::copy_note(*note);
-                        if (note->tie_for()) {
-                            // Save the note and the tie for processing later.
-                            // Use the end note as index in the map so, when this is found
-                            // we know the tie has to be recreated.
-                            old_ties.insert({note->tie_for()->end_note(), OldTie{note->tie_for(), nnote}});
-                        }
-                        nnote->set_track(dtrack + voice);
-                        chord->add(nnote);
-                        nnote->update_line();
-                        remove_notes.push_back(note);
-                        create_rest_dst = false;
-                        length_dst = chord->actual_duration_type();
-
-                        // Is the note the last note of a tie?
-                        if (muse::contains(old_ties, note)) {
-                            // Yes! Create a tie between the new notes and remove the
-                            // old tie.
-                            Tie *tie = old_ties[note].tie->clone();
-                            tie->set_start_note(old_ties[note].nnote);
-                            tie->set_end_note(nnote);
-                            tie->set_track(nnote->track());
-                            add_element_linked(tie);
-                            remove_element_linked(old_ties[note].tie);
-                            muse::remove(old_ties, note);
-                        }
-                    }
-                }
-                create_rest_src = false;
-                for (Note *note : remove_notes) {
-                    Chord *chord = note->chord();
-                    remove_element_linked(note);
-                    if (chord->notes().empty()) {
-                        for (auto sp : spanner()) {
-                            Slur *slur = to_slur(sp.second);
-                            if (!slur->is_slur()) {
-                                continue;
-                            }
-                            if (slur->start_cr() == chord) {
-                                slur->change_property(Pid::TRACK, slur->track() + ::mu::engraving::voices);
-                                for (EngravingObject *ee : slur->link_list()) {
-                                    Slur *lslur = to_slur(ee);
-                                    lslur->set_start_element(0);
-                                }
-                            }
-                            if (slur->end_cr() == chord) {
-                                slur->change_property(Pid::SPANNER_TRACK2, slur->track2() + ::mu::engraving::voices);
-                                for (EngravingObject *ee : slur->link_list()) {
-                                    Slur *lslur = to_slur(ee);
-                                    lslur->set_end_element(0);
-                                }
-                            }
-                        }
-                        create_rest_src = true;
-                        length_src = chord->actual_duration_type();
-                        remove_element_linked(chord);
-                    }
-                }
-            }
-
-            if (create_rest_src) {
-                add_rest(s, strack + voice, length_src, tuplet_src[voice]);
-            }
-            if (create_rest_dst) {
-                add_rest(s, dtrack + voice, length_dst, tuplet_dst[voice]);
-            }
-        }
-    }
-}
-
 void Score::cmd_remove_part(Part *part) {
     if (!part) {
         return;
@@ -1666,13 +1478,6 @@ void Score::cmd_concert_pitch_changed(bool flag) {
     }
 }
 
-void Score::switch_to_page_mode() {
-    if (layout_mode() != LayoutMode::PAGE) {
-        set_layout_mode(LayoutMode::PAGE);
-        do_layout();
-    }
-}
-
 ScoreOrder Score::score_order() const {
     ScoreOrder order = score_order_ ? **score_order_ : ScoreOrder{};
     order.customized = !order.is_score_order(this);
@@ -1689,7 +1494,7 @@ void Score::update_braces_and_barlines(Part *part, loia::usize new_index) {
             no_braces_found = false;
             if (bi->bracket_type() == BracketType::BRACE) {
                 if ((index_in_part <= new_index) && (new_index <= (bi->bracket_span()))) {
-                    bi->change_property(Pid::BRACKET_SPAN, bi->bracket_span() + 1);
+                    bi->change_property(Pid::BRACKET_SPAN, static_cast<int>(bi->bracket_span() + 1));
                 }
             }
         }
@@ -2176,29 +1981,6 @@ loia::usize Score::nmeasures() const {
         n++;
     }
     return n;
-}
-
-Measure *Score::first_trailing_measure(ChordRest **cr) {
-    Measure *first_measure = nullptr;
-    auto m = last_measure();
-
-    if (!cr) {
-        // No active selection: prepare first empty trailing measure of entire score
-        while (m && m->is_empty(muse::nidx)) {
-            first_measure = m;
-            m = m->prev_measure();
-        }
-    } else {
-        // Active selection: select full measure rest of active staff's empty trailing measure
-        ChordRest *temp_cr = *cr;
-        while (m && (temp_cr = m->first()->next_chord_rest(track_zero_voice((*cr)->track()), false))->is_full_measure_rest()) {
-            *cr = temp_cr;
-            first_measure = m;
-            m = m->prev_measure();
-        }
-    }
-
-    return first_measure;
 }
 
 bool Score::has_lyrics() const {

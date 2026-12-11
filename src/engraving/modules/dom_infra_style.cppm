@@ -202,7 +202,6 @@ struct PageSizeGetAccessor {
     double odd_top_margin() const;
     double odd_bottom_margin() const;
     double odd_left_margin() const;
-    double twosided() const;
     double spatium() const;
 
 private:
@@ -221,7 +220,6 @@ struct PageSizeSetAccessor {
     double odd_top_margin() const;
     double odd_bottom_margin() const;
     double odd_left_margin() const;
-    double twosided() const;
     double spatium() const;
 
     void set_width(double v);

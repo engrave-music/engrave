@@ -837,7 +837,7 @@ void ChordLayout::layout_articulations(Chord *item, LayoutContext &ctx) {
     double line_dist_value = spatium_value * staff_type->line_distance().val() / 2;
     const double min_dist = ctx.conf().style_absolute(Sid::ARTICULATION_MIN_DISTANCE) * mag;
     const ArticulationStemSideAlign articulation_h_align =
-        ctx.conf().style_v(Sid::ARTICULATION_STEM_H_ALIGN).value<ArticulationStemSideAlign>();
+        static_cast<ArticulationStemSideAlign>(ctx.conf().style_v(Sid::ARTICULATION_STEM_H_ALIGN).to_int());
     const bool keep_artics_together = ctx.conf().style_b(Sid::ARTICULATION_KEEP_TOGETHER);
     const double stem_side_distance = ctx.conf().style_absolute(Sid::PROPERTY_DISTANCE_STEM) * mag;
     const double head_side_distance = ctx.conf().style_absolute(Sid::PROPERTY_DISTANCE_HEAD) * mag;
@@ -1058,7 +1058,8 @@ void ChordLayout::layout_articulations(Chord *item, LayoutContext &ctx) {
 //---------------------------------------------------------
 
 void ChordLayout::layout_articulations2(Chord *item, LayoutContext &ctx, bool layout_on_cross_beam_side) {
-    ArticulationStemSideAlign articulation_h_align = ctx.conf().style_v(Sid::ARTICULATION_STEM_H_ALIGN).value<ArticulationStemSideAlign>();
+    ArticulationStemSideAlign articulation_h_align =
+        static_cast<ArticulationStemSideAlign>(ctx.conf().style_v(Sid::ARTICULATION_STEM_H_ALIGN).to_int());
     for (Chord *gc : item->grace_notes()) {
         layout_articulations2(gc, ctx);
     }
@@ -3596,7 +3597,7 @@ void ChordLayout::layout_note2(Note *item, LayoutContext &ctx) {
     const bool is_tab_staff = staff_type && staff_type->is_tab_staff();
     // First, for tab staves that have show back-tied fret marks option, we add parentheses to the tied note if
     // the tie spans a system boundary. This can't be done in layout as the system of each note is not decided yet
-    const ShowTiedFret show_tied_fret = item->style().value(Sid::TAB_SHOW_TIED_FRET).value<ShowTiedFret>();
+    const ShowTiedFret show_tied_fret = static_cast<ShowTiedFret>(item->style().value(Sid::TAB_SHOW_TIED_FRET).to_int());
     const bool tie_back_paren = is_tab_staff && !item->fixed() && item->tie_back() &&
                                 (show_tied_fret != ShowTiedFret::TIE_AND_FRET || item->is_continuation_of_bend()) &&
                                 !item->should_hide_fret();

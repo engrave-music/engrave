@@ -74,7 +74,7 @@ PropertyValue PlayTechAnnotation::get_property_impl(Pid id) const {
 
 bool PlayTechAnnotation::set_property_impl(Pid property_id, const PropertyValue &val) {
     switch (property_id) {
-        case Pid::PLAY_TECH_TYPE: set_technique_type(PlayingTechniqueType(val.to_int())); break;
+        case Pid::PLAY_TECH_TYPE: set_technique_type(val.value<PlayingTechniqueType>()); break;
         case Pid::PLAY: set_play_play_tech_annotation(val.to_bool()); break;
         default:
             if (!StaffTextBase::set_property_impl(property_id, val)) {

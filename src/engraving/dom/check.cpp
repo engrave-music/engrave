@@ -137,8 +137,6 @@ EngravingResult<void> Score::sanity_check_local() {
         return muse::text_ops::arg("Part score: %1", name());
     };
 
-    set_has_corrupted_measures(false);
-
     for (Measure *m = first_measure(); m; m = m->next_measure()) {
         Fraction m_len = m->ticks();
         loia::usize end_staff = staves().size();
@@ -178,14 +176,12 @@ EngravingResult<void> Score::sanity_check_local() {
                 errors.push_back(
                     muse::text_ops::arg("<b>Corrupted measure</b>: %1, measure %2, staff %3.", excerpt_info(), m_number, staff_idx + 1));
                 m->set_corrupted(staff_idx, true);
-                set_has_corrupted_measures(true);
             }
 
             if (voices[0] != m_len) {
                 errors.push_back(muse::text_ops::arg("<b>Incomplete measure</b>: %1, measure %2, staff %3. Found: %4. Expected: %5.",
                                                      excerpt_info(), m_number, staff_idx + 1, voices[0].to_string(), m_len.to_string()));
                 m->set_corrupted(staff_idx, true);
-                set_has_corrupted_measures(true);
                 // try to fix a bad full measure rest
                 if (fmrest0) {
                     // fmrest0->setDuration(mLen * fmrest0->staff()->timeStretch(fmrest0->tick()));
@@ -199,7 +195,6 @@ EngravingResult<void> Score::sanity_check_local() {
                         muse::text_ops::arg("<b>Voice too long</b>: %1, measure %2, staff %3, voice %4. Found: %5. Expected: %6.",
                                             excerpt_info(), m_number, staff_idx + 1, v + 1, voices[v].to_string(), m_len.to_string()));
                     m->set_corrupted(staff_idx, true);
-                    set_has_corrupted_measures(true);
                 }
             }
 
@@ -210,7 +205,6 @@ EngravingResult<void> Score::sanity_check_local() {
                         "<b>Element outside measure</b>: %1, measure %2, staff %3. Found at: %4. Expected between 0 and %5.",
                         excerpt_info(), m_number, staff_idx + 1, rtick.to_string(), m_len.to_string()));
                     m->set_corrupted(staff_idx, true);
-                    set_has_corrupted_measures(true);
                     break;
                 }
             }
@@ -224,33 +218,6 @@ EngravingResult<void> Score::sanity_check_local() {
     }
 
     return make_error(Err::FILE_CORRUPTED, muse::text_ops::join(errors, loia::StrView("\n")));
-}
-
-//---------------------------------------------------------
-//   checkKeys
-///    check that key map is in sync with actual keys
-//---------------------------------------------------------
-
-bool Score::check_keys() {
-    bool rc = true;
-    for (loia::usize i = 0; i < nstaves(); ++i) {
-        Key k = staff(i)->key(Fraction(0, 1));
-        for (Measure *m = first_measure(); m; m = m->next_measure()) {
-            Segment *s = m->find_segment(SegmentType::KEY_SIG, m->tick());
-            if (s) {
-                EngravingItem *element = s->element(static_cast<int>(i) * ::mu::engraving::voices);
-                if (element) {
-                    k = to_key_sig(element)->key();
-                }
-            }
-            if (staff(i)->key(m->tick()) != k) {
-                LOGD("measure %d (tick %d) : key %d, map %d", m->measure_number(), m->tick().ticks(), int(k),
-                     int(staff(i)->key(m->tick())));
-                rc = false;
-            }
-        }
-    }
-    return rc;
 }
 
 //---------------------------------------------------------

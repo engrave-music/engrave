@@ -378,11 +378,11 @@ TextBlock HeaderFooterLayout::replace_text_macros(LayoutContext &ctx, const Page
 CharFormat HeaderFooterLayout::format_for_macro(const LayoutContext &ctx, const loia::String &macro) {
     CharFormat format;
     if (macro == "$c" || macro == "$C" || macro == "$:copyright:") {
-        format.set_style(ctx.conf().style_v(Sid::COPYRIGHT_FONT_STYLE).value<FontStyle>());
+        format.set_style(static_cast<FontStyle>(ctx.conf().style_v(Sid::COPYRIGHT_FONT_STYLE).to_int()));
         format.set_font_size(ctx.conf().style_d(Sid::COPYRIGHT_FONT_SIZE));
         format.set_font_family(ctx.conf().style_st(Sid::COPYRIGHT_FONT_FACE));
     } else if (macro == "$p" || macro == "$P" || macro == "$n" || macro == "$N") {
-        format.set_style(ctx.conf().style_v(Sid::PAGE_NUMBER_FONT_STYLE).value<FontStyle>());
+        format.set_style(static_cast<FontStyle>(ctx.conf().style_v(Sid::PAGE_NUMBER_FONT_STYLE).to_int()));
         format.set_font_size(ctx.conf().style_d(Sid::PAGE_NUMBER_FONT_SIZE));
         format.set_font_family(ctx.conf().style_st(Sid::PAGE_NUMBER_FONT_FACE));
     }

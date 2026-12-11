@@ -329,7 +329,8 @@ void LyricsLayout::layout_dashes(LyricsLine *lyrics_line, LyricsLineSegmentData 
 
     double dash_width = loia::min(cur_length, style.style_absolute(Sid::LYRICS_DASH_MAX_LENGTH));
 
-    LyricsDashSystemStart lyrics_dash_system_start = style.style_v(Sid::LYRICS_DASH_POS_AT_START_OF_SYSTEM).value<LyricsDashSystemStart>();
+    LyricsDashSystemStart lyrics_dash_system_start =
+        static_cast<LyricsDashSystemStart>(style.style_v(Sid::LYRICS_DASH_POS_AT_START_OF_SYSTEM).to_int());
     bool dashes_left_aligned = lyrics_dash_system_start != LyricsDashSystemStart::STANDARD && !seg.is_single_begin_type();
     double dash_dist = cur_length / (dashes_left_aligned || first_and_last_gap_are_half ? dash_count : dash_count + 1);
     double x_dash = 0.0;
@@ -682,7 +683,7 @@ double LyricsLayout::lyrics_line_start_x(const LyricsLine *lyrics_line, const Ly
     const bool melisma = lyrics_line->is_end_melisma();
 
     const LyricsDashSystemStart lyrics_dash_system_start =
-        style.style_v(Sid::LYRICS_DASH_POS_AT_START_OF_SYSTEM).value<LyricsDashSystemStart>();
+        static_cast<LyricsDashSystemStart>(style.style_v(Sid::LYRICS_DASH_POS_AT_START_OF_SYSTEM).to_int());
     const bool leading = melisma || (lyrics_dash_system_start != LyricsDashSystemStart::UNDER_FIRST_NOTE);
 
     // Full melisma or dashes at beginning of system

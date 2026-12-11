@@ -695,10 +695,10 @@ Value to_value(PType type, const PropertyValue &value) {
         case PType::ALIGN: return Enum{token_of(TConv::to_xml(value.value<Align>()))};
         case PType::ACCIDENTAL_ROLE: return Enum{token_of(TConv::to_xml(value.value<AccidentalRole>()))};
         case PType::HOOK_TYPE: return Enum{token_of(TConv::to_xml(value.value<HookType>()))};
-        case PType::ORNAMENT_SHOW_ACCIDENTAL: return loia::i64(value.value<int>());
-        case PType::CLEF_TO_BARLINE_POS: return loia::i64(value.value<int>());
-        case PType::SLUR_STYLE_TYPE: return loia::i64(value.value<int>());
-        case PType::NOTELINE_PLACEMENT_TYPE: return loia::i64(value.value<int>());
+        case PType::ORNAMENT_SHOW_ACCIDENTAL: return loia::i64(value.value<OrnamentShowAccidental>());
+        case PType::CLEF_TO_BARLINE_POS: return loia::i64(value.value<ClefToBarlinePosition>());
+        case PType::SLUR_STYLE_TYPE: return loia::i64(value.value<SlurStyleType>());
+        case PType::NOTELINE_PLACEMENT_TYPE: return loia::i64(value.value<NoteLineEndPlacement>());
         case PType::DRAW_PATH:
         case PType::GROUPS:
         case PType::PITCH_VALUES:

@@ -65,10 +65,9 @@ void MasterScore::rebuild_midi_mapping() {
     set_playback_score(nullptr);
 
     remove_deleted_midi_mapping();
-    int maxport = update_midi_mapping();
+    update_midi_mapping();
     reorder_midi_mapping();
     rebuild_excerpts_midi_mapping();
-    master_score()->set_midi_port_count(maxport);
 
     set_playback_score(playback_score);
 }
@@ -275,8 +274,7 @@ void MasterScore::remove_deleted_midi_mapping() {
 //   Add mappings to new instruments and repair existing ones
 //---------------------------------------------------------
 
-int MasterScore::update_midi_mapping() {
-    int maxport = 0;
+void MasterScore::update_midi_mapping() {
     loia::HashSet<int> occupied_midi_channels; // each entry is port*16+channel, port range: 0-inf, channel: 0-15
     unsigned int search_midi_mapping_from = 0; // makes getting next free MIDI mapping faster
 
@@ -285,9 +283,6 @@ int MasterScore::update_midi_mapping() {
             continue;
         }
         occupied_midi_channels.insert(static_cast<int>(mm.port()) * 16 + (int) mm.channel());
-        if (maxport < mm.port()) {
-            maxport = mm.port();
-        }
     }
 
     for (Part *part : parts()) {
@@ -295,16 +290,14 @@ int MasterScore::update_midi_mapping() {
             const Instrument *instr = pair.second;
             const bool use_drumset = instr->use_drumset();
             for (InstrChannel *channel : instr->channel()) {
-                do_update_midi_mapping(maxport, occupied_midi_channels, search_midi_mapping_from, part, channel, use_drumset);
+                do_update_midi_mapping(occupied_midi_channels, search_midi_mapping_from, part, channel, use_drumset);
             }
         }
     }
-
-    return maxport;
 }
 
-void MasterScore::do_update_midi_mapping(int &maxport, loia::HashSet<int> &occupied_midi_channels, unsigned int &search_midi_mapping_from,
-                                         Part *part, InstrChannel *channel, bool use_drumset) {
+void MasterScore::do_update_midi_mapping(loia::HashSet<int> &occupied_midi_channels, unsigned int &search_midi_mapping_from, Part *part,
+                                         InstrChannel *channel, bool use_drumset) {
     bool channel_exists = false;
     for (const MidiMapping &mapping : midi_mapping_) {
         const bool valid_channel_index = channel->channel() >= 0 && channel->channel() < static_cast<int>(midi_mapping_.size());
@@ -325,10 +318,6 @@ void MasterScore::do_update_midi_mapping(int &maxport, loia::HashSet<int> &occup
             const int nm = get_next_free_midi_mapping(occupied_midi_channels, search_midi_mapping_from);
             midi_port = nm / 16;
             midi_channel = nm % 16;
-        }
-
-        if (midi_port > maxport) {
-            maxport = midi_port;
         }
 
         add_midi_mapping(channel, part, midi_port, midi_channel);

@@ -578,23 +578,6 @@ bool property_link_same_score(Pid id) {
 const char *property_name(Pid id) { return ::mu::engraving::property_list[loia::usize(id)].name; }
 
 //---------------------------------------------------------
-//    propertyFromString
-//---------------------------------------------------------
-
-PropertyValue property_from_string(PType type, loia::String) {
-    switch (type) {
-        case PType::BEAM_MODE: return PropertyValue(int(0));
-        case PType::GROUPS:
-            // unsupported
-            return PropertyValue();
-        case PType::DURATION_TYPE_WITH_DOTS:
-        case PType::INT_VEC: return PropertyValue();
-        default: break;
-    }
-    return PropertyValue();
-}
-
-//---------------------------------------------------------
 //   propertyToString
 //    Originally extracted from XmlWriter
 //---------------------------------------------------------

@@ -36,18 +36,6 @@ import engrave.engraving.editing;
 using namespace mu;
 using namespace mu::engraving;
 
-Excerpt::Excerpt(const Excerpt &ex, bool copy_contents)
-    : master_score_(ex.master_score_), name_(ex.name_), parts_(ex.parts_), initial_part_id_(ex.initial_part_id_) {
-    if (copy_contents) {
-        tracks_mapping_ = ex.tracks_mapping_;
-        excerpt_score_ = ex.excerpt_score_ ? ex.excerpt_score_->clone() : nullptr;
-
-        if (excerpt_score_) {
-            excerpt_score_->set_excerpt(this);
-        }
-    }
-}
-
 Excerpt::~Excerpt() { delete excerpt_score_; }
 
 bool Excerpt::inited() const { return inited_; }
@@ -443,58 +431,6 @@ void Excerpt::create_excerpt(Excerpt *excerpt) {
     master_score->init_automation();
 }
 
-void MasterScore::delete_excerpt(Excerpt *excerpt) {
-    LOIA_DEBUG_ASSERT(excerpt->master_score() == this);
-    Score *part_score = excerpt->excerpt_score();
-
-    if (!part_score) {
-        LOGD("deleteExcerpt: no partScore");
-        return;
-    }
-
-    // unlink the staves in the excerpt
-    for (Staff *st : part_score->staves()) {
-        bool has_links_in_master = false;
-        if (st->has_links()) {
-            for (auto le : st->link_list()) {
-                if (le->score() == this) {
-                    has_links_in_master = true;
-                    break;
-                }
-            }
-        }
-        if (has_links_in_master) {
-            staff_idx_t staff_idx = st->idx();
-            // unlink the spanners
-            for (auto i = part_score->spanner().begin(); i != part_score->spanner().cend(); ++i) {
-                Spanner *sp = i->second;
-                if (sp->staff_idx() == staff_idx) {
-                    sp->unlink_tracked();
-                }
-            }
-            track_idx_t s_track = staff_idx * ::mu::engraving::voices;
-            track_idx_t e_track = s_track + ::mu::engraving::voices;
-            // unlink elements and annotation
-            for (Segment *s = part_score->first_segment_mm(SegmentType::ALL); s; s = s->next1_mm()) {
-                for (int track = static_cast<int>(e_track) - 1; track >= static_cast<int>(s_track); --track) {
-                    EngravingItem *el = s->element(track);
-                    if (el) {
-                        el->unlink_tracked();
-                    }
-                }
-                for (EngravingItem *e : s->annotations()) {
-                    if (e->staff_idx() == staff_idx) {
-                        e->unlink_tracked();
-                    }
-                }
-            }
-            // unlink the staff
-            mutate_unlink_object(st);
-        }
-    }
-    mutate_excerpt_membership(excerpt, false);
-}
-
 void MasterScore::init_and_add_excerpt(Excerpt *excerpt, bool fake_undo) {
     init_excerpt(excerpt);
 
@@ -568,15 +504,6 @@ void MasterScore::init_parts(Excerpt *excerpt) {
     // staves before deriving tracks from their voice visibility.
     if (!excerpt->tracks_mapping_.empty()) excerpt->sync_voice_visibility();
     excerpt->update_tracks_mapping();
-}
-
-void MasterScore::init_empty_excerpt(Excerpt *excerpt) {
-    if (excerpt->inited()) {
-        return;
-    }
-
-    Excerpt::clone_measures(this, excerpt->excerpt_score());
-    excerpt->set_inited(true);
 }
 
 static bool score_contains_spanner(const Score *score, Spanner *spanner) {

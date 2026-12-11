@@ -944,6 +944,11 @@ PropertyValue EngravingObject::style_value(Pid pid, Sid sid) const {
             }
             return val;
         }
+        case PType::ORIENTATION: {
+            // fretOrientation is stored as an int, as MuseScore 4.70 writes it.
+            const PropertyValue &v = style().style_v(sid);
+            return v.type() == PType::INT ? PropertyValue(static_cast<Orientation>(v.to_int())) : v;
+        }
         default: return style().style_v(sid);
     }
 }

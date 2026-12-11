@@ -113,8 +113,6 @@ struct CheckpointAccess::Impl {
         bool show_pageborders = false;
         bool show_sound_flags = true;
         bool mark_irregular_measures = true;
-        bool saved_capture = false;
-        bool corrupted = false;
         bool need_update_ticks_and_time_sig_map = false;
 
         loia::Optional<loia::Box<ScoreOrder>> score_order;
@@ -160,7 +158,6 @@ struct CheckpointAccess::Impl {
         bool read_only = false;
         bool updates_locked = false;
         loia::Array<Fraction, 2> loop_boundaries;
-        int midi_port_count = 0;
         loia::Vec<MidiMappingSnapshot> midi_mapping;
         bool is_simple_midi_mapping = false;
         loia::String file_path;
@@ -220,8 +217,6 @@ struct CheckpointAccess::Impl {
         out.show_pageborders = score.show_pageborders_;
         out.show_sound_flags = score.show_sound_flags_;
         out.mark_irregular_measures = score.mark_irregular_measures_;
-        out.saved_capture = score.saved_capture_;
-        out.corrupted = score.corrupted_;
         out.need_update_ticks_and_time_sig_map = score.need_update_ticks_and_time_sig_map_;
 
         if (score.score_order_) {
@@ -283,8 +278,6 @@ struct CheckpointAccess::Impl {
         score.show_pageborders_ = snap.show_pageborders;
         score.show_sound_flags_ = snap.show_sound_flags;
         score.mark_irregular_measures_ = snap.mark_irregular_measures;
-        score.saved_capture_ = snap.saved_capture;
-        score.corrupted_ = snap.corrupted;
         score.need_update_ticks_and_time_sig_map_ = snap.need_update_ticks_and_time_sig_map;
 
         if (snap.score_order) {
@@ -536,7 +529,6 @@ struct CheckpointAccess::Impl {
         data.read_only = master.read_only_;
         data.updates_locked = master.updates_locked_;
         data.loop_boundaries = master.loop_boundaries_;
-        data.midi_port_count = master.midi_port_count_;
         data.is_simple_midi_mapping = master.is_simple_midi_mapping_;
         data.file_path = master.file_path_;
 
@@ -762,7 +754,6 @@ struct CheckpointAccess::Impl {
         master.read_only_ = data.read_only;
         master.updates_locked_ = data.updates_locked;
         master.loop_boundaries_ = data.loop_boundaries;
-        master.midi_port_count_ = data.midi_port_count;
         master.is_simple_midi_mapping_ = data.is_simple_midi_mapping;
         master.file_path_ = loia::move(data.file_path);
 

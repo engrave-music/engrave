@@ -83,8 +83,6 @@ void Paint::paint_score(Painter *painter, Score *score, const ScoreRenderer::Sco
             break;
         }
 
-        painter->begin_object(loia::format("page_{}", pi));
-
         if (painter->has_clipping()) {
             // Prevent elements from being drawn off the edge of the page (e.g. too many staves).
             painter->set_clip_rect(page_abs_rect);
@@ -108,8 +106,6 @@ void Paint::paint_score(Painter *painter, Score *score, const ScoreRenderer::Sco
         if (disable_clipping) {
             painter->set_clipping(false);
         }
-
-        painter->end_object();
     }
 }
 

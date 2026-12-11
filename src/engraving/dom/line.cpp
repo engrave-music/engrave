@@ -242,9 +242,8 @@ void SLine::move_value_line_segment_to_system(loia::u32 seg_idx, System *s) {
         auto &seg = segs[seg_idx];
         if (s) {
             seg.authored_ordinal = seg_idx;
-            if (is_guitar_bend()) {
-                apply_guitar_bend_segment_overrides(*static_cast<GuitarBend *>(this), {AuthoredChildRole::SPANNER_SEGMENT, seg_idx},
-                                                    *reinterpret_cast<GuitarBendSegmentData *>(&seg));
+            if constexpr (loia::is_same_v<loia::remove_cvref_t<decltype(seg)>, GuitarBendSegmentData>) {
+                apply_guitar_bend_segment_overrides(*static_cast<GuitarBend *>(this), {AuthoredChildRole::SPANNER_SEGMENT, seg_idx}, seg);
             } else {
                 apply_line_segment_overrides(*this, {AuthoredChildRole::SPANNER_SEGMENT, seg_idx}, seg);
             }
@@ -306,9 +305,8 @@ void SLine::fixup_value_line_segments(loia::u32 target_number) {
         }
         for (loia::u32 i = 0; i < static_cast<loia::u32>(segs.size()); ++i) {
             segs[i].authored_ordinal = i;
-            if (is_guitar_bend()) {
-                apply_guitar_bend_segment_overrides(*static_cast<GuitarBend *>(this), {AuthoredChildRole::SPANNER_SEGMENT, i},
-                                                    *reinterpret_cast<GuitarBendSegmentData *>(&segs[i]));
+            if constexpr (loia::is_same_v<loia::remove_cvref_t<decltype(segs[i])>, GuitarBendSegmentData>) {
+                apply_guitar_bend_segment_overrides(*static_cast<GuitarBend *>(this), {AuthoredChildRole::SPANNER_SEGMENT, i}, segs[i]);
             } else {
                 apply_line_segment_overrides(*this, {AuthoredChildRole::SPANNER_SEGMENT, i}, segs[i]);
             }

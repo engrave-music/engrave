@@ -1403,7 +1403,7 @@ bool SlurTieLayout::tie_segment_should_be_skipped(const Tie *item) {
         return true;
     }
 
-    ShowTiedFret show_tied_fret = item->style().value(Sid::TAB_SHOW_TIED_FRET).value<ShowTiedFret>();
+    ShowTiedFret show_tied_fret = static_cast<ShowTiedFret>(item->style().value(Sid::TAB_SHOW_TIED_FRET).to_int());
 
     return show_tied_fret == ShowTiedFret::NONE;
 }

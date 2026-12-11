@@ -61,8 +61,6 @@ double PageSizeGetAccessor::odd_bottom_margin() const { return style_.style_d(Si
 
 double PageSizeGetAccessor::odd_left_margin() const { return style_.style_d(Sid::PAGE_ODD_LEFT_MARGIN); }
 
-double PageSizeGetAccessor::twosided() const { return style_.style_d(Sid::PAGE_TWOSIDED); }
-
 double PageSizeGetAccessor::spatium() const { return style_.style_d(Sid::SPATIUM); }
 
 PageSizeSetAccessor::PageSizeSetAccessor(MStyle &style) : style_(style) {}
@@ -84,8 +82,6 @@ double PageSizeSetAccessor::odd_top_margin() const { return style_.style_d(Sid::
 double PageSizeSetAccessor::odd_bottom_margin() const { return style_.style_d(Sid::PAGE_ODD_BOTTOM_MARGIN); }
 
 double PageSizeSetAccessor::odd_left_margin() const { return style_.style_d(Sid::PAGE_ODD_LEFT_MARGIN); }
-
-double PageSizeSetAccessor::twosided() const { return style_.style_d(Sid::PAGE_TWOSIDED); }
 
 double PageSizeSetAccessor::spatium() const { return style_.style_d(Sid::SPATIUM); }
 
