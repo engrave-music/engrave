@@ -13,7 +13,7 @@ using namespace read_test;
 
 namespace {
 
-constexpr loia::StrView kRestMeasure = "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>";
+constexpr loia::StrView k_rest_measure = "<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>";
 
 loia::String write470_sibling(loia::StrView name) { return engrave::fs::join(engrave::fs::parent_path(write470_fixture()), name); }
 
@@ -61,7 +61,7 @@ loia::String duplicate_first_measure(loia::String source) {
     return source;
 }
 
-loia::String connector_score(loia::StrView first_staff, loia::StrView second_staff = kRestMeasure, loia::StrView spanners = "") {
+loia::String connector_score(loia::StrView first_staff, loia::StrView second_staff = k_rest_measure, loia::StrView spanners = "") {
     return loia::format(R"(<museScore version="5.00"><Score><eid>A_A</eid><Division>480</Division>
 <Part id="1"><Staff><eid>B_B</eid><StaffType group="pitched"/></Staff>
 <Staff><eid>C_C</eid><StaffType group="pitched"/></Staff><Instrument id="piano">
@@ -471,8 +471,8 @@ TEST("Export470/FeatureRefusalsAndDormantFieldHandling") {
         auto src = connector_score(
             loia::format(
                 R"({}<Measure><StaffTypeChange><eid>D_D</eid><StaffType group="pitched">{}</StaffType></StaffTypeChange><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>)",
-                kRestMeasure, change),
-            loia::format("{}{}", kRestMeasure, kRestMeasure));
+                k_rest_measure, change),
+            loia::format("{}{}", k_rest_measure, k_rest_measure));
         if (force_long)
             src = replace_once(loia::move(src), "<StaffType group=\"pitched\"/>",
                                "<StaffType group=\"pitched\"><instrumentLabelVisibility>long</instrumentLabelVisibility></StaffType>");
@@ -506,7 +506,7 @@ TEST("Export470/FeatureRefusalsAndDormantFieldHandling") {
             RefusalCase{"tremolo StemDirection", tremolo_xml("c16"), "TremoloTwoChord/StemDirection", ""},
             RefusalCase{
                 "VBox/Image",
-                connector_score(loia::format(R"(<VBox><Image><path>missing.png</path><eid>D_D</eid></Image></VBox>{})", kRestMeasure)),
+                connector_score(loia::format(R"(<VBox><Image><path>missing.png</path><eid>D_D</eid></Image></VBox>{})", k_rest_measure)),
                 "VBox/Image", ""},
             RefusalCase{"nonconsecutive Beam/Fragment",
                         connector_score(R"(<Measure><voice><Beam><eid>D_D</eid><Fragment no="1"><y1>2</y1><y2>3</y2></Fragment></Beam>
@@ -533,7 +533,7 @@ TEST("Export470/FeatureRefusalsAndDormantFieldHandling") {
                 connector_score(
                     R"(<Measure><voice><Chord><durationType>half</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
 <Chord><durationType>half</durationType><Note><pitch>61</pitch><tpc>21</tpc></Note></Chord></voice></Measure>)",
-                    kRestMeasure,
+                    k_rest_measure,
                     R"(<PartialLyricsLine><eid>D_D</eid><track>0</track><startTick>0/1</startTick><ticks>1/2</ticks><centerBetweenStaves>on</centerBetweenStaves></PartialLyricsLine>)"),
                 "PartialLyricsLine/centerBetweenStaves", ""},
             RefusalCase{"Lyrics center on", lyric_xml("on", false), "Lyrics/centerBetweenStaves", "", false},
@@ -541,7 +541,7 @@ TEST("Export470/FeatureRefusalsAndDormantFieldHandling") {
             RefusalCase{
                 "TextLine/textSizeIsSpatiumDependent",
                 connector_score(
-                    kRestMeasure, kRestMeasure,
+                    k_rest_measure, k_rest_measure,
                     R"(<TextLine><eid>D_D</eid><track>0</track><track2>0</track2><startTick>0/1</startTick><ticks>1/2</ticks><beginText>solo</beginText><textSizeIsSpatiumDependent>0</textSizeIsSpatiumDependent></TextLine>)"),
                 "TextLine/textSizeIsSpatiumDependent", ""},
         }) {
@@ -565,7 +565,7 @@ TEST("Export470/FeatureRefusalsAndDormantFieldHandling") {
     {
         auto doc = g_engine->open(as_bytes(connector_score(
             R"(<Measure><voice><Chord><durationType>half</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord><Chord><durationType>half</durationType><Note><pitch>61</pitch><tpc>21</tpc></Note></Chord></voice></Measure>)",
-            kRestMeasure,
+            k_rest_measure,
             R"(<PartialLyricsLine><eid>D_D</eid><track>0</track><startTick>0/1</startTick><ticks>1/2</ticks><centerBetweenStaves>auto</centerBetweenStaves></PartialLyricsLine>)")));
         loia::XmlDocument xml;
         REQUIRE((doc && export_470_parsed(**doc, xml)));
@@ -579,7 +579,7 @@ TEST("Export470/FeatureRefusalsAndDormantFieldHandling") {
     }
     {
         auto doc = g_engine->open(as_bytes(connector_score(
-            kRestMeasure, kRestMeasure,
+            k_rest_measure, k_rest_measure,
             R"(<Pedal><eid>D_D</eid><track>0</track><track2>0</track2><startTick>0/1</startTick><ticks>1/2</ticks><beginText>Ped.</beginText><textSizeIsSpatiumDependent>0</textSizeIsSpatiumDependent></Pedal>)")));
         loia::XmlDocument xml;
         REQUIRE(doc);
@@ -829,10 +829,10 @@ TEST("Export470/DroppedConstructWarningsAndPartIdentity") {
         const auto change_staves = [](loia::StrView label_xml) {
             return loia::format(
                 R"(<Staff id="1"><Measure><voice><Rest><durationType>half</durationType></Rest><InstrumentChange><eid>D_D</eid><text>To flute</text><Instrument id="flute"><instrumentId>wind.flutes.flute</instrumentId>{}<trackName>Flute</trackName></Instrument></InstrumentChange><Rest><durationType>half</durationType></Rest></voice></Measure></Staff><Staff id="2">{}</Staff>)",
-                label_xml, kRestMeasure);
+                label_xml, k_rest_measure);
         };
         const auto three_staves = loia::format("<Staff id=\"1\">{}</Staff><Staff id=\"2\">{}</Staff><Staff id=\"3\">{}</Staff>",
-                                               kRestMeasure, kRestMeasure, kRestMeasure);
+                                               k_rest_measure, k_rest_measure, k_rest_measure);
 
         struct GroupCase {
             loia::String label, xml;
@@ -1087,7 +1087,7 @@ TEST("Export470/ParenthesisGroupsOrdinalsAndAliasCycles") {
     }
 
     // Legacy unison (pitched), percussion, and StaffTypeChange note ordering.
-    constexpr loia::StrView kTwoDrums =
+    constexpr loia::StrView k_two_drums =
         R"(<Drum pitch="36"><head>normal</head><line>7</line></Drum><Drum pitch="42"><head>cross</head><line>-1</line></Drum>)";
     for (const bool drums : {false, true}) {
         const loia::String body =
@@ -1098,7 +1098,7 @@ TEST("Export470/ParenthesisGroupsOrdinalsAndAliasCycles") {
                     "<Note><eid>D_D</eid><pitch>60</pitch><tpc>14</tpc></Note><Note><eid>F_F</eid><pitch>60</pitch><tpc>14</tpc></"
                     "Note><Note><eid>E_E</eid><pitch>60</pitch><tpc>14</tpc></Note>") +
             "<NoteParenGroup><Notes><NoteEID>E_E</NoteEID></Notes></NoteParenGroup></Chord></voice></Measure>";
-        auto doc = g_engine->open(as_bytes(drums ? percussion_score(body, kTwoDrums) : connector_score(body)));
+        auto doc = g_engine->open(as_bytes(drums ? percussion_score(body, k_two_drums) : connector_score(body)));
         loia::XmlDocument xml;
         REQUIRE((doc && export_470_parsed(**doc, xml)));
         CHECK(xml.find_descendant("NoteParenGroup").child("Notes").child("NoteIdx").text().as_int(-1) == (drums ? 1 : 2));
@@ -1169,7 +1169,7 @@ TEST("Export470/ParenthesisGroupsOrdinalsAndAliasCycles") {
         auto doc = g_engine->open(as_bytes(percussion_score(
             loia::format(
                 R"({}<Measure><StaffTypeChange><StaffType group="{}"/></StaffTypeChange><voice><Chord><durationType>whole</durationType><Note><eid>D_D</eid><pitch>36</pitch><tpc>14</tpc></Note><Note><eid>E_E</eid><pitch>42</pitch><tpc>20</tpc></Note><NoteParenGroup><Notes><NoteEID>E_E</NoteEID></Notes></NoteParenGroup></Chord></voice></Measure>)",
-                kRestMeasure, starts_percussion ? "pitched" : "percussion"),
+                k_rest_measure, starts_percussion ? "pitched" : "percussion"),
             R"(<Drum pitch="36"><name>Bass Drum</name><head>normal</head><line>-1</line></Drum><Drum pitch="42"><name>Hi-Hat</name><head>cross</head><line>7</line></Drum>)",
             starts_percussion)));
         loia::XmlDocument xml;
@@ -1431,7 +1431,7 @@ TEST("Export470/NotationTemplatesBraceColorAndExcerptTracklists") {
 
     // Authored brace color (RGB and ARGB) roundtrips.
     for (const auto &[color, alpha] : {loia::Pair{"#234567", 0xff}, loia::Pair{"#80234567", 0x80}}) {
-        auto src = replace_once(connector_score(kRestMeasure), "version=\"5.00\"", "version=\"4.70\"");
+        auto src = replace_once(connector_score(k_rest_measure), "version=\"5.00\"", "version=\"4.70\"");
         insert_before(src, "</Staff>", loia::format(R"(<bracket type="1" span="2" col="0" visible="1" color="{}"/>)", color));
         auto doc = g_engine->open(as_bytes(src));
         loia::XmlDocument xml;
@@ -1573,7 +1573,7 @@ TEST("Export470/CursorInteriorMovesMeasureRepeatAndStaffTypeOrdinals") {
         auto doc = g_engine->open(as_bytes(connector_score(
             R"(<Measure><voice><Chord><eid>D_D</eid><durationType>half</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
 <Chord><eid>E_E</eid><durationType>half</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord></voice></Measure>)",
-            kRestMeasure,
+            k_rest_measure,
             R"(<HairPin><eid>F_F</eid><subtype>0</subtype><track>0</track><track2>0</track2><startTick>1/8</startTick><ticks>3/8</ticks></HairPin>
 <Ottava><eid>G_G</eid><subtype>8va</subtype><track>2</track><track2>2</track2><startTick>0/1</startTick><ticks>3/4</ticks></Ottava>)")));
         REQUIRE(doc);
@@ -1622,7 +1622,7 @@ TEST("Export470/CursorInteriorMovesMeasureRepeatAndStaffTypeOrdinals") {
         auto doc = g_engine->open(as_bytes(connector_score(
             R"(<Measure><eid>D_D</eid><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig><Chord><eid>E_E</eid><durationType>whole</durationType><Note><eid>F_F</eid><pitch>60</pitch><tpc>14</tpc></Note></Chord></voice></Measure>
 <Measure><eid>G_G</eid><measureRepeatCount>1</measureRepeatCount><voice><MeasureRepeat><eid>H_H</eid><subtype>1</subtype><durationType>measure</durationType></MeasureRepeat></voice></Measure>)",
-            loia::format("{}{}", kRestMeasure, kRestMeasure),
+            loia::format("{}{}", k_rest_measure, k_rest_measure),
             R"(<HairPin><eid>I_I</eid><subtype>0</subtype><track>0</track><track2>0</track2><startTick>1/1</startTick><ticks>1/2</ticks></HairPin>)")));
         loia::XmlDocument xml;
         REQUIRE(doc);
@@ -1689,7 +1689,7 @@ TEST("Export470/GuitarBendsLinkedStartsSpannerSegmentsAndVoltaEnds") {
         use_full_staff_in_lower_excerpt(master);
         auto excerpt = master.child("Score");
         for (auto s : {master, excerpt, excerpt.next_sibling("Score")})
-            for (auto st : s.children("Staff")) REQUIRE(st.append_buffer(kRestMeasure));
+            for (auto st : s.children("Staff")) REQUIRE(st.append_buffer(k_rest_measure));
         constexpr loia::StrView m_sp =
             R"(<Pedal><eid>L_L</eid><track>0</track><track2>0</track2><startTick>1/1</startTick><ticks>1/2</ticks></Pedal><Pedal><eid>M_M</eid><linkedTo>L_L</linkedTo><track>1</track><track2>1</track2><startTick>0/1</startTick><ticks>1/2</ticks></Pedal>)";
         constexpr loia::StrView e_sp =
@@ -1734,8 +1734,8 @@ TEST("Export470/GuitarBendsLinkedStartsSpannerSegmentsAndVoltaEnds") {
     {
         constexpr loia::StrView sys =
             R"(<Measure><voice><Rest><durationType>measure</durationType></Rest></voice><LayoutBreak><subtype>line</subtype></LayoutBreak></Measure>)";
-        const auto s1 = loia::format("{}{}{}", sys, sys, kRestMeasure);
-        const auto s2 = loia::format("{}{}{}", kRestMeasure, kRestMeasure, kRestMeasure);
+        const auto s1 = loia::format("{}{}{}", sys, sys, k_rest_measure);
+        const auto s2 = loia::format("{}{}{}", k_rest_measure, k_rest_measure, k_rest_measure);
         for (const bool has_subtype : {true, false}) {
             auto src = connector_score(
                 s1, s2,
@@ -1808,7 +1808,7 @@ TEST("Export470/GuitarBendsLinkedStartsSpannerSegmentsAndVoltaEnds") {
     {
         auto doc = g_engine->open(as_bytes(connector_score(
             R"(<Measure><eid>D_D</eid><voice><Rest><durationType>measure</durationType></Rest></voice></Measure><Measure><eid>E_E</eid><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>)",
-            loia::format("{}{}", kRestMeasure, kRestMeasure),
+            loia::format("{}{}", k_rest_measure, k_rest_measure),
             R"(<Volta><eid>F_F</eid><startElement>D_D</startElement><endElement>D_D</endElement><track>0</track><endings>1</endings></Volta><Volta><eid>G_G</eid><startElement>E_E</startElement><endElement>E_E</endElement><track>0</track><endings>2</endings></Volta>)")));
         loia::XmlDocument xml;
         REQUIRE(doc);

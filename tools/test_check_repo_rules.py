@@ -300,11 +300,16 @@ class MarkdownTest(unittest.TestCase):
             write(tree.root, "docs/guide.md", "Moved: `src/engraving/dom/gone.cppm` and `bazel/deps.bzl`.\n")
             self.assertEqual(len(rules.audit_doc_source_paths(tree.root, [doc])), 2)
 
-    def test_doc_source_paths_are_opt_in(self) -> None:
+    def test_doc_source_paths_default_and_opt_in(self) -> None:
         with EngineTree() as tree:
             write(tree.root, "docs/style.md", "`src/engraving/dom/gone.cpp`\n")
-            self.assertEqual(tree.audit(), [])
-            self.assertEqual(len(tree.audit(doc_paths=True)), 1)
+            write(tree.root, "tests/data/README.md", "`src/engraving/dom/other.cpp`\n")
+            # Top-level markdown and docs/*.md are checked by default; nested READMEs remain opt-in.
+            self.assertEqual(
+                tree.audit(),
+                ["docs/style.md:1: documented path 'src/engraving/dom/gone.cpp' does not exist"],
+            )
+            self.assertEqual(len(tree.audit(doc_paths=True)), 2)
 
 
 class MainTest(unittest.TestCase):

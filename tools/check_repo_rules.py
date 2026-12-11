@@ -481,8 +481,18 @@ def bazel_files(repo_root: Path, files: Iterable[str]) -> list[Path]:
     return [repo_root / rel for rel in files if Path(rel).name in names or rel.endswith(".bzl")]
 
 
+def primary_doc_files(repo_root: Path, md_files: Iterable[Path]) -> list[Path]:
+    """Top-level markdown and docs/*.md where backticked source paths are checked by default."""
+    selected: list[Path] = []
+    for p in md_files:
+        rel = _rel(p, repo_root)
+        if "/" not in rel or rel.startswith("docs/"):
+            selected.append(p)
+    return selected
+
+
 def audit_repo(repo_root: Path, *, doc_paths: bool = False) -> list[str]:
-    """Run every engine rule; doc_paths adds the backticked source-path audit."""
+    """Run every engine rule; top-level/docs source paths are checked by default, --doc-paths checks all markdown."""
     errors: list[str] = []
     errors.extend(audit_public_modules(repo_root / PUBLIC_MODULES_DIR, repo_root))
     files = repo_files(repo_root)
@@ -491,8 +501,7 @@ def audit_repo(repo_root: Path, *, doc_paths: bool = False) -> list[str]:
     errors.extend(audit_python_test_boundaries(repo_root / "tests/integration", repo_root))
     md_files = markdown_files(repo_root, files)
     errors.extend(audit_markdown_links(repo_root, md_files))
-    if doc_paths:
-        errors.extend(audit_doc_source_paths(repo_root, md_files))
+    errors.extend(audit_doc_source_paths(repo_root, md_files if doc_paths else primary_doc_files(repo_root, md_files)))
     return errors
 
 
