@@ -392,9 +392,15 @@ public:
     bool is_open() const;
     void set_is_open(bool open);
 
-    inline ChordList *chord_list() { return &chord_list_; }
+    // Mutable access may change the list, so it retires the current revision.
+    inline ChordList *chord_list() {
+        chord_list_revision_ = next_content_revision();
+        return &chord_list_;
+    }
 
     inline const ChordList *chord_list() const { return &chord_list_; }
+
+    inline loia::u64 chord_list_revision() const noexcept { return chord_list_revision_; }
 
     void check_chord_list();
 
@@ -855,6 +861,12 @@ private:
 
     MStyle style_;
     ChordList chord_list_;
+    loia::u64 chord_list_revision_ = next_content_revision();
+    // Images the last ScoreCheckpoint captured. Later checkpoints share them
+    // while style_ and chord_list_ still carry the captured revisions.
+    mutable loia::Optional<loia::Arc<const MStyle>> checkpoint_style_;
+    mutable loia::Optional<loia::Arc<const ChordList>> checkpoint_chord_list_;
+    mutable loia::u64 checkpoint_chord_list_revision_ = 0;
 
     bool show_invisible_ = true;
     bool show_unprintable_ = true;
@@ -1015,6 +1027,8 @@ public:
     const RepeatList &repeat_list(bool expand_repeats) const;
 
     void invalidate_repeat_list();
+    // Something invalidated a list since its last update().
+    bool repeat_list_stale() const;
 
     const TempoTimeline &tempo_timeline() const;
     const TempoTimeline &tempo_timeline(bool expand_repeats) const;

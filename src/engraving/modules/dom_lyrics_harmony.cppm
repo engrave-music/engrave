@@ -1182,7 +1182,7 @@ struct HarmonyInfo {
 
     inline void set_text_name(const loia::String &v) { text_name_ = v; }
 
-    ChordList *chord_list() const;
+    const ChordList *chord_list() const;
 
     const ChordDescription *descr() const;
     const ChordDescription *descr(const loia::String &, const ParsedChord *pc = 0) const;

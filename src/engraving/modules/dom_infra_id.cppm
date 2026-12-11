@@ -1224,6 +1224,10 @@ private:
 
 export namespace mu::engraving {
 
+// Process-wide unique stamps: equal stamps imply equal content, even across
+// copies, rollbacks and different scores.
+loia::u64 next_content_revision() noexcept;
+
 struct ScoreCheckpoint {
     struct Data;
 
@@ -1239,6 +1243,15 @@ struct ScoreCheckpoint {
 
     static ScoreCheckpoint capture(MasterScore &master);
     void rollback(MasterScore &master) &&;
+
+    // What capture() had to copy; unchanged values share the previous checkpoint's images.
+    struct Stats {
+        loia::usize styles_copied = 0;
+        loia::usize chord_lists_copied = 0;
+        bool eid_register_copied = false;
+    };
+
+    Stats stats() const noexcept;
 
 private:
     explicit ScoreCheckpoint(loia::Box<Data> data) noexcept;

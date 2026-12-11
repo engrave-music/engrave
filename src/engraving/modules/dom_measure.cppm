@@ -1470,6 +1470,9 @@ public:
         loia::Vec<StaffLinesData> staff_lines;
         Fraction output_ticks = Fraction(-1, 1);
         bool segment_output_invalid = false;
+        // A rendered segment is suppressed or carries display copies; a range
+        // pass re-checks such measures even when nothing wrote them since.
+        bool has_display_output = false;
         bool has_courtesy_key_sig = false;
         bool has_courtesy_time_sig = false;
         bool has_courtesy_clef = false;

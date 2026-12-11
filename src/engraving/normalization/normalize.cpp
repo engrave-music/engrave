@@ -660,11 +660,19 @@ static void normalize_scores(MasterScore &master, const loia::Vec<Score *> &scor
     }
     for (auto *score : work) normalize_content(*score, options);
     master.check_midi_mapping();
+    // Content normalization moves signature segments, notes and lyrics. The
+    // list built above stays exact unless a repeat setter invalidated it or a
+    // tick map left stale changes measure timing, so rebuild only then.
+    bool rebuild_repeats = master.repeat_list_stale();
     for (auto *score : work) {
-        if (score->need_update_ticks_and_time_sig_map()) score->update_ticks_and_time_sig_map(false);
+        if (!score->need_update_ticks_and_time_sig_map()) continue;
+        score->update_ticks_and_time_sig_map(false);
+        rebuild_repeats = true;
     }
-    master.invalidate_repeat_list();
-    master.update_repeat_list(false);
+    if (rebuild_repeats) {
+        master.invalidate_repeat_list();
+        master.update_repeat_list(false);
+    }
     for (auto *score : work) {
         auto &state = score->normalize_state;
         state.dirty = false;

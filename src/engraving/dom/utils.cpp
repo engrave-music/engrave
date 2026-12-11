@@ -204,7 +204,7 @@ BeatType Score::tick2beat_type(const Fraction &tick) const {
     return time_sig.rtick2beat_type(rtick);
 }
 
-void Score::check_chord_list() { chord_list_.check_chord_list(style()); }
+void Score::check_chord_list() { chord_list()->check_chord_list(style()); }
 
 //    next/prevChordNote
 //

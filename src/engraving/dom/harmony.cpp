@@ -61,7 +61,7 @@ const ChordDescription *HarmonyInfo::descr() const {
 //    return chord description if found, or null
 //---------------------------------------------------------
 
-ChordList *HarmonyInfo::chord_list() const { return score_ ? score_->chord_list() : nullptr; }
+const ChordList *HarmonyInfo::chord_list() const { return score_ ? static_cast<const Score *>(score_)->chord_list() : nullptr; }
 
 const ChordDescription *HarmonyInfo::descr(const loia::String &name, const ParsedChord *pc) const {
     const ChordDescription *match = nullptr;
@@ -137,7 +137,7 @@ const ChordDescription *HarmonyInfo::generate_description() {
     // so we will only match it literally in the future
     cd.parsed_chords.clear();
     const int id = cd.id;
-    return chord_list()->emplace(id, loia::make_box<ChordDescription>(loia::move(cd))).first->second.get();
+    return score_->chord_list()->emplace(id, loia::make_box<ChordDescription>(loia::move(cd))).first->second.get();
 }
 
 ParsedChord *HarmonyInfo::get_parsed_chord() {
@@ -193,7 +193,7 @@ loia::String Harmony::harmony_name() const {
             hc.add(degree_list_);
             // try to find the chord in chordList
             const ChordDescription *new_extension = nullptr;
-            const ChordList *cl = score()->chord_list();
+            const ChordList *cl = static_cast<const Score *>(score())->chord_list();
             for (const auto &p : *cl) {
                 const ChordDescription &cd = *p.second;
                 if (cd.chord == hc && !cd.names.empty()) {
@@ -535,7 +535,7 @@ const ChordDescription *Harmony::parse_single_harmony(const loia::String &ss, Ha
         s = loia::String(muse::text_ops::mid(s, idx)); // don't simplify; keep leading space before extension if present
     }
 
-    const ChordList *cl = score()->chord_list();
+    const ChordList *cl = static_cast<const Score *>(score())->chord_list();
     const ChordDescription *cd = 0;
     if (use_literal) {
         cd = info->descr(s);

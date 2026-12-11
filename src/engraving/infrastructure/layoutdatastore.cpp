@@ -215,6 +215,7 @@ const ItemLayoutData *LayoutDataStore::find(const EngravingItem &item) const {
 ItemLayoutData *LayoutDataStore::mut_data(EngravingItem &item) {
     if (item.layout_data_) {
         if (item.layout_store_ != this) loia::panic("layout payload belongs to a different store");
+        item.layout_data_->mark_needs_completion();
         return item.layout_data_;
     }
     return LayoutDataTypes::dispatch(item.type(), [&]<typename Data>() -> ItemLayoutData * {
@@ -451,8 +452,14 @@ void LayoutDataStore::retire_beam_borrowers(const BeamBase &beam) {
         if (data.trem == &beam) data.trem = nullptr;
     });
     records_->for_each_chord_rest_data([&](ChordRest::LayoutData &data) {
-        if (data.rendered_beam == &beam) data.rendered_beam = nullptr;
-        if (data.beamlet && data.beamlet->beam == &beam) data.beamlet.reset();
+        if (data.rendered_beam == &beam) {
+            data.rendered_beam = nullptr;
+            data.mark_needs_completion();
+        }
+        if (data.beamlet && data.beamlet->beam == &beam) {
+            data.beamlet.reset();
+            data.mark_needs_completion();
+        }
     });
 }
 

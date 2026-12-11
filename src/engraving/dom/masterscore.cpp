@@ -123,6 +123,8 @@ void MasterScore::invalidate_repeat_list() {
     non_expanded_repeat_list_->set_score_changed();
 }
 
+bool MasterScore::repeat_list_stale() const { return expanded_repeat_list_->score_changed() || non_expanded_repeat_list_->score_changed(); }
+
 //---------------------------------------------------------
 //   setExpandRepeats
 //---------------------------------------------------------

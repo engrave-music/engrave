@@ -414,6 +414,8 @@ public:
 
     inline void set_score_changed() { score_changed_ = true; }
 
+    inline bool score_changed() const { return score_changed_; }
+
     void reset_for_rollback();
 
     inline const Score *score() const { return score_; }

@@ -2076,7 +2076,10 @@ const EngravingItem::LayoutData *EngravingItem::ldata() const {
 
 EngravingItem::LayoutData *EngravingItem::mutldata() {
     LOIA_DEBUG_ASSERT(!is_checkpoint_copy_active() && "checkpoint copy must never allocate LayoutData");
-    if (layout_data_) return layout_data_;
+    if (layout_data_) {
+        layout_data_->mark_needs_completion();
+        return layout_data_;
+    }
     return score()->renderer()->layout_data_store(*score()).mut_data(*this);
 }
 

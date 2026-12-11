@@ -4,6 +4,7 @@ import loia;
 import loia.test;
 import muse.global;
 import engrave.engraving.dom;
+import engrave.engraving.editing;
 import engrave.internal;
 import engrave.test_core;
 
@@ -213,6 +214,84 @@ TEST("LayoutDataStore/DiscardRebuildPreservesRichTextHarmonyAndExcerptOutput") {
     auto selected = engrave::select_score(master_of(document), selection);
     REQUIRE(selected);
     expect_discard_rebuild_parity(document, **selected, selection);
+}
+
+TEST("LayoutDataStore/RangePassCompletesOnlyDirtyCompositeShapesWithFullLayoutParity") {
+    using namespace mu::engraving;
+    auto opened = g_engine->open(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/evening.musicxml"));
+    REQUIRE(opened);
+    auto &document = **opened;
+    auto &master = master_of(document);
+    // Range passes stop at the first page that lays out as before, so spread
+    // the score over several pages.
+    {
+        Command cmd(master);
+        master.append_measures(120);
+        cmd.commit();
+    }
+    master.ensure_layout();
+    REQUIRE(master.pages().size() >= 4u);
+    auto *store = master.layout_data_store();
+    REQUIRE(store != nullptr);
+    const auto &output = store->score_output();
+    CHECK(output.published_composites > 0u);
+    CHECK(output.completed_composites == output.published_composites);
+
+    const auto composite_shapes = [&] {
+        loia::Vec<loia::Pair<const EngravingItem *, Shape>> shapes;
+        for (Measure *m = master.first_measure(); m; m = m->next_measure()) {
+            for (Segment *s = m->first(SegmentType::CHORD_REST); s; s = s->next(SegmentType::CHORD_REST)) {
+                for (EngravingItem *el : s->elist()) {
+                    if (!el || !el->has_layout_data()) continue;
+                    shapes.emplace_back(el, el->ldata()->shape(LdAccess::MAYBE_NOTINITED));
+                    if (!el->is_chord()) continue;
+                    for (Chord *grace : to_chord(el)->grace_notes()) {
+                        if (grace->has_layout_data()) shapes.emplace_back(grace, grace->ldata()->shape(LdAccess::MAYBE_NOTINITED));
+                    }
+                }
+            }
+        }
+        return shapes;
+    };
+
+    // A pitch edit on the first page invalidates one measure.
+    Note *note = nullptr;
+    for (Measure *m = master.first_measure(); m && !note; m = m->next_measure()) {
+        for (Segment *s = m->first(SegmentType::CHORD_REST); s && !note; s = s->next(SegmentType::CHORD_REST)) {
+            if (EngravingItem *el = s->element(0); el && el->is_chord()) note = to_chord(el)->notes().front();
+        }
+    }
+    REQUIRE(note != nullptr);
+    {
+        Command cmd(master);
+        note->change_property(Pid::PITCH, note->pitch() + 2);
+        cmd.commit();
+    }
+    const auto range_layouts = master.layout_state.range_count;
+    master.ensure_layout();
+    REQUIRE(master.layout_state.range_count == range_layouts + 1);
+    CHECK(output.completed_composites > 0u);
+    CHECK(output.completed_composites * 2u < output.published_composites, "{} of {}", output.completed_composites,
+          output.published_composites);
+    const auto range_shapes = composite_shapes();
+    const engrave::RenderOptions render{.format = engrave::RenderFormat::SVG};
+    const auto range_render = document.render(render);
+    REQUIRE(range_render);
+
+    // A full pass from scratch must publish exactly the same shapes and pages.
+    engrave::DocAccess::impl(document).discard_layout_output(master);
+    master.ensure_layout();
+    CHECK(output.completed_composites == output.published_composites);
+    const auto full_shapes = composite_shapes();
+    REQUIRE(full_shapes.size() == range_shapes.size());
+    for (loia::usize i = 0; i < full_shapes.size(); ++i) {
+        INFO("{} {}", i, full_shapes[i].first->type_name());
+        CHECK(full_shapes[i].first == range_shapes[i].first);
+        CHECK(full_shapes[i].second.equal(range_shapes[i].second));
+    }
+    const auto full_render = document.render(render);
+    REQUIRE(full_render);
+    CHECK(full_render->pages == range_render->pages);
 }
 
 TEST("LayoutDataStore/TeardownClearsBorrowersAndReusesRecursiveMeasureSlots") {

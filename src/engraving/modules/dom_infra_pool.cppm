@@ -1077,7 +1077,10 @@ struct EIDRegister {
     void on_item_destroyed(const EngravingObject *item);
     void reset_slot(DomId id);
 
-    inline void note_malformed_eid() { ++repairs_.malformed; }
+    inline void note_malformed_eid() {
+        ++repairs_.malformed;
+        bump_revision();
+    }
 
     EIDRepairCount repairs() const;
 
@@ -1113,7 +1116,13 @@ struct EIDRegister {
 
     inline bool membership_ready() const { return membership_ready_; }
 
-    inline void begin_membership() { membership_ready_ = true; }
+    inline void begin_membership() {
+        membership_ready_ = true;
+        bump_revision();
+    }
+
+    // Changes whenever checkpointed state changes; id-diff tracking is not part of it.
+    inline loia::u64 revision() const noexcept { return revision_; }
 
     // Every pair in the register, for the id bijection checks of the tests.
     loia::Vec<loia::Pair<EID, const EngravingObject *>> entries() const;
@@ -1157,6 +1166,22 @@ private:
     TouchedSlot id_state_with_object(DomId id, const EngravingObject *obj_override, bool destroying) const;
     void touch(DomId id, const EngravingObject *obj_override = nullptr, bool destroying = false);
 
+    inline void bump_revision() noexcept { revision_ = next_content_revision(); }
+
+    // Checkpointed state, shared by consecutive checkpoints while revision_ holds.
+    struct Image {
+        loia::Array<loia::Vec<PoolSlotMeta>, tot_element_types> pool_slots;
+        loia::Vec<SideSlot> side_slots;
+        loia::u32 free_side_slot = 0;
+        loia::HashMap<const EngravingObject *, DomId> side_by_ptr;
+        loia::u32 non_score_side_count = 0;
+        loia::HashMap<EID, DomId> eid_to_id;
+        bool membership_ready = false;
+        EIDRepairCount repairs;
+        loia::u64 max_sequential_val = 0;
+        loia::u64 revision = 0;
+    };
+
     loia::u64 document_ = 0;
     const DomPoolStore *dom_pool_ = nullptr;
     loia::Array<loia::Vec<PoolSlotMeta>, tot_element_types> pool_slots_;
@@ -1172,6 +1197,8 @@ private:
     EIDRepairCount repairs_;
 
     loia::u64 max_sequential_val_ = 0;
+    loia::u64 revision_ = next_content_revision();
+    mutable loia::Optional<loia::Arc<const Image>> checkpoint_image_;
 };
 } // namespace mu::engraving
 
@@ -1192,6 +1219,12 @@ struct LayoutDataStore {
         loia::Vec<Tuplet *> shared_tuplets;
         loia::FlatMap<const SharedPart *, RenderedStaveSharingStates> stave_sharing_states;
         loia::Vec<const SharedPart *> suspended_shared_parts;
+        // Track count measure output segments were last reconciled against
+        // (they outlive this output); any other count reconciles every measure.
+        loia::usize reconciled_ntracks = loia::max_value<loia::usize>();
+        // Composite shapes the last pass rebuilt, out of all it published (diagnostics).
+        loia::usize completed_composites = 0;
+        loia::usize published_composites = 0;
     };
 
     inline Score *score() const { return score_; }

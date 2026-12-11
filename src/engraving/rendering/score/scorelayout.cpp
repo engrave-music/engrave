@@ -50,6 +50,81 @@ public:
     }
 };
 
+namespace {
+Measure *enclosing_measure(EngravingItem &item) noexcept {
+    for (EngravingObject *cur = &item; cur; cur = cur->ownership_parent()) {
+        if (cur->is_measure()) return to_measure(cur);
+    }
+    return nullptr;
+}
+
+// Composites whose shape TLayout::complete_item_shape rebuilds from their children.
+bool is_shape_composite(ElementType type) noexcept {
+    switch (type) {
+        case ElementType::CHORD:
+        case ElementType::REST:
+        case ElementType::MEASURE_REPEAT:
+        case ElementType::MMREST:
+        case ElementType::TUPLET: return true;
+        default: return false;
+    }
+}
+
+bool has_display_output(const Segment::LayoutData &data) noexcept {
+    return data.suppressed || !data.display_copies.empty() || !data.suppressed_annotations.empty();
+}
+
+// A range pass rebuilds composite shapes only where an input may have changed:
+// the composite itself, or anything in its measure, its system, or a page that
+// placed that system was written since the last pass (see needs_completion()).
+// A full pass completes every output. Either way every record leaves completed.
+void complete_output_shapes(LayoutContext &ctx, bool all) {
+    auto &store = ctx.mut_layout_data();
+    loia::HashSet<const Measure *> dirty_measures;
+    loia::HashSet<const System *> dirty_systems;
+    loia::Vec<Measure *> display_measures;
+    store.for_each_output([&](EngravingItem &item, ItemLayoutData &data) {
+        if (!data.needs_completion()) return;
+        if (item.is_segment()) {
+            if (has_display_output(static_cast<const Segment::LayoutData &>(data))) {
+                if (auto *measure = enclosing_measure(item)) display_measures.push_back(measure);
+            }
+        }
+        // Spanner payloads feed no composite shape; a range pass rewrites them all.
+        if (all || item.is_spanner()) return;
+        if (item.is_page()) {
+            for (const System *system : to_page(&item)->systems()) dirty_systems.insert(system);
+        } else if (item.is_system()) {
+            dirty_systems.insert(to_system(&item));
+        } else if (const Measure *measure = enclosing_measure(item)) {
+            dirty_measures.insert(measure);
+        }
+    });
+    for (auto *measure : display_measures) {
+        if (!measure->ldata()->has_display_output) measure->mutldata()->has_display_output = true;
+    }
+    const auto composite_dirty = [&](EngravingItem &item) {
+        if (!is_shape_composite(item.type())) return false;
+        const Measure *measure = enclosing_measure(item);
+        if (!measure || dirty_measures.contains(measure)) return true;
+        const System *system = measure->system();
+        return !system || dirty_systems.contains(system);
+    };
+    auto &output = store.score_output();
+    output.completed_composites = 0;
+    output.published_composites = 0;
+    store.for_each_output([&](EngravingItem &item, ItemLayoutData &data) {
+        const bool composite = is_shape_composite(item.type()) && item.ownership_parent();
+        output.published_composites += composite;
+        if (all || data.needs_completion() || composite_dirty(item)) {
+            TLayout::complete_item_shape(item, data, ctx.conf());
+            output.completed_composites += composite;
+        }
+        data.mark_completed();
+    });
+}
+} // namespace
+
 void ScoreLayout::layout_range(Score *score, const Fraction &st, const Fraction &et) {
 
     CmdStateLocker cmd_state_locker(score);
@@ -76,6 +151,10 @@ void ScoreLayout::layout_range(Score *score, const Fraction &st, const Fraction 
         etick = score->end_tick();
     }
 
+    auto &sharing_output = ctx.mut_layout_data().score_output();
+    // Suspended shared parts force a full retry below, which needs every measure reconciled.
+    bool full_layout = is_layout_all || !sharing_output.suspended_shared_parts.empty();
+
     // A source insertion can supersede output still borrowed by a reused
     // system. Retire those views before deleting nodes, and rebuild that system.
     const auto retire_collisions = [&](Measure *measure) {
@@ -85,13 +164,15 @@ void ScoreLayout::layout_range(Score *score, const Fraction &st, const Fraction 
             collision |=
                 measure->find_segment_r(output->segment_type(), output->rtick()) != nullptr || output->ntracks() != score->ntracks();
         }
+        bool display_output = false;
         for (auto *segment = measure->rendered_first(); segment; segment = segment->rendered_next()) {
-            const auto *data = segment->ldata();
-            if (data->suppressed || !data->display_copies.empty() || !data->suppressed_annotations.empty()) {
+            if (has_display_output(*segment->ldata())) {
+                display_output = true;
                 measure->mutldata()->segment_output_invalid = true;
                 collision = true;
             }
         }
+        if (measure->ldata()->has_display_output != display_output) measure->mutldata()->has_display_output = display_output;
         for (auto *source = measure->first(); source; source = source->next()) {
             const auto &generated = source->ldata()->generated;
             collision |= !generated.empty() && generated.size() != score->ntracks();
@@ -103,24 +184,35 @@ void ScoreLayout::layout_range(Score *score, const Fraction &st, const Fraction 
             if (auto *last = system->last_measure()) etick = loia::max(etick, last->end_tick());
         }
     };
-    const auto retire_segment_output = [&] {
+    // Outside a full pass only measures written since the last pass, never
+    // reconciled, resized, or still showing display output can collide or need
+    // their output segments reconciled; for all others both steps are no-ops.
+    const auto may_collide = [&](const Measure &measure, bool scan_all) {
+        if (scan_all || !measure.has_layout_data()) return true;
+        const auto *data = measure.ldata();
+        return data->needs_completion() || data->segment_output_invalid || data->has_display_output ||
+               data->output_ticks != measure.ticks();
+    };
+    const auto retire_segment_output = [&](bool scan_all) {
+        auto &output = ctx.mut_layout_data().score_output();
+        scan_all |= output.reconciled_ntracks != score->ntracks();
         for (auto *m = score->first_measure(); m; m = m->next_measure()) {
-            retire_collisions(m);
-            if (auto *mmr = m->mm_rest()) retire_collisions(mmr);
+            if (may_collide(*m, scan_all)) retire_collisions(m);
+            if (auto *mmr = m->mm_rest(); mmr && may_collide(*mmr, scan_all)) retire_collisions(mmr);
         }
         ctx.mut_layout_data().retire_shared_auxiliary_output();
-        ctx.mut_layout_data().score_output().suppressed_shared_spanners.clear();
+        output.suppressed_shared_spanners.clear();
         for (auto *m = score->first_measure(); m; m = m->next_measure()) {
-            m->reconcile_output_segments();
-            if (auto *mmr = m->mm_rest()) mmr->reconcile_output_segments();
+            if (may_collide(*m, scan_all)) m->reconcile_output_segments();
+            if (auto *mmr = m->mm_rest(); mmr && may_collide(*mmr, scan_all)) mmr->reconcile_output_segments();
         }
+        output.reconciled_ntracks = score->ntracks();
     };
-    retire_segment_output();
+    retire_segment_output(full_layout);
     if (!is_layout_all) {
         if (auto *m = score->tick2measure(stick); m && m->prev_measure()) stick = m->prev_measure()->tick();
         if (auto *m = score->tick2measure(etick); m && m->next_measure()) etick = m->next_measure()->end_tick();
     }
-    auto &sharing_output = ctx.mut_layout_data().score_output();
     if (sharing_output.suspended_shared_parts.empty()) {
         ctx.mut_state().set_is_layout_all(is_layout_all);
         ScorePageViewLayout::layout_page_view(score, ctx, stick, etick);
@@ -146,13 +238,13 @@ void ScoreLayout::layout_range(Score *score, const Fraction &st, const Fraction 
         }
         if (sharing_output.suspended_shared_parts.size() == suspended_count) break;
 
-        retire_segment_output();
+        full_layout = true;
+        retire_segment_output(true);
         LayoutContext retry(score);
         retry.mut_state().set_is_layout_all(true);
         ScorePageViewLayout::layout_page_view(score, retry, Fraction(0, 1), score->end_tick());
     }
     PageLayout::repair_shared_spanners(*score);
     ctx.mut_layout_data().prune_spanner_segments();
-    ctx.mut_layout_data().for_each_output(
-        [&](EngravingItem &item, EngravingItem::LayoutData &data) { TLayout::complete_item_shape(item, data, ctx.conf()); });
+    complete_output_shapes(ctx, full_layout);
 }

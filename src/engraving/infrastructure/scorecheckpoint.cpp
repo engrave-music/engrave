@@ -67,18 +67,6 @@ struct CheckpointAccess::Impl {
         loia::u32 live_group_count = 0;
     };
 
-    struct EIDRegisterSnapshot {
-        loia::Array<loia::Vec<EIDRegister::PoolSlotMeta>, tot_element_types> pool_slots;
-        loia::Vec<EIDRegister::SideSlot> side_slots;
-        loia::u32 free_side_slot = 0;
-        loia::HashMap<const EngravingObject *, DomId> side_by_ptr;
-        loia::u32 non_score_side_count = 0;
-        loia::HashMap<EID, DomId> eid_to_id;
-        bool membership_ready = false;
-        EIDRepairCount repairs;
-        loia::u64 max_sequential_val = 0;
-    };
-
     struct AutomationSnapshot {
         bool initialized = false;
         AutomationDataPtr automation_data;
@@ -114,8 +102,10 @@ struct CheckpointAccess::Impl {
         loia::Vec<loia::Vec<BracketItemId>> brackets;
         loia::BTreeMap<loia::usize, loia::Array<SystemDividerId, 2>> system_dividers;
 
-        MStyle style;
-        ChordList chord_list;
+        // Immutable images shared with the score's checkpoint cache (see capture_score).
+        loia::Optional<loia::Arc<const MStyle>> style;
+        loia::Optional<loia::Arc<const ChordList>> chord_list;
+        loia::u64 chord_list_revision = 0;
 
         bool show_invisible = true;
         bool show_unprintable = true;
@@ -152,10 +142,11 @@ struct CheckpointAccess::Impl {
     };
 
     struct State {
+        ScoreCheckpoint::Stats stats;
         DomPoolSnapshot dom_pools;
         ScoreSlotTable score_slots;
         LinkGroupPoolSnapshot link_pool;
-        EIDRegisterSnapshot eid_register;
+        loia::Optional<loia::Arc<const EIDRegister::Image>> eid_register;
 
         loia::u64 source_revision = 0;
         loia::u64 saved_revision = 0;
@@ -181,7 +172,9 @@ struct CheckpointAccess::Impl {
         loia::Vec<TieJumpPointRebind> tie_jump_points;
     };
 
-    static void capture_score(const Score &score, ScoreSnapshot &out) {
+    // Style and chord list images are reused while the live values keep the
+    // revision of the last capture; only a changed value is copied again.
+    static void capture_score(const Score &score, ScoreSnapshot &out, ScoreCheckpoint::Stats &stats) {
         out.element_style = score.element_style_;
         out.property_flags = score.property_flags_;
         out.parent = score.parent_;
@@ -208,8 +201,18 @@ struct CheckpointAccess::Impl {
         out.brackets = score.brackets_;
         out.system_dividers = score.system_dividers_;
 
-        out.style = score.style_;
-        out.chord_list = score.chord_list_;
+        if (!score.checkpoint_style_ || (*score.checkpoint_style_)->revision() != score.style_.revision()) {
+            score.checkpoint_style_ = loia::Arc<const MStyle>(loia::make_arc<MStyle>(score.style_));
+            ++stats.styles_copied;
+        }
+        out.style = *score.checkpoint_style_;
+        if (!score.checkpoint_chord_list_ || score.checkpoint_chord_list_revision_ != score.chord_list_revision_) {
+            score.checkpoint_chord_list_ = loia::Arc<const ChordList>(loia::make_arc<ChordList>(score.chord_list_));
+            score.checkpoint_chord_list_revision_ = score.chord_list_revision_;
+            ++stats.chord_lists_copied;
+        }
+        out.chord_list = *score.checkpoint_chord_list_;
+        out.chord_list_revision = score.chord_list_revision_;
 
         out.show_invisible = score.show_invisible_;
         out.show_unprintable = score.show_unprintable_;
@@ -267,8 +270,12 @@ struct CheckpointAccess::Impl {
         score.brackets_ = loia::move(snap.brackets);
         score.system_dividers_ = loia::move(snap.system_dividers);
 
-        score.style_ = loia::move(snap.style);
-        score.chord_list_ = loia::move(snap.chord_list);
+        // An image shares its revision with an unchanged live value; copy only what changed.
+        if (score.style_.revision() != (*snap.style)->revision()) score.style_ = **snap.style;
+        if (score.chord_list_revision_ != snap.chord_list_revision) {
+            score.chord_list_ = (*snap.chord_list)->owned_copy();
+            score.chord_list_revision_ = snap.chord_list_revision;
+        }
 
         score.show_invisible_ = snap.show_invisible;
         score.show_unprintable_ = snap.show_unprintable;
@@ -346,6 +353,37 @@ struct CheckpointAccess::Impl {
         return nullptr;
     }
 
+    // Purge non-Score side slots (e.g. layout-cloned items whose LayoutPool storage
+    // is destroyed on rollback) so the restored EIDRegister never holds dangling pointers.
+    static void purge_layout_side_slots(const MasterScore &master, const State &data, EIDRegister &reg) {
+        auto is_live_score_ptr = [&](const EngravingObject *obj) noexcept {
+            if (obj == &master) return true;
+            for (const ExcerptSnapshot &ex_snap : data.excerpts) {
+                if (ex_snap.excerpt && ex_snap.excerpt_score == obj) return true;
+            }
+            return false;
+        };
+        for (loia::usize i = 1; i < reg.side_slots_.size(); ++i) {
+            EIDRegister::SideSlot &slot = reg.side_slots_[i];
+            if (!slot.item || is_live_score_ptr(slot.item)) continue;
+            if (slot.eid.is_valid()) {
+                reg.eid_to_id_.erase(slot.eid);
+            }
+            reg.side_by_ptr_.erase(slot.item);
+            slot.item = nullptr;
+            slot.eid = EID::invalid();
+            slot.flags = 0;
+            if (slot.generation < DomId::max_generation) {
+                ++slot.generation;
+                slot.next_free = reg.free_side_slot_;
+                reg.free_side_slot_ = static_cast<loia::u32>(i);
+            } else {
+                slot.next_free = 0;
+            }
+        }
+        reg.non_score_side_count_ = 0;
+    }
+
     static void capture(MasterScore &master, State &data) {
         // Flush deferred roots and postponed deletions before snapshotting pools so
         // pre-existing detached objects cannot be captured as live and resurrected on rollback.
@@ -367,45 +405,25 @@ struct CheckpointAccess::Impl {
         }
 
         {
+            // Layout clones in side slots are purged at rollback, which knows the
+            // restored score set; the image itself is the live register verbatim.
             const EIDRegister &reg = master.eid_register_;
-            data.eid_register.pool_slots = reg.pool_slots_;
-            data.eid_register.side_slots = reg.side_slots_;
-            data.eid_register.free_side_slot = reg.free_side_slot_;
-            data.eid_register.side_by_ptr = reg.side_by_ptr_;
-            data.eid_register.non_score_side_count = reg.non_score_side_count_;
-            data.eid_register.eid_to_id = reg.eid_to_id_;
-            data.eid_register.membership_ready = reg.membership_ready_;
-            data.eid_register.repairs = reg.repairs_;
-            data.eid_register.max_sequential_val = reg.max_sequential_val_;
-
-            auto is_live_score_ptr = [&](const EngravingObject *obj) noexcept {
-                if (obj == &master) return true;
-                for (const Excerpt *ex : master.excerpts_) {
-                    if (ex && ex->excerpt_score_ == obj) return true;
-                }
-                return false;
-            };
-            // Purge non-Score side slots (e.g. layout-cloned items whose LayoutPool storage
-            // is destroyed on rollback) so restored EIDRegister never holds dangling pointers.
-            for (loia::usize i = 1; i < data.eid_register.side_slots.size(); ++i) {
-                EIDRegister::SideSlot &slot = data.eid_register.side_slots[i];
-                if (!slot.item || is_live_score_ptr(slot.item)) continue;
-                if (slot.eid.is_valid()) {
-                    data.eid_register.eid_to_id.erase(slot.eid);
-                }
-                data.eid_register.side_by_ptr.erase(slot.item);
-                slot.item = nullptr;
-                slot.eid = EID::invalid();
-                slot.flags = 0;
-                if (slot.generation < DomId::max_generation) {
-                    ++slot.generation;
-                    slot.next_free = data.eid_register.free_side_slot;
-                    data.eid_register.free_side_slot = static_cast<loia::u32>(i);
-                } else {
-                    slot.next_free = 0;
-                }
+            if (!reg.checkpoint_image_ || (*reg.checkpoint_image_)->revision != reg.revision_) {
+                auto image = loia::make_arc<EIDRegister::Image>();
+                image->pool_slots = reg.pool_slots_;
+                image->side_slots = reg.side_slots_;
+                image->free_side_slot = reg.free_side_slot_;
+                image->side_by_ptr = reg.side_by_ptr_;
+                image->non_score_side_count = reg.non_score_side_count_;
+                image->eid_to_id = reg.eid_to_id_;
+                image->membership_ready = reg.membership_ready_;
+                image->repairs = reg.repairs_;
+                image->max_sequential_val = reg.max_sequential_val_;
+                image->revision = reg.revision_;
+                reg.checkpoint_image_ = loia::Arc<const EIDRegister::Image>(loia::move(image));
+                data.stats.eid_register_copied = true;
             }
-            data.eid_register.non_score_side_count = 0;
+            data.eid_register = *reg.checkpoint_image_;
         }
 
         // Index Instrument* and InstrChannel* owners for Part::instruments_ and MidiMapping rebind.
@@ -539,7 +557,7 @@ struct CheckpointAccess::Impl {
             data.midi_mapping.push_back(loia::move(snap));
         }
 
-        capture_score(master, data.master_score);
+        capture_score(master, data.master_score, data.stats);
 
         data.excerpts.reserve(master.excerpts_.size());
         for (Excerpt *ex : master.excerpts_) {
@@ -555,7 +573,7 @@ struct CheckpointAccess::Impl {
                 ex_snap.initial_part_id = ex->initial_part_id_;
                 if (ex->excerpt_score_) {
                     auto sc_snap = loia::make_box<ScoreSnapshot>();
-                    capture_score(*ex->excerpt_score_, *sc_snap);
+                    capture_score(*ex->excerpt_score_, *sc_snap, data.stats);
                     ex_snap.score = loia::move(sc_snap);
                 }
             }
@@ -680,15 +698,21 @@ struct CheckpointAccess::Impl {
             for (const EIDRegister::SideSlot &s : reg.side_slots_) {
                 prev_side_gens.push_back(s.generation);
             }
-            reg.pool_slots_ = loia::move(data.eid_register.pool_slots);
-            reg.side_slots_ = loia::move(data.eid_register.side_slots);
-            reg.free_side_slot_ = data.eid_register.free_side_slot;
-            reg.side_by_ptr_ = loia::move(data.eid_register.side_by_ptr);
-            reg.non_score_side_count_ = data.eid_register.non_score_side_count;
-            reg.eid_to_id_ = loia::move(data.eid_register.eid_to_id);
-            reg.membership_ready_ = data.eid_register.membership_ready;
-            reg.repairs_ = data.eid_register.repairs;
-            reg.max_sequential_val_ = data.eid_register.max_sequential_val;
+            // An unchanged revision means the live register still equals the image.
+            const EIDRegister::Image &image = **data.eid_register;
+            if (reg.revision_ != image.revision) {
+                reg.pool_slots_ = image.pool_slots;
+                reg.side_slots_ = image.side_slots;
+                reg.free_side_slot_ = image.free_side_slot;
+                reg.side_by_ptr_ = image.side_by_ptr;
+                reg.non_score_side_count_ = image.non_score_side_count;
+                reg.eid_to_id_ = image.eid_to_id;
+                reg.membership_ready_ = image.membership_ready;
+                reg.repairs_ = image.repairs;
+                reg.max_sequential_val_ = image.max_sequential_val;
+            }
+            reg.bump_revision();
+            purge_layout_side_slots(master, data, reg);
             for (loia::usize i = 1; i < reg.side_slots_.size() && i < prev_side_gens.size(); ++i) {
                 if (!reg.side_slots_[i].item && prev_side_gens[i] > reg.side_slots_[i].generation &&
                     prev_side_gens[i] < DomId::max_generation) {
@@ -831,6 +855,8 @@ ScoreCheckpoint ScoreCheckpoint::capture(MasterScore &master) {
     CheckpointAccess::Impl::capture(master, data->state);
     return ScoreCheckpoint(loia::move(data));
 }
+
+ScoreCheckpoint::Stats ScoreCheckpoint::stats() const noexcept { return data_ ? (*data_)->state.stats : Stats{}; }
 
 void ScoreCheckpoint::rollback(MasterScore &master) && {
     LOIA_DEBUG_ASSERT(data_.has_value());

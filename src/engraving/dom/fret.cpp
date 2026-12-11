@@ -558,7 +558,7 @@ loia::Vec<DiagramInfo> FretDiagram::patterns_from_harmony(const loia::String &ha
     }
 
     NoteSpellingType spelling_type = style().style_v(Sid::CHORD_SYMBOL_SPELLING).value<NoteSpellingType>();
-    HarmonyMapKey key = create_harmony_map_key(harmony_name, spelling_type, score()->chord_list());
+    HarmonyMapKey key = create_harmony_map_key(harmony_name, spelling_type, static_cast<const Score *>(score())->chord_list());
 
     if (tpc_is_valid(key.root_tpc)) {
         key.root_tpc = canonical_enharmonic_tpc(key.root_tpc);
@@ -861,7 +861,7 @@ bool FretDiagram::is_custom(const loia::String &harmony_name_for_compare) const 
     }
 
     NoteSpellingType spelling_type = style().style_v(Sid::CHORD_SYMBOL_SPELLING).value<NoteSpellingType>();
-    HarmonyMapKey key = create_harmony_map_key(harmony_name_for_compare, spelling_type, score()->chord_list());
+    HarmonyMapKey key = create_harmony_map_key(harmony_name_for_compare, spelling_type, static_cast<const Score *>(score())->chord_list());
 
     if (tpc_is_valid(key.root_tpc)) {
         key.root_tpc = canonical_enharmonic_tpc(key.root_tpc);

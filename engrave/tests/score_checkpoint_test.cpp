@@ -1550,3 +1550,176 @@ TEST("ScoreCheckpointTest/RollbackPurgesLayoutSideSlotsFromEidRegister") {
         verify_purge(**doc, *const_cast<EngravingItem *>(layout_clone));
     }
 }
+
+TEST("ScoreCheckpointTest/UnchangedStyleChordListAndEidRegisterImagesAreSharedOnSingleNoteEdit") {
+    auto doc = open_golden("linked_parts.mscx");
+    REQUIRE(doc);
+    MasterScore &master = master_of(**doc);
+    for (Score *sc : master.score_list()) sc->ensure_layout();
+    REQUIRE(!master.excerpts().empty());
+    loia::usize score_count = 1;
+    for (Excerpt *ex : master.excerpts()) score_count += ex->excerpt_score() ? 1u : 0u;
+
+    // The first checkpoint copies every style and chord list once.
+    {
+        const ScoreCheckpoint first = ScoreCheckpoint::capture(master);
+        CHECK(first.stats().styles_copied == score_count);
+        CHECK(first.stats().chord_lists_copied == score_count);
+        CHECK(first.stats().eid_register_copied);
+    }
+    // Another checkpoint of unchanged scores shares all three images.
+    {
+        const ScoreCheckpoint again = ScoreCheckpoint::capture(master);
+        CHECK(again.stats().styles_copied == 0u);
+        CHECK(again.stats().chord_lists_copied == 0u);
+        CHECK(!again.stats().eid_register_copied);
+    }
+
+    // A committed single-note edit, laid out like an editor session, leaves them shared too.
+    const auto note_id = engrave::harness::find_id(**doc, "Note");
+    const auto edited = (*doc)->edit(make_batch(engrave::SetPitch{note_id, 67, 15}), engrave::EditOptions{});
+    REQUIRE(edited, "{}", edited.error().message.c_str());
+    REQUIRE(!edited->rejection);
+    for (Score *sc : master.score_list()) sc->ensure_layout();
+    {
+        const ScoreCheckpoint after_note = ScoreCheckpoint::capture(master);
+        CHECK(after_note.stats().styles_copied == 0u);
+        CHECK(after_note.stats().chord_lists_copied == 0u);
+    }
+
+    // A style edit retires only the edited score's image.
+    const auto ex0 = engrave::from_engine(master.excerpts().front()->excerpt_score()->eid());
+    const auto styled = (*doc)->edit(make_batch(engrave::SetStyle{engrave::ScoreSel{ex0}, "pageWidth", 9.25}), engrave::EditOptions{});
+    REQUIRE(styled, "{}", styled.error().message.c_str());
+    REQUIRE(!styled->rejection);
+    {
+        const ScoreCheckpoint after_style = ScoreCheckpoint::capture(master);
+        CHECK(after_style.stats().styles_copied == 1u);
+        CHECK(after_style.stats().chord_lists_copied == 0u);
+    }
+}
+
+TEST("ScoreCheckpointTest/SharedImagesRollBackStyleChordListEidPoolAndExcerptEdits") {
+    auto doc = open_path(fixture_path("engrave/tests/data/write470/excerpts.mscx"));
+    REQUIRE(doc.has_value());
+    MasterScore &master = master_of(**doc);
+    for (Score *sc : master.score_list()) sc->ensure_layout();
+    REQUIRE(!master.excerpts().empty());
+    Excerpt *ex0 = master.excerpts().front();
+    Score *ex0_score = ex0->excerpt_score();
+    REQUIRE(ex0_score != nullptr);
+    REQUIRE(master.sanity_check().has_value());
+
+    const loia::String baseline_mscx = export_mscx_bytes(**doc);
+    const loia::u64 baseline_live = master.dom_pool()->total_live();
+    const loia::u32 baseline_links = master.link_pool()->live_group_count();
+    const loia::usize baseline_measures = master.nmeasures();
+    const loia::String baseline_ex0_name = ex0->name();
+    const auto baseline_entries = [&] {
+        loia::Vec<loia::String> entries;
+        for (const auto &[eid, obj] : master.eid_register()->entries()) {
+            entries.push_back(loia::format("{} {}", eid.to_string().c_str(), obj ? obj->type_name() : "null"));
+        }
+        loia::sort(entries.begin(), entries.end());
+        return entries;
+    };
+    const auto entries_before = baseline_entries();
+
+    const PropertyValue master_dist = master.style().style_v(Sid::STAFF_DISTANCE);
+    const PropertyValue ex0_width = ex0_score->style().style_v(Sid::PAGE_WIDTH);
+    const loia::u64 master_style_rev = master.style().revision();
+    const loia::u64 ex0_style_rev = ex0_score->style().revision();
+    const loia::usize chord_count = static_cast<const Score &>(master).chord_list()->size();
+    const bool custom_list = static_cast<const Score &>(master).chord_list()->custom_chord_list();
+    const loia::u64 chord_rev = master.chord_list_revision();
+
+    Measure *first_m = master.first_measure();
+    REQUIRE(first_m != nullptr);
+    Note *note = nullptr;
+    for (Segment *s = first_m->first(SegmentType::CHORD_REST); s && !note; s = s->next(SegmentType::CHORD_REST)) {
+        if (EngravingItem *el = s->element(0); el && el->is_chord()) note = to_chord(el)->notes().front();
+    }
+    REQUIRE(note != nullptr);
+    const DomId note_id = note->dom_id();
+    const int pitch = note->pitch();
+
+    // Warm the images, then roll back twice: once after editing every kind of
+    // captured state, once right after a rollback when the live values again
+    // carry the image revisions.
+    { const ScoreCheckpoint warm = ScoreCheckpoint::capture(master); }
+    for (int round = 0; round < 2; ++round) {
+        INFO("round {}", round);
+        ScoreCheckpoint cp = ScoreCheckpoint::capture(master);
+        CHECK(cp.stats().styles_copied == 0u);
+        CHECK(cp.stats().chord_lists_copied == 0u);
+
+        master.mutation_session()->begin();
+        master.style().set(Sid::STAFF_DISTANCE, Spatium(13.5));
+        ex0_score->style().set(Sid::PAGE_WIDTH, 7.75);
+        master.chord_list()->set_custom_chord_list(!custom_list);
+        master.chord_list()->emplace(-987654, loia::make_box<ChordDescription>(-987654));
+        note->set_pitch(pitch + 3);
+        note->set_tpc_from_pitch();
+        master.append_measures(2);
+        if (Measure *last_m = master.last_measure(); last_m && last_m != first_m) master.remove_measures(last_m, last_m);
+        ex0->set_name("RenamedBeforeRollback");
+        loia::ignore = master.eid_register()->new_eid_for_item(note);
+        CHECK(master.style().revision() != master_style_rev);
+        CHECK(master.chord_list_revision() != chord_rev);
+
+        loia::move(cp).rollback(master);
+        master.mutation_session()->end(true);
+
+        CHECK(master.style().style_v(Sid::STAFF_DISTANCE) == master_dist);
+        CHECK(ex0_score->style().style_v(Sid::PAGE_WIDTH) == ex0_width);
+        CHECK(master.style().revision() == master_style_rev);
+        CHECK(ex0_score->style().revision() == ex0_style_rev);
+        CHECK(static_cast<const Score &>(master).chord_list()->size() == chord_count);
+        CHECK(static_cast<const Score &>(master).chord_list()->custom_chord_list() == custom_list);
+        CHECK(static_cast<const Score &>(master).chord_list()->description(-987654) == nullptr);
+        CHECK(master.chord_list_revision() == chord_rev);
+        CHECK(master.excerpts().front() == ex0);
+        CHECK(ex0->name() == baseline_ex0_name);
+        CHECK(master.dom_pool()->total_live() == baseline_live);
+        CHECK(master.link_pool()->live_group_count() == baseline_links);
+        CHECK(master.nmeasures() == baseline_measures);
+        CHECK(baseline_entries() == entries_before);
+        note = master.dom_pool()->get_concrete<Note>(note_id);
+        REQUIRE(note != nullptr);
+        CHECK(note->pitch() == pitch);
+        for (Score *sc : master.score_list()) sc->ensure_layout();
+        REQUIRE(master.sanity_check().has_value());
+        CHECK(export_mscx_bytes(**doc) == baseline_mscx);
+    }
+
+    // Restored values carry their image revisions again, so the next checkpoint copies neither.
+    const ScoreCheckpoint after = ScoreCheckpoint::capture(master);
+    CHECK(after.stats().styles_copied == 0u);
+    CHECK(after.stats().chord_lists_copied == 0u);
+}
+
+TEST("ScoreCheckpointTest/AtomicRollbackAfterCommittedEditsReusesImagesExactly") {
+    auto doc = open_golden("linked_parts.mscx");
+    REQUIRE(doc);
+    MasterScore &master = master_of(**doc);
+    const auto note_id = engrave::harness::find_id(**doc, "Note");
+    const auto chord_id = engrave::harness::find_id(**doc, "Chord");
+    const auto ex0 = engrave::from_engine(master.excerpts().front()->excerpt_score()->eid());
+
+    // Committed edits leave the score/excerpt images cached in the live scores.
+    const auto committed = (*doc)->edit(make_batch(engrave::SetPitch{note_id, 64, 18}), engrave::EditOptions{});
+    REQUIRE(committed, "{}", committed.error().message.c_str());
+    REQUIRE(!committed->rejection);
+    verify_atomic_rollback(**doc,
+                           make_batch(engrave::SetStyle{loia::nullopt, "staffDistance", 9.5},
+                                      engrave::SetStyle{engrave::ScoreSel{ex0}, "pageWidth", 9.0}, engrave::SetPitch{note_id, 70, 20},
+                                      engrave::InsertMeasures{loia::nullopt, 2}, engrave::Remove{chord_id}),
+                           "StyleExcerptPoolAfterCommit", true);
+    // The same failing batch again, now against images restored by the previous rollback.
+    verify_atomic_rollback(**doc,
+                           make_batch(engrave::SetStyle{engrave::ScoreSel{ex0}, "pageWidth", 8.5}, engrave::SetPitch{note_id, 71, 15},
+                                      engrave::InsertMeasures{loia::nullopt, 1}),
+                           "StyleExcerptPoolAfterRollback");
+    // A failing batch that leaves styles untouched restores without copying them back.
+    verify_atomic_rollback(**doc, make_batch(engrave::SetPitch{note_id, 62, 16}, engrave::Remove{chord_id}), "PoolOnlyAfterRollback");
+}

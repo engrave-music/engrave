@@ -39,6 +39,9 @@ using namespace muse::draw;
 using namespace mu::engraving;
 using namespace mu::engraving::rendering::score;
 
+// Layout only reads the chord list; the mutable accessor would retire its checkpoint image.
+static const ChordList &chord_list_of(const Harmony *item) { return *static_cast<const Score *>(item->score())->chord_list(); }
+
 void HarmonyLayout::layout_harmony(Harmony *item, Harmony::LayoutData *ldata, const LayoutContext &ctx) {
     render(item, ldata, ctx);
 
@@ -363,10 +366,10 @@ void HarmonyLayout::render(Harmony *item, Harmony::LayoutData *ldata, const Layo
         return;
     }
 
-    ChordList *chord_list = item->score()->chord_list();
+    const ChordList &chord_list = chord_list_of(item);
 
     ldata->font_list.mut_value().clear();
-    for (const ChordFont &cf : chord_list->fonts) {
+    for (const ChordFont &cf : chord_list.fonts) {
         Font ff(item->font());
         ff.set_family(item->family(), Font::Type::HARMONY);
 
@@ -495,9 +498,7 @@ void HarmonyLayout::render_display_action(Harmony *item, Harmony::LayoutData *ld
     harmony_ctx.scale = action.scale;
     switch (action.kind) {
         case Kind::RESET: harmony_ctx.stack = {}; break;
-        case Kind::NOMINAL_ADJUST:
-            harmony_ctx.movey(item->score()->chord_list()->nominal_adjust() * item->mag_s() * item->spatium() * .2);
-            break;
+        case Kind::NOMINAL_ADJUST: harmony_ctx.movey(chord_list_of(item).nominal_adjust() * item->mag_s() * item->spatium() * .2); break;
         case Kind::PAREN: render_action_paren(item, action.command.as<RenderActionParen>(), harmony_ctx); break;
         case Kind::SET: render_action_set(item, ldata, action, harmony_ctx, ctx); break;
         case Kind::TEXT: {
@@ -601,7 +602,7 @@ void HarmonyLayout::kern_characters(const Harmony *item, const loia::String &tex
 
 void HarmonyLayout::render_action_set(Harmony *item, Harmony::LayoutData *ldata, const Harmony::DisplayAction &action,
                                       HarmonyRenderCtx &harmony_ctx, const LayoutContext &ctx) {
-    const ChordList *chord_list = item->score()->chord_list();
+    const ChordList *chord_list = &chord_list_of(item);
     const auto &a = action.command.as<RenderActionSet>();
     const loia::String &text = action.text;
     muse::draw::Font font = ldata->font_list.value()[action.font_idx];

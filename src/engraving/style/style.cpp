@@ -57,11 +57,17 @@ double MStyle::value_absolute(Sid idx) const {
     return precomputed_values_[loia::usize(idx)];
 }
 
+loia::u64 mu::engraving::next_content_revision() noexcept {
+    static loia::Atomic<loia::u64> next{1};
+    return next.fetch_add(1, loia::MemoryOrder::Relaxed);
+}
+
 void MStyle::set(const Sid t, const PropertyValue &val) {
     if (t == Sid::NOSTYLE) {
         return;
     }
 
+    revision_ = next_content_revision();
     const loia::usize idx = loia::usize(t);
     values_[idx] = val;
     if (t == Sid::SPATIUM) {
@@ -79,6 +85,7 @@ void MStyle::clear(const Sid idx) { set(idx, PropertyValue{}); }
 double MStyle::default_spatium() const { return StyleDef::style_values[static_cast<loia::usize>(Sid::SPATIUM)].default_value.to_double(); }
 
 void MStyle::precompute_values() {
+    revision_ = next_content_revision();
     double spatium_value = value(Sid::SPATIUM).to_real();
     for (const StyleDef::StyleValue &t : StyleDef::style_values) {
         if (t.value_type() == PType::SPATIUM) {

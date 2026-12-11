@@ -2452,6 +2452,7 @@ SRC_IMPORTS = {
         ],
         "engrave/tests/read_layoutdatastore_test.cpp": [
             "engrave.engraving.dom",
+            "engrave.engraving.editing",
             "engrave.internal",
             "engrave.test_core",
             "loia",

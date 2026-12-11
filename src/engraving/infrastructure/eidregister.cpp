@@ -95,6 +95,7 @@ const EIDRegister::SideSlot *EIDRegister::find_side_slot(DomId id) const noexcep
 EIDRegister::SideSlot *EIDRegister::find_side_slot_mut(DomId id) noexcept { return const_cast<SideSlot *>(find_side_slot(id)); }
 
 DomId EIDRegister::allocate_side_slot(EngravingObject *item) {
+    bump_revision();
     loia::u32 slot1 = free_side_slot_;
     if (slot1) {
         free_side_slot_ = side_slots_[slot1].next_free;
@@ -117,6 +118,7 @@ DomId EIDRegister::allocate_side_slot(EngravingObject *item) {
 }
 
 void EIDRegister::retire_side_slot(DomId id) noexcept {
+    bump_revision();
     SideSlot &slot = side_slots_[id.slot];
     slot.item = nullptr;
     slot.eid = EID::invalid();
@@ -142,6 +144,7 @@ void EIDRegister::reset_slot(DomId id) {
     if (is_side_id(id)) {
         SideSlot *slot = find_side_slot_mut(id);
         if (!slot) return;
+        bump_revision();
         if (slot->eid.is_valid()) eid_to_id_.erase(slot->eid);
         if (slot->item) {
             if (!slot->item->is_score()) --non_score_side_count_;
@@ -152,11 +155,14 @@ void EIDRegister::reset_slot(DomId id) {
     }
     PoolSlotMeta *meta = find_pool_meta_mut(id);
     if (!meta) return;
+    bump_revision();
     if (meta->eid.is_valid()) eid_to_id_.erase(meta->eid);
     *meta = PoolSlotMeta{};
 }
 
 EID EIDRegister::new_eid(bool sequential) {
+    // The sequential generator advances max_sequential_val_.
+    bump_revision();
     EID eid = MScore::deterministic_ids && sequential ? EID::new_unique_sequential(max_sequential_val_) : EID::new_unique();
     while (eid_to_id_.contains(eid))
         eid = MScore::deterministic_ids && sequential ? EID::new_unique_sequential(max_sequential_val_) : EID::new_unique();
@@ -175,9 +181,11 @@ bool EIDRegister::register_item_eid(const EID &eid, const EngravingObject *item)
     const auto by_eid = eid_to_id_.find(eid);
     if (by_eid != eid_to_id_.end()) {
         if (item_from_id(by_eid->second) == item) return true;
+        bump_revision();
         ++repairs_.duplicate;
         return false;
     }
+    bump_revision();
 
     const SourceHandle handle = enroll(*const_cast<EngravingObject *>(item));
     if (!handle.is_valid()) return false;
@@ -199,6 +207,7 @@ bool EIDRegister::register_item_eid(const EID &eid, const EngravingObject *item)
 }
 
 EID EIDRegister::resolve_carrier_eid(const EID &eid) {
+    bump_revision();
     if (!eid.is_valid()) {
         ++repairs_.malformed;
         return EID::invalid();
@@ -215,6 +224,7 @@ void EIDRegister::remove_item(const EngravingObject *item) {
     const SourceHandle handle = handle_of(item);
     if (!handle.is_valid()) return;
     touch(handle.id, item);
+    bump_revision();
     if (is_side_id(handle.id)) {
         SideSlot &slot = side_slots_[handle.id.slot];
         if (slot.eid.is_valid()) eid_to_id_.erase(slot.eid);
@@ -251,6 +261,7 @@ SourceHandle EIDRegister::handle_of(const EngravingObject *item) const {
 SourceHandle EIDRegister::enroll(EngravingObject &item) {
     if (const auto handle = handle_of(&item); handle.is_valid()) return handle;
     if (uses_dom_pool(&item)) {
+        bump_revision();
         const DomId id = item.dom_id();
         LOIA_DEBUG_ASSERT(!id.is_layout_pool());
         auto &vec = pool_slots_[static_cast<unsigned char>(id.type())];
@@ -364,6 +375,7 @@ void EIDRegister::set_live(EngravingObject &item, bool live) {
                                               pool_slots_[static_cast<unsigned char>(handle.id.type())][handle.id.index()].flags;
     const bool was_live = (flags & flag_live) != 0;
     if (was_live == live) return;
+    bump_revision();
     touch(handle.id, &item);
     if (live)
         flags |= flag_live;
@@ -399,6 +411,7 @@ void EIDRegister::publish(EngravingObject &item, bool published) {
                                               pool_slots_[static_cast<unsigned char>(handle.id.type())][handle.id.index()].flags;
     const bool was_published = (flags & flag_published) != 0;
     if (was_published == published) return;
+    bump_revision();
     touch(handle.id, &item);
     if (published)
         flags |= flag_published;

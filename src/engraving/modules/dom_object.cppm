@@ -962,7 +962,16 @@ struct ItemLayoutData {
     inline void clear_shape() {
         shape_ = Shape();
         has_shape_ = false;
+        needs_completion_ = true;
     }
+
+    // Set by every write through EngravingItem::mutldata() and every shape
+    // retirement; a range pass completes composite shapes only around these.
+    inline bool needs_completion() const noexcept { return needs_completion_; }
+
+    inline void mark_needs_completion() noexcept { needs_completion_ = true; }
+
+    inline void mark_completed() noexcept { needs_completion_ = false; }
 
     Shape shape(LdAccess mode = LdAccess::CHECK) const;
     void append_shape(Shape &dst, const PointF &offset) const;
@@ -1105,6 +1114,7 @@ protected:
     bool has_pos_ : 1 = false;
     bool has_shape_ : 1 = false;
     bool has_mask_ : 1 = false;
+    bool needs_completion_ : 1 = true;
     loia::u16 snapped_before_seg_ = k_no_snap_seg;
     loia::u16 snapped_after_seg_ = k_no_snap_seg;
     double mag_ = 1.0; // standard magnification (derived value)

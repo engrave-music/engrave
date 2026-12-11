@@ -244,7 +244,10 @@ private:
 export namespace mu::engraving {
 
 struct MStyle {
-    MStyle() = default;
+    inline MStyle() : revision_(next_content_revision()) {}
+
+    // Changes on every write; copies keep it, so equal revisions mean equal values.
+    inline loia::u64 revision() const noexcept { return revision_; }
 
     inline const PropertyValue &style_v(Sid idx) const { return value(idx); }
 
@@ -315,6 +318,7 @@ private:
 
     loia::Array<PropertyValue, loia::usize(Sid::STYLES)> values_;
     loia::Array<double, loia::usize(Sid::STYLES)> precomputed_values_;
+    loia::u64 revision_;
 };
 
 loia::Optional<loia::String> validate_style_470(const Score &score, const write::Write470Features &features);
