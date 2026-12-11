@@ -650,6 +650,7 @@ def main():
     )
     rev = subprocess.check_output(["git", "-C", str(a.engine_source), "rev-parse", "HEAD"], text=True).strip()[:7]
     if not a.goldens_only:
+        run("repo-rules", [sys.executable, "-B", a.engine_source / "tools/check_repo_rules.py"])
         # BUILD module deps are generated from import declarations; a stale file fails here, before the build.
         run(
             "module-deps",
@@ -971,6 +972,13 @@ def main():
         dict(
             name="module-deps-generator",
             command=[sys.executable, "-B", a.engine_source / "tools/test_gen_module_deps.py"],
+            cwd=a.engine_source / "tools",
+        )
+    )
+    tasks.append(
+        dict(
+            name="repo-rules-checker",
+            command=[sys.executable, "-B", a.engine_source / "tools/test_check_repo_rules.py"],
             cwd=a.engine_source / "tools",
         )
     )

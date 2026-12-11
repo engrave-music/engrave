@@ -361,10 +361,10 @@ void PowerTab::read_tempo_marker(PtTrack &info) {
 
 void PowerTab::read_section_symbol(PtTrack &info) {
     int section = read_short();
-    (void) read_u_int8(); // position
-    (void) read_int();    // data
+    loia::ignore = read_u_int8(); // position
+    loia::ignore = read_int();    // data
 
-    (void) info.get_section(section);
+    loia::ignore = info.get_section(section);
 }
 
 void PowerTab::read_time_signature(PtBar *bar) {
@@ -1078,12 +1078,11 @@ void PowerTab::read_section(PtSection &sec) {
     sec.bars.push_back(bar);
 }
 
-void PowerTab::read_direction(PtSection &sec) {
-    (void) sec;
-    (void) read_u_int8(); // position
+void PowerTab::read_direction([[maybe_unused]] PtSection &sec) {
+    loia::ignore = read_u_int8(); // position
     int symbol_count = read_u_int8();
     for (int i = 0; i < symbol_count; ++i) {
-        (void) read_short();
+        loia::ignore = read_short();
     }
 }
 

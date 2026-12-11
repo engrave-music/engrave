@@ -132,13 +132,13 @@ void Instrument::append_channel(loia::Box<InstrChannel> channel) { channel_.push
 
 void Instrument::remove_channel(InstrChannel *channel) {
     if (channel_.erase_if([channel](const InstrChannel *item) noexcept { return item == channel; }) > 0) {
-        (void) loia::Box<InstrChannel>::from_raw(channel);
+        loia::ignore = loia::Box<InstrChannel>::from_raw(channel);
     }
 }
 
 void Instrument::clear_channels() {
     for (InstrChannel *channel : channel_) {
-        (void) loia::Box<InstrChannel>::from_raw(channel);
+        loia::ignore = loia::Box<InstrChannel>::from_raw(channel);
     }
     channel_.clear();
 }

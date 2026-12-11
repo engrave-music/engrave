@@ -230,11 +230,10 @@ struct EngravingObject {
 
     static inline void operator delete(void *ptr) noexcept { ::operator delete(ptr); }
 
-    static inline void operator delete(void *ptr, loia::usize sz) noexcept {
+    static inline void operator delete(void *ptr, [[maybe_unused]] loia::usize sz) noexcept {
 #if defined(__cpp_sized_deallocation) && __cpp_sized_deallocation >= 201309L
         ::operator delete(ptr, sz);
 #else
-        (void) sz;
         ::operator delete(ptr);
 #endif
     }

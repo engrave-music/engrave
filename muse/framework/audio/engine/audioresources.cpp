@@ -60,7 +60,7 @@ AudioResources::~AudioResources() {
     // Only after the synths have released their references may the cached defsfonts
     // be deleted, followed by their sfont wrappers and finally their file streams.
     cache.reset();
-    (void) swap_file_cache_bridge(previous_file_cache_bridge_);
+    loia::ignore = swap_file_cache_bridge(previous_file_cache_bridge_);
 }
 
 AudioResourceMetaList muse::audio::engine::audio_resource_list(const AudioResources &owner) {

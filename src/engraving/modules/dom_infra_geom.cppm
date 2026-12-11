@@ -88,8 +88,7 @@ struct FlatInterval {
 // tree nodes while preserving closed-endpoint [start, stop] semantics and
 // deterministic (start, stop) output order.
 template <typename Value, typename Scalar = int>
-class FlatIntervalIndex {
-public:
+struct FlatIntervalIndex {
     using Interval = FlatInterval<Value, Scalar>;
     using IntervalList = loia::Vec<Interval>;
 

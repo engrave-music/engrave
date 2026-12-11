@@ -156,25 +156,17 @@ decltype(auto) visit_raw_value_line_segments_const(const SLine *line, Fn &&fn) {
 }
 
 template <typename Seg>
-void clear_segment_snap_links(SLine *line, loia::u32 idx, Seg &seg) noexcept {
+void clear_segment_snap_links([[maybe_unused]] SLine *line, [[maybe_unused]] loia::u32 idx, [[maybe_unused]] Seg &seg) noexcept {
     if constexpr (loia::is_same_v<Seg, TextLineBaseSegmentData>) {
         clear_snap_peer_links(SnapNode{line, idx}, seg.snapped_before, seg.snapped_after);
-    } else {
-        (void) line;
-        (void) idx;
-        (void) seg;
     }
 }
 
 template <typename Seg>
-void remap_segment_snap_links(SLine *line, loia::u32 old_idx, loia::u32 new_idx, Seg &seg) noexcept {
+void remap_segment_snap_links([[maybe_unused]] SLine *line, [[maybe_unused]] loia::u32 old_idx, [[maybe_unused]] loia::u32 new_idx,
+                              [[maybe_unused]] Seg &seg) noexcept {
     if constexpr (loia::is_same_v<Seg, TextLineBaseSegmentData>) {
         remap_snap_peer_links(SnapNode{line, old_idx}, SnapNode{line, new_idx}, seg.snapped_before, seg.snapped_after);
-    } else {
-        (void) line;
-        (void) old_idx;
-        (void) new_idx;
-        (void) seg;
     }
 }
 } // namespace

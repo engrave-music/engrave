@@ -40,6 +40,18 @@ jobs:
           python -m pip install -r tests/requirements.txt
           python -m pip install -e .
 
+      - name: Repository rules
+        run: |
+          python tools/check_repo_rules.py
+          python tools/test_check_repo_rules.py
+
+      # bazel query reads BUILD target facts; the runner image ships bazelisk.
+      - name: Module deps are generated from import declarations
+        run: |
+          python tools/test_gen_module_deps.py
+          python tools/gen_module_deps.py --check --package-root . --bazel bazelisk \
+            --query-arg=--repo_env=ENGRAVE_GIT_REVISION="$(git rev-parse --short=7 HEAD)"
+
       - name: Asset installer, PID generator, cache pruning, and Bazel MCP checks
         run: |
           python tools/test_install_assets.py

@@ -269,7 +269,7 @@ loia::Vec<RepeatSegmentInfo> RepeatList::segment_info_list() const {
 
 void RepeatList::clear_segments() {
     for (RepeatSegment *s : *this) {
-        (void) loia::Box<RepeatSegment>::from_raw(s);
+        loia::ignore = loia::Box<RepeatSegment>::from_raw(s);
     }
     clear();
 }

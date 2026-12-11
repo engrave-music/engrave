@@ -424,7 +424,7 @@ bool TRead::read_authored_item_property(AuthoredChildReadState &state, XmlReader
     } else if (read_authored_property(state, tag, e, ctx, Pid::APPEARANCE_LINKED_TO_MASTER)) {
     } else if (read_authored_property(state, tag, e, ctx, Pid::EXCLUDE_FROM_OTHER_PARTS)) {
     } else if (tag == "voice") {
-        (void) e.read_int();
+        loia::ignore = e.read_int();
     } else if (tag == "tag") {
         e.skip_current_element();
     } else if (read_authored_property(state, tag, e, ctx, Pid::PLACEMENT)) {
@@ -443,7 +443,7 @@ bool TRead::read_authored_nested_spanner_property(AuthoredChildReadState &state,
     const loia::StrView tag(e.name());
     const bool legacy_format = ctx.is_legacy_format();
     if (legacy_format && ctx.paste_mode() && tag == "ticks_f") {
-        (void) e.read_fraction();
+        loia::ignore = e.read_fraction();
         return true;
     }
     if (!legacy_format && (tag == "startElement" || tag == "endElement")) {
@@ -455,11 +455,11 @@ bool TRead::read_authored_nested_spanner_property(AuthoredChildReadState &state,
         return true;
     }
     if (!legacy_format && tag == "track2") {
-        (void) e.read_int();
+        loia::ignore = e.read_int();
         return true;
     }
     if (!legacy_format && (tag == "startTick" || tag == "ticks")) {
-        (void) e.read_fraction();
+        loia::ignore = e.read_fraction();
         return true;
     }
     return read_authored_item_property(state, e, ctx);
@@ -2872,7 +2872,7 @@ void TRead::read_authored_guitar_bend_hold(GuitarBend &owner, XmlReader &xml, Re
     while (xml.read_next_start_element()) {
         const loia::StrView tag(xml.name());
         if (ctx.is_legacy_format() && tag == "ticks") {
-            (void) xml.read_int();
+            loia::ignore = xml.read_int();
         } else if (tag == "Segment") {
             loia::u32 next = 0;
             for (const auto &entry : owner.authored_overrides.carriers) {
@@ -3058,7 +3058,7 @@ void TRead::read_authored_hook(Chord *owner, XmlReader &e, ReadContext &ctx) {
         } else if (read_authored_property(state, tag, e, ctx, Pid::SYMBOLS_SIZE)) {
         } else if (read_authored_property(state, tag, e, ctx, Pid::SYMBOL_ANGLE)) {
         } else if (tag == "systemFlag") {
-            (void) e.read_int();
+            loia::ignore = e.read_int();
         } else if (tag == "Symbol" || tag == "FSymbol" || tag == "Image") {
             e.skip_current_element();
         } else if (!read_authored_item_property(state, e, ctx)) {

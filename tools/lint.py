@@ -607,10 +607,21 @@ def main() -> int:
     repo_root = Path(subprocess.check_output(["git", "rev-parse", "--show-toplevel"], text=True).strip())
 
     try:
-        return lint_engine(args, repo_root)
+        returncode = lint_engine(args, repo_root)
     except (ValueError, FileNotFoundError, subprocess.CalledProcessError) as error:
         print(f"lint: {error}", file=sys.stderr)
-        return 1
+        returncode = 1
+
+    # Repository rules are whole-tree invariants (public module imports, the virtual ratchet),
+    # so they run regardless of which paths were linted.
+    rules = [
+        sys.executable,
+        str(Path(__file__).with_name("check_repo_rules.py")),
+        "--engine-root",
+        str(args.engine_root),
+    ]
+    rules_returncode = subprocess.run(rules, check=False).returncode
+    return returncode or rules_returncode
 
 
 if __name__ == "__main__":

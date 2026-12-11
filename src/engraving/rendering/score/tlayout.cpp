@@ -2732,8 +2732,7 @@ void TLayout::layout_hairpin(Hairpin *item, LayoutContext &ctx) {
 
 void TLayout::layout_hammer_on_pull_off(HammerOnPullOff *item, LayoutContext &ctx) { layout_slur(to_slur(item), ctx); }
 
-void TLayout::layout_hammer_on_pull_off_segment(HammerOnPullOff *hopo, SlurTieSegmentData &seg, LayoutContext &ctx) {
-    (void) ctx;
+void TLayout::layout_hammer_on_pull_off_segment(HammerOnPullOff *hopo, SlurTieSegmentData &seg, [[maybe_unused]] LayoutContext &ctx) {
     hopo->update_hopo_text(seg);
 
     System *system = seg.system;

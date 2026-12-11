@@ -1,0 +1,319 @@
+"""Unit tests for tools/check_repo_rules.py."""
+
+import tempfile
+import unittest
+from pathlib import Path
+
+import check_repo_rules as rules
+
+ENGINE_ROOT = Path(__file__).resolve().parents[1]
+
+CLEAN_PUBLIC_ROOT = "export module engrave;\nexport import :fs_types;\nimport loia.core;\nexport import engrave.fs;\n"
+CLEAN_PUBLIC_FS = "export module engrave.fs;\nimport loia.sys;\nimport loia.text;\n"
+
+
+def write(root: Path, rel: str, text: str) -> Path:
+    path = root / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+class EngineTree:
+    """A throwaway engine tree that satisfies every rule until a test adds a violation."""
+
+    def __init__(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        write(self.root, "engrave/modules/engrave.cppm", CLEAN_PUBLIC_ROOT)
+        write(self.root, "engrave/modules/fs.cppm", CLEAN_PUBLIC_FS)
+        for rel in rules.VIRTUAL_ALLOWLIST:
+            write(self.root, rel, "struct Legacy { virtual ~Legacy(); };\n")
+        write(self.root, "tests/integration/test_ok.py", "from engrave_testing import paths\n")
+        write(self.root, "README.md", "[style](docs/style.md)\n")
+        write(self.root, "docs/style.md", "# Style\n")
+        write(self.root, "MODULE.bazel", 'bazel_dep(name = "loia", version = "0.21.0")\n')
+
+    def __enter__(self) -> "EngineTree":
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self._tmp.cleanup()
+
+    def audit(self, **kwargs: bool) -> list[str]:
+        return rules.audit_repo(self.root, **kwargs)
+
+
+class LiveRepositoryTest(unittest.TestCase):
+    def test_engine_checkout_is_clean(self) -> None:
+        self.assertEqual(rules.audit_repo(ENGINE_ROOT), [])
+
+    def test_virtual_allowlist_names_existing_owned_files(self) -> None:
+        for rel in sorted(rules.VIRTUAL_ALLOWLIST):
+            with self.subTest(rel=rel):
+                self.assertTrue((ENGINE_ROOT / rel).is_file())
+                self.assertTrue(rules.is_owned_source(rel))
+
+
+class StripTest(unittest.TestCase):
+    def test_comments_and_literals_are_blanked_with_line_numbers_kept(self) -> None:
+        text = (
+            "// virtual\n"
+            "/* dynamic_cast\n typeid */ int a;\n"
+            'const char *s = "class Foo (void)x std::vector";\n'
+            'const char *r = R"x(class Bar;\n virtual)x";\n'
+            "int n = 1'000'000; char c = '\"';\n"
+            "int after;\n"
+        )
+        stripped = rules.strip_cpp_comments_and_strings(text)
+        self.assertEqual(stripped.count("\n"), text.count("\n"))
+        for word in ("virtual", "dynamic_cast", "typeid", "class", "(void)", "std::vector"):
+            self.assertNotIn(word, stripped)
+        self.assertIn("1'000'000", stripped)
+        self.assertEqual(stripped.splitlines()[-1], "int after;")
+
+    def test_directive_quotes_survive_only_after_include_or_import(self) -> None:
+        text = '#include "a.h"\nimport "b.h";\nconst char *s = "c.h";\n'
+        stripped = rules.strip_cpp_comments_for_directives(text)
+        self.assertIn('"a.h"', stripped)
+        self.assertIn('"b.h"', stripped)
+        self.assertNotIn("c.h", stripped)
+
+
+class OwnedSourceTest(unittest.TestCase):
+    def test_owned_scope(self) -> None:
+        self.assertTrue(rules.is_owned_source("src/engraving/dom/line.cpp"))
+        self.assertTrue(rules.is_owned_source("muse/framework/global/modules/io.cppm"))
+        self.assertTrue(rules.is_owned_source("engrave/src/api/audio.cpp"))
+        self.assertFalse(rules.is_owned_source("src/importexport/mnx/thirdparty/music_theory/x.hpp"))
+        self.assertFalse(rules.is_owned_source("engrave/tests/api_test.cpp"))
+        self.assertFalse(rules.is_owned_source("src/engraving/tests/x_test.cpp"))
+        self.assertFalse(rules.is_owned_source("src/engraving/test/x.cpp"))
+        self.assertFalse(rules.is_owned_source("tools/x.cpp"))
+        self.assertFalse(rules.is_owned_source("src/engraving/dom/notes.txt"))
+
+
+class CppRulesTest(unittest.TestCase):
+    def test_clean_tree_passes(self) -> None:
+        with EngineTree() as tree:
+            write(
+                tree.root,
+                "src/engraving/modules/good.cppm",
+                "module;\n#include <loia/macros/try.h>\nexport module engrave.engraving.good;\nimport loia;\n"
+                "enum class Mode : unsigned char { A, B };\n"
+                "template <class T, typename U>\nstruct Boxed { T t; U u; };\n"
+                "inline auto pick() { return [&]<class T>(const T &v) { return v; }; }\n"
+                "namespace mu::engraving { inline void use([[maybe_unused]] int x) { loia::ignore = x; } }\n"
+                "// class Foo virtual dynamic_cast typeid (void)x std::vector import std;\n"
+                'inline const char *note = "namespace { class X; std::string s; }";\n',
+            )
+            write(
+                tree.root, "src/engraving/dom/good.cpp", "module engrave.engraving.good;\nnamespace { int helper; }\n"
+            )
+            self.assertEqual(tree.audit(), [])
+
+    def test_violations(self) -> None:
+        cases = {
+            "pragma_once.cppm": "module;\n#pragma once\nexport module x;\n",
+            "pragma_once.ixx": "#pragma once\nexport module x;\n",
+            "anon_ns.cppm": "export module x;\nnamespace {\nint hidden;\n}\n",
+            "anon_ns.ccm": "export module x;\nnamespace{ int hidden; }\n",
+            "import_std.cpp": "import std;\n",
+            "import_std_compat.cppm": "export module x;\nimport std.compat;\n",
+            "export_import_std.cppm": "export module x;\nexport import std;\n",
+            "header_unit.cpp": "import <vector>;\n",
+            "quoted_header_unit.cppm": 'export module x;\nexport import "dir/bar.h";\n',
+            "dynamic_cast.cpp": "void f(A *p) { auto *q = dynamic_cast<B *>(p); }\n",
+            "typeid.cpp": "void f() { auto &t = typeid(int); }\n",
+            "std_vector.cpp": "std::vector<int> v;\n",
+            "std_string_view.cppm": "export module x;\nvoid f(std::string_view s);\n",
+            "std_unique_ptr.cpp": "std::unique_ptr<int> p;\n",
+            "std_function.cpp": "std::function<void()> f;\n",
+            "std_atomic.cpp": "std::atomic<int> a;\n",
+            "std_pair.cpp": "std::pair<int, int> p;\n",
+            "std_filesystem.cpp": "auto p = std::filesystem::path();\n",
+            "void_cast.cpp": "void f(int x) { (void)x; }\n",
+            "void_cast_call.cpp": "void f() { (void) g(); }\n",
+            "void_cast_scope.cpp": "void f() { (void)::g(); }\n",
+            "class_decl.cpp": "class Widget { public: int x; };\n",
+            "class_after_template.cppm": "export module x;\ntemplate <class T>\nclass Holder {};\n",
+            "virtual.cpp": "struct Base { virtual ~Base(); };\n",
+            "boost.cpp": "#include <boost/container/flat_map.hpp>\n",
+            "boost_quoted.cpp": '#include "boost/optional.hpp"\n',
+        }
+        for filename, content in cases.items():
+            with self.subTest(filename=filename), EngineTree() as tree:
+                write(tree.root, f"src/engraving/dom/{filename}", content)
+                errors = tree.audit()
+                self.assertEqual(len(errors), 1, errors)
+                self.assertTrue(errors[0].startswith(f"src/engraving/dom/{filename}:"), errors)
+
+    def test_rules_skip_thirdparty_and_tests(self) -> None:
+        bad = "class Widget { virtual void f(); };\nstd::vector<int> v;\nvoid g(int x) { (void)x; }\n"
+        with EngineTree() as tree:
+            write(tree.root, "src/importexport/mnx/thirdparty/lib/lib.hpp", bad)
+            write(tree.root, "engrave/tests/api_test.cpp", bad)
+            write(tree.root, "src/engraving/tests/x_test.cpp", bad)
+            self.assertEqual(tree.audit(), [])
+
+    def test_anonymous_namespace_allowed_in_implementation_units(self) -> None:
+        with EngineTree() as tree:
+            write(tree.root, "muse/framework/global/impl.cpp", "namespace {\nint local;\n}\n")
+            self.assertEqual(tree.audit(), [])
+
+    def test_virtual_ratchet(self) -> None:
+        with EngineTree() as tree:
+            allowed = sorted(rules.VIRTUAL_ALLOWLIST)[0]
+            write(tree.root, allowed, "struct Legacy { virtual ~Legacy(); virtual void f(); };\n")
+            self.assertEqual(tree.audit(), [])
+
+            write(tree.root, allowed, "struct Legacy { ~Legacy(); };\n")
+            errors = tree.audit()
+            self.assertEqual(len(errors), 1)
+            self.assertIn("VIRTUAL_ALLOWLIST", errors[0])
+            self.assertTrue(errors[0].startswith(allowed))
+
+            (tree.root / allowed).unlink()
+            self.assertEqual(len(tree.audit()), 1)
+
+    def test_virtual_in_comment_does_not_keep_allowlist_entry_alive(self) -> None:
+        with EngineTree() as tree:
+            allowed = sorted(rules.VIRTUAL_ALLOWLIST)[0]
+            write(tree.root, allowed, "// virtual was removed here\nstruct Legacy {};\n")
+            self.assertEqual(len(tree.audit()), 1)
+
+
+class PublicModuleTest(unittest.TestCase):
+    def audit(self, name: str, text: str) -> list[str]:
+        with EngineTree() as tree:
+            write(tree.root, f"engrave/modules/{name}", text)
+            return rules.audit_public_modules(tree.root / "engrave/modules", tree.root)
+
+    def test_clean_public_units(self) -> None:
+        self.assertEqual(self.audit("engrave.cppm", CLEAN_PUBLIC_ROOT), [])
+        self.assertEqual(
+            self.audit(
+                "value.cppm",
+                "export module engrave:value;\nimport :error;\nimport loia.containers.seq;\nimport loia.compare;\n"
+                "import loia.mem;\n// import loia.json;\n",
+            ),
+            [],
+        )
+
+    def test_rejected_imports(self) -> None:
+        for module in (
+            "loia.json",
+            "loia.json.meta",
+            "loia.reflect",
+            "loia.dyn",
+            "loia",
+            "loia.containers.hash",
+            "muse.global",
+            "engrave.engraving.dom",
+            "engrave.iex.musicxml",
+            "engrave.internal",
+            "engrave.internal.audio",
+            "engrave.unknown",
+            "glaze",
+        ):
+            with self.subTest(module=module):
+                errors = self.audit("query.cppm", f"export module engrave:query;\nexport import {module};\n")
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn(module, errors[0])
+
+    def test_loia_sys_only_in_fs(self) -> None:
+        self.assertEqual(self.audit("fs.cppm", CLEAN_PUBLIC_FS), [])
+        errors = self.audit("audio.cppm", "export module engrave:audio;\nimport loia.sys;\n")
+        self.assertEqual(len(errors), 1)
+        self.assertIn("loia.sys", errors[0])
+
+    def test_no_includes(self) -> None:
+        for directive in ("#include <loia/macros/try.h>", '#include "engrave_api.h"', "#  include <cstdint>"):
+            with self.subTest(directive=directive):
+                errors = self.audit("error.cppm", f"module;\n{directive}\nexport module engrave:error;\n")
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn("#include", errors[0])
+
+
+class BazelBoostTest(unittest.TestCase):
+    def test_boost_dependencies_rejected(self) -> None:
+        with EngineTree() as tree:
+            module = write(tree.root, "MODULE.bazel", 'bazel_dep(name = "boost.container", version = "1.87")\n')
+            build = write(tree.root, "BUILD.bazel", 'cc_library(name = "x", deps = ["@boost.container"])\n')
+            errors = rules.audit_bazel_boost(tree.root, [module, build])
+            self.assertEqual(len(errors), 2, errors)
+
+    def test_loia_dependency_accepted(self) -> None:
+        with EngineTree() as tree:
+            module = write(tree.root, "MODULE.bazel", 'bazel_dep(name = "loia", version = "0.21.0")\n')
+            self.assertEqual(rules.audit_bazel_boost(tree.root, [module]), [])
+
+
+class PythonBoundaryTest(unittest.TestCase):
+    def test_integration_boundaries(self) -> None:
+        with EngineTree() as tree:
+            integration = tree.root / "tests/integration"
+            self.assertEqual(rules.audit_python_test_boundaries(integration, tree.root), [])
+            write(tree.root, "tests/integration/__init__.py", "")
+            write(
+                tree.root,
+                "tests/integration/test_bad.py",
+                "import test_ok\nfrom test_other import helper\nfrom . import test_sibling\n",
+            )
+            errors = rules.audit_python_test_boundaries(integration, tree.root)
+            self.assertEqual(len(errors), 4, errors)
+
+
+class MarkdownTest(unittest.TestCase):
+    def test_links(self) -> None:
+        with EngineTree() as tree:
+            doc = write(
+                tree.root,
+                "docs/guide.md",
+                "[ok](style.md#naming) [up](../README.md) [web](https://example.com) [anchor](#x)\n"
+                "```\n[fenced](missing.md)\n```\n`[inline](missing.md)`\n",
+            )
+            self.assertEqual(rules.audit_markdown_links(tree.root, [doc]), [])
+            write(tree.root, "docs/guide.md", "[broken](missing.md)\n[outside](../../elsewhere.md)\n")
+            errors = rules.audit_markdown_links(tree.root, [doc])
+            self.assertEqual(len(errors), 2, errors)
+
+    def test_broken_link_fails_repo_audit(self) -> None:
+        with EngineTree() as tree:
+            write(tree.root, "README.md", "[gone](docs/gone.md)\n")
+            self.assertEqual(len(tree.audit()), 1)
+
+    def test_doc_source_paths(self) -> None:
+        with EngineTree() as tree:
+            write(tree.root, "src/engraving/dom/line.cpp", "")
+            write(tree.root, "tools/gen.py", "")
+            doc = write(
+                tree.root,
+                "docs/guide.md",
+                "See `src/engraving/dom/line.cpp`, `../tools/gen.py`, `engrave.engraving.dom`, `loia/macros/try.h`\n"
+                "and `tools/*.py`, `a/b c.cpp`, `README.md`.\n"
+                "```\n`src/fenced/missing.cpp`\n```\n",
+            )
+            errors = rules.audit_doc_source_paths(tree.root, [doc])
+            self.assertEqual(errors, ["docs/guide.md:1: documented path 'loia/macros/try.h' does not exist"])
+
+            write(tree.root, "docs/guide.md", "Moved: `src/engraving/dom/gone.cppm` and `bazel/deps.bzl`.\n")
+            self.assertEqual(len(rules.audit_doc_source_paths(tree.root, [doc])), 2)
+
+    def test_doc_source_paths_are_opt_in(self) -> None:
+        with EngineTree() as tree:
+            write(tree.root, "docs/style.md", "`src/engraving/dom/gone.cpp`\n")
+            self.assertEqual(tree.audit(), [])
+            self.assertEqual(len(tree.audit(doc_paths=True)), 1)
+
+
+class MainTest(unittest.TestCase):
+    def test_exit_codes(self) -> None:
+        with EngineTree() as tree:
+            self.assertEqual(rules.main(["--engine-root", str(tree.root)]), 0)
+            write(tree.root, "src/engraving/dom/bad.cpp", "class Bad {};\n")
+            self.assertEqual(rules.main(["--engine-root", str(tree.root)]), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
