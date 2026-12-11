@@ -30,7 +30,7 @@ void set_audio_threads(engrave::Document &document, int threads) {
     engine.audio_threads = threads;
     music::EngineAudioSetup setup;
     setup.sample_rate = engine.audio_sample_rate;
-    setup.soundfonts = engine.soundfonts;
+    setup.soundfonts = engine.soundfont_paths();
     setup.audio_threads = threads;
     REQUIRE(music::initialize_engine_audio(engrave::DocAccess::context(document).audio(), setup));
 }
@@ -1304,7 +1304,7 @@ TEST("AudioInternal/PreparedAudioHoldsTheEngineUntilDestroyed") {
         music::EngineAudioSetup setup;
         setup.sample_rate = engine.audio_sample_rate;
         setup.audio_threads = engine.audio_threads;
-        setup.soundfonts = engine.soundfonts;
+        setup.soundfonts = engine.soundfont_paths();
         loia::String error;
         CHECK(!music::initialize_engine_audio(audio, setup, &error));
         CHECK(error.contains("active"), "{}", error.c_str());

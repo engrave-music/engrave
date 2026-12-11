@@ -285,8 +285,11 @@ export namespace muse::io {
 
 // Scoped to one owner-thread capture. The working counter is cumulative and
 // deliberately conservative; a stopped budget never invokes a callback again.
+// `stage` and `stage_units` report where a staged writer (the 4.70 export) is,
+// for the cancellation callback; they never change what is written.
 struct WriteBudget {
     enum class Failure { NONE, LIMIT, CANCELLED };
+    enum class Stage : loia::u8 { NONE, CONVERTING, SERIALIZING };
     loia::Optional<loia::u64> output;
     loia::Optional<loia::u64> working;
     loia::Optional<loia::u64> archive_entry;
@@ -294,6 +297,8 @@ struct WriteBudget {
     loia::Optional<loia::FnRef<bool() const>> cancelled = loia::nullopt;
     loia::u64 charged = 0;
     Failure failure = Failure::NONE;
+    Stage stage = Stage::NONE;
+    loia::u64 stage_units = 0; // work units completed in `stage`
 
     inline bool ok() const noexcept { return failure == Failure::NONE; }
 
@@ -350,6 +355,35 @@ struct WriteBudgetScope {
     WriteBudgetScope &operator=(const WriteBudgetScope &) = delete;
     WriteBudget *previous;
 };
+
+// Enters `stage` on the active budget, counting from zero, and restores the
+// enclosing stage on exit. A no-op without an active budget.
+struct WriteStageScope {
+    inline explicit WriteStageScope(WriteBudget::Stage stage) : budget(active_write_budget) {
+        if (!budget) return;
+        saved_stage = budget->stage;
+        saved_units = budget->stage_units;
+        budget->stage = stage;
+        budget->stage_units = 0;
+    }
+
+    inline ~WriteStageScope() {
+        if (!budget) return;
+        budget->stage = saved_stage;
+        budget->stage_units = saved_units;
+    }
+
+    WriteStageScope(const WriteStageScope &) = delete;
+    WriteStageScope &operator=(const WriteStageScope &) = delete;
+    WriteBudget *budget;
+    WriteBudget::Stage saved_stage = WriteBudget::Stage::NONE;
+    loia::u64 saved_units = 0;
+};
+
+// Counts one unit of work in the active budget's current stage, if any.
+inline void count_write_stage_unit() noexcept {
+    if (auto *budget = active_write_budget; budget && budget->stage != WriteBudget::Stage::NONE) ++budget->stage_units;
+}
 
 } // namespace muse::io
 

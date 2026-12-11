@@ -125,7 +125,7 @@ python tools/install_assets.py <destination_dir> --verify
 - `engrave.cppm`（`export module engrave;`）：汇总模块接口，重导出所有公开分区（`:engine`、`:document`、`:output`、`:audio`、`:edit`、`:ops`、`:query`、`:music`、`:handle`、`:fn`、`:value`、`:describe`、`:export_warning`、`:error`、`:version`）。
 - `engine.cppm`（`engrave:engine`）：`Engine` 运行时生命周期、字体注册、SoundFont 配置，以及文档创建/打开。
 - `document.cppm`（`engrave:document`）：`Document` 操作：排版、编辑（`edit`、`write_phrase`）、原子回滚与命名内存快照（`EditMode::Atomic`、`checkpoint`、`restore_checkpoint`、`drop_checkpoint`）、渲染、音频合成（`render_audio`、`prepare_audio`）、导出、位置数据、音乐读回（`read_music`）与查询（`outline`、`query`、`get`）。
-- `output.cppm`（`engrave:output`）：导出与渲染选项（`ExportOptions`、`RenderOptions`、格式定义）。
+- `output.cppm`（`engrave:output`）：导出与渲染选项（`ExportOptions`、`RenderOptions`、格式定义）及捕获期间的导出进度探针（`ExportProgress`、`export_progress()`）。
 - `audio.cppm`（`engrave:audio`）：音频渲染选项、混音器参数、音轨选择、格式设置与两阶段渲染句柄（`AudioOptions`、`AudioFormat`、`AudioRenderResult`、`ByteSink`、`PreparedAudio`）。
 - `edit.cppm`（`engrave:edit`）：批量乐谱编辑操作变体与结果类型（`Op`、`Batch`、`OpResult`、`BatchRejection`、`EditResult`），用于原子或前缀批量执行。
 - `ops.cppm`（`engrave:ops`）：强类型批量编辑操作分组（小节、音符、声部、属性、跨度记号、文本）。
@@ -139,7 +139,7 @@ python tools/install_assets.py <destination_dir> --verify
 - `export_warning.cppm`（`engrave:export_warning`）：兼容导出器发出的结构化警告。
 - `error.cppm`（`engrave:error`）：错误码（`ErrorCode`）与 `Result<T>` 单子封装。
 - `version.cppm`（`engrave:version`）：引擎版本信息。
-- `testing_write470.cppm`（`export module engrave.testing;`）：用于 MuseScore 4.70 兼容导出测试的诊断进度探针（`Write470Progress`、`write470_progress()`）。
+- `testing_write470.cppm`（`export module engrave.testing;`）：基于 `engrave::export_progress()` 的已弃用兼容垫片（`Write470Progress`、`write470_progress()`）；生产引擎目标均不依赖它。
 
 ### 执行模型与生命周期规则
 

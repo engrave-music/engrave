@@ -1879,15 +1879,11 @@ void ParsedChord::add_token(loia::String s, ChordTokenClass tc) {
 
 //---------------------------------------------------------
 //   ChordDescription
-//    this form is used when reading from file
-//    a private id is assigned for id = 0
+//    this form is used when reading from file; the reader
+//    passes a ChordList private id for a chord without one
 //---------------------------------------------------------
 
 ChordDescription::ChordDescription(int i) {
-    if (!i) {
-        //            i = --(cl->privateID);
-        i = --ChordList::private_id;
-    }
     id = i;
     generated = false;
     render_list_generated = false;
@@ -1897,11 +1893,11 @@ ChordDescription::ChordDescription(int i) {
 //---------------------------------------------------------
 //   ChordDescription
 //    this form is used when generating from name
-//    a private id is always assigned
+//    with a private id taken from the owning ChordList
 //---------------------------------------------------------
 
-ChordDescription::ChordDescription(const loia::String &name) {
-    id = --ChordList::private_id;
+ChordDescription::ChordDescription(const loia::String &name, int private_id) {
+    id = private_id;
     generated = true;
     names.push_back(name);
     render_list_generated = false;
@@ -2000,12 +1996,6 @@ void ChordDescription::write(XmlWriter &xml) const {
     write_render_list(xml, render_list, "render");
     xml.end_element();
 }
-
-//---------------------------------------------------------
-//   ChordList
-//---------------------------------------------------------
-
-int ChordList::private_id = -1000;
 
 //---------------------------------------------------------
 //   configureAutoAdjust
@@ -2108,7 +2098,7 @@ void ChordList::read(XmlReader &e) {
             // if no id attribute (id == 0), then assign it a private id
             // user chords that match these ChordDescriptions will be treated as normal recognized chords
             // except that the id will not be written to the score file
-            ChordDescription cd(id);
+            ChordDescription cd(id ? id : take_private_id());
             if (id) {
                 if (auto it = find(id); it != end()) {
                     cd = loia::move(*it->second);

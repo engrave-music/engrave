@@ -69,12 +69,12 @@ inline bool is_neutral_mix(const AudioMix &mix) noexcept {
 
 export namespace music {
 
-// Encoded audio families and their hard cap. Non-audio exports keep the
-// previous 256 MiB bound. Audio renders grow with duration: WAV Float32 stereo
-// at 44100 Hz needs about 8 bytes per frame, so 1 GiB is roughly 50 minutes.
-// The worker applies the projected size before rendering and the parent checks
-// the finished file, so an oversized render fails before it fills the disk.
-enum class AudioOutputCodec {
+// Encoded audio families and their hard cap. Audio renders grow with
+// duration: WAV Float32 stereo at 44100 Hz needs about 8 bytes per frame, so
+// 1 GiB is roughly 50 minutes. The worker applies the projected size before
+// rendering and the parent checks the finished file, so an oversized render
+// fails before it fills the disk.
+enum class EngineAudioFormat {
     WAV,
     FLAC,
     OGG,
@@ -82,23 +82,22 @@ enum class AudioOutputCodec {
 };
 
 inline constexpr loia::u64 k_audio_output_limit = 1024ULL * 1024 * 1024;
-inline constexpr loia::u64 k_non_audio_output_limit = 256ULL * 1024 * 1024;
 
 // Upper bound of the file an audio export of `duration_secs` will produce with
 // the encoder settings in engine_audio.cpp: stereo output at `sample_rate` (44100
 // unless the engine renders another rate), FLAC Int16, and 128 kbps for
 // Ogg Opus and MP3 (engine_audio.h). The bound is deliberately loose (1 MiB of
 // container/header slack); a real encode is never larger.
-inline loia::u64 projected_audio_bytes(AudioOutputCodec codec, double duration_secs, int sample_rate = 44100) noexcept {
+inline loia::u64 projected_audio_bytes(EngineAudioFormat format, double duration_secs, int sample_rate = 44100) noexcept {
     if (!(duration_secs > 0.0) || sample_rate <= 0) {
         return 0;
     }
     const auto frames = static_cast<loia::u64>(duration_secs * sample_rate);
-    switch (codec) {
-        case AudioOutputCodec::WAV: return 44 + frames * 8;           // Float32 stereo
-        case AudioOutputCodec::FLAC: return 1024 * 1024 + frames * 4; // Int16, uncompressed worst case
-        case AudioOutputCodec::OGG:
-        case AudioOutputCodec::MP3: return 1024 * 1024 + static_cast<loia::u64>(duration_secs * 16000.0); // 128 kbps
+    switch (format) {
+        case EngineAudioFormat::WAV: return 44 + frames * 8;           // Float32 stereo
+        case EngineAudioFormat::FLAC: return 1024 * 1024 + frames * 4; // Int16, uncompressed worst case
+        case EngineAudioFormat::OGG:
+        case EngineAudioFormat::MP3: return 1024 * 1024 + static_cast<loia::u64>(duration_secs * 16000.0); // 128 kbps
     }
     return 0;
 }
@@ -115,7 +114,9 @@ export namespace music {
 // A track's public trackId is its zero-based index in this list, not a score
 // structure: it only has to be stable for one listing, and it is identical in
 // score_audio_tracks, metadata.tracks and the worker snapshot because all of
-// them derive the list from the same score.
+// them derive the list from the same score. The id is the raw score identity;
+// the metronome pseudo track is not listed because it is not addressable
+// through a part/instrument identity.
 struct ScoreAudioTrackInfo {
     mu::engraving::InstrumentTrackId id;
     loia::String part_id;
@@ -329,13 +330,6 @@ loia::usize engine_audio_worker_threads(const EngineAudio &audio);
 loia::String engine_soundfont_resource_id(const EngineAudio &audio);
 loia::String engine_soundfont_uri(const EngineAudio &audio);
 
-enum class EngineAudioFormat {
-    WAV,
-    FLAC,
-    OGG,
-    MP3,
-};
-
 // Per-track mix override. Entries are indexed by the public trackId returned
 // by engine_audio_tracks() (and score_audio_tracks / metadata.tracks), i.e. by
 // position in the selected score's track list. Tracks without an entry use
@@ -483,29 +477,13 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrVie
                                      loia::Optional<loia::FnRef<EncoderFactory>> encoder_factory = loia::nullopt,
                                      bool remove_on_encoder_failure = true);
 
-// One playable track for score_audio_tracks. `id` is the raw score identity
-// (muse::ID hex string / loia::String); the public trackId is this entry's
-// zero-based index in the list. The chord-symbol pseudo track has
-// chord_symbols == true. The metronome pseudo track is not listed because it
-// is not addressable through a part/instrument identity.
-struct EngineAudioTrackInfo {
-    mu::engraving::InstrumentTrackId id;
-    loia::String part_id;
-    loia::String instrument_id;
-    loia::String part_name;
-    loia::String instrument_name;
-    bool chord_symbols = false;
-    // Zero-based index in MasterScore::parts().
-    loia::usize part_index = 0;
-};
-
 // Lists the selected score's parts, their instrument tracks (one per
 // InstrumentTrackId, including instrument changes) and chord-symbol
 // pseudo-tracks in deterministic score order; the list index is the public
 // trackId. excerpt_id == -1 lists the master score; a non-negative value lists
 // only the excerpt's parts, matching what export_score_audio() renders.
 // Returns INVALID_ARGUMENT / NOT_FOUND for a null master or invalid excerpt id.
-engrave::Result<loia::Vec<EngineAudioTrackInfo>> engine_audio_tracks(mu::engraving::MasterScore *master, int excerpt_id = -1);
+engrave::Result<loia::Vec<ScoreAudioTrackInfo>> engine_audio_tracks(mu::engraving::MasterScore *master, int excerpt_id = -1);
 
 } // namespace music
 

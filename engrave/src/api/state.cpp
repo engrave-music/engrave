@@ -201,7 +201,6 @@ Result<DocumentState::Snapshot> DocumentState::capture_snapshot(loia::Optional<l
 
 Result<void> DocumentState::apply_restored_project(music::ScoreProject restored, const SnapshotMeta &meta, bool advance_revision) {
     LayoutOutputs restored_outputs;
-    mu::engraving::ScoreLoad load;
     auto &master = *restored->master_score();
     const auto scores = master.score_list();
     if (scores.size() != meta.versions.size())

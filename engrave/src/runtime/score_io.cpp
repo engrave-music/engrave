@@ -7,7 +7,6 @@ module engrave.internal;
 import loia;
 import muse.global;
 import engrave;
-import engrave.testing;
 import engrave.engraving.dom;
 import engrave.engraving.rw;
 import engrave.iex.musicxml;
@@ -47,9 +46,7 @@ protected:
     loia::usize write_data(const loia::u8 *data, loia::usize len) override {
         loia::usize written = 0;
         while (written < len) {
-            if (engrave::testing::progress.stage != engrave::testing::Write470Progress::Stage::NONE) {
-                ++engrave::testing::progress.units;
-            }
+            io::count_write_stage_unit();
             if (auto *budget = io::active_write_budget; budget && !budget->poll()) return written;
             const loia::usize chunk = loia::min<loia::usize>(4096, len - written);
             if (inner_.write(data + written, chunk) != chunk) return written;
@@ -60,14 +57,6 @@ protected:
 
 private:
     io::IODevice &inner_;
-};
-
-struct Write470SerializeScope {
-    engrave::testing::Write470Progress saved = engrave::testing::progress;
-
-    Write470SerializeScope() { engrave::testing::progress = {engrave::testing::Write470Progress::Stage::SERIALIZING}; }
-
-    ~Write470SerializeScope() { engrave::testing::progress = saved; }
 };
 
 loia::Unexpected<engrave::Error> budget_error(const io::WriteBudget &budget) {
@@ -127,6 +116,8 @@ engrave::Result<void> check_zip(ZipReader &zip) {
     return {};
 }
 
+} // namespace
+
 engrave::Result<void> finish_load(engraving::EngravingProject &project) {
     auto *score = project.master_score();
     score->connect_ties();
@@ -162,7 +153,6 @@ engrave::Result<void> finish_load(engraving::EngravingProject &project) {
     score->init_automation();
     return {};
 }
-} // namespace
 
 engrave::Result<ScoreProject> load_native_score(const EngineContext &context, loia::StrView input, loia::StrView format,
                                                 bool transaction_snapshot) {
@@ -170,10 +160,6 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, lo
         format == "mscx" || format == "musicxml" || format == "xml" ? engrave::max_uncompressed_file_bytes : engrave::max_input_bytes;
     if (input.empty() || (!transaction_snapshot && input.size() > limit))
         return invalid_input(loia::format("Input must contain 1..{} bytes", limit));
-    // Like NotationProject::doImport (project/internal/notationproject.cpp:304) and
-    // importMusicXmlfromBuffer, the whole reading + setup phase is a load: layout
-    // inside it runs outside a transaction and must not push undo commands or warn.
-    engraving::ScoreLoad score_load;
     auto project = engraving::EngravingProject::create(context.engraving());
     project->set_file_path("Untitled.mscz");
     if (format == "mid" || format == "midi" || format == "kar") {
@@ -255,7 +241,6 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, lo
 }
 
 engrave::Result<ScoreProject> load_native_score_dir(const EngineContext &context, loia::StrView mscx_path) {
-    engraving::ScoreLoad score_load;
     auto project = engraving::EngravingProject::create(context.engraving());
     project->set_file_path("Untitled.mscz");
     engraving::MscReader::Params params;
@@ -385,7 +370,7 @@ engrave::Result<engrave::ExportOutput> export_native_score_470(engraving::Score 
         return loia::Unexpected(loia::move(error));
     }
 
-    Write470SerializeScope serialize_scope;
+    io::WriteStageScope serialize_scope(io::WriteBudget::Stage::SERIALIZING);
     loia::DiagScope<loia::String> diag;
 
     loia::Vec<loia::u8> xml_data;

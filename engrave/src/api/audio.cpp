@@ -59,8 +59,12 @@ loia::Optional<Error> mix_error(loia::Optional<double> volume_db, loia::Optional
 }
 
 // The index of the SoundFont a track plays: the default (the first) unless the
-// track names one by index or by name.
-Result<int> soundfont_index(const SoundFontSelection &selection, const loia::Vec<loia::String> &fonts) {
+// track names one by index or by name. A name is the source path, file name or
+// stem the caller registered, so it means the same after Engine::create and
+// Engine::set_soundfonts; the loaded path listed by capabilities() (a retained
+// copy after set_soundfonts) matches too. Exact paths win over file names and
+// stems, then the earliest SoundFont wins.
+Result<int> soundfont_index(const SoundFontSelection &selection, const loia::Vec<EngineSoundFont> &fonts) {
     if (loia::holds_alternative<loia::Monostate>(selection)) return 0;
     if (const auto *index = loia::get_if<loia::i32>(&selection)) {
         if (*index < 0 || static_cast<loia::usize>(*index) >= fonts.size())
@@ -69,12 +73,17 @@ Result<int> soundfont_index(const SoundFontSelection &selection, const loia::Vec
     }
     const loia::String &name = loia::get<loia::String>(selection);
     for (loia::usize index = 0; index < fonts.size(); ++index) {
-        if (fs::stem(fonts[index]) == name || fonts[index] == name) return static_cast<int>(index);
+        if (fonts[index].source == name || fonts[index].path == name) return static_cast<int>(index);
+    }
+    for (loia::usize index = 0; index < fonts.size(); ++index) {
+        const EngineSoundFont &font = fonts[index];
+        if (fs::filename(font.source) == name || fs::stem(font.source) == name || fs::stem(font.path) == name)
+            return static_cast<int>(index);
     }
     loia::String available;
     for (const auto &font : fonts) {
         if (!available.empty()) available += ", ";
-        available.append(fs::stem(font));
+        available.append(fs::stem(font.source));
     }
     return fail(ErrorCode::NOT_FOUND, loia::format("no SoundFont named '{}' (available: {})", name, available));
 }
@@ -311,7 +320,7 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
     music::EngineAudioSetup setup;
     setup.sample_rate = engine.audio_sample_rate;
     setup.audio_threads = engine.audio_threads;
-    setup.soundfonts = engine.soundfonts;
+    setup.soundfonts = engine.soundfont_paths();
     loia::String error;
     // This is also a cheap no-op for an unchanged selection; a replacement is
     // refreshed here rather than by set_soundfonts().

@@ -6,12 +6,11 @@ import engrave.audio.internal;
 namespace music {
 EngineAudio &EngineContext::audio() const {
     if (!audio_) {
-        auto audio = loia::make_box<EngineAudio>(articulation_profiles());
-        audio_ = loia::move(audio).into_raw();
-        audio_deleter_ = [](EngineAudio *value) {
-            loia::destroy_at(value);
-            loia::free_bytes(value, sizeof(EngineAudio), alignof(EngineAudio));
-        };
+        audio_ = loia::make_box<EngineAudio>(articulation_profiles()).into_raw();
+        // Re-adopt the Box so destruction follows its exact contract. The deleter is
+        // instantiated here, in the audio library, so engrave_core links without
+        // ~EngineAudio.
+        audio_deleter_ = [](EngineAudio *value) { [[maybe_unused]] auto owned = loia::Box<EngineAudio>::from_raw(value); };
     }
     return *audio_;
 }

@@ -3063,14 +3063,5 @@ Fraction Score::loop_boundary_tick(LoopBoundaryType type) const { return master_
 
 void Score::set_loop_boundary_tick(LoopBoundaryType type, Fraction tick) { master_score_->set_loop_boundary_tick(type, tick); }
 
-//   ScoreLoad::_loading
-//    If the _loading > 0 then pushes and pops to
-//    the undo stack do not emit a warning.
-//    Usually pushes and pops to the undo stack are only
-//    valid inside a startCmd() - endCmd(). Exceptions
-//    occurred during score loading.
-
-int ScoreLoad::loading_ = 0;
-
 Score *Score::resolve_score_slot(DomId id) const noexcept { return score_slots_ ? score_slots_->get(id) : nullptr; }
 } // namespace mu::engraving

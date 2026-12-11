@@ -337,7 +337,6 @@ struct Score;
 struct ScoreChanges;
 struct ScoreCheckpoint;
 struct ScoreGroup;
-struct ScoreLoad;
 struct ScoreOrder;
 struct ScoreRange;
 struct ScoreSlotTable;

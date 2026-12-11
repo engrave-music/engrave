@@ -169,11 +169,6 @@ private:
 
 using MusicXmlTupletStates = loia::SegmentedHashMap<loia::String, MusicXmlTupletState>;
 
-struct MusicXmlValidation {
-
-    static engraving::Err validate(const loia::String &name, loia::Span<const loia::u8> data);
-};
-
 //---------------------------------------------------------
 //   VoiceDesc
 //---------------------------------------------------------

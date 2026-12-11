@@ -146,7 +146,7 @@ loia::u64 peak_working_set_bytes() {
 
 double seconds_since(loia::TimePoint start) { return (loia::SteadyClock::now() - start).as_s_f64(); }
 
-Json track_json(const music::EngineAudioTrackInfo &track) {
+Json track_json(const music::ScoreAudioTrackInfo &track) {
     return music::sorted_json_obj({
         {"partId", track.part_id},
         {"instrumentId", track.instrument_id},
@@ -302,7 +302,7 @@ int main(int argc, char **argv) {
     out.set("excerptCount", master->excerpts().size());
     const auto tracks_res = music::engine_audio_tracks(master, excerpt_id_value);
     if (!tracks_res) return report_failure(tracks_res.error().message);
-    const loia::Vec<music::EngineAudioTrackInfo> &tracks = *tracks_res;
+    const loia::Vec<music::ScoreAudioTrackInfo> &tracks = *tracks_res;
     out.set("trackCount", tracks.size());
 
     const auto parsed_audio_format = parse_audio_format(audio_format);
@@ -353,7 +353,7 @@ int main(int argc, char **argv) {
     out.set("ok", result.ok);
     out.set("error", result.error);
     loia::JsonArray tracks_json;
-    for (const music::EngineAudioTrackInfo &track : tracks) {
+    for (const music::ScoreAudioTrackInfo &track : tracks) {
         tracks_json.push_back(track_json(track));
     }
     out.set("tracks", loia::move(tracks_json));

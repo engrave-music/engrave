@@ -578,7 +578,7 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
     if (!failure) {
         context_.op_ = steps.size();
         if (auto prepared = session->prepare_commit(); !prepared) {
-            failure = Error{ErrorCode::EDIT_REJECTED, loia::format("the engine failed: {}", prepared.error())};
+            failure = Error{ErrorCode::EDIT_REJECTED, loia::format("the engine refused to commit the batch: {}", prepared.error())};
         } else if (check_engine({})) {
             assign_missing_ids(master);
             warn_mismatched_ties(master, context_.repitched_, result.diagnostics);
@@ -595,7 +595,7 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
                 }
             const bool changed = master.cmd_state().mutation_count != 0;
             if (auto committed = session->commit_prepared(); !committed) {
-                failure = Error{ErrorCode::EDIT_REJECTED, loia::format("the engine failed: {}", committed.error())};
+                failure = Error{ErrorCode::EDIT_REJECTED, loia::format("the engine refused to commit the batch: {}", committed.error())};
             } else {
                 if (changed) ++document.revision;
                 result.applied = applied_ops.size();

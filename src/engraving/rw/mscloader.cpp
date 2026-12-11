@@ -5,7 +5,6 @@ module engrave.engraving.rw;
 
 import loia;
 import engrave;
-import engrave.testing;
 import muse.global;
 import muse.draw;
 import engrave.engraving.types;
@@ -57,8 +56,6 @@ EngravingResult<void> MscLoader::load_mscz(MasterScore *master_score, const MscR
     using namespace mu::engraving;
 
     IF_ASSERT_FAILED(msc_reader.is_opened()) { return make_error(Err::FILE_OPEN_ERROR, msc_reader.params().file_path.view()); }
-
-    ScoreLoad sl;
 
     if (msc_reader.is_container()) {
         // Read style

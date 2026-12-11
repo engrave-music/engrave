@@ -209,7 +209,8 @@ Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options
                 return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "document revision exhausted"});
             auto &master = *st.project->master_score();
             if (master.source_revision() == loia::max_value<loia::u64>())
-                return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine failed: source revision exhausted"});
+                return loia::Unexpected(
+                    Error{ErrorCode::EDIT_REJECTED, "the engine refused to commit the batch: source revision exhausted"});
             if (options.cancelled && (*options.cancelled)()) return loia::Unexpected(Error{ErrorCode::CANCELLED, "edit cancelled"});
             saved_revision = st.revision;
             checkpoint.emplace(mu::engraving::ScoreCheckpoint::capture(master));

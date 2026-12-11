@@ -191,16 +191,6 @@ const char *audio_format_name(EngineAudioFormat format) {
     return "audio";
 }
 
-AudioOutputCodec audio_output_codec_of(EngineAudioFormat format) {
-    switch (format) {
-        case EngineAudioFormat::WAV: return AudioOutputCodec::WAV;
-        case EngineAudioFormat::FLAC: return AudioOutputCodec::FLAC;
-        case EngineAudioFormat::OGG: return AudioOutputCodec::OGG;
-        case EngineAudioFormat::MP3: return AudioOutputCodec::MP3;
-    }
-    return AudioOutputCodec::WAV;
-}
-
 // Mirrors the desktop mixer title rules in playbackcontroller.cpp:1155-1186
 // (addTrack) and resolveAuxTrackTitle() (:77-89). Translation is not available
 // in the native host, so the English labels are used verbatim.
@@ -548,8 +538,7 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
     // parent applies the same projection before spawning a worker; this guard
     // also covers direct callers (engine_audio_probe, tests).
     const double duration_secs_value = static_cast<double>(total_duration_ms) / 1000.0;
-    const loia::u64 projected_bytes =
-        projected_audio_bytes(audio_output_codec_of(request.format), duration_secs_value, state.sample_rate_value);
+    const loia::u64 projected_bytes = projected_audio_bytes(request.format, duration_secs_value, state.sample_rate_value);
     if (projected_bytes > ::music::k_audio_output_limit) {
         return fail(AudioRenderResult::Failure::RESOURCE_LIMIT,
                     loia::format("projected {} output of {} min (~{} MiB) exceeds the 1 GiB audio export limit",
@@ -578,7 +567,7 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
     if (!mix_tracks_res) {
         return fail(AudioRenderResult::Failure::ENGINE_FAILURE, loia::move(mix_tracks_res.error().message));
     }
-    const loia::Vec<EngineAudioTrackInfo> &mix_tracks = *mix_tracks_res;
+    const loia::Vec<ScoreAudioTrackInfo> &mix_tracks = *mix_tracks_res;
     loia::FlatMap<InstrumentTrackId, loia::usize> mix_index;
     for (loia::usize index = 0; index < mix_tracks.size(); ++index) {
         mix_index.emplace(mix_tracks[index].id, index);
@@ -909,26 +898,13 @@ AudioRenderResult export_score_audio(EngineAudio &audio, MasterScore *master, co
                               /*remove_on_encoder_failure=*/false);
 }
 
-engrave::Result<loia::Vec<EngineAudioTrackInfo>> engine_audio_tracks(MasterScore *master, int excerpt_id) {
+engrave::Result<loia::Vec<ScoreAudioTrackInfo>> engine_audio_tracks(MasterScore *master, int excerpt_id) {
     if (!master) {
         return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "engine_audio_tracks: master score is null"});
     }
 
     LOIA_TRY_LET(mu::engraving::Score * selected, select_score(master, excerpt_id));
 
-    loia::Vec<EngineAudioTrackInfo> result;
-    for (const ScoreAudioTrackInfo &description : score_audio_track_info(selected)) {
-        EngineAudioTrackInfo info;
-        info.id = description.id;
-        info.part_id = description.part_id;
-        info.instrument_id = description.instrument_id;
-        info.part_name = description.part_name;
-        info.instrument_name = description.instrument_name;
-        info.chord_symbols = description.chord_symbols;
-        info.part_index = description.part_index;
-        result.push_back(loia::move(info));
-    }
-
-    return result;
+    return score_audio_track_info(selected);
 }
 } // namespace music

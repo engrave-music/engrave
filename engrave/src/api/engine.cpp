@@ -57,7 +57,6 @@ void apply_metadata(mu::engraving::MasterScore *score, const CreateOptions &opti
         {"composer", TextStyleType::COMPOSER, options.composer},
         {"lyricist", TextStyleType::LYRICIST, options.lyricist},
     };
-    mu::engraving::ScoreLoad load;
     for (const Field &field : fields) {
         if (field.value.empty()) continue;
         const loia::String text = muse::text_ops::from_utf8(field.value);
@@ -122,7 +121,7 @@ Result<loia::Box<Engine>> Engine::create(const EngineOptions &options) {
     for (const auto &soundfont : options.soundfonts) {
         auto abs_sf = fs::absolute(soundfont);
         if (!abs_sf) return fail(ErrorCode::INVALID_INPUT, loia::move(abs_sf.error().message));
-        state->soundfonts.push_back(loia::move(*abs_sf));
+        state->soundfonts.push_back({*abs_sf, *abs_sf});
     }
     state->audio_sample_rate = options.audio_sample_rate;
     state->audio_threads = options.audio_threads;
@@ -180,7 +179,7 @@ Capabilities Engine::capabilities() const {
         .export_formats = loia::Vec<Format>::of(Format::MSCX, Format::MSCZ, Format::MUSIC_XML, Format::MXL, Format::MIDI),
         .render_formats = loia::Vec<RenderFormat>::of(RenderFormat::PDF, RenderFormat::PNG, RenderFormat::SVG),
         .audio_formats = loia::Vec<AudioFormat>::of(AudioFormat::WAV, AudioFormat::FLAC, AudioFormat::OPUS, AudioFormat::MP3),
-        .soundfonts = impl_->state->soundfonts,
+        .soundfonts = impl_->state->soundfont_paths(),
         .audio_sample_rate = impl_->state->audio_sample_rate,
     };
 }
@@ -265,32 +264,25 @@ Result<loia::Box<Document>> Engine::Impl::open_input(loia::StrView bytes, const 
     }
     if (bytes.size() > max_input_bytes && !uncompressed_xml(format))
         return fail(ErrorCode::RESOURCE_LIMIT, loia::format("the input exceeds {} bytes", max_input_bytes));
-    loia::Optional<music::ScoreProject> project;
-    if (*format == Format::MNX) {
-        auto opened = open_mnx(**state->context, bytes);
-        if (!opened) return fail(ErrorCode::INVALID_INPUT, loia::format("cannot read the data as MNX: {}", opened.error()));
-        project = loia::move(*opened);
-    } else {
-        auto loaded = music::load_native_score(**state->context, bytes, backend_name(*format));
-        if (!loaded) {
-            if (loaded.error().code == ErrorCode::UNSUPPORTED) return loia::Unexpected(loia::move(loaded.error()));
-            return fail(ErrorCode::INVALID_INPUT,
-                        loia::format("cannot read the data as {}: {}", to_string(*format), loaded.error().message));
-        }
-        project = loia::move(*loaded);
+    auto loaded = *format == Format::MNX ? open_mnx(**state->context, bytes) :
+                                           music::load_native_score(**state->context, bytes, backend_name(*format));
+    if (!loaded) {
+        if (loaded.error().code == ErrorCode::UNSUPPORTED) return loia::Unexpected(loia::move(loaded.error()));
+        return fail(ErrorCode::INVALID_INPUT, loia::format("cannot read the data as {}: {}", to_string(*format), loaded.error().message));
     }
+    music::ScoreProject project = loia::move(*loaded);
     // An MSCZ can carry the project's default mixer settings. Read them from the
     // input, before the DOM exists and before anything can rewrite the archive.
     music::ScoreAudioMixDefaults audio_defaults;
     if (*format == Format::MSCZ) audio_defaults = music::score_audio_mix_defaults(bytes);
-    if ((*project)->is_corrupted_upon_loading())
+    if (project->is_corrupted_upon_loading())
         diagnostics.push_back({Severity::WARNING, "the score failed the engine's sanity check after loading"});
-    auto repairs = id_repairs(*(*project)->master_score());
+    auto repairs = id_repairs(*project->master_score());
     if (options.strict_ids && !repairs.empty()) {
         return fail(ErrorCode::INVALID_INPUT, "the score has malformed or duplicated element ids: " + repairs.front().message);
     }
     diagnostics.append_range(repairs.as_span());
-    return DocumentState::make(state, loia::move(*project), loia::move(audio_defaults), loia::move(diagnostics));
+    return DocumentState::make(state, loia::move(project), loia::move(audio_defaults), loia::move(diagnostics));
 }
 
 Result<loia::Box<Document>> Engine::open(loia::StrView file, const OpenOptions &options) {

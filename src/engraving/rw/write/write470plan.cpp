@@ -5,7 +5,6 @@ module engrave.engraving.rw;
 
 import loia;
 import engrave;
-import engrave.testing;
 import muse.global;
 import muse.draw;
 import engrave.engraving.types;
@@ -26,7 +25,7 @@ bool budget_failed() noexcept {
 }
 
 bool poll() {
-    ++::engrave::testing::progress.units;
+    muse::io::count_write_stage_unit();
     auto *budget = muse::io::active_write_budget;
     return !budget || budget->poll();
 }
@@ -1466,14 +1465,6 @@ void page_locks(const Score &score, LossySink &sink) {
     }
 }
 
-struct ProgressScope {
-    ::engrave::testing::Write470Progress saved = ::engrave::testing::progress;
-
-    ProgressScope() { ::engrave::testing::progress = {::engrave::testing::Write470Progress::Stage::CONVERTING}; }
-
-    ~ProgressScope() { ::engrave::testing::progress = saved; }
-};
-
 Write470Plan invalid_plan(loia::String message) {
     Write470Plan result;
     result.refusal = Write470Refusal{ErrorCode::INVALID_ARGUMENT, loia::move(message)};
@@ -1483,7 +1474,7 @@ Write470Plan invalid_plan(loia::String message) {
 
 Write470Plan build_write470_plan(const Score &selected, loia::Optional<Write470Validator> style,
                                  loia::Optional<Write470Validator> chord_list) {
-    ProgressScope progress;
+    muse::io::WriteStageScope progress(muse::io::WriteBudget::Stage::CONVERTING);
     Write470Plan result;
     if (!poll()) return Write470Plan{};
     if (auto &fault = ::engrave::write470::warning_identity_test_fault(); fault) {

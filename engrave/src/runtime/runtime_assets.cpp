@@ -511,7 +511,13 @@ loia::Expected<RuntimeSoundFontInfo, loia::String> RuntimeAssets::freeze_sound_f
     }
     auto cache_dir = (*d.cache_store)->dir();
     if (!cache_dir) return loia::Unexpected(loia::move(cache_dir.error()));
-    const loia::String destination = efs::join(*cache_dir, loia::format("soundfont_{}.sf2", d.retained_sound_fonts.size()));
+    // Keep the source's .sf2/.sf3 kind; the slot number keeps retained names unique. Callers select a
+    // SoundFont by its source name, never by this file name.
+    const loia::StrView source_ext = efs::extension(source_path);
+    const bool sf3 = source_ext.size() == 4 && source_ext[0] == '.' && (source_ext[1] == 's' || source_ext[1] == 'S') &&
+                     (source_ext[2] == 'f' || source_ext[2] == 'F') && source_ext[3] == '3';
+    const loia::String destination =
+        efs::join(*cache_dir, loia::format("soundfont_{}{}", d.retained_sound_fonts.size(), sf3 ? ".sf3" : ".sf2"));
     TempFileGuard guard(destination);
     if (auto wrote = efs::write_file_bytes(destination, bytes); !wrote) {
         return loia::Unexpected(loia::String("Failed to write retained SoundFont"));

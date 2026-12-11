@@ -164,6 +164,7 @@ TEST("Export470Plan/PlansBothTieReceiversAndPollsBeforePublishing") {
         CHECK(budget.failure == muse::io::WriteBudget::Failure::CANCELLED);
     }
     CHECK(engrave::testing::write470_progress().stage == Progress::Stage::NONE);
+    CHECK(engrave::export_progress().stage == engrave::ExportProgress::Stage::NONE);
     const auto plan = build_write470_plan(score);
     REQUIRE(!plan.refusal);
     CHECK(plan.warnings.empty());

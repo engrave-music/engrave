@@ -50,13 +50,6 @@ engrave::Result<bool> generate_score_excerpts(MasterScore *score) {
 
     // createExcerptsFromParts() hands back raw, unowned excerpts. Keep them
     // owned here until addExcerpt() transfers each one to the document.
-    // Excerpt::createExcerpt() clones measures and links master items with
-    // Score::undo(Link): outside of a load that mutates the score without a
-    // transaction and logs "called outside of transaction". Upstream wraps the
-    // same excerpt/layout construction in a ScoreLoad scope
-    // (notation/internal/masternotation.cpp:456, importmusicxml.cpp:223), so the
-    // derived excerpt structure is built, not pushed as a user undo step.
-    mu::engraving::ScoreLoad score_load;
     loia::Vec<Excerpt *> pending = Excerpt::create_excerpts_from_parts(visible_parts, score);
     loia::usize added_count = 0;
     auto rollback = loia::make_defer([&]() noexcept {

@@ -134,7 +134,7 @@ Public C++23 module interfaces live under `engrave/modules/` (exported by `//:en
 - `engrave.cppm` (`export module engrave;`): Primary public module umbrella re-exporting all `:engine`, `:document`, `:output`, `:audio`, `:edit`, `:ops`, `:query`, `:music`, `:handle`, `:fn`, `:value`, `:describe`, `:export_warning`, `:error`, and `:version` partitions.
 - `engine.cppm` (`engrave:engine`): `Engine` runtime lifecycle, font registration, SoundFont configuration, and document creation/opening.
 - `document.cppm` (`engrave:document`): `Document` operations: layout, editing (`edit`, `write_phrase`), atomic rollback and named in-memory snapshots (`EditMode::Atomic`, `checkpoint`, `restore_checkpoint`, `drop_checkpoint`), rendering, audio synthesis (`render_audio`, `prepare_audio`), export, positions, music readback (`read_music`), and queries (`outline`, `query`, `get`).
-- `output.cppm` (`engrave:output`): Export and render options (`ExportOptions`, `RenderOptions`, formats).
+- `output.cppm` (`engrave:output`): Export and render options (`ExportOptions`, `RenderOptions`, formats) and the in-capture export progress probe (`ExportProgress`, `export_progress()`).
 - `audio.cppm` (`engrave:audio`): Audio rendering options, mixer parameters, track selection, format settings, and two-phase render handles (`AudioOptions`, `AudioFormat`, `AudioRenderResult`, `ByteSink`, `PreparedAudio`).
 - `edit.cppm` (`engrave:edit`): Batch score edit operation variant and result types (`Op`, `Batch`, `OpResult`, `BatchRejection`, `EditResult`) for atomic or prefix execution.
 - `ops.cppm` (`engrave:ops`): Typed batch edit operation groups (measures, notes, parts, property, spanners, text).
@@ -148,7 +148,7 @@ Public C++23 module interfaces live under `engrave/modules/` (exported by `//:en
 - `export_warning.cppm` (`engrave:export_warning`): Structured warnings emitted by compatibility exporters.
 - `error.cppm` (`engrave:error`): Error codes (`ErrorCode`) and `Result<T>` monadic wrapper.
 - `version.cppm` (`engrave:version`): Engine version information.
-- `testing_write470.cppm` (`export module engrave.testing;`): Diagnostic progress seam (`Write470Progress`, `write470_progress()`) for MuseScore 4.70 compatibility export tests.
+- `testing_write470.cppm` (`export module engrave.testing;`): Deprecated compatibility shim (`Write470Progress`, `write470_progress()`) over `engrave::export_progress()`; no production engine target depends on it.
 
 ### Execution Model and Lifecycle Rules
 

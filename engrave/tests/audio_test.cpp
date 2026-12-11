@@ -639,6 +639,59 @@ TEST("Audio/AnEngineWithoutSoundFontsCannotRender") {
 
 } // namespace
 
+TEST("RuntimeAssets/ReplacedSoundFontsKeepTheirSourceNamesAndKind") {
+    using namespace music::test;
+    REQUIRE(!g_soundfonts.empty());
+    auto document = detail::open_score(detail::audio_score());
+    REQUIRE(document);
+
+    struct Restore {
+        ~Restore() { loia::ignore = g_engine->set_soundfonts(g_soundfonts); }
+    } restore;
+
+    REQUIRE(g_engine->set_soundfonts(g_soundfonts));
+    const auto selection = g_engine->capabilities().soundfonts;
+    REQUIRE(selection.size() == g_soundfonts.size());
+    for (const auto &path : selection) g_retained_for_cleanup.push_back(path);
+
+    const auto lower = [](loia::StrView text) {
+        loia::String result(text);
+        for (char &c : result)
+            if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+        return result;
+    };
+    for (loia::usize i = 0; i < g_soundfonts.size(); ++i) {
+        const auto source = engrave::fs::absolute(g_soundfonts[i]);
+        REQUIRE(source);
+        // The retained copy is a different file of the same .sf2/.sf3 kind.
+        CHECK(selection[i] != *source);
+        CHECK(lower(engrave::fs::extension(selection[i])) == lower(engrave::fs::extension(*source)));
+
+        engrave::AudioTrackOptions track;
+        track.track = 0;
+        track.soundfont = static_cast<loia::i32>(i);
+        const auto by_index = detail::render_audio(**document, {.tracks = loia::Vec<engrave::AudioTrackOptions>::of(track)});
+        REQUIRE(!by_index.bytes.empty());
+        // Selection by the caller's names behaves as after Engine::create, and the
+        // retained path listed by capabilities() keeps working.
+        for (const loia::String name :
+             {loia::String(engrave::fs::stem(*source)), loia::String(engrave::fs::filename(*source)), *source, selection[i]}) {
+            track.soundfont = name;
+            const auto by_name = detail::render_audio(**document, {.tracks = loia::Vec<engrave::AudioTrackOptions>::of(track)});
+            CHECK(by_name.bytes == by_index.bytes, "SoundFont {} selected as '{}'", i, name);
+        }
+    }
+
+    engrave::AudioTrackOptions unknown;
+    unknown.track = 0;
+    unknown.soundfont = loia::String("no such font");
+    const auto missing =
+        (*document)->render_audio({.tracks = loia::Vec<engrave::AudioTrackOptions>::of(unknown)}, [](loia::Span<const loia::u8>) {});
+    REQUIRE(!missing);
+    CHECK(missing.error().code == engrave::ErrorCode::NOT_FOUND);
+    CHECK(missing.error().message.contains(engrave::fs::stem(g_soundfonts[0])));
+}
+
 TEST("RuntimeAssets/SoundFontReplacementChangesTheNextRenderIsAtomicAndABAIdentical") {
     using namespace music::test;
     if (g_soundfonts.size() < 2) SKIP("pass two different SoundFonts");

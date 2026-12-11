@@ -925,18 +925,6 @@ inline const Score *to_score(const EngravingObject *e) {
     return static_cast<const Score *>(e);
 }
 
-struct ScoreLoad {
-private:
-    static int loading_;
-
-public:
-    inline ScoreLoad() { ++loading_; }
-
-    inline ~ScoreLoad() { --loading_; }
-
-    static inline bool loading() { return loading_ > 0; }
-};
-
 DECLARE_OPERATORS_FOR_FLAGS(LayoutFlags)
 } // namespace mu::engraving
 

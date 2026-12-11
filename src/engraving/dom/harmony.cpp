@@ -131,7 +131,7 @@ const ChordDescription *HarmonyInfo::get_description(const loia::String &name, c
 //---------------------------------------------------------
 
 const ChordDescription *HarmonyInfo::generate_description() {
-    ChordDescription cd(text_name_);
+    ChordDescription cd(text_name_, score_->chord_list()->take_private_id());
     cd.complete(get_parsed_chord(), chord_list());
     // remove parsed chord from description
     // so we will only match it literally in the future

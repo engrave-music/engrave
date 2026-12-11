@@ -59,12 +59,16 @@ cc_module_library(
     deps = MODULE_DEPS.get("engrave_fs", []) + [":cxxabi_shim"],
 )
 
+# Diagnostic shim over engrave::export_progress(); no production target depends on it.
 cc_module_library(
     name = "engrave_testing",
+    srcs = ["engrave/src/testing/write470_progress.cpp"],
     copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("engrave_testing", []) + [":engrave_core"],
     interface = "engrave/modules/testing_write470.cppm",
     interface_copts = PURE_IFACE_COPTS,
     module_name = "engrave.testing",
+    src_imports = SRC_IMPORTS.get("engrave_testing", {}),
     deps = MODULE_DEPS.get("engrave_testing", []) + [":cxxabi_shim"],
 )
 
@@ -1515,19 +1519,8 @@ cc_module_library(
 )
 
 cc_module_library(
-    name = "engrave_testing_impl",
-    srcs = [
-        "src/engraving/rw/write/write470_testing_impl.cpp",
-    ],
-    copts = ENGINE_COPTS,
-    implementation_deps = MODULE_IMPL_DEPS.get("engrave_testing_impl", []),
-    src_imports = SRC_IMPORTS.get("engrave_testing_impl", {}),
-)
-
-cc_module_library(
     name = "engraving",
     deps = [
-        ":engrave_testing_impl",
         ":engraving_dom_impl",
         ":engraving_editing_impl",
         ":engraving_playback_impl",
@@ -2018,6 +2011,7 @@ cc_module_library(
         ["engrave/src/**/*.cpp"],
         exclude = [
             "engrave/src/runtime/cxxabi_shim.cpp",
+            "engrave/src/testing/write470_progress.cpp",
             "engrave/src/runtime/resource_filesystem.cpp",
             "engrave/src/runtime/runtime_assets.cpp",
             "engrave/src/audio/engine_audio.cpp",
@@ -2291,6 +2285,7 @@ cc_module_binary(
         "engrave/tests/mnx_import_test.cpp",
         "engrave/tests/mnx_model_test.cpp",
         "engrave/tests/music_api_test.cpp",
+        "engrave/tests/process_state_test.cpp",
         "engrave/tests/propertyvalue_test.cpp",
         "engrave/tests/read_breaks_beams_test.cpp",
         "engrave/tests/read_export470_test.cpp",

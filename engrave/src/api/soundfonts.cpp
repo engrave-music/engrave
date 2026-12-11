@@ -9,7 +9,7 @@ import engrave.internal;
 namespace engrave {
 Result<void> Engine::set_soundfonts(const loia::Vec<loia::String> &files) {
     DocAccess::engine_state(*this).check_thread();
-    loia::Vec<loia::String> retained;
+    loia::Vec<EngineSoundFont> retained;
     retained.reserve(files.size());
     for (const auto &file : files) {
         if (!fs::is_regular_file(file)) {
@@ -23,11 +23,14 @@ Result<void> Engine::set_soundfonts(const loia::Vec<loia::String> &files) {
         if (!frozen) {
             return loia::Unexpected(Error{ErrorCode::INVALID_INPUT, loia::move(frozen.error())});
         }
-        retained.push_back(loia::move(frozen->path));
+        retained.push_back({loia::move(frozen->path), loia::move(*abs)});
     }
     if (!retained.empty()) {
         loia::String error;
-        if (!music::validate_engine_soundfonts(retained.as_span(), &error)) {
+        loia::Vec<loia::String> paths;
+        paths.reserve(retained.size());
+        for (const auto &font : retained) paths.push_back(font.path);
+        if (!music::validate_engine_soundfonts(paths.as_span(), &error)) {
             return loia::Unexpected(Error{ErrorCode::INVALID_INPUT, error});
         }
     }

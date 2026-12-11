@@ -358,6 +358,7 @@ private:
     void barline_right(const Measure *const m, const track_idx_t strack, const track_idx_t etrack);
     void lyrics(DomHandleRange<Lyrics> ll, const track_idx_t trk);
     void work(const MeasureBase *measure);
+    void add_div_fraction(const Fraction &len);
     void calc_div_move_to_tick(const Fraction &t, const Fraction &stretch = {1, 1});
     void calc_divisions();
     void keysig_timesig(const Measure *m, const Part *p);
@@ -401,6 +402,9 @@ private:
     const Trill *trills_[::mu::iex::musicxml::max_number_level];
     loia::Vec<const Jump *> jump_elements_;
     ArpeggioMap meas_arpeggios_;
+    // Durations seen by calc_divisions(); owned per export so concurrent or
+    // successive exports never share divisions state.
+    loia::BTreeSet<Fraction> div_fractions_;
     int div_ = 0;
     double millimeters_ = 0.0;
     int tenths_ = 0;
@@ -1100,10 +1104,7 @@ static void find_trills(const Measure *const measure, track_idx_t strack, track_
 // helpers for ::calcDivisions
 //---------------------------------------------------------
 
-typedef loia::BTreeSet<Fraction> FractionSet;
-static FractionSet fractions;
-
-static void add_fraction(const Fraction &len) { fractions.insert(len.reduced()); }
+void ExportMusicXml::add_div_fraction(const Fraction &len) { div_fractions_.insert(len.reduced()); }
 
 //---------------------------------------------------------
 //   calcDivMoveToTick
@@ -1119,12 +1120,12 @@ void ExportMusicXml::calc_div_move_to_tick(const Fraction &t, const Fraction &st
 #ifdef DEBUG_TICK
         LOGD() << "backup " << fractionToStdString(tick() - t);
 #endif
-        add_fraction(stretched_tick - t);
+        add_div_fraction(stretched_tick - t);
     } else if (t > tick()) {
 #ifdef DEBUG_TICK
         LOGD() << "forward " << fractionToStdString(t - tick());
 #endif
-        add_fraction(t - stretched_tick);
+        add_div_fraction(t - stretched_tick);
     }
     tick() = t;
 }
@@ -1162,7 +1163,7 @@ static Fraction stretch(Score *score, track_idx_t st, Fraction tick) {
 
 void ExportMusicXml::calc_divisions() {
     // init
-    fractions.clear();
+    div_fractions_.clear();
 
     const auto il = score_->parts();
 
@@ -1189,7 +1190,7 @@ void ExportMusicXml::calc_divisions() {
                             LOGD() << "figuredbass tick " << fractionToStdString(fb->tick()) << " tickLen "
                                    << fractionToStdString(fb->ticks());
 #endif
-                            add_fraction(stretch(score_, st, m->tick()) * fb->ticks());
+                            add_div_fraction(stretch(score_, st, m->tick()) * fb->ticks());
                         }
                     }
 
@@ -1218,7 +1219,7 @@ void ExportMusicXml::calc_divisions() {
                         LOGD() << "chordrest tick " << fractionToStdString(el->tick()) << " tickLen"
                                << durElemTicksToStdString(*to_chord_rest(el));
 #endif
-                        add_fraction(stretch(score_, st, m->tick()) * l);
+                        add_div_fraction(stretch(score_, st, m->tick()) * l);
                         tick_ += l;
                     }
                 }
@@ -1230,7 +1231,7 @@ void ExportMusicXml::calc_divisions() {
 
     // compute divisions
     int divisions{4}; // ensure divisions > 0 for half and whole note
-    for (auto f : fractions) {
+    for (auto f : div_fractions_) {
         divisions = loia::lcm(divisions, f.denominator());
     }
     divisions /= 4;

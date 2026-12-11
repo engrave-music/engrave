@@ -242,6 +242,9 @@ struct EngineContext {
     const mu::iex::musicxml::MusicXmlConfiguration &music_xml() const;
 
 private:
+    // Created by audio(), which lives in engrave_audio_internal with the deleter it
+    // installs. A loia::Box<EngineAudio> member would make ~EngineContext (core)
+    // reference ~EngineAudio and pull the audio services into every core-only binary.
     mutable EngineAudio *audio_ = nullptr;
     mutable void (*audio_deleter_)(EngineAudio *) = nullptr;
     struct Impl;
@@ -254,6 +257,10 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, lo
 // Loads the .mscx of an MSCX directory (score_style.mss and META-INF/ beside
 // it, the layout of the score templates) with load_native_score's post-load steps.
 engrave::Result<ScoreProject> load_native_score_dir(const EngineContext &context, loia::StrView mscx_path);
+// The post-load steps every reader converges on: ties, MIDI wiring, master-score
+// setup, playback programs, LOAD normalization and automation. ENGINE_FAILURE
+// when the master score setup fails.
+engrave::Result<void> finish_load(mu::engraving::EngravingProject &project);
 engrave::Result<loia::String> export_native_score(const EngineContext &context, const ScoreProject &project, loia::StrView format,
                                                   int page);
 engrave::Result<loia::String> export_native_score(const EngineContext &context, const ScoreProject &project, loia::StrView format,
@@ -309,8 +316,8 @@ engrave::Result<void> import_guitarpro_score(mu::engraving::MasterScore *score, 
 export namespace engrave {
 
 // Imports an MNX document. Malformed input (invalid JSON, a schema violation or a semantic
-// error) is returned as an unexpected error message.
-loia::Expected<music::ScoreProject, loia::String> open_mnx(music::EngineContext &context, loia::StrView bytes);
+// error) is INVALID_INPUT; a failed post-load setup is finish_load's ENGINE_FAILURE.
+Result<music::ScoreProject> open_mnx(music::EngineContext &context, loia::StrView bytes);
 
 bool looks_like_xml(loia::StrView data);
 // The format the content identifies itself as, in this order: a zip whose

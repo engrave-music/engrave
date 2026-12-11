@@ -428,7 +428,7 @@ struct ChordDescription {
     inline ChordDescription() {}
 
     ChordDescription(int);
-    ChordDescription(const loia::String &);
+    ChordDescription(const loia::String &name, int private_id);
 
     inline loia::String quality() const { return quality_; }
 
@@ -493,7 +493,11 @@ public:
     loia::Vec<RenderAction> render_list_bass;
     loia::Vec<RenderAction> render_list_bass_offset;
     loia::Vec<ChordToken> chord_token_list;
-    static int private_id;
+
+    // Ids for descriptions without a file id (read without one, or generated from a harmony name).
+    // Each list counts down on its own, so ids never depend on other documents in the process; a
+    // copy continues from the original's position and unload() keeps counting to avoid reuse.
+    inline int take_private_id() { return --last_private_id_; }
 
     inline bool auto_adjust() const { return auto_adjust_; }
 
@@ -569,6 +573,7 @@ private:
     loia::String symbol_text_font_ = "";
 
     bool custom_chord_list_ = false; // if true, chordlist will be saved as part of score
+    int last_private_id_ = -1000;
 };
 
 // Callable as write::Write470Validator. An MSCZ export keeps the selected score's list in chordlist.xml;

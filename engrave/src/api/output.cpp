@@ -10,6 +10,21 @@ import engrave.engraving.dom;
 import engrave.internal;
 
 namespace engrave {
+
+ExportProgress export_progress() noexcept {
+    const auto *budget = muse::io::active_write_budget;
+    if (!budget) return {};
+    ExportProgress progress;
+    switch (budget->stage) {
+        case muse::io::WriteBudget::Stage::NONE: break;
+        case muse::io::WriteBudget::Stage::CONVERTING: progress.stage = ExportProgress::Stage::CONVERTING; break;
+        case muse::io::WriteBudget::Stage::SERIALIZING: progress.stage = ExportProgress::Stage::SERIALIZING; break;
+    }
+    if (progress.stage != ExportProgress::Stage::NONE) progress.units = budget->stage_units;
+    progress.working_bytes = budget->charged;
+    return progress;
+}
+
 namespace {
 
 loia::Vec<loia::u8> bytes_of(loia::StrView data) {

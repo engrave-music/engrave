@@ -69,7 +69,6 @@ MasterScore *ScoreRW::read_score(const loia::String &name, bool is_absolute_path
     score->set_file_path(path);
     const auto suffix = suffix_lower(path);
 
-    ScoreLoad sl;
     Err rv;
     if (suffix == "mscz" || suffix == "mscx") {
         rv = load_mscz_or_mscx(score, path);

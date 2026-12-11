@@ -4,7 +4,6 @@ export module engrave.engraving.rw:write;
 import loia;
 import muse.global;
 import engrave;
-import engrave.testing;
 import engrave.engraving.types;
 import engrave.engraving.dom;
 import :xml;
@@ -37,11 +36,9 @@ static_assert(loia::EffectTag<OnLossyFeature>);
 
 export extern "C++" {
 
-    namespace engrave::testing {
-    inline thread_local Write470Progress progress;
-    } // namespace engrave::testing
-
     namespace engrave::write470 {
+    // Test seam: the next build_write470_plan on this thread records this warning first, so tests can
+    // drive warning-identity validation with malformed ids. Production code never sets it.
     loia::Optional<ExportWarning> &warning_identity_test_fault();
 
     inline void set_warning_identity_test_fault(ExportWarning warning) { warning_identity_test_fault() = loia::move(warning); }

@@ -46,6 +46,23 @@ struct CaptureOptions {
     loia::Optional<loia::u64> max_working_bytes;
 };
 
+// Where the score export running on this thread is. Meaningful only inside a
+// CaptureOptions::cancelled callback; only the 4.70 compatibility writer
+// reports stages, so other exports and calls outside a capture see NONE.
+// Diagnostic only: reading it never changes what the export writes.
+struct ExportProgress {
+    enum struct Stage {
+        NONE,
+        CONVERTING,  // building the 4.70 conversion plan
+        SERIALIZING, // writing the converted score
+    };
+    Stage stage = Stage::NONE;
+    loia::u64 units = 0;         // work units completed in this stage; zero outside one
+    loia::u64 working_bytes = 0; // working-buffer bytes charged so far by this capture
+};
+
+ExportProgress export_progress() noexcept;
+
 struct ExportOptions {
     Format format = Format::MSCZ;
     bool midi_expand_repeats = true;
