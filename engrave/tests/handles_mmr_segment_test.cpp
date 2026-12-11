@@ -33,7 +33,7 @@ loia::String write_inline_score(MasterScore &master) {
 
 TEST("MmrOutput/BoundaryRenderDiscardAndTogglePreserveSource") {
     using namespace mu::engraving;
-    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/mmr-boundary.mscx"));
+    auto document = open_path(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/mmr-boundary.mscx"));
     REQUIRE(document);
     auto &master = master_of(**document);
     auto *first = master.first_measure();
@@ -111,7 +111,7 @@ TEST("MmrOutput/BoundaryRenderDiscardAndTogglePreserveSource") {
 
 TEST("SegmentOutput/MixedBarlineKeepsAuthoredContentAndSourceIdentity") {
     using namespace mu::engraving;
-    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/segment-purity.mscx"));
+    auto document = open_path(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/segment-purity.mscx"));
     REQUIRE(document);
     auto &master = master_of(**document);
     auto *measure = master.first_measure();

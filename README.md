@@ -187,7 +187,8 @@ Key options and environment requirements:
 - **Fresh output directory**: Always pass a new `--output` directory under `notes/runs/<name>` (never `.runtime/`, which holds runtime assets only).
 - **Quick vs. full**: `--quick` skips the `engine-audio` corpus check for faster per-step verification; run without `--quick` at milestones and engine bumps.
 - `--no-audio` runs the SoundFont-free gate, including 226 indexed outputs across 25 fixtures. Add `--goldens-only` to run just the manifest check and comparison.
-- **Build and caches**: The gate builds with Bazel (`xclang`) and installs `--pixi-manifest` (default: `pixi.toml`) if needed for Ubuntu test font fixtures. `--skip-build` reuses binaries already staged in `--build-dir` (the `engrave-mcp` wrapper uses this by default). `--repo-cache` and `--disk-cache` select Bazel cache directories (default: `build/.bazel_repo_cache` and `build/.bazel_disk_cache`).
+- **Build and caches**: The gate builds with Bazel (`xclang`) and installs `--pixi-manifest` (default: `pixi.toml`) if needed for Ubuntu test font fixtures. Staging copies the binaries the build event protocol reports into `--build-dir`, keeps an existing copy only when its SHA-256 matches, and fails when a reported output is missing or an `engine_tests` binary is not staged. `--skip-build` reuses binaries already staged in `--build-dir` (the `engrave-mcp` wrapper uses this by default). `--repo-cache` and `--disk-cache` select Bazel cache directories (default: `build/.bazel_repo_cache` and `build/.bazel_disk_cache`).
+- **Fixture root**: No checkout path is compiled into test binaries. They read fixtures from `ENGRAVE_TEST_SOURCE_ROOT` (the gate and CI export it), else the `bazel run` workspace, else the first engine checkout (or host checkout's `vendor/engrave`) above the executable or working directory. `engraving_playback_tests` takes `--engraving-data`/`ENGRAVING_TESTS_DATA_ROOT` or searches the same way.
 - **Persistent Bazel JVM for Windows agent sessions**: Register `tools/bazel_server_mcp.py` (stdlib-only stdio MCP server exposing `bazel_server_start` and `bazel_server_status`, with `--warm` background keepalive and `--project NAME=PATH` / `--config projects.json` mapping) in your IDE/agent MCP config so the Bazel JVM stays warm outside per-command Windows Job Objects.
 - **Standalone Python environment**: In a fork-only checkout, create a Python 3.13 venv and install pinned dependencies plus `engrave_testing` in editable mode:
   ```bash
@@ -214,8 +215,8 @@ python tests/integration/test_assets.py --binary build/gate/assets_test.exe --as
 
 `.github/workflows/ci.yml` runs on pushes to `main`, pull requests, and manual dispatch:
 
-- **`python-checks`**: Installs `tests/requirements.txt` and `pip install -e .`, then runs `tools/test_install_assets.py`, `tools/test_gen_pid_support.py`, `tools/gen_pid_support.py --check`, `tools/test_bazel_server_mcp.py`, `tools/test_prune_bazel_cache.py`, and `tools/mnx_codegen.py --check`.
-- **`build-test`** builds release unit tests and `example_embedder` on Windows and Linux with Bazel and hermetic `xclang`. It verifies runtime assets, then runs `engrave_core_tests`, `engrave_output_test` (with `tests/data/engine_audio/sine.sf2` and a generated second sine SoundFont), the MNX schema check, both upstream GTest suites, and the SoundFont-free golden comparison.
+- **`python-checks`**: Installs `tests/requirements.txt` and `pip install -e .`, then runs `tools/test_install_assets.py`, `tools/test_gen_pid_support.py`, `tools/gen_pid_support.py --check`, `tools/test_bazel_server_mcp.py`, `tools/test_prune_bazel_cache.py`, `tests/test_gate.py`, and `tools/mnx_codegen.py --check`.
+- **`build-test`** builds release unit tests and `example_embedder` on Windows and Linux with Bazel and hermetic `xclang`. It verifies runtime assets, then runs `cxxabi_partial_override_test` (weak allocator overload pairing), `engrave_core_tests`, `engrave_output_test` (with `tests/data/engine_audio/sine.sf2` and a generated second sine SoundFont), the MNX schema check, both upstream GTest suites, and the SoundFont-free golden comparison.
 - **`asan`** runs four shards of `engrave_core_tests`, two shards of `engrave_output_test` (with the two sine SoundFonts), the MNX schema check, both upstream GTest suites, and the SoundFont-free golden probes on Linux with ASan, LSan, and UBSan (`--config=asan`).
 - **`tsan`** runs two shards of `engrave_output_test` (with the two sine SoundFonts and `engrave_output_probe`) on Linux with ThreadSanitizer (`--config=tsan`), covering parallel audio synthesis, async encoding, background `PreparedAudio::run`, and multi-page PNG encoding. Each sanitizer job uses a disk cache key distinct from release.
 - The full gate with audio goldens and the audio corpus are manual milestone checks.
@@ -234,7 +235,7 @@ python tools/lint.py .
 python tools/setup_hooks.py
 ```
 
-The installed pre-commit hook checks staged blobs without modifying the index. Naming lint checks compiled owned translation units and rejects empty selections and `--fix`. Third-party directories are excluded.
+Modular units are linted through a scoped clice configuration written to `clice.local.toml` under `.clice` for the run, so a standalone checkout needs no `clice.toml`; do not add one, since clice would then isolate the engine from an enclosing host project. `.bazelignore` keeps Bazel and `tools/gen_module_deps.py` out of `build/`, `.pixi/`, `.runtime/`, and worktrees. The installed pre-commit hook checks staged blobs without modifying the index. Naming lint checks compiled owned translation units and rejects empty selections and `--fix`. Third-party directories are excluded.
 
 ## License
 

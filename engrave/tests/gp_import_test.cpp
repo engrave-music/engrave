@@ -41,7 +41,7 @@ const auto malformed_fixtures = [] {
 }();
 
 loia::String test_data() {
-    static const loia::String dir = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "src/importexport/guitarpro/tests/data");
+    static const loia::String dir = engrave::fs::join(engrave::test::source_root(), "src/importexport/guitarpro/tests/data");
     return dir;
 }
 

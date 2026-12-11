@@ -48,7 +48,7 @@ loia::String export_mscx_bytes(engrave::Document &doc) {
     return loia::String(reinterpret_cast<const char *>(exported->data()), exported->size());
 }
 
-loia::String fixture_path(loia::StrView rel) { return engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, rel); }
+loia::String fixture_path(loia::StrView rel) { return engrave::fs::join(engrave::test::source_root(), rel); }
 
 } // namespace
 

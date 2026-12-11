@@ -1,0 +1,7 @@
+# Local build trees, worktrees, runtime captures, and environments: Bazel package
+# discovery and tools/gen_module_deps.py walks never descend into them.
+build
+.worktrees
+.runtime
+.upstream
+.pixi

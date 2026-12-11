@@ -6,10 +6,47 @@ from pathlib import Path
 import gen_module_deps as gen
 
 
+class _Select:
+    """A configurable attribute: `base + select(branches) + ...` as a --noproto:flatten_selects selectorList."""
+
+    def __init__(self, base, *selects):
+        self.base = base
+        self.selects = selects
+
+    def attribute(self, name, value_key, convert):
+        elements = []
+        if self.base is not None:
+            entry = {"label": "//conditions:default", value_key: convert(self.base)}
+            elements.append({"entries": [entry], "hasDefaultValue": True})
+        for branches in self.selects:
+            entries = []
+            for label, value in branches.items():
+                entry = {"label": label}
+                if value:
+                    entry[value_key] = convert(value)
+                entries.append(entry)
+            elements.append({"entries": entries, "hasDefaultValue": "//conditions:default" in branches})
+        return {
+            "name": name,
+            "type": "SELECTOR_LIST",
+            "selectorList": {"elements": elements},
+            "explicitlySpecified": True,
+        }
+
+
+def _src_entries(value):
+    return [{"key": k, "value": v} for k, v in value.items()]
+
+
 def _rule(name, kind="cc_module_library", **attrs):
     attribute = []
     for key, value in attrs.items():
-        if key in ("interface", "module_name"):
+        if isinstance(value, _Select):
+            value_key, convert = (
+                ("stringListDictValue", _src_entries) if key == "src_imports" else ("stringListValue", list)
+            )
+            attribute.append(value.attribute(key, value_key, convert))
+        elif key in ("interface", "module_name"):
             value = "//:" + value if key == "interface" else value
             attribute.append({"name": key, "stringValue": value, "explicitlySpecified": True})
         elif key in ("partitions", "internal_partitions"):
@@ -51,6 +88,31 @@ class ScanTests(unittest.TestCase):
         self.assertEqual(conds["not_a"], (("A", False),))
         self.assertEqual(conds["bc"][0][0], "?")
         self.assertEqual(conds["never"], (("#const", False),))
+
+    def test_attributed_imports_are_dependencies(self):
+        unit = self.scan(
+            "export module m [[deprecated]];\n"
+            "import loia.core [[maybe_unused]];\n"
+            "export import :p [[a]] [[b(1)]] ;\n"
+            "import x.y : z [[c]];\n"
+        )
+        self.assertEqual(unit.declared, "m")
+        self.assertEqual([i.module for i in unit.imports], ["loia.core", ":p", "x.y:z"])
+
+    def test_malformed_import_declarations_fail_instead_of_dropping_the_edge(self):
+        for text in (
+            "import loia.core\n",
+            "import loia.core extra;\n",
+            "import a; import b;\n",
+            "export import loia.core [[maybe_unused]\n;\n",
+            "import :;\n",
+        ):
+            with self.subTest(text=text), self.assertRaisesRegex(gen.GenError, "malformed import declaration"):
+                self.scan("module;\nexport module m;\n" + text)
+
+    def test_import_as_an_ordinary_identifier_is_not_a_directive(self):
+        unit = self.scan("module m;\nimporter x;\nimport::f();\nimport(x);\nauto v = import;\n")
+        self.assertEqual(unit.imports, [])
 
 
 class GenerateTests(unittest.TestCase):
@@ -166,6 +228,108 @@ class GenerateTests(unittest.TestCase):
         self.assertIn(":a: implementation_deps lacks generated module providers ['@ext//:json']", errors)
         self.assertFalse(any("@other" in e for e in errors))
 
+    def wiring_errors(self, target):
+        _, result, targets, config = self.run_gen()
+        return [e for e in gen.check_wiring(targets, result, config) if e.startswith(f":{target}:")]
+
+    def test_wiring_keeps_select_branches_apart(self):
+        # b imports c only under HARNESS: the generated deps are [":a"] + select({harness: [":c"]}).
+        self.rules["b"]["deps"] = _Select(["//:a"], {"//bazel:harness": ["//:c"], "//conditions:default": []})
+        self.assertEqual(self.wiring_errors("b"), [])
+
+        self.rules["b"]["deps"] = ["//:a", "//:c"]
+        self.assertEqual(
+            self.wiring_errors("b"),
+            [
+                ":b: deps lists :c unconditionally, but the generated values list it under select "
+                "//bazel:harness; use the generated values",
+                ":b: deps lacks generated module providers [':c'] under select //bazel:harness",
+            ],
+        )
+
+        self.rules["b"]["deps"] = _Select(None, {"//bazel:harness": ["//:a", "//:c"], "//conditions:default": []})
+        self.assertEqual(
+            self.wiring_errors("b"),
+            [
+                ":b: deps lacks generated module providers [':a']",
+                ":b: deps lists :a under select //bazel:harness, but the generated values list it "
+                "unconditionally; use the generated values",
+            ],
+        )
+
+        self.rules["b"]["deps"] = _Select(["//:a"], {"//bazel:other": ["//:c"], "//conditions:default": []})
+        errors = self.wiring_errors("b")
+        self.assertIn(":b: deps lacks generated module providers [':c'] under select //bazel:harness", errors)
+        self.assertIn(
+            ":b: deps lists :c under select //bazel:other, but the generated values list it under select "
+            "//bazel:harness; use the generated values",
+            errors,
+        )
+
+    def test_unconditional_playback_iface_on_audio_internal_iface_is_rejected(self):
+        """Regression: comparing the union of all select() branches let this miswiring pass with 0 errors."""
+        (self.root / "engraving_playback.cppm").write_text(
+            "export module engrave.engraving.playback;\n", encoding="utf-8"
+        )
+        (self.root / "audio_internal.cppm").write_text(
+            "export module engrave.audio.internal;\nimport ext;\n"
+            "#ifdef HARNESS\nimport engrave.engraving.playback;\n#endif\n",
+            encoding="utf-8",
+        )
+        self.rules["engraving_playback_iface"] = dict(
+            interface="engraving_playback.cppm", module_name="engrave.engraving.playback"
+        )
+        audio = dict(interface="audio_internal.cppm", module_name="engrave.audio.internal")
+        self.rules["engrave_audio_internal_iface"] = audio
+        # BUILD: deps = MODULE_DEPS.get("engrave_audio_internal_iface", []) + [":engraving_playback_iface"]
+        audio["deps"] = _Select(
+            ["@ext//:ext", "//:engraving_playback_iface"],
+            {"//bazel:harness": ["//:engraving_playback_iface"], "//conditions:default": []},
+        )
+        self.assertEqual(
+            self.wiring_errors("engrave_audio_internal_iface"),
+            [
+                ":engrave_audio_internal_iface: deps lists :engraving_playback_iface unconditionally, but the "
+                "generated values list it under select //bazel:harness; use the generated values"
+            ],
+        )
+        audio["deps"] = _Select(
+            ["@ext//:ext"], {"//bazel:harness": ["//:engraving_playback_iface"], "//conditions:default": []}
+        )
+        self.assertEqual(self.wiring_errors("engrave_audio_internal_iface"), [])
+
+    def test_src_imports_select_is_compared_per_branch(self):
+        (self.root / "main.cpp").write_text("import b;\n#ifdef HARNESS\nimport c;\n#endif\n", encoding="utf-8")
+        branches = {"//bazel:harness": {"main.cpp": ["b", "c"]}, "//conditions:default": {"main.cpp": ["b"]}}
+        self.rules["main"]["src_imports"] = _Select(None, branches)
+        self.rules["main"]["implementation_deps"] = _Select(
+            ["//:b"], {"//bazel:harness": ["//:c"], "//conditions:default": []}
+        )
+        self.assertEqual(self.wiring_errors("main"), [])
+        branches["//bazel:harness"] = {"main.cpp": ["b"]}
+        self.assertEqual(self.wiring_errors("main"), [":main: src_imports differs from SRC_IMPORTS['main']"])
+        self.rules["main"]["src_imports"] = {"main.cpp": ["b", "c"]}
+        self.assertEqual(self.wiring_errors("main"), [":main: src_imports differs from SRC_IMPORTS['main']"])
+
+
+class QueryTests(unittest.TestCase):
+    def test_select_branches_and_host_spelled_condition_labels(self):
+        deps = _Select(
+            ["@engrave//:a", "@loia//:loia"], {"@engrave//bazel:harness": ["@engrave//:c"], "//conditions:default": []}
+        )
+        srcs = _Select(["@engrave//:t.cpp"], {"@platforms//os:windows": ["@engrave//:w.cpp"]})
+        rule = {
+            "name": "@engrave//:t",
+            "ruleClass": "cc_module_library",
+            "attribute": [
+                deps.attribute("deps", "stringListValue", list),
+                srcs.attribute("srcs", "stringListValue", list),
+            ],
+        }
+        targets = gen.parse_query([json.dumps({"type": "RULE", "rule": rule})], "@engrave//")
+        self.assertEqual(targets["t"].deps, {None: {":a", "@loia//:loia"}, "//bazel:harness": {":c"}})
+        self.assertEqual(targets["t"].srcs, ["t.cpp", "w.cpp"], "target facts take every branch")
+
 
 class CacheTests(unittest.TestCase):
     """The query is reused while its inputs are unchanged; unit scans are reused per source content."""
@@ -219,6 +383,28 @@ class CacheTests(unittest.TestCase):
         (self.root / "new.cpp").write_text("", encoding="utf-8")
         self.run_gen()
         self.assertEqual(self.queries, 3)
+
+    def test_generator_change_invalidates_cached_unit_scans(self):
+        self.run_gen()
+        scans = []
+        real_scan = gen.scan_text
+        real_digest = gen.generator_digest
+
+        def counting_scan(text, rel):
+            scans.append(rel)
+            return real_scan(text, rel)
+
+        gen.scan_text = counting_scan
+        try:
+            self.run_gen()
+            self.assertEqual(scans, [], "unchanged sources and generator reuse the cached scans")
+            gen.generator_digest = lambda: "edited scanner"
+            self.run_gen()
+            self.assertEqual(sorted(scans), ["a.cppm", "main.cpp"], "a scanner edit rescans every unit")
+            self.assertEqual(self.queries, 2, "and reruns the query")
+        finally:
+            gen.scan_text = real_scan
+            gen.generator_digest = real_digest
 
     def test_changed_import_line_is_rescanned_without_a_query(self):
         self.assertEqual(self.run_gen().src_imports["main"], {None: {"main.cpp": ["a"]}})

@@ -23,6 +23,7 @@ import engrave;
 import engrave.engraving.dom;
 import engrave.internal;
 import engrave.test_json;
+import engrave.test_source;
 
 namespace music::test {
 
@@ -42,8 +43,8 @@ loia::Vec<loia::String> g_retained_for_cleanup;
 loia::String g_assets;
 loia::String g_self;
 // The fonts directory of the Pixi environment providing Ubuntu test fonts (--native-fonts=);
-// by default the engine checkout's own environment.
-loia::String g_native_fonts = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, ".pixi/envs/default/fonts");
+// empty means the engine checkout's own environment.
+loia::String g_native_fonts;
 
 loia::String corpus_file(loia::StrView name) {
     for (const auto &path : g_corpus) {
@@ -616,7 +617,8 @@ TEST("RuntimeAssets/FontRegistrationRelayoutsExistingScoresWithoutAnEdit") {
 TEST("RuntimeAssets/RuntimeFamilyDrawingMatchesLayoutAcrossReplacements") {
     using namespace music::test;
     // Ubuntu is pinned via font-ttf-ubuntu in pixi.toml / pixi.lock.
-    const auto &fonts = g_native_fonts;
+    const loia::String fonts =
+        g_native_fonts.empty() ? engrave::fs::join(engrave::test::source_root(), ".pixi/envs/default/fonts") : g_native_fonts;
     REQUIRE(engrave::fs::is_regular_file(engrave::fs::join(fonts, "Ubuntu-M.ttf")), "pass --native-fonts=<pixi env>/fonts");
     const auto loaded_xml = engrave::fs::read_file_string(corpus_file("linked_parts.mscx"));
     REQUIRE(loaded_xml);

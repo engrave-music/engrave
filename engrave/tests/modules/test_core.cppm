@@ -22,6 +22,7 @@ export import engrave.engraving.playback;
 export import engrave.iex.musicxml;
 export import engrave.internal;
 export import engrave.test_json;
+export import engrave.test_source;
 
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -149,8 +150,6 @@ using mu::engraving::SegmentType;
 
 using mu::engraving::Staff;
 extern loia::String g_assets;
-extern loia::String g_inventory;
-extern loia::String g_source_root;
 extern loia::Vec<loia::String> g_corpus;
 extern loia::Vec<loia::String> g_engine_args;
 extern loia::String g_program;

@@ -739,8 +739,7 @@ TEST("PlaybackScoreBuilderTests/RendersFixtureNotesAndOptionalMetronome") {
 
 TEST("PlaybackScoreBuilderTests/BuilderCarriesDistinctPresets") {
     PlaybackScoreBuilderTests fx;
-    const loia::String fixture =
-        muse::text_ops::from_utf8(ENGRAVING_TESTS_DATA_ROOT) + "/../../../tests/data/playback_dod/cold_preset.mscx";
+    const loia::String fixture = ScoreRW::root_path() + "/../../../tests/data/playback_dod/cold_preset.mscx";
     const DeletePtr<MasterScore> score(ScoreRW::read_score(fixture, true));
     REQUIRE(score);
     score->init_automation();

@@ -184,7 +184,7 @@ TEST("Read/VoltaAndJumpReplayPublishesRepeatState") {
                      "tests/data/inputs/golden/repeat_with_2_voltas.mscx"},
           ReplayCase{"Jump", Pid::JUMP_TO, PropertyValue(loia::String("invalid-target")),
                      "src/engraving/tests/playback/playbackmodel_data/da_capo_al_fine/da_capo_al_fine.mscx"}}) {
-        auto document = open_path(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, fixture));
+        auto document = open_path(engrave::fs::join(engrave::test::source_root(), fixture));
         REQUIRE(document, "{}", type);
         auto &master = master_of(**document);
         EngravingItem *target = nullptr;
@@ -607,7 +607,7 @@ TEST("Read/MpeMidiExportRendersGuitarBendAndHonorsOptions") {
 
     // Defect 032: modern GuitarBend renders pitch-bend curves in MIDI export too.
     {
-        auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/bend.gp"));
+        auto opened = g_engine->open(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/golden/bend.gp"));
         REQUIRE(opened, "{}", opened.error().message.c_str());
         auto &doc = **opened;
         const auto rpn_on = doc.export_score({.format = engrave::Format::MIDI, .midi_rpns = true});
@@ -659,7 +659,7 @@ TEST("Read/MpeMidiExportRendersGuitarBendAndHonorsOptions") {
 
     // Repeat expansion toggle.
     {
-        auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/hairpins_and_repeats.mscx"));
+        auto opened = g_engine->open(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/golden/hairpins_and_repeats.mscx"));
         REQUIRE(opened, "{}", opened.error().message.c_str());
         const auto exp = (*opened)->export_score({.format = engrave::Format::MIDI, .midi_expand_repeats = true});
         const auto unexp = (*opened)->export_score({.format = engrave::Format::MIDI, .midi_expand_repeats = false});
@@ -851,7 +851,7 @@ TEST("Read/MatchesTheSemanticOracle") {
 }
 
 TEST("Read/FiltersAndPagingAgree") {
-    auto document = open_path(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/layout_elements.mscx"));
+    auto document = open_path(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/golden/layout_elements.mscx"));
     REQUIRE(document);
     const auto outline = (*document)->outline();
     REQUIRE(outline, "{}", outline.error().message.c_str());

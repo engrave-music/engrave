@@ -17,7 +17,7 @@ using namespace mu::engraving;
 
 namespace {
 
-loia::String jianpu_fixture() { return engrave::fs::join(g_source_root, "tests/data/inputs/jianpu-beam.mscx"); }
+loia::String jianpu_fixture() { return engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/jianpu-beam.mscx"); }
 
 loia::String jianpu_source_with(loia::StrView before_first_chord) {
     const auto xml = read_text(jianpu_fixture());

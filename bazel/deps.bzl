@@ -11,8 +11,9 @@ def _parse_cmake_var(text, name, default):
     return default
 
 def _engrave_config_impl(rctx):
-    engrave_dir = rctx.path(rctx.attr.version_cmake).dirname
-    source_root = str(engrave_dir).replace("\\", "/")
+    # The checkout path is only used to ask git for the revision; nothing generated here embeds it,
+    # so build outputs stay independent of where (or in which worktree) the engine is checked out.
+    source_root = str(rctx.path(rctx.attr.version_cmake).dirname).replace("\\", "/")
     version_text = rctx.read(rctx.attr.version_cmake)
     major = _parse_cmake_var(version_text, "MUSE_APP_VERSION_MAJOR", "5")
     minor = _parse_cmake_var(version_text, "MUSE_APP_VERSION_MINOR", "0")
@@ -57,10 +58,6 @@ const char *engrave_app_revision(void);
     rctx.file(
         "engrave_revision.cc",
         'extern "C" const char *engrave_app_revision() noexcept { return "%s"; }\n' % revision,
-    )
-    rctx.file(
-        "defs.bzl",
-        'ENGRAVE_SOURCE_ROOT = "%s"\nENGRAVING_TESTS_DATA_ROOT = "%s/src/engraving/tests"\n' % (source_root, source_root),
     )
     rctx.file(
         "BUILD.bazel",

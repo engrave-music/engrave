@@ -291,7 +291,7 @@ TEST("ExportMidi/ConcurrentGuitarBendsIsolateOnDynamicMelodicChannelsAndScaleWit
 }
 
 TEST("ExportMidi/WriteBudgetRejectsDuringPlaybackScoreConstruction") {
-    auto opened = engine().open(loia::String(ENGRAVE_TEST_SOURCE_ROOT) + "/tests/data/inputs/golden/bend.gp");
+    auto opened = engine().open(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/golden/bend.gp"));
     REQUIRE(opened, "{}", opened.error().message.c_str());
     auto &doc = **opened;
 

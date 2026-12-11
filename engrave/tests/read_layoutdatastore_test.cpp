@@ -172,7 +172,7 @@ TEST("LayoutDataStore/RepeatedDiscardRebuildPreservesMusicOverridesAndPublishedG
                                 "src/engraving/tests/playback/playbackeventsrenderer_data/trill_line_on_tied_notes.mscx",
                                 "src/engraving/tests/playback/playbackmodel_data/spanners/spanners.mscx"}) {
         INFO("{}", fixture);
-        auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, fixture));
+        auto opened = g_engine->open(engrave::fs::join(engrave::test::source_root(), fixture));
         REQUIRE(opened);
         expect_discard_rebuild_parity(**opened, master_of(**opened));
     }
@@ -267,7 +267,7 @@ TEST("LayoutDataStore/TeardownClearsBorrowersAndReusesRecursiveMeasureSlots") {
 
 TEST("LayoutDataStore/SingleOwnerChildrenLayoutCopiesAndSpannerTeardownStaySound") {
     using namespace mu::engraving;
-    auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/slurs.mscz"));
+    auto opened = g_engine->open(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/golden/slurs.mscz"));
     REQUIRE(opened);
     auto &document = **opened;
     auto &master = master_of(document);
@@ -392,7 +392,7 @@ TEST("LayoutDataStore/SingleOwnerChildrenLayoutCopiesAndSpannerTeardownStaySound
 
 TEST("LayoutBounds/SegmentRenderedTraversalMatchesOrderAndInvalidation") {
     using namespace mu::engraving;
-    const auto input_path = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/slurs.mscz");
+    const auto input_path = engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/golden/slurs.mscz");
     auto opened = g_engine->open(input_path);
     REQUIRE(opened);
     auto &document = **opened;

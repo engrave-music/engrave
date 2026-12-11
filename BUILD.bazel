@@ -1,4 +1,3 @@
-load("@engrave_config//:defs.bzl", "ENGRAVE_SOURCE_ROOT", "ENGRAVING_TESTS_DATA_ROOT")
 load("@loia//bazel:cc_modules.bzl", "cc_module_binary", "cc_module_library", "cc_module_test")
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("//bazel:defs.bzl", "ENGINE_COPTS", "ENGINE_LINKOPTS", "ENGINE_PLATFORM_DEFINES", "staged_binary_group", "win_manifest_library")
@@ -2089,9 +2088,8 @@ cc_module_library(
 # Engine test support modules and test / probe binaries
 # ---------------------------------------------------------------------------
 
-TEST_SOURCE_ROOT_DEFINE = 'ENGRAVE_TEST_SOURCE_ROOT="%s"' % ENGRAVE_SOURCE_ROOT
-
-ENGRAVING_DATA_ROOT_DEFINE = 'ENGRAVING_TESTS_DATA_ROOT="%s"' % ENGRAVING_TESTS_DATA_ROOT
+# Test binaries find the checkout at run time (engrave.test_source, music::test::find_engraving_data_dir):
+# no checkout path is compiled in, so one cached binary serves every worktree.
 
 cc_module_library(
     name = "engrave_test_env_iface",
@@ -2100,6 +2098,15 @@ cc_module_library(
     interface_copts = PURE_IFACE_COPTS,
     module_name = "engrave.test_env",
     deps = MODULE_DEPS.get("engrave_test_env_iface", []) + [":cxxabi_shim"],
+)
+
+cc_module_library(
+    name = "engrave_test_source_iface",
+    copts = ENGINE_COPTS,
+    interface = "engrave/tests/modules/test_source.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.test_source",
+    deps = MODULE_DEPS.get("engrave_test_source_iface", []),
 )
 
 cc_module_library(
@@ -2177,10 +2184,7 @@ cc_module_binary(
     ],
     copts = ENGINE_COPTS,
     implementation_deps = MODULE_IMPL_DEPS.get("engraving_playback_tests", []),
-    local_defines = [
-        "TEST_HAS_ENGRAVING=1",
-        ENGRAVING_DATA_ROOT_DEFINE,
-    ],
+    local_defines = ["TEST_HAS_ENGRAVING=1"],
     src_imports = SRC_IMPORTS.get("engraving_playback_tests", {}),
     deps = [
         ":engrave_core_internal",
@@ -2304,7 +2308,6 @@ cc_module_binary(
     ] + glob(["engrave/tests/harness/**/*.cpp"]),
     copts = ENGINE_COPTS,
     implementation_deps = MODULE_IMPL_DEPS.get("engrave_core_tests", []),
-    local_defines = [TEST_SOURCE_ROOT_DEFINE],
     src_imports = SRC_IMPORTS.get("engrave_core_tests", {}),
     deps = [
         ":engrave_core_internal",
@@ -2323,7 +2326,6 @@ cc_module_binary(
     ],
     copts = ENGINE_COPTS,
     implementation_deps = MODULE_IMPL_DEPS.get("engrave_output_test", []),
-    local_defines = [TEST_SOURCE_ROOT_DEFINE],
     src_imports = SRC_IMPORTS.get("engrave_output_test", {}),
     deps = [
         ":engrave_audio_internal",
@@ -2376,11 +2378,14 @@ cc_module_binary(
     ] + WIN_MANIFEST_DEPS,
 )
 
+# Everything tests/gate.py runs from its staging directory (gate.ENGINE_TEST_BINARIES).
 staged_binary_group(
     name = "engine_tests",
+    testonly = True,
     srcs = [
         ":archive_test",
         ":assets_test",
+        ":cxxabi_partial_override_test",
         ":engine_audio_probe",
         ":engrave_core_tests",
         ":engrave_output_probe",

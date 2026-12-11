@@ -1110,7 +1110,7 @@ TEST("ChordLineEdit/PathRoundTripAndLinkedReset") {
 
     // 2. Public ResetProperty("path") on default path keeps excerpt link intact.
     {
-        const auto source = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "engrave/tests/data/chordline-offsets/offsets-500.mscx");
+        const auto source = engrave::fs::join(engrave::test::source_root(), "engrave/tests/data/chordline-offsets/offsets-500.mscx");
         auto opened = g_engine->open(source);
         REQUIRE(opened);
         auto &doc = **opened;

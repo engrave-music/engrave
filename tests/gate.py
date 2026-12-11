@@ -17,6 +17,7 @@ import time
 import urllib.parse
 import urllib.request
 import zipfile
+from collections.abc import Iterable
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 
@@ -33,6 +34,24 @@ from engrave_testing.public_output import (
 )
 
 PROFILES = ("release", "dist", "debug", "releasedbg", "asan", "tsan")
+# Binaries of //:engine_tests the gate runs; staging fails when the build did not produce one.
+ENGINE_TEST_BINARIES = (
+    "archive_test",
+    "assets_test",
+    "cxxabi_partial_override_test",
+    "engine_audio_probe",
+    "engrave_core_tests",
+    "engrave_output_probe",
+    "engrave_output_test",
+    "engraving_playback_tests",
+    "example_embedder",
+    "excerpts_test",
+    "import_export_probe",
+    "mpe_tests",
+    "semantic_dump",
+    "write470_probe",
+)
+GOLDEN_BINARIES = ("engrave_output_probe", "semantic_dump")
 
 
 def _find_bazel(env_prefix: Path) -> str:
@@ -54,7 +73,34 @@ def _find_bazel(env_prefix: Path) -> str:
     raise RuntimeError("bazelisk/bazel not found; run `pixi install` or add bazel to PATH")
 
 
-def _stage_bep_outputs(bep_path: Path, out_dir: Path) -> None:
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _is_stageable(src: Path) -> bool:
+    """Whether a build output is a binary or runtime library the gate runs from the staging dir.
+
+    A missing output counts when its name allows it, so it is reported instead of skipped."""
+    if os.name == "nt":
+        return src.suffix.lower() in {".exe", ".dll"}
+    if src.suffix == ".so" or ".so." in src.name:
+        return True
+    if src.suffix in {".a", ".o", ".h", ".pch", ".pcm"}:
+        return False
+    return not src.exists() or os.access(src, os.X_OK)
+
+
+def _stage_bep_outputs(bep_path: Path, out_dir: Path, expected: Iterable[str] = ()) -> list[Path]:
+    """Copy the executables and runtime libraries a Bazel build reported in its BEP into `out_dir`.
+
+    Fails when the BEP names a file set it never defines, an output it names is missing, nothing
+    is staged, or an `expected` binary (base name without suffix) is not among the staged files.
+    A file already in `out_dir` is kept only when its content is identical (SHA-256), never on
+    matching size and mtime. Returns the staged destination paths."""
     named_sets: dict[str, dict] = {}
     root_ids: dict[str, list[str]] = {"default": [], "runtime_dynamic_libraries": []}
     for line in bep_path.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -75,12 +121,18 @@ def _stage_bep_outputs(bep_path: Path, out_dir: Path) -> None:
     visited: set[str] = set()
     # Default outputs take precedence over runtime files with the same basename.
     stack = root_ids["runtime_dynamic_libraries"] + root_ids["default"]
+    if not stack:
+        raise RuntimeError(f"{bep_path}: the build reported no output file sets to stage")
     files: list[Path] = []
+    undefined: list[str] = []
     while stack:
         sid = stack.pop()
-        if sid in visited or sid not in named_sets:
+        if sid in visited:
             continue
         visited.add(sid)
+        if sid not in named_sets:
+            undefined.append(sid)
+            continue
         node = named_sets[sid]
         for f in node.get("files", []):
             uri = f.get("uri")
@@ -92,32 +144,40 @@ def _stage_bep_outputs(bep_path: Path, out_dir: Path) -> None:
             if "id" in child:
                 stack.append(child["id"])
 
+    if undefined:
+        raise RuntimeError(f"{bep_path}: output file sets {sorted(undefined)} are referenced but never defined")
+
+    def fold(name: str) -> str:
+        return name.casefold() if os.name == "nt" else name
+
+    sources = [src for src in files if _is_stageable(src)]
+    missing = sorted({str(src) for src in sources if not src.is_file()})
+    if missing:
+        raise RuntimeError(f"{bep_path}: build outputs missing on disk: {missing}")
+    if not sources:
+        raise RuntimeError(f"{bep_path}: no executables or runtime libraries among {len(files)} reported output(s)")
+
     out_dir.mkdir(parents=True, exist_ok=True)
-    staged_names: set[str] = set()
-    for src in files:
-        if not src.is_file():
+    staged: dict[str, Path] = {}
+    for src in sources:
+        name = fold(src.name)
+        if name in staged:
             continue
-        if os.name == "nt" and src.suffix.lower() not in {".exe", ".dll"}:
-            continue
-        if os.name != "nt":
-            shared_library = src.suffix == ".so" or ".so." in src.name
-            if not shared_library and (src.suffix in {".a", ".o", ".h", ".pch", ".pcm"} or not os.access(src, os.X_OK)):
-                continue
-        name = src.name.casefold() if os.name == "nt" else src.name
-        if name in staged_names:
-            continue
-        staged_names.add(name)
         dst = out_dir / src.name
+        staged[name] = dst
+        if dst.is_file() and dst.stat().st_size == src.stat().st_size and _sha256(dst) == _sha256(src):
+            continue
         if dst.exists():
-            try:
-                if dst.stat().st_mtime_ns == src.stat().st_mtime_ns and dst.stat().st_size == src.stat().st_size:
-                    continue
-            except OSError:
-                pass
             os.chmod(dst, 0o755)
             dst.unlink()
         shutil.copy2(src, dst)
         os.chmod(dst, 0o755)
+
+    suffix = ".exe" if os.name == "nt" else ""
+    absent = sorted(name for name in expected if fold(name + suffix) not in staged)
+    if absent:
+        raise RuntimeError(f"{bep_path}: expected binaries were not staged: {absent}")
+    return list(staged.values())
 
 
 _PRODUCTION_SOURCE_EXTENSIONS = frozenset(
@@ -588,6 +648,8 @@ def main():
     os.environ["PYTHONPATH"] = os.pathsep.join(
         (str(REPO_ROOT / "tests"), str(REPO_ROOT / "tools"), os.environ.get("PYTHONPATH", ""))
     )
+    # Engine test binaries resolve their fixtures at run time (no checkout path is compiled in).
+    os.environ["ENGRAVE_TEST_SOURCE_ROOT"] = str(a.engine_source)
     lock = threading.Lock()
     records = []
     start = time.monotonic()
@@ -694,11 +756,11 @@ def main():
                     "--//bazel:playback_harness=false",
                     "--output_groups=+runtime_dynamic_libraries",
                     f"--build_event_json_file={bep_path}",
-                    *(["//:engrave_output_probe", "//:semantic_dump"] if a.goldens_only else ["//:engine_tests"]),
+                    *([f"//:{name}" for name in GOLDEN_BINARIES] if a.goldens_only else ["//:engine_tests"]),
                 ],
                 cwd=a.engine_source,
             )
-            _stage_bep_outputs(bep_path, a.build_dir)
+            _stage_bep_outputs(bep_path, a.build_dir, GOLDEN_BINARIES if a.goldens_only else ENGINE_TEST_BINARIES)
         finally:
             bep_path.unlink(missing_ok=True)
     sources = sorted((REPO_ROOT / "tests/data/inputs/golden").glob("*")) + [
@@ -986,6 +1048,21 @@ def main():
         dict(
             name="embedder",
             command=[a.build_dir / ("example_embedder" + suffix), a.assets, *sources],
+        )
+    )
+    # Weak cxxabi_shim allocator overloads must pair 1:1 with a partial operator new/delete override.
+    # Under ASan/TSan the override and count checks compile out and only alignment is checked.
+    tasks.append(
+        dict(
+            name="cxxabi-partial-override",
+            command=[a.build_dir / ("cxxabi_partial_override_test" + suffix)],
+        )
+    )
+    tasks.append(
+        dict(
+            name="gate-staging",
+            command=[sys.executable, "-B", REPO_ROOT / "tests/test_gate.py"],
+            cwd=REPO_ROOT / "tests",
         )
     )
     # Schema validation reads the import suite's export; it starts only after

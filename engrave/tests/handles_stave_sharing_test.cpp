@@ -12,7 +12,7 @@ using namespace handles_test;
 // staff's own C.
 TEST("StaveSharingOutput/SharedJianpuDigitsCountFromTheMappedOriginKey") {
     using namespace mu::engraving;
-    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
+    auto xml = read_text(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/stave-sharing.mscx"));
     constexpr loia::StrView jianpu = R"(<StaffType group="jianpu"><name>jianpu</name><lines>0</lines></StaffType>)";
     for (const loia::StrView eid : {"<eid>B_B</eid>", "<eid>C_C</eid>"}) {
         const auto pos = xml.find(eid);
@@ -96,7 +96,7 @@ TEST("StaveSharingOutput/SharedJianpuDigitsCountFromTheMappedOriginKey") {
 
 TEST("StaveSharingOutput/UnisonRenderingPreservesAuthoredSourceAndHandles") {
     using namespace mu::engraving;
-    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
+    auto document = open_path(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/stave-sharing.mscx"));
     REQUIRE(document);
     auto &master = master_of(**document);
     REQUIRE(master.shared_parts().size() == 1u);
@@ -149,7 +149,7 @@ TEST("StaveSharingOutput/UnisonRenderingPreservesAuthoredSourceAndHandles") {
 
 TEST("StaveSharingOutput/TiesAndSlursRemainOutsideSourceSpannerMembership") {
     using namespace mu::engraving;
-    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
+    auto document = open_path(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/stave-sharing.mscx"));
     REQUIRE(document);
     auto &master = master_of(**document);
     auto *first = master.first_measure()->first(SegmentType::CHORD_REST);
@@ -197,7 +197,7 @@ TEST("StaveSharingOutput/TiesAndSlursRemainOutsideSourceSpannerMembership") {
 
 TEST("StaveSharingOutput/StaffEditsRebaseAuthoredTracksAcrossCheckpointRestoreAndSave") {
     using namespace mu::engraving;
-    auto xml = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
+    auto xml = read_text(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/stave-sharing.mscx"));
     for (int id = 4; id >= 1; --id) {
         const auto tag = loia::format("<Staff id=\"{}\">", id);
         const auto pos = xml.find(tag);
@@ -272,7 +272,7 @@ TEST("StaveSharingOutput/StaffEditsRebaseAuthoredTracksAcrossCheckpointRestoreAn
 
 TEST("StaveSharingOutput/InvalidAuthoredMapsKeepAllOriginNotesVisible") {
     using namespace mu::engraving;
-    const auto source = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
+    const auto source = read_text(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/stave-sharing.mscx"));
     for (const loia::StrView entries : {
              "",
              R"(<trackMap origin="8" shared="4"/>)",
@@ -301,7 +301,7 @@ TEST("StaveSharingOutput/InvalidAuthoredMapsKeepAllOriginNotesVisible") {
 
 TEST("StaveSharingOutput/CrossingSlurResolvesEachEndpointAndHairpinStaysOnStaff") {
     using namespace mu::engraving;
-    const auto source = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/stave-sharing.mscx"));
+    const auto source = read_text(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/stave-sharing.mscx"));
     for (bool system_break : {false, true}) {
         INFO("{}", system_break);
         auto xml = source;

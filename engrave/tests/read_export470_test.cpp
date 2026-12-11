@@ -18,7 +18,7 @@ constexpr loia::StrView k_rest_measure = "<Measure><voice><Rest><durationType>me
 loia::String write470_sibling(loia::StrView name) { return engrave::fs::join(engrave::fs::parent_path(write470_fixture()), name); }
 
 loia::String golden_file(loia::StrView name) {
-    return engrave::fs::join(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden"), name);
+    return engrave::fs::join(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/golden"), name);
 }
 
 loia::String save_xml(const loia::XmlDocument &doc) { return doc.to_string(); }

@@ -13,10 +13,6 @@ namespace handles_test {
 
 loia::String g_assets;
 
-loia::String g_inventory = ENGRAVE_TEST_SOURCE_ROOT "/engrave/tests/handle_inventory.json";
-
-loia::String g_source_root = ENGRAVE_TEST_SOURCE_ROOT;
-
 loia::Vec<loia::String> g_corpus;
 
 loia::Vec<loia::String> g_engine_args;
@@ -192,7 +188,7 @@ bool written_by_engine(loia::StrView path) {
 
 // Translate the historical composition input, including its part/instrument metadata.
 loia::String composition_input() {
-    const loia::String raw = read_text(engrave::fs::join(g_source_root, "tests/data/inputs/golden/created.json"));
+    const loia::String raw = read_text(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/golden/created.json"));
     const auto score = music::parse_json(raw);
     if (!score) loia::panic("invalid created.json");
     const auto escaped = [](const music::Json &value) { return muse::text_ops::xml_escape(music::json_as<loia::String>(value)); };

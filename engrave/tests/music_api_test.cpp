@@ -1351,7 +1351,8 @@ TEST("MusicWrite/RejectionLeavesEarlierLanesUnchanged") {
 }
 
 TEST("MusicWrite/LinkedStaffLanesCannotOverlap") {
-    auto document = test::core_env().engine->open(loia::String(ENGRAVE_TEST_SOURCE_ROOT) + "/tests/data/inputs/golden/linked_parts.mscx");
+    auto document =
+        test::core_env().engine->open(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/golden/linked_parts.mscx"));
     REQUIRE(document);
     auto &master = read_test::master_of(**document);
     REQUIRE(master.staff(0)->has_links());

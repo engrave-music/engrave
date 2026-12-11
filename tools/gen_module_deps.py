@@ -14,8 +14,9 @@ gets three generated values, keyed by target name:
 Target facts (srcs, interface, module_name, partitions, internal_partitions, local_defines)
 come from `bazel query ... --output=streamed_jsonproto`. Unit facts come from the sources:
 `export module X;`, `module X;`, `module X:p;`, `[export] import X;` and `import :p;`
-(resolved against the unit's primary module). A non-partition implementation unit
-`module X;` imports X implicitly. Modules from other repositories map to labels through
+(resolved against the unit's primary module), each optionally with attributes
+(`import X [[maybe_unused]];`); any other line the preprocessor would read as an import
+directive is an error. A non-partition implementation unit `module X;` imports X implicitly. Modules from other repositories map to labels through
 the package's config file (default <package>/bazel/module_deps.json):
 
   {
@@ -37,13 +38,16 @@ BUILD reads the values with `MODULE_DEPS.get("t", [])`, `MODULE_IMPL_DEPS.get("t
     tools/gen_module_deps.py --package-root .            rewrite bazel/module_deps.bzl
     tools/gen_module_deps.py --package-root . --check    exit 1 with a diff when stale, or
                                                          when BUILD does not use the values
-    ... --cache-dir DIR                                  reuse the query while BUILD/.bzl files and
-                                                         file names are unchanged, and the scans
-                                                         of unchanged sources
+    ... --cache-dir DIR                                  reuse the query while the generator,
+                                                         BUILD/.bzl files and file names are
+                                                         unchanged, and the scans of unchanged
+                                                         sources by an unchanged generator
 
---check (never cached) also verifies the BUILD wiring: each target's deps / implementation_deps
-contain the generated providers, no other module provider is listed by hand, src_imports
-matches, and every key BUILD reads names a module target.
+--check (never cached) also verifies the BUILD wiring per select() branch (the query keeps
+branches with --noproto:flatten_selects): each target's deps / implementation_deps list the
+generated providers in the same branch (unconditional or under the same config_setting), no
+other module provider is listed by hand, src_imports matches, and every key BUILD reads names a
+module target.
 Output is deterministic: sorted keys and labels, LF endings.
 """
 
@@ -69,13 +73,20 @@ DEFAULT_OUTPUT = "bazel/module_deps.bzl"
 _IDENT = r"[A-Za-z_]\w*"
 _MODULE_NAME = rf"{_IDENT}(?:\s*\.\s*{_IDENT})*"
 _MODULE_DECL = re.compile(
-    rf"^\s*(export\s+)?module\s+({_MODULE_NAME})\s*(?::\s*({_MODULE_NAME}))?\s*(?:\[\[.*\]\])?\s*;"
+    rf"^\s*(export\s+)?module\s+({_MODULE_NAME})\s*(?::\s*({_MODULE_NAME}))?\s*(?:\[\[.*?\]\]\s*)*;"
 )
 _MODULE_OTHER = re.compile(r"^\s*(?:export\s+)?module\s*(?::\s*private\s*)?;")
+# An attribute-specifier-seq may follow the module name (`import loia.core [[maybe_unused]];`).
+_ATTRIBUTES = r"(?:\s*\[\[.*?\]\])*"
 _IMPORT = re.compile(
-    rf"^\s*(?:export\s+)?import\s+(?::\s*({_MODULE_NAME})|({_MODULE_NAME})(?:\s*:\s*({_MODULE_NAME}))?)\s*;"
+    rf"^\s*(?:export\s+)?import(?:\s*:\s*({_MODULE_NAME})|\s+({_MODULE_NAME})(?:\s*:\s*({_MODULE_NAME}))?)"
+    rf"{_ATTRIBUTES}\s*;\s*$"
 )
 _HEADER_UNIT = re.compile(r"^\s*(?:export\s+)?import\s*[<\"]")
+# A line the preprocessor treats as an import directive: `import` followed on the same line by an
+# identifier, `:` (not `::`), `<` or `"`. Anything of that shape _IMPORT does not parse is an error,
+# never a silently dropped dependency.
+_IMPORT_LIKE = re.compile(r"^\s*(?:export\s+)?import(?:\s+[A-Za-z_]|\s*:(?!:)|\s*[<\"])")
 _DIRECTIVE = re.compile(r"^\s*#\s*(\w+)\s*(.*)$")
 _DEFINED = re.compile(rf"^(!?)\s*defined\s*(?:\(\s*({_IDENT})\s*\)|\s+({_IDENT}))$")
 _RAW_PREFIX = re.compile(r"(?:u8|u|U|L)?R$")
@@ -243,6 +254,8 @@ def scan_text(text: str, rel: str) -> Unit:
             continue
         if _HEADER_UNIT.match(line):
             raise GenError(f"{rel}:{start + 1}: header units are not supported: {line.strip()}")
+        if _IMPORT_LIKE.match(line):
+            raise GenError(f"{rel}:{start + 1}: malformed import declaration: {line.strip()}")
     return unit
 
 
@@ -274,9 +287,36 @@ class Target:
     partitions: dict[str, str]  # src -> module name
     internal_partitions: dict[str, str]
     local_defines: set[str]
-    deps: list[str]
-    implementation_deps: list[str]
-    src_imports: dict[str, list[str]] | None
+    # Label lists keep their select() structure: condition label (None: unconditional) -> labels.
+    deps: dict[str | None, set[str]]
+    implementation_deps: dict[str | None, set[str]]
+    # Condition label (None: unconditional or //conditions:default) -> {src: modules}.
+    src_imports: dict[str | None, dict[str, list[str]]] | None
+
+
+DEFAULT_CONDITION = "//conditions:default"
+
+
+def _attr_branches(attr: dict, value_key: str) -> list[tuple[str | None, object]]:
+    """(condition, value) pairs of a query attribute, select() branches included.
+
+    The query runs with --noproto:flatten_selects, so a configurable attribute arrives as a
+    selectorList whose elements are concatenated. A select() element that has only a
+    //conditions:default branch is unconditional (None); every other branch keeps its condition.
+    """
+    selector = attr.get("selectorList")
+    if selector is None:
+        return [(None, attr[value_key])] if value_key in attr else []
+    branches: list[tuple[str | None, object]] = []
+    for element in selector.get("elements", []):
+        entries = element.get("entries", [])
+        only_default = all(e.get("label") == DEFAULT_CONDITION for e in entries)
+        for entry in entries:
+            if value_key not in entry:
+                continue
+            condition = None if only_default else entry.get("label")
+            branches.append((condition, entry[value_key]))
+    return branches
 
 
 def _attr_map(rule: dict) -> dict[str, dict]:
@@ -293,7 +333,12 @@ def parse_query(lines: list[str], package: str) -> dict[str, Target]:
         return label[len(prefix) :]
 
     def dep_label(label: str) -> str:
-        return ":" + label[len(prefix) :] if label.startswith(prefix) else normalize_label(label)
+        if label.startswith(prefix):
+            return ":" + label[len(prefix) :]
+        if package != "//" and label.startswith(package):
+            # `@engrave//bazel:x` seen from the host is `//bazel:x` in the package's own spelling.
+            label = "//" + label[len(package) :]
+        return normalize_label(label)
 
     targets: dict[str, Target] = {}
     for raw in lines:
@@ -306,11 +351,24 @@ def parse_query(lines: list[str], package: str) -> dict[str, Target]:
         attrs = _attr_map(rule)
 
         def strings(name: str) -> list[str]:
-            return list(attrs.get(name, {}).get("stringListValue", []))
+            # Every branch counts for target facts (sources, defines), as with a flattened select.
+            values: list[str] = []
+            for _, branch in _attr_branches(attrs.get(name, {}), "stringListValue"):
+                values += [v for v in branch if v not in values]
+            return values
+
+        def labels(name: str) -> dict[str | None, set[str]]:
+            out: dict[str | None, set[str]] = {}
+            for condition, branch in _attr_branches(attrs.get(name, {}), "stringListValue"):
+                key = None if condition is None else dep_label(condition)
+                out.setdefault(key, set()).update(dep_label(d) for d in branch)
+            return out
 
         def keyed(name: str) -> dict[str, str]:
-            entries = attrs.get(name, {}).get("labelKeyedStringDictValue", [])
-            return {local(e["key"]): e["value"] for e in entries}
+            out: dict[str, str] = {}
+            for _, entries in _attr_branches(attrs.get(name, {}), "labelKeyedStringDictValue"):
+                out.update({local(e["key"]): e["value"] for e in entries})
+            return out
 
         name = local(rule["name"])
         interface = attrs.get("interface", {}).get("stringValue") or None
@@ -318,7 +376,10 @@ def parse_query(lines: list[str], package: str) -> dict[str, Target]:
         src_imports_attr = attrs.get("src_imports", {})
         src_imports = None
         if src_imports_attr.get("explicitlySpecified"):
-            src_imports = {e["key"]: list(e.get("value", [])) for e in src_imports_attr.get("stringListDictValue", [])}
+            src_imports = {}
+            for condition, entries in _attr_branches(src_imports_attr, "stringListDictValue"):
+                key = None if condition in (None, DEFAULT_CONDITION) else dep_label(condition)
+                src_imports.setdefault(key, {}).update({e["key"]: list(e.get("value", [])) for e in entries})
         targets[name] = Target(
             name=name,
             kind=rule["ruleClass"],
@@ -328,8 +389,8 @@ def parse_query(lines: list[str], package: str) -> dict[str, Target]:
             partitions=keyed("partitions"),
             internal_partitions=keyed("internal_partitions"),
             local_defines={d.split("=", 1)[0] for d in strings("local_defines")},
-            deps=[dep_label(d) for d in strings("deps")],
-            implementation_deps=[dep_label(d) for d in strings("implementation_deps")],
+            deps=labels("deps"),
+            implementation_deps=labels("implementation_deps"),
             src_imports=src_imports,
         )
     if not targets:
@@ -339,7 +400,8 @@ def parse_query(lines: list[str], package: str) -> dict[str, Target]:
 
 def run_query(bazel: str, workspace: Path, package: str, startup: list[str], query_args: list[str]) -> list[str]:
     expr = f'kind("{"|".join(RULE_KINDS)}", {package}:*)'
-    cmd = [bazel, *startup, "query", *query_args, "--output=streamed_jsonproto", expr]
+    # Keep select() branches: the wiring check compares each configuration's providers.
+    cmd = [bazel, *startup, "query", *query_args, "--output=streamed_jsonproto", "--noproto:flatten_selects", expr]
     r = subprocess.run(cmd, cwd=workspace, capture_output=True, text=True, encoding="utf-8", check=False)
     if r.returncode != 0:
         raise GenError(f"bazel query failed ({r.returncode}): {' '.join(cmd)}\n{r.stderr[-6000:]}")
@@ -594,7 +656,17 @@ def render(result: Result, regenerate: str) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _branch_name(condition: str | None) -> str:
+    return "unconditionally" if condition is None else f"under select {condition}"
+
+
 def check_wiring(targets: dict[str, Target], result: Result, config: Config) -> list[str]:
+    """Compare BUILD wiring with the generated values branch by branch.
+
+    A provider the generator selects under a config_setting must sit in that select() branch,
+    and an unconditional provider outside any select(); a union over all branches would let an
+    unconditional edge stand in for a conditional one (or the reverse) unnoticed.
+    """
     provider_labels = {":" + t.name for t in targets.values() if t.module_name or t.partitions}
     provider_labels |= {normalize_label(label) for label in config.externals.values()}
     errors: list[str] = []
@@ -603,22 +675,45 @@ def check_wiring(targets: dict[str, Target], result: Result, config: Config) -> 
             ("deps", t.deps, result.deps[t.name]),
             ("implementation_deps", t.implementation_deps, result.impl_deps[t.name]),
         ):
-            want = {normalize_label(label) for labels in variants.values() for label in labels}
-            have = set(actual)
-            missing = sorted(want - have)
-            extra = sorted(label for label in have - want if label in provider_labels)
-            if missing:
-                errors.append(f":{t.name}: {attr} lacks generated module providers {missing}")
-            if extra:
-                errors.append(f":{t.name}: {attr} lists module providers by hand {extra}; use the generated values")
+            want = {
+                None if k is None else normalize_label(k): {normalize_label(label) for label in v}
+                for k, v in variants.items()
+            }
+            have = {k: set(v) for k, v in actual.items()}
+            wanted_somewhere = {label for labels in want.values() for label in labels}
+            for condition in sorted(want.keys() | have.keys(), key=lambda k: (k is not None, k or "")):
+                wanted = want.get(condition, set())
+                listed = have.get(condition, set())
+                missing = sorted(wanted - listed)
+                extra = sorted(label for label in listed - wanted if label in provider_labels)
+                where = "" if condition is None else f" under select {condition}"
+                if missing:
+                    errors.append(f":{t.name}: {attr} lacks generated module providers {missing}{where}")
+                misplaced = [label for label in extra if label in wanted_somewhere]
+                by_hand = [label for label in extra if label not in wanted_somewhere]
+                if by_hand:
+                    errors.append(
+                        f":{t.name}: {attr} lists module providers by hand {by_hand}{where}; use the generated values"
+                    )
+                for label in misplaced:
+                    expected = sorted(
+                        (_branch_name(k) for k, v in want.items() if label in v), key=lambda n: n != "unconditionally"
+                    )
+                    errors.append(
+                        f":{t.name}: {attr} lists {label} {_branch_name(condition)}, but the generated values "
+                        f"list it {' and '.join(expected)}; use the generated values"
+                    )
         variants = result.src_imports.get(t.name)
         if variants is None:
             if t.src_imports:
                 errors.append(f":{t.name}: sets src_imports but has no C++ sources")
         elif t.src_imports is None:
             errors.append(f":{t.name}: missing src_imports = SRC_IMPORTS[{t.name!r}]")
-        elif len(variants) == 1 and {k: sorted(v) for k, v in t.src_imports.items()} != variants[None]:
-            errors.append(f":{t.name}: src_imports differs from SRC_IMPORTS[{t.name!r}]")
+        else:
+            want_src = {None if k is None else normalize_label(k): v for k, v in variants.items()}
+            have_src = {k: {src: sorted(mods) for src, mods in v.items()} for k, v in t.src_imports.items()}
+            if want_src != have_src:
+                errors.append(f":{t.name}: src_imports differs from SRC_IMPORTS[{t.name!r}]")
     return errors
 
 
@@ -647,8 +742,14 @@ def missing_entries(current: str, result: Result) -> list[str]:
 # Cache (regeneration without --check)
 # ---------------------------------------------------------------------------
 
-CACHE_VERSION = 1
+CACHE_VERSION = 2
 _WORKSPACE_FILES = ("MODULE.bazel", "MODULE.bazel.lock", ".bazelrc", "user.bazelrc")
+
+
+def generator_digest() -> str:
+    """Digest of this generator: cached query results and unit scans are only as good as the code
+    that produced them, so a scanner or parser edit invalidates both."""
+    return hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 
 
 def _ignored_dirs(root: Path) -> set[str]:
@@ -671,7 +772,7 @@ def query_key(root: Path, workspace: Path, output: Path, config: Path, args: arg
             h.update(part.encode("utf-8") if isinstance(part, str) else part)
             h.update(b"\0")
 
-    add(str(CACHE_VERSION), Path(__file__).read_bytes(), args.package, *args.startup_arg, "|", *args.query_arg)
+    add(str(CACHE_VERSION), generator_digest(), args.package, *args.startup_arg, "|", *args.query_arg)
     for name in _WORKSPACE_FILES:
         path = workspace / name
         add(name, path.read_bytes() if path.is_file() else b"<none>")
@@ -757,7 +858,9 @@ def generate(args: argparse.Namespace) -> tuple[str, Result, dict[str, Target], 
         else:
             lines = run_query(args.bazel or find_bazel(), workspace, args.package, args.startup_arg, args.query_arg)
     targets = parse_query(lines, args.package)
-    cached_units = cache.get("units", {})
+    generator = generator_digest()
+    # Unit scans are keyed on the source digest and on the scanner that produced them.
+    cached_units = cache.get("units", {}) if cache.get("generator") == generator else {}
     units: dict[str, Unit] = {}
     unit_cache: dict[str, list] = {}
     for t in targets.values():
@@ -776,7 +879,10 @@ def generate(args: argparse.Namespace) -> tuple[str, Result, dict[str, Target], 
             unit_cache[rel] = [digest, _unit_to_json(units[rel])]
     result = resolve(targets, units, config)
     if cache_path is not None and key is not None:
-        _write_cache(cache_path, {"version": CACHE_VERSION, "query_key": key, "query": lines, "units": unit_cache})
+        _write_cache(
+            cache_path,
+            {"version": CACHE_VERSION, "generator": generator, "query_key": key, "query": lines, "units": unit_cache},
+        )
     regenerate = "python tools/gen_module_deps.py --package-root ."
     if args.regenerate_hint:
         regenerate = args.regenerate_hint

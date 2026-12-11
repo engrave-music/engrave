@@ -53,12 +53,12 @@ loia::String find_assets_dir(loia::StrView hint) {
     }
 
     // 3. Relative paths from current working directory
-    constexpr loia::Array<loia::StrView, 3> kAssetCandidates = {
+    constexpr loia::Array<loia::StrView, 3> asset_candidates = {
         loia::StrView(".runtime/assets"),
         loia::StrView("../.runtime/assets"),
         loia::StrView("../../.runtime/assets"),
     };
-    for (const loia::StrView candidate : kAssetCandidates) {
+    for (const loia::StrView candidate : asset_candidates) {
         if (is_valid_assets_dir(candidate)) {
             return normalize_path(candidate);
         }
@@ -87,25 +87,38 @@ loia::String find_engraving_data_dir(loia::StrView hint) {
         }
     }
 
-    // 3. Compile-time definition if specified by the build system
-#ifdef ENGRAVING_TESTS_DATA_ROOT
-    {
-        const loia::StrView p(ENGRAVING_TESTS_DATA_ROOT);
-        if (is_valid_engraving_data_dir(p)) {
-            return normalize_path(p);
+    // 3. Upward from the executable: a binary staged inside an engine or host checkout (build/<dir>/).
+    //    No checkout path is compiled in, so binaries stay relocatable and cacheable across worktrees.
+    constexpr loia::Array<loia::StrView, 2> checkout_data_dirs = {
+        loia::StrView("src/engraving/tests"),
+        loia::StrView("vendor/engrave/src/engraving/tests"),
+    };
+    if (auto exe = loia::env::exe_path()) {
+        loia::String dir = engrave::fs::lexically_normal(engrave::fs::parent(*exe));
+        while (!dir.empty()) {
+            for (const loia::StrView rel : checkout_data_dirs) {
+                const loia::String candidate = engrave::fs::join(dir, rel);
+                if (is_valid_engraving_data_dir(candidate)) {
+                    return normalize_path(candidate);
+                }
+            }
+            const loia::StrView up = engrave::fs::parent(dir);
+            if (up.size() >= dir.size()) {
+                break;
+            }
+            dir = loia::String(up);
         }
     }
-#endif
 
     // 4. Relative paths from current working directory
-    constexpr loia::Array<loia::StrView, 5> kDataCandidates = {
+    constexpr loia::Array<loia::StrView, 5> data_candidates = {
         loia::StrView("src/engraving/tests"),
         loia::StrView("../src/engraving/tests"),
         loia::StrView("vendor/engrave/src/engraving/tests"),
         loia::StrView("../vendor/engrave/src/engraving/tests"),
         loia::StrView("../../vendor/engrave/src/engraving/tests"),
     };
-    for (const loia::StrView candidate : kDataCandidates) {
+    for (const loia::StrView candidate : data_candidates) {
         if (is_valid_engraving_data_dir(candidate)) {
             return normalize_path(candidate);
         }

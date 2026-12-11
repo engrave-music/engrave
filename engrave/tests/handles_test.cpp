@@ -16,6 +16,7 @@ import engrave.test_core;
 using namespace handles_test;
 
 TEST("Handles/H1Inventory") {
+    const loia::String inventory_path = engrave::fs::join(engrave::test::source_root(), "engrave/tests/handle_inventory.json");
     REQUIRE(!g_corpus.empty());
     loia::BTreeMap<loia::String, Evidence> evidence;
 
@@ -67,8 +68,8 @@ TEST("Handles/H1Inventory") {
         loia::JsonObject types = loia::JsonObject::sorted();
         // A row this run did not see is kept: the corpus a regeneration is run with is no
         // reason to forget what the walk was measured to do with a type.
-        if (engrave::fs::is_regular_file(g_inventory)) {
-            const loia::String old_text = read_text(g_inventory);
+        if (engrave::fs::is_regular_file(inventory_path)) {
+            const loia::String old_text = read_text(inventory_path);
             const auto old = music::parse_sorted_json(old_text.view());
             if (old && old->contains("types")) {
                 int kept = 0;
@@ -88,18 +89,18 @@ TEST("Handles/H1Inventory") {
             {"types", music::Json(loia::move(types))},
         });
         const loia::String dumped = music::dump_json(document, 2) + '\n';
-        REQUIRE(engrave::fs::write_file_string(g_inventory, dumped));
-        loia::println("wrote {} types to {}", observed.size(), g_inventory);
+        REQUIRE(engrave::fs::write_file_string(inventory_path, dumped));
+        loia::println("wrote {} types to {}", observed.size(), inventory_path);
         return;
     }
 
-    REQUIRE(engrave::fs::is_regular_file(g_inventory), "no {}; run --update-inventory", g_inventory.c_str());
-    const loia::String inventory_text = read_text(g_inventory);
+    REQUIRE(engrave::fs::is_regular_file(inventory_path), "no {}; run --update-inventory", inventory_path.c_str());
+    const loia::String inventory_text = read_text(inventory_path);
     const auto inventory = music::parse_sorted_json(inventory_text.view());
-    REQUIRE(inventory, "{} is not JSON", g_inventory.c_str());
+    REQUIRE(inventory, "{} is not JSON", inventory_path.c_str());
     const auto &declared = music::json_at(*inventory, "types");
     for (const auto &[type, value] : observed) {
-        REQUIRE(declared.contains(type.view()), "{} is unclassified ({}); add it to {}", type, value, g_inventory.c_str());
+        REQUIRE(declared.contains(type.view()), "{} is unclassified ({}); add it to {}", type, value, inventory_path.c_str());
         CHECK(music::json_as<loia::String>(music::json_at(declared, type.view())) == value, "the class of {} changed", type);
     }
     for (const auto &[type, value] : declared.members()) {
@@ -925,7 +926,7 @@ TEST("Handles/ClosedDocumentHandlesCannotResolveAfterReopen") {
 }
 
 TEST("Handles/BatchDiffRetainsDestroyedIdentityAcrossSlotReuse") {
-    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/hairpins_and_repeats.mscx"));
+    auto document = open_path(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/golden/hairpins_and_repeats.mscx"));
     REQUIRE(document);
     auto &master = master_of(**document);
     auto *note = first_note(master);
@@ -953,7 +954,7 @@ TEST("Handles/BatchDiffRetainsDestroyedIdentityAcrossSlotReuse") {
 }
 
 TEST("Handles/InsertBeforeRemovalUsesTheOriginalReplacementPosition") {
-    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/hairpins_and_repeats.mscx"));
+    auto document = open_path(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/golden/hairpins_and_repeats.mscx"));
     REQUIRE(document);
     auto &master = master_of(**document);
     auto *note = first_note(master);
@@ -974,7 +975,7 @@ TEST("Handles/InsertBeforeRemovalUsesTheOriginalReplacementPosition") {
 }
 
 TEST("Handles/EmptyingPublishedTextRemovesItsDiffIdButKeepsItsHandle") {
-    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/chordline_path.mscx"));
+    auto document = open_path(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/golden/chordline_path.mscx"));
     REQUIRE(document);
     auto &master = master_of(**document);
     auto *text = first_live(master, ElementType::TEXT);

@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Check the compiled owned engine translation units with clang-tidy.
 
-The engine is a submodule of the host checkout, which owns the compilation
-database and the build this tool reads it from. Every translation unit is
-checked by a process of its own, on as many threads as there are jobs, because
-clang-tidy parses one file at a time.
+The compilation database comes from the enclosing git checkout: the host
+checkout when the engine is its submodule (`scripts/lint.py --engine`), or a
+standalone fork checkout with compile_commands.json at its root or under
+build/<profile>/. C++23 module units go through a scoped clice run configured in
+clice.local.toml under .clice, so no engine-level clice.toml is needed. Other
+translation units are checked by a clang-tidy process each, on as many threads
+as there are jobs, because clang-tidy parses one file at a time.
 """
 
 from __future__ import annotations
@@ -532,12 +535,12 @@ def lint_engine(args: argparse.Namespace, repo_root: Path) -> int:
 
     modular = any(_is_module_interface_entry(entry) or _source_uses_modules(entry_path(entry)) for entry in entries)
     if args.backend == "clice" or (args.backend == "auto" and modular):
+        # The scoped run supplies its own configuration through .clice/clice.local.toml, so a
+        # workspace clice.toml (the host's) is optional: a standalone fork checkout needs none, and
+        # must not ship one, since clice would isolate it from an enclosing host project.
         clice_bin = _find_clice()
-        if clice_bin is None or not (repo_root / "clice.toml").is_file():
-            print(
-                "lint: C++23 module engine translation units require clice 1.2+ (or CLICE_BIN) with host clice.toml",
-                file=sys.stderr,
-            )
+        if clice_bin is None:
+            print("lint: C++23 module engine translation units require clice (on PATH or CLICE_BIN)", file=sys.stderr)
             return 1
         print(
             f"Checking {len(units)} modular engine file(s) via scoped clice lint with {worker_count(args.jobs)} job(s)",

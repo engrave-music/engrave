@@ -8,12 +8,13 @@ import loia;
 import loia.test;
 import engrave.fs;
 import engrave.mnx.model;
+import engrave.test_source;
 
 namespace model = mu::iex::mnxio::model;
 
 namespace {
 
-const loia::String data = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "src/importexport/mnx/tests/data");
+const loia::String data = engrave::fs::join(engrave::test::source_root(), "src/importexport/mnx/tests/data");
 
 loia::String read_file(loia::StrView path) {
     const auto text = engrave::fs::read_file_string(path);

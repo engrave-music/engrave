@@ -178,7 +178,8 @@ python tests/gate.py --build-dir build/gate --assets .runtime/assets --soundfont
 - **全新输出目录**：始终在 `notes/runs/<name>` 下指定新的 `--output` 目录（不要使用仅存放运行时资源的 `.runtime/`）。
 - **快速模式与完整模式**：`--quick` 会跳过 `engine-audio` 语料检查以加快单步验证；在里程碑与引擎版本推进时请不带 `--quick` 运行完整门禁。
 - `--no-audio` 运行无需 SoundFont 的门禁，覆盖 25 个测试夹具下的 226 项索引输出。追加 `--goldens-only` 可仅执行清单校验与比对。
-- **构建与缓存**：门禁使用 Bazel（`xclang`）构建，并在需要 Ubuntu 测试字体夹具时按 `--pixi-manifest`（默认 `pixi.toml`）安装。`--skip-build` 复用已暂存于 `--build-dir` 中的二进制文件（`engrave-mcp` 封装脚本默认启用该选项）。`--repo-cache` 与 `--disk-cache` 指定 Bazel 缓存目录（默认为 `build/.bazel_repo_cache` 与 `build/.bazel_disk_cache`）。
+- **构建与缓存**：门禁使用 Bazel（`xclang`）构建，并在需要 Ubuntu 测试字体夹具时按 `--pixi-manifest`（默认 `pixi.toml`）安装。暂存步骤将构建事件协议（BEP）报告的二进制复制到 `--build-dir`，仅当已有副本的 SHA-256 一致时才保留，报告的输出缺失或任一 `engine_tests` 二进制未暂存时直接失败。`--skip-build` 复用已暂存于 `--build-dir` 中的二进制文件（`engrave-mcp` 封装脚本默认启用该选项）。`--repo-cache` 与 `--disk-cache` 指定 Bazel 缓存目录（默认为 `build/.bazel_repo_cache` 与 `build/.bazel_disk_cache`）。
+- **夹具根目录**：测试二进制不编译进任何检出路径。它们从 `ENGRAVE_TEST_SOURCE_ROOT`（门禁与 CI 会导出）读取夹具，否则使用 `bazel run` 的工作区，再否则向上查找可执行文件或工作目录之上的第一个引擎检出（或宿主检出的 `vendor/engrave`）。`engraving_playback_tests` 接受 `--engraving-data`/`ENGRAVING_TESTS_DATA_ROOT`，否则按同样方式查找。
 - **面向 Windows Agent 会话的常驻 Bazel JVM**：可在 IDE/Agent 的 MCP 配置中注册 `tools/bazel_server_mcp.py`（仅依赖标准库的 stdio MCP 服务，暴露 `bazel_server_start` 与 `bazel_server_status`，支持 `--warm` 后台保活及 `--project NAME=PATH` / `--config projects.json` 映射），使 Bazel JVM 在单次命令的 Windows Job Object 之外保持预热。
 - **独立 Python 环境**：在仅拉取引擎分叉仓库的检出中，可创建 Python 3.13 虚拟环境并安装固定版本依赖及可编辑模式的 `engrave_testing`：
   ```bash
@@ -205,8 +206,8 @@ python tests/integration/test_assets.py --binary build/gate/assets_test.exe --as
 
 `.github/workflows/ci.yml` 在推送到 `main`、发起 Pull Request 或手动触发时运行：
 
-- **`python-checks`**：安装 `tests/requirements.txt` 与 `pip install -e .`，随后运行 `tools/test_install_assets.py`、`tools/test_gen_pid_support.py`、`tools/gen_pid_support.py --check`、`tools/test_bazel_server_mcp.py`、`tools/test_prune_bazel_cache.py` 与 `tools/mnx_codegen.py --check`。
-- **`build-test`**：在 Windows 与 Linux 上使用 Bazel 与隔离的 `xclang` 构建 release 单元测试与 `example_embedder`，校验运行时资源后运行 `engrave_core_tests`、`engrave_output_test`（使用 `tests/data/engine_audio/sine.sf2` 与生成的第二个正弦 SoundFont）、MNX schema 检查、两套上游 GTest 套件以及无 SoundFont 黄金比对。
+- **`python-checks`**：安装 `tests/requirements.txt` 与 `pip install -e .`，随后运行 `tools/test_install_assets.py`、`tools/test_gen_pid_support.py`、`tools/gen_pid_support.py --check`、`tools/test_bazel_server_mcp.py`、`tools/test_prune_bazel_cache.py`、`tests/test_gate.py` 与 `tools/mnx_codegen.py --check`。
+- **`build-test`**：在 Windows 与 Linux 上使用 Bazel 与隔离的 `xclang` 构建 release 单元测试与 `example_embedder`，校验运行时资源后运行 `cxxabi_partial_override_test`（弱分配器重载配对）、`engrave_core_tests`、`engrave_output_test`（使用 `tests/data/engine_audio/sine.sf2` 与生成的第二个正弦 SoundFont）、MNX schema 检查、两套上游 GTest 套件以及无 SoundFont 黄金比对。
 - **`asan`**：在 Linux 上启用 ASan、LSan 与 UBSan（`--config=asan`），运行 4 个分片的 `engrave_core_tests`、2 个分片的 `engrave_output_test`（使用两份正弦 SoundFont）、MNX schema 检查、两套上游 GTest 套件及无 SoundFont 黄金探针。
 - **`tsan`**：在 Linux 上启用 ThreadSanitizer（`--config=tsan`），运行 2 个分片的 `engrave_output_test`（配合两份正弦 SoundFont 与 `engrave_output_probe`），覆盖并行音频合成、异步编码、后台 `PreparedAudio::run` 与多页 PNG 编码。各消毒器任务均使用与 release 分离的磁盘缓存键。
 - 包含音频黄金与音频语料的完整门禁作为里程碑手动检查项运行。
@@ -225,7 +226,7 @@ python tools/lint.py .
 python tools/setup_hooks.py
 ```
 
-安装后的 pre-commit 钩子仅检查暂存区的 blob，不会修改索引。命名静态检查针对已编译的自有翻译单元运行，拒绝空选集与 `--fix`。第三方目录会被自动排除。
+模块化翻译单元通过本次运行写入 `.clice` 下 `clice.local.toml` 的限定 clice 配置进行检查，因此独立检出无需 `clice.toml`；请勿添加，否则 clice 会把引擎从外层宿主项目中隔离出去。`.bazelignore` 让 Bazel 与 `tools/gen_module_deps.py` 不进入 `build/`、`.pixi/`、`.runtime/` 与工作树。安装后的 pre-commit 钩子仅检查暂存区的 blob，不会修改索引。命名静态检查针对已编译的自有翻译单元运行，拒绝空选集与 `--fix`。第三方目录会被自动排除。
 
 ## 许可证
 

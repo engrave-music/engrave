@@ -105,7 +105,7 @@ TEST("Read/SpannerSegmentAddressReadsAndRejectsEdits") {
     };
 
     {
-        auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/hairpins_and_repeats.mscx"));
+        auto opened = g_engine->open(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/golden/hairpins_and_repeats.mscx"));
         REQUIRE(opened);
         auto &document = **opened;
         auto &master = master_of(document);
@@ -137,7 +137,7 @@ TEST("Read/SpannerSegmentAddressReadsAndRejectsEdits") {
     }
 
     {
-        auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/hairpins_and_repeats.mscx"));
+        auto opened = g_engine->open(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/golden/hairpins_and_repeats.mscx"));
         REQUIRE(opened);
         auto &document = **opened;
         const auto hairpins = document.query({.types = loia::Vec<loia::String>::of("HairPin")});
@@ -175,7 +175,7 @@ TEST("Read/SpannerSegmentAddressReadsAndRejectsEdits") {
     }
 
     {
-        auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/slurs.mscz"));
+        auto opened = g_engine->open(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/golden/slurs.mscz"));
         REQUIRE(opened);
         auto &document = **opened;
         const auto slurs = document.query({.types = loia::Vec<loia::String>::of("Slur")});
@@ -192,7 +192,7 @@ TEST("Read/SpannerSegmentAddressReadsAndRejectsEdits") {
     }
 
     {
-        auto opened = g_engine->open(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/tab_grace_prebend.mscx"));
+        auto opened = g_engine->open(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/golden/tab_grace_prebend.mscx"));
         REQUIRE(opened);
         auto &document = **opened;
         const auto bends = document.query({.types = loia::Vec<loia::String>::of("GuitarBend")});

@@ -8,7 +8,7 @@ using namespace handles_test;
 
 TEST("NativeSave/ColdEqualsWarm") {
     loia::Vec<loia::String> inputs;
-    const auto entries = engrave::fs::list_directory(engrave::fs::join(g_source_root, "tests/data/inputs/golden"));
+    const auto entries = engrave::fs::list_directory(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/golden"));
     REQUIRE(entries);
     for (const auto &entry : *entries) {
         if (written_by_engine(entry.path) || entry.name == "created.json") inputs.push_back(entry.path);
@@ -16,7 +16,7 @@ TEST("NativeSave/ColdEqualsWarm") {
     for (const auto name :
          {"evening.musicxml", "mmr-boundary.mscx", "segment-purity.mscx", "segment-range.mscx", "stave-sharing.mscx",
           "stave-sharing-voices.mscx", "stave-sharing-mmr.mscx", "native-save-overrides.mscx", "native-save-overrides-460.mscx"})
-        inputs.push_back(engrave::fs::join(g_source_root, "tests/data/inputs", name));
+        inputs.push_back(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs", name));
     loia::sort(inputs.begin(), inputs.end());
     for (const auto &path : inputs) {
         const loia::StrView fname = engrave::fs::filename(path);
@@ -55,7 +55,7 @@ TEST("NativeSave/HarmonyCreationValidationAndOrderIndependence") {
     using Props = loia::Vec<Prop>;
 
     for (bool type_first : {false, true}) {
-        auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/fbox.mscx"));
+        auto document = open_path(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/fbox.mscx"));
         REQUIRE(document);
         auto &master = master_of(**document);
         const engrave::Address at =
@@ -91,7 +91,7 @@ TEST("NativeSave/HarmonyCreationValidationAndOrderIndependence") {
 
     for (const Props &props : {Props{}, Props::of(Prop{"text", loia::String{}}), Props::of(Prop{"text", loia::String(" \t\n")}),
                                Props::of(Prop{"text", loia::String("()")}), Props::of(Prop{"text", loia::String("|")})}) {
-        auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/fbox.mscx"));
+        auto document = open_path(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/fbox.mscx"));
         REQUIRE(document);
         auto &master = master_of(**document);
         const auto before = native_captures(**document);
@@ -188,7 +188,7 @@ TEST("NativeSave/WriterFailureCarriesItsDiagnostic") {
 
 TEST("NativeSave/LinkedPartEditSavesColdAndPreservesAppearanceUnlink") {
     using namespace mu::engraving;
-    auto document = open_path(engrave::fs::join(g_source_root, "tests/data/inputs/golden/linked_parts.mscx"));
+    auto document = open_path(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/golden/linked_parts.mscx"));
     REQUIRE(document);
     auto &master = master_of(**document);
     auto note = engrave::resolve(master, *engrave::element_id_from_string("NB_NB"));

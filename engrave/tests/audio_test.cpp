@@ -23,6 +23,7 @@ import engrave.engraving.rendering;
 import engrave.audio.internal;
 import engrave.internal;
 import engrave.test_output;
+import engrave.test_source;
 
 namespace music::test::detail {
 
@@ -381,7 +382,7 @@ TEST("Audio/SecondRenderEqualsAFreshProcess") {
 
 // Gate coverage without capture hooks: the process-wide Engine survives both orderings.
 TEST("Audio/MixedScoreOrdersEqualFreshProcesses") {
-    const loia::String root = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/playback_dod");
+    const loia::String root = engrave::fs::join(engrave::test::source_root(), "tests/data/playback_dod");
     const loia::Array<loia::String, 2> paths{engrave::fs::join(root, "mixed_score_a.mscx"),
                                              engrave::fs::join(root, "mixed_score_b.musicxml")};
     loia::Array<loia::Vec<loia::u8>, 2> fresh;
@@ -584,7 +585,7 @@ TEST("Audio/ScoreAudioMixDefaultsDosGuardsForceMuteAndInstrumentChange") {
     CHECK(!music::is_neutral_mix(forced));
 
     // 4. Instrument changes expose one track per instrument sharing the part identity.
-    const auto changed_path = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "src/engraving/tests/instrumentchange_data/change-ref.mscx");
+    const auto changed_path = engrave::fs::join(engrave::test::source_root(), "src/engraving/tests/instrumentchange_data/change-ref.mscx");
     auto changed = music::test::g_engine->open(changed_path);
     REQUIRE(changed, "{}", changed.error().message.c_str());
     const auto tracks = music::score_audio_track_info(engrave::DocAccess::master_score(**changed));

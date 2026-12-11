@@ -79,7 +79,7 @@ MasterScore &master_of(engrave::Document &document) {
 
 loia::i64 ticks_of(const engrave::Fraction &value) { return value.num * whole_note_ticks / value.den; }
 
-loia::String write470_fixture() { return engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "engrave/tests/data/write470/minimal.mscx"); }
+loia::String write470_fixture() { return engrave::fs::join(engrave::test::source_root(), "engrave/tests/data/write470/minimal.mscx"); }
 
 loia::String formatted_text_fixture() {
     auto source = read_text(write470_fixture());
@@ -322,7 +322,7 @@ loia::Optional<loia::Box<engrave::Document>> dynamics_native_roundtrip(engrave::
 }
 
 loia::String chordline_offset_fixture() {
-    return read_text(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "engrave/tests/data/chordline-offsets/offsets-500.mscx"));
+    return read_text(engrave::fs::join(engrave::test::source_root(), "engrave/tests/data/chordline-offsets/offsets-500.mscx"));
 }
 
 loia::Vec<mu::engraving::ChordLine *> offset_test_lines(mu::engraving::Score &score) {

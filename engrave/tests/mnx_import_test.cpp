@@ -17,7 +17,7 @@ import engrave.test_core;
 namespace {
 auto &engine = engrave::test::core_env().engine;
 auto &mnx_out = engrave::test::core_env().mnx_out;
-const loia::String data = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "src/importexport/mnx/tests/data/project_examples");
+const loia::String data = engrave::fs::join(engrave::test::source_root(), "src/importexport/mnx/tests/data/project_examples");
 using Json = music::Json;
 
 Json events(engrave::Document &doc) { return music::json_at(music::semantic_dump(engrave::DocAccess::master_score(doc)), "events"); }
@@ -152,7 +152,7 @@ TEST("MnxExport/SchemaAndCoreRoundtrip") {
 
 TEST("MnxExport/ProjectExamplesExportLoadableDocuments") {
     auto inputs = project_mnx_files();
-    inputs.push_back(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "tests/data/inputs/golden/named_noteheads_perc.musicxml"));
+    inputs.push_back(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/golden/named_noteheads_perc.musicxml"));
     CHECK(inputs.size() >= 30U);
     for (const auto &path : inputs) {
         const loia::StrView fname = engrave::fs::filename(path);

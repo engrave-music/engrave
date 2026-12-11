@@ -381,7 +381,7 @@ TEST("Read/ImageReloadReleasesOldStoreReferencesBeforeArchiveWrite") {
 
 TEST("Read/DeleteLinkedRestsRemovesEmptySegments") {
     using namespace mu::engraving;
-    const auto fixture = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, "src/engraving/tests/parts_data/delete-linked-rests.mscx");
+    const auto fixture = engrave::fs::join(engrave::test::source_root(), "src/engraving/tests/parts_data/delete-linked-rests.mscx");
     for (bool from_part : {false, true}) {
         INFO("{}", from_part);
         auto opened = g_engine->open(fixture);

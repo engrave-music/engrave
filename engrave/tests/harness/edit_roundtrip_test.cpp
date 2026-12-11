@@ -24,14 +24,14 @@ using engrave::harness::reopen_doc;
 engrave::Engine &engine() { return *engrave::test::core_env().engine; }
 
 loia::Optional<loia::Box<engrave::Document>> open_rel(loia::StrView rel) {
-    const loia::String path = engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, rel);
+    const loia::String path = engrave::fs::join(engrave::test::source_root(), rel);
     auto document = engine().open(path.view());
     CHECK(document, "{}: {}", rel, document.error().message.c_str());
     return document ? loia::Optional<loia::Box<engrave::Document>>(loia::move(*document)) : loia::nullopt;
 }
 
 loia::String read_rel_text(loia::StrView rel) {
-    const auto text = engrave::fs::read_file_string(engrave::fs::join(ENGRAVE_TEST_SOURCE_ROOT, rel));
+    const auto text = engrave::fs::read_file_string(engrave::fs::join(engrave::test::source_root(), rel));
     return text ? *text : loia::String{};
 }
 
