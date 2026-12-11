@@ -26,14 +26,13 @@ module;
 #include <cairo/cairo.h>
 #include <ft2build.h>
 #include FT_FREETYPE_H
-#include <hb-ft.h>
-#include <hb.h>
 
 #include "muse/macros/global.h"
 
 module muse.draw;
 
 import loia;
+import muse.draw.harfbuzz;
 import muse.global;
 
 #include "internal/fontfaceutils.inc"

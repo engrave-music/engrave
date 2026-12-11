@@ -255,6 +255,21 @@ cc_module_library(
 )
 
 cc_module_library(
+    name = "muse_draw_harfbuzz",
+    srcs = ["muse/framework/draw/internal/hb_loia_alloc.cc"],
+    copts = ENGINE_COPTS,
+    implementation_deps = [
+        "@loia//:alloc",
+        "@loia//:core",
+    ],
+    interface = "muse/framework/draw/modules/harfbuzz.cppm",
+    module_name = "muse.draw.harfbuzz",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = ["@harfbuzz"],
+)
+
+cc_module_library(
     name = "muse_draw_impl",
     srcs = glob([
         "muse/framework/draw/**/*.cpp",
@@ -264,9 +279,9 @@ cc_module_library(
     ],
     copts = ENGINE_COPTS,
     implementation_deps = [
+        ":muse_draw_harfbuzz",
         "@cairo",
         "@freetype",
-        "@harfbuzz",
         "@zlib",
     ],
     deps = [

@@ -27,30 +27,26 @@ module;
 #include FT_GLYPH_H
 #include FT_BBOX_H
 #include FT_TRUETYPE_TABLES_H
-#include <hb-ft.h>
 
 #include "muse/macros/global.h"
 
 module muse.draw;
 
 import loia;
+import muse.draw.harfbuzz;
 import muse.global;
 
 #include "fontfaceutils.inc"
 
 using namespace muse::draw;
 
-static const hb_tag_t kern_tag = HB_TAG('k', 'e', 'r', 'n'); // kerning operations
-static const hb_tag_t liga_tag = HB_TAG('l', 'i', 'g', 'a'); // standard ligature substitution
-static const hb_tag_t clig_tag = HB_TAG('c', 'l', 'i', 'g'); // contextual ligature substitution
-static const hb_tag_t dlig_tag = HB_TAG('d', 'l', 'i', 'g'); // contextual ligature substitution
-static const hb_tag_t hlig_tag = HB_TAG('h', 'l', 'i', 'g'); // contextual ligature substitution
-
-static constexpr loia::Array<hb_feature_t, 5> hb_features = {{{::kern_tag, 1, HB_FEATURE_GLOBAL_START, HB_FEATURE_GLOBAL_END},
-                                                              {::liga_tag, 1, HB_FEATURE_GLOBAL_START, HB_FEATURE_GLOBAL_END},
-                                                              {::clig_tag, 1, HB_FEATURE_GLOBAL_START, HB_FEATURE_GLOBAL_END},
-                                                              {::dlig_tag, 1, HB_FEATURE_GLOBAL_START, HB_FEATURE_GLOBAL_END},
-                                                              {::hlig_tag, 1, HB_FEATURE_GLOBAL_START, HB_FEATURE_GLOBAL_END}}};
+static constexpr loia::Array<hb_feature_t, 5> hb_features = {{
+    hb::global_feature('k', 'e', 'r', 'n'), // kerning
+    hb::global_feature('l', 'i', 'g', 'a'), // standard ligatures
+    hb::global_feature('c', 'l', 'i', 'g'), // contextual ligatures
+    hb::global_feature('d', 'l', 'i', 'g'), // discretionary ligatures
+    hb::global_feature('h', 'l', 'i', 'g'), // historical ligatures
+}};
 
 static FT_Library ftlib = nullptr;
 
@@ -250,7 +246,7 @@ loia::Vec<ShapedGlyph> FontFaceFT::glyphs(const char32_t *text, int text_length)
         }
     } else {
         hb_buffer_t *hb_buffer = hb_buffer_create();
-        hb_segment_properties_t props = HB_SEGMENT_PROPERTIES_DEFAULT;
+        hb_segment_properties_t props = hb::default_segment_properties;
 
         hb_buffer_add_utf32(hb_buffer, (loia::u32 *) text, text_length, 0, -1);
         hb_buffer_set_direction(hb_buffer, props.direction);
