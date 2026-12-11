@@ -8,6 +8,10 @@ import muse.draw;
 import engrave.internal;
 import engrave.test_core;
 
+namespace muse::draw {
+loia::u64 hb_allocation_count() noexcept;
+} // namespace muse::draw
+
 using namespace read_test;
 
 namespace {
@@ -831,7 +835,9 @@ TEST("Utf8Score/PainterWordWrapAndJustificationTreatUnicodeSpacesAsSpaces") {
         return ink_of(document, [&](Painter &painter) { painter.draw_text(rect, alignment, flags, content); });
     };
 
+    const auto allocations_before = hb_allocation_count();
     const Ink wrapped = draw(ALIGN_LEFT | ALIGN_TOP, TEXT_WORD_WRAP | TEXT_DONT_CLIP, text);
+    CHECK(hb_allocation_count() > allocations_before);
     const Ink broken = draw(ALIGN_LEFT | ALIGN_TOP, TextFlags(TEXT_DONT_CLIP), line + "\n" + line + "\n" + line);
     const auto lines = ink_bands(broken);
     REQUIRE(lines.size() == 3u);

@@ -17,13 +17,22 @@ struct alignas(loia::default_align) AllocHeader {
 static_assert(sizeof(AllocHeader) == loia::default_align);
 static_assert(alignof(AllocHeader) == loia::default_align);
 
+loia::Atomic<loia::u64> allocation_count{0};
+
 constexpr loia::usize max_payload = (~loia::usize(0)) - sizeof(AllocHeader);
 
 } // namespace
 
+namespace muse::draw {
+
+loia::u64 hb_allocation_count() noexcept { return allocation_count.load(loia::MemoryOrder::Relaxed); }
+
+} // namespace muse::draw
+
 extern "C" {
 
 void *hb_malloc_impl(loia::usize size) {
+    allocation_count.fetch_add(1, loia::MemoryOrder::Relaxed);
     if (size > max_payload) {
         return nullptr;
     }
