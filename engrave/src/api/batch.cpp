@@ -56,6 +56,14 @@ constexpr bool requires_master_score =
     loia::SameAs<Op, InsertMeasures> || loia::SameAs<Op, RemoveMeasures> || loia::SameAs<Op, AddPart> || loia::SameAs<Op, RemovePart> ||
     loia::SameAs<Op, GenerateExcerpts> || loia::SameAs<Op, SetTimeSig> || loia::SameAs<Op, SetRepeatBarlines>;
 
+// Note, rhythm and property operations whose source mutations are classified
+// per object for scoped normalization. Every other operation keeps the
+// whole-score invalidation of its layout requests.
+template <class Op>
+constexpr bool classified_operation = loia::SameAs<Op, EnterNotes> || loia::SameAs<Op, EnterDrums> || loia::SameAs<Op, SetPitch> ||
+                                      loia::SameAs<Op, SetDuration> || loia::SameAs<Op, Remove> || loia::SameAs<Op, AddGraceChord> ||
+                                      loia::SameAs<Op, SetProperty> || loia::SameAs<Op, ResetProperty> || loia::SameAs<Op, Add>;
+
 template <class T>
 Result<T> in_field(Result<T> result, loia::StrView field) {
     if (result) return result;
@@ -85,7 +93,7 @@ bool can_defer_note_entry(const MasterScore &master, const Batch &batch) {
     if (batch.ops.size() < 2 || !master.excerpts().empty() || !master.spanner_map().map().empty() || (batch.scope && batch.scope->excerpt))
         return false;
     const auto &state = master.normalize_state;
-    if (state.dirty || state.rebuild_midi_mapping || !state.includes_hidden_staves || master.need_update_ticks_and_time_sig_map())
+    if (state.dirty() || state.rebuild_midi_mapping || !state.includes_hidden_staves || master.need_update_ticks_and_time_sig_map())
         return false;
     for (const auto &op : batch.ops) {
         const auto *entry = loia::get_if<EnterNotes>(&op);
@@ -428,7 +436,7 @@ void EditContext::prepare_semantics() {
     for (auto *score : master_.score_list()) {
         const auto &state = score->normalize_state;
         pending |=
-            state.dirty || state.rebuild_midi_mapping || !state.includes_hidden_staves || score->need_update_ticks_and_time_sig_map();
+            state.dirty() || state.rebuild_midi_mapping || !state.includes_hidden_staves || score->need_update_ticks_and_time_sig_map();
     }
     if (!pending) return;
     mu::engraving::normalize_document(master_, {.include_hidden_staves = true});
@@ -461,6 +469,11 @@ Result<loia::Vec<Step>> BatchGuard::prepare_batch(const Batch &batch) {
     }
     context_.created_.clear();
     context_.created_.resize(batch.ops.size());
+    classified_.clear();
+    classified_.reserve(batch.ops.size());
+    for (const auto &op : batch.ops)
+        classified_.push_back(
+            loia::visit([](const auto &value) { return classified_operation<loia::remove_cvref_t<decltype(value)>>; }, op));
     loia::Vec<Step> steps;
     steps.reserve(batch.ops.size());
     for (loia::usize i = 0; i < batch.ops.size(); ++i) {
@@ -488,6 +501,7 @@ Result<loia::Vec<Step>> BatchGuard::prepare_batch(const Batch &batch) {
 
 Result<EditResult> BatchGuard::run(loia::Vec<Step> steps) {
     if (auto admitted = admit({}); !admitted) return loia::Unexpected(admitted.error());
+    classified_.clear();
     context_.created_.clear();
     context_.created_.resize(steps.size());
     return execute(loia::move(steps), EditMode::Prefix);
@@ -558,7 +572,10 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
                 context_.scoped_score_ = *selected;
         }
         if (!failure) {
+            const bool classified = i < classified_.size() && classified_[i];
+            if (classified) mu::engraving::begin_classified_edit(master);
             if (auto applied = steps[i](context_); !applied) failure = loia::move(applied.error());
+            if (classified) mu::engraving::end_classified_edit(master);
         }
         if (failure) {
             failure->op_index = i;

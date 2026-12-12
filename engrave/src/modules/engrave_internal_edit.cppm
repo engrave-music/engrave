@@ -180,6 +180,8 @@ private:
 
     Document &document_;
     EditContext context_;
+    // Per operation: whether its mutations are classified for scoped normalization.
+    loia::Vec<bool> classified_;
     bool defer_note_entry_ = false;
 };
 

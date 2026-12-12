@@ -281,7 +281,7 @@ void MasterScore::add_layout_flags_master(LayoutFlags val) {
     cmd_state_.layout_flags |= val;
     if (val & LayoutFlag::REBUILD_MIDI_MAPPING) {
         normalize_state.rebuild_midi_mapping = true;
-        invalidate_normalization(*this);
+        invalidate_normalization(*this, normalize_dep::midi_mapping);
     }
 }
 
@@ -308,7 +308,7 @@ void MasterScore::set_layout_all(staff_idx_t staff, const EngravingItem *e) {
 
 void MasterScore::set_layout(const Fraction &t, staff_idx_t staff, const EngravingItem *e) {
     if (t >= Fraction(0, 1)) {
-        invalidate_source_scores(*this);
+        invalidate_normalization_at(*this, t);
         invalidate_layouts(t, t);
         cmd_state_.set_tick(t);
     }
@@ -322,12 +322,12 @@ void MasterScore::set_layout(const Fraction &t, staff_idx_t staff, const Engravi
 
 void MasterScore::set_layout(const Fraction &tick1, const Fraction &tick2, staff_idx_t staff1, staff_idx_t staff2, const EngravingItem *e) {
     if (tick1 >= Fraction(0, 1)) {
-        invalidate_source_scores(*this);
+        invalidate_normalization_at(*this, tick1);
         invalidate_layouts(tick1, tick1);
         cmd_state_.set_tick(tick1);
     }
     if (tick2 >= Fraction(0, 1)) {
-        invalidate_source_scores(*this);
+        invalidate_normalization_at(*this, tick2);
         invalidate_layouts(tick2, tick2);
         cmd_state_.set_tick(tick2);
     }

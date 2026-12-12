@@ -2285,6 +2285,7 @@ cc_module_binary(
         "engrave/tests/mnx_import_test.cpp",
         "engrave/tests/mnx_model_test.cpp",
         "engrave/tests/music_api_test.cpp",
+        "engrave/tests/normalize_scope_test.cpp",
         "engrave/tests/process_state_test.cpp",
         "engrave/tests/propertyvalue_test.cpp",
         "engrave/tests/read_breaks_beams_test.cpp",

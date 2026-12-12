@@ -48,11 +48,87 @@ import :parts;
 import :page_layout;
 
 export namespace mu::engraving {
+// Source ticks [start, end) of whole source measures.
+struct NormalizeSpan {
+    Fraction start;
+    Fraction end;
+
+    bool operator==(const NormalizeSpan &) const = default;
+};
+
+// Cross-measure semantic dependencies a measure-local pass cannot repair. Any
+// of them makes the next normalization a whole-score run.
+using NormalizeDeps = loia::u16;
+
+namespace normalize_dep {
+inline constexpr NormalizeDeps timeline = 1u << 0;     // measure structure, tick map, numbering
+inline constexpr NormalizeDeps repeats = 1u << 1;      // repeats, barlines, jumps, voltas
+inline constexpr NormalizeDeps anchors = 1u << 2;      // spanners, ties, tuplets, lyrics, cross-staff
+inline constexpr NormalizeDeps signatures = 1u << 3;   // time and key signatures, clefs
+inline constexpr NormalizeDeps fret_boxes = 1u << 4;   // harmonies, fret diagrams, frames
+inline constexpr NormalizeDeps midi_mapping = 1u << 5; // parts, staves, instruments, channels
+inline constexpr NormalizeDeps general = 1u << 6;      // whole-score request or unclassified mutation
+} // namespace normalize_dep
+
+// What the next normalization of one score must repair. Value-owned and
+// captured with the score by ScoreCheckpoint.
 struct NormalizeState {
-    bool dirty = true;
+    enum struct Scope : loia::u8 { CLEAN, MEASURES, FULL };
+    // Position of the score in the run that has it queued.
+    enum struct Pass : loia::u8 { IDLE, QUEUED, ACTIVE, DONE };
+
+    Scope scope = Scope::FULL;
+    // Sorted and disjoint; meaningful for MEASURES.
+    loia::Vec<NormalizeSpan> spans;
+    NormalizeDeps deps = normalize_dep::general;
+    // Advanced by every recorded invalidation, including those left pending.
+    loia::u64 generation = 0;
+    // Writes that reach the score after its content pass started in the
+    // running normalization. Linked copies written by a later score survive
+    // the run as the state for the next one.
+    Scope pending_scope = Scope::CLEAN;
+    loia::Vec<NormalizeSpan> pending_spans;
+    NormalizeDeps pending_deps = 0;
+    Pass pass = Pass::IDLE;
     bool running = false;
     bool includes_hidden_staves = false;
     bool rebuild_midi_mapping = false;
+    // A whole-score pass met a lyric melisma: its end may lie in any later measure.
+    bool melisma_lyrics = false;
+
+    inline bool dirty() const noexcept { return scope != Scope::CLEAN; }
+
+    void mark_full(NormalizeDeps reason);
+    void mark_span(const NormalizeSpan &span);
+    void mark_pending_full(NormalizeDeps reason);
+    void mark_pending_span(const NormalizeSpan &span);
+    void clear_pending() noexcept;
+};
+
+// Counters of the normalizations of one document, for tests and benchmarks.
+struct NormalizeStats {
+    loia::u64 full_runs = 0;      // runs that visited every measure of every queued score
+    loia::u64 narrow_runs = 0;    // runs that visited dirty source measures only
+    loia::u64 measure_visits = 0; // measures visited, summed over passes and scores
+    loia::u64 scores_normalized = 0;
+    loia::u64 scores_skipped = 0; // clean scores left out of a run
+    loia::u64 escalations = 0;    // narrow content passes widened to the whole score
+    loia::u64 carried = 0;        // scores left dirty by writes after their content pass
+};
+
+// Document-wide bookkeeping of normalization scoping; not part of the source.
+struct NormalizeTracking {
+    // Test-only reference mode: every invalidation dirties every source score
+    // and every dirty score is normalized in full.
+    bool force_full = false;
+    // Open while a batch operation of a kind whose mutations are classified
+    // per object runs. Layout requests inside it are checked against the
+    // spans its mutations recorded.
+    bool classified_edit = false;
+    loia::u32 running_depth = 0;
+    loia::Vec<Fraction> layout_ticks;
+    loia::Vec<NormalizeSpan> edit_spans;
+    NormalizeStats stats;
 };
 
 enum struct NormalizeMode { TRANSACTION, LOAD, REPLAY };
@@ -63,7 +139,16 @@ struct NormalizeOptions {
     bool include_hidden_staves = true;
 };
 
-void invalidate_normalization(Score &score);
+// Whole-score invalidation: load, restore, set_layout_all and direct setters.
+void invalidate_normalization(Score &score, NormalizeDeps reason = normalize_dep::general);
+// A layout request at a source tick. Outside a classified edit it dirties
+// every source score in full; inside one it is checked when the edit closes.
+void invalidate_normalization_at(MasterScore &master, const Fraction &tick);
+// Called for every source mutation of an active mutation session.
+void record_normalize_change(EngravingObject &object);
+// Brackets one batch operation whose mutations are classified per object.
+void begin_classified_edit(MasterScore &master);
+void end_classified_edit(MasterScore &master);
 void normalize_score(Score &score, NormalizeOptions options = {});
 void normalize_document(MasterScore &master, NormalizeOptions options = {});
 // Explicit command barrier; getters only read the published semantic state.
@@ -1002,6 +1087,8 @@ public:
     inline loia::Vec<Excerpt *> &excerpts() { return excerpts_; }
 
     inline const loia::Vec<Excerpt *> &excerpts() const { return excerpts_; }
+
+    NormalizeTracking normalize_tracking;
 
     void set_layout_all(staff_idx_t staff = muse::nidx, const EngravingItem *e = nullptr);
     void set_layout(const Fraction &tick, staff_idx_t staff, const EngravingItem *e = nullptr);

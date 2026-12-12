@@ -428,10 +428,252 @@ Fraction mu::engraving::normalize_lyric_ticks(Lyrics &lyrics) {
     return lyrics_line_ticks;
 }
 
-void mu::engraving::invalidate_normalization(Score &score) {
+// ---------------------------------------------------------------------------
+// Invalidation bookkeeping
+// ---------------------------------------------------------------------------
+
+static void insert_span(loia::Vec<NormalizeSpan> &spans, const NormalizeSpan &span) {
+    auto at = spans.begin();
+    while (at != spans.end() && at->end < span.start) ++at;
+    NormalizeSpan merged = span;
+    auto last = at;
+    while (last != spans.end() && last->start <= merged.end) {
+        merged.start = loia::min(merged.start, last->start);
+        merged.end = loia::max(merged.end, last->end);
+        ++last;
+    }
+    const auto index = static_cast<loia::usize>(at - spans.begin());
+    spans.erase(at, last);
+    spans.insert(spans.begin() + index, merged);
+}
+
+void mu::engraving::NormalizeState::mark_full(NormalizeDeps reason) {
+    ++generation;
+    scope = Scope::FULL;
+    spans.clear();
+    deps |= reason;
+}
+
+void mu::engraving::NormalizeState::mark_span(const NormalizeSpan &span) {
+    ++generation;
+    if (scope == Scope::FULL) return;
+    scope = Scope::MEASURES;
+    insert_span(spans, span);
+}
+
+void mu::engraving::NormalizeState::mark_pending_full(NormalizeDeps reason) {
+    ++generation;
+    pending_scope = Scope::FULL;
+    pending_spans.clear();
+    pending_deps |= reason;
+}
+
+void mu::engraving::NormalizeState::mark_pending_span(const NormalizeSpan &span) {
+    ++generation;
+    if (pending_scope == Scope::FULL) return;
+    pending_scope = Scope::MEASURES;
+    insert_span(pending_spans, span);
+}
+
+void mu::engraving::NormalizeState::clear_pending() noexcept {
+    pending_scope = Scope::CLEAN;
+    pending_spans.clear();
+    pending_deps = 0;
+}
+
+// Before its content pass a queued score still takes new work into its own
+// state; afterwards writes are kept apart so the run neither loses them nor
+// treats its own output as new input.
+static void record_full(Score &score, NormalizeDeps reason) {
+    auto &state = score.normalize_state;
+    if (state.pass == NormalizeState::Pass::ACTIVE || state.pass == NormalizeState::Pass::DONE)
+        state.mark_pending_full(reason);
+    else
+        state.mark_full(reason);
+}
+
+static void record_span(Score &score, const NormalizeSpan &span) {
+    auto &state = score.normalize_state;
+    if (state.pass == NormalizeState::Pass::ACTIVE || state.pass == NormalizeState::Pass::DONE)
+        state.mark_pending_span(span);
+    else
+        state.mark_span(span);
+}
+
+static void record_document_full(MasterScore &master, NormalizeDeps reason) {
+    record_full(master, reason);
+    for (Excerpt *excerpt : master.excerpts()) {
+        if (auto *score = excerpt->excerpt_score()) record_full(*score, reason);
+    }
+}
+
+void mu::engraving::invalidate_normalization(Score &score, NormalizeDeps reason) {
     auto &state = score.normalize_state;
     if (state.running || score.master_score()->cmd_state().locked()) return;
-    state.dirty = true;
+    state.mark_full(reason);
+}
+
+static void invalidate_document(MasterScore &master, NormalizeDeps reason) {
+    invalidate_normalization(master, reason);
+    for (Excerpt *excerpt : master.excerpts()) {
+        if (auto *score = excerpt->excerpt_score()) invalidate_normalization(*score, reason);
+    }
+}
+
+void mu::engraving::invalidate_normalization_at(MasterScore &master, const Fraction &tick) {
+    auto &tracking = master.normalize_tracking;
+    if (!tracking.force_full) {
+        // Inside a session every write of a normalization run is recorded per
+        // object, linked copies included; its layout requests add nothing.
+        if (tracking.running_depth > 0 && master.mutation_session()->is_active()) return;
+        if (tracking.classified_edit) {
+            tracking.layout_ticks.push_back(tick);
+            return;
+        }
+    }
+    invalidate_document(master, normalize_dep::general);
+}
+
+static bool note_reaches_out(const Note &note) {
+    return note.tie_for() || note.tie_back() || !note.spanner_for().empty() || !note.spanner_back().empty();
+}
+
+// Whether a rhythm event depends on, or is depended on by, anything outside
+// its measure that a measure-local pass would not repair.
+static bool reaches_out(const ChordRest &cr) {
+    if (cr.tuplet() || cr.staff_move() || cr.stored_staff_move() || !cr.lyrics().empty()) return true;
+    if (!cr.is_chord()) return false;
+    const Chord &chord = *to_chord(&cr);
+    for (const Chord *grace : chord.grace_notes())
+        if (reaches_out(*grace)) return true;
+    for (const Note *note : chord.notes())
+        if (note_reaches_out(*note)) return true;
+    return false;
+}
+
+static NormalizeDeps dependency_of(const EngravingObject &object) {
+    switch (object.type()) {
+        case ElementType::MEASURE:
+        case ElementType::HBOX:
+        case ElementType::VBOX:
+        case ElementType::TBOX:
+        case ElementType::LAYOUT_BREAK:
+        case ElementType::SPACER:
+        case ElementType::MMREST: return normalize_dep::timeline;
+        case ElementType::BAR_LINE:
+        case ElementType::VOLTA:
+        case ElementType::MARKER:
+        case ElementType::JUMP:
+        case ElementType::MEASURE_REPEAT: return normalize_dep::repeats;
+        case ElementType::CLEF:
+        case ElementType::KEYSIG:
+        case ElementType::TIMESIG:
+        case ElementType::STAFFTYPE_CHANGE: return normalize_dep::signatures;
+        case ElementType::HARMONY:
+        case ElementType::FRET_DIAGRAM:
+        case ElementType::FBOX: return normalize_dep::fret_boxes;
+        case ElementType::PART:
+        case ElementType::STAFF:
+        case ElementType::SHARED_PART:
+        case ElementType::INSTRUMENT_CHANGE: return normalize_dep::midi_mapping;
+        case ElementType::TUPLET:
+        case ElementType::LYRICS:
+        case ElementType::ORNAMENT:
+        case ElementType::BEND:
+        case ElementType::TREMOLO_TWOCHORD: return normalize_dep::anchors;
+        default: break;
+    }
+    if (object.is_spanner()) return normalize_dep::anchors;
+    return normalize_dep::general;
+}
+
+// The source measure whose local normalization covers a mutation of object,
+// or nothing when the mutation can reach other measures or scores.
+static loia::Optional<NormalizeSpan> measure_local_span(const EngravingObject &object, NormalizeDeps &reason) {
+    reason = dependency_of(object);
+    switch (object.type()) {
+        case ElementType::NOTE:
+        case ElementType::CHORD:
+        case ElementType::REST:
+        case ElementType::ACCIDENTAL:
+        case ElementType::ARTICULATION:
+        case ElementType::NOTEDOT:
+        case ElementType::STEM:
+        case ElementType::HOOK:
+        case ElementType::FINGERING: break;
+        case ElementType::SEGMENT:
+            if (to_segment(&object)->is_chord_rest_type()) break;
+            reason = normalize_dep::signatures;
+            return loia::nullopt;
+        default: return loia::nullopt;
+    }
+    reason = normalize_dep::anchors;
+    if (object.is_note() && note_reaches_out(*to_note(&object))) return loia::nullopt;
+    const Measure *measure = nullptr;
+    for (const EngravingObject *at = &object; at; at = at->parent()) {
+        if (at->is_chord_rest() && reaches_out(*to_chord_rest(at))) return loia::nullopt;
+        if (at->is_measure()) {
+            measure = to_measure(at);
+            break;
+        }
+    }
+    reason = normalize_dep::general;
+    if (!measure || measure->score() != object.score() || measure->is_mm_rest()) return loia::nullopt;
+    return NormalizeSpan{measure->tick(), measure->end_tick()};
+}
+
+void mu::engraving::record_normalize_change(EngravingObject &object) {
+    Score *score = object.score();
+    if (!score) return;
+    MasterScore &master = *score->master_score();
+    auto &tracking = master.normalize_tracking;
+    if (tracking.force_full) {
+        // Reference mode: every mutation dirties every idle score in full.
+        invalidate_document(master, normalize_dep::general);
+        return;
+    }
+    if (!tracking.classified_edit && tracking.running_depth == 0) {
+        record_document_full(master, normalize_dep::general);
+        return;
+    }
+    NormalizeDeps reason = 0;
+    if (const auto span = measure_local_span(object, reason)) {
+        record_span(*score, *span);
+        if (tracking.classified_edit) tracking.edit_spans.push_back(*span);
+        return;
+    }
+    // An edit may reach anything; normalization writes stay in their score
+    // (linked copies are recorded by their own mutations).
+    if (tracking.classified_edit)
+        record_document_full(master, reason);
+    else
+        record_full(*score, reason);
+}
+
+void mu::engraving::begin_classified_edit(MasterScore &master) {
+    auto &tracking = master.normalize_tracking;
+    if (tracking.force_full) return;
+    tracking.classified_edit = true;
+    tracking.layout_ticks.clear();
+    tracking.edit_spans.clear();
+}
+
+void mu::engraving::end_classified_edit(MasterScore &master) {
+    auto &tracking = master.normalize_tracking;
+    if (!tracking.classified_edit) return;
+    tracking.classified_edit = false;
+    // A layout request outside every recorded measure means the operation
+    // changed something its classified mutations do not account for.
+    for (const Fraction &tick : tracking.layout_ticks) {
+        const bool covered = loia::any_of(tracking.edit_spans.begin(), tracking.edit_spans.end(),
+                                          [&](const NormalizeSpan &span) noexcept { return span.start <= tick && tick <= span.end; });
+        if (!covered) {
+            record_document_full(master, normalize_dep::general);
+            break;
+        }
+    }
+    tracking.layout_ticks.clear();
+    tracking.edit_spans.clear();
 }
 
 static void normalize_glissando_style(Glissando &glissando) {
@@ -528,7 +770,7 @@ static void normalize_anchors(Score &score, bool include_hidden_staves) {
 
 static bool needs_normalization(const Score &score, const NormalizeOptions &options) {
     const auto &state = score.normalize_state;
-    return !state.running && (state.dirty || state.rebuild_midi_mapping || score.need_update_ticks_and_time_sig_map() ||
+    return !state.running && (state.dirty() || state.rebuild_midi_mapping || score.need_update_ticks_and_time_sig_map() ||
                               (options.include_hidden_staves && !state.includes_hidden_staves));
 }
 
@@ -548,20 +790,25 @@ static void prepare_timeline(Score &score) {
     }
 }
 
-static void prepare_source_anchors(Score &score, const NormalizeOptions &options) {
-    for (Measure *measure = score.first_measure(); measure; measure = measure->next_measure()) {
-        if (!options.include_hidden_staves && score.all_staves_invisible()) continue;
-        normalize_grace_tracks(measure, score);
-        for (const Segment &segment : measure->segments()) {
-            for (EngravingItem *item : segment.elist()) {
-                if (!item || !item->is_chord_rest()) continue;
-                auto *cr = to_chord_rest(item);
-                if (cr->staff_move() || cr->stored_staff_move()) cr->check_staff_move_validity();
-                if (item->is_chord() && (options.include_hidden_staves || item->staff()->show())) {
-                    normalize_chord_anchors(*to_chord(item));
-                }
+static void prepare_measure_anchors(Score &score, Measure *measure, const NormalizeOptions &options) {
+    normalize_grace_tracks(measure, score);
+    for (const Segment &segment : measure->segments()) {
+        for (EngravingItem *item : segment.elist()) {
+            if (!item || !item->is_chord_rest()) continue;
+            auto *cr = to_chord_rest(item);
+            if (cr->staff_move() || cr->stored_staff_move()) cr->check_staff_move_validity();
+            if (item->is_chord() && (options.include_hidden_staves || item->staff()->show())) {
+                normalize_chord_anchors(*to_chord(item));
             }
         }
+    }
+}
+
+static void prepare_source_anchors(Score &score, const NormalizeOptions &options, NormalizeStats &stats) {
+    for (Measure *measure = score.first_measure(); measure; measure = measure->next_measure()) {
+        ++stats.measure_visits;
+        if (!options.include_hidden_staves && score.all_staves_invisible()) continue;
+        prepare_measure_anchors(score, measure, options);
     }
     normalize_anchors(score, options.include_hidden_staves);
 }
@@ -573,12 +820,13 @@ static void normalize_tab_fretting(Chord &chord) {
     }
 }
 
-static void normalize_fret_boxes(Score &score) {
+static void normalize_fret_boxes(Score &score, NormalizeStats &stats) {
     const auto descriptions = [](Harmony *harmony) {
         if (harmony && harmony->harmony_type() != HarmonyType::ROMAN)
             for (auto *info : harmony->chords()) info->get_description();
     };
     for (Measure *measure = score.first_measure(); measure; measure = measure->next_measure()) {
+        ++stats.measure_visits;
         for (const Segment &segment : measure->segments()) {
             for (auto *item : segment.annotations()) {
                 if (item->is_harmony())
@@ -597,69 +845,236 @@ static void normalize_fret_boxes(Score &score) {
     }
 }
 
-static void normalize_content(Score &score, const NormalizeOptions &options) {
-    normalize_fret_boxes(score);
-    if (options.include_hidden_staves || !score.all_staves_invisible()) {
-        for (Measure *measure = score.first_measure(); measure; measure = measure->next_measure()) {
-            for (const Segment &segment : measure->segments()) {
-                for (EngravingItem *item : segment.elist()) {
-                    if (item && item->is_chord() && (options.include_hidden_staves || item->staff()->show()))
-                        normalize_cross_measure(*to_chord(item), score.style().style_b(Sid::CROSS_MEASURE_VALUES));
-                }
-            }
-            measure->connect_tremolo();
-            normalize_measure_notes(*measure, options.include_hidden_staves);
-            for (const Segment &segment : measure->segments()) {
-                for (auto *item : segment.elist()) {
-                    if (item && item->is_chord() && (options.include_hidden_staves || item->staff()->show()))
-                        normalize_tab_fretting(*to_chord(item));
-                }
-            }
-            normalize_segments(measure, score);
-            for (const Segment &segment : measure->segments()) {
-                for (EngravingItem *item : segment.elist()) {
-                    if (!item || !item->is_chord_rest() || (!options.include_hidden_staves && !item->staff()->show())) continue;
-                    for (Lyrics *lyrics : to_chord_rest(item)->lyrics()) normalize_lyric_ticks(*lyrics);
-                }
+// Returns whether the measure holds a lyric melisma, whose end no
+// measure-local pass can bound.
+static bool normalize_measure_content(Score &score, Measure *measure, const NormalizeOptions &options) {
+    for (const Segment &segment : measure->segments()) {
+        for (EngravingItem *item : segment.elist()) {
+            if (item && item->is_chord() && (options.include_hidden_staves || item->staff()->show()))
+                normalize_cross_measure(*to_chord(item), score.style().style_b(Sid::CROSS_MEASURE_VALUES));
+        }
+    }
+    measure->connect_tremolo();
+    normalize_measure_notes(*measure, options.include_hidden_staves);
+    for (const Segment &segment : measure->segments()) {
+        for (auto *item : segment.elist()) {
+            if (item && item->is_chord() && (options.include_hidden_staves || item->staff()->show()))
+                normalize_tab_fretting(*to_chord(item));
+        }
+    }
+    normalize_segments(measure, score);
+    bool melisma = false;
+    for (const Segment &segment : measure->segments()) {
+        for (EngravingItem *item : segment.elist()) {
+            if (!item || !item->is_chord_rest()) continue;
+            for (Lyrics *lyrics : to_chord_rest(item)->lyrics()) {
+                melisma |= lyrics->ticks().is_not_zero();
+                if (options.include_hidden_staves || item->staff()->show()) normalize_lyric_ticks(*lyrics);
             }
         }
     }
+    return melisma;
+}
+
+static void normalize_content(Score &score, const NormalizeOptions &options, NormalizeStats &stats) {
+    normalize_fret_boxes(score, stats);
+    auto &state = score.normalize_state;
+    if (!options.include_hidden_staves && score.all_staves_invisible()) {
+        state.melisma_lyrics = true; // not inspected
+        return;
+    }
+    bool melisma = false;
+    for (Measure *measure = score.first_measure(); measure; measure = measure->next_measure()) {
+        ++stats.measure_visits;
+        melisma |= normalize_measure_content(score, measure, options);
+    }
+    state.melisma_lyrics = melisma;
+}
+
+// ---------------------------------------------------------------------------
+// Measure-scoped normalization
+// ---------------------------------------------------------------------------
+
+template <class F>
+static bool for_span_measures(Score &score, const NormalizeSpan &span, F &&visit) {
+    Measure *measure = score.tick2measure(span.start);
+    if (!measure || measure->tick() != span.start) return false;
+    for (; measure && measure->tick() < span.end; measure = measure->next_measure()) {
+        if (!visit(measure)) return false;
+    }
+    return true;
+}
+
+// A dirty span qualifies when it still starts a measure and nothing in it
+// reaches another measure: no spanner of the score's map overlaps it (slurs,
+// hairpins, trills, ottavas, voltas, pedals) and no rhythm event in it has a
+// tie, note-anchored line, tuplet, lyric or cross-staff move.
+static bool span_is_local(Score &score, const NormalizeSpan &span) {
+    if (!score.spanner_map().find_overlapping(span.start.ticks(), span.end.ticks()).empty()) return false;
+    return for_span_measures(score, span, [](Measure *measure) {
+        if (measure->is_mm_rest()) return false;
+        for (const Segment &segment : measure->segments()) {
+            for (const EngravingItem *item : segment.elist()) {
+                if (item && item->is_chord_rest() && reaches_out(*to_chord_rest(item))) return false;
+            }
+        }
+        return true;
+    });
+}
+
+static bool narrow_eligible(Score &score, const NormalizeOptions &options) {
+    const auto &state = score.normalize_state;
+    if (state.scope != NormalizeState::Scope::MEASURES || state.deps != 0 || state.rebuild_midi_mapping || state.melisma_lyrics)
+        return false;
+    if (score.need_update_ticks_and_time_sig_map() || !state.includes_hidden_staves || !options.include_hidden_staves) return false;
+    if (score.style().style_b(Sid::CROSS_MEASURE_VALUES)) return false;
+    for (const auto &span : state.spans) {
+        if (!span_is_local(score, span)) return false;
+    }
+    return true;
+}
+
+static bool span_visited(const loia::Vec<NormalizeSpan> &visited, const NormalizeSpan &span) {
+    return loia::any_of(visited.begin(), visited.end(),
+                        [&](const NormalizeSpan &done) noexcept { return done.start <= span.start && span.end <= done.end; });
+}
+
+// Content pass over the dirty measures of one score, following its own writes
+// into measures it has not visited yet. Returns false when it fell back to the
+// whole score.
+static bool normalize_dirty_content(Score &score, const NormalizeOptions &options, NormalizeStats &stats) {
+    auto &state = score.normalize_state;
+    if (state.scope == NormalizeState::Scope::FULL) {
+        // A write before this pass (from an earlier score) was not local.
+        normalize_content(score, options, stats);
+        return false;
+    }
+    loia::Vec<NormalizeSpan> visited;
+    loia::Vec<NormalizeSpan> queue = state.spans;
+    constexpr int max_rounds = 8;
+    for (int round = 0; !queue.empty(); ++round) {
+        if (round == max_rounds) {
+            normalize_content(score, options, stats);
+            return false;
+        }
+        for (const auto &span : queue) {
+            if (span_visited(visited, span)) continue;
+            const bool whole = for_span_measures(score, span, [&](Measure *measure) {
+                ++stats.measure_visits;
+                if (normalize_measure_content(score, measure, options)) state.melisma_lyrics = true;
+                return true;
+            });
+            if (!whole) {
+                normalize_content(score, options, stats);
+                return false;
+            }
+            insert_span(visited, span);
+        }
+        if (state.pending_scope == NormalizeState::Scope::FULL) {
+            state.clear_pending();
+            normalize_content(score, options, stats);
+            return false;
+        }
+        queue.clear();
+        for (const auto &span : state.pending_spans) {
+            if (!span_visited(visited, span)) queue.push_back(span);
+        }
+        state.clear_pending();
+    }
+    return true;
 }
 
 static void normalize_scores(MasterScore &master, const loia::Vec<Score *> &scores, NormalizeOptions options) {
+    auto &tracking = master.normalize_tracking;
+    auto &stats = tracking.stats;
     loia::Vec<Score *> work;
     for (auto *score : scores)
         if (needs_normalization(*score, options)) work.push_back(score);
+    stats.scores_skipped += scores.size() - work.size();
     if (work.empty()) return;
-    for (auto *score : work) score->normalize_state.running = true;
+
+    // Scoped only when every queued score qualifies; otherwise this is the
+    // whole-score normalization, global phases included.
+    bool narrow = !tracking.force_full && options.mode == NormalizeMode::TRANSACTION;
+    for (auto *score : work) narrow = narrow && narrow_eligible(*score, options);
+
+    for (auto *score : work) {
+        auto &state = score->normalize_state;
+        state.running = true;
+        state.pass = NormalizeState::Pass::QUEUED;
+        state.clear_pending();
+    }
+    ++tracking.running_depth;
 
     struct NormalizeGuard {
         const loia::Vec<Score *> &work;
+        NormalizeTracking &tracking;
         bool committed = false;
 
         ~NormalizeGuard() noexcept {
             if (committed) return;
+            --tracking.running_depth;
             for (auto *score : work) {
-                score->normalize_state.dirty = true;
-                score->normalize_state.running = false;
+                auto &state = score->normalize_state;
+                state.clear_pending();
+                state.mark_full(normalize_dep::general);
+                state.pass = NormalizeState::Pass::IDLE;
+                state.running = false;
             }
         }
-    } guard{work};
+    } guard{work, tracking};
 
-    // All linked timelines/anchors are current before repeat identity is used
-    // by signature placement. Neither phase needs display measures.
-    for (auto *score : work) prepare_timeline(*score);
-    for (auto *score : work) prepare_source_anchors(*score, options);
-    master.invalidate_repeat_list();
-    master.update_repeat_list(false);
-    // Tie-jump cleanup can mark lyrics for repair or remove partial slurs.
-    // Do it before content normalization, in the same mutation session.
-    if (options.mode == NormalizeMode::TRANSACTION && master.mutation_session()->is_active()) {
-        master.update_repeat_list(true);
-        for (auto *score : work) score->spanner_map().update();
+    stats.scores_normalized += work.size();
+    if (narrow) {
+        ++stats.narrow_runs;
+        // Measure numbers, the tick map, the spanner registry, repeats,
+        // signature placement, fret boxes and the MIDI mapping cannot change
+        // through a qualifying edit; only the dirty measures are revisited.
+        for (auto *score : work) {
+            for (const auto &span : score->normalize_state.spans) {
+                for_span_measures(*score, span, [&](Measure *measure) {
+                    ++stats.measure_visits;
+                    prepare_measure_anchors(*score, measure, options);
+                    return true;
+                });
+            }
+        }
+        bool escalated = false;
+        for (auto *score : work) {
+            auto &state = score->normalize_state;
+            state.pass = NormalizeState::Pass::ACTIVE;
+            if (!normalize_dirty_content(*score, options, stats)) {
+                escalated = true;
+                ++stats.escalations;
+            }
+            state.clear_pending();
+            state.pass = NormalizeState::Pass::DONE;
+        }
+        if (escalated) master.check_midi_mapping();
+    } else {
+        ++stats.full_runs;
+        // All linked timelines/anchors are current before repeat identity is used
+        // by signature placement. Neither phase needs display measures.
+        for (auto *score : work) prepare_timeline(*score);
+        for (auto *score : work) prepare_source_anchors(*score, options, stats);
+        master.invalidate_repeat_list();
+        master.update_repeat_list(false);
+        // Tie-jump cleanup can mark lyrics for repair or remove partial slurs.
+        // Do it before content normalization, in the same mutation session.
+        if (options.mode == NormalizeMode::TRANSACTION && master.mutation_session()->is_active()) {
+            master.update_repeat_list(true);
+            for (auto *score : work) score->spanner_map().update();
+        }
+        for (auto *score : work) {
+            auto &state = score->normalize_state;
+            state.pass = NormalizeState::Pass::ACTIVE;
+            normalize_content(*score, options, stats);
+            // A whole-score pass's writes to its own score are its output.
+            state.clear_pending();
+            state.pass = NormalizeState::Pass::DONE;
+        }
+        master.check_midi_mapping();
     }
-    for (auto *score : work) normalize_content(*score, options);
-    master.check_midi_mapping();
     // Content normalization moves signature segments, notes and lyrics. The
     // list built above stays exact unless a repeat setter invalidated it or a
     // tick map left stale changes measure timing, so rebuild only then.
@@ -673,11 +1088,19 @@ static void normalize_scores(MasterScore &master, const loia::Vec<Score *> &scor
         master.invalidate_repeat_list();
         master.update_repeat_list(false);
     }
+    --tracking.running_depth;
     for (auto *score : work) {
         auto &state = score->normalize_state;
-        state.dirty = false;
+        // Writes that reached a score after its content pass (linked copies
+        // written by a later score) are the next run's work.
+        state.scope = state.pending_scope;
+        state.spans = loia::move(state.pending_spans);
+        state.deps = state.pending_deps;
+        state.clear_pending();
+        if (state.dirty()) ++stats.carried;
         state.rebuild_midi_mapping = false;
         state.includes_hidden_staves = options.include_hidden_staves;
+        state.pass = NormalizeState::Pass::IDLE;
         state.running = false;
     }
     guard.committed = true;

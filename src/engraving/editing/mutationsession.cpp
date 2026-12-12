@@ -267,7 +267,8 @@ void mutate_reparent_element(EngravingItem *item, EngravingItem *parent, staff_i
 }
 
 void mutate_reparent_segment(Segment *item, Measure *parent, Fraction tick) {
-    note_change(item);
+    // The destination measure changes too; normalization scoping must see it.
+    if (note_change(item)) record_normalize_change(*parent);
 
     apply_segment_reparent(*item, *parent, tick);
 }
@@ -314,6 +315,7 @@ bool note_change(EngravingObject *object) {
     for (auto *changed : compound_objects(object)) {
         state.changes.changed_types.insert(changed->type());
         state.changes.changed_objects.insert(changed);
+        record_normalize_change(*changed);
     }
     return true;
 }

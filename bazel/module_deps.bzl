@@ -2411,6 +2411,14 @@ SRC_IMPORTS = {
             "loia",
             "loia.test",
         ],
+        "engrave/tests/normalize_scope_test.cpp": [
+            "engrave.engraving.dom",
+            "engrave.engraving.editing",
+            "engrave.internal",
+            "engrave.test_core",
+            "loia",
+            "loia.test",
+        ],
         "engrave/tests/process_state_test.cpp": [
             "engrave.engraving.dom",
             "engrave.test_core",

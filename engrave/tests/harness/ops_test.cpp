@@ -843,7 +843,7 @@ TEST("Edit/DeferredNoteEntryMatchesSequentialIdDiffPrefixRejectionAndOverflowGua
         CHECK(!partial->rejection->error.poisoned);
         CHECK(partial->applied == 1u);
         CHECK(document.revision() == rev + 1);
-        CHECK(!master.normalize_state.dirty);
+        CHECK(!master.normalize_state.dirty());
         CHECK(master.normalize_state.includes_hidden_staves);
         const auto id = *partial->ops.front().created.back();
         CHECK(property(document, id, "pitch") == (engrave::Value{loia::i64{66}}));
