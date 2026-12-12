@@ -270,7 +270,8 @@ engrave::Result<ScoreProject> load_native_score_dir(const EngineContext &context
 engrave::Result<void> finish_load(mu::engraving::EngravingProject &project);
 engrave::Result<loia::Vec<loia::u8>> export_native_score(const EngineContext &context, const ScoreProject &project, engrave::Format format,
                                                          const ExportOptions &options = {});
-engrave::Result<engrave::ExportOutput> export_native_score_470(mu::engraving::Score &selected, engrave::Format format);
+// fail_on_loss refuses any degradation warning after planning, before a byte is serialized.
+engrave::Result<engrave::ExportOutput> export_native_score_470(mu::engraving::Score &selected, engrave::Format format, bool fail_on_loss);
 
 engrave::Result<loia::Vec<loia::u8>> render_score(const EngineContext &engine, mu::engraving::Score *score, engrave::RenderFormat format,
                                                   const ExportOptions &options = {});

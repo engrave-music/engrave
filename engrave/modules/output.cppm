@@ -73,6 +73,10 @@ struct ExportOptions {
     // Native MSCX/MSCZ only. 5.00 is the current writer; 4.70 requests the
     // restricted compatibility writer. Unknown versions are Unsupported.
     loia::String native_version = "5.00";
+    // 4.70 only. When set, any documented degradation warning refuses the export
+    // before serialization (ErrorCode::UNSUPPORTED, Error::export_warnings, no
+    // bytes). Unsupported features and invalid ties refuse regardless.
+    bool fail_on_loss = false;
 };
 
 struct ExportOutput {

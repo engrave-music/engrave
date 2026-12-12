@@ -168,16 +168,14 @@ struct LossySink {
         if (!invalid_error) invalid_error = loia::move(message);
     }
 
-    void record(ExportWarning warning, bool default_refuse, bool charge_warning = false) {
-        if (stopped()) return;
-        if (charge_warning && !charge(2 * sizeof(ExportWarning) + 192)) return;
-        const LossyAction action = loia::perform<OnLossyFeature>(OnLossyFeature::Request{&warning});
-        const bool refuse = action == LossyAction::Refuse || (action == LossyAction::Default && default_refuse);
-        if (refuse) {
-            blocked.push_back(loia::move(warning));
-        } else {
-            degraded.push_back(loia::move(warning));
-        }
+    void degrade(ExportWarning warning) {
+        if (!stopped()) degraded.push_back(loia::move(warning));
+    }
+
+    // Unsupported features have no defined downgrade and always refuse the export.
+    void refuse(ExportWarning warning) {
+        if (stopped() || !charge(2 * sizeof(ExportWarning) + 192)) return;
+        blocked.push_back(loia::move(warning));
     }
 };
 
@@ -242,7 +240,7 @@ void warn_active_instrument_groups(const Score &score, LossySink &sink) {
                 sink.fail_invalid(loia::move(part_eid.error()));
                 return;
             }
-            sink.record(instrument_group_warning(loia::move(*part_eid)), /*default_refuse=*/false);
+            sink.degrade(instrument_group_warning(loia::move(*part_eid)));
         }
     }
 }
@@ -280,8 +278,8 @@ loia::Expected<ExportWarningObject, loia::String> invalid_tie_identity(const Not
                                                    measure_index, note.tick().ticks(), note.track(), note_index)};
 }
 
-void check_chord_ties(const Chord &chord, loia::usize measure_index, loia::Vec<ExportWarning> &degraded,
-                      loia::Vec<ExportWarning> &tie_refusals, loia::Optional<loia::String> &invalid_error) {
+void check_chord_ties(const Chord &chord, loia::usize measure_index, loia::Vec<ExportWarning> &tie_refusals,
+                      loia::Optional<loia::String> &invalid_error) {
     for (loia::usize i = 0; i < chord.notes().size(); ++i) {
         if (invalid_error || !poll()) return;
         const auto &note = *chord.notes()[i];
@@ -294,24 +292,17 @@ void check_chord_ties(const Chord &chord, loia::usize measure_index, loia::Vec<E
                 if (!invalid_error) invalid_error = loia::move(id.error());
                 return;
             }
-            ExportWarning warning{"B470_INVALID_TIE", "Cannot write 4.70: tied notes have different pitches.", loia::move(*id)};
-            const LossyAction action = loia::perform<OnLossyFeature>(OnLossyFeature::Request{&warning});
-            if (action == LossyAction::Warn) {
-                degraded.push_back(loia::move(warning));
-            } else {
-                tie_refusals.push_back(loia::move(warning));
-            }
+            tie_refusals.push_back({"B470_INVALID_TIE", "Cannot write 4.70: tied notes have different pitches.", loia::move(*id)});
         }
     }
     for (const auto *grace : chord.grace_notes()) {
         if (invalid_error || !poll()) return;
-        check_chord_ties(*grace, measure_index, degraded, tie_refusals, invalid_error);
+        check_chord_ties(*grace, measure_index, tie_refusals, invalid_error);
         if (invalid_error || budget_failed()) return;
     }
 }
 
-void check_score_ties(const Score &score, loia::Vec<ExportWarning> &degraded, loia::Vec<ExportWarning> &tie_refusals,
-                      loia::Optional<loia::String> &invalid_error) {
+void check_score_ties(const Score &score, loia::Vec<ExportWarning> &tie_refusals, loia::Optional<loia::String> &invalid_error) {
     loia::usize measure_index = 0;
     for (const auto *base = score.first(); base; base = base->next()) {
         if (invalid_error || !poll()) return;
@@ -322,7 +313,7 @@ void check_score_ties(const Score &score, loia::Vec<ExportWarning> &degraded, lo
             for (const auto *item : segment->elist()) {
                 if (invalid_error || !poll()) return;
                 if (item && item->is_chord()) {
-                    check_chord_ties(*to_chord(item), measure_index, degraded, tie_refusals, invalid_error);
+                    check_chord_ties(*to_chord(item), measure_index, tie_refusals, invalid_error);
                     if (invalid_error || budget_failed()) return;
                 }
             }
@@ -357,8 +348,7 @@ loia::Expected<ExportWarningObject, loia::String> identity(const EngravingObject
 }
 
 void unsupported(LossySink &sink, ExportWarningObject owner, loia::StrView detail) {
-    sink.record({"B470_UNSUPPORTED_FEATURE", loia::format("4.70 cannot represent {}", detail), loia::move(owner)},
-                /*default_refuse=*/true, /*charge_warning=*/true);
+    sink.refuse({"B470_UNSUPPORTED_FEATURE", loia::format("4.70 cannot represent {}", detail), loia::move(owner)});
 }
 
 void unsupported(LossySink &sink, const EngravingObject &item, loia::StrView detail) {
@@ -567,7 +557,7 @@ struct ScorePlanner {
 
     void reject(const EngravingObject &item, loia::StrView detail) { unsupported(sink, item, detail); }
 
-    void warn(ExportWarning warning) { sink.record(loia::move(warning), /*default_refuse=*/false); }
+    void warn(ExportWarning warning) { sink.degrade(loia::move(warning)); }
 
     void merge_parentheses(const Chord &chord, Write470NoteParenMerge &group, unsigned ordinal) {
         const auto &table = chord.authored_overrides;
@@ -1459,9 +1449,8 @@ void page_locks(const Score &score, LossySink &sink) {
             sink.fail_invalid(loia::move(end_eid.error()));
             return;
         }
-        sink.record({"B470_PAGE_LOCK_DROPPED", "Page lock was removed.",
-                     ExportWarningObject{"page_lock", loia::format("{}..{}", *start_eid, *end_eid)}},
-                    /*default_refuse=*/false);
+        sink.degrade({"B470_PAGE_LOCK_DROPPED", "Page lock was removed.",
+                      ExportWarningObject{"page_lock", loia::format("{}..{}", *start_eid, *end_eid)}});
     }
 }
 
@@ -1493,7 +1482,7 @@ Write470Plan build_write470_plan(const Score &selected, loia::Optional<Write470V
     loia::Optional<loia::String> invalid_error;
     loia::Vec<ExportWarning> tie_refusals;
     for (const auto &[score, excerpt] : scores) {
-        check_score_ties(*score, result.warnings, tie_refusals, invalid_error);
+        check_score_ties(*score, tie_refusals, invalid_error);
         if (budget_failed()) return Write470Plan{};
         if (invalid_error) return invalid_plan(loia::move(*invalid_error));
     }

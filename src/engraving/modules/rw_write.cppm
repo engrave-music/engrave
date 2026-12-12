@@ -12,28 +12,6 @@ export namespace mu::engraving {
 struct Audio;
 } // namespace mu::engraving
 
-export namespace mu::engraving::write {
-
-enum class LossyAction : loia::u8 {
-    Default,
-    Warn,
-    Refuse,
-};
-
-struct OnLossyFeature {
-    struct Request {
-        const engrave::ExportWarning *warning = nullptr;
-    };
-
-    using Reply = LossyAction;
-
-    static inline Reply default_handle(const Request &) noexcept { return LossyAction::Default; }
-};
-
-static_assert(loia::EffectTag<OnLossyFeature>);
-
-} // namespace mu::engraving::write
-
 export extern "C++" {
 
     namespace engrave::write470 {

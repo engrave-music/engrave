@@ -66,8 +66,9 @@ struct Document {
 
     // Returns warnings along with the bytes. The compatibility writer refuses
     // content it cannot convert, returning Unsupported with export_warnings on
-    // the Error. The byte-only overload refuses any successful export with
-    // warnings as well, so a caller cannot accidentally discard them.
+    // the Error. ExportOptions::fail_on_loss also refuses documented
+    // degradations before serialization. The byte-only overload always sets
+    // fail_on_loss, so a caller cannot accidentally discard warnings.
     Result<ExportOutput> export_score_with_warnings(const ExportOptions &options);
 
     // Exact legacy measurePositions / segmentPositions data, including expanded

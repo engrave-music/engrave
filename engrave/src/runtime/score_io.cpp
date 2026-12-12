@@ -316,7 +316,7 @@ engrave::Result<loia::Vec<loia::u8>> export_native_score(const EngineContext &co
     return data;
 }
 
-engrave::Result<engrave::ExportOutput> export_native_score_470(engraving::Score &selected, engrave::Format format) {
+engrave::Result<engrave::ExportOutput> export_native_score_470(engraving::Score &selected, engrave::Format format, bool fail_on_loss) {
     const bool archive = format == engrave::Format::MSCZ;
     const auto style_validator = [](const engraving::Score &score, const engraving::write::Write470Features &features) {
         return engraving::validate_style_470(score, features);
@@ -328,6 +328,11 @@ engrave::Result<engrave::ExportOutput> export_native_score_470(engraving::Score 
     if (budget && budget->failed()) return budget_error(*budget);
     if (plan.refusal) {
         engrave::Error error{plan.refusal->code, loia::move(plan.refusal->message)};
+        error.export_warnings = loia::move(plan.warnings);
+        return loia::Unexpected(loia::move(error));
+    }
+    if (fail_on_loss && !plan.warnings.empty()) {
+        engrave::Error error{engrave::ErrorCode::UNSUPPORTED, "this export has warnings; use export_score_with_warnings"};
         error.export_warnings = loia::move(plan.warnings);
         return loia::Unexpected(loia::move(error));
     }

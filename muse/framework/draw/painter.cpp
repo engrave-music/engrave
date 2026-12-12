@@ -278,7 +278,6 @@ struct FtFaceEntry {
     FontDataKey key;
     loia::Span<const loia::u8> data;
     loia::Optional<loia::Arc<const loia::Vec<loia::u8>>> resource_owner;
-    loia::Vec<loia::u8> owned_bytes;
     FT_Face ft = nullptr;
     hb_face_t *hb = nullptr;
     unsigned int ft_upem = 1000;
@@ -402,32 +401,17 @@ struct CairoFontCache::Impl {
             return request_it->second;
         }
 
-        FontData font_data = db.font_data(requested, type);
-        bool from_effect = false;
+        const FontData font_data = db.font_data(requested, type);
         if (!font_data.valid()) {
-            const OnMissingFont::Request req{
-                .family = requested.family().id().view(),
-                .type = type,
-                .bold = requested.bold(),
-                .italic = requested.italic(),
-            };
-            if (auto fallback = loia::try_perform<OnMissingFont>(req); fallback && fallback->has_value() && (*fallback)->valid()) {
-                font_data = **fallback;
-                from_effect = true;
-            } else {
-                return loia::err(loia::format("Painter: music::RuntimeFontsDatabase returned no font data for family '{}'",
-                                              requested.family().id().view()));
-            }
+            return loia::err(
+                loia::format("Painter: music::RuntimeFontsDatabase returned no font data for family '{}'", requested.family().id().view()));
         }
 
         const music::FontRecord *record = music::find_record(*active, font_data.key);
         const ActualKey actual_key{font_data.key, type, record ? record->bytes : loia::nullopt};
-        if (!from_effect) {
-            auto actual_it = by_actual_.find(actual_key);
-            if (actual_it != by_actual_.end()) {
-                by_request_.insert_or_assign(request_key, actual_it->second);
-                return actual_it->second;
-            }
+        if (auto actual_it = by_actual_.find(actual_key); actual_it != by_actual_.end()) {
+            by_request_.insert_or_assign(request_key, actual_it->second);
+            return actual_it->second;
         }
 
         if (!ft_library_) {
@@ -446,13 +430,8 @@ struct CairoFontCache::Impl {
         auto &entry = cached->entry;
         entry->library = *ft_library_;
         entry->key = font_data.key;
-        if (from_effect) {
-            entry->owned_bytes = loia::Vec<loia::u8>::from_span(font_data.data);
-            entry->data = loia::Span<const loia::u8>(entry->owned_bytes.data(), entry->owned_bytes.size());
-        } else {
-            entry->resource_owner = db.retain_font(font_data.key);
-            entry->data = font_data.data;
-        }
+        entry->resource_owner = db.retain_font(font_data.key);
+        entry->data = font_data.data;
         if (entry->data.empty()) {
             return loia::err(loia::String("Painter: empty font file"));
         }
@@ -479,10 +458,8 @@ struct CairoFontCache::Impl {
             entry->hb_upem = entry->ft_upem;
         }
 
-        if (!from_effect) {
-            by_actual_.insert_or_assign(actual_key, cached);
-            by_request_.insert_or_assign(request_key, cached);
-        }
+        by_actual_.insert_or_assign(actual_key, cached);
+        by_request_.insert_or_assign(request_key, cached);
         return cached;
     }
 

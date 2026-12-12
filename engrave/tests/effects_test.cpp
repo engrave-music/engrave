@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Unit tests for Stage 3 Tier-1 loia::EffectScope hooks:
-//   - muse::draw::OnMissingFont
-//   - mu::engraving::write::OnLossyFeature
-//   - mu::iex::OnImportDiagnostic
+// Failure-policy tests: missing painter fonts, the 4.70 export fail_on_loss
+// policy, MscWriter error latching, and the internal mu::iex::OnImportDiagnostic hook.
 
 #include <cairo/cairo.h>
 #include <loia/macros/test.h>
@@ -18,75 +16,80 @@ import engrave.test_core;
 
 using namespace read_test;
 
-TEST("Tier1Effects/OnMissingFontProvidesScopedFallbackWithoutPoisoningCache") {
-    const auto font_path = engrave::fs::join(g_assets, "fonts/FreeSerif.ttf");
-    const auto font_bytes = engrave::fs::read_file_bytes(font_path);
+namespace {
+
+bool draw_glyph(muse::draw::CairoFontCache &cache, cairo_t *cr, const char *family) {
+    muse::draw::Painter painter(cr, cache);
+    muse::draw::Font font(muse::draw::Font::FontFamily(family), muse::draw::Font::Type::TEXT);
+    font.set_point_size_f(12.0);
+    painter.set_font(font);
+    painter.draw_text(muse::PointF(2.0, 16.0), loia::StrView("A"));
+    return !painter.has_error() && painter.end_draw();
+}
+
+bool draw_image(muse::draw::CairoFontCache &cache, const char *family) {
+    cairo_surface_t *surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 32, 32);
+    cairo_t *cr = cairo_create(surface);
+    const bool ok = draw_glyph(cache, cr, family);
+    cairo_destroy(cr);
+    cairo_surface_destroy(surface);
+    return ok;
+}
+
+loia::String write470_sibling(loia::StrView name) { return engrave::fs::join(engrave::fs::parent_path(write470_fixture()), name); }
+
+engrave::Result<engrave::ExportOutput> export_470(engrave::Document &doc, bool fail_on_loss, engrave::CaptureOptions capture = {}) {
+    return doc.export_score_with_warnings(
+        {.format = engrave::Format::MSCX, .capture = loia::move(capture), .native_version = "4.70", .fail_on_loss = fail_on_loss});
+}
+
+bool same_warnings(const loia::Vec<engrave::ExportWarning> &a, const loia::Vec<engrave::ExportWarning> &b) {
+    if (a.size() != b.size()) return false;
+    for (loia::usize i = 0; i < a.size(); ++i) {
+        if (a[i].code != b[i].code || a[i].message != b[i].message || a[i].object != b[i].object) return false;
+    }
+    return true;
+}
+
+bool same_error(const engrave::Error &a, const engrave::Error &b) {
+    return a.code == b.code && a.message == b.message && same_warnings(a.export_warnings, b.export_warnings);
+}
+
+constexpr loia::StrView k_loss_message = "this export has warnings; use export_score_with_warnings";
+
+} // namespace
+
+TEST("Painter/MissingFontFailsAndRegisteredFaceOutlivesItsCache") {
+    auto font_bytes = engrave::fs::read_file_bytes(engrave::fs::join(g_assets, "fonts/FreeSerif.ttf"));
     REQUIRE(font_bytes, "{}", font_bytes.error().message.c_str());
     REQUIRE(!font_bytes->empty());
 
-    music::RuntimeFontsDatabase empty_db(loia::make_arc<const music::ActiveTable>());
-    empty_db.set_default_font(muse::draw::Font::Type::TEXT,
-                              muse::draw::FontDataKey(muse::draw::Font::FontFamily("MissingDefaultTier1Family"), false, false));
-    muse::draw::CairoFontCache cache(empty_db);
-
-    const auto draw_missing = [&]() -> bool {
-        cairo_surface_t *surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 32, 32);
-        cairo_t *cr = cairo_create(surface);
-        bool ok = false;
-        {
-            muse::draw::Painter painter(cr, cache);
-            muse::draw::Font font(muse::draw::Font::FontFamily("NoSuchTier1Family"), muse::draw::Font::Type::TEXT);
-            font.set_point_size_f(12.0);
-            painter.set_font(font);
-            painter.draw_text(muse::PointF(2.0, 16.0), loia::StrView("A"));
-            ok = !painter.has_error() && painter.end_draw();
-        }
-        cairo_destroy(cr);
-        cairo_surface_destroy(surface);
-        return ok;
-    };
-
-    // Default (no EffectScope): missing font fails.
-    CHECK(!draw_missing());
-
-    // Scoped handler supplies temporary fallback bytes freed before Cairo replays/rasterizes the glyphs.
-    int calls = 0;
-    loia::String seen_family;
     const cairo_rectangle_t extents{0.0, 0.0, 32.0, 32.0};
     cairo_surface_t *recording = cairo_recording_surface_create(CAIRO_CONTENT_COLOR_ALPHA, &extents);
     REQUIRE(cairo_surface_status(recording) == CAIRO_STATUS_SUCCESS);
     {
-        loia::Optional<loia::Vec<loia::u8>> temp_bytes = *font_bytes;
-        const auto handler = [&](const muse::draw::OnMissingFont::Request &req) noexcept -> loia::Optional<muse::draw::FontData> {
-            ++calls;
-            seen_family = loia::String(req.family);
-            muse::draw::FontData data;
-            data.key = muse::draw::FontDataKey(muse::draw::Font::FontFamily("FreeSerif"), false, false);
-            data.data = loia::Span<const loia::u8>(temp_bytes->data(), temp_bytes->size());
-            return data;
-        };
-        loia::EffectScope<muse::draw::OnMissingFont> scope(handler);
-        CHECK(draw_missing());
+        music::FontRecord record;
+        record.info.family = "FreeSerif";
+        record.key = muse::draw::FontDataKey(muse::draw::Font::FontFamily("FreeSerif"), false, false);
+        record.bytes = loia::make_arc<const loia::Vec<loia::u8>>(loia::move(*font_bytes));
+        music::ActiveTable table;
+        table.push_back(loia::move(record));
+        music::RuntimeFontsDatabase db(loia::make_arc<const music::ActiveTable>(loia::move(table)));
+        db.set_default_font(muse::draw::Font::Type::TEXT,
+                            muse::draw::FontDataKey(muse::draw::Font::FontFamily("MissingDefaultFamily"), false, false));
+        muse::draw::CairoFontCache cache(db);
+
+        // An unregistered family with no usable default fails, and the failure is not cached as a face.
+        CHECK(!draw_image(cache, "NoSuchFamily"));
+        CHECK(draw_image(cache, "FreeSerif"));
+        CHECK(!draw_image(cache, "NoSuchFamily"));
 
         cairo_t *rec_cr = cairo_create(recording);
-        {
-            muse::draw::Painter painter(rec_cr, cache);
-            muse::draw::Font font(muse::draw::Font::FontFamily("NoSuchTier1Family"), muse::draw::Font::Type::TEXT);
-            font.set_point_size_f(12.0);
-            painter.set_font(font);
-            painter.draw_text(muse::PointF(2.0, 16.0), loia::StrView("A"));
-            CHECK(!painter.has_error());
-            CHECK(painter.end_draw());
-        }
+        CHECK(draw_glyph(cache, rec_cr, "FreeSerif"));
         cairo_destroy(rec_cr);
-
-        // Poison and free the temporary font bytes before rendering the recorded glyphs.
-        loia::fill(temp_bytes->begin(), temp_bytes->end(), static_cast<loia::u8>(0xDD));
-        temp_bytes.reset();
     }
-    CHECK(calls >= 1);
-    CHECK(seen_family == "nosuchtier1family");
-
+    // The cache, the database and the published table are gone; the recorded
+    // Cairo face alone keeps the registered bytes alive for replay.
     cairo_surface_t *image = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 32, 32);
     cairo_t *img_cr = cairo_create(image);
     cairo_set_source_surface(img_cr, recording, 0.0, 0.0);
@@ -106,9 +109,6 @@ TEST("Tier1Effects/OnMissingFontProvidesScopedFallbackWithoutPoisoningCache") {
     cairo_destroy(img_cr);
     cairo_surface_destroy(image);
     cairo_surface_destroy(recording);
-
-    // Outside the scope: fallback was not persistently cached, so default failure returns.
-    CHECK(!draw_missing());
 }
 
 TEST("Tier1Effects/MscWriterSetErrorSuppressesContainerXmlAndClosedWriterFails") {
@@ -153,66 +153,110 @@ TEST("Tier1Effects/MscWriterSetErrorSuppressesContainerXmlAndClosedWriterFails")
     }
 }
 
-TEST("Tier1Effects/OnLossyFeatureOverridesRefusalAndWarningPolicy") {
-    using namespace mu::engraving;
-    using namespace mu::engraving::write;
+TEST("Export470/FailOnLossRefusesDegradationsBeforeSerialization") {
+    using Stage = engrave::ExportProgress::Stage;
 
-    const auto export_470 = [](engrave::Document &doc) {
-        return doc.export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
+    // A clean score exports identically under either policy.
+    {
+        auto doc = open_path(write470_fixture());
+        REQUIRE(doc);
+        const auto lenient = export_470(**doc, false);
+        const auto strict = export_470(**doc, true);
+        REQUIRE(lenient, "{}", lenient.error().message.c_str());
+        REQUIRE(strict, "{}", strict.error().message.c_str());
+        CHECK(strict->warnings.empty());
+        CHECK(strict->bytes == lenient->bytes);
+        const auto bytes = (*doc)->export_score({.format = engrave::Format::MSCX, .native_version = "4.70"});
+        REQUIRE(bytes);
+        CHECK(*bytes == lenient->bytes);
+    }
+
+    // Four instrument group-name overrides are documented degradations.
+    auto doc = open_path(write470_sibling("four_flutes.mscx"));
+    REQUIRE(doc);
+    const auto lenient = export_470(**doc, false);
+    REQUIRE(lenient, "{}", lenient.error().message.c_str());
+    CHECK(!lenient->bytes.empty());
+    REQUIRE(lenient->warnings.size() == 4u);
+    for (const auto &w : lenient->warnings) CHECK(w.code == "B470_INSTRUMENT_GROUP_NAME_DROPPED");
+
+    // fail_on_loss refuses with the same normalized warnings, in order, and no bytes.
+    const auto strict = export_470(**doc, true);
+    REQUIRE(!strict);
+    CHECK(strict.error().code == ErrorCode::UNSUPPORTED);
+    CHECK(strict.error().message == k_loss_message, "{}", strict.error().message.c_str());
+    CHECK(same_warnings(strict.error().export_warnings, lenient->warnings));
+
+    // The byte-only overload always fails on loss, even when the caller clears the flag.
+    for (const bool flag : {false, true}) {
+        const auto bytes = (*doc)->export_score({.format = engrave::Format::MSCX, .native_version = "4.70", .fail_on_loss = flag});
+        REQUIRE(!bytes);
+        CHECK(same_error(bytes.error(), strict.error()));
+    }
+
+    // The refusal happens after planning and before serialization starts.
+    for (const bool fail_on_loss : {false, true}) {
+        bool serialized = false;
+        const auto res = export_470(**doc, fail_on_loss, {.cancelled = [&] {
+            serialized |= engrave::export_progress().stage == Stage::SERIALIZING;
+            return false;
+        }});
+        CHECK(bool(res) == !fail_on_loss);
+        CHECK(serialized == !fail_on_loss);
+        if (!res) CHECK(same_error(res.error(), strict.error()));
+    }
+
+    // Budget and cancellation failures during planning take precedence over the loss refusal.
+    for (const bool fail_on_loss : {false, true}) {
+        expect_code(export_470(**doc, fail_on_loss, {.max_working_bytes = 1}), ErrorCode::RESOURCE_LIMIT, "planning budget");
+        expect_code(export_470(**doc, fail_on_loss, {.cancelled = [] { return engrave::export_progress().stage == Stage::CONVERTING; }}),
+                    ErrorCode::CANCELLED, "planning cancel");
+    }
+}
+
+TEST("Export470/HardRefusalsIgnoreFailOnLoss") {
+    using namespace mu::engraving;
+
+    loia::Vec<engrave::ExportWarning> warnings;
+    const auto expect_refused = [&warnings](engrave::Document &doc, const char *code, loia::StrView message) {
+        warnings.clear();
+        const auto lenient = export_470(doc, false);
+        const auto strict = export_470(doc, true);
+        REQUIRE(!lenient);
+        REQUIRE(!strict);
+        CHECK(lenient.error().code == ErrorCode::UNSUPPORTED);
+        CHECK(lenient.error().message.view().starts_with(message), "{}", lenient.error().message.c_str());
+        REQUIRE(!lenient.error().export_warnings.empty());
+        CHECK(lenient.error().export_warnings.back().code == code);
+        CHECK(same_error(strict.error(), lenient.error()));
+        warnings = lenient.error().export_warnings;
     };
 
-    // 1. Default-refused feature (active MASK_TIES on a score with ties).
-    const auto ties_path = engrave::fs::join(engrave::fs::parent_path(write470_fixture()), "ties.mscx");
-    auto doc = open_path(ties_path);
-    REQUIRE(doc);
-    auto &score = master_of(**doc);
-    score.style().set(Sid::MASK_TIES, true);
-
-    const auto default_res = export_470(**doc);
-    REQUIRE(!default_res);
-    CHECK(default_res.error().code == ErrorCode::UNSUPPORTED);
-
-    // Override refusal -> Warn: export succeeds and preserves the warning.
-    int warn_calls = 0;
+    // Active MASK_TIES on a score with ties has no defined downgrade.
     {
-        const auto handler = [&](const OnLossyFeature::Request &req) noexcept {
-            ++warn_calls;
-            if (!req.warning) return LossyAction::Default;
-            return LossyAction::Warn;
-        };
-        loia::EffectScope<OnLossyFeature> scope(handler);
-        const auto warned_res = export_470(**doc);
-        REQUIRE(warned_res, "{}", warned_res.error().message.c_str());
-        CHECK(!warned_res->warnings.empty());
+        auto doc = open_path(write470_sibling("ties.mscx"));
+        REQUIRE(doc);
+        master_of(**doc).style().set(Sid::MASK_TIES, true);
+        expect_refused(**doc, "B470_UNSUPPORTED_FEATURE", "This score contains content the 4.70 writer cannot convert.");
+
+        // Degradations precede the unsupported feature under either policy.
+        auto &master = master_of(**doc);
+        REQUIRE(master.first_measure() != nullptr);
+        RangeLock lock(master.first_measure(), master.first_measure());
+        master.add_page_lock(lock);
+        expect_refused(**doc, "B470_UNSUPPORTED_FEATURE", "This score contains content the 4.70 writer cannot convert.");
+        REQUIRE(warnings.size() == 2u);
+        CHECK(warnings.front().code == "B470_PAGE_LOCK_DROPPED");
+        master.remove_page_lock(lock);
     }
-    CHECK(warn_calls >= 1);
 
-    // 2. Default-degraded feature (page lock dropped) upgraded to Refuse via EffectScope.
-    auto lock_doc = g_engine->open(as_bytes(read_text(write470_fixture())));
-    REQUIRE(lock_doc);
-    auto &lock_master = master_of(**lock_doc);
-    REQUIRE(lock_master.first_measure() != nullptr);
-    RangeLock lock(lock_master.first_measure(), lock_master.first_measure());
-    lock_master.add_page_lock(lock);
-
-    const auto degraded_res = export_470(**lock_doc);
-    REQUIRE(degraded_res, "{}", degraded_res.error().message.c_str());
-    CHECK(!degraded_res->warnings.empty());
-
-    int refuse_calls = 0;
+    // Tied notes with different pitches.
     {
-        const auto handler = [&](const OnLossyFeature::Request &req) noexcept {
-            ++refuse_calls;
-            if (!req.warning) return LossyAction::Default;
-            return LossyAction::Refuse;
-        };
-        loia::EffectScope<OnLossyFeature> scope(handler);
-        const auto refused_res = export_470(**lock_doc);
-        REQUIRE(!refused_res);
-        CHECK(refused_res.error().code == ErrorCode::UNSUPPORTED);
+        auto doc = open_path(write470_sibling("ties_mismatched.mscx"));
+        REQUIRE(doc);
+        expect_refused(**doc, "B470_INVALID_TIE", "Cannot write 4.70: tied notes have different pitches.");
+        CHECK(warnings.size() == 1u);
     }
-    lock_master.remove_page_lock(lock);
-    CHECK(refuse_calls >= 1);
 }
 
 TEST("Tier1Effects/OnImportDiagnosticDefaultAbortsAndSkipRecovers") {

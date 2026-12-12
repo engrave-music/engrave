@@ -1996,25 +1996,3 @@ inline int pixel_size_for_font(const Font &f) {
 
 inline FaceKey face_key_for_font(const Font &f) { return FaceKey(data_key_for_font(f), f.type(), pixel_size_for_font(f)); }
 } // namespace muse::draw
-
-// === draw_effects ===
-// SPDX-License-Identifier: GPL-3.0-only
-
-export namespace muse::draw {
-
-struct OnMissingFont {
-    struct Request {
-        loia::StrView family;
-        Font::Type type = Font::Type::UNDEFINED;
-        bool bold = false;
-        bool italic = false;
-    };
-
-    using Reply = loia::Optional<FontData>;
-
-    static inline Reply default_handle(const Request &) noexcept { return loia::nullopt; }
-};
-
-static_assert(loia::EffectTag<OnMissingFont>);
-
-} // namespace muse::draw

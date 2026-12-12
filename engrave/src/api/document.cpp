@@ -101,13 +101,10 @@ const loia::Vec<Diagnostic> &Document::diagnostics() const {
 }
 
 Result<loia::Vec<loia::u8>> Document::export_score(const ExportOptions &options) {
-    auto result = export_score_with_warnings(options);
+    ExportOptions strict = options;
+    strict.fail_on_loss = true;
+    auto result = export_score_with_warnings(strict);
     if (!result) return loia::Unexpected(loia::move(result.error()));
-    if (!result->warnings.empty()) {
-        Error error{ErrorCode::UNSUPPORTED, "this export has warnings; use export_score_with_warnings"};
-        error.export_warnings = loia::move(result->warnings);
-        return loia::Unexpected(loia::move(error));
-    }
     return loia::move(result->bytes);
 }
 
@@ -150,7 +147,7 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
     backend.midi_expand_repeats = options.midi_expand_repeats;
     backend.midi_export_rpns = options.midi_rpns;
     if (!options.capture.max_bytes && !options.capture.max_working_bytes && !options.capture.cancelled) {
-        if (options.native_version == "4.70") return music::export_native_score_470(**selected, options.format);
+        if (options.native_version == "4.70") return music::export_native_score_470(**selected, options.format, options.fail_on_loss);
         auto data = music::export_native_score(**st.engine->context, st.project, options.format, backend);
         if (!data) return loia::Unexpected(loia::move(data.error()));
         return ExportOutput{loia::move(*data), {}};
@@ -172,7 +169,7 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
         return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "score capture byte limit exceeded"});
     };
     if (options.native_version == "4.70") {
-        auto result = music::export_native_score_470(**selected, options.format);
+        auto result = music::export_native_score_470(**selected, options.format, options.fail_on_loss);
         if (budget.failed() || !budget.poll()) return stopped();
         if (result && !budget.output_size(result->bytes.size())) return stopped();
         return result;
