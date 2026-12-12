@@ -22,8 +22,6 @@
 
 module;
 
-#include <time.h>
-
 #include <loia/macros/assert.h>
 #include <zlib.h>
 
@@ -84,29 +82,6 @@ static inline void copy_u_int(loia::u8 *dest, const loia::u8 *src) {
 static inline void copy_u_short(loia::u8 *dest, const loia::u8 *src) {
     dest[0] = src[0];
     dest[1] = src[1];
-}
-
-static void write_ms_dos_date(loia::u8 *dest, const tm &dt) {
-    if (dt.tm_year > 0) {
-        loia::u16 time = (dt.tm_hour << 11)  // 5 bit hour
-                         | (dt.tm_min << 5)  // 6 bit minute
-                         | (dt.tm_sec >> 1); // 5 bit double seconds
-
-        dest[0] = time & 0xff;
-        dest[1] = time >> 8;
-
-        loia::u16 date = ((dt.tm_year + 1900 - 1980) << 9) // 7 bit year 1980-based
-                         | ((dt.tm_mon + 1) << 5)          // 4 bit month
-                         | (dt.tm_mday);                   // 5 bit day
-
-        dest[2] = char(date);
-        dest[3] = char(date >> 8);
-    } else {
-        dest[0] = 0;
-        dest[1] = 0;
-        dest[2] = 0;
-        dest[3] = 0;
-    }
 }
 
 static int inflate(Bytef *dest, ulong *dest_len, const Bytef *source, ulong source_len) {
@@ -377,6 +352,7 @@ struct ZipContainer::Impl {
 
     mutable bool dirty_file_tree = true;
     mutable loia::Vec<FileHeader> file_headers;
+    mutable loia::HashMap<loia::String, loia::usize> file_index;
     mutable loia::Vec<loia::u8> comment;
     mutable uint start_of_directory = 0;
     mutable ZipContainer::Status status = ZipContainer::NO_ERROR;
@@ -393,6 +369,7 @@ struct ZipContainer::Impl {
     Impl(IODevice *d) : device(d) {}
 
     void scan_files() const;
+    const FileHeader *find_file(loia::StrView name) const;
     ZipContainer::FileInfo fill_file_info(loia::usize index) const;
 
     loia::String fix_file_path(loia::Span<const loia::u8> path) const;
@@ -407,6 +384,7 @@ void ZipContainer::Impl::scan_files() const {
         return;
     }
 
+    file_index.clear();
     if (!(device->is_open() || device->open(IODevice::READ_ONLY))) {
         status = ZipContainer::FILE_OPEN_ERROR;
         file_headers.clear();
@@ -663,18 +641,10 @@ void ZipContainer::Impl::add_entry(EntryType type, loia::StrView input_file_name
     write_u_short(header.h.version_needed, ZIP_VERSION);
     write_u_int(header.h.uncompressed_size, (uint) contents.size());
 
-    const time_t t = static_cast<time_t>(loia::SystemClock::now().since_unix_epoch().as_s());
-    tm now{};
-#ifdef _WIN32
-    const bool have_time = localtime_s(&now, &t) == 0;
-#else
-    const bool have_time = localtime_r(&t, &now) != nullptr;
-#endif
-    write_ms_dos_date(header.h.last_mod_file, have_time ? now : tm{});
+    // Reproducible DOS epoch, 1980-01-01 00:00:00. The time word is already zero.
+    write_u_short(header.h.last_mod_file + 2, 0x0021);
     loia::Vec<loia::u8> data;
     if (compression == ZipContainer::ALWAYS_COMPRESS) {
-        write_u_short(header.h.compression_method, COMPRESSION_METHOD_DEFLATED);
-
         ulong len = (ulong) contents.size();
         // shamelessly copied form zlib
         len += (len >> 12) + (len >> 14) + 11;
@@ -713,8 +683,9 @@ void ZipContainer::Impl::add_entry(EntryType type, loia::StrView input_file_name
             }
         } while (res == Z_BUF_ERROR);
     }
-    // TODO add a check if data.size() > contents.size().  Then try to store the original and revert the compression method to be uncompressed
-    const loia::Span<const loia::u8> payload = compression == ZipContainer::ALWAYS_COMPRESS ? loia::Span<const loia::u8>(data) : contents;
+    const bool deflated = compression == ZipContainer::ALWAYS_COMPRESS && data.size() < contents.size();
+    write_u_short(header.h.compression_method, deflated ? COMPRESSION_METHOD_DEFLATED : COMPRESSION_METHOD_STORED);
+    const loia::Span<const loia::u8> payload = deflated ? loia::Span<const loia::u8>(data) : contents;
     write_u_int(header.h.compressed_size, (uint) payload.size());
     uint crc_32 = ::crc32(0, 0, 0);
     if (!contents.empty()) {
@@ -768,14 +739,13 @@ void ZipContainer::Impl::add_entry(EntryType type, loia::StrView input_file_name
     write_u_int(header.h.external_file_attributes, mode << 16);
     write_u_int(header.h.offset_local_header, start_of_directory);
 
-    file_headers.push_back(header);
-
     bool ok = true;
 
     LocalFileHeader h = header.h.to_local_header();
     ok &= write_to_device((const loia::u8 *) &h, sizeof(LocalFileHeader));
     ok &= write_to_device(header.file_name);
     ok &= write_to_device(payload);
+    file_headers.push_back(loia::move(header));
 
     start_of_directory = (uint) device->pos();
     if (auto *budget = io::active_write_budget; budget && budget->archive_entry) budget->archive_written = start_of_directory;
@@ -832,41 +802,26 @@ int ZipContainer::count() const {
     return (int) p->file_headers.size();
 }
 
-bool ZipContainer::file_exists(loia::StrView input_file_name) const {
-    p->scan_files();
-
-    for (loia::usize i = 0; i < p->file_headers.size(); ++i) {
-        const loia::String current_file_name = p->fix_file_path(p->file_headers[i].file_name);
-        if (current_file_name == input_file_name) {
-            return true;
+const FileHeader *ZipContainer::Impl::find_file(loia::StrView name) const {
+    scan_files();
+    if (status != ZipContainer::NO_ERROR || file_headers.empty()) return nullptr;
+    // Listing or validating an archive alone needs no index. Preserve the first
+    // match when different central directory names normalize to the same path.
+    if (file_index.empty()) {
+        file_index.reserve(file_headers.size());
+        for (loia::usize i = 0; i < file_headers.size(); ++i) {
+            file_index.try_emplace(fix_file_path(file_headers[i].file_name), i);
         }
     }
-
-    return false;
+    const auto it = file_index.find(name);
+    return it == file_index.end() ? nullptr : &file_headers[it->second];
 }
 
+bool ZipContainer::file_exists(loia::StrView input_file_name) const { return p->find_file(input_file_name) != nullptr; }
+
 loia::Vec<loia::u8> ZipContainer::file_data(loia::StrView input_file_name) const {
-    if (p->status != ZipContainer::NO_ERROR) {
-        return {};
-    }
-
-    p->scan_files();
-
-    if (p->status != ZipContainer::NO_ERROR) {
-        return {};
-    }
-
-    loia::usize i = 0;
-    for (i = 0; i < p->file_headers.size(); ++i) {
-        const loia::String current_file_name = p->fix_file_path(p->file_headers[i].file_name);
-        if (current_file_name == input_file_name) {
-            break;
-        }
-    }
-
-    if (i == p->file_headers.size()) {
-        return {};
-    }
+    const FileHeader *found = p->find_file(input_file_name);
+    if (!found) return {};
 
     const auto fail = [this](const char *message) -> loia::Vec<loia::u8> {
         LOGW() << "Zip: " << message;
@@ -874,7 +829,7 @@ loia::Vec<loia::u8> ZipContainer::file_data(loia::StrView input_file_name) const
         return {};
     };
 
-    const FileHeader &header = p->file_headers[i];
+    const FileHeader &header = *found;
 
     const loia::u32 central_version = read_u_short(header.h.version_needed);
     if (central_version > ZIP_VERSION) {

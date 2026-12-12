@@ -1,4 +1,5 @@
 import loia;
+import engrave;
 import engrave.fs;
 import engrave.engraving.dom;
 import engrave.internal;
@@ -26,17 +27,17 @@ int main(int argc, char **argv) {
         loia::eprintln("{}", project.error().message);
         return 1;
     }
-    auto xml = music::export_native_score(context, *project, "musicxml", 0);
+    auto xml = music::export_native_score(context, *project, engrave::Format::MUSIC_XML);
     if (!xml) {
         loia::eprintln("{}", xml.error().message);
         return 1;
     }
-    auto midi = music::export_native_score(context, *project, "midi", 0);
+    auto midi = music::export_native_score(context, *project, engrave::Format::MIDI);
     if (!midi) {
         loia::eprintln("{}", midi.error().message);
         return 1;
     }
-    if (!engrave::fs::write_file_string(argv[3], *xml) || !engrave::fs::write_file_string(loia::String(argv[3]) + ".mid", *midi)) {
+    if (!engrave::fs::write_file_bytes(argv[3], *xml) || !engrave::fs::write_file_bytes(loia::String(argv[3]) + ".mid", *midi)) {
         loia::eprintln("Cannot write export output");
         return 1;
     }

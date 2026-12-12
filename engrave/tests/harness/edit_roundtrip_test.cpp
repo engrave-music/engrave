@@ -56,10 +56,11 @@ void erase_block(loia::String &xml, loia::StrView open_tag, loia::StrView close_
 }
 
 loia::String native_source(engrave::Document &document) {
-    auto exported = music::export_native_score(engrave::DocAccess::context(document), engrave::DocAccess::project(document), "mscx",
-                                               music::ExportOptions{.standalone_score = true, .transaction_snapshot = true});
+    auto exported =
+        music::export_native_score(engrave::DocAccess::context(document), engrave::DocAccess::project(document), engrave::Format::MSCX,
+                                   music::ExportOptions{.standalone_score = true, .transaction_snapshot = true});
     CHECK(exported, "{}", exported.error().message.c_str());
-    return exported ? *exported : loia::String{};
+    return exported ? loia::String(reinterpret_cast<const char *>(exported->data()), exported->size()) : loia::String{};
 }
 
 ElementId id(loia::StrView text) {

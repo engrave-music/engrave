@@ -295,7 +295,7 @@ void BeamLayout::layout1(Beam *item, LayoutContext &ctx) {
     // Chord relayout can detach the entire beam if a member suppresses its stem.
     for (loia::usize i = 0; i < item->rendered_elements().size(); ++i) {
         ChordRest *cr = item->rendered_elements()[i];
-        bool prev_up = cr->up();
+        const bool prev_up = cr->is_chord() && cr->up_or_default();
         ChordLayout::compute_up(cr, ctx);
         if (cr->is_chord() && cr->up() != prev_up) {
             ChordLayout::layout_chords1(ctx, cr->segment(), cr->staff_idx());

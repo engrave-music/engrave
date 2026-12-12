@@ -208,6 +208,50 @@ TEST("Create/RejectsBadOptions") {
     CHECK(style.error().code == ErrorCode::INVALID_ARGUMENT);
 }
 
+TEST("Open/StandaloneMscxMatchesSingleEntryArchive") {
+    auto source = treble_clef("Standalone MSCX");
+    REQUIRE(source);
+    auto xml = (*source)->export_score({.format = Format::MSCX});
+    REQUIRE(xml);
+    loia::Vec<loia::u8> archive;
+    auto out = muse::io::Buffer::opened(muse::io::IODevice::WRITE_ONLY, &archive);
+    muse::ZipWriter writer(&out, muse::ZipWriter::Compression::STORE);
+    writer.add_file("score.mscx", *xml);
+    writer.close();
+    REQUIRE(!writer.has_error());
+    auto plain = g_engine->open(*xml, {.format = Format::MSCX});
+    auto zipped = g_engine->open(archive, {.format = Format::MSCZ});
+    REQUIRE(plain);
+    REQUIRE(zipped);
+    CHECK(exported(**plain, Format::MSCX) == exported(**zipped, Format::MSCX));
+}
+
+TEST("Open/MusicXmlReleasesReplacedBarlinesAndTimeSignatures") {
+    for (const char *id : {"Liturgical_Unmetrical", "Guitar_+_Tablature"}) {
+        auto source = g_engine->create_document({.template_id = id});
+        REQUIRE(source);
+        const auto xml = (*source)->export_score({.format = Format::MUSIC_XML});
+        REQUIRE(xml);
+        auto reopened = g_engine->open(*xml);
+        REQUIRE(reopened);
+    }
+}
+
+TEST("Export/RepeatedMsczSavesUseTheDosEpoch") {
+    auto document = treble_clef();
+    REQUIRE(document);
+    const auto first = (*document)->export_score({.format = Format::MSCZ});
+    const auto second = (*document)->export_score({.format = Format::MSCZ});
+    REQUIRE(first);
+    REQUIRE(second);
+    CHECK(*first == *second);
+    REQUIRE(first->size() >= 14u);
+    CHECK((*first)[10] == 0);
+    CHECK((*first)[11] == 0);
+    CHECK((*first)[12] == 0x21);
+    CHECK((*first)[13] == 0);
+}
+
 TEST("Export/WritesEachExportFormat") {
     auto document = treble_clef();
     REQUIRE(document);
@@ -614,6 +658,42 @@ TEST("EngineLifecycle/BadStartupDataFailsAndStaysRetryable") {
     }
 }
 
+void copy_test_resources(loia::StrView destination) {
+    const auto copy_tree = [](auto &&self, loia::StrView src, loia::StrView dst) -> void {
+        REQUIRE(engrave::fs::create_directories(dst).is_ok());
+        const auto entries = engrave::fs::list_directory(src);
+        REQUIRE(entries);
+        for (const auto &entry : *entries) {
+            const auto target = engrave::fs::join(dst, entry.name);
+            if (engrave::fs::is_directory(entry.path))
+                self(self, entry.path, target);
+            else
+                REQUIRE(engrave::fs::copy_file(entry.path, target, true));
+        }
+    };
+    copy_tree(copy_tree, g_resources, destination);
+}
+
+TEST("EngineLifecycle/TemplateCatalogIsCachedPerEngine") {
+    const EngineLifecycle lifecycle;
+    const auto id = loia::SteadyClock::now().since_epoch().as_ns();
+    const auto alternate = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), loia::format("engrave-templates-{}", id));
+    auto cleanup = loia::make_defer([&] { loia::ignore = engrave::fs::remove_all(alternate); });
+    copy_test_resources(alternate);
+    {
+        auto engine = engrave::Engine::create({.resources = alternate});
+        REQUIRE(engine);
+        auto templates = (*engine)->templates();
+        REQUIRE(!templates.empty());
+        CHECK(engrave::fs::is_regular_file(templates.front().path));
+        REQUIRE(engrave::fs::write_file_string(engrave::fs::join(alternate, "templates/categories.json"), "[]"));
+        REQUIRE((*engine)->create_document({.template_id = templates.front().id}));
+    }
+    auto restarted = engrave::Engine::create({.resources = alternate});
+    REQUIRE(restarted);
+    CHECK((*restarted)->templates().empty());
+}
+
 TEST("EngineLifecycle/CairoFontsRefreshAcrossResourceDirectories") {
     const EngineLifecycle lifecycle;
     const auto id = loia::SteadyClock::now().since_epoch().as_ns();
@@ -627,19 +707,7 @@ TEST("EngineLifecycle/CairoFontsRefreshAcrossResourceDirectories") {
         ~Cleanup() { loia::ignore = engrave::fs::remove_all(path); }
     } cleanup{alternate};
 
-    const auto copy_tree = [](auto &&self, loia::StrView src, loia::StrView dst) -> void {
-        REQUIRE(engrave::fs::create_directories(dst).is_ok());
-        const auto entries = engrave::fs::list_directory(src);
-        REQUIRE(entries);
-        for (const auto &entry : *entries) {
-            const auto target = engrave::fs::join(dst, entry.name);
-            if (engrave::fs::is_directory(entry.path))
-                self(self, entry.path, target);
-            else
-                REQUIRE(engrave::fs::copy_file(entry.path, target, true));
-        }
-    };
-    copy_tree(copy_tree, g_resources, alternate);
+    copy_test_resources(alternate);
 
     constexpr loia::StrView roman = "fonts/edwin/Edwin-Roman.otf";
     REQUIRE(engrave::fs::copy_file(engrave::fs::join(g_resources, "fonts/FreeSerif.ttf"), engrave::fs::join(alternate, roman), true));

@@ -2215,6 +2215,16 @@ static OwnedPtr<BarLine> create_barline(const Score *score, const track_idx_t tr
     return barline;
 }
 
+// A final barline or repeated per-staff time signature may replace an earlier
+// element. Segment::add overwrites the slot without disposing of the old owner.
+static void replace_track_element(Segment *segment, EngravingItem *item) {
+    if (auto *previous = segment->element(item->track())) {
+        segment->remove(previous);
+        delete previous;
+    }
+    segment->add(item);
+}
+
 //---------------------------------------------------------
 //   addBarlineToMeasure
 //---------------------------------------------------------
@@ -2231,7 +2241,7 @@ static void add_barline_to_measure(Measure *measure, const Fraction tick, OwnedP
         st = SegmentType::BEGIN_BAR_LINE;
     }
     Segment *const segment = measure->get_segment(st, tick);
-    segment->add(barline.release());
+    replace_track_element(segment, barline.release());
 }
 
 //---------------------------------------------------------
@@ -6628,7 +6638,7 @@ void MusicXmlParserPass2::time(const loia::String &part_id, Measure *measure, co
                 } else if (time_symbol == "single-number") {
                     timesig->set_numerator_string(beats);
                 }
-                s->add(timesig);
+                replace_track_element(s, timesig);
             }
         }
     }

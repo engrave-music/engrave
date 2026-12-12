@@ -121,13 +121,12 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
 
     if (options.capture.cancelled && (*options.capture.cancelled)())
         return loia::Unexpected(Error{ErrorCode::CANCELLED, "score capture cancelled"});
-    const char *name = nullptr;
     switch (options.format) {
-        case Format::MSCZ: name = "mscz"; break;
-        case Format::MSCX: name = "mscx"; break;
-        case Format::MUSIC_XML: name = "musicxml"; break;
-        case Format::MXL: name = "mxl"; break;
-        case Format::MIDI: name = "midi"; break;
+        case Format::MSCZ:
+        case Format::MSCX:
+        case Format::MUSIC_XML:
+        case Format::MXL:
+        case Format::MIDI: break;
         case Format::MNX:
         case Format::GUITAR_PRO:
         default:
@@ -151,11 +150,10 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
     backend.midi_expand_repeats = options.midi_expand_repeats;
     backend.midi_export_rpns = options.midi_rpns;
     if (!options.capture.max_bytes && !options.capture.max_working_bytes && !options.capture.cancelled) {
-        if (options.native_version == "4.70") return music::export_native_score_470(**selected, name);
-        auto data = music::export_native_score(**st.engine->context, st.project, name, backend);
+        if (options.native_version == "4.70") return music::export_native_score_470(**selected, options.format);
+        auto data = music::export_native_score(**st.engine->context, st.project, options.format, backend);
         if (!data) return loia::Unexpected(loia::move(data.error()));
-        const auto *bytes = reinterpret_cast<const loia::u8 *>(data->data());
-        return ExportOutput{loia::Vec<loia::u8>(bytes, bytes + data->size()), {}};
+        return ExportOutput{loia::move(*data), {}};
     }
     const auto cancelled_poll = [&]() -> bool { return options.capture.cancelled && (*options.capture.cancelled)(); };
     muse::io::WriteBudget budget;
@@ -174,17 +172,16 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
         return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "score capture byte limit exceeded"});
     };
     if (options.native_version == "4.70") {
-        auto result = music::export_native_score_470(**selected, name);
+        auto result = music::export_native_score_470(**selected, options.format);
         if (budget.failed() || !budget.poll()) return stopped();
         if (result && !budget.output_size(result->bytes.size())) return stopped();
         return result;
     }
-    auto data = music::export_native_score(**st.engine->context, st.project, name, backend);
+    auto data = music::export_native_score(**st.engine->context, st.project, options.format, backend);
     if (budget.failed() || !budget.poll()) return stopped();
     if (!data) return loia::Unexpected(loia::move(data.error()));
     if (!budget.output_size(data->size())) return stopped();
-    const auto *bytes = reinterpret_cast<const loia::u8 *>(data->data());
-    return ExportOutput{loia::Vec<loia::u8>(bytes, bytes + data->size()), {}};
+    return ExportOutput{loia::move(*data), {}};
 }
 
 Result<EditResult> Document::edit(const Batch &batch, loia::Optional<loia::u64> expected_revision) {

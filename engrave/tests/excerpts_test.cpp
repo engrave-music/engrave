@@ -24,12 +24,16 @@ void save(loia::StrView path, loia::StrView bytes) {
     expect(bool(engrave::fs::write_file_string(path, bytes)), "Cannot write test output");
 }
 
-loia::String finalized_native_export(const music::EngineContext &context, const music::ScoreProject &project) {
-    engrave::assign_missing_ids(*project->master_score());
-    return music::export_native_score(context, project, "mscz", 0).value();
+void save(loia::StrView path, loia::Span<const loia::u8> bytes) {
+    expect(bool(engrave::fs::write_file_bytes(path, bytes)), "Cannot write test output");
 }
 
-loia::String export_selection(const music::EngineContext &context, mu::engraving::Score *score, bool midi) {
+loia::Vec<loia::u8> finalized_native_export(const music::EngineContext &context, const music::ScoreProject &project) {
+    engrave::assign_missing_ids(*project->master_score());
+    return music::export_native_score(context, project, engrave::Format::MSCZ).value();
+}
+
+loia::Vec<loia::u8> export_selection(const music::EngineContext &context, mu::engraving::Score *score, bool midi) {
     loia::Vec<loia::u8> bytes;
     muse::io::Buffer buffer(&bytes);
     buffer.open(muse::io::IODevice::WRITE_ONLY);
@@ -38,7 +42,7 @@ loia::String export_selection(const music::EngineContext &context, mu::engraving
         expect(writer.write(&buffer, true, true), "Excerpt MIDI export failed");
     } else
         expect(mu::iex::musicxml::save_xml(score, &buffer, context.music_xml()), "Excerpt XML export failed");
-    return loia::String(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+    return bytes;
 }
 
 const char *fixture = R"(<score-partwise version="4.0"><part-list>
@@ -138,7 +142,7 @@ void test_unopened_excerpt_follows_master_edit(const music::EngineContext &conte
 
     music::ExportOptions clarinet_excerpt;
     clarinet_excerpt.excerpt_id = 1;
-    const auto xml = music::export_native_score(context, project, "musicxml", clarinet_excerpt).value();
+    const auto xml = music::export_native_score(context, project, engrave::Format::MUSIC_XML, clarinet_excerpt).value();
     auto reopened = music::load_native_score(context, xml, "musicxml").value();
     expect(reopened->master_score()->parts().size() == 1, "Excerpt export contained other parts");
     const Note *exported = first_measure_note(reopened->master_score(), 0);
@@ -214,7 +218,8 @@ int main(int argc, char **argv) {
         selected->ensure_layout();
         save(engrave::fs::join(out, loia::format("part{}.musicxml", i)), export_selection(context, selected, false));
         save(engrave::fs::join(out, loia::format("part{}.mid", i)), export_selection(context, selected, true));
-        save(engrave::fs::join(out, loia::format("part{}.svg", i)), music::render_score(context, selected, "svg", 0).value());
+        save(engrave::fs::join(out, loia::format("part{}.svg", i)),
+             music::render_score(context, selected, engrave::RenderFormat::SVG).value());
     }
     const auto archive = finalized_native_export(context, project);
     save(engrave::fs::join(out, "with-excerpts.mscz"), archive);

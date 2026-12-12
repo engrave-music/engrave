@@ -53,10 +53,6 @@ void TextLayout::layout_base_text_base(TextBase *item, LayoutContext &) { layout
 
 void TextLayout::layout_base_text_base1(const TextBase *item, TextBase::LayoutData *ldata) {
 
-    if (item->layout_parent() && item->layout_to_parent_width()) {
-        LD_CONDITION(item->layout_parent()->ldata()->is_set_bbox());
-    }
-
     if (item->is_capo() && (to_capo(item)->should_automatically_generate_text() || item->empty()) && item->origin_part() && item->staff()) {
         const auto *strings = item->origin_part()->string_data(item->tick(), item->staff()->idx());
         const loia::String display = strings ? to_capo(item)->generate_text(strings->strings()) : item->xml_text();
@@ -95,10 +91,12 @@ void TextLayout::layout_base_text_base1(const TextBase *item, TextBase::LayoutDa
                 const Box *b = to_box(parent);
                 yoff = b->top_margin() * ::mu::engraving::dpmm;
 
-                if (b->height() < bb.bottom()) {
-                    h = b->height() / 2 + bb.height();
+                // MusicXML credits can be measured before their frame has dimensions.
+                const double height = b->ldata()->is_set_bbox() ? b->height() : 0.0;
+                if (height < bb.bottom()) {
+                    h = height / 2 + bb.height();
                 } else {
-                    h = b->height() - yoff - b->bottom_margin() * ::mu::engraving::dpmm;
+                    h = height - yoff - b->bottom_margin() * ::mu::engraving::dpmm;
                 }
             } else if (parent->is_page()) {
                 const Page *p = to_page(parent);
@@ -402,7 +400,7 @@ void TextLayout::text_horizontal_layout(const TextBase *item, Shape &shape, doub
     double layout_width = 0;
     EngravingItem *parent = item->layout_parent();
     if (parent && item->layout_to_parent_width()) {
-        layout_width = parent->width();
+        layout_width = parent->ldata()->is_set_bbox() ? parent->width() : 0.0;
         switch (parent->type()) {
             case ElementType::HBOX:
             case ElementType::VBOX:

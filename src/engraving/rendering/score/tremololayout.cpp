@@ -40,21 +40,7 @@ void TremoloLayout::layout(TremoloTwoChord *item, const LayoutContext &ctx) {
 
     item->set_chord1(to_chord(item->ownership_parent()));
 
-    Note *anchor1 = item->chord1()->up() ? item->chord1()->up_note() : item->chord1()->down_note();
-    const Chord::StemData *stem = item->chord1()->stem();
-    double x, y, h;
-    if (stem) {
-        x = stem->effective_pos().x() + stem->width() / 2 * (item->chord1()->up() ? -1.0 : 1.0);
-        y = stem->effective_pos().y();
-        h = item->chord1()->stem_length();
-    } else {
-        // center tremolo above note
-        x = anchor1->x() + anchor1->head_width() * 0.5;
-        y = anchor1->y();
-        h = (ctx.conf().style_absolute(Sid::TREMOLO_NOTE_SIDE_PADDING) + item->ldata()->bbox().height()) * item->chord1()->intrinsic_mag();
-    }
-
-    layout_two_notes_tremolo(item, ctx, x, y, h, item->spatium());
+    layout_two_notes_tremolo(item, ctx);
 }
 
 void TremoloLayout::layout(TremoloSingleChord *item, const LayoutContext &ctx) {
@@ -199,8 +185,7 @@ void TremoloLayout::calc_is_up(TremoloTwoChord *item) {
 //   layoutTwoNotesTremolo
 //---------------------------------------------------------
 
-void TremoloLayout::layout_two_notes_tremolo(TremoloTwoChord *item, const LayoutContext &ctx, [[maybe_unused]] double x,
-                                             [[maybe_unused]] double y, [[maybe_unused]] double h, [[maybe_unused]] double spatium) {
+void TremoloLayout::layout_two_notes_tremolo(TremoloTwoChord *item, const LayoutContext &ctx) {
 
     TremoloTwoChord::LayoutData *ldata = item->mutldata();
 

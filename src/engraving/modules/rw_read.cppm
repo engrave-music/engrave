@@ -455,10 +455,14 @@ export extern "C++" {
     struct MscLoader {
         MscLoader() = default;
 
+        EngravingResult<void> load_mscx(MasterScore *score, loia::Span<const loia::u8> xml, rw::ReadInOutData *out);
+
         EngravingResult<void> load_mscz(MasterScore *score, const MscReader &msc_reader, rw::ReadInOutData *out, bool ignore_version_error);
 
     private:
         friend struct MasterScore;
+        EngravingResult<void> load(MasterScore *score, const MscReader *reader, loia::Span<const loia::u8> xml, rw::ReadInOutData *out,
+                                   bool ignore_version_error);
         EngravingResult<void> read_master_score(MasterScore *score, XmlReader &, bool ignore_version_error,
                                                 rw::ReadInOutData *out = nullptr);
     };

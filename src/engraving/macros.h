@@ -37,7 +37,7 @@ private:
         LOGE_T("LD_ACCESS")() << "BAD ACCESS to: " << #val << ", file: " << __FILE__ << ", line: " << __LINE__; \
     }
 #else
-#define LD_CONDITION(val) ::loia::ignore = (val);
+#define LD_CONDITION(val) ::loia::ignore = sizeof(bool(val))
 #endif
 
 #define LD_INDEPENDENT

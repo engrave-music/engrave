@@ -900,7 +900,7 @@ int Note::playing_tpc() const {
 SymId Note::note_head() const {
     // A detached custom palette head keeps its symbol in display data.
     if (head_group_ == NoteHeadGroup::HEAD_CUSTOM && (!chord() || !chord()->staff())) return ldata()->cached_notehead_sym.value();
-    return note_head(chord() ? chord()->up() : 1);
+    return note_head(chord() ? chord()->up_or_default() : 1);
 }
 
 SymId Note::note_head(int direction) const {

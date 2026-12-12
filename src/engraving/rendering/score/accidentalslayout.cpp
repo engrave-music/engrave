@@ -253,7 +253,7 @@ void AccidentalsLayout::create_chords_shape(AccidentalsLayoutContext &ctx) {
             ctx.chords_shape.add(ledger.bbox.translated(ledger.pos + chord_pos), chord, ElementType::LEDGER_LINE, false, ledger.visible);
         }
         for (const Note *note : chord->notes()) {
-            SymId note_sym = note->ldata()->cached_notehead_sym;
+            SymId note_sym = note->ldata()->cached_notehead_sym.value(LdAccess::MAYBE_NOTINITED);
             if (note_sym == SymId::NO_SYM) {
                 note_sym = note->note_head();
             }

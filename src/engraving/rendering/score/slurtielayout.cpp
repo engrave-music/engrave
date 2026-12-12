@@ -465,7 +465,7 @@ static void compute_slur_pos_common(const EngravingItem *owner, ChordRest *scr, 
         if (sc && sc->hook() && sc->up() == up) {
             sa1 = SlurAnchor::STEM;
         }
-        if (scr->up() == ecr->up() && scr->up() == up) {
+        if (scr->up_or_default() == ecr->up_or_default() && scr->up_or_default() == up) {
             if (stem1 && !stem_side_fn(scr, up, true)) {
                 sa1 = SlurAnchor::STEM;
             }
@@ -474,10 +474,10 @@ static void compute_slur_pos_common(const EngravingItem *owner, ChordRest *scr, 
             }
         } else if (ecr->segment()->system() != scr->segment()->system()) {
             // in the case of continued slurs, we anchor to stem when necessary
-            if (scr->up() == up && stem1 && !scr->beam()) {
+            if (stem1 && scr->up() == up && !scr->beam()) {
                 sa1 = SlurAnchor::STEM;
             }
-            if (ecr->up() == up && stem2 && !ecr->beam()) {
+            if (stem2 && ecr->up() == up && !ecr->beam()) {
                 sa2 = SlurAnchor::STEM;
             }
         }
@@ -1634,6 +1634,8 @@ double SlurTieLayout::note_optical_center_for_tie(const Note *note, bool up) {
         double center = 0.20 * note->spatium() + 0.5 * (note_width - single_slash_width);
         return up ? note->ldata()->bbox().right() - center : note->ldata()->bbox().left() + center;
     }
+    // Fret numbers and Jianpu digits have no SMuFL notehead anchors.
+    if (!note->ldata()->cached_notehead_sym.has_value()) return 0.5 * note->width();
     SymId sym_id = note->ldata()->cached_notehead_sym.value();
     PointF cut_out_left = note->sym_smufl_anchor(sym_id, up ? SmuflAnchorId::CUT_OUT_NW : SmuflAnchorId::CUT_OUT_SW);
     PointF cut_out_right = note->sym_smufl_anchor(sym_id, up ? SmuflAnchorId::CUT_OUT_NE : SmuflAnchorId::CUT_OUT_SE);
@@ -2971,12 +2973,12 @@ void SlurTieLayout::calculate_direction(Tie *item) {
             item->set_up(simple_exception ? is_up_voice(primary_chord->voice()) : primary_chord->up());
         } else if (tie_has_both_notes && secondary_measure->has_rendered_voices(secondary_chord->staff_idx(), secondary_chord->tick(),
                                                                                 secondary_chord->actual_ticks())) {
-            item->set_up(simple_exception ? is_up_voice(secondary_chord->voice()) : secondary_chord->up());
+            item->set_up(simple_exception ? is_up_voice(secondary_chord->voice()) : secondary_chord->up_or_default());
         } else if (n == 1) {
-            if (tie_has_both_notes && primary_chord->up() != secondary_chord->up()) {
+            if (tie_has_both_notes && primary_chord->up_or_default() != secondary_chord->up_or_default()) {
                 item->set_up(true);
             } else {
-                item->set_up(!primary_chord->up());
+                item->set_up(!primary_chord->up_or_default());
             }
         } else {
             Note *pivot_point = nullptr;
@@ -3030,12 +3032,12 @@ void SlurTieLayout::calculate_direction(Tie *item) {
 
                 if (ties_above == 0 && ties_below == 0 && unison_ties == 0) {
                     if (notes_above == notes_below) {
-                        item->set_up(!primary_chord->up());
+                        item->set_up(!primary_chord->up_or_default());
                     } else {
                         item->set_up(notes_above < notes_below);
                     }
                 } else if (ties_above == ties_below) {
-                    item->set_up(!primary_chord->up());
+                    item->set_up(!primary_chord->up_or_default());
                 } else {
                     item->set_up(ties_above < ties_below);
                 }

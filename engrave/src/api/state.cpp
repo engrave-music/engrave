@@ -172,14 +172,14 @@ Result<DocumentState::Snapshot> DocumentState::capture_snapshot(loia::Optional<l
     // XML escaping and temporary entry buffers also consume working memory.
     budget.working = 16 * static_cast<loia::u64>(remaining);
     Snapshot snapshot;
-    auto exported = music::export_native_score(**engine->context, project, "mscz",
+    auto exported = music::export_native_score(**engine->context, project, Format::MSCZ,
                                                music::ExportOptions{.transaction_snapshot = true, .compress = false});
     if (budget.failed() || !budget.poll()) return stopped();
     if (!exported) return loia::Unexpected(Error{ErrorCode::IO, loia::format("cannot capture the snapshot: {}", exported.error().message)});
     snapshot.bytes = loia::move(*exported);
     // Restore reads each snapshot entry at most once, so the central directory
     // bounds its decompression budget without inflating any entry.
-    muse::io::ByteView buffer(loia::Span<const loia::u8>(reinterpret_cast<const loia::u8 *>(snapshot.bytes.data()), snapshot.bytes.size()));
+    muse::io::ByteView buffer(snapshot.bytes);
     buffer.open(muse::io::IODevice::READ_ONLY);
     muse::ZipReader zip(&buffer);
     if (zip.file_info_list().empty() || zip.has_error())

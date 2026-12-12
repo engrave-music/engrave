@@ -27,20 +27,6 @@ ExportProgress export_progress() noexcept {
 
 namespace {
 
-loia::Vec<loia::u8> bytes_of(loia::StrView data) {
-    const auto *first = reinterpret_cast<const loia::u8 *>(data.data());
-    return loia::Vec<loia::u8>(first, first + data.size());
-}
-
-const char *backend_name(RenderFormat format) {
-    switch (format) {
-        case RenderFormat::PDF: return "pdf";
-        case RenderFormat::PNG: return "png";
-        case RenderFormat::SVG: return "svg";
-    }
-    return nullptr;
-}
-
 // Raw ARGB32 surfaces handed to encoders at once, beyond the page being drawn;
 // a single page larger than this still encodes alone.
 constexpr loia::usize k_max_queued_png_bytes = 256u << 20;
@@ -115,7 +101,7 @@ struct PngEncoders {
             } else {
                 status = result->status;
                 if (status == music::PngRaster::EncodeStatus::OK) {
-                    page_bytes = bytes_of(result->bytes);
+                    page_bytes = loia::move(result->bytes);
                     seconds = raster.encode_seconds;
                 }
             }
@@ -230,8 +216,8 @@ Result<loia::i32> Document::page_count(const ScoreSel &selection) {
 
 Result<RenderOutput> Document::render(const RenderOptions &options) {
     DocAccess::impl(*this).engine->check_thread();
-    const char *format_name = backend_name(options.format);
-    if (!format_name) return fail(ErrorCode::INVALID_ARGUMENT, "Unsupported render format");
+    if (options.format != RenderFormat::PDF && options.format != RenderFormat::PNG && options.format != RenderFormat::SVG)
+        return fail(ErrorCode::INVALID_ARGUMENT, "Unsupported render format");
     const Result<mu::engraving::Score *> selected = select_score(*DocAccess::impl(*this).project->master_score(), options.score);
     if (!selected) return loia::Unexpected(selected.error());
     mu::engraving::Score &score = **selected;
@@ -262,13 +248,12 @@ Result<RenderOutput> Document::render(const RenderOptions &options) {
     if (options.cancelled) backend.cancelled = [cancelled = *options.cancelled] { return cancelled(); };
     backend.first_page = first;
     backend.last_page = last;
-    const loia::StrView format = format_name;
     RenderOutput output;
     if (options.format == RenderFormat::PDF) {
         backend.max_bytes = options.max_bytes;
-        auto data = music::render_score(**DocAccess::impl(*this).engine->context, &score, format, backend);
+        auto data = music::render_score(**DocAccess::impl(*this).engine->context, &score, options.format, backend);
         if (!data) return loia::Unexpected(loia::move(data.error()));
-        output.document = bytes_of(*data);
+        output.document = loia::move(*data);
         return output;
     }
     const auto started = loia::SteadyClock::now();
@@ -295,10 +280,10 @@ Result<RenderOutput> Document::render(const RenderOptions &options) {
     for (loia::i32 page = first; page <= last; ++page) {
         backend.page = page;
         if (options.max_bytes) backend.max_bytes = *options.max_bytes - total_bytes;
-        auto data = music::render_score(**DocAccess::impl(*this).engine->context, &score, format, backend);
+        auto data = music::render_score(**DocAccess::impl(*this).engine->context, &score, options.format, backend);
         if (!data) return loia::Unexpected(loia::move(data.error()));
         total_bytes += data->size();
-        output.pages.push_back(bytes_of(*data));
+        output.pages.push_back(loia::move(*data));
     }
     report_wall();
     return output;

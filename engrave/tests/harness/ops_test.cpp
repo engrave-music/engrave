@@ -52,10 +52,11 @@ loia::Optional<loia::Box<engrave::Document>> make_doc(loia::StrView tmpl = "Treb
 }
 
 loia::String native_source(engrave::Document &document) {
-    auto exported = music::export_native_score(engrave::DocAccess::context(document), engrave::DocAccess::project(document), "mscx",
-                                               music::ExportOptions{.standalone_score = true, .transaction_snapshot = true});
+    auto exported =
+        music::export_native_score(engrave::DocAccess::context(document), engrave::DocAccess::project(document), engrave::Format::MSCX,
+                                   music::ExportOptions{.standalone_score = true, .transaction_snapshot = true});
     CHECK(exported, "{}", exported.error().message.c_str());
-    return exported ? *exported : loia::String{};
+    return exported ? loia::String(reinterpret_cast<const char *>(exported->data()), exported->size()) : loia::String{};
 }
 
 void expect_rejected(const engrave::Result<engrave::EditResult> &res, loia::usize applied, loia::usize op_idx, ErrorCode code) {
@@ -311,10 +312,7 @@ TEST("Checkpoint/UnreadableExcerptLeavesTheLiveDocumentIntact") {
     auto &snapshot = engrave::DocAccess::impl(**document).checkpoints.front().snapshot;
     const auto before = native_source(**document);
     const auto revision = (*document)->revision();
-    auto original =
-        muse::io::Buffer::opened(muse::io::IODevice::READ_ONLY,
-                                 loia::Vec<loia::u8>(reinterpret_cast<const loia::u8 *>(snapshot.bytes.data()),
-                                                     reinterpret_cast<const loia::u8 *>(snapshot.bytes.data()) + snapshot.bytes.size()));
+    auto original = muse::io::Buffer::opened(muse::io::IODevice::READ_ONLY, loia::move(snapshot.bytes));
     muse::ZipReader source(&original);
     const auto entries = source.file_info_list();
     for (bool corrupt : {false, true}) {
@@ -337,13 +335,13 @@ TEST("Checkpoint/UnreadableExcerptLeavesTheLiveDocumentIntact") {
         }
         writer.close();
         REQUIRE((replaced && !writer.has_error()));
-        loia::String raw(reinterpret_cast<const char *>(archive.data()), archive.size());
         if (corrupt) {
+            loia::StrView raw(reinterpret_cast<const char *>(archive.data()), archive.size());
             const auto payload = raw.find(marker);
             REQUIRE(payload);
-            raw[*payload] = 'X';
+            archive[*payload] = 'X';
         }
-        snapshot.bytes = loia::String(raw);
+        snapshot.bytes = loia::move(archive);
         const auto result = (*document)->restore_checkpoint("linked");
         REQUIRE(!result);
         CHECK(result.error().code == ErrorCode::IO);

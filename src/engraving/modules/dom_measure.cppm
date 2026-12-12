@@ -249,6 +249,9 @@ public:
 
     inline bool up() const { return ldata()->up; }
 
+    // A provisional layout can reach a later chord before its stem is computed.
+    inline bool up_or_default() const { return ldata()->up.value(LdAccess::MAYBE_NOTINITED); }
+
     //! -----------------
 
 protected:

@@ -135,10 +135,37 @@ TEST("XmlBuffer/ParsesBorrowedBytesAtCurrentPositionWithoutReadAll") {
     CHECK(bytes == expected);
 }
 
+TEST("ZipBuffer/IncompressibleEntriesAreStoredAndIndexedByNormalizedName") {
+    const loia::Vec<loia::u8> small = loia::Vec<loia::u8>::of(0x80, 0xff, 0, 1);
+    const loia::Vec<loia::u8> repeated(512);
+    loia::Vec<loia::u8> archive;
+    auto out = muse::io::Buffer::opened(muse::io::IODevice::WRITE_ONLY, &archive);
+    muse::ZipWriter writer(&out);
+    writer.add_file("./dir/first", small);
+    writer.add_file("dir/first", repeated);
+    writer.add_file("last", repeated);
+    writer.close();
+    REQUIRE(!writer.has_error());
+    REQUIRE(archive.size() > 30u);
+    CHECK(archive[8] == 0);
+    CHECK(archive[9] == 0);
+    muse::io::ByteView input(archive);
+    REQUIRE(input.open());
+    muse::ZipReader reader(&input);
+    CHECK(!reader.file_exists("absent"));
+    CHECK(reader.file_data("missing").empty());
+    CHECK(reader.file_exists("last"));
+    CHECK(reader.file_data("last") == repeated);
+    CHECK(reader.file_exists("dir/first"));
+    CHECK(reader.file_data("dir/first") == small);
+    CHECK(!reader.has_error());
+}
+
 TEST("ZipBuffer/StoredSelfAliasingEntrySurvivesHeaderWritesAndReallocation") {
     constexpr muse::ZipContainer::CompressionPolicy policies[] = {
         muse::ZipContainer::NEVER_COMPRESS,
         muse::ZipContainer::AUTO_COMPRESS,
+        muse::ZipContainer::ALWAYS_COMPRESS,
     };
     constexpr const char *inputs[] = {"", "input bytes"};
     for (const auto policy : policies) {

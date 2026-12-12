@@ -15,6 +15,7 @@ import loia;
 import loia.test;
 import muse.global;
 import engrave.fs;
+import engrave.engraving.dom;
 
 namespace {
 
@@ -132,5 +133,20 @@ TEST("Diagnostics/DisabledAssertionMessagesRemainLazy") {
     CHECK(messages == 0);
     CHECK(recoveries == 1);
     CHECK(output.empty());
+#endif
+}
+
+TEST("Diagnostics/LayoutFieldChecksOnlyUninitializedReads") {
+    mu::engraving::LdField<int> field("test-field", 7);
+    StderrCapture capture;
+    CHECK(field.value(mu::engraving::LdAccess::MAYBE_NOTINITED) == 7);
+    field = 42;
+    CHECK(field.value() == 42);
+    field.reset();
+    CHECK(field.value() == 7);
+#ifdef MUE_ENABLE_ENGRAVING_LD_ACCESS
+    CHECK(capture.take() == "ERROR: BAD ACCESS to: test-field\n");
+#else
+    CHECK(capture.take().empty());
 #endif
 }

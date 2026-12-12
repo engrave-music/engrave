@@ -73,6 +73,8 @@ void apply_metadata(mu::engraving::MasterScore *score, const CreateOptions &opti
 
 struct Engine::Impl {
     loia::Arc<EngineState> state;
+    mutable loia::Optional<loia::Vec<TemplateInfo>> templates;
+    const loia::Vec<TemplateInfo> &template_catalog() const;
     Result<loia::Box<Document>> open_input(loia::StrView bytes, const OpenOptions &options);
 };
 
@@ -184,9 +186,8 @@ Capabilities Engine::capabilities() const {
     };
 }
 
-loia::Vec<TemplateInfo> Engine::templates() const {
-    impl_->state->check_thread();
-    const loia::String root = fs::join(impl_->state->resources, "templates");
+static loia::Vec<TemplateInfo> read_templates(loia::StrView resources) {
+    const loia::String root = fs::join(resources, "templates");
     auto text = fs::read_file_string(fs::join(root, "categories.json"));
     if (!text) return {};
     const auto parsed = music::parse_json_expected(*text);
@@ -213,6 +214,16 @@ loia::Vec<TemplateInfo> Engine::templates() const {
         }
     }
     return result;
+}
+
+const loia::Vec<TemplateInfo> &Engine::Impl::template_catalog() const {
+    if (!templates) templates = read_templates(state->resources);
+    return *templates;
+}
+
+loia::Vec<TemplateInfo> Engine::templates() const {
+    impl_->state->check_thread();
+    return impl_->template_catalog();
 }
 
 loia::Vec<InstrumentInfo> Engine::instruments() const {
@@ -318,7 +329,7 @@ Result<loia::Box<Document>> Engine::create_document(const CreateOptions &options
         return fail(ErrorCode::INVALID_ARGUMENT, "set exactly one of template_id and template_path");
     loia::String mscx = options.template_path;
     if (!options.template_id.empty()) {
-        const auto all = templates();
+        const auto &all = impl_->template_catalog();
         const auto it = loia::find_if(all.begin(), all.end(), [&](const TemplateInfo &t) { return t.id == options.template_id; });
         if (it == all.end()) return fail(ErrorCode::NOT_FOUND, "no template '" + options.template_id + "'");
         mscx = it->path;

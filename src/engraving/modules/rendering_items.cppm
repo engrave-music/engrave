@@ -615,7 +615,7 @@ struct TremoloLayout {
     static void create_beam_segments(TremoloTwoChord *item, const LayoutContext &ctx);
 private:
     static void layout_one_note_tremolo(TremoloSingleChord *item, const LayoutContext &ctx, double x, double y, double h, double spatium);
-    static void layout_two_notes_tremolo(TremoloTwoChord *item, const LayoutContext &ctx, double x, double y, double h, double spatium);
+    static void layout_two_notes_tremolo(TremoloTwoChord *item, const LayoutContext &ctx);
     static void calc_is_up(TremoloTwoChord *item);
 };
 

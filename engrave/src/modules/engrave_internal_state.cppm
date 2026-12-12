@@ -80,7 +80,7 @@ struct DocumentState {
     struct Snapshot {
         using Versions = SnapshotMeta::Versions;
 
-        loia::String bytes;
+        loia::Vec<loia::u8> bytes;
         SnapshotMeta meta;
         loia::usize byte_count = 0;
     };

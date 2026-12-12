@@ -42,8 +42,9 @@ void Autoplace::autoplace_segment_element(const EngravingItem *item, EngravingIt
     const Measure *measure = segment ? segment->measure() : nullptr;
     const System *system = measure ? measure->system() : nullptr;
     IF_ASSERT_FAILED(system) { return; }
-    LD_CONDITION(segment->ldata()->is_set_pos());
-    LD_CONDITION(measure->ldata()->is_set_pos());
+    // The preliminary pass measures annotations before horizontal spacing.
+    // Only place them on the system skyline once their anchors have positions.
+    if (!segment->ldata()->is_set_pos() || !measure->ldata()->is_set_pos()) return;
 
     const double spatium = item->style().spatium() * item->staff()->staff_mag(item);
     // TODO: proper item-to-item table for horizontal clearance in skyline

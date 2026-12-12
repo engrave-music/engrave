@@ -254,6 +254,13 @@ private:
 using ScoreProject = loia::Arc<mu::engraving::EngravingProject>;
 engrave::Result<ScoreProject> load_native_score(const EngineContext &context, loia::StrView bytes, loia::StrView format,
                                                 bool transaction_snapshot = false);
+
+inline engrave::Result<ScoreProject> load_native_score(const EngineContext &context, loia::Span<const loia::u8> bytes, loia::StrView format,
+                                                       bool transaction_snapshot = false) {
+    return load_native_score(context, loia::StrView(reinterpret_cast<const char *>(bytes.data()), bytes.size()), format,
+                             transaction_snapshot);
+}
+
 // Loads the .mscx of an MSCX directory (score_style.mss and META-INF/ beside
 // it, the layout of the score templates) with load_native_score's post-load steps.
 engrave::Result<ScoreProject> load_native_score_dir(const EngineContext &context, loia::StrView mscx_path);
@@ -261,15 +268,12 @@ engrave::Result<ScoreProject> load_native_score_dir(const EngineContext &context
 // setup, playback programs, LOAD normalization and automation. ENGINE_FAILURE
 // when the master score setup fails.
 engrave::Result<void> finish_load(mu::engraving::EngravingProject &project);
-engrave::Result<loia::String> export_native_score(const EngineContext &context, const ScoreProject &project, loia::StrView format,
-                                                  int page);
-engrave::Result<loia::String> export_native_score(const EngineContext &context, const ScoreProject &project, loia::StrView format,
-                                                  const ExportOptions &options);
-engrave::Result<engrave::ExportOutput> export_native_score_470(mu::engraving::Score &selected, loia::StrView format);
+engrave::Result<loia::Vec<loia::u8>> export_native_score(const EngineContext &context, const ScoreProject &project, engrave::Format format,
+                                                         const ExportOptions &options = {});
+engrave::Result<engrave::ExportOutput> export_native_score_470(mu::engraving::Score &selected, engrave::Format format);
 
-engrave::Result<loia::String> render_score(const EngineContext &engine, mu::engraving::Score *score, loia::StrView format, int page);
-engrave::Result<loia::String> render_score(const EngineContext &engine, mu::engraving::Score *score, loia::StrView format,
-                                           const ExportOptions &options);
+engrave::Result<loia::Vec<loia::u8>> render_score(const EngineContext &engine, mu::engraving::Score *score, engrave::RenderFormat format,
+                                                  const ExportOptions &options = {});
 
 // One page drawn for PNG and not yet deflated. It owns its image surface
 // alone, so encode() may run on any one thread while the engine draws on.
@@ -283,7 +287,7 @@ struct PngRaster {
 
     struct EncodedPage {
         EncodeStatus status = EncodeStatus::OK;
-        loia::String bytes;
+        loia::Vec<loia::u8> bytes;
     };
 
     // Raw pixel memory; bounds how many pages may wait to be encoded.
@@ -302,7 +306,7 @@ private:
     _cairo_surface *surface_ = nullptr;
 };
 
-// Draws options.page exactly as render_score(..., "png", options) does, polling
+// Draws options.page exactly as render_score(..., RenderFormat::PNG, options) does, polling
 // options.cancelled the same way, but stops before encoding.
 engrave::Result<PngRaster> rasterize_png(const EngineContext &engine, mu::engraving::Score *score, const ExportOptions &options);
 bool render_timing_enabled();

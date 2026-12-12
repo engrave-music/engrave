@@ -95,10 +95,13 @@ void Rest::set_offset_impl(const PointF &o) {
     double spatium_value = spatium();
     int line = loia::lrint(o.y() / spatium_value);
 
-    //! NOTE We need to find out why this is being done here.
-    //! We rewrite sym in the layout (we get from the Rest::getSymbol method )
-
+    // Import can set the offset before the first layout. get_symbol() will
+    // choose the ledger-line variant when the rest is laid out.
     LayoutData *ldata = mutldata();
+    if (!ldata->sym.has_value()) {
+        EngravingItem::set_offset_impl(o);
+        return;
+    }
 
     if (ldata->sym == SymId::REST_WHOLE && (line <= -2 || line >= 3)) {
         ldata->sym = SymId::REST_WHOLE_LEGER_LINE;

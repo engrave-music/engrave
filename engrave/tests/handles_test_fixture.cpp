@@ -152,10 +152,10 @@ loia::BTreeMap<loia::String, loia::String> unzip_entries(loia::StrView zip_bytes
 loia::String export_mscx(engrave::Document &document, int excerpt_id) {
     music::ExportOptions options;
     options.excerpt_id = excerpt_id;
-    auto exported =
-        music::export_native_score(engrave::DocAccess::context(document), engrave::DocAccess::project(document), "mscx", options);
+    auto exported = music::export_native_score(engrave::DocAccess::context(document), engrave::DocAccess::project(document),
+                                               engrave::Format::MSCX, options);
     CHECK(exported, "{}", exported.error().message.c_str());
-    return exported ? loia::String(*exported) : loia::String{};
+    return exported ? loia::String(reinterpret_cast<const char *>(exported->data()), exported->size()) : loia::String{};
 }
 
 /// The snapshot path: write the score and read it back into a new document.

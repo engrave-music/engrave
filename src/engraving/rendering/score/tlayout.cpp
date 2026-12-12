@@ -1281,9 +1281,6 @@ void TLayout::layout_chord_line(const ChordLine *item, ChordLine::LayoutData *ld
 
     const Note::LayoutData *note_ld = note->ldata();
 
-    //! NOTE Temporary, instead of item->chord()->shape()
-    LD_CONDITION(item->chord()->ldata()->is_set_bbox());
-
     LD_CONDITION(note_ld->is_set_pos());
     LD_CONDITION(note_ld->is_set_bbox());
 
@@ -1325,6 +1322,7 @@ void TLayout::layout_chord_line(const ChordLine *item, ChordLine::LayoutData *ld
     double vert_offset = 0.25 * spatium; // one quarter of a space from the center line
     // The chord line is placed before the chord's final child-composite pass.
     ChordLayout::fill_shape(item->chord(), item->chord()->mutldata(), conf);
+    LD_CONDITION(item->chord()->ldata()->is_set_shape());
     Shape chord_shape = item->chord()->shape();
     // ...but remove from the shape items that the chordline shouldn't try to avoid
     // (especially the chordline itself)
@@ -1663,14 +1661,6 @@ void TLayout::layout_fermata(const Fermata *item, Fermata::LayoutData *ldata) {
 
     PointF default_pos = item->default_pos();
     ldata->move(default_pos);
-
-    if (item->autoplace()) {
-        const Segment *s2 = item->segment();
-        const Measure *m = s2->measure();
-        LD_CONDITION(ldata->is_set_pos());
-        LD_CONDITION(m->ldata()->is_set_pos());
-        LD_CONDITION(s2->ldata()->is_set_pos());
-    }
 
     Autoplace::autoplace_segment_element(item, ldata);
 }
@@ -3513,7 +3503,8 @@ void TLayout::layout_mm_rest(const MMRest *item, MMRest::LayoutData *ldata, cons
         }
     }
 
-    LD_CONDITION(ldata->rest_width.has_value());
+    // The first pass measures the number before horizontal spacing assigns the bar width.
+    if (!ldata->rest_width.has_value()) ldata->rest_width = 0.0;
 
     //! NOTE This is not look like layout data, perhaps this is should be set not here
     ldata->number = item->measure()->mm_rest_count();
@@ -4945,10 +4936,6 @@ Shape TLayout::recalculate_text_line_base_segment_shape(const TextLineBase *tl, 
 
 void TLayout::layout_text(const Text *item, Text::LayoutData *ldata) {
     LAYOUT_CALL_ITEM(item);
-    if (item->layout_parent() && item->layout_to_parent_width()) {
-        LD_CONDITION(item->layout_parent()->ldata()->is_set_bbox());
-    }
-
     TextLayout::layout_base_text_base(item, ldata);
 }
 
@@ -5617,6 +5604,8 @@ void TLayout::layout_trill_segment(Trill *trill, SymbolLineSegmentData &seg, Lay
     Ornament *ornament = trill->ornament();
     if (ornament) {
         if (seg.is_single_begin_type()) {
+            // Trill ornaments bypass the chord articulation placement pass.
+            ornament->set_up(trill->place_above());
             TLayout::layout_ornament(ornament, ornament->mutldata(), ctx.conf());
         }
     }

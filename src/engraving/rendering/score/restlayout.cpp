@@ -757,14 +757,15 @@ void RestLayout::fill_shape(const Rest *item, Rest::LayoutData *ldata) {
 
     if (!item->is_gap() && !item->should_not_be_drawn()) {
         shape.add(ChordLayout::chord_rest_shape(item));
-        if (ldata->sym == SymId::NO_SYM && item->on_jianpu_staff()) {
+        // Shape completion also visits rests skipped by the glyph layout pass.
+        if (ldata->sym.has_value() && ldata->sym == SymId::NO_SYM && item->on_jianpu_staff()) {
             shape.add(ldata->jianpu_digit_box, item);
             // Lines hang off the rest horizontally but sit on the staff vertically.
             for (const ChordRest::JianpuDurationLineData &line : item->jianpu_duration_lines()) {
                 shape.add(line.bbox.translated(line.pos - PointF(0.0, ldata->pos().y())), item, ElementType::JIANPU_DURATION_LINE, false,
                           line.visible);
             }
-        } else {
+        } else if (ldata->sym.has_value()) {
             shape.add(item->sym_bbox(ldata->sym), item);
         }
         for (const NoteDotData &dot : item->dot_list()) {

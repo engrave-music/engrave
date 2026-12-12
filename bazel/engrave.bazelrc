@@ -25,10 +25,10 @@ build:windows --platforms=@xclang//platforms:x86_64-w64-mingw32
 build:release -c opt --features=gc_sections
 build:dist --config=release --copt=-flto=thin --linkopt=-flto=thin --features=thinlto_cache
 build:releasedbg -c opt --copt=-g --features=generate_pdb_file
-build:debug -c dbg
+build:debug -c dbg --cxxopt=-DMUE_ENABLE_ENGRAVING_LD_ACCESS
 # ASan links xclang's prebuilt asan/libc++.a and libclang_rt.asan*, which need libunwind;
 # UBSan vptr checks require RTTI and are disabled under -fno-rtti.
-build:asan -c fastbuild --strip=never --copt=-O1 --copt=-gline-tables-only --features=asan --features=ubsan --cxxopt=-fno-sanitize=vptr --linkopt=--unwindlib=libunwind
+build:asan -c fastbuild --cxxopt=-DMUE_ENABLE_ENGRAVING_LD_ACCESS --strip=never --copt=-O1 --copt=-gline-tables-only --features=asan --features=ubsan --cxxopt=-fno-sanitize=vptr --linkopt=--unwindlib=libunwind
 # ThreadSanitizer for parallel synthesis, async encoding, background audio, and
 # multi-page PNG verification. xclang ships TSan runtimes for glibc Linux and
 # macOS only; its Windows targets reject --features=tsan.

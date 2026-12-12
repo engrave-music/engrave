@@ -76,13 +76,6 @@ loia::Unexpected<engrave::Error> engine_failure(loia::StrView message, const loi
     return engine_failure(loia::String(message));
 }
 
-loia::String bytes(loia::Span<const loia::u8> data) { return loia::String(reinterpret_cast<const char *>(data.data()), data.size()); }
-
-loia::Vec<loia::u8> byte_vec(loia::StrView data) {
-    const auto *ptr = reinterpret_cast<const loia::u8 *>(data.data());
-    return loia::Vec<loia::u8>(ptr, ptr + data.size());
-}
-
 bool write_excerpt_score(engraving::Score *score, io::IODevice &device, const ExportOptions &options, bool inline_style) {
     auto effective_tags = score->master_score()->meta_tags();
     for (const auto &[key, value] : score->meta_tags()) effective_tags[key] = value;
@@ -168,9 +161,9 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, lo
         LOIA_TRY_VOID(finish_load(*project));
         return project;
     }
-    loia::Vec<loia::u8> data = byte_vec(input);
+    loia::Vec<loia::u8> mxl_root;
     if (format == "mxl" || format == "mscz") {
-        io::Buffer buffer(&data);
+        io::ByteView buffer(input.as_bytes());
         buffer.open(io::IODevice::READ_ONLY);
         ZipReader zip(&buffer);
         if (!transaction_snapshot) {
@@ -188,22 +181,18 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, lo
             }
             if (xml.error() != XmlStreamReader::NO_ERROR) return invalid_input("Malformed MXL container.xml");
             if (root.empty()) return invalid_input("MXL has no rootfile");
-            data = zip.file_data(root);
-            if (zip.has_error() || data.empty() || data.size() > 8 * 1024 * 1024)
+            mxl_root = zip.file_data(root);
+            if (zip.has_error() || mxl_root.empty() || mxl_root.size() > 8 * 1024 * 1024)
                 return invalid_input("MXL rootfile must contain 1..8388608 bytes");
         }
     }
-    if (format == "mscz" || format == "mscx") {
-        loia::Vec<loia::u8> archive;
-        if (format == "mscx") {
-            io::Buffer out(&archive);
-            out.open(io::IODevice::WRITE_ONLY);
-            ZipWriter zip(&out, ZipWriter::Compression::STORE);
-            zip.add_file("score.mscx", data);
-            zip.close();
-            data = loia::move(archive);
-        }
-        io::Buffer buffer(&data);
+    if (format == "mscx") {
+        engraving::rw::ReadInOutData inout;
+        inout.transaction_snapshot = transaction_snapshot;
+        auto loaded = engraving::MscLoader().load_mscx(project->master_score(), input.as_bytes(), &inout);
+        if (!loaded) return load_error(loaded.error());
+    } else if (format == "mscz") {
+        io::ByteView buffer(input.as_bytes());
         engraving::MscReader::Params params;
         params.device = &buffer;
         params.mode = engraving::MscIoMode::ZIP;
@@ -216,7 +205,7 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, lo
         const auto loaded = project->load_mscz(reader, &inout, false);
         if (!loaded) return load_error(loaded.error());
     } else if (format == "musicxml" || format == "xml" || format == "mxl") {
-        XmlStreamReader scan(data);
+        XmlStreamReader scan(format == "mxl" ? loia::Span<const loia::u8>(mxl_root) : input.as_bytes());
         while (!scan.at_end()) {
             scan.read_next();
             if (scan.is_start_element() && scan.name() == "image")
@@ -254,43 +243,27 @@ engrave::Result<ScoreProject> load_native_score_dir(const EngineContext &context
     return project;
 }
 
-engrave::Result<loia::String> export_native_score(const EngineContext &context, const ScoreProject &project, loia::StrView format,
-                                                  int page) {
-    ExportOptions options;
-    options.page = page;
-    return export_native_score(context, project, format, options);
-}
-
-engrave::Result<loia::String> export_native_score(const EngineContext &context, const ScoreProject &project, loia::StrView format,
-                                                  const ExportOptions &options) {
-    // Audio formats are rendered by the worker's MuseScore engine; the
-    // SoundFont parameter is retained for source compatibility.
+engrave::Result<loia::Vec<loia::u8>> export_native_score(const EngineContext &context, const ScoreProject &project, engrave::Format format,
+                                                         const ExportOptions &options) {
+    using engrave::Format;
     mu::engraving::Score *score = project->master_score();
     if (!options.transaction_snapshot) {
         auto selected = select_score(project->master_score(), options.excerpt_id);
         if (!selected) return loia::Unexpected(loia::move(selected.error()));
         score = *selected;
     }
-    if (!options.transaction_snapshot && format != "mscx" && format != "mscz" && format != "midi" && format != "metadata") {
-        score->ensure_layout();
-    }
-    if (format == "metadata") return music::dump_json(score_metadata(score));
-    if (format == "measurePositions" || format == "segmentPositions") {
-        LOIA_TRY_LET(const auto pos, score_positions(score, format == "segmentPositions"));
-        return music::dump_json(pos);
-    }
-    if (format == "svg" || format == "png" || format == "pdf") return render_score(context, score, format, options);
+    if (!options.transaction_snapshot && (format == Format::MUSIC_XML || format == Format::MXL)) score->ensure_layout();
 
     loia::DiagScope<loia::String> diag;
     loia::Vec<loia::u8> data;
     CaptureOutputBuffer buffer(&data);
     buffer.open(io::IODevice::WRITE_ONLY);
     bool success = false;
-    if (format == "musicxml")
+    if (format == Format::MUSIC_XML)
         success = iex::musicxml::save_xml(score, &buffer, context.music_xml());
-    else if (format == "mxl")
+    else if (format == Format::MXL)
         success = iex::musicxml::save_mxl(score, &buffer, context.music_xml());
-    else if (format == "mscx") {
+    else if (format == Format::MSCX) {
         if (options.excerpt_id == -1) {
             engraving::rw::WriteInOutData inout(score);
             inout.ctx.set_inline_style(options.standalone_score);
@@ -300,7 +273,7 @@ engrave::Result<loia::String> export_native_score(const EngineContext &context, 
         } else {
             success = write_excerpt_score(score, buffer, options, options.standalone_score);
         }
-    } else if (format == "mscz") {
+    } else if (format == Format::MSCZ) {
         engraving::MscWriter::Params params;
         params.device = &buffer;
         params.main_file_name = "score.mscx";
@@ -332,7 +305,7 @@ engrave::Result<loia::String> export_native_score(const EngineContext &context, 
         }
         writer.close();
         success = success && !writer.has_error();
-    } else if (format == "midi") {
+    } else if (format == Format::MIDI) {
         iex::midi::ExportMidi writer(score, &context.articulation_profiles());
         success = writer.write(&buffer, options.midi_expand_repeats, options.midi_export_rpns);
     } else
@@ -340,22 +313,11 @@ engrave::Result<loia::String> export_native_score(const EngineContext &context, 
     buffer.close();
     if (auto *budget = io::active_write_budget; budget && budget->failed()) return budget_error(*budget);
     if (!success || data.empty()) return engine_failure("Score export failed", diag);
-    if (auto *budget = io::active_write_budget; options.transaction_snapshot && budget && budget->cancelled) {
-        loia::String result;
-        result.reserve(data.size());
-        for (loia::usize offset = 0; offset < data.size();) {
-            if (!budget->poll()) return budget_error(*budget);
-            const auto count = loia::min<loia::usize>(4096, data.size() - offset);
-            result.append(reinterpret_cast<const char *>(data.data()) + offset, count);
-            offset += count;
-        }
-        return result;
-    }
-    return bytes(data);
+    return data;
 }
 
-engrave::Result<engrave::ExportOutput> export_native_score_470(engraving::Score &selected, loia::StrView format) {
-    const bool archive = format == "mscz";
+engrave::Result<engrave::ExportOutput> export_native_score_470(engraving::Score &selected, engrave::Format format) {
+    const bool archive = format == engrave::Format::MSCZ;
     const auto style_validator = [](const engraving::Score &score, const engraving::write::Write470Features &features) {
         return engraving::validate_style_470(score, features);
     };

@@ -54,6 +54,9 @@ void TappingLayout::layout_tapping(Tapping *item, Tapping::LayoutData *ldata, La
         RectF text_bbox = text->ldata()->bbox();
         text->set_pos(PointF(-text_bbox.x(), 0.0));
         ldata->set_shape(Shape(text_bbox.translated(text->pos()), item));
+    } else {
+        // Half-slur-only tapping has no symbol to place on the skyline.
+        ldata->set_shape(Shape());
     }
 
     if (tab_staff) {

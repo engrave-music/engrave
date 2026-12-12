@@ -3811,9 +3811,6 @@ void ChordLayout::fill_shape(const Chord *item, ChordRest::LayoutData *ldata) {
     const Chord::StemSlashData *stem_slash = item->stem_slash();
 
     TremoloSingleChord *tremolo = item->tremolo_single_chord();
-    if (tremolo) {
-        LD_CONDITION(tremolo->ldata()->is_set_shape());
-    }
 
     Arpeggio *arpeggio = item->arpeggio();
     if (arpeggio) {
@@ -3839,7 +3836,8 @@ void ChordLayout::fill_shape(const Chord *item, ChordRest::LayoutData *ldata) {
         shape.add(stem_slash->bbox.translated(stem_slash->effective_pos()), item, ElementType::STEM_SLASH, false, stem_slash->visible);
     }
 
-    if (tremolo && tremolo->add_to_skyline()) {
+    // A preliminary chord shape precedes stem and tremolo layout.
+    if (tremolo && tremolo->add_to_skyline() && tremolo->ldata()->is_set_shape()) {
         tremolo->append_shape(shape, tremolo->pos());
     }
 

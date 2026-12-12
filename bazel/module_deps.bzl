@@ -1684,6 +1684,7 @@ MODULE_IMPL_DEPS = {
     "iex_musicxml_pass2_iface": [],
     "iex_musicxml_text_iface": [],
     "import_export_probe": [
+        ":engrave_api",
         ":engrave_fs",
         ":engrave_internal_iface",
         ":engraving_dom_iface",
@@ -2094,6 +2095,7 @@ SRC_IMPORTS = {
             "muse.global",
         ],
         "engrave/src/render/score_render.cpp": [
+            "engrave",
             "engrave.engraving.dom",
             "engrave.engraving.rendering",
             "engrave.internal",
@@ -2193,6 +2195,7 @@ SRC_IMPORTS = {
             "muse.draw",
         ],
         "engrave/tests/diagnostics_test.cpp": [
+            "engrave.engraving.dom",
             "engrave.fs",
             "loia",
             "loia.test",
@@ -7537,6 +7540,7 @@ SRC_IMPORTS = {
     },
     "import_export_probe": {
         "engrave/tests/import_export_probe.cpp": [
+            "engrave",
             "engrave.engraving.dom",
             "engrave.fs",
             "engrave.internal",

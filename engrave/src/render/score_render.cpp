@@ -7,14 +7,17 @@ module;
 module engrave.internal;
 
 import loia;
+import engrave;
 import muse.draw;
 import engrave.engraving.dom;
 import engrave.engraving.rendering;
 
 namespace music {
+using engrave::RenderFormat;
+
 namespace {
 struct BoundedStream {
-    loia::String bytes;
+    loia::Vec<loia::u8> bytes;
     loia::Optional<loia::u64> max_bytes;
     loia::Atomic<loia::u64> *shared_bytes = nullptr;
     const loia::Atomic<bool> *shared_stop = nullptr;
@@ -43,10 +46,10 @@ cairo_status_t append_bytes(void *context, const unsigned char *bytes, unsigned 
             return CAIRO_STATUS_WRITE_ERROR;
         }
     }
-    if (length > loia::String::max_size() - stream.bytes.size() || !stream.bytes.try_reserve(stream.bytes.size() + length)) {
+    if (length > stream.bytes.max_size() - stream.bytes.size() || !stream.bytes.try_reserve(stream.bytes.size() + length)) {
         return CAIRO_STATUS_WRITE_ERROR;
     }
-    stream.bytes.append(reinterpret_cast<const char *>(bytes), length);
+    stream.bytes.append_range({bytes, length});
     return CAIRO_STATUS_SUCCESS;
 }
 
@@ -90,16 +93,16 @@ struct RenderTiming {
 
     double elapsed() const { return enabled() ? (loia::SteadyClock::now() - start).as_s_f64() : 0.0; }
 
-    void report(loia::StrView format, int first_page, int last_page, int dpi, loia::usize bytes) const {
+    void report(RenderFormat format, int first_page, int last_page, int dpi, loia::usize bytes) const {
         if (!enabled()) return;
         const double total = (loia::SteadyClock::now() - start).as_s_f64();
         const double raster = loia::max(0.0, total - encode_seconds);
-        if (format == "pdf") {
-            loia::eprintln("render_seconds format={} pages={}-{} dpi={} raster={:.9f} encode={:.9f} bytes={}", format, first_page,
-                           last_page, dpi, raster, encode_seconds, bytes);
+        if (format == RenderFormat::PDF) {
+            loia::eprintln("render_seconds format=pdf pages={}-{} dpi={} raster={:.9f} encode={:.9f} bytes={}", first_page, last_page, dpi,
+                           raster, encode_seconds, bytes);
         } else {
-            loia::eprintln("render_seconds format={} page={} dpi={} raster={:.9f} encode={:.9f} bytes={}", format, first_page, dpi, raster,
-                           encode_seconds, bytes);
+            loia::eprintln("render_seconds format={} page={} dpi={} raster={:.9f} encode={:.9f} bytes={}",
+                           format == RenderFormat::PNG ? "png" : "svg", first_page, dpi, raster, encode_seconds, bytes);
         }
     }
 };
@@ -111,25 +114,25 @@ struct RasterOut {
     double seconds = 0;
 };
 
-engrave::Result<loia::String> render_impl(const EngineContext &engine, mu::engraving::Score *score, loia::StrView format,
-                                          const ExportOptions &options, RasterOut *raster) {
+engrave::Result<loia::Vec<loia::u8>> render_impl(const EngineContext &engine, mu::engraving::Score *score, RenderFormat format,
+                                                 const ExportOptions &options, RasterOut *raster) {
     const auto poll = [&] { return options.cancelled && options.cancelled(); };
     if (poll()) return loia::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"});
     using namespace mu::engraving;
     if (!score || !score->npages()) return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "Score has no pages"});
     const int npages = static_cast<int>(score->npages());
-    if (options.page < 0 || (format != "pdf" && options.page >= npages))
+    if (options.page < 0 || (format != RenderFormat::PDF && options.page >= npages))
         return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "Page out of range"});
     // A PDF holds a range of pages; PNG and SVG render options.page alone.
     const int first_page_value = options.first_page;
     const int last_page_value = options.last_page >= 0 ? options.last_page : npages - 1;
-    if (format == "pdf" && (first_page_value < 0 || last_page_value < first_page_value || last_page_value >= npages))
+    if (format == RenderFormat::PDF && (first_page_value < 0 || last_page_value < first_page_value || last_page_value >= npages))
         return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "Page range out of range"});
     const auto &renderer = score->renderer();
     if (!renderer) return loia::Unexpected(engrave::Error{engrave::ErrorCode::ENGINE_FAILURE, "Score renderer unavailable"});
     const auto inches = renderer->page_size_inch(score);
     int dpi = 72;
-    if (format == "png") {
+    if (format == RenderFormat::PNG) {
         if (options.png_dpi < 36 || options.png_dpi > 1200)
             return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "PNG DPI must be between 36 and 1200"});
         dpi = options.png_dpi;
@@ -142,11 +145,11 @@ engrave::Result<loia::String> render_impl(const EngineContext &engine, mu::engra
     stream.max_bytes = options.max_bytes;
     RenderTiming timing;
     cairo_surface_t *surface = nullptr;
-    if (format == "pdf")
+    if (format == RenderFormat::PDF)
         surface = cairo_pdf_surface_create_for_stream(append_bytes, &stream, width, height);
-    else if (format == "svg")
+    else if (format == RenderFormat::SVG)
         surface = cairo_svg_surface_create_for_stream(append_bytes, &stream, width, height);
-    else if (format == "png")
+    else if (format == RenderFormat::PNG)
         surface =
             cairo_image_surface_create(CAIRO_FORMAT_ARGB32, static_cast<int>(loia::ceil(width)), static_cast<int>(loia::ceil(height)));
     else
@@ -171,7 +174,7 @@ engrave::Result<loia::String> render_impl(const EngineContext &engine, mu::engra
     // Vector surfaces start with an unbounded clip, which Cairo cannot enumerate.
     cairo_rectangle(context, 0, 0, loia::ceil(width), loia::ceil(height));
     cairo_clip(context);
-    if (format == "png" && !options.transparent) {
+    if (format == RenderFormat::PNG && !options.transparent) {
         cairo_save(context);
         cairo_set_source_rgb(context, 1.0, 1.0, 1.0);
         cairo_paint(context);
@@ -187,8 +190,8 @@ engrave::Result<loia::String> render_impl(const EngineContext &engine, mu::engra
         }
         rendering::score::ScoreRenderer::ScorePaintOptions paint_options;
         paint_options.device_dpi = dpi;
-        paint_options.from_page = format == "pdf" ? first_page_value : options.page;
-        paint_options.to_page = format == "pdf" ? last_page_value : options.page;
+        paint_options.from_page = format == RenderFormat::PDF ? first_page_value : options.page;
+        paint_options.to_page = format == RenderFormat::PDF ? last_page_value : options.page;
         bool page_cancelled = false;
         bool page_limit_exceeded = false;
         loia::Optional<engrave::Error> page_error;
@@ -214,7 +217,7 @@ engrave::Result<loia::String> render_impl(const EngineContext &engine, mu::engra
             }
             return true;
         };
-        paint_options.print_page_background = format == "pdf" ? true : options.draw_page_background;
+        paint_options.print_page_background = format == RenderFormat::PDF ? true : options.draw_page_background;
         renderer->paint_score(&painter, score, paint_options);
         if (page_cancelled) {
             return loia::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"});
@@ -256,11 +259,11 @@ engrave::Result<loia::String> render_impl(const EngineContext &engine, mu::engra
         raster->surface = cairo_surface_reference(surface);
         raster->dpi = dpi;
         raster->seconds = timing.elapsed();
-        return loia::String();
+        return loia::Vec<loia::u8>();
     }
     const auto final_encode_start = timing.begin_encode();
     cairo_status_t write_status = CAIRO_STATUS_SUCCESS;
-    if (format == "png")
+    if (format == RenderFormat::PNG)
         write_status = cairo_surface_write_to_png_stream(surface, append_bytes, &stream);
     else
         cairo_show_page(context);
@@ -276,28 +279,22 @@ engrave::Result<loia::String> render_impl(const EngineContext &engine, mu::engra
     if (const cairo_status_t status = cairo_surface_status(surface); status != CAIRO_STATUS_SUCCESS) {
         return loia::Unexpected(cairo_error(status));
     }
-    const int report_first = format == "pdf" ? first_page_value : options.page;
-    const int report_last = format == "pdf" ? last_page_value : options.page;
+    const int report_first = format == RenderFormat::PDF ? first_page_value : options.page;
+    const int report_last = format == RenderFormat::PDF ? last_page_value : options.page;
     timing.report(format, report_first, report_last, dpi, stream.bytes.size());
     if (poll()) return loia::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"});
     return loia::move(stream.bytes);
 }
 } // namespace
 
-engrave::Result<loia::String> render_score(const EngineContext &engine, mu::engraving::Score *score, loia::StrView format, int page) {
-    ExportOptions options;
-    options.page = page;
-    return render_score(engine, score, format, options);
-}
-
-engrave::Result<loia::String> render_score(const EngineContext &engine, mu::engraving::Score *score, loia::StrView format,
-                                           const ExportOptions &options) {
+engrave::Result<loia::Vec<loia::u8>> render_score(const EngineContext &engine, mu::engraving::Score *score, RenderFormat format,
+                                                  const ExportOptions &options) {
     return render_impl(engine, score, format, options, nullptr);
 }
 
 engrave::Result<PngRaster> rasterize_png(const EngineContext &engine, mu::engraving::Score *score, const ExportOptions &options) {
     RasterOut out;
-    auto drawn = render_impl(engine, score, "png", options, &out);
+    auto drawn = render_impl(engine, score, RenderFormat::PNG, options, &out);
     if (!drawn) return loia::Unexpected(loia::move(drawn.error()));
     PngRaster raster;
     raster.surface_ = out.surface;
