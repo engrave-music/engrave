@@ -209,6 +209,8 @@ struct RuntimeSoundFontInfo {
     loia::String path;
     // Same non-cryptographic identity format as RuntimeFontInfo.
     loia::String content_hash;
+    loia::u64 id = 0;
+    loia::u64 content_id = 0; // shared only after exact byte comparison
 };
 
 // The engine's font database/engine/provider and its retained runtime fonts and
@@ -247,6 +249,15 @@ struct RuntimeAssets {
 
     // Returns an immutable snapshot of the currently selected fonts.
     loia::Vec<RuntimeFontInfo> fonts() const;
+
+    // One owner-thread batch at a time. Pending files count against the
+    // limits but cannot be selected until the caller finishes validation.
+    loia::Expected<RuntimeSoundFontInfo, loia::String> stage_sound_font(loia::StrView source_path, bool managed);
+    void publish_sound_fonts();
+    void discard_sound_fonts();
+    // Mark all managed files outside the current selection for retirement.
+    void select_sound_fonts(loia::FnRef<bool(loia::u64)> selected);
+    void drain_sound_fonts(loia::FnRef<bool(loia::u64, loia::StrView)> evict);
 
     // Copies and validates a SoundFont. The immutable retained path remains valid
     // until shutdown and the last lease. Owner-thread only.

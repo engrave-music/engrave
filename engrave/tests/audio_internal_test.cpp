@@ -1223,6 +1223,73 @@ TEST("AudioInternal/PreparedAudioOutlivesEditsAndItsDocument") {
     CHECK(render_chars(**reopened, {}) == baseline);
 }
 
+TEST("AudioInternal/ManagedRetirementWaitsForOwnerDrainAndReusesMetadata", loia::test::Tag::Serial) {
+    using namespace music::test;
+    using Parser = muse::audio::synth::FluidSoundFontParser;
+    if (g_soundfonts.size() < 2) SKIP("pass two different SoundFonts");
+    const auto a = loia::Vec<loia::String>::of(g_soundfonts[0]);
+    const auto b = loia::Vec<loia::String>::of(g_soundfonts[1]);
+    const auto before = Parser::parse_count();
+    const ManagedTestEngine managed(a);
+    CHECK(Parser::parse_count() == before);
+    auto opened = g_engine->open(corpus_file("repeat70.mscx"));
+    REQUIRE(opened);
+    auto &document = **opened;
+    const auto original = g_engine->capabilities().soundfonts.front();
+    const auto baseline = render_chars(document, {});
+    REQUIRE(!baseline.empty());
+    CHECK(Parser::parse_count() == before + 1);
+    const RemoveFile output{temp_output("engrave-managed", ".wav")};
+    auto prepared = document.prepare_audio({});
+    REQUIRE(prepared);
+    Signal paused, resume;
+    RunResult result;
+    loia::Thread runner([held = loia::move(*prepared), &output, &paused, &resume, &result]() mutable {
+        int polls = 0;
+        result = held.run(output.path, [&] {
+            if (++polls == 40) {
+                paused.set();
+                resume.wait();
+            }
+            return false;
+        });
+    });
+    loia::String other;
+    const auto configure = [&] {
+        REQUIRE(paused.wait());
+        REQUIRE(g_engine->set_soundfonts(b));
+        other = g_engine->capabilities().soundfonts.front();
+        REQUIRE(g_engine->set_soundfonts(a));
+        CHECK(g_engine->capabilities().soundfonts.front() == original);
+        CHECK(Parser::parse_count() == before + 2);
+        REQUIRE(g_engine->set_soundfonts({}));
+        g_engine->drain_soundfonts();
+        CHECK(g_engine->soundfont_selection().empty());
+        CHECK(engrave::fs::exists(original));
+        CHECK(engrave::fs::exists(other));
+    };
+    configure();
+    resume.set();
+    runner.join();
+    REQUIRE((result && *result), "{}", run_error(result).c_str());
+    CHECK(read_file(output.path) == baseline);
+    CHECK(engrave::fs::exists(original));
+    g_engine->drain_soundfonts();
+    CHECK(!engrave::fs::exists(original));
+    CHECK(!engrave::fs::exists(other));
+    CHECK(!music::engine_audio_initialized(engrave::DocAccess::context(document).audio()));
+    const RemoveFile alias{temp_output("engrave-duplicate", ".sf2")};
+    REQUIRE(engrave::fs::copy_file(b.front(), alias.path));
+    REQUIRE(g_engine->set_soundfonts(loia::Vec<loia::String>::of(b.front(), alias.path)));
+    CHECK(g_engine->capabilities().soundfonts.front() != other);
+    CHECK(Parser::parse_count() == before + 3);
+    const auto rendered = render_chars(document, {});
+    CHECK(!rendered.empty());
+    CHECK(rendered != baseline);
+    CHECK(Parser::parse_count() == before + 3);
+    g_retained_for_cleanup.append_range(g_engine->capabilities().soundfonts.as_span());
+}
+
 TEST("AudioInternal/SetSoundFontsDuringBackgroundRun") {
     using namespace music::test;
     auto opened = g_engine->open(corpus_file("repeat70.mscx"));
@@ -1254,8 +1321,7 @@ TEST("AudioInternal/SetSoundFontsDuringBackgroundRun") {
         });
         const auto owner_work = [&] {
             REQUIRE(started.wait());
-            // Each call freezes and fully parses its SoundFonts (fresh FluidSynth settings,
-            // loader and font): first while the render synthesizes from the cached fonts,
+            // Freeze and validate while the render synthesizes from the cached fonts,
             // then while it is held mid-render and during background teardown.
             int rounds = 0;
             while ((!paused.is_set() && !done.load(loia::MemoryOrder::Acquire)) || rounds < 2) {

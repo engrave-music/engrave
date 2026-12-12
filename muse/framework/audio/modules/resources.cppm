@@ -8,12 +8,14 @@ import muse.global;
 
 export namespace muse::audio::synth {
 struct FluidSoundFontParser {
-    static loia::Expected<SoundFontMeta, loia::String> parse_sound_font(loia::StrView path);
+    static loia::Expected<SoundFontMeta, loia::String> parse_sound_font(loia::StrView path, loia::StrView resource_id = {});
+    static loia::u64 parse_count();
 };
 } // namespace muse::audio::synth
 
 export namespace muse::audio::synth {
 struct SoundFontRepository {
+    SoundFontsMap install_sound_fonts(SoundFontsMap fonts);
     void load_sound_fonts(loia::Span<const SoundFontUri> uris);
     void add_sound_font(const SoundFontUri &uri);
     void add_sound_font_data(const SoundFontUri &uri, loia::Span<const loia::u8> data);
@@ -49,6 +51,7 @@ export namespace muse::audio::engine {
 struct AudioResources {
     AudioResources();
     ~AudioResources();
+    bool evict_sound_font(loia::StrView path);
     AudioResources(const AudioResources &) = delete;
     AudioResources &operator=(const AudioResources &) = delete;
 

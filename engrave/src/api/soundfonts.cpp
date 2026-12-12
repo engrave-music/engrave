@@ -11,32 +11,65 @@ import engrave.audio.internal;
 import engrave.internal;
 
 namespace engrave {
-Result<void> Engine::set_soundfonts(const loia::Vec<loia::String> &files) {
-    DocAccess::engine_state(*this).check_thread();
-    loia::Vec<EngineSoundFont> retained;
-    retained.reserve(files.size());
+namespace {
+Result<void> configure_soundfonts(Engine &engine, const loia::Vec<loia::String> &files, loia::Optional<loia::StrView> font) {
+    auto &state = DocAccess::engine_state(engine);
+    state.drain_soundfonts();
+    auto &assets = (*state.context)->assets();
+    auto discard = loia::make_defer([&] { assets.discard_sound_fonts(); });
+    loia::Vec<EngineSoundFont> staged;
+    staged.reserve(files.size());
     for (const auto &file : files) {
-        if (!fs::is_regular_file(file)) {
-            return loia::Unexpected(Error{ErrorCode::NOT_FOUND, "no SoundFont file '" + file + "'"});
-        }
+        if (!fs::is_regular_file(file)) return fail(ErrorCode::NOT_FOUND, "no SoundFont file '" + file + "'");
         auto abs = fs::absolute(file);
-        if (!abs) {
-            return loia::Unexpected(Error{ErrorCode::INVALID_INPUT, abs.error().message});
-        }
-        auto frozen = (*DocAccess::engine_state(*this).context)->assets().freeze_sound_font(*abs);
-        if (!frozen) {
-            return loia::Unexpected(Error{ErrorCode::INVALID_INPUT, loia::move(frozen.error())});
-        }
-        retained.push_back({loia::move(frozen->path), loia::move(*abs)});
+        if (!abs) return fail(ErrorCode::INVALID_INPUT, abs.error().message);
+        auto frozen = assets.stage_sound_font(*abs, state.manage_soundfonts);
+        if (!frozen) return fail(ErrorCode::INVALID_INPUT, loia::move(frozen.error()));
+        staged.push_back({loia::move(frozen->path), loia::move(*abs), frozen->id, frozen->content_id, state.manage_soundfonts});
     }
-    if (!retained.empty()) {
-        loia::Vec<loia::String> paths;
-        paths.reserve(retained.size());
-        for (const auto &font : retained) paths.push_back(font.path);
-        LOIA_TRY_VOID(music::validate_engine_soundfonts(paths.as_span()));
+
+    music::ValidatedSoundFontSet next;
+    if (!staged.empty()) {
+        LOIA_TRY_ASSIGN(next, music::validate_engine_soundfonts(loia::move(staged), state.soundfont_metadata));
     }
-    DocAccess::engine_state(*this).soundfonts.swap(retained);
-    return {};
+    assets.publish_sound_fonts();
+    discard.dismiss();
+    next.remember(state.soundfont_metadata);
+    auto previous = loia::move(state.validated_soundfonts);
+    state.validated_soundfonts = loia::move(next);
+
+    // Delay retirement until the text-font transaction has chosen a winner.
+    const auto finish = loia::make_defer([&] {
+        if (state.validated_soundfonts) state.startup_soundfonts.clear();
+        if (state.manage_soundfonts) {
+            const auto &selected = state.soundfonts();
+            assets.select_sound_fonts([&](loia::u64 id) {
+                return loia::any_of(selected.begin(), selected.end(), [id](const auto &item) { return item.id == id; });
+            });
+            state.drain_soundfonts();
+        }
+    });
+    if (!font) return {};
+    auto added = engine.add_font(*font);
+    if (added) return {};
+    for (const auto &item : previous ? previous->assets : state.startup_soundfonts) {
+        if (!fs::is_regular_file(item.path) || !fs::File::open(item.path, fs::OpenMode::Read)) {
+            return fail(ErrorCode::ENGINE_FAILURE,
+                        loia::format("Cannot add font: {}; SoundFont rollback failed: cannot reopen '{}'; replacement SoundFonts retained",
+                                     added.error().message, item.path));
+        }
+    }
+    state.validated_soundfonts = loia::move(previous);
+    return added;
 }
+} // namespace
+
+Result<void> Engine::set_soundfonts(const loia::Vec<loia::String> &files) { return configure_soundfonts(*this, files, loia::nullopt); }
+
+Result<void> Engine::set_soundfonts_and_add_font(const loia::Vec<loia::String> &files, loia::StrView font) {
+    return configure_soundfonts(*this, files, font);
+}
+
+void Engine::drain_soundfonts() { DocAccess::engine_state(*this).drain_soundfonts(); }
 
 } // namespace engrave

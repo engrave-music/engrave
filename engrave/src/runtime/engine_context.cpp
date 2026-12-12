@@ -193,6 +193,8 @@ engrave::Result<loia::Box<EngineContext>> EngineContext::create(loia::StrView as
 }
 
 EngineContext::~EngineContext() {
+    // Includes deferred retirements after a final background render: close
+    // every cached FluidSynth stream before RuntimeAssets removes its files.
     if (audio_ && audio_deleter_) {
         audio_deleter_(audio_);
         audio_ = nullptr;

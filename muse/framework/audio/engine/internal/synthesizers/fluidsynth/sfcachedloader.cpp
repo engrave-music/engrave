@@ -145,26 +145,32 @@ SoundFontCache::SoundFontCache() : impl_(loia::make_box<Impl>()) {}
 
 SoundFontCache::~SoundFontCache() { clear_unused(); }
 
+static bool release_sound_font(SoundFontData &entry) {
+    if (entry.sound_font_ptr) {
+        auto *defs_font = static_cast<fluid_defsfont_t *>(fluid_sfont_get_data(entry.sound_font_ptr));
+        if (defs_font && fluid_defsfont_shim_delete(defs_font) != FLUID_OK) return false;
+        delete_fluid_sfont(entry.sound_font_ptr);
+    }
+    if (entry.file_stream) fclose(entry.file_stream);
+    return true;
+}
+
+bool SoundFontCache::evict(loia::StrView path) {
+    auto &map = *impl_;
+    auto it = map.find(path);
+    if (it == map.end()) return true;
+    if (!release_sound_font(it->second)) return false;
+    map.erase(it);
+    return true;
+}
+
 void SoundFontCache::clear_unused() {
     auto &map = *impl_;
     for (auto it = map.begin(); it != map.end();) {
-        auto &entry = it->second;
-        if (entry.sound_font_ptr) {
-            auto *defs_font = static_cast<fluid_defsfont_t *>(fluid_sfont_get_data(entry.sound_font_ptr));
-            if (defs_font) {
-                if (fluid_defsfont_shim_delete(defs_font) != FLUID_OK) {
-                    ++it;
-                    continue;
-                }
-            }
-            delete_fluid_sfont(entry.sound_font_ptr);
-            entry.sound_font_ptr = nullptr;
-        }
-        if (entry.file_stream) {
-            fclose(entry.file_stream);
-            entry.file_stream = nullptr;
-        }
-        it = map.erase(it);
+        if (release_sound_font(it->second))
+            it = map.erase(it);
+        else
+            ++it;
     }
 }
 

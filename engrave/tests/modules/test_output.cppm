@@ -14,6 +14,13 @@ export namespace music::test {
 extern loia::Optional<loia::Box<engrave::Engine>> g_engine_storage;
 extern engrave::Engine *g_engine;
 void set_engine(loia::Optional<loia::Box<engrave::Engine>> replacement);
+
+// Replaces the suite's singleton, restoring the default policy on exit.
+struct ManagedTestEngine {
+    explicit ManagedTestEngine(loia::Vec<loia::String> startup);
+    ~ManagedTestEngine();
+};
+
 extern loia::Vec<loia::String> g_corpus;
 extern loia::Vec<loia::String> g_soundfonts;
 extern loia::Vec<loia::String> g_retained_for_cleanup;

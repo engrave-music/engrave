@@ -35,7 +35,7 @@ using namespace muse::audio::synth;
 
 bool SoundFontRepository::is_sound_font_loaded(loia::StrView name) const {
     for (const auto &p : sound_fonts_) {
-        if (p.second.name == name) {
+        if (p.second->name == name) {
             return true;
         }
     }
@@ -81,7 +81,7 @@ void SoundFontRepository::add_sound_font_data(const SoundFontUri &uri, loia::Spa
     loia::Expected<SoundFontMeta, loia::String> meta = FluidSoundFontParser::parse_sound_font(file_name);
 
     if (meta) {
-        sound_fonts_.insert_or_assign(uri, loia::move(*meta));
+        sound_fonts_.insert_or_assign(uri, loia::make_arc<const SoundFontMeta>(loia::move(*meta)));
         LOGI() << "added sound font, uri: " << uri.c_str();
     } else {
         LOGE() << "Failed parse SoundFont presets for " << file_name << ": " << meta.error();
@@ -107,7 +107,7 @@ void SoundFontRepository::do_add_sound_font(const SoundFontUri &uri, const Sound
         loia::Expected<SoundFontMeta, loia::String> meta = FluidSoundFontParser::parse_sound_font(path);
 
         if (meta) {
-            sound_fonts_.insert_or_assign(uri, loia::move(*meta));
+            sound_fonts_.insert_or_assign(uri, loia::make_arc<const SoundFontMeta>(loia::move(*meta)));
             LOGI() << "added sound font, uri: " << uri.c_str();
         } else {
             LOGE() << "Failed parse SoundFont presets for " << path << ": " << meta.error();
@@ -127,6 +127,13 @@ void SoundFontRepository::do_add_sound_font(const SoundFontUri &uri, const Sound
             (*on_finished)();
         }
     }
+}
+
+SoundFontsMap SoundFontRepository::install_sound_fonts(SoundFontsMap fonts) {
+    auto previous = loia::move(sound_fonts_);
+    sound_fonts_ = loia::move(fonts);
+    notify_sound_fonts_changed();
+    return previous;
 }
 
 void SoundFontRepository::load_sound_fonts(const loia::Span<const SoundFontUri> uris) {

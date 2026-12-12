@@ -14,7 +14,34 @@ import muse.global;
 import engrave.fs;
 
 namespace music {
+namespace {
+namespace efs = engrave::fs;
+
+struct SoundFontRecord {
+    RuntimeSoundFontInfo info;
+    loia::usize size = 0;
+    bool managed = false;
+    bool retired = false;
+
+    bool remove() const {
+        const auto directory = efs::parent_path(info.path);
+        if (efs::is_symlink(directory) || efs::is_symlink(info.path)) return false;
+        if (managed && efs::is_regular_file(info.path)) loia::ignore = efs::set_read_only(info.path, false);
+        if (!efs::remove(info.path).is_ok()) return false;
+        if (managed) loia::ignore = efs::remove(directory); // only if empty
+        return true;
+    }
+};
+} // namespace
+
 struct RuntimeCacheStore {
+    loia::Vec<SoundFontRecord> retained_sound_fonts;
+    loia::Vec<SoundFontRecord> pending_sound_fonts;
+    loia::Vec<loia::String> font_paths;
+    loia::u64 next_sound_font_id = 1;
+
+    bool leased() const { return leases_ != 0; }
+
     explicit RuntimeCacheStore(loia::String root) : root_(loia::move(root)) {}
 
     loia::Expected<void, loia::String> ensure_directory() {
@@ -58,16 +85,17 @@ struct RuntimeCacheStore {
         return loia::Unexpected(loia::String("Failed to create a unique runtime font cache directory"));
     }
 
-    ~RuntimeCacheStore() noexcept {
-        if (!owned_ || dir_.empty()) {
-            return;
-        }
-        loia::ignore = engrave::fs::remove_all(dir_);
-    }
+    ~RuntimeCacheStore() noexcept { loia::ignore = clear(); }
 
     loia::Expected<void, loia::String> clear() {
         if (!owned_) return {};
-        if (auto removed = engrave::fs::remove_all(dir_); !removed) {
+        // The last lease may outlive RuntimeAssets. Only unlink files that this
+        // store created, never walk a cache tree containing foreign entries.
+        if (efs::is_symlink(dir_)) return loia::Unexpected(loia::String("Runtime cache directory was replaced"));
+        for (const auto &font : pending_sound_fonts) font.remove();
+        for (const auto &font : retained_sound_fonts) font.remove();
+        for (const auto &path : font_paths) loia::ignore = efs::remove(path);
+        if (auto removed = efs::remove(dir_); !removed.is_ok()) {
             return loia::Unexpected(loia::format("Failed to remove the owned runtime resource cache: {}", removed.error().message));
         }
         owned_ = false;
@@ -124,7 +152,6 @@ private:
 namespace {
 
 namespace draw = muse::draw;
-namespace efs = engrave::fs;
 
 constexpr loia::u64 k_max_font_file_bytes = 64ull * 1024ull * 1024ull;
 constexpr loia::u64 k_max_sound_font_file_bytes = 128ull * 1024ull * 1024ull;
@@ -254,20 +281,13 @@ loia::Expected<loia::Vec<loia::u8>, loia::String> read_resource_file(loia::StrVi
     return bytes;
 }
 
-// SoundFont 2/3 files are RIFF containers with form type "sfbk". The host must
-// not initialise the audio engine just to validate runtime_set_soundfont, so
-// this is a structural check only; the worker's engine parses the font fully.
+// Core startup checks only the RIFF container. Full validation belongs to audio.
 loia::Expected<void, loia::String> validate_sound_font_header(loia::Span<const loia::u8> bytes, loia::StrView input_source_path) {
     if (bytes.size() < 12 || loia::mem_cmp(bytes.data(), "RIFF", 4) != 0 || loia::mem_cmp(bytes.data() + 8, "sfbk", 4) != 0) {
         return loia::Unexpected(loia::format("Invalid SoundFont file: {}", input_source_path));
     }
     return {};
 }
-
-struct SoundFontRecord {
-    RuntimeSoundFontInfo info;
-    loia::usize size = 0;
-};
 
 loia::String content_fingerprint(loia::Span<const loia::u8> bytes) {
     uLong crc = crc32(0L, Z_NULL, 0);
@@ -288,12 +308,12 @@ struct RuntimeAssets::Impl {
     loia::Optional<loia::Box<draw::FontProvider>> provider;
     int next_font_id = 1;
     loia::Vec<FontRecord> retained_fonts;
-    loia::Vec<SoundFontRecord> retained_sound_fonts;
 
     loia::usize retained_resource_bytes() const {
         loia::usize result = 0;
         for (const auto &font : retained_fonts) result += font.bytes ? (*font.bytes)->size() : 0;
-        for (const auto &font : retained_sound_fonts) result += font.size;
+        for (const auto &font : (*cache_store)->retained_sound_fonts) result += font.size;
+        for (const auto &font : (*cache_store)->pending_sound_fonts) result += font.size;
         return result;
     }
 
@@ -370,7 +390,6 @@ loia::Expected<void, loia::String> RuntimeAssets::shutdown() {
         return cleared;
     }
     impl_->retained_fonts.clear();
-    impl_->retained_sound_fonts.clear();
     impl_->owner.installed = false;
     return {};
 }
@@ -418,9 +437,12 @@ loia::Expected<RuntimeFontInfo, loia::String> RuntimeAssets::add_font(loia::StrV
     auto cache_dir = (*d.cache_store)->dir();
     if (!cache_dir) return loia::Unexpected(loia::move(cache_dir.error()));
     const loia::String destination = efs::join(*cache_dir, file_name);
+    auto file = efs::File::open(destination, efs::OpenMode::CreateNew);
+    if (!file) return loia::Unexpected(loia::format("Failed to create cached runtime font: {}", destination));
     TempFileGuard cache_file_guard(destination);
-
-    if (auto wrote = efs::write_file_bytes(destination, bytes); !wrote) {
+    auto wrote = file->write_all(bytes);
+    auto closed = file->close();
+    if (!wrote || !closed) {
         return loia::Unexpected(loia::format("Failed to write cached runtime font: {}", destination));
     }
 
@@ -467,6 +489,7 @@ loia::Expected<RuntimeFontInfo, loia::String> RuntimeAssets::add_font(loia::StrV
     (*d.database)->publish(published);
     d.retained_fonts.swap(next_retained);
     d.next_font_id = font_id + 1;
+    (*d.cache_store)->font_paths.push_back(retained_path);
     cache_file_guard.commit();
     return result;
 }
@@ -484,7 +507,7 @@ loia::Vec<RuntimeFontInfo> RuntimeAssets::fonts() const {
     return result;
 }
 
-loia::Expected<RuntimeSoundFontInfo, loia::String> RuntimeAssets::freeze_sound_font(loia::StrView source_path) {
+loia::Expected<RuntimeSoundFontInfo, loia::String> RuntimeAssets::stage_sound_font(loia::StrView source_path, bool managed) {
     Impl &d = *impl_;
     d.owner.check();
     auto loaded_bytes = read_resource_file(source_path, ::music::k_max_sound_font_file_bytes, "SoundFont");
@@ -494,40 +517,97 @@ loia::Expected<RuntimeSoundFontInfo, loia::String> RuntimeAssets::freeze_sound_f
         return loia::Unexpected(loia::move(valid.error()));
     }
     const auto fingerprint = content_fingerprint(bytes);
-    for (const auto &retained : d.retained_sound_fonts) {
-        if (retained.size == bytes.size() && retained.info.content_hash == fingerprint) {
-            auto existing = read_resource_file(retained.info.path, ::music::k_max_sound_font_file_bytes, "Cached SoundFont");
-            if (!existing) return loia::Unexpected(loia::move(existing.error()));
-            if (*existing == bytes) {
-                return retained.info; // Exact byte comparison; the fingerprint is only a prefilter.
-            }
+    auto &store = **d.cache_store;
+    const auto basename = efs::filename(source_path);
+    loia::u64 content_id = 0;
+    const loia::Vec<SoundFontRecord> *batches[] = {&store.retained_sound_fonts, &store.pending_sound_fonts};
+    for (const auto *records : batches) {
+        for (const auto &record : *records) {
+            const auto &info = record.info;
+            if (record.size != bytes.size() || info.content_hash != fingerprint) continue;
+            const bool same_file_name = managed == record.managed && (!managed || efs::filename(info.path) == basename);
+            if (content_id && !same_file_name) continue;
+            auto existing = read_resource_file(info.path, ::music::k_max_sound_font_file_bytes, "Cached SoundFont");
+            // A missing former selection cannot satisfy a new request, even if
+            // the caller supplied the same bytes. Rollback checks it separately.
+            if (!existing || *existing != bytes) continue;
+            content_id = info.content_id;
+            if (same_file_name) return info;
         }
     }
-    if (d.retained_sound_fonts.size() >= ::music::k_max_retained_sound_fonts) {
+    if (store.retained_sound_fonts.size() + store.pending_sound_fonts.size() >= ::music::k_max_retained_sound_fonts) {
         return loia::Unexpected(loia::String("Maximum number of retained SoundFonts (32) exceeded"));
     }
     if (d.retained_resource_bytes() > ::music::k_max_retained_bytes - bytes.size()) {
         return loia::Unexpected(loia::String("Retained runtime resource bytes exceed the 256 MiB limit"));
     }
-    auto cache_dir = (*d.cache_store)->dir();
+    auto cache_dir = store.dir();
     if (!cache_dir) return loia::Unexpected(loia::move(cache_dir.error()));
-    // Keep the source's .sf2/.sf3 kind; the slot number keeps retained names unique. Callers select a
-    // SoundFont by its source name, never by this file name.
-    const loia::StrView source_ext = efs::extension(source_path);
-    const bool sf3 = source_ext.size() == 4 && source_ext[0] == '.' && (source_ext[1] == 's' || source_ext[1] == 'S') &&
-                     (source_ext[2] == 'f' || source_ext[2] == 'F') && source_ext[3] == '3';
-    const loia::String destination =
-        efs::join(*cache_dir, loia::format("soundfont_{}{}", d.retained_sound_fonts.size(), sf3 ? ".sf3" : ".sf2"));
-    TempFileGuard guard(destination);
-    if (auto wrote = efs::write_file_bytes(destination, bytes); !wrote) {
-        return loia::Unexpected(loia::String("Failed to write retained SoundFont"));
+    const auto id = store.next_sound_font_id++;
+    loia::String directory;
+    loia::String destination;
+    if (managed) {
+        directory = efs::join(*cache_dir, loia::format("sf_{}", id));
+        auto created = efs::create_directory(directory);
+        if (!created.is_ok() || !*created) return loia::Unexpected(loia::String("Failed to create private SoundFont directory"));
+        destination = efs::join(directory, basename);
+    } else {
+        const auto ext = efs::extension(source_path);
+        const bool sf3 = ext.size() == 4 && (ext[1] == 's' || ext[1] == 'S') && (ext[2] == 'f' || ext[2] == 'F') && ext[3] == '3';
+        destination = efs::join(*cache_dir, loia::format("soundfont_{}{}", id - 1, sf3 ? ".sf3" : ".sf2"));
     }
-    RuntimeSoundFontInfo result{destination, fingerprint};
-    auto next = d.retained_sound_fonts;
-    next.push_back({result, bytes.size()});
-    d.retained_sound_fonts.swap(next);
-    guard.commit();
-    return result;
+
+    auto file = efs::File::open(destination, efs::OpenMode::CreateNew);
+    if (!file) {
+        if (managed) loia::ignore = efs::remove(directory);
+        return loia::Unexpected(loia::String("Failed to create retained SoundFont"));
+    }
+    SoundFontRecord record{{destination, fingerprint, id, content_id ? content_id : id}, bytes.size(), managed};
+    auto wrote = file->write_all(bytes);
+    auto closed = file->close();
+    if (!wrote || !closed || (managed && !efs::set_read_only(destination, true))) {
+        record.remove();
+        return loia::Unexpected(loia::String("Failed to write or protect retained SoundFont"));
+    }
+    store.pending_sound_fonts.push_back(record);
+    return record.info;
+}
+
+void RuntimeAssets::publish_sound_fonts() {
+    impl_->owner.check();
+    auto &store = **impl_->cache_store;
+    for (auto &record : store.pending_sound_fonts) store.retained_sound_fonts.push_back(loia::move(record));
+    store.pending_sound_fonts.clear();
+}
+
+void RuntimeAssets::discard_sound_fonts() {
+    impl_->owner.check();
+    auto &store = **impl_->cache_store;
+    for (const auto &record : store.pending_sound_fonts) record.remove();
+    store.pending_sound_fonts.clear();
+}
+
+void RuntimeAssets::select_sound_fonts(loia::FnRef<bool(loia::u64)> selected) {
+    impl_->owner.check();
+    // Retirement lives on the retained record, so A -> B -> A cancels A's
+    // retirement and both count against the budget until physically removed.
+    for (auto &record : (*impl_->cache_store)->retained_sound_fonts) {
+        if (record.managed) record.retired = !selected(record.info.id);
+    }
+}
+
+void RuntimeAssets::drain_sound_fonts(loia::FnRef<bool(loia::u64, loia::StrView)> evict) {
+    impl_->owner.check();
+    auto &store = **impl_->cache_store;
+    if (store.leased()) return;
+    loia::ignore = store.retained_sound_fonts.erase_if(
+        [&](const SoundFontRecord &record) { return record.retired && evict(record.info.id, record.info.path) && record.remove(); });
+}
+
+loia::Expected<RuntimeSoundFontInfo, loia::String> RuntimeAssets::freeze_sound_font(loia::StrView source_path) {
+    auto staged = stage_sound_font(source_path, false);
+    if (staged) publish_sound_fonts();
+    return staged;
 }
 
 } // namespace music

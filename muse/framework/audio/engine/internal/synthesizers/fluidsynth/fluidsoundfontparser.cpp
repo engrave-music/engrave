@@ -34,7 +34,12 @@ import muse.global;
 using namespace muse;
 using namespace muse::audio::synth;
 
-loia::Expected<SoundFontMeta, loia::String> FluidSoundFontParser::parse_sound_font(loia::StrView path) {
+static loia::Atomic<loia::u64> s_parse_count{0};
+
+loia::u64 FluidSoundFontParser::parse_count() { return s_parse_count.load(loia::MemoryOrder::Relaxed); }
+
+loia::Expected<SoundFontMeta, loia::String> FluidSoundFontParser::parse_sound_font(loia::StrView path, loia::StrView resource_id) {
+    s_parse_count.fetch_add(1, loia::MemoryOrder::Relaxed);
     fluid_settings_t *settings = nullptr;
     fluid_sfloader_t *loader = nullptr;
     fluid_sfont_t *sfont = nullptr;
@@ -69,10 +74,7 @@ loia::Expected<SoundFontMeta, loia::String> FluidSoundFontParser::parse_sound_fo
         return loia::Unexpected(loia::String("failed to load SoundFont"));
     }
 
-    SoundFontMeta meta;
-    const loia::StrView stem = loia::path::stem(path);
-    meta.name.assign(stem.data(), stem.size());
-    meta.path = loia::move(path_str);
+    loia::Vec<SoundFontPreset> presets;
 
     fluid_defsfont_shim_sfont_iteration_start(sfont);
 
@@ -85,8 +87,9 @@ loia::Expected<SoundFontMeta, loia::String> FluidSoundFontParser::parse_sound_fo
         SoundFontPreset preset;
         preset.program = midi::Program(bank, program);
         preset.name = name;
-        meta.presets.emplace_back(loia::move(preset));
+        presets.emplace_back(loia::move(preset));
     }
 
-    return meta;
+    const auto name = resource_id.empty() ? loia::path::stem(path) : resource_id;
+    return SoundFontMeta{loia::String(name), loia::move(path_str), loia::make_arc<const loia::Vec<SoundFontPreset>>(loia::move(presets))};
 }

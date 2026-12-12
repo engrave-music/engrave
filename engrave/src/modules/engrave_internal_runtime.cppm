@@ -231,6 +231,9 @@ struct EngineContext {
     muse::io::NativeFileSystem &file_system() const;
     RuntimeAssets &assets() const;
     EngineAudio &audio() const;
+
+    inline EngineAudio *existing_audio() const { return audio_; }
+
     music::RuntimeFontsDatabase &fonts_database() const;
     // The services every score of this engine is built with. Tests may replace
     // a service before they create scores.

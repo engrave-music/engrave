@@ -1915,6 +1915,7 @@ SRC_IMPORTS = {
             "engrave.audio.internal",
             "engrave.internal",
             "loia",
+            "muse.draw",
         ],
     },
     "engrave_core_internal": {

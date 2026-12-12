@@ -246,48 +246,76 @@ void set_engine_audio_midi_event_hook(EngineAudio &audio, EngineAudioMidiEventHo
     audio.state().midi_out_port.hook = loia::move(hook);
 }
 
-engrave::Result<void> validate_engine_soundfonts(loia::Span<const loia::String> soundfont_paths) {
-    if (soundfont_paths.empty()) {
+void ValidatedSoundFontSet::remember(SoundFontMetadataCache &cache) const {
+    for (loia::usize i = 0; i < assets.size(); ++i) {
+        if (assets[i].id) cache.insert_or_assign(assets[i].id, ParsedSoundFont{assets[i].content_id, metadata[i]});
+    }
+}
+
+engrave::Result<ValidatedSoundFontSet> validate_engine_soundfonts(loia::Vec<SoundFontAsset> assets, const SoundFontMetadataCache &cache) {
+    if (assets.empty()) {
         return fail(ErrorCode::INVALID_INPUT, "no SoundFont was given (one .sf2 or .sf3 file is needed)");
     }
-    for (const loia::String &path : soundfont_paths) {
-        if (path.empty() || !synth::is_sound_font(path)) {
-            return fail(ErrorCode::INVALID_INPUT, loia::format("SoundFont must be an existing .sf2 or .sf3 file: {}", path));
+    for (const auto &asset : assets) {
+        if (asset.path.empty() || !synth::is_sound_font(asset.path)) {
+            return fail(ErrorCode::INVALID_INPUT, loia::format("SoundFont must be an existing .sf2 or .sf3 file: {}", asset.path));
         }
     }
-
-    // Uri::fromLocalFile() resolves the absolute path through the engine's file system.
     if (!io::file_system()) {
         return fail(ErrorCode::INVALID_INPUT, "native runtime (NativeFileSystem) is not initialised; create the EngineContext first");
     }
-
-    // Parser errors must reach the logger, not FluidSynth's default stdout sink.
     synth::initialize_fluid_globals();
 
-    // Parse every candidate before changing the live repository. The retained
-    // files are immutable, so a later repository load reads the same bytes.
+    // Work only with immutable metadata, never with the live render's repository.
+    // Asset ids identify files, content ids identify byte-verified duplicates.
+    ValidatedSoundFontSet result;
     loia::FlatMap<loia::String, loia::String> names;
-    for (const loia::String &path : soundfont_paths) {
-        const auto parsed = synth::FluidSoundFontParser::parse_sound_font(path);
-        if (!parsed) return fail(ErrorCode::INVALID_INPUT, loia::format("failed to load SoundFont '{}'", path));
-        const auto [it, inserted] = names.emplace(parsed->name, path);
+    auto available = cache;
+    for (const auto &asset : assets) {
+        const auto &path = asset.path;
+        const auto name = asset.managed ? loia::format("sf_{}", asset.id) : loia::String(engrave::fs::stem(path));
+        const auto [it, inserted] = names.emplace(name, path);
         if (!inserted && it->second != path)
-            return fail(ErrorCode::INVALID_INPUT, loia::format("SoundFonts have the same resource name: {}", parsed->name));
+            return fail(ErrorCode::INVALID_INPUT, loia::format("SoundFonts have the same resource name: {}", name));
+
+        if (const auto found = available.find(asset.id); found != available.end()) {
+            result.metadata.push_back(found->second.meta);
+            continue;
+        }
+        const synth::SoundFontMeta *shared = nullptr;
+        for (const auto &[id, entry] : available) {
+            if (entry.content_id == asset.content_id) {
+                shared = entry.meta.get();
+                break;
+            }
+        }
+        if (shared) {
+            result.metadata.push_back(loia::make_arc<const synth::SoundFontMeta>(synth::SoundFontMeta{name, path, shared->presets}));
+        } else {
+            auto parsed = synth::FluidSoundFontParser::parse_sound_font(path, name);
+            if (!parsed) return fail(ErrorCode::INVALID_INPUT, loia::format("failed to load SoundFont '{}'", path));
+            result.metadata.push_back(loia::make_arc<const synth::SoundFontMeta>(loia::move(*parsed)));
+        }
+        if (asset.id) available.emplace(asset.id, ParsedSoundFont{asset.content_id, result.metadata.back()});
     }
-    return {};
+    result.assets = loia::move(assets);
+    return result;
+}
+
+bool evict_engine_soundfont(EngineAudio &audio, loia::StrView path) {
+    return !engine_audio_render_active(audio) && audio.state().resources.evict_sound_font(path);
 }
 
 engrave::Result<void> initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup) {
     EngineAudio::State &state = audio.state();
-    const loia::Span<const loia::String> soundfont_paths = setup.soundfonts;
+    const auto &paths = setup.soundfonts;
     // A live render session borrows the repository, its cached fonts and the configuration.
     if (state.render_active.load(loia::MemoryOrder::Acquire))
         return fail(ErrorCode::INVALID_INPUT, "cannot change the audio setup while an audio render is active");
     if (setup.audio_threads < 0)
         return fail(ErrorCode::INVALID_INPUT, loia::format("audio thread count must not be negative: {}", setup.audio_threads));
-    const loia::Vec<loia::String> soundfont_paths_vec(soundfont_paths.begin(), soundfont_paths.end());
     if (state.services_initialized) {
-        if (!state.resources.soundfont_id.empty() && state.resources.soundfont_paths_value == soundfont_paths_vec &&
+        if (!state.resources.soundfont_id.empty() && state.resources.soundfont_paths_value == paths &&
             state.sample_rate_value == setup.sample_rate) {
             state.audio_threads = setup.audio_threads;
             return {};
@@ -296,7 +324,18 @@ engrave::Result<void> initialize_engine_audio(EngineAudio &audio, const EngineAu
     }
     if (setup.sample_rate < 8000 || setup.sample_rate > 192000)
         return fail(ErrorCode::INVALID_INPUT, loia::format("audio sample rate must be between 8000 and 192000 Hz: {}", setup.sample_rate));
-    LOIA_TRY_VOID(validate_engine_soundfonts(soundfont_paths));
+    ValidatedSoundFontSet local;
+    const auto *validated = setup.validated;
+    if (!validated) {
+        loia::Vec<SoundFontAsset> borrowed;
+        for (const auto &path : setup.soundfonts) borrowed.push_back({path, path});
+        LOIA_TRY_ASSIGN(local, validate_engine_soundfonts(loia::move(borrowed)));
+        validated = &local;
+    }
+    synth::SoundFontsMap fonts;
+    for (const auto &meta : validated->metadata) {
+        fonts.emplace(synth::soundfont_uri_from_local_file(meta->path), meta);
+    }
 
     if (!state.services_initialized) {
         // Configuration and effects services live with the engine; each render
@@ -310,19 +349,8 @@ engrave::Result<void> initialize_engine_audio(EngineAudio &audio, const EngineAu
         configuration.set_config(config);
     }
     auto *repository = &state.resources.repository;
-    const auto uris = [](const loia::Vec<loia::String> &paths) {
-        loia::Vec<synth::SoundFontUri> result;
-        result.reserve(paths.size());
-        for (const auto &path : paths) result.push_back(synth::soundfont_uri_from_local_file(path));
-        return result;
-    };
-    // load_sound_fonts replaces the repository and notifies AudioResources, which
-    // clears and rebuilds its resource cache. If loading fails, restore the
-    // previous repository before returning without publishing the new selection.
-    repository->load_sound_fonts(uris(soundfont_paths_vec));
-    const auto restore = [&]() {
-        if (!state.resources.soundfont_paths_value.empty()) repository->load_sound_fonts(uris(state.resources.soundfont_paths_value));
-    };
+    auto previous = repository->install_sound_fonts(loia::move(fonts));
+    const auto restore = [&] { repository->install_sound_fonts(loia::move(previous)); };
 
     // 6. Explicit source resource for every track, taken from the engine's own
     // resource list (refresh_audio_resources). Without
@@ -332,8 +360,8 @@ engrave::Result<void> initialize_engine_audio(EngineAudio &audio, const EngineAu
     const AudioResourceMetaList resources = engine::audio_resource_list(state.resources);
     loia::Vec<AudioInputParams> inputs;
     loia::String default_id, default_uri;
-    for (loia::usize index = 0; index < soundfont_paths_vec.size(); ++index) {
-        const loia::String &path = soundfont_paths_vec[index];
+    for (loia::usize index = 0; index < paths.size(); ++index) {
+        const loia::String &path = paths[index];
         const synth::SoundFontUri uri = synth::soundfont_uri_from_local_file(path);
         const synth::SoundFontsMap &soundfonts = repository->sound_fonts();
         auto it = soundfonts.find(uri);
@@ -344,7 +372,7 @@ engrave::Result<void> initialize_engine_audio(EngineAudio &audio, const EngineAu
 
         const AudioResourceMeta *found = nullptr;
         for (const AudioResourceMeta &meta : resources) {
-            if (meta.id == it->second.name && is_resource_type(meta, AudioResourceType::FLUID_SOUNDFONT)) {
+            if (meta.id == it->second->name && is_resource_type(meta, AudioResourceType::FLUID_SOUNDFONT)) {
                 found = &meta;
                 break;
             }
@@ -359,12 +387,12 @@ engrave::Result<void> initialize_engine_audio(EngineAudio &audio, const EngineAu
         inputs.push_back(input);
         if (index == 0) {
             default_uri.assign(uri.data(), uri.size());
-            default_id = it->second.name;
+            default_id = it->second->name;
         }
     }
 
     state.resources.font_inputs = loia::move(inputs);
-    state.resources.soundfont_paths_value = soundfont_paths_vec;
+    state.resources.soundfont_paths_value = paths;
     state.resources.soundfont_uri = loia::move(default_uri);
     state.resources.soundfont_id = loia::move(default_id);
     state.audio_threads = setup.audio_threads;

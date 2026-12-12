@@ -166,6 +166,55 @@ int main(int argc, char **argv) {
     { auto doomed = loia::move(public_engine); }
     expect(muse::io::file_system() == nullptr, "Engine teardown left the file system bound");
 
+    if (argc == 5) {
+        namespace fs = engrave::fs;
+        const auto startup = fs::join(out, "startup.sf2");
+        const auto bad = fs::join(out, "candidate.sf2");
+        expect(bool(fs::copy_file(argv[4], startup, true)), "Cannot create managed startup input");
+        options.manage_soundfonts = true;
+        options.cache_dir = out;
+        options.soundfonts = loia::Vec<loia::String>::of(startup);
+        auto managed = engrave::Engine::create(options);
+        expect(bool(managed), "Cannot create managed engine");
+        auto &owner = **managed;
+        const auto previous = owner.soundfont_selection().front();
+        expect(fs::remove(startup).value_or(false), "Cannot remove startup source");
+        const auto cache = fs::parent_path(fs::parent_path(previous.retained_path));
+        for (int i = 0; i < 35; ++i) {
+            loia::String riff(loia::StrView("RIFF\x04\0\0\0sfbk", 12));
+            riff += loia::format("{}", i);
+            expect(bool(fs::write_file_string(bad, riff)), "Cannot create RIFF fixture");
+            auto invalid = owner.set_soundfonts(loia::Vec<loia::String>::of(bad));
+            expect(!invalid && invalid.error().message.contains("failed to load SoundFont"), "Invalid candidate consumed the file budget");
+        }
+        expect(fs::list_directory(cache)->size() == 1, "Unparseable candidates left private copies");
+        expect(bool(owner.set_soundfonts(loia::Vec<loia::String>::of(argv[4]))), "Invalid candidates exhausted the cache");
+        expect(!fs::exists(previous.retained_path), "Previous startup copy was not retired");
+
+        expect(bool(fs::copy_file(argv[4], startup, true)), "Cannot recreate input");
+        expect(bool(owner.set_soundfonts(loia::Vec<loia::String>::of(startup))), "Cannot replace selection");
+        const auto replacement = owner.soundfont_selection().front();
+        expect(replacement.retained_path != previous.retained_path, "Reused a retired path");
+        expect(fs::remove(startup).value_or(false), "Cannot remove replacement source");
+        auto rollback = owner.set_soundfonts_and_add_font({}, input);
+        expect(!rollback && rollback.error().code == engrave::ErrorCode::INVALID_INPUT, "Invalid text font did not roll back");
+        const auto restored = owner.soundfont_selection().front();
+        expect(restored.source_path == startup && restored.retained_path == replacement.retained_path &&
+                   fs::is_regular_file(restored.retained_path),
+               "Rollback lost the original SoundFont identity");
+        expect(bool(fs::set_read_only(restored.retained_path, false)) && fs::remove(restored.retained_path).value_or(false),
+               "Cannot force rollback failure");
+        auto failed = owner.set_soundfonts_and_add_font(loia::Vec<loia::String>::of(argv[4]), input);
+        expect(!failed && failed.error().code == engrave::ErrorCode::ENGINE_FAILURE &&
+                   failed.error().message.contains("SoundFont rollback failed"),
+               "Missing staged file did not fail rollback");
+        const auto committed = owner.soundfont_selection().front();
+        expect(committed.source_path == *fs::absolute(argv[4]) && fs::is_regular_file(committed.retained_path),
+               "Rollback failure did not preserve the new selection");
+        expect(bool(owner.set_soundfonts_and_add_font({}, argv[2])), "Valid combined configure failed");
+        expect(!fs::exists(committed.retained_path) && owner.runtime_fonts().size() == 1, "Combined configure did not commit");
+    }
+
     const music::Json result_json(loia::move(result));
     expect(bool(engrave::fs::write_file_string(engrave::fs::join(out, "evidence.json"), music::dump_json(result_json, 2))),
            "Cannot write evidence");

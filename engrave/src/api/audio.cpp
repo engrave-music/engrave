@@ -218,11 +218,12 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
     EngineState &engine = *DocAccess::impl(*this).engine;
     if (engine.audio_job_active.load(loia::MemoryOrder::Acquire))
         return fail(ErrorCode::RESOURCE_LIMIT, "another audio render is already active");
+    engine.drain_soundfonts();
     MasterScore &master = *DocAccess::impl(*this).project->master_score();
     LOIA_TRY_LET(const auto excerpt_id, excerpt_id_of(master, options.score));
     LOIA_TRY_LET(auto *selected, select_score(master, options.score));
 
-    if (engine.soundfonts.empty()) return fail(ErrorCode::UNSUPPORTED, "no SoundFont is selected (an empty list disables audio)");
+    if (engine.soundfonts().empty()) return fail(ErrorCode::UNSUPPORTED, "no SoundFont is selected (an empty list disables audio)");
     if (options.sample_rate != 0 && options.sample_rate != engine.audio_sample_rate) {
         return fail(ErrorCode::UNSUPPORTED,
                     loia::format("the Engine renders at {} Hz, not {}", engine.audio_sample_rate, options.sample_rate));
@@ -289,7 +290,7 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
             track.balance = override->balance.value_or(track.balance);
             track.muted = override->mute.value_or(track.muted);
             track.solo = override->solo.value_or(track.solo);
-            LOIA_TRY_ASSIGN(track.soundfont, soundfont_index(override->soundfont, engine.soundfonts));
+            LOIA_TRY_ASSIGN(track.soundfont, soundfont_index(override->soundfont, engine.soundfonts()));
         }
     }
 
@@ -299,6 +300,13 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
     setup.sample_rate = engine.audio_sample_rate;
     setup.audio_threads = engine.audio_threads;
     setup.soundfonts = engine.soundfont_paths();
+    if (engine.manage_soundfonts && !engine.validated_soundfonts) {
+        LOIA_TRY_LET(auto validated, music::validate_engine_soundfonts(engine.soundfonts(), engine.soundfont_metadata));
+        validated.remember(engine.soundfont_metadata);
+        engine.validated_soundfonts = loia::move(validated);
+        engine.startup_soundfonts.clear();
+    }
+    if (engine.validated_soundfonts) setup.validated = &*engine.validated_soundfonts;
     // This is also a cheap no-op for an unchanged selection; a replacement is
     // refreshed here rather than by set_soundfonts().
     LOIA_TRY_VOID(music::initialize_engine_audio((*engine.context)->audio(), setup));
@@ -310,6 +318,7 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
 Result<AudioRenderResult> Document::render_audio(const AudioOptions &options, ByteSink sink) {
     EngineState &engine = *DocAccess::impl(*this).engine;
     engine.check_thread();
+    const auto drain = loia::make_defer([&] { engine.drain_soundfonts(); });
     loia::Optional<TempFile> file;
     AudioRenderResult rendered;
     {

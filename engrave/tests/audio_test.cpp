@@ -639,6 +639,70 @@ TEST("Audio/AnEngineWithoutSoundFontsCannotRender") {
 
 } // namespace
 
+TEST("Audio/ManagedSoundFontsPreserveNamesAndSeparateEqualBasenames", loia::test::Tag::Serial) {
+    using namespace music::test;
+    namespace fs = engrave::fs;
+    if (g_soundfonts.size() < 2) SKIP("pass two different SoundFonts");
+    const auto a_dir = detail::temp_file("first");
+    const auto b_dir = detail::temp_file("second");
+    REQUIRE(fs::create_directory(a_dir).value_or(false));
+    REQUIRE(fs::create_directory(b_dir).value_or(false));
+    const auto a = fs::join(a_dir, "Piano.sf2");
+    const auto b = fs::join(b_dir, "Piano.sf2");
+    const auto alias = fs::join(b_dir, "Alias.sf2");
+    const auto cleanup = loia::make_defer([&] {
+        for (const auto &path : {a, b, alias, a_dir, b_dir}) loia::ignore = fs::remove(path);
+    });
+    REQUIRE(fs::copy_file(g_soundfonts[0], a));
+    REQUIRE(fs::copy_file(g_soundfonts[1], b));
+    REQUIRE(fs::copy_file(g_soundfonts[1], alias));
+    const ManagedTestEngine managed(loia::Vec<loia::String>::of(a));
+    auto document = detail::open_score(detail::audio_score());
+    REQUIRE(document);
+    const auto startup = g_engine->soundfont_selection();
+    REQUIRE(startup.size() == 1u);
+    CHECK(startup[0].source_path == a);
+    CHECK(fs::filename(startup[0].retained_path) == "Piano.sf2");
+    CHECK(startup[0].retained_path != a);
+    CHECK(!fs::status(startup[0].retained_path)->is_writable_perm());
+    REQUIRE(fs::remove(a).value_or(false));
+    const auto first = detail::render_audio(**document, {});
+    REQUIRE(!first.bytes.empty());
+
+    REQUIRE(fs::copy_file(g_soundfonts[0], a));
+    REQUIRE(g_engine->set_soundfonts(loia::Vec<loia::String>::of(a, b, alias, b)));
+    const auto files = g_engine->capabilities().soundfonts;
+    REQUIRE(files.size() == 4u);
+    CHECK(files[0] == startup[0].retained_path);
+    CHECK(files[1] != files[0]);
+    CHECK(files[1] == files[3]);
+    CHECK(files[2] != files[1]);
+    CHECK(fs::filename(files[1]) == "Piano.sf2");
+    CHECK(fs::filename(files[2]) == "Alias.sf2");
+    CHECK(!fs::status(files[1])->is_writable_perm());
+    for (const auto &path : {a, b, alias}) REQUIRE(fs::remove(path).value_or(false));
+    const auto render = [&](loia::String name) {
+        engrave::AudioTrackOptions track;
+        track.track = 0;
+        track.soundfont = loia::move(name);
+        return detail::render_audio(**document, {.tracks = loia::Vec<engrave::AudioTrackOptions>::of(track)}).bytes;
+    };
+    const auto second = render(b);
+    REQUIRE(!second.empty());
+    CHECK(first.bytes != second);
+    CHECK(render("Piano") == first.bytes);
+    CHECK(render("Alias") == second);
+    CHECK(render(files[1]) == second);
+    REQUIRE(g_engine->set_soundfonts(loia::Vec<loia::String>::of(files[1])));
+    CHECK(!fs::exists(files[0]));
+    CHECK(!fs::exists(files[2]));
+    CHECK(fs::exists(files[1]));
+    CHECK(detail::render_audio(**document, {}).bytes == second);
+    REQUIRE(g_engine->set_soundfonts({}));
+    CHECK(!fs::exists(files[1]));
+    CHECK(!fs::exists(fs::parent_path(files[1])));
+}
+
 TEST("RuntimeAssets/ReplacedSoundFontsKeepTheirSourceNamesAndKind") {
     using namespace music::test;
     REQUIRE(!g_soundfonts.empty());

@@ -11,6 +11,7 @@ struct SoundFontCache {
     SoundFontCache(const SoundFontCache &) = delete;
     SoundFontCache &operator=(const SoundFontCache &) = delete;
 
+    bool evict(loia::StrView path);
     void clear_unused();
 
 private:

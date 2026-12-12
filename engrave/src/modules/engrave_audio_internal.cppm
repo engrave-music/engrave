@@ -280,11 +280,32 @@ using MidiEventCallback = void(const muse::midi::Event &, loia::u64);
 using EngineAudioMidiEventHook = loia::UniqueFn<MidiEventCallback>;
 void set_engine_audio_midi_event_hook(EngineAudio &audio, EngineAudioMidiEventHook hook);
 
+struct SoundFontAsset {
+    loia::String path;
+    loia::String source;
+    loia::u64 id = 0; // zero for borrowed paths
+    loia::u64 content_id = 0;
+    bool managed = false;
+};
+
+struct ParsedSoundFont {
+    loia::u64 content_id;
+    loia::Arc<const muse::audio::synth::SoundFontMeta> meta;
+};
+
+using SoundFontMetadataCache = loia::FlatMap<loia::u64, ParsedSoundFont>;
+
+struct ValidatedSoundFontSet {
+    loia::Vec<SoundFontAsset> assets;
+    loia::Vec<loia::Arc<const muse::audio::synth::SoundFontMeta>> metadata;
+    void remember(SoundFontMetadataCache &cache) const;
+};
+
 // Initialises the engine's audio services and loads its SoundFonts:
 //   Capturing MIDI output, owned audio services, explicit
 //   configuration/synth/engine initialization, then SoundFont loading.
 // The first font of the list is the default: every track plays it unless its
-// request names another index. A SoundFont's resource id is its complete basename
+// request names another index. Borrowed paths use the complete basename
 // ("FluidR3Mono_GM" for ".../FluidR3Mono_GM.sf3"), matching
 // FluidSoundFontParser::parseSoundFont (fluidsoundfontparser.cpp:70) and
 // refresh_audio_resources in audioresources.cpp.
@@ -304,11 +325,14 @@ struct EngineAudioSetup {
     // Per-track synthesis threads, as engrave::EngineOptions::audio_threads;
     // negative is rejected. Unlike the rate it may change between calls.
     int audio_threads = 0;
+    const ValidatedSoundFontSet *validated = nullptr;
 };
 
 // Fully parse candidates without constructing audio services or refreshing live
 // SoundFont handles. The caller supplies immutable paths when retaining a list.
-engrave::Result<void> validate_engine_soundfonts(loia::Span<const loia::String> soundfonts);
+engrave::Result<ValidatedSoundFontSet> validate_engine_soundfonts(loia::Vec<SoundFontAsset> assets,
+                                                                  const SoundFontMetadataCache &cache = {});
+bool evict_engine_soundfont(EngineAudio &audio, loia::StrView path);
 engrave::Result<void> initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup);
 // One SoundFont at 44100 Hz.
 engrave::Result<void> initialize_engine_audio(EngineAudio &audio, loia::StrView soundfont_path);

@@ -1,6 +1,7 @@
 module engrave.internal;
 
 import loia;
+import muse.draw;
 import engrave.audio.internal;
 
 namespace music {
@@ -15,3 +16,16 @@ EngineAudio &EngineContext::audio() const {
     return *audio_;
 }
 } // namespace music
+
+namespace engrave {
+void EngineState::drain_soundfonts() {
+    check_thread();
+    if (!manage_soundfonts || audio_job_active.load(loia::MemoryOrder::Acquire)) return;
+    auto *audio = (*context)->existing_audio();
+    (*context)->assets().drain_sound_fonts([&](loia::u64 id, loia::StrView path) {
+        if (audio && !music::evict_engine_soundfont(*audio, path)) return false;
+        soundfont_metadata.erase(id);
+        return true;
+    });
+}
+} // namespace engrave

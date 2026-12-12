@@ -63,6 +63,20 @@ AudioResources::~AudioResources() {
     loia::ignore = swap_file_cache_bridge(previous_file_cache_bridge_);
 }
 
+bool AudioResources::evict_sound_font(loia::StrView path) {
+    if (!(*cache)->evict(path)) return false;
+    // A partial setup must never pass the unchanged-setup fast path. Invalidate
+    // the ordered inputs together, leaving unrelated live defsfonts cached.
+    if (loia::any_of(soundfont_paths_value.begin(), soundfont_paths_value.end(), [&](const auto &p) { return p == path; })) {
+        soundfont_paths_value.clear();
+        font_inputs.clear();
+        soundfont_id.clear();
+        soundfont_uri.clear();
+        repository.install_sound_fonts({});
+    }
+    return true;
+}
+
 AudioResourceMetaList muse::audio::engine::audio_resource_list(const AudioResources &owner) {
     AudioResourceMetaList result;
     result.reserve(owner.resources.size());
@@ -77,7 +91,7 @@ void muse::audio::engine::refresh_audio_resources(AudioResources &owner) {
     owner.resources.clear();
 
     for (const auto &pair : owner.repository.sound_fonts()) {
-        const SoundFontMeta &sound_font = pair.second;
+        const SoundFontMeta &sound_font = *pair.second;
 
         {
             AudioResourceId id = sound_font.name;
@@ -93,7 +107,7 @@ void muse::audio::engine::refresh_audio_resources(AudioResources &owner) {
                                     AudioResources::SoundFontResource{sound_font.path, loia::nullopt, loia::move(choose_automatic_meta)});
         }
 
-        for (const SoundFontPreset &preset : sound_font.presets) {
+        for (const SoundFontPreset &preset : *sound_font.presets) {
             AudioResourceId id = make_id(sound_font.name, preset.program.bank, preset.program.program);
 
             AudioResourceMeta meta;

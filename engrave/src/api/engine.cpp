@@ -120,16 +120,29 @@ Result<loia::Box<Engine>> Engine::create(const EngineOptions &options) {
         if (!abs_cache) return fail(ErrorCode::INVALID_INPUT, loia::move(abs_cache.error().message));
         state->cache_dir = loia::move(*abs_cache);
     }
+    state->manage_soundfonts = options.manage_soundfonts;
     for (const auto &soundfont : options.soundfonts) {
         auto abs_sf = fs::absolute(soundfont);
         if (!abs_sf) return fail(ErrorCode::INVALID_INPUT, loia::move(abs_sf.error().message));
-        state->soundfonts.push_back({*abs_sf, *abs_sf});
+        state->startup_soundfonts.push_back({*abs_sf, *abs_sf});
     }
     state->audio_sample_rate = options.audio_sample_rate;
     state->audio_threads = options.audio_threads;
     LOIA_TRY_LET(auto context, music::EngineContext::create(state->resources.view(),
                                                             options.cache_dir.empty() ? loia::StrView{} : state->cache_dir.view()));
     state->context = loia::move(context);
+    if (state->manage_soundfonts) {
+        auto &assets = (*state->context)->assets();
+        for (auto &font : state->startup_soundfonts) {
+            auto staged = assets.stage_sound_font(font.source, true);
+            if (!staged) return fail(ErrorCode::INVALID_INPUT, loia::move(staged.error()));
+            font.path = loia::move(staged->path);
+            font.managed = true;
+            font.id = staged->id;
+            font.content_id = staged->content_id;
+        }
+        assets.publish_sound_fonts();
+    }
     mu::engraving::MScore::deterministic_ids = options.deterministic_ids;
     for (const auto &font : options.fonts) {
         auto abs_font = fs::absolute(font);
@@ -170,6 +183,13 @@ loia::Vec<RuntimeFontInfo> Engine::runtime_fonts() const {
 Engine::~Engine() {
     impl_->state->check_thread();
     EngineState::release(loia::move(impl_->state));
+}
+
+loia::Vec<SoundFontInfo> Engine::soundfont_selection() const {
+    impl_->state->check_thread();
+    loia::Vec<SoundFontInfo> selection;
+    for (const auto &font : impl_->state->soundfonts()) selection.push_back({font.source, font.path});
+    return selection;
 }
 
 Capabilities Engine::capabilities() const {

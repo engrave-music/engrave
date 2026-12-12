@@ -20,22 +20,20 @@ inline loia::Unexpected<Error> fail(ErrorCode code, loia::String message, loia::
     return loia::Unexpected(loia::move(error));
 }
 
-// A SoundFont in the Engine's ordered selection.
-struct EngineSoundFont {
-    // The file the audio engine loads: the caller's file after Engine::create,
-    // a retained copy after Engine::set_soundfonts.
-    loia::String path;
-    // The absolute path the caller named. AudioTrackOptions select by its path,
-    // file name or stem whichever of the two set it.
-    loia::String source;
-};
+using EngineSoundFont = music::SoundFontAsset;
 
 struct EngineState {
     loia::ThreadId owner = loia::this_thread::id();
     loia::String resources;
     // Where a render_audio writes its temporary file. Set by Engine::create.
     loia::String cache_dir;
-    loia::Vec<EngineSoundFont> soundfonts;
+    bool manage_soundfonts = false;
+    // A startup selection remains unparsed until first audio use. A validated
+    // selection replaces it as a unit, including the ordered source identities.
+    loia::Vec<EngineSoundFont> startup_soundfonts;
+    loia::Optional<music::ValidatedSoundFontSet> validated_soundfonts;
+    music::SoundFontMetadataCache soundfont_metadata;
+    void drain_soundfonts();
     loia::i32 audio_sample_rate = 44100;
     loia::i32 audio_threads = 0;
     loia::u64 font_generation = 0;
@@ -52,10 +50,14 @@ struct EngineState {
         check(loia::this_thread::id() == owner, "engrave called from a thread other than the Engine's");
     }
 
+    inline const loia::Vec<EngineSoundFont> &soundfonts() const {
+        return validated_soundfonts ? validated_soundfonts->assets : startup_soundfonts;
+    }
+
     inline loia::Vec<loia::String> soundfont_paths() const {
         loia::Vec<loia::String> paths;
-        paths.reserve(soundfonts.size());
-        for (const auto &font : soundfonts) paths.push_back(font.path);
+        paths.reserve(soundfonts().size());
+        for (const auto &font : soundfonts()) paths.push_back(font.path);
         return paths;
     }
 };

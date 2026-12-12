@@ -47,6 +47,15 @@ struct EngineOptions {
     // calling run()), and a render with one active track never fans out its
     // synthesis.
     loia::i32 audio_threads = 0;
+    // By default startup paths are borrowed and replacements are retained until
+    // shutdown. Opt in to read-only, source-named copies at startup and on
+    // replacement, retired once deselected and no render needs them.
+    bool manage_soundfonts = false;
+};
+
+struct SoundFontInfo {
+    loia::String source_path;
+    loia::String retained_path;
 };
 
 struct Capabilities {
@@ -161,6 +170,18 @@ struct Engine {
     // NotFound for missing files, InvalidInput for malformed files. Failure keeps
     // the previous selection (validated copies may remain cached until shutdown).
     Result<void> set_soundfonts(const loia::Vec<loia::String> &files);
+
+    // Ordered absolute paths. A snapshot does not keep deselected files alive.
+    loia::Vec<SoundFontInfo> soundfont_selection() const;
+
+    // Apply the selection first. If add_font fails, restore the previous
+    // selection without reopening caller sources. If a previous retained file
+    // disappeared, return ENGINE_FAILURE and keep the new selection.
+    Result<void> set_soundfonts_and_add_font(const loia::Vec<loia::String> &files, loia::StrView font);
+
+    // Owner thread, after a background PreparedAudio is destroyed. Safe while
+    // busy (cleanup waits until the next drain, configuration or audio setup).
+    void drain_soundfonts();
 
     // The templates listed in resources/templates/categories.json, in that
     // file's order.

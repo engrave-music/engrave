@@ -508,10 +508,11 @@ struct SoundFontPreset {
 struct SoundFontMeta {
     loia::String name;
     SoundFontPath path;
-    loia::Vec<SoundFontPreset> presets;
+    // Identical content can have several file names and resource ids.
+    loia::Arc<const loia::Vec<SoundFontPreset>> presets;
 };
 
-using SoundFontsMap = loia::FlatMap<SoundFontUri, SoundFontMeta>;
+using SoundFontsMap = loia::FlatMap<SoundFontUri, loia::Arc<const SoundFontMeta>>;
 
 inline const loia::String soundfont_name_attribute("soundFontName");
 inline const loia::String preset_name_attribute("presetName");
