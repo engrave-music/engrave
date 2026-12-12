@@ -213,6 +213,44 @@ int main(int argc, char **argv) {
                "Rollback failure did not preserve the new selection");
         expect(bool(owner.set_soundfonts_and_add_font({}, argv[2])), "Valid combined configure failed");
         expect(!fs::exists(committed.retained_path) && owner.runtime_fonts().size() == 1, "Combined configure did not commit");
+
+        // A >128 MiB SoundFont is still rejected for runtime replacements,
+        // while managed startup accepts it via bounded-memory streaming.
+        const auto large_sf = fs::join(out, "large_startup.sf2");
+        {
+            auto f = fs::File::open(large_sf, fs::OpenMode::CreateNew);
+            expect(bool(f), "Cannot create large SoundFont fixture");
+            constexpr loia::u64 large_bytes = 130ull * 1024ull * 1024ull;
+            loia::Vec<loia::u8> chunk(1024u * 1024u);
+            loia::mem_set(chunk.data(), 0, chunk.size());
+            loia::mem_copy(chunk.data(), "RIFF", 4);
+            loia::mem_copy(chunk.data() + 8, "sfbk", 4);
+            expect(bool(f->write_all(chunk)), "Cannot write first chunk of large SoundFont");
+            loia::mem_set(chunk.data(), 0, 12);
+            for (loia::u64 off = chunk.size(); off < large_bytes; off += chunk.size()) {
+                expect(bool(f->write_all(chunk)), "Cannot write large SoundFont body");
+            }
+            expect(bool(f->close()), "Cannot close large SoundFont fixture");
+        }
+        auto too_large = owner.set_soundfonts(loia::Vec<loia::String>::of(large_sf));
+        expect(!too_large && too_large.error().code == engrave::ErrorCode::INVALID_INPUT,
+               "Runtime replacement accepted >128 MiB SoundFont");
+        { auto doomed_managed = loia::move(managed); }
+
+        engrave::EngineOptions large_opts = options;
+        large_opts.soundfonts = loia::Vec<loia::String>::of(large_sf);
+        auto large_engine = engrave::Engine::create(large_opts);
+        expect(bool(large_engine), "Managed startup rejected >128 MiB SoundFont");
+        const auto large_staged = (*large_engine)->soundfont_selection();
+        expect(large_staged.size() == 1u && fs::filename(large_staged[0].retained_path) == "large_startup.sf2" &&
+                   fs::file_size(large_staged[0].retained_path).value_or(0) == 130ull * 1024ull * 1024ull,
+               "Managed startup did not preserve large SoundFont");
+        // Runtime replacement still works alongside an unbudgeted large startup SoundFont.
+        expect(bool((*large_engine)->set_soundfonts(loia::Vec<loia::String>::of(argv[4]))),
+               "Runtime replacement failed after large managed startup SoundFont");
+        expect(!fs::exists(large_staged[0].retained_path), "Large startup SoundFont was not retired");
+        { auto doomed_large = loia::move(large_engine); }
+        loia::ignore = fs::remove(large_sf);
     }
 
     const music::Json result_json(loia::move(result));

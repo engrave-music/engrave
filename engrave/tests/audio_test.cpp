@@ -823,3 +823,31 @@ TEST("RuntimeAssets/SoundFontReplacementChangesTheNextRenderIsAtomicAndABAIdenti
         CHECK(mix_after->tracks[i].mix.solo == mix_before->tracks[i].mix.solo);
     }
 }
+
+TEST("RuntimeAssets/MissingRetainedSoundFontFailsRenderInsteadOfProducingSilence", loia::test::Tag::Serial) {
+    using namespace music::test;
+    namespace fs = engrave::fs;
+    if (g_soundfonts.empty()) SKIP("pass at least one SoundFont");
+    const auto copy = detail::temp_file("vanishing.sf2");
+    const auto cleanup = loia::make_defer([&] { loia::ignore = fs::remove(copy); });
+    REQUIRE(fs::copy_file(g_soundfonts[0], copy, true));
+
+    const ManagedTestEngine managed({});
+    auto document = detail::open_score(detail::audio_score());
+    REQUIRE(document);
+    REQUIRE(g_engine->set_soundfonts(loia::Vec<loia::String>::of(copy)));
+    REQUIRE(fs::remove(copy).value_or(false));
+
+    const auto selection = g_engine->soundfont_selection();
+    REQUIRE(selection.size() == 1u);
+    const loia::String retained = selection[0].retained_path;
+    REQUIRE(fs::is_regular_file(retained));
+    REQUIRE(fs::set_read_only(retained, false));
+    REQUIRE(fs::remove(retained).value_or(false));
+
+    // Reused metadata skips revalidation; FluidTrackSource must fail the track
+    // when FluidSynth cannot load the missing file rather than emitting silence.
+    const auto rendered = (*document)->render_audio({}, [](loia::Span<const loia::u8>) {});
+    REQUIRE(!rendered);
+    CHECK(rendered.error().code == engrave::ErrorCode::ENGINE_FAILURE);
+}

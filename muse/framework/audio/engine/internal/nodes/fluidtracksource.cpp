@@ -123,7 +123,10 @@ loia::Expected<void, StoreLimit> FluidTrackSource::apply_input_params(const Audi
     }
     auto track = loia::make_box<synth::FluidTrack>(selected, config_, sink_, resources_);
     track->init(spec);
-    track->add_sound_fonts(loia::Span<const loia::String>(&found->second.path, 1));
+    if (!track->add_sound_fonts(loia::Span<const loia::String>(&found->second.path, 1))) {
+        LOGE() << "Failed to load SoundFont: " << found->second.path;
+        return {};
+    }
     track->set_preset(found->second.preset);
 
     // Publish only a fully initialized synth. A failed setup leaves the track uninitialized.

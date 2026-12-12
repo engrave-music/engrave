@@ -251,8 +251,9 @@ struct RuntimeAssets {
     loia::Vec<RuntimeFontInfo> fonts() const;
 
     // One owner-thread batch at a time. Pending files count against the
-    // limits but cannot be selected until the caller finishes validation.
-    loia::Expected<RuntimeSoundFontInfo, loia::String> stage_sound_font(loia::StrView source_path, bool managed);
+    // limits when budgeted, and cannot be selected until the caller finishes validation.
+    loia::Expected<RuntimeSoundFontInfo, loia::String> stage_sound_font(loia::StrView source_path, bool managed,
+                                                                        bool enforce_limits = true);
     void publish_sound_fonts();
     void discard_sound_fonts();
     // Mark all managed files outside the current selection for retirement.

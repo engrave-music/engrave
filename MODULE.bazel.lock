@@ -390,7 +390,7 @@
   "moduleExtensions": {
     "//bazel:deps.bzl%engrave_deps": {
       "general": {
-        "bzlTransitiveDigest": "NesLlI4/8RRFwndhNVHBhdnM/BMWvn6yIaDFWEvdx+4=",
+        "bzlTransitiveDigest": "qMmqhKE3qgWpd4XVgvDUmeK/8OdxwUiRyHbl+xGg9iM=",
         "usagesDigest": "vsZZrqAkObMCOZqbg6QBTj6zySET+M08rFXOPqC299Y=",
         "recordedInputs": [],
         "generatedRepoSpecs": {

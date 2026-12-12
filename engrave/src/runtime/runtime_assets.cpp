@@ -19,9 +19,10 @@ namespace efs = engrave::fs;
 
 struct SoundFontRecord {
     RuntimeSoundFontInfo info;
-    loia::usize size = 0;
+    loia::u64 size = 0;
     bool managed = false;
     bool retired = false;
+    bool budgeted = true;
 
     bool remove() const {
         const auto directory = efs::parent_path(info.path);
@@ -295,6 +296,134 @@ loia::String content_fingerprint(loia::Span<const loia::u8> bytes) {
     return loia::format("crc32:{:08x}:{}", static_cast<loia::u32>(crc), bytes.size());
 }
 
+constexpr loia::usize k_stream_chunk_bytes = 64u * 1024u;
+
+struct StreamSoundFontSummary {
+    loia::u64 size = 0;
+    loia::u32 crc = 0;
+    loia::String fingerprint;
+};
+
+loia::Expected<StreamSoundFontSummary, loia::String> inspect_sound_font_stream(loia::StrView input_source_path, bool enforce_limits) {
+    if (input_source_path.empty() || input_source_path.contains('\0')) {
+        return loia::Unexpected(loia::String("SoundFont path is empty or contains NUL"));
+    }
+    if (!efs::is_regular_file(input_source_path)) {
+        return loia::Unexpected(loia::format("SoundFont path is not a regular file: {}", input_source_path));
+    }
+    auto size = efs::file_size(input_source_path);
+    if (!size) {
+        return loia::Unexpected(loia::format("Failed to read SoundFont file size: {}", input_source_path));
+    }
+    if (*size == 0 || (enforce_limits && *size > k_max_sound_font_file_bytes)) {
+        return loia::Unexpected(
+            loia::format("SoundFont file is empty or exceeds {} bytes: {}", k_max_sound_font_file_bytes, input_source_path));
+    }
+    auto file = efs::File::open(input_source_path, efs::OpenMode::Read);
+    if (!file) {
+        return loia::Unexpected(loia::format("Failed to open SoundFont file: {}", input_source_path));
+    }
+
+    loia::Vec<loia::u8> buffer(k_stream_chunk_bytes);
+    loia::Array<loia::u8, 12> header{};
+    loia::usize header_bytes = 0;
+    loia::u64 total = 0;
+    uLong crc = crc32(0L, Z_NULL, 0);
+    while (total < *size) {
+        const loia::usize want = static_cast<loia::usize>(loia::min<loia::u64>(buffer.size(), *size - total));
+        auto n = file->read(loia::Span<loia::u8>(buffer.data(), want));
+        if (!n || *n == 0) {
+            return loia::Unexpected(loia::format("Failed to read the complete SoundFont file: {}", input_source_path));
+        }
+        if (header_bytes < header.size()) {
+            const loia::usize copy_n = loia::min<loia::usize>(header.size() - header_bytes, *n);
+            loia::mem_copy(header.data() + header_bytes, buffer.data(), copy_n);
+            header_bytes += copy_n;
+        }
+        crc = crc32(crc, reinterpret_cast<const Bytef *>(buffer.data()), static_cast<uInt>(*n));
+        total += *n;
+    }
+    loia::u8 extra = 0;
+    auto trailing = file->read(loia::Span<loia::u8>(&extra, 1));
+    if (!trailing || *trailing != 0) {
+        return loia::Unexpected(loia::format("Failed to read the complete SoundFont file: {}", input_source_path));
+    }
+    if (auto valid = validate_sound_font_header(loia::Span<const loia::u8>(header.data(), header_bytes), input_source_path); !valid) {
+        return loia::Unexpected(loia::move(valid.error()));
+    }
+    const auto crc_u32 = static_cast<loia::u32>(crc);
+    return StreamSoundFontSummary{total, crc_u32, loia::format("crc32:{:08x}:{}", crc_u32, total)};
+}
+
+bool files_equal_stream(loia::StrView path_a, loia::StrView path_b, loia::u64 expected_size) {
+    if (!efs::is_regular_file(path_a) || !efs::is_regular_file(path_b)) return false;
+    const auto size_a = efs::file_size(path_a);
+    const auto size_b = efs::file_size(path_b);
+    if (!size_a || !size_b || *size_a != expected_size || *size_b != expected_size) return false;
+    auto file_a = efs::File::open(path_a, efs::OpenMode::Read);
+    auto file_b = efs::File::open(path_b, efs::OpenMode::Read);
+    if (!file_a || !file_b) return false;
+
+    loia::Vec<loia::u8> buf_a(k_stream_chunk_bytes);
+    loia::Vec<loia::u8> buf_b(k_stream_chunk_bytes);
+    loia::u64 remaining = expected_size;
+    while (remaining > 0) {
+        const loia::usize want = static_cast<loia::usize>(loia::min<loia::u64>(buf_a.size(), remaining));
+        loia::usize got_a = 0;
+        while (got_a < want) {
+            auto n = file_a->read(loia::Span<loia::u8>(buf_a.data() + got_a, want - got_a));
+            if (!n || *n == 0) return false;
+            got_a += *n;
+        }
+        loia::usize got_b = 0;
+        while (got_b < want) {
+            auto n = file_b->read(loia::Span<loia::u8>(buf_b.data() + got_b, want - got_b));
+            if (!n || *n == 0) return false;
+            got_b += *n;
+        }
+        if (loia::mem_cmp(buf_a.data(), buf_b.data(), want) != 0) return false;
+        remaining -= want;
+    }
+    loia::u8 extra = 0;
+    auto tail_a = file_a->read(loia::Span<loia::u8>(&extra, 1));
+    auto tail_b = file_b->read(loia::Span<loia::u8>(&extra, 1));
+    return tail_a && *tail_a == 0 && tail_b && *tail_b == 0;
+}
+
+loia::Expected<void, loia::String> copy_sound_font_stream(loia::StrView source_path, loia::StrView destination, loia::u64 expected_size,
+                                                          loia::u32 expected_crc) {
+    auto src = efs::File::open(source_path, efs::OpenMode::Read);
+    if (!src) return loia::Unexpected(loia::format("Failed to open SoundFont file: {}", source_path));
+    auto dst = efs::File::open(destination, efs::OpenMode::CreateNew);
+    if (!dst) return loia::Unexpected(loia::String("Failed to create retained SoundFont"));
+
+    loia::Vec<loia::u8> buffer(k_stream_chunk_bytes);
+    loia::u64 total = 0;
+    uLong crc = crc32(0L, Z_NULL, 0);
+    while (total < expected_size) {
+        const loia::usize want = static_cast<loia::usize>(loia::min<loia::u64>(buffer.size(), expected_size - total));
+        auto n = src->read(loia::Span<loia::u8>(buffer.data(), want));
+        if (!n || *n == 0) {
+            return loia::Unexpected(loia::format("Failed to read the complete SoundFont file: {}", source_path));
+        }
+        const loia::Span<const loia::u8> chunk(buffer.data(), *n);
+        if (!dst->write_all(chunk)) {
+            return loia::Unexpected(loia::String("Failed to write or protect retained SoundFont"));
+        }
+        crc = crc32(crc, reinterpret_cast<const Bytef *>(buffer.data()), static_cast<uInt>(*n));
+        total += *n;
+    }
+    loia::u8 extra = 0;
+    auto trailing = src->read(loia::Span<loia::u8>(&extra, 1));
+    if (!trailing || *trailing != 0 || static_cast<loia::u32>(crc) != expected_crc) {
+        return loia::Unexpected(loia::format("SoundFont file changed during staging: {}", source_path));
+    }
+    if (!dst->close()) {
+        return loia::Unexpected(loia::String("Failed to write or protect retained SoundFont"));
+    }
+    return {};
+}
+
 loia::Box<draw::FontsEngine> create_engine(music::RuntimeFontsDatabase &database) { return loia::make_box<draw::FontsEngine>(database); }
 
 } // namespace
@@ -309,12 +438,27 @@ struct RuntimeAssets::Impl {
     int next_font_id = 1;
     loia::Vec<FontRecord> retained_fonts;
 
-    loia::usize retained_resource_bytes() const {
-        loia::usize result = 0;
+    loia::u64 retained_resource_bytes() const {
+        loia::u64 result = 0;
         for (const auto &font : retained_fonts) result += font.bytes ? (*font.bytes)->size() : 0;
-        for (const auto &font : (*cache_store)->retained_sound_fonts) result += font.size;
-        for (const auto &font : (*cache_store)->pending_sound_fonts) result += font.size;
+        for (const auto &font : (*cache_store)->retained_sound_fonts) {
+            if (font.budgeted) result += font.size;
+        }
+        for (const auto &font : (*cache_store)->pending_sound_fonts) {
+            if (font.budgeted) result += font.size;
+        }
         return result;
+    }
+
+    loia::usize budgeted_sound_font_count() const {
+        loia::usize count = 0;
+        for (const auto &font : (*cache_store)->retained_sound_fonts) {
+            if (font.budgeted) ++count;
+        }
+        for (const auto &font : (*cache_store)->pending_sound_fonts) {
+            if (font.budgeted) ++count;
+        }
+        return count;
     }
 
     RuntimeFontInfo reactivate_retained(const FontRecord &retained);
@@ -507,16 +651,13 @@ loia::Vec<RuntimeFontInfo> RuntimeAssets::fonts() const {
     return result;
 }
 
-loia::Expected<RuntimeSoundFontInfo, loia::String> RuntimeAssets::stage_sound_font(loia::StrView source_path, bool managed) {
+loia::Expected<RuntimeSoundFontInfo, loia::String> RuntimeAssets::stage_sound_font(loia::StrView source_path, bool managed,
+                                                                                   bool enforce_limits) {
     Impl &d = *impl_;
     d.owner.check();
-    auto loaded_bytes = read_resource_file(source_path, ::music::k_max_sound_font_file_bytes, "SoundFont");
-    if (!loaded_bytes) return loia::Unexpected(loia::move(loaded_bytes.error()));
-    const loia::Vec<loia::u8> &bytes = *loaded_bytes;
-    if (auto valid = validate_sound_font_header(bytes, source_path); !valid) {
-        return loia::Unexpected(loia::move(valid.error()));
-    }
-    const auto fingerprint = content_fingerprint(bytes);
+    auto summary_res = inspect_sound_font_stream(source_path, enforce_limits);
+    if (!summary_res) return loia::Unexpected(loia::move(summary_res.error()));
+    const StreamSoundFontSummary &summary = *summary_res;
     auto &store = **d.cache_store;
     const auto basename = efs::filename(source_path);
     loia::u64 content_id = 0;
@@ -524,22 +665,23 @@ loia::Expected<RuntimeSoundFontInfo, loia::String> RuntimeAssets::stage_sound_fo
     for (const auto *records : batches) {
         for (const auto &record : *records) {
             const auto &info = record.info;
-            if (record.size != bytes.size() || info.content_hash != fingerprint) continue;
+            if (record.size != summary.size || info.content_hash != summary.fingerprint) continue;
             const bool same_file_name = managed == record.managed && (!managed || efs::filename(info.path) == basename);
             if (content_id && !same_file_name) continue;
-            auto existing = read_resource_file(info.path, ::music::k_max_sound_font_file_bytes, "Cached SoundFont");
             // A missing former selection cannot satisfy a new request, even if
             // the caller supplied the same bytes. Rollback checks it separately.
-            if (!existing || *existing != bytes) continue;
+            if (!files_equal_stream(source_path, info.path, summary.size)) continue;
             content_id = info.content_id;
             if (same_file_name) return info;
         }
     }
-    if (store.retained_sound_fonts.size() + store.pending_sound_fonts.size() >= ::music::k_max_retained_sound_fonts) {
-        return loia::Unexpected(loia::String("Maximum number of retained SoundFonts (32) exceeded"));
-    }
-    if (d.retained_resource_bytes() > ::music::k_max_retained_bytes - bytes.size()) {
-        return loia::Unexpected(loia::String("Retained runtime resource bytes exceed the 256 MiB limit"));
+    if (enforce_limits) {
+        if (d.budgeted_sound_font_count() >= ::music::k_max_retained_sound_fonts) {
+            return loia::Unexpected(loia::String("Maximum number of retained SoundFonts (32) exceeded"));
+        }
+        if (summary.size > ::music::k_max_retained_bytes || d.retained_resource_bytes() > ::music::k_max_retained_bytes - summary.size) {
+            return loia::Unexpected(loia::String("Retained runtime resource bytes exceed the 256 MiB limit"));
+        }
     }
     auto cache_dir = store.dir();
     if (!cache_dir) return loia::Unexpected(loia::move(cache_dir.error()));
@@ -557,17 +699,13 @@ loia::Expected<RuntimeSoundFontInfo, loia::String> RuntimeAssets::stage_sound_fo
         destination = efs::join(*cache_dir, loia::format("soundfont_{}{}", id - 1, sf3 ? ".sf3" : ".sf2"));
     }
 
-    auto file = efs::File::open(destination, efs::OpenMode::CreateNew);
-    if (!file) {
-        if (managed) loia::ignore = efs::remove(directory);
-        return loia::Unexpected(loia::String("Failed to create retained SoundFont"));
-    }
-    SoundFontRecord record{{destination, fingerprint, id, content_id ? content_id : id}, bytes.size(), managed};
-    auto wrote = file->write_all(bytes);
-    auto closed = file->close();
-    if (!wrote || !closed || (managed && !efs::set_read_only(destination, true))) {
+    SoundFontRecord record{
+        {destination, summary.fingerprint, id, content_id ? content_id : id}, summary.size, managed, false, enforce_limits};
+    auto copied = copy_sound_font_stream(source_path, destination, summary.size, summary.crc);
+    if (!copied || (managed && !efs::set_read_only(destination, true))) {
         record.remove();
-        return loia::Unexpected(loia::String("Failed to write or protect retained SoundFont"));
+        if (managed) loia::ignore = efs::remove(directory);
+        return loia::Unexpected(copied ? loia::String("Failed to write or protect retained SoundFont") : loia::move(copied.error()));
     }
     store.pending_sound_fonts.push_back(record);
     return record.info;

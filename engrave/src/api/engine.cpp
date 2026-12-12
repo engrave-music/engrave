@@ -134,7 +134,7 @@ Result<loia::Box<Engine>> Engine::create(const EngineOptions &options) {
     if (state->manage_soundfonts) {
         auto &assets = (*state->context)->assets();
         for (auto &font : state->startup_soundfonts) {
-            auto staged = assets.stage_sound_font(font.source, true);
+            auto staged = assets.stage_sound_font(font.source, true, /*enforce_limits=*/false);
             if (!staged) return fail(ErrorCode::INVALID_INPUT, loia::move(staged.error()));
             font.path = loia::move(staged->path);
             font.managed = true;
