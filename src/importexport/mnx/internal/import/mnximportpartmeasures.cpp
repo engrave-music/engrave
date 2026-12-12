@@ -118,7 +118,7 @@ void MnxImporter::create_slur(const model::Slur &mnx_slur, engraving::ChordRest 
 void MnxImporter::build_lyric_line_verse_map() {
     lyric_line_to_verse_.clear();
 
-    const auto &line_order = index().lyric_line_order;
+    const auto &line_order = document_.index().lyric_line_order;
     loia::HashMap<loia::String, loia::usize> line_order_index;
     line_order_index.reserve(line_order.size());
     for (loia::usize i = 0; i < line_order.size(); ++i) {
@@ -191,7 +191,7 @@ void MnxImporter::create_lyrics(const model::Event &mnx_event, engraving::ChordR
         return;
     }
     const model::Lyrics &lyrics = *mnx_event.lyrics;
-    const auto &mnx_line_order = index().lyric_line_order;
+    const auto &mnx_line_order = document_.index().lyric_line_order;
     const auto staff_it = lyric_line_to_verse_.find(cr->staff_idx());
     if (!mnx_line_order.empty()) {
         for (loia::usize line_index = 0; line_index < mnx_line_order.size(); line_index++) {
@@ -446,14 +446,14 @@ Note *MnxImporter::create_note(const model::Note &mnx_note, const model::EventEn
     note->set_track(cur_track_idx);
     NoteVal nval = to_muse_score_note_val(model::spelled(mnx_note.pitch), base_staff->concert_key(tick), entry.ottava_shift);
     // The written pitch accounts for the part transposition and MNX "written".
-    const model::Key *concert_key = model::current_key(root(), index(), entry.measure);
+    const model::Key *concert_key = document_.current_key(entry.measure);
     const model::SpelledPitch written =
         model::written_pitch(mnx_note, part_transpositions_[entry.part], concert_key ? concert_key->fifths : 0);
     NoteVal nval_transposed = to_muse_score_note_val(written, base_staff->key(tick), entry.ottava_shift);
     nval.tpc2 = nval_transposed.tpc2;
     note->set_nval(nval);
     chord->add(note);
-    mnx_note_to_note_.emplace(&mnx_note, note);
+    bindings_.notes.emplace(&mnx_note, note);
     return note;
 }
 
@@ -531,9 +531,13 @@ ChordRest *MnxImporter::import_event(const model::Event &event, track_idx_t cur_
         return nullptr;
     }
 
-    const model::EventEntry &entry = index().entry(event);
+    const model::EventEntry *indexed = document_.find_event(event);
+    if (!indexed) {
+        LOGW() << "Skipping an event that is not in the document index.";
+        return nullptr;
+    }
+    const model::EventEntry &entry = *indexed;
     const engraving::Fraction event_tick = to_muse_score_fraction(start_tick);
-    Segment *segment = measure->get_segment_r(SegmentType::CHORD_REST, event_tick);
     const model::Sequence &sequence = root().parts[entry.part].measures[entry.measure].sequences[entry.sequence];
 
     ChordRest *cr = nullptr;
@@ -542,6 +546,11 @@ ChordRest *MnxImporter::import_event(const model::Event &event, track_idx_t cur_
     int cross_staff_move = event_staff - sequence_staff;
     staff_idx_t staff_idx = track2staff(cur_track_idx);
     Staff *base_staff = score_->staff(staff_idx);
+    if (!base_staff) {
+        LOGE() << "Event " << entry.pointer << " has invalid staff " << event_staff << ".";
+        return nullptr;
+    }
+    Segment *segment = measure->get_segment_r(SegmentType::CHORD_REST, event_tick);
     Staff *target_staff = base_staff;
     if (cross_staff_move != 0) {
         const staff_idx_t target_staff_idx_candidate = static_cast<staff_idx_t>(int(staff_idx) + cross_staff_move);
@@ -558,11 +567,6 @@ ChordRest *MnxImporter::import_event(const model::Event &event, track_idx_t cur_
             cross_staff_move = 0;
         }
     }
-    IF_ASSERT_FAILED(base_staff && target_staff) {
-        LOGE() << "Event " << entry.pointer << " has invalid staff " << event_staff << ".";
-        return nullptr;
-    }
-
     if (event.rest) {
         Rest *rest = Factory::create_rest(segment, d);
         cr = to_chord_rest(rest);
@@ -577,12 +581,12 @@ ChordRest *MnxImporter::import_event(const model::Event &event, track_idx_t cur_
                 }
             }
             if (kit_notes && !kit_notes->empty()) {
-                const auto part_it = staff_to_mnx_part_.find(staff_idx);
+                const loia::Optional<loia::usize> kit_part = bindings_.part_of_staff(staff_idx);
                 const Drumset *drumset = target_staff->part()->instrument()->drumset();
                 for (const auto &kit_note : *kit_notes) {
                     int midi_pitch = -1;
-                    if (part_it != staff_to_mnx_part_.end()) {
-                        auto kit_it = mnx_kit_component_to_midi_.find({part_it->second, kit_note.kit_component.str()});
+                    if (kit_part) {
+                        auto kit_it = mnx_kit_component_to_midi_.find({*kit_part, kit_note.kit_component.str()});
                         if (kit_it != mnx_kit_component_to_midi_.end()) {
                             midi_pitch = kit_it->second;
                         }
@@ -600,7 +604,7 @@ ChordRest *MnxImporter::import_event(const model::Event &event, track_idx_t cur_
                     note->set_track(cur_track_idx);
                     note->set_nval(nval);
                     chord->add(note);
-                    mnx_kit_note_to_note_.emplace(&kit_note, note);
+                    bindings_.kit_notes.emplace(&kit_note, note);
                 }
             }
             if (chord->notes().empty()) {
@@ -611,7 +615,7 @@ ChordRest *MnxImporter::import_event(const model::Event &event, track_idx_t cur_
             if (const auto stem_dir = event.stem_direction) {
                 chord->set_stem_direction(stem_dir.value() == model::StemDirection::UP ? DirectionV::UP : DirectionV::DOWN);
             }
-            if (use_beams_ && d.hooks() > 0 && !(event.id && index().find_beam(*event.id))) {
+            if (use_beams_ && d.hooks() > 0 && !(event.id && document_.find_beam(*event.id))) {
                 chord->set_beam_mode(BeamMode::NONE);
             }
             cr = to_chord_rest(chord);
@@ -638,7 +642,7 @@ ChordRest *MnxImporter::import_event(const model::Event &event, track_idx_t cur_
             active_tremolo->add(cr);
         }
     }
-    mnx_event_to_cr_.emplace(&event, cr);
+    bindings_.event_crs.emplace(&event, cr);
     return cr;
 }
 
@@ -770,7 +774,7 @@ void MnxImporter::import_grace_events(const model::Sequence &sequence, const mod
             return true;
         }
         if (event.rest) {
-            LOGW() << "encountered unsupported grace note rest at " << index().entry(event).pointer;
+            LOGW() << "encountered unsupported grace note rest at " << event_pointer(event);
             return true;
         }
         const model::Grace &grace = *current_grace;
@@ -814,7 +818,7 @@ void MnxImporter::import_grace_events(const model::Sequence &sequence, const mod
 void MnxImporter::import_sequences(loia::usize part_index, loia::usize measure_index, Measure *measure) {
     const model::Part &mnx_part = root().parts[part_index];
     const model::PartMeasure &part_measure = mnx_part.measures[measure_index];
-    const model::Rational bar_length = model::measure_length(root(), index(), static_cast<loia::u32>(measure_index));
+    const model::Rational bar_length = document_.measure_length(static_cast<loia::u32>(measure_index));
     auto &sequence_tracks = part_measure_sequence_tracks_[{part_index, measure_index}];
     sequence_tracks.clear();
     const int staves = mnx_part.staves_or_default();
@@ -824,7 +828,14 @@ void MnxImporter::import_sequences(loia::usize part_index, loia::usize measure_i
     for (loia::usize sequence_index = 0; sequence_index < part_measure.sequences.size(); ++sequence_index) {
         const model::Sequence &sequence = part_measure.sequences[sequence_index];
         const int sequence_staff = sequence.staff_or_default();
-        const staff_idx_t cur_staff_idx = mnx_part_staff_to_staff_idx(part_index, sequence_staff);
+        // A bound staff number lies in [1, staves], so it also indexes staff_voice_maps.
+        const loia::Optional<staff_idx_t> sequence_staff_idx = bindings_.staff(part_index, sequence_staff);
+        if (!sequence_staff_idx) {
+            LOGW() << "Part " << part_index << " measure " << measure_index << " sequence " << sequence_index << " is on staff "
+                   << sequence_staff << ", which the part does not have. The sequence is skipped.";
+            continue;
+        }
+        const staff_idx_t cur_staff_idx = *sequence_staff_idx;
         auto &staff_voice_map = staff_voice_maps[static_cast<loia::usize>(sequence_staff - 1)];
         const track_idx_t voice_id = staff_voice_map.size();
         if (voice_id >= ::mu::engraving::voices) {
@@ -844,8 +855,12 @@ void MnxImporter::import_sequences(loia::usize part_index, loia::usize measure_i
 
     // fill in measures as needed with rests.
     for (int staff_num = 1; staff_num <= staves; staff_num++) {
-        staff_idx_t staff_idx = mnx_part_staff_to_staff_idx(part_index, staff_num);
-        measure->check_measure(staff_idx);
+        const loia::Optional<staff_idx_t> staff_idx = bindings_.staff(part_index, staff_num);
+        if (!staff_idx) {
+            fail(loia::format("Staff {} of part {} is not bound to a score staff.", staff_num, part_index));
+            return;
+        }
+        measure->check_measure(*staff_idx);
     }
 }
 
@@ -876,9 +891,9 @@ static MnxDynamicMapping mnx_dynamic_mapping(const model::DynamicGroup &mnx_dyna
     return mapping;
 }
 
-staff_idx_t MnxImporter::resolve_dynamic_staff(loia::usize part_index, const model::DynamicGroup &mnx_dynamic) {
+loia::Optional<staff_idx_t> MnxImporter::resolve_dynamic_staff(loia::usize part_index, const model::DynamicGroup &mnx_dynamic) {
     if (const auto explicit_staff = mnx_dynamic.staff) {
-        return muse::value(mnx_part_staff_to_staff_, loia::Pair{part_index, *explicit_staff}, muse::nidx);
+        return bindings_.staff(part_index, *explicit_staff);
     }
 
     // Orient only decides which staff to anchor to when MNX does not provide an
@@ -893,7 +908,7 @@ staff_idx_t MnxImporter::resolve_dynamic_staff(loia::usize part_index, const mod
         return 1;
     }();
 
-    return muse::value(mnx_part_staff_to_staff_, loia::Pair{part_index, staff_num}, muse::nidx);
+    return bindings_.staff(part_index, staff_num);
 }
 
 void MnxImporter::apply_dynamic_orient(EngravingItem *item, loia::usize part_index, model::MultiStaffOrientation orient) {
@@ -1014,10 +1029,10 @@ void MnxImporter::create_hairpin(const model::DynamicGroup &mnx_hairpin, Segment
         return;
     }
 
-    const loia::usize end_measure_index = index().measure_ids.at(mnx_hairpin.end->measure.str());
-    Measure *target_measure = try_mnx_measure_to_measure(end_measure_index);
+    const loia::Optional<loia::u32> end_measure_index = document_.find_measure(mnx_hairpin.end->measure);
+    Measure *target_measure = end_measure_index ? bindings_.measure(*end_measure_index) : nullptr;
     if (!target_measure) {
-        LOGW() << "hairpin end measure " << end_measure_index << " could not be resolved to a MuseScore measure.";
+        LOGW() << "hairpin end measure " << mnx_hairpin.end->measure << " could not be resolved to a MuseScore measure.";
         return;
     }
 
@@ -1030,7 +1045,11 @@ void MnxImporter::create_hairpin(const model::DynamicGroup &mnx_hairpin, Segment
     // A hairpin may finish on a different staff of the same part than it started on.
     track_idx_t end_track_idx = cur_track_idx;
     if (const auto staff_end = mnx_hairpin.staff_end) {
-        end_track_idx = staff2track(mnx_part_staff_to_staff_idx(part_index, *staff_end), cur_track_idx % ::mu::engraving::voices);
+        if (const auto end_staff_idx = bindings_.staff(part_index, *staff_end)) {
+            end_track_idx = staff2track(*end_staff_idx, cur_track_idx % ::mu::engraving::voices);
+        } else {
+            LOGW() << "hairpin ends on staff " << *staff_end << ", which part " << part_index << " does not have.";
+        }
     }
 
     Hairpin *hairpin = Factory::create_hairpin(score_->dummy());
@@ -1055,7 +1074,8 @@ loia::Optional<track_idx_t> MnxImporter::resolve_voice_track(loia::usize part_in
     }
 
     for (const auto &sequence : root().parts[part_index].measures[measure_index].sequences) {
-        if (mnx_part_staff_to_staff_idx(part_index, sequence.staff_or_default()) != staff_idx) {
+        const loia::Optional<staff_idx_t> sequence_staff_idx = bindings_.staff(part_index, sequence.staff_or_default());
+        if (!sequence_staff_idx || *sequence_staff_idx != staff_idx) {
             continue;
         }
         if (!sequence.voice || *sequence.voice != mnx_voice_id) {
@@ -1077,11 +1097,12 @@ void MnxImporter::create_dynamics(loia::usize part_index, loia::usize measure_in
         return;
     }
     for (const auto &mnx_dynamic : *mnx_dynamics) {
-        staff_idx_t staff_idx = resolve_dynamic_staff(part_index, mnx_dynamic);
-        IF_ASSERT_FAILED(staff_idx != muse::nidx) {
-            LOGE() << "staff idx not found for part " << part_index;
+        const loia::Optional<staff_idx_t> dynamic_staff = resolve_dynamic_staff(part_index, mnx_dynamic);
+        if (!dynamic_staff) {
+            LOGW() << "Skipping dynamic on a staff part " << part_index << " does not have.";
             continue;
         }
+        const staff_idx_t staff_idx = *dynamic_staff;
         const track_idx_t staff_track_idx = staff2track(staff_idx);
         bool use_voice_assignment = false;
         track_idx_t cur_track_idx = staff_track_idx;
@@ -1110,12 +1131,18 @@ void MnxImporter::create_ottavas(loia::usize part_index, const model::PartMeasur
         return;
     }
     for (const auto &mnx_ottava : *mnx_measure.ottavas) {
-        staff_idx_t staff_idx = muse::value(mnx_part_staff_to_staff_, loia::Pair{part_index, mnx_ottava.staff_or_default()}, muse::nidx);
-        IF_ASSERT_FAILED(staff_idx != muse::nidx) {
-            LOGE() << "staff idx not found for part " << part_index;
+        const loia::Optional<staff_idx_t> ottava_staff = bindings_.staff(part_index, mnx_ottava.staff_or_default());
+        if (!ottava_staff) {
+            LOGW() << "Skipping ottava on staff " << mnx_ottava.staff_or_default() << ", which part " << part_index << " does not have.";
             continue;
         }
-        Measure *end_measure = mnx_measure_to_measure(index().measure_ids.at(mnx_ottava.end.measure.str()));
+        const staff_idx_t staff_idx = *ottava_staff;
+        const loia::Optional<loia::u32> end_measure_index = document_.find_measure(mnx_ottava.end.measure);
+        Measure *end_measure = end_measure_index ? bindings_.measure(*end_measure_index) : nullptr;
+        if (!end_measure) {
+            LOGW() << "Skipping ottava ending in measure " << mnx_ottava.end.measure << ", which could not be resolved.";
+            continue;
+        }
         const Fraction end_pos = to_muse_score_r_tick(mnx_ottava.end.position);
         const Fraction end_tick = end_measure->tick() + end_pos;
         bool ends_on_barline = false;
@@ -1165,7 +1192,7 @@ void MnxImporter::create_beams(const model::PartMeasure &mnx_measure) {
         DirectionV beam_direction = DirectionV::AUTO;
         for (loia::usize x = 0; x < events.size(); x++) {
             const auto &event_id = events[x];
-            const model::EventEntry *mnx_event = index().find_event(event_id);
+            const model::EventEntry *mnx_event = document_.find_event(event_id);
             if (beam_direction == DirectionV::AUTO && mnx_event) {
                 if (const auto stem_dir = mnx_event->event->stem_direction) {
                     beam_direction = stem_dir.value() == model::StemDirection::UP ? DirectionV::UP : DirectionV::DOWN;
@@ -1187,7 +1214,7 @@ void MnxImporter::create_beams(const model::PartMeasure &mnx_measure) {
             } else if (x == events.size() - 1) {
                 cr->set_beam_mode(BeamMode::END);
             } else {
-                const model::BeamEntry *entry = index().find_beam(event_id);
+                const model::BeamEntry *entry = document_.find_beam(event_id);
                 cr->set_beam_mode(to_muse_score_beam_mode(entry ? entry->start_level : 0));
             }
         }
@@ -1217,15 +1244,11 @@ void MnxImporter::create_arpeggios(loia::usize part_index, const model::PartMeas
             return;
         }
         const auto mnx_part_index_for_note = [this](const Note *note) -> loia::Optional<loia::usize> {
-            const auto part_it = staff_to_mnx_part_.find(track2staff(note->track()));
-            if (part_it == staff_to_mnx_part_.end()) {
-                return loia::nullopt;
-            }
-            return part_it->second;
+            return bindings_.part_of_staff(track2staff(note->track()));
         };
         const loia::Optional<loia::usize> start_part_index = mnx_part_index_for_note(note_start);
         const loia::Optional<loia::usize> end_part_index = mnx_part_index_for_note(note_end);
-        IF_ASSERT_FAILED(start_part_index && end_part_index) {
+        if (!start_part_index || !end_part_index) {
             LOGE() << "Start note " << span_start << " or end note " << span_end << " belongs to an unmapped staff.";
             return;
         }
@@ -1314,9 +1337,9 @@ void MnxImporter::create_arpeggios(loia::usize part_index, const model::PartMeas
 
 void MnxImporter::process_sequence_pass2(const model::Sequence &sequence, const model::Rational &bar_length, Measure *measure) {
     const auto on_event = [&](const model::Event &event, const model::Rational &, const model::Rational &, model::WalkContext &ctx) {
-        ChordRest *cr = muse::value(mnx_event_to_cr_, &event);
+        ChordRest *cr = bindings_.chord_rest(event);
         if (!cr) {
-            LOGW() << "event " << index().entry(event).pointer << " is not mapped, possibly due to too many sequences in measure.";
+            LOGW() << "event " << event_pointer(event) << " is not mapped, possibly due to too many sequences in measure.";
             return true;
         }
         if (!ctx.in_grace) {
@@ -1332,9 +1355,9 @@ void MnxImporter::process_sequence_pass2(const model::Sequence &sequence, const 
         }
         if (event.notes) {
             for (const auto &mnx_note : *event.notes) {
-                Note *note = muse::value(mnx_note_to_note_, &mnx_note);
+                Note *note = bindings_.note(mnx_note);
                 if (!note) { // the note was skipped
-                    LOGW() << "note of event " << index().entry(event).pointer << " is not mapped";
+                    LOGW() << "note of event " << event_pointer(event) << " is not mapped";
                     continue;
                 }
                 create_accidentals(mnx_note, note, measure);
@@ -1345,9 +1368,9 @@ void MnxImporter::process_sequence_pass2(const model::Sequence &sequence, const 
         }
         if (event.kit_notes) {
             for (const auto &kit_note : *event.kit_notes) {
-                Note *note = muse::value(mnx_kit_note_to_note_, &kit_note);
+                Note *note = bindings_.kit_note(kit_note);
                 if (!note) { // the note was skipped
-                    LOGW() << "kit note of event " << index().entry(event).pointer << " is not mapped";
+                    LOGW() << "kit note of event " << event_pointer(event) << " is not mapped";
                     continue;
                 }
                 if (kit_note.ties) {
@@ -1404,7 +1427,7 @@ void MnxImporter::create_measure_repeats(loia::usize part_index) {
         const int anchor_offset = (num_measures % 2) ? num_measures / 2 : num_measures / 2 - 1;
 
         for (int offset = 0; offset < num_measures; offset++) {
-            Measure *measure = try_mnx_measure_to_measure(measure_index + static_cast<loia::usize>(offset));
+            Measure *measure = bindings_.measure(measure_index + static_cast<loia::usize>(offset));
             if (!measure) {
                 LOGW() << "Measure repeat in part " << part_index << " at measure " << measure_index
                        << " extends past the end of the score.";
@@ -1412,7 +1435,12 @@ void MnxImporter::create_measure_repeats(loia::usize part_index) {
             }
 
             for (int staff_num = 1; staff_num <= mnx_part.staves_or_default(); staff_num++) {
-                const staff_idx_t staff_idx = mnx_part_staff_to_staff_idx(part_index, staff_num);
+                const loia::Optional<staff_idx_t> repeat_staff = bindings_.staff(part_index, staff_num);
+                if (!repeat_staff) {
+                    fail(loia::format("Staff {} of part {} is not bound to a score staff.", staff_num, part_index));
+                    return;
+                }
+                const staff_idx_t staff_idx = *repeat_staff;
                 const track_idx_t track = staff2track(staff_idx);
 
                 // Clear the rests pass1 left behind before taking over the measure.
@@ -1444,10 +1472,19 @@ void MnxImporter::import_part_measures() {
     for (loia::usize part_index = 0; part_index < root().parts.size(); ++part_index) {
         const model::Part &mnx_part = root().parts[part_index];
         for (loia::usize measure_index = 0; measure_index < mnx_part.measures.size(); ++measure_index) {
-            Measure *measure = mnx_measure_to_measure(measure_index);
+            Measure *measure = bindings_.measure(measure_index);
+            if (!measure) {
+                fail(loia::format("Part {} has measure {}, past the last global measure.", part_index, measure_index));
+                return;
+            }
             if (repeated[part_index][measure_index]) {
                 for (int staff_num = 1; staff_num <= mnx_part.staves_or_default(); staff_num++) {
-                    measure->check_measure(mnx_part_staff_to_staff_idx(part_index, staff_num));
+                    const loia::Optional<staff_idx_t> staff_idx = bindings_.staff(part_index, staff_num);
+                    if (!staff_idx) {
+                        fail(loia::format("Staff {} of part {} is not bound to a score staff.", staff_num, part_index));
+                        return;
+                    }
+                    measure->check_measure(*staff_idx);
                 }
             } else {
                 import_sequences(part_index, measure_index, measure);
@@ -1467,8 +1504,12 @@ void MnxImporter::import_part_measures() {
         const model::Part &mnx_part = root().parts[part_index];
         for (loia::usize measure_index = 0; measure_index < mnx_part.measures.size(); ++measure_index) {
             const model::PartMeasure &part_measure = mnx_part.measures[measure_index];
-            Measure *measure = mnx_measure_to_measure(measure_index);
-            const model::Rational bar_length = model::measure_length(root(), index(), static_cast<loia::u32>(measure_index));
+            Measure *measure = bindings_.measure(measure_index);
+            if (!measure) {
+                fail(loia::format("Part {} has measure {}, past the last global measure.", part_index, measure_index));
+                return;
+            }
+            const model::Rational bar_length = document_.measure_length(static_cast<loia::u32>(measure_index));
             create_dynamics(part_index, measure_index, measure);
             create_ottavas(part_index, part_measure, measure);
             if (repeated[part_index][measure_index]) {

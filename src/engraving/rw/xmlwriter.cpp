@@ -106,11 +106,6 @@ void XmlWriter::tag_property(Pid id, const PropertyValue &val, const PropertyVal
             prop_type = PType::SPATIUM;
         }
 
-        //! HACK Temporary hack. We used to have some kind of property with property type BOOL,
-        //! but the used value type is INT (not just 1 and 0)
-        //! TODO: remove if deemed safe
-        IF_ASSERT_FAILED(!(prop_type == PType::BOOL && val_type == PType::INT)) { prop_type = PType::INT; }
-
         tag_property(name, prop_type, val);
     } else {
         tag_property(name, PType::STRING, PropertyValue(writable_val));

@@ -197,7 +197,8 @@ template <class Value>
 using IdMap = loia::HashMap<loia::String, Value>;
 
 // Lookups into a document. It points into the document's vectors, which must stay unchanged
-// (moving the Root is fine; copying or mutating it is not) while the index is in use.
+// while the index is in use. build_index makes one for model tests and diagnostics; importers
+// take a ValidatedMnxIndex, the only type that pairs an index with the root it was built from.
 struct Index {
     loia::Vec<EventEntry> events; // document order
     loia::Vec<NoteEntry<Note>> notes;
@@ -214,8 +215,8 @@ struct Index {
     loia::Vec<loia::Optional<loia::u32>> time_from; // per global measure: the measure whose time applies
     loia::Vec<loia::Optional<loia::u32>> key_from;  // per global measure: the measure whose key applies
 
-    inline const EventEntry &entry(const Event &event) const { return events[event_of.at(&event)]; }
-
+    // The entry of an event of the indexed document, or null for any other event.
+    const EventEntry *find_event(const Event &event) const;
     const EventEntry *find_event(loia::StrView id) const;
     const NoteEntry<Note> *find_note(loia::StrView id) const;
     const NoteEntry<KitNote> *find_kit_note(loia::StrView id) const;
@@ -267,21 +268,62 @@ loia::Expected<Root, ReadError> read_document(loia::StrView text);
 // Writes a document as compact JSON, omitting absent optional members.
 loia::String write_document(const Root &root);
 
-// A document that passed reading and indexing, with its index and the warnings found. Its
-// index points into `root`: move a Document, but do not copy it or change `root`.
-struct Document {
-    Root root;
-    Index index;
-    loia::Vec<Diagnostic> warnings;
+// A document that passed indexing, sealed with its index and the warnings found. The index
+// points into the root, so the pair is made only by validate() or load_document() and is never
+// copied: no caller can hand an importer a root and an index that do not belong together. The
+// root and index live on the heap, so moving a ValidatedMnxIndex never moves the indexed data.
+struct ValidatedMnxIndex {
+    ValidatedMnxIndex() = delete;
+    ValidatedMnxIndex(const ValidatedMnxIndex &) = delete;
+    ValidatedMnxIndex &operator=(const ValidatedMnxIndex &) = delete;
+    ValidatedMnxIndex(ValidatedMnxIndex &&) noexcept = default;
+    ValidatedMnxIndex &operator=(ValidatedMnxIndex &&) noexcept = default;
+    ~ValidatedMnxIndex() = default;
 
-    inline Document(Root root_in, Index index_in, loia::Vec<Diagnostic> warnings_in)
-        : root(loia::move(root_in)), index(loia::move(index_in)), warnings(loia::move(warnings_in)) {}
+    inline const Root &root() const { return state_->root; }
 
-    Document(Document &&) = default;
-    Document &operator=(Document &&) = default;
-    Document(const Document &) = delete;
-    Document &operator=(const Document &) = delete;
+    inline const Index &index() const { return state_->index; }
+
+    inline const loia::Vec<Diagnostic> &warnings() const { return state_->warnings; }
+
+    // Checked lookups: null or nullopt when the document has no such entity.
+    inline const EventEntry *find_event(const Event &event) const { return state_->index.find_event(event); }
+
+    inline const EventEntry *find_event(loia::StrView id) const { return state_->index.find_event(id); }
+
+    inline const NoteEntry<Note> *find_note(loia::StrView id) const { return state_->index.find_note(id); }
+
+    inline const NoteEntry<KitNote> *find_kit_note(loia::StrView id) const { return state_->index.find_kit_note(id); }
+
+    inline const BeamEntry *find_beam(loia::StrView event_id) const { return state_->index.find_beam(event_id); }
+
+    inline loia::Optional<loia::u32> find_measure(loia::StrView id) const { return state_->index.find_measure(id); }
+
+    inline loia::Optional<loia::u32> find_part(loia::StrView id) const { return state_->index.find_part(id); }
+
+    inline loia::usize measure_count() const { return state_->root.global.measures.size(); }
+
+    // The bar length and concert key at a global measure; 4/4 and nothing past the last measure.
+    Rational measure_length(loia::u32 measure) const;
+    const Key *current_key(loia::u32 measure) const;
+
+private:
+    struct State {
+        Root root;
+        Index index;
+        loia::Vec<Diagnostic> warnings;
+    };
+
+    inline explicit ValidatedMnxIndex(loia::Box<State> state) : state_(loia::move(state)) {}
+
+    friend loia::Expected<ValidatedMnxIndex, loia::Vec<Diagnostic>> validate(Root &&root, const IndexOptions &options);
+
+    loia::Box<State> state_;
 };
+
+// Checks and indexes a document it takes over. Fails with every diagnostic (errors and warnings)
+// when any error is found.
+loia::Expected<ValidatedMnxIndex, loia::Vec<Diagnostic>> validate(Root &&root, const IndexOptions &options = {});
 
 // Why a text could not be loaded: a read error, or the semantic errors build_index found,
 // one per line as "<pointer>: <message>".
@@ -289,7 +331,7 @@ struct LoadError {
     loia::String message;
 };
 
-// Reads and indexes an MNX document.
-loia::Expected<Document, LoadError> load_document(loia::StrView text, const IndexOptions &options = {});
+// Reads and validates an MNX document.
+loia::Expected<ValidatedMnxIndex, LoadError> load_document(loia::StrView text, const IndexOptions &options = {});
 
 } // namespace mu::iex::mnxio::model

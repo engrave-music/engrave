@@ -311,21 +311,6 @@ void StringData::fret_chords(Chord *chord) const {
     }
 }
 
-//---------------------------------------------------------
-//   frettedStrings
-//    Returns the number of fretted strings.
-//---------------------------------------------------------
-
-int StringData::fretted_strings() const {
-    int num = 0;
-    for (auto s : string_table_) {
-        if (!s.open) {
-            num++;
-        }
-    }
-    return num;
-}
-
 //********************
 // STATIC METHODS
 //********************

@@ -26,43 +26,17 @@ using namespace mu::iex::musicxml;
 
 bool MusicXmlConfiguration::import_breaks() const { return import_breaks_; }
 
-void MusicXmlConfiguration::set_import_breaks(bool value) { import_breaks_ = value; }
-
 bool MusicXmlConfiguration::import_layout() const { return import_layout_; }
-
-void MusicXmlConfiguration::set_import_layout(bool value) { import_layout_ = value; }
 
 bool MusicXmlConfiguration::export_layout() const { return export_layout_; }
 
-void MusicXmlConfiguration::set_export_layout(bool value) { export_layout_ = value; }
-
 bool MusicXmlConfiguration::export_mu3_compat() const { return export_mu3_compat_; }
-
-void MusicXmlConfiguration::set_export_mu3_compat(bool value) { export_mu3_compat_ = value; }
 
 MusicXmlConfiguration::MusicXmlExportBreaksType MusicXmlConfiguration::export_breaks_type() const { return export_breaks_type_; }
 
-void MusicXmlConfiguration::set_export_breaks_type(MusicXmlExportBreaksType breaks_type) { export_breaks_type_ = breaks_type; }
-
 bool MusicXmlConfiguration::export_invisible_elements() const { return export_invisible_elements_; }
 
-void MusicXmlConfiguration::set_export_invisible_elements(bool value) { export_invisible_elements_ = value; }
-
-bool MusicXmlConfiguration::need_use_default_font() const {
-    if (need_use_default_font_override_.has_value()) {
-        return need_use_default_font_override_.value();
-    }
-
-    return need_use_default_font_;
-}
-
-void MusicXmlConfiguration::set_need_use_default_font(bool value) { need_use_default_font_ = value; }
-
-void MusicXmlConfiguration::set_need_use_default_font_override(loia::Optional<bool> value) { need_use_default_font_override_ = value; }
-
-bool MusicXmlConfiguration::need_ask_about_applying_new_style() const { return need_ask_about_applying_new_style_; }
-
-void MusicXmlConfiguration::set_need_ask_about_applying_new_style(bool value) { need_ask_about_applying_new_style_ = value; }
+bool MusicXmlConfiguration::need_use_default_font() const { return need_use_default_font_; }
 
 bool MusicXmlConfiguration::infer_text_type() const {
     if (infer_text_type_override_.has_value()) {
@@ -71,7 +45,5 @@ bool MusicXmlConfiguration::infer_text_type() const {
 
     return infer_text_type_;
 }
-
-void MusicXmlConfiguration::set_infer_text_type(bool value) { infer_text_type_ = value; }
 
 void MusicXmlConfiguration::set_infer_text_type_override(loia::Optional<bool> value) { infer_text_type_override_ = value; }

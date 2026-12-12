@@ -594,12 +594,4 @@ loia::String score_title_filename_safe(const mu::engraving::Score *score) {
 
     return output;
 }
-
-loia::String score_title(const mu::engraving::Score *score) {
-    if (!score) {
-        return loia::String();
-    }
-
-    return title_string(score);
-}
 } // namespace music

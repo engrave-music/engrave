@@ -183,6 +183,71 @@ class CppRulesTest(unittest.TestCase):
             self.assertEqual(len(tree.audit()), 1)
 
 
+class AntiRegressionRulesTest(unittest.TestCase):
+    def test_mnx_import_rejects_unchecked_lookups_and_panics(self) -> None:
+        with EngineTree() as tree:
+            write(
+                tree.root,
+                "src/importexport/mnx/internal/import/mnximporter.cpp",
+                "module engrave.iex.mnx;\n"
+                "void f(const Index &i) { auto m = i.measure_ids.at(id); }\n"
+                'void g() { loia::panic("unmapped"); }\n'
+                "void h(const Index &i) { auto e = i.event_of . at(&event); }\n",
+            )
+            write(
+                tree.root,
+                "src/importexport/mnx/model/mnx_model.cppm",
+                "export module engrave.mnx.model;\ninline int f(const Map &m) { return m.at(1); }\n",
+            )
+            errors = tree.audit()
+            self.assertEqual(
+                errors,
+                [
+                    "src/importexport/mnx/internal/import/mnximporter.cpp:2: unchecked '.at()' on untrusted MNX input "
+                    "(use a checked find_* lookup)",
+                    "src/importexport/mnx/internal/import/mnximporter.cpp:4: unchecked '.at()' on untrusted MNX input "
+                    "(use a checked find_* lookup)",
+                    "src/importexport/mnx/internal/import/mnximporter.cpp:3: 'loia::panic' in MNX import "
+                    "(report the failure from import_mnx instead)",
+                    "src/importexport/mnx/model/mnx_model.cppm:2: unchecked '.at()' on untrusted MNX input "
+                    "(use a checked find_* lookup)",
+                ],
+            )
+
+    def test_mnx_rules_ignore_comments_strings_and_other_code(self) -> None:
+        with EngineTree() as tree:
+            write(
+                tree.root,
+                "src/importexport/mnx/internal/import/ok.cpp",
+                "// never call index.at(x) or loia::panic(...) here\n"
+                'const char *m = "map.at(key) loia::panic(";\n'
+                "auto *e = index.find_event(id); auto f = attach(x); auto g = format(y);\n",
+            )
+            write(
+                tree.root,
+                "src/importexport/mnx/internal/export/exporter.cpp",
+                'void f() { loia::panic("x"); m.at(1); }\n',
+            )
+            write(tree.root, "src/engraving/dom/map.cpp", "int f(const Map &m) { return m.at(1); }\n")
+            self.assertEqual(tree.audit(), [])
+
+    def test_production_code_must_not_import_test_modules(self) -> None:
+        with EngineTree() as tree:
+            write(tree.root, "engrave/src/api/a.cpp", "module engrave.internal;\nimport engrave.testing;\n")
+            write(tree.root, "src/engraving/dom/b.cpp", "module x;\n  export import engrave.test_json;\n")
+            write(tree.root, "engrave/tests/c.cpp", "import engrave.testing;\nimport engrave.test_core;\n")
+            write(
+                tree.root, "src/engraving/dom/d.cpp", "// import engrave.testing;\nimport engrave.testingfoo_ok_not;\n"
+            )
+            self.assertEqual(
+                tree.audit(),
+                [
+                    "engrave/src/api/a.cpp:2: production code must not import test-only module 'engrave.testing'",
+                    "src/engraving/dom/b.cpp:2: production code must not import test-only module 'engrave.test_json'",
+                ],
+            )
+
+
 class PublicModuleTest(unittest.TestCase):
     def audit(self, name: str, text: str) -> list[str]:
         with EngineTree() as tree:

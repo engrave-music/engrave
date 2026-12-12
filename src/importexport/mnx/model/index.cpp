@@ -8,6 +8,11 @@ import loia;
 
 namespace mu::iex::mnxio::model {
 
+const EventEntry *Index::find_event(const Event &event) const {
+    const auto it = event_of.find(&event);
+    return it == event_of.end() ? nullptr : &events[it->second];
+}
+
 const EventEntry *Index::find_event(loia::StrView id) const {
     const auto it = event_ids.find(id);
     return it == event_ids.end() ? nullptr : &events[it->second];
@@ -1069,6 +1074,28 @@ private:
 
 loia::Expected<Indexed, loia::Vec<Diagnostic>> build_index(const Root &root, const IndexOptions &options) {
     return Builder(root, options).run();
+}
+
+loia::Expected<ValidatedMnxIndex, loia::Vec<Diagnostic>> validate(Root &&root, const IndexOptions &options) {
+    // The root moves to the heap before indexing, so the index's pointers stay valid for the
+    // life of the ValidatedMnxIndex however often it is moved.
+    auto state = loia::make_box<ValidatedMnxIndex::State>();
+    state->root = loia::move(root);
+    auto indexed = build_index(state->root, options);
+    if (!indexed) return loia::Unexpected(loia::move(indexed.error()));
+    state->index = loia::move(indexed->index);
+    state->warnings = loia::move(indexed->warnings);
+    return ValidatedMnxIndex(loia::move(state));
+}
+
+Rational ValidatedMnxIndex::measure_length(loia::u32 measure) const {
+    if (measure >= measure_count()) return Rational(1);
+    return model::measure_length(state_->root, state_->index, measure);
+}
+
+const Key *ValidatedMnxIndex::current_key(loia::u32 measure) const {
+    if (measure >= measure_count()) return nullptr;
+    return model::current_key(state_->root, state_->index, measure);
 }
 
 } // namespace mu::iex::mnxio::model

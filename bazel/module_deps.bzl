@@ -2422,6 +2422,7 @@ SRC_IMPORTS = {
         ],
         "engrave/tests/propertyvalue_test.cpp": [
             "engrave.engraving.dom",
+            "engrave.engraving.rw",
             "engrave.engraving.types",
             "engrave.iex.musicxml",
             "loia",

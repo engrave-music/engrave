@@ -8,6 +8,7 @@ import loia.test;
 import muse.global;
 import engrave.engraving.types;
 import engrave.engraving.dom;
+import engrave.engraving.rw;
 import engrave.iex.musicxml;
 
 using namespace mu::engraving;
@@ -207,6 +208,20 @@ TEST("Utf8Text/XmlWriterEscapesScalarsAndRepairsInvalidBytes") {
         xml.element("t", {{"a", loia::String("日\"\U0001D11E")}}, loia::String("<é\xFF>"));
     }
     CHECK(loia::String(reinterpret_cast<const char *>(out.data()), out.size()) == "<t a=\"日&quot;\U0001D11E\">&lt;é\uFFFD&gt;</t>\n");
+}
+
+TEST("XmlWriter/BoolPropertiesWriteZeroOrOne") {
+    // A BOOL property is written as 0 or 1 from its bool value; every producer stores a bool
+    // (the old BOOL-holding-INT fallback is gone), and a value equal to the default is skipped.
+    loia::Vec<loia::u8> out;
+    auto buffer = muse::io::Buffer::opened(muse::io::IODevice::WRITE_ONLY, &out);
+    {
+        XmlWriter xml(&buffer);
+        xml.tag_property(Pid::VISIBLE, PropertyValue(false), PropertyValue(true));
+        xml.tag_property(Pid::SMALL, PropertyValue(true), PropertyValue(false));
+        xml.tag_property(Pid::GENERATED, PropertyValue(false), PropertyValue(false));
+    }
+    CHECK(loia::String(reinterpret_cast<const char *>(out.data()), out.size()) == "<visible>0</visible>\n<small>1</small>\n");
 }
 
 TEST("Utf8Text/TextFragmentColumnsAndSplitCountScalars") {

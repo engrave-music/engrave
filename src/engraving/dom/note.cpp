@@ -1969,20 +1969,6 @@ int Note::playing_octave() const { return mu::engraving::playing_octave(ppitch()
 
 double Note::playing_tuning() const { return tuning_ + cent_offset_; }
 
-//    Input is the global velocity determined by dynamic
-//    signs and crescendo/diminuendo etc.
-//    Returns the actual play velocity for this note
-//    modified by veloOffset
-
-int Note::customize_velocity(int velo) const {
-    if (velo_type_ == VeloType::OFFSET_VAL) {
-        velo = velo + (velo * user_velocity()) / 100;
-    } else if (velo_type_ == VeloType::USER_VAL) {
-        velo = user_velocity();
-    }
-    return loia::clamp(velo, 1, 127);
-}
-
 //    calculate the real note line depending on clef,
 //    absLine is the absolute line
 
@@ -2234,16 +2220,6 @@ void Note::style_changed_impl() {
 }
 
 void Note::set_head_type(NoteHeadType t) { head_type_ = t; }
-
-void Note::set_on_time_offset(int val) {
-    play_events_[0].set_ontime(val);
-    chord()->set_play_event_type(PlayEventType::USER);
-}
-
-void Note::set_off_time_offset(int val) {
-    play_events_[0].set_len(val - play_events_[0].ontime());
-    chord()->set_play_event_type(PlayEventType::USER);
-}
 
 void Note::set_score_impl(Score *s) {
     Score *old_score = this->score();

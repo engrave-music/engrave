@@ -496,8 +496,6 @@ public:
 
     inline MeasureBase *first() const noexcept { return measures_.first(); }
 
-    MeasureBase *first_mm() const;
-
     inline MeasureBase *last() const noexcept { return measures_.last(); }
 
     Measure *first_measure() const;
@@ -510,9 +508,7 @@ public:
     Fraction end_tick() const;
 
     Segment *first_segment(SegmentType s) const;
-    Segment *first_segment_mm(SegmentType s) const;
     Segment *last_segment() const;
-    Segment *last_segment_mm() const;
 
     void connect_ties(bool silent = false);
     void remove_stale_tie_jump_points(bool undo = true);
@@ -581,8 +577,6 @@ public:
     void do_layout_range(const Fraction &st, const Fraction &et);
 
     inline SynthesizerState &synthesizer_state() { return synthesizer_state_; }
-
-    void set_synthesizer_state(const SynthesizerState &s);
 
     inline MasterScore *master_score() const { return master_score_; }
 

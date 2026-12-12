@@ -1221,9 +1221,6 @@ public:
 
     inline void set_play_event_type(PlayEventType v) { play_event_type_ = v; }
 
-    loia::Vec<NoteEventList> get_note_event_lists();
-    void set_note_event_lists(loia::Vec<NoteEventList> &nel);
-
     TremoloChordType tremolo_chord_type() const;
 
     inline DomHandleRange<Articulation> articulations() const noexcept {
@@ -1745,11 +1742,6 @@ public:
     inline int user_velocity() const { return user_velocity_; }
 
     inline void set_user_velocity(int v) { user_velocity_ = v; }
-
-    void set_on_time_offset(int v);
-    void set_off_time_offset(int v);
-
-    int customize_velocity(int velo) const;
 
     inline const NoteDotData *dot(int n) const { return n >= 0 && loia::usize(n) < dots().size() ? &dots()[n] : nullptr; }
 

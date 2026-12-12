@@ -237,6 +237,93 @@ TEST("MnxIndex/EventTimingFollowsTupletsAndGraces") {
     CHECK(indexed->warnings[0].severity == model::Severity::WARNING);
 }
 
+// Only validate() and load_document() pair a root with its index: there is no default, copy or
+// field-wise construction, so arbitrary root/index pairs do not compile.
+static_assert(!loia::is_default_constructible_v<model::ValidatedMnxIndex>);
+static_assert(!loia::is_copy_constructible_v<model::ValidatedMnxIndex>);
+static_assert(!loia::is_copy_assignable_v<model::ValidatedMnxIndex>);
+static_assert(!loia::is_constructible_v<model::ValidatedMnxIndex, model::Root, model::Index, loia::Vec<model::Diagnostic>>);
+static_assert(!loia::is_constructible_v<model::ValidatedMnxIndex, const model::Root &, const model::Index &>);
+static_assert(!loia::is_constructible_v<model::ValidatedMnxIndex, model::Indexed>);
+static_assert(loia::is_nothrow_move_constructible_v<model::ValidatedMnxIndex>);
+
+TEST("MnxValidated/OwnsTheRootItIndexes") {
+    auto validated = model::validate(parse(with_content(R"({"id": "e", "duration": {"base": "whole"}, "rest": {}})")));
+    REQUIRE(validated);
+    const model::EventEntry *entry = validated->find_event("e");
+    REQUIRE(entry);
+    const model::Root *root = &validated->root();
+    // The checked lookups find entities of this document and report everything else as absent.
+    CHECK(validated->find_event(*entry->event) == entry);
+    CHECK(!validated->find_event("missing"));
+    CHECK(!validated->find_note("missing"));
+    CHECK(!validated->find_kit_note("missing"));
+    CHECK(!validated->find_beam("e"));
+    CHECK(!validated->find_measure("missing"));
+    CHECK(!validated->find_part("missing"));
+    model::Event foreign{};
+    CHECK(!validated->find_event(foreign));
+    CHECK(validated->measure_length(0) == model::Rational(1));
+    CHECK(validated->measure_length(7) == model::Rational(1));
+    CHECK(!validated->current_key(7));
+    // Moving keeps the indexed root in place, so entries stay valid.
+    model::ValidatedMnxIndex moved = loia::move(*validated);
+    CHECK(&moved.root() == root);
+    CHECK(moved.find_event("e") == entry);
+    CHECK(moved.find_event(*entry->event) == entry);
+}
+
+TEST("MnxValidated/RejectsUnresolvableDocuments") {
+    const auto errors = [](loia::StrView text) {
+        loia::Vec<loia::String> pointers;
+        auto validated = model::validate(parse(text));
+        CHECK(!validated, "{}", loia::String(text).c_str());
+        if (!validated)
+            for (const auto &d : validated.error())
+                if (d.severity == model::Severity::ERROR) pointers.push_back(d.pointer);
+        return pointers;
+    };
+    // Unmatched destination IDs: slur, tie and beam targets, hairpin and ottava end measures.
+    CHECK(contains(errors(with_content(R"({"duration": {"base": "whole"}, "rest": {}, "slurs": [{"target": "nowhere"}]})")),
+                   "/parts/0/measures/0/sequences/0/content/0/slurs/0/target"));
+    CHECK(contains(errors(with_content(R"({"duration": {"base": "whole"}, "notes": [{"pitch": {"step": "C", "octave": 4},
+        "ties": [{"target": "nowhere"}]}]})")),
+                   "/parts/0/measures/0/sequences/0/content/0/notes/0/ties/0/target"));
+    CHECK(contains(errors(replace_first(insert_before(minimal, "\"sequences\"", R"("beams": [{"events": ["nowhere", "e"]}], )"), "%",
+                                        R"({"id": "e", "duration": {"base": "whole"}, "rest": {}})")),
+                   "/parts/0/measures/0/beams/0"));
+    CHECK(
+        contains(errors(replace_first(insert_before(minimal, "\"sequences\"", R"("dynamics": [{"type": "gradual", "wedgeType": "increasing",
+        "position": {"fraction": [0, 1]}, "end": {"measure": "nowhere", "position": {"fraction": [1, 2]}}}], )"),
+                                      "%", whole_rest)),
+                 "/parts/0/measures/0/dynamics/0/end/measure"));
+    CHECK(
+        contains(errors(replace_first(insert_before(minimal, "\"sequences\"", R"("ottavas": [{"value": 1, "position": {"fraction": [0, 1]},
+        "end": {"measure": "nowhere", "position": {"fraction": [1, 2]}}}], )"),
+                                      "%", whole_rest)),
+                 "/parts/0/measures/0/ottavas/0/end/measure"));
+    // Invalid staff endpoints: a sequence, an event and a clef on staves the part does not have.
+    CHECK(!errors(replace_first(replace_first(minimal, "\"sequences\": [{", "\"sequences\": [{\"staff\": 3, "), "%", whole_rest)).empty());
+    CHECK(contains(errors(with_content(R"({"duration": {"base": "whole"}, "staff": 0, "rest": {}})")),
+                   "/parts/0/measures/0/sequences/0/content/0/staff"));
+    CHECK(!errors(replace_first(
+                      insert_before(minimal, "\"sequences\"", R"("clefs": [{"staff": 2, "clef": {"sign": "G", "staffPosition": -2}}], )"),
+                      "%", whole_rest))
+               .empty());
+    // A part with a different number of measures than the global measure list.
+    CHECK(contains(errors(replace_first(replace_first(minimal, "{\"sequences\": [{\"content\": [%]}]}",
+                                                      "{\"sequences\": [{\"content\": [%]}]}, {\"sequences\": []}"),
+                                        "%", whole_rest)),
+                   "/parts/0"));
+    // Malformed nested content: a tuplet inside a tuplet whose content overflows it.
+    CHECK(!errors(with_content(R"({"type": "tuplet", "inner": {"duration": {"base": "eighth"}, "multiple": 3},
+        "outer": {"duration": {"base": "quarter"}, "multiple": 1}, "content": [
+          {"type": "tuplet", "inner": {"duration": {"base": "16th"}, "multiple": 3}, "outer": {"duration": {"base": "eighth"}, "multiple": 1},
+           "content": [{"duration": {"base": "quarter"}, "rest": {}}]},
+          {"duration": {"base": "quarter"}, "rest": {}}]}, {"duration": {"base": "half", "dots": 1}, "rest": {}})"))
+               .empty());
+}
+
 TEST("MnxIndex/RejectsSemanticErrors") {
     CHECK(has_error(with_content(R"({"duration": {"base": "whole"}, "rest": {}}, {"duration": {"base": "quarter"}, "rest": {}})"),
                     "/parts/0/measures/0/sequences/0"));

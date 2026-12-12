@@ -110,15 +110,17 @@ private:
 };
 
 struct MnxImporter {
-    // `doc` must come from model::load_document, so every lookup below succeeds.
-    MnxImporter(engraving::Score *s, model::Document &&doc);
+    // Only a validated document can be imported; it must outlive the importer.
+    MnxImporter(engraving::Score *s, const model::ValidatedMnxIndex &doc);
     ~MnxImporter();
     MnxImporter(const MnxImporter &) = delete;
     MnxImporter &operator=(const MnxImporter &) = delete;
 
-    void import_mnx();
+    // Builds the score from the document. Fails when the document cannot be bound to the score;
+    // the caller then discards the partly built score.
+    loia::Expected<void, loia::String> import_mnx();
 
-    inline const model::Document &document() const { return document_; }
+    inline const model::ValidatedMnxIndex &document() const { return document_; }
 
     inline engraving::Score *score() const { return score_; }
 
@@ -134,9 +136,30 @@ private:
 
     using GraceNeighborsMap = loia::HashMap<const model::Grace *, loia::Pair<engraving::ChordRest *, engraving::ChordRest *>>;
 
-    inline const model::Root &root() const { return document_.root; }
+    // How the document maps onto the score being built. Filled as parts, measures and events are
+    // created; every lookup is checked and reports a missing binding as null or nullopt.
+    struct ImportBindings {
+        loia::Vec<engraving::Measure *> measures;                 // per global measure
+        loia::Vec<loia::Vec<engraving::staff_idx_t>> part_staves; // per part: the score staff of staff number n at [n - 1]
+        loia::Vec<loia::usize> staff_parts;                       // per score staff: its part
+        loia::HashMap<const model::Event *, engraving::ChordRest *> event_crs;
+        loia::HashMap<const model::Note *, engraving::Note *> notes;
+        loia::HashMap<const model::KitNote *, engraving::Note *> kit_notes;
 
-    inline const model::Index &index() const { return document_.index; }
+        engraving::Measure *measure(loia::usize mnx_measure) const;
+        loia::Optional<engraving::staff_idx_t> staff(loia::usize part, int staff_num) const;
+        loia::Optional<loia::usize> part_of_staff(engraving::staff_idx_t staff) const;
+        engraving::ChordRest *chord_rest(const model::Event &event) const;
+        engraving::Note *note(const model::Note &note) const;
+        engraving::Note *kit_note(const model::KitNote &note) const;
+    };
+
+    inline const model::Root &root() const { return document_.root(); }
+
+    // Records the first binding failure; import_mnx reports it.
+    void fail(loia::String message);
+    // The JSON pointer of an event, for diagnostics.
+    loia::StrView event_pointer(const model::Event &event) const;
 
     // settings
     void import_settings();
@@ -210,28 +233,19 @@ private:
     void import_fermata(const model::Fermata &mnx_fermata, engraving::ChordRest *cr);
 
     // utility funcs
-    engraving::staff_idx_t mnx_part_staff_to_staff_idx(loia::usize part_index, int staff_num);
     // The first part staff the layout staff shows, or muse::nidx.
     engraving::staff_idx_t mnx_layout_staff_to_staff_idx(const model::Staff &mnx_staff);
-    engraving::Measure *mnx_measure_to_measure(loia::usize mnx_meas_idx);
-    /// mnx_measure_to_measure for indices that may legitimately not resolve, such as one past
-    /// the end of the score. Returns nullptr instead of throwing, so the caller can warn and
-    /// carry on rather than aborting the import.
-    engraving::Measure *try_mnx_measure_to_measure(loia::usize mnx_meas_idx);
     engraving::ChordRest *mnx_event_id_to_cr(loia::StrView event_id);
     engraving::Note *mnx_note_id_to_note(loia::StrView note_id);
     static void set_and_style_property(engraving::EngravingObject *e, engraving::Pid id, engraving::PropertyValue v);
-    engraving::Fraction mnx_measure_pos_to_tick(const model::MeasureRhythmicPosition &meas_pos);
-    engraving::staff_idx_t resolve_dynamic_staff(loia::usize part_index, const model::DynamicGroup &mnx_dynamic);
+    loia::Optional<engraving::staff_idx_t> resolve_dynamic_staff(loia::usize part_index, const model::DynamicGroup &mnx_dynamic);
     loia::Optional<engraving::track_idx_t> resolve_voice_track(loia::usize part_index, loia::usize measure_index,
                                                                engraving::staff_idx_t staff_idx, loia::StrView mnx_voice_id);
     void apply_dynamic_orient(engraving::EngravingItem *item, loia::usize part_index, model::MultiStaffOrientation orient);
     void create_hairpin(const model::DynamicGroup &mnx_hairpin, engraving::Segment *segment, loia::usize part_index,
                         engraving::track_idx_t cur_track_idx, bool use_voice_assignment);
 
-    loia::HashMap<loia::Pair<loia::usize, int>, engraving::staff_idx_t, PairHash> mnx_part_staff_to_staff_;
-    loia::HashMap<engraving::staff_idx_t, loia::usize> staff_to_mnx_part_;
-    loia::HashMap<loia::usize, engraving::Fraction> mnx_meas_to_tick_;
+    ImportBindings bindings_;
     loia::HashMap<engraving::staff_idx_t, loia::HashMap<loia::String, loia::Pair<engraving::Fraction, engraving::Fraction>>>
         lyric_line_usage_;
     loia::HashMap<engraving::staff_idx_t, loia::HashMap<loia::String, int>> lyric_line_to_verse_;
@@ -248,17 +262,14 @@ private:
     };
 
     loia::Vec<GroupBarlineOverrideSpan> group_barline_overrides_;
-    // event tracking
-    loia::HashMap<const model::Event *, engraving::ChordRest *> mnx_event_to_cr_;
-    loia::HashMap<const model::Note *, engraving::Note *> mnx_note_to_note_;
-    loia::HashMap<const model::KitNote *, engraving::Note *> mnx_kit_note_to_note_;
     loia::HashMap<loia::Pair<loia::usize, loia::String>, int, PairHash> mnx_kit_component_to_midi_;
+    loia::Optional<loia::String> failure_;
 
     bool use_beams_{};              // if true, only events in mnx beams arrays should be beamed.
     bool use_accidental_display_{}; // if true, all accidentals are force hide or show.
 
     engraving::Score *score_{};
-    model::Document document_;
+    const model::ValidatedMnxIndex &document_;
 };
 
 } // namespace mu::iex::mnxio

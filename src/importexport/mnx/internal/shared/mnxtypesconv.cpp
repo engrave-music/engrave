@@ -649,22 +649,21 @@ model::FermataSymbol to_mnx_fermata_symbol(SymId sym) {
     return muse::value(::mu::iex::mnxio::fermata_sym_to_sym_id, sym, model::FermataSymbol::NORMAL);
 }
 
-namespace {
-/// @todo Grow this table as MNX grows it.
-const auto jump_table = [] {
-    using Map = loia::HashMap<model::JumpType, JumpType>;
-    const Map::value_type entries[] = {
-        {model::JumpType::DSALFINE, JumpType::DS_AL_FINE},
-        {model::JumpType::SEGNO, JumpType::DSS},
-    };
-    return Map::from_span(entries);
-}();
-} // namespace
-
-JumpType to_muse_score_jump_type(model::JumpType jt) { return muse::value(::mu::iex::mnxio::jump_table, jt, JumpType::USER); }
+/// @todo Grow these translations as MNX grows its jump types.
+loia::Optional<JumpType> to_muse_score_jump_type(model::JumpType jt) {
+    switch (jt) {
+        case model::JumpType::DSALFINE: return JumpType::DS_AL_FINE;
+        case model::JumpType::SEGNO: return JumpType::DSS;
+    }
+    return loia::nullopt; // a value outside the enumeration
+}
 
 loia::Optional<model::JumpType> to_mnx_jump_type(JumpType jt) {
-    return muse::key(::mu::iex::mnxio::jump_table, jt, loia::Optional<model::JumpType>{});
+    switch (jt) {
+        case JumpType::DS_AL_FINE: return model::JumpType::DSALFINE;
+        case JumpType::DSS: return model::JumpType::SEGNO;
+        default: return loia::nullopt;
+    }
 }
 
 namespace {

@@ -96,6 +96,17 @@ VIRTUAL_ALLOWLIST = frozenset(
     }
 )
 
+# MNX import reads untrusted documents: lookups go through ValidatedMnxIndex/ImportBindings
+# checked finders (pointer/Optional results), never a throwing `.at()` or a `loia::panic`.
+MNX_CHECKED_LOOKUP_DIRS = ("src/importexport/mnx/internal/import/", "src/importexport/mnx/model/")
+MNX_NO_PANIC_DIRS = ("src/importexport/mnx/internal/import/",)
+# Test-support modules retired from or confined to the test tree; production code never imports them.
+_TEST_ONLY_IMPORT_RE = re.compile(
+    r"^[ \t]*(?:export\s+)?import\s+(engrave\.test(?:ing|_\w+)\b[\w.:]*)\s*;", re.MULTILINE
+)
+_AT_CALL_RE = re.compile(r"\.\s*at\s*\(")
+_PANIC_RE = re.compile(r"\bloia\s*::\s*panic\s*\(")
+
 # Repo-relative paths in docs are checked only with these suffixes; other backticked text with
 # a slash is usually a module name, a URL fragment, or a glob.
 DOC_SOURCE_PATH_SUFFIXES = (".h", ".hpp", ".cpp", ".cppm", ".py", ".json", ".bzl", ".toml")
@@ -293,6 +304,19 @@ def audit_cpp_sources(repo_root: Path, sources: Iterable[Path]) -> list[str]:
                 _at(rel, stripped, match, "use 'loia::ignore = expr;' or [[maybe_unused]] instead of a '(void)' cast")
             )
 
+        if rel.startswith(MNX_CHECKED_LOOKUP_DIRS):
+            for match in _matches(_AT_CALL_RE, stripped, "at"):
+                errors.append(
+                    _at(rel, stripped, match, "unchecked '.at()' on untrusted MNX input (use a checked find_* lookup)")
+                )
+        if rel.startswith(MNX_NO_PANIC_DIRS):
+            for match in _matches(_PANIC_RE, stripped, "panic"):
+                errors.append(
+                    _at(
+                        rel, stripped, match, "'loia::panic' in MNX import (report the failure from import_mnx instead)"
+                    )
+                )
+
         for match in _matches(_BANNED_STD_RE, stripped, "std::"):
             errors.append(_at(rel, stripped, match, f"forbidden '{match.group(0)}' (use the @loia equivalent)"))
 
@@ -305,6 +329,10 @@ def audit_cpp_sources(repo_root: Path, sources: Iterable[Path]) -> list[str]:
             )
         for match in _matches(_BOOST_INCLUDE_RE, directives, "boost"):
             errors.append(_at(rel, directives, match, "Boost is not a dependency"))
+        for match in _matches(_TEST_ONLY_IMPORT_RE, stripped, "engrave.test"):
+            errors.append(
+                _at(rel, stripped, match, f"production code must not import test-only module '{match.group(1)}'")
+            )
 
     for rel in sorted(VIRTUAL_ALLOWLIST - virtual_files):
         errors.append(

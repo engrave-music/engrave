@@ -200,6 +200,88 @@ TEST("MnxImport/UnrepresentableContentImports") {
     open(R"({"type":"space","duration":[5,8]},{"duration":{"base":"quarter","dots":1},"rest":{}})");
 }
 
+// Wraps part measure JSON in a two-measure, single-part 4/4 document.
+loia::String two_measure_doc(loia::StrView part_extra, loia::StrView measure1, loia::StrView measure2, loia::StrView global_extra = "") {
+    return loia::format(R"({{"mnx":{{"version":1}},"global":{{"measures":[{{"id":"m1","time":{{"count":4,"unit":4}}{}}},{{"id":"m2"}}]}},)"
+                        R"("parts":[{{{}"measures":[{{{}}},{{{}}}]}}]}})",
+                        global_extra, part_extra, measure1, measure2);
+}
+
+TEST("MnxImport/RejectsUnresolvableDocumentsAsInvalidInput") {
+    const loia::String rest = R"("sequences":[{"content":[{"duration":{"base":"whole"},"rest":{}}]}])";
+    const loia::String inputs[] = {
+        // Unmatched destination IDs.
+        two_measure_doc("", R"("sequences":[{"content":[{"duration":{"base":"whole"},"rest":{},"slurs":[{"target":"nowhere"}]}]}])", rest),
+        two_measure_doc(
+            "",
+            R"("ottavas":[{"value":1,"position":{"fraction":[0,1]},"end":{"measure":"nowhere","position":{"fraction":[1,2]}}}],)" + rest,
+            rest),
+        two_measure_doc("",
+                        R"("dynamics":[{"type":"gradual","wedgeType":"increasing","position":{"fraction":[0,1]},)"
+                        R"("end":{"measure":"nowhere","position":{"fraction":[1,2]}}}],)" +
+                            rest,
+                        rest),
+        // Invalid staff endpoints.
+        two_measure_doc(R"("staves":2,)",
+                        R"("dynamics":[{"type":"gradual","wedgeType":"increasing","staff":1,"staffEnd":3,)"
+                        R"("position":{"fraction":[0,1]},"end":{"measure":"m2","position":{"fraction":[1,2]}}}],)" +
+                            rest,
+                        rest),
+        two_measure_doc("", R"("sequences":[{"staff":2,"content":[{"duration":{"base":"whole"},"rest":{}}]}])", rest),
+        two_measure_doc("", R"("clefs":[{"staff":4,"clef":{"sign":"G","staffPosition":-2}}],)" + rest, rest),
+        // A part with fewer measures than the global list.
+        loia::String(R"({"mnx":{"version":1},"global":{"measures":[{},{}]},"parts":[{"measures":[{"sequences":[]}]}]})"),
+        // Malformed nested content: a grace note inside a tuplet that overflows it.
+        two_measure_doc("",
+                        R"("sequences":[{"content":[{"type":"tuplet","inner":{"duration":{"base":"eighth"},"multiple":3},)"
+                        R"("outer":{"duration":{"base":"quarter"},"multiple":1},"content":[{"type":"grace","content":[)"
+                        R"({"duration":{"base":"16th"},"notes":[{"pitch":{"step":"C","octave":4}}]}]},)"
+                        R"({"duration":{"base":"half"},"rest":{}}]},{"duration":{"base":"half","dots":1},"rest":{}}]}])",
+                        rest),
+    };
+    for (const auto &input : inputs) {
+        INFO("{}", input.c_str());
+        auto opened = open_mnx(input);
+        CHECK(!opened);
+        if (!opened) CHECK(opened.error().code == engrave::ErrorCode::INVALID_INPUT);
+    }
+}
+
+TEST("MnxImport/SkippedAndAbsentEventsDoNotAbort") {
+    // Five sequences on one staff: MuseScore has four voices, so the fifth is skipped, and the
+    // slur, tie, dynamic and beam aimed at its events find nothing to attach to.
+    loia::String sequences;
+    for (int voice = 1; voice <= 5; ++voice) {
+        // Voice 1 slurs and ties into the skipped voice; the others tie within their own voice.
+        const int target = voice == 1 ? 5 : voice;
+        const loia::String slur = voice == 1 ? R"(,"slurs":[{"target":"q5"}])" : "";
+        if (!sequences.empty()) sequences += ",";
+        sequences +=
+            loia::format(R"({{"voice":"v{}","content":[{{"id":"e{}","duration":{{"base":"half"}}{},)"
+                         R"("notes":[{{"id":"n{}","pitch":{{"step":"C","octave":4}},"ties":[{{"target":"t{}"}}]}}]}},)"
+                         R"({{"id":"q{}","duration":{{"base":"quarter"}},"notes":[{{"id":"t{}","pitch":{{"step":"C","octave":4}}}}]}},)"
+                         R"({{"id":"b{}","duration":{{"base":"eighth"}},"notes":[{{"pitch":{{"step":"D","octave":4}}}}]}},)"
+                         R"({{"id":"c{}","duration":{{"base":"eighth"}},"notes":[{{"pitch":{{"step":"E","octave":4}}}}]}}]}})",
+                         voice, voice, slur, voice, target, voice, voice, voice, voice);
+    }
+    const loia::String measure1 =
+        loia::format(R"("beams":[{{"events":["b5","c5"]}}],)"
+                     R"("dynamics":[{{"type":"gradual","wedgeType":"decreasing","voice":"v5",)"
+                     R"("position":{{"fraction":[0,1]}},"end":{{"measure":"m2","position":{{"fraction":[1,2]}}}}}}],)"
+                     R"("sequences":[{}])",
+                     sequences);
+    const loia::String measure2 = R"("sequences":[{"content":[{"duration":{"base":"whole"},"rest":{}}]}])";
+    auto opened = open_mnx(two_measure_doc("", measure1, measure2, R"(,"jump":{"type":"segno","location":{"fraction":[0,1]}})"));
+    REQUIRE(opened, "{}", opened ? "" : opened.error().message.c_str());
+    // Only the four voices MuseScore has room for carry chords: three each.
+    const auto dump = events(**opened);
+    loia::usize chords = 0;
+    for (const auto &voice : dump[0].elements())
+        for (const auto &event : voice.elements())
+            if (music::json_as<loia::String>(music::json_at(event, "kind")) == "chord") ++chords;
+    CHECK(chords == 16U);
+}
+
 TEST("MnxImport/InvalidInputAndRecovery") {
     constexpr loia::StrView invalid_inputs[] = {
         "{",

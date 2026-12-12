@@ -275,8 +275,6 @@ struct StringData {
 
     inline loia::usize strings() const { return string_table_.size(); }
 
-    int fretted_strings() const;
-
     inline const loia::Vec<InstrString> &string_list() const { return string_table_; }
 
     inline loia::Vec<InstrString> &string_list() { return string_table_; }
@@ -434,12 +432,10 @@ struct Excerpt {
     static void create_excerpt(Excerpt *);
     static void clone_staves(Score *source_score, Score *dst_score, const loia::Vec<staff_idx_t> &source_staves_indexes,
                              const TracksMap &all_tracks);
-    static void clone_measures(Score *oscore, Score *score);
     static void link_measures(Score *excerpt_score, Score *master_score);
     static void clone_staff(Staff *ostaff, Staff *nstaff, bool clone_spanners = true);
     static void clone_staff2(Staff *ostaff, Staff *nstaff, const Fraction &start_tick, const Fraction &end_tick);
     static void clone_spanner(Spanner *s, Score *score, track_idx_t dst_track, track_idx_t dst_track2);
-    static void create_linked_tabs(MasterScore *score);
 
 private:
     friend struct CheckpointAccess;

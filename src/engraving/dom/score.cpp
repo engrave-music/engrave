@@ -792,14 +792,6 @@ Measure *Score::first_measure_mm() const {
     return m;
 }
 
-MeasureBase *Score::first_mm() const {
-    MeasureBase *m = measures_.first();
-    if (m && m->is_measure() && style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS) && to_measure(m)->has_mm_rest()) {
-        return to_measure(m)->mm_rest();
-    }
-    return m;
-}
-
 MeasureBase *Score::measure(int idx) const {
     if (idx < 0) return nullptr;
     return measures_.at(static_cast<loia::usize>(idx));
@@ -858,18 +850,8 @@ Segment *Score::first_segment(SegmentType seg_type) const {
     return seg;
 }
 
-Segment *Score::first_segment_mm(SegmentType seg_type) const {
-    Measure *m = first_measure_mm();
-    return m ? m->first(seg_type) : 0;
-}
-
 Segment *Score::last_segment() const {
     Measure *m = last_measure();
-    return m ? m->last() : 0;
-}
-
-Segment *Score::last_segment_mm() const {
-    Measure *m = last_measure_mm();
     return m ? m->last() : 0;
 }
 
@@ -906,11 +888,6 @@ loia::String Score::meta_tag(const loia::String &s) const {
 }
 
 void Score::set_meta_tag(const loia::String &tag, const loia::String &val) { meta_tags().insert_or_assign(tag, val); }
-
-void Score::set_synthesizer_state(const SynthesizerState &s) {
-    // TODO: make undoable
-    synthesizer_state_ = s;
-}
 
 void Score::cmd_remove_part(Part *part) {
     if (!part) {

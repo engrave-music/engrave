@@ -165,9 +165,6 @@ engrave::Result<Json> score_metadata(mu::engraving::Score *score, loia::Span<con
 // U+205F, U+3000 and U+FEFF. Matching is by Unicode code point, not UTF-8
 // byte. Returns an empty string when score is null.
 loia::String score_title_filename_safe(const mu::engraving::Score *score);
-// Upstream NotationMeta::title(), converted to loia::String. Returns an empty
-// string when score is null.
-loia::String score_title(const mu::engraving::Score *score);
 
 // Adapted from partitioncloud/webmscore web/importexport/positionjsonwriter.cpp.
 // The pinned engine revision is the vendor/musescore submodule (docs/dev/fork.md).

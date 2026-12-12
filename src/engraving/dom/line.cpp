@@ -471,9 +471,8 @@ bool SLine::set_property_impl(Pid id, const PropertyValue &v) {
         case Pid::DIAGONAL: diagonal_ = v.to_bool(); break;
         case Pid::COLOR: set_line_color(v.value<Color>()); break;
         case Pid::LINE_WIDTH:
-            if (v.type() == PType::ABSOLUTE) {
-                line_width_ = Spatium::from_absolute(v.value<double>(), spatium());
-            } else if (v.type() == PType::SPATIUM) {
+            // LINE_WIDTH is a SPATIUM property; no PropertyValue carries the ABSOLUTE type.
+            if (v.type() == PType::SPATIUM) {
                 line_width_ = v.value<Spatium>();
             }
             break;

@@ -567,11 +567,6 @@ Segment *Segment::next1() const {
     return m ? m->first() : nullptr;
 }
 
-Segment *Segment::next1enabled() const {
-    Segment *s = next1();
-    return s;
-}
-
 Segment *Segment::next1_mm() const {
     if (Segment *s = next()) {
         return s;
@@ -593,18 +588,6 @@ Segment *Segment::next1(SegmentType types) const {
         }
     }
     return nullptr;
-}
-
-Segment *Segment::next1_with_elems_on_staff(staff_idx_t staff_idx, SegmentType seg_type) const {
-    Segment *next = next1(seg_type);
-
-    track_idx_t start_track = staff_idx * ::mu::engraving::voices;
-    track_idx_t end_track = start_track + ::mu::engraving::voices - 1;
-    while (next && !next->has_elements(start_track, end_track)) {
-        next = next->next1(seg_type);
-    }
-
-    return next;
 }
 
 Segment *Segment::next1_with_elems_on_track(track_idx_t track_idx, SegmentType seg_type) const {
@@ -723,11 +706,6 @@ Segment *Segment::prev1_with_elems_on_track(track_idx_t track_idx, SegmentType s
     return prev;
 }
 
-Segment *Segment::prev1enabled() const {
-    Segment *s = prev1();
-    return s;
-}
-
 Segment *Segment::prev1_mm() const {
     if (Segment *s = prev()) {
         return s;
@@ -772,24 +750,6 @@ Segment *Segment::next_active() const {
         ns = ns->next();
     }
     return ns;
-}
-
-Segment *Segment::next_enabled() const {
-    Segment *ns = next();
-    return ns;
-}
-
-Segment *Segment::prev_active() const {
-    Segment *ps = prev();
-    while (ps && (ps->is_time_tick_type() || !ps->visible())) {
-        ps = ps->prev();
-    }
-    return ps;
-}
-
-Segment *Segment::prev_enabled() const {
-    Segment *ps = prev();
-    return ps;
 }
 
 //    get next ChordRest Segment
@@ -2029,70 +1989,6 @@ bool Segment::can_write_spanner_start_end(track_idx_t track, const Spanner *span
     }
 
     return score()->last_measure()->last() == this;
-}
-
-double Segment::elements_top_offset_from_skyline(staff_idx_t staff_index) const {
-    System *segment_system = measure()->system();
-    SysStaff *staff_system = segment_system ? segment_system->staff(staff_index) : nullptr;
-
-    if (!staff_system) {
-        return 0;
-    }
-
-    SkylineLine north = staff_system->skyline().north();
-    int top_offset = loia::max_value<int>();
-    for (const ShapeElement &element : north.elements()) {
-        Segment *seg = rendered_prev1_enabled();
-        if (!seg) {
-            continue;
-        }
-        bool ok = seg->page_pos().x() <= element.left() && element.left() <= page_pos().x();
-        if (!ok) {
-            continue;
-        }
-
-        if (element.top() < top_offset) {
-            top_offset = element.top();
-        }
-    }
-
-    if (top_offset == loia::max_value<int>()) {
-        top_offset = 0;
-    }
-
-    return top_offset;
-}
-
-double Segment::elements_bottom_offset_from_skyline(staff_idx_t staff_index) const {
-    System *segment_system = measure()->system();
-    SysStaff *staff_system = segment_system ? segment_system->staff(staff_index) : nullptr;
-
-    if (!staff_system) {
-        return 0;
-    }
-
-    SkylineLine south = staff_system->skyline().south();
-    int bottom_offset = loia::min_value<int>();
-    for (const ShapeElement &element : south.elements()) {
-        Segment *seg = rendered_prev1_enabled();
-        if (!seg) {
-            continue;
-        }
-        bool ok = seg->page_pos().x() <= element.left() && element.left() <= page_pos().x();
-        if (!ok) {
-            continue;
-        }
-
-        if (element.bottom() > bottom_offset) {
-            bottom_offset = element.bottom();
-        }
-    }
-
-    if (bottom_offset == loia::min_value<int>()) {
-        bottom_offset = staff_system->bbox().height();
-    }
-
-    return bottom_offset;
 }
 
 // returns the shortest chordRest of a segment. IMPORTANT:

@@ -69,19 +69,6 @@ template <class... V>
     }
 }
 
-template <class V>
-inline bool array_push(Json &array, V &&value) {
-    if (loia::JsonArray *arr = array.try_array()) {
-        arr->push_back(Json(loia::forward<V>(value)));
-        return true;
-    }
-    return false;
-}
-
-inline void erase_key(Json &object, loia::StrView key) {
-    if (loia::JsonObject *obj = object.try_object()) obj->erase(key);
-}
-
 template <class T>
 [[nodiscard]] inline T json_value(JsonRef object, loia::StrView key, T fallback) {
     const Json *found = object.find(key);
@@ -145,10 +132,6 @@ inline void merge_object(Json &target, const Json &source) {
 [[nodiscard]] inline bool json_equal(const Json &left, const Json &right) noexcept { return loia::json_equal(left, right, true); }
 
 [[nodiscard]] inline loia::String dump_json(const Json &value, int indent = -1) { return loia::dump_json(value, {.indent = indent}); }
-
-[[nodiscard]] inline loia::String dump_sorted_json(const Json &value, int indent = -1) {
-    return loia::dump_json(value, {.indent = indent, .sort_keys = true});
-}
 
 } // namespace engine_json
 } // namespace music

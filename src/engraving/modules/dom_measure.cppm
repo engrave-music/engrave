@@ -396,29 +396,23 @@ public:
 
     Segment *next(SegmentType) const;
     Segment *next_active() const;
-    Segment *next_enabled() const;
     Segment *next_in_staff(staff_idx_t staff_idx, SegmentType t = SegmentType::CHORD_REST) const;
 
     Segment *prev() const;
 
     Segment *prev(SegmentType) const;
     Segment *prev_with_elements_on_track(track_idx_t track_idx, SegmentType seg_type = SegmentType::CHORD_REST) const;
-    Segment *prev_active() const;
-    Segment *prev_enabled() const;
 
     // don’t stop at measure boundary:
     Segment *next1() const;
-    Segment *next1enabled() const;
     Segment *next1_mm() const;
     Segment *next1(SegmentType) const;
-    Segment *next1_with_elems_on_staff(staff_idx_t staff_idx, SegmentType seg_type = SegmentType::CHORD_REST) const;
     Segment *next1_with_elems_on_track(track_idx_t track_idx, SegmentType seg_type = SegmentType::CHORD_REST) const;
     Segment *next1_mm(SegmentType) const;
 
     Segment *prev1() const;
     Segment *prev1_with_elems_on_staff(staff_idx_t staff_idx, SegmentType seg_type = SegmentType::CHORD_REST) const;
     Segment *prev1_with_elems_on_track(track_idx_t track_idx, SegmentType seg_type = SegmentType::CHORD_REST) const;
-    Segment *prev1enabled() const;
     Segment *prev1_mm() const;
     Segment *prev1(SegmentType) const;
     Segment *prev1_mm(SegmentType) const;
@@ -671,9 +665,6 @@ public:
     inline void add_width_offset(double w) { width_offset_ += w; }
 
     inline void set_width_offset(double w) { width_offset_ = w; }
-
-    double elements_top_offset_from_skyline(staff_idx_t staff_index) const;
-    double elements_bottom_offset_from_skyline(staff_idx_t staff_index) const;
 
     //! spacing is additional width of segment, for example accidental needs this spacing to avoid overlapping
     void set_spacing(double);
@@ -1299,7 +1290,6 @@ public:
     void compute_rendered_ticks();
 
     Fraction anacrusis_offset() const;
-    Fraction max_ticks() const;
 
     bool show_measure_number() const;
     bool show_measure_number_in_auto_mode() const;
@@ -1459,9 +1449,6 @@ public:
     void check_end_of_measure_change();
 
     void respace_segments();
-
-    bool can_add_string_tunings(staff_idx_t staff_idx) const;
-    bool can_add_staff_type_change(staff_idx_t staff_idx) const;
 
     struct LayoutData : public MeasureBase::LayoutData {
         ~LayoutData();

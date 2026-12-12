@@ -38,9 +38,45 @@ using namespace mu::engraving;
 
 namespace mu::iex::mnxio {
 
-MnxImporter::MnxImporter(engraving::Score *s, model::Document &&doc) : score_(s), document_(loia::move(doc)) {}
+MnxImporter::MnxImporter(engraving::Score *s, const model::ValidatedMnxIndex &doc) : score_(s), document_(doc) {}
 
 MnxImporter::~MnxImporter() = default;
+
+Measure *MnxImporter::ImportBindings::measure(loia::usize mnx_measure) const {
+    return mnx_measure < measures.size() ? measures[mnx_measure] : nullptr;
+}
+
+loia::Optional<staff_idx_t> MnxImporter::ImportBindings::staff(loia::usize part, int staff_num) const {
+    if (part >= part_staves.size() || staff_num < 1 || static_cast<loia::usize>(staff_num) > part_staves[part].size()) {
+        return loia::nullopt;
+    }
+    return part_staves[part][static_cast<loia::usize>(staff_num) - 1];
+}
+
+loia::Optional<loia::usize> MnxImporter::ImportBindings::part_of_staff(staff_idx_t staff) const {
+    if (staff >= staff_parts.size()) {
+        return loia::nullopt;
+    }
+    return staff_parts[staff];
+}
+
+ChordRest *MnxImporter::ImportBindings::chord_rest(const model::Event &event) const { return muse::value(event_crs, &event); }
+
+engraving::Note *MnxImporter::ImportBindings::note(const model::Note &mnx_note) const { return muse::value(notes, &mnx_note); }
+
+engraving::Note *MnxImporter::ImportBindings::kit_note(const model::KitNote &mnx_note) const { return muse::value(kit_notes, &mnx_note); }
+
+void MnxImporter::fail(loia::String message) {
+    LOGE() << message;
+    if (!failure_) {
+        failure_ = loia::move(message);
+    }
+}
+
+loia::StrView MnxImporter::event_pointer(const model::Event &event) const {
+    const model::EventEntry *entry = document_.find_event(event);
+    return entry ? entry->pointer.view() : loia::StrView("<unindexed event>");
+}
 
 namespace {
 int tick_span_from(int lines) {
@@ -218,53 +254,26 @@ static loia::Optional<model::PartTransposition> load_instrument(const model::Roo
     return transposition;
 }
 
-staff_idx_t MnxImporter::mnx_part_staff_to_staff_idx(loia::usize part_index, int staff_num) {
-    staff_idx_t idx = muse::value(mnx_part_staff_to_staff_, loia::Pair{part_index, staff_num}, muse::nidx);
-    IF_ASSERT_FAILED(idx != muse::nidx) { loia::panic("Unmapped staff encountered"); }
-    return idx;
-}
-
 staff_idx_t MnxImporter::mnx_layout_staff_to_staff_idx(const model::Staff &mnx_staff) {
     for (const auto &source : mnx_staff.sources) {
-        if (const auto part = index().find_part(source.part)) {
-            return mnx_part_staff_to_staff_idx(*part, source.staff_or_default());
+        if (const auto part = document_.find_part(source.part)) {
+            return bindings_.staff(*part, source.staff_or_default()).value_or(muse::nidx);
         }
     }
     return muse::nidx;
 }
 
-Measure *MnxImporter::try_mnx_measure_to_measure(const loia::usize mnx_meas_idx) {
-    const Fraction meas_tick = muse::value(mnx_meas_to_tick_, mnx_meas_idx, {-1, 1});
-    if (meas_tick < Fraction(0, 1)) {
-        return nullptr; // not mapped, e.g. an index past the last measure of the score
-    }
-    return score_->tick2measure(meas_tick);
-}
-
-Measure *MnxImporter::mnx_measure_to_measure(const loia::usize mnx_meas_idx) {
-    Fraction meas_tick = muse::value(mnx_meas_to_tick_, mnx_meas_idx, {-1, 1});
-    IF_ASSERT_FAILED(meas_tick >= Fraction(0, 1)) { loia::panic(loia::format("MNX measure index {} is not mapped.", mnx_meas_idx)); }
-    Measure *measure = score_->tick2measure(meas_tick);
-    IF_ASSERT_FAILED(measure) {
-        loia::panic(loia::format("MNX measure index {} has invalid tick {}", mnx_meas_idx, meas_tick.to_string()));
-    }
-    return measure;
-}
-
 engraving::ChordRest *MnxImporter::mnx_event_id_to_cr(loia::StrView event_id) {
-    const model::EventEntry *entry = index().find_event(event_id);
-    if (!entry) {
-        return nullptr;
-    }
-    return muse::value(mnx_event_to_cr_, entry->event);
+    const model::EventEntry *entry = document_.find_event(event_id);
+    return entry ? bindings_.chord_rest(*entry->event) : nullptr;
 }
 
 engraving::Note *MnxImporter::mnx_note_id_to_note(loia::StrView note_id) {
-    if (const auto *note = index().find_note(note_id)) {
-        return muse::value(mnx_note_to_note_, note->note);
+    if (const auto *note = document_.find_note(note_id)) {
+        return bindings_.note(*note->note);
     }
-    if (const auto *kit_note = index().find_kit_note(note_id)) {
-        return muse::value(mnx_kit_note_to_note_, kit_note->note);
+    if (const auto *kit_note = document_.find_kit_note(note_id)) {
+        return bindings_.kit_note(*kit_note->note);
     }
     return nullptr;
 }
@@ -278,13 +287,6 @@ void MnxImporter::set_and_style_property(EngravingObject *e, Pid id, PropertyVal
     }
     const bool can_leave_styled = (e->get_property(id) == e->property_default(id));
     e->set_property_flags(id, can_leave_styled ? PropertyFlags::STYLED : PropertyFlags::UNSTYLED);
-}
-
-Fraction MnxImporter::mnx_measure_pos_to_tick(const model::MeasureRhythmicPosition &meas_pos) {
-    const loia::usize meas_idx = index().measure_ids.at(meas_pos.measure.str());
-    const Fraction meas_tick = muse::value(mnx_meas_to_tick_, meas_idx, Fraction(-1, 1));
-    IF_ASSERT_FAILED(meas_tick.positive()) { loia::panic(loia::format("MNX global measure at {} was not mapped.", meas_idx)); }
-    return meas_tick + to_muse_score_r_tick(meas_pos.position);
 }
 
 void MnxImporter::import_settings() {
@@ -303,12 +305,21 @@ void MnxImporter::create_staff(Part *part, loia::usize part_index, int staff_num
         staff->clef_list().set_clef(0, ClefTypeList(ClefType::PERC2, ClefType::PERC2));
     }
     score_->append_staff(staff);
-    mnx_part_staff_to_staff_.emplace(loia::Pair{part_index, staff_num}, staff->idx());
-    staff_to_mnx_part_.emplace(staff->idx(), part_index);
+    const staff_idx_t staff_idx = staff->idx();
+    // Staves are appended part by part, so each new staff extends the dense tables by one.
+    if (part_index >= bindings_.part_staves.size() || staff_idx != bindings_.staff_parts.size() ||
+        static_cast<loia::usize>(staff_num) != bindings_.part_staves[part_index].size() + 1) {
+        fail(loia::format("Staff {} of MNX part {} could not be bound to score staff {}.", staff_num, part_index, staff_idx));
+        return;
+    }
+    bindings_.part_staves[part_index].push_back(staff_idx);
+    bindings_.staff_parts.push_back(part_index);
 }
 
 void MnxImporter::import_parts() {
     part_transpositions_.clear();
+    bindings_.part_staves = loia::Vec<loia::Vec<staff_idx_t>>(root().parts.size());
+    bindings_.staff_parts.clear();
     for (loia::usize part_index = 0; part_index < root().parts.size(); ++part_index) {
         const model::Part &mnx_part = root().parts[part_index];
         Part *part = Factory::create_part(score_);
@@ -445,9 +456,12 @@ void MnxImporter::create_key_sig(engraving::Measure *measure, int key_fifths) {
         key_sig_event.set_concert_key(concert_key);
         key_sig_event.set_key(concert_key);
         if (!score()->style().style_b(Sid::CONCERT_PITCH)) {
-            const loia::usize mnx_part_index = muse::value(staff_to_mnx_part_, idx, muse::nidx);
-            IF_ASSERT_FAILED(mnx_part_index != muse::nidx) { loia::panic(loia::format("Staff {} is not mapped.", idx)); }
-            if (const auto &part_transposition = part_transpositions_[mnx_part_index]) {
+            const loia::Optional<loia::usize> mnx_part_index = bindings_.part_of_staff(idx);
+            if (!mnx_part_index || *mnx_part_index >= part_transpositions_.size()) {
+                fail(loia::format("Score staff {} is not bound to an MNX part.", idx));
+                return;
+            }
+            if (const auto &part_transposition = part_transpositions_[*mnx_part_index]) {
                 int transp_fifths = model::transposed_key(*part_transposition, key_fifths);
                 const Key transp_key = to_muse_score_key(transp_fifths);
                 if (transp_key != Key::INVALID) {
@@ -574,25 +588,21 @@ void MnxImporter::create_jump_or_marker(engraving::Measure *measure, loia::Varia
                                         const loia::Optional<loia::String> &glyph_name) {
     constexpr track_idx_t cur_track_idx = 0; /// @todo more options as offered by new versions of mnx spec.
 
-    const ElementType element_type = loia::holds_alternative<JumpType>(type) ? ElementType::JUMP : ElementType::MARKER;
-
-    TextBase *item = to_text_base(Factory::create_item(element_type, measure));
-    item->set_track(cur_track_idx);
-
-    loia::visit(
-        [&](const auto &v) {
+    TextBase *item = loia::visit(
+        [&](const auto &v) -> TextBase * {
             using T = loia::decay_t<decltype(v)>;
-
             if constexpr (loia::is_same_v<T, JumpType>) {
-                IF_ASSERT_FAILED(item->is_jump()) { loia::panic("Variant is JumpType but created item is not a Jump."); }
-                IF_ASSERT_FAILED(v != JumpType::USER) { loia::panic("JumpType USER not supported."); }
-                to_jump(item)->set_jump_type(v);
-            } else if constexpr (loia::is_same_v<T, MarkerType>) {
-                IF_ASSERT_FAILED(item->is_marker()) { loia::panic("Variant is MarkerType but created item is not a Marker."); }
-                to_marker(item)->set_marker_type(v);
-                to_marker(item)->reset_property(engraving::Pid::LABEL);
+                Jump *jump = Factory::create_jump(measure);
+                jump->set_track(cur_track_idx);
+                jump->set_jump_type(v);
+                return jump;
             } else {
-                static_assert(!sizeof(T), "Unhandled loia::Variant alternative in create_jump_or_marker");
+                static_assert(loia::is_same_v<T, MarkerType>, "Unhandled loia::Variant alternative in create_jump_or_marker");
+                Marker *marker = Factory::create_marker(measure);
+                marker->set_track(cur_track_idx);
+                marker->set_marker_type(v);
+                marker->reset_property(engraving::Pid::LABEL);
+                return marker;
             }
         },
         type);
@@ -680,7 +690,11 @@ void MnxImporter::import_global_measures() {
             create_jump_or_marker(measure, MarkerType::FINE);
         }
         if (const auto &jump = mnx_measure.jump) {
-            create_jump_or_marker(measure, to_muse_score_jump_type(jump->type));
+            if (const auto jump_type = to_muse_score_jump_type(jump->type)) {
+                create_jump_or_marker(measure, *jump_type);
+            } else {
+                LOGW() << "Unsupported MNX jump in measure " << measure_index << ".";
+            }
         }
         if (const auto &segno = mnx_measure.segno) {
             create_jump_or_marker(measure, MarkerType::SEGNO, segno->glyph);
@@ -704,13 +718,18 @@ void MnxImporter::import_global_measures() {
         last_display_num = curr_display_num;
 
         score_->measures()->append(measure);
-        mnx_meas_to_tick_.emplace(measure_index, tick);
+        bindings_.measures.push_back(measure);
     }
 
     // pass 2 for items that require all measures to exist already
     for (loia::usize measure_index = 0; measure_index < global_measures.size(); ++measure_index) {
         if (const auto &ending = global_measures[measure_index].ending) {
-            create_volta(mnx_measure_to_measure(measure_index), *ending);
+            Measure *measure = bindings_.measure(measure_index);
+            if (!measure) {
+                fail(loia::format("Global measure {} was not created.", measure_index));
+                return;
+            }
+            create_volta(measure, *ending);
         }
     }
 }
@@ -718,7 +737,12 @@ void MnxImporter::import_global_measures() {
 void MnxImporter::create_clefs(loia::usize part_index, const loia::Vec<model::PositionedClef> &mnx_clefs, engraving::Measure *measure) {
     /// @todo honor the MNX clef glyph if MuseScore ever allows it.
     for (const model::PositionedClef &mnx_clef : mnx_clefs) {
-        staff_idx_t staff_idx = mnx_part_staff_to_staff_idx(part_index, mnx_clef.staff_or_default());
+        const loia::Optional<staff_idx_t> clef_staff = bindings_.staff(part_index, mnx_clef.staff_or_default());
+        if (!clef_staff) {
+            LOGW() << "Skipping clef on staff " << mnx_clef.staff_or_default() << " of part " << part_index << ", which has no such staff.";
+            continue;
+        }
+        const staff_idx_t staff_idx = *clef_staff;
         Fraction r_tick{};
         if (const auto &position = mnx_clef.position) {
             r_tick = to_muse_score_r_tick(*position).reduced();
@@ -739,19 +763,27 @@ void MnxImporter::create_clefs(loia::usize part_index, const loia::Vec<model::Po
     }
 }
 
-void MnxImporter::import_mnx() {
-    // The document was validated when it was loaded, so importing it reports no input errors.
+loia::Expected<void, loia::String> MnxImporter::import_mnx() {
     auto *session = score_->mutation_session();
     session->begin();
     auto end_session = loia::make_defer([session]() noexcept { session->end(false); });
+    failure_ = loia::nullopt;
+    bindings_ = {};
     if (const auto &support = root().mnx.support) {
         use_beams_ = support->use_beams_or_default();
         use_accidental_display_ = support->use_accidental_display_or_default();
     }
     import_settings();
-    import_parts();
-    import_brackets();
-    import_global_measures();
-    import_part_measures();
+    // Each phase binds what the next one looks up, so a failed binding stops the import.
+    using Phase = void (MnxImporter::*)();
+    constexpr Phase phases[] = {&MnxImporter::import_parts, &MnxImporter::import_brackets, &MnxImporter::import_global_measures,
+                                &MnxImporter::import_part_measures};
+    for (const Phase phase : phases) {
+        (this->*phase)();
+        if (failure_) {
+            return loia::Unexpected(loia::move(*failure_));
+        }
+    }
+    return {};
 }
 } // namespace mu::iex::mnxio

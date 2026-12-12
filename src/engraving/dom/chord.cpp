@@ -1927,34 +1927,6 @@ loia::FlatSet<SymId> Chord::articulation_symbol_ids() const {
     return result;
 }
 
-//    Get contents of all NoteEventLists for all notes in
-//    the chord.
-
-loia::Vec<NoteEventList> Chord::get_note_event_lists() {
-    loia::Vec<NoteEventList> ell;
-    if (notes().empty()) {
-        return ell;
-    }
-    ell.reserve(notes().size());
-    for (loia::usize i = 0; i < notes().size(); ++i) {
-        ell.push_back(NoteEventList(notes()[i]->play_events()));
-    }
-    return ell;
-}
-
-//    Set contents of all NoteEventLists for all notes in
-//    the chord.
-
-void Chord::set_note_event_lists(loia::Vec<NoteEventList> &ell) {
-    if (notes().empty()) {
-        return;
-    }
-    IF_ASSERT_FAILED(ell.size() == notes().size()) { return; }
-    for (loia::usize i = 0; i < ell.size(); i++) {
-        notes()[i]->set_play_events(ell[i]);
-    }
-}
-
 void Chord::style_changed_impl() {
     auto update_elements_style = [](EngravingItem *e) { e->style_changed(); };
     scan_elements(update_elements_style);

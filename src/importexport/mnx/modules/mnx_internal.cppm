@@ -55,7 +55,7 @@ engraving::DurationType to_muse_score_duration_type(model::NoteValueBase nvb);
 engraving::TDuration to_muse_score_duration(const model::NoteValue &nv);
 engraving::SymId to_muse_score_fermata_sym_id(const model::FermataSymbol fermata_symbol);
 engraving::Fraction to_muse_score_fraction(const model::Rational &fraction);
-engraving::JumpType to_muse_score_jump_type(model::JumpType jt);
+loia::Optional<engraving::JumpType> to_muse_score_jump_type(model::JumpType jt);
 engraving::Key to_muse_score_key(int fifths);
 engraving::LyricsSyllabic to_muse_score_lyrics_syllabic(model::EventLyricLineType llt);
 engraving::NoteVal to_muse_score_note_val(const model::SpelledPitch &pitch, engraving::Key key, int octave_shift);

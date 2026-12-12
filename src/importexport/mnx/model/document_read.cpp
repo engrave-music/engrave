@@ -20,15 +20,15 @@ loia::Expected<Root, ReadError> read_document(loia::StrView text) {
     return loia::move(*parsed);
 }
 
-loia::Expected<Document, LoadError> load_document(loia::StrView text, const IndexOptions &options) {
+loia::Expected<ValidatedMnxIndex, LoadError> load_document(loia::StrView text, const IndexOptions &options) {
     auto root = read_document(text);
     if (!root) return loia::Unexpected(LoadError{loia::move(root.error().message)});
-    auto indexed = build_index(*root, options);
-    if (!indexed) {
+    auto validated = validate(loia::move(*root), options);
+    if (!validated) {
         constexpr loia::usize shown = 20;
         loia::StrBuf message;
         loia::usize errors = 0;
-        for (const auto &diagnostic : indexed.error()) {
+        for (const auto &diagnostic : validated.error()) {
             if (diagnostic.severity != Severity::ERROR) continue;
             if (errors++ < shown) {
                 loia::format_to(message, "{}{}: {}", message.empty() ? "" : "\n", diagnostic.pointer, diagnostic.message);
@@ -37,8 +37,7 @@ loia::Expected<Document, LoadError> load_document(loia::StrView text, const Inde
         if (errors > shown) loia::format_to(message, "\n(and {} more errors)", errors - shown);
         return loia::Unexpected(LoadError{message.take()});
     }
-    // The index points into the vectors of `root`, whose buffers survive these moves.
-    return Document{loia::move(*root), loia::move(indexed->index), loia::move(indexed->warnings)};
+    return loia::move(*validated);
 }
 
 } // namespace mu::iex::mnxio::model
