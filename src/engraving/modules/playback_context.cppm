@@ -301,11 +301,14 @@ struct PlaybackBuildError {
     const char *message = "";
 };
 
-//! NOTE: the flat playback store of one export: one TrackEvents per legacy model track, sorted by id.
-//! A track is created exactly when the legacy model creates its map entry during the shared walk
+// A missing scope builds the full model. An empty selection keeps only the metronome entry.
+using PlaybackScope = InstrumentTrackIdSet;
+
+// One export's repeat-expanded MPE tracks, sorted by id.
 struct PlaybackScore {
     PlaybackContextPtr context;
     loia::Vec<loia::Pair<InstrumentTrackId, muse::mpe::TrackEvents>> tracks;
+    loia::usize renderer_calls = 0;
 
     //! Finds or creates the track; the reference is valid until the next track is created
     muse::mpe::TrackEvents &track(const InstrumentTrackId &id);
@@ -329,10 +332,10 @@ struct PlaybackScoreBuilder {
     // checkpoint runs between walk steps and inside the freeze loops; returning true aborts and discards
     // the partial store. charge_bytes, when set, receives incremental flat-store buffer growth in bytes
     // and returns false when the working-memory budget is exceeded. Returns StoreLimit when a buffer would
-    // leave the uint32 format. An empty score gives an empty store.
-    loia::Expected<PlaybackScore, PlaybackBuildError>
-    build(Score *score, loia::Optional<loia::FnRef<bool()>> checkpoint = loia::nullopt,
-          loia::Optional<loia::FnRef<bool(loia::u64)>> charge_bytes = loia::nullopt) const;
+    // leave the uint32 format. Even a measureless score retains the empty metronome entry.
+    loia::Expected<PlaybackScore, PlaybackBuildError> build(Score *score, loia::Optional<loia::FnRef<bool()>> checkpoint = loia::nullopt,
+                                                            loia::Optional<loia::FnRef<bool(loia::u64)>> charge_bytes = loia::nullopt,
+                                                            const loia::Optional<PlaybackScope> &scope = loia::nullopt) const;
 };
 
 //! The metronome track, present in every walk

@@ -8,9 +8,7 @@ import muse.audio;
 import engrave;
 import engrave.engraving.types;
 import engrave.engraving.dom;
-#ifdef ENGRAVE_PLAYBACK_HARNESS
 import engrave.engraving.playback;
-#endif
 
 export namespace music {
 
@@ -294,8 +292,7 @@ void set_engine_audio_midi_event_hook(EngineAudio &audio, EngineAudioMidiEventHo
 // The sample rate is fixed here for the life of the process, like the context
 // output spec it feeds; every render the engine writes is at that rate.
 //
-// Returns false and fills `error` (when not null) while a PreparedAudioRender
-// is alive, if the engine was already
+// Returns INVALID_INPUT while a PreparedAudioRender is alive, if the engine was already
 // initialised at a different rate, a path is not .sf2/.sf3, the
 // native runtime/NativeFileSystem is missing, a font cannot be parsed, or a parsed
 // font does not show up as an engine input resource. A failed replacement
@@ -311,10 +308,10 @@ struct EngineAudioSetup {
 
 // Fully parse candidates without constructing audio services or refreshing live
 // SoundFont handles. The caller supplies immutable paths when retaining a list.
-bool validate_engine_soundfonts(loia::Span<const loia::String> soundfonts, loia::String *error = nullptr);
-bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, loia::String *error = nullptr);
+engrave::Result<void> validate_engine_soundfonts(loia::Span<const loia::String> soundfonts);
+engrave::Result<void> initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup);
 // One SoundFont at 44100 Hz.
-bool initialize_engine_audio(EngineAudio &audio, loia::StrView soundfont_path, loia::String *error = nullptr);
+engrave::Result<void> initialize_engine_audio(EngineAudio &audio, loia::StrView soundfont_path);
 bool engine_audio_initialized(const EngineAudio &audio);
 // True while prepare_score_audio() runs and then until the PreparedAudioRender
 // it returned (and therefore its render session) has been destroyed. Any thread.
@@ -377,33 +374,22 @@ struct AudioRenderRequest {
     bool reverb = true;
     double reverb_send = 0.30;
     loia::UniqueFn<bool() const> cancelled;
+    // Internal diagnostics only. The full model still uses the same audible mix.
+    bool full_playback = false;
+    loia::UniqueFn<void(const mu::engraving::PlaybackScore &) const> inspect_playback;
 };
 
-struct AudioRenderResult {
-    // Why a render failed. EngineFailure is the only kind the caller cannot act
-    // on: the engine's graph, synthesizer or encoder failed.
-    enum class Failure {
-        NONE,
-        CANCELLED,
-        INVALID_SCORE,  // nothing to play, or no length to play it
-        RESOURCE_LIMIT, // the projected output exceeds the 1 GiB cap
-        IO,             // opening, writing or closing the output failed
-        ENGINE_FAILURE,
-    };
-
-    bool ok = false;
-    Failure failure = Failure::NONE;
-    loia::String error;
+struct AudioRenderStats {
     // Total sample frames the writer emits: (repeat-expanded play time + 3 s,
-    // truncated to milliseconds) at 44100 Hz. Computed from the same duration
+    // truncated to milliseconds) at the configured rate. Computed from the same duration
     // handed to SoundTrackWriter (engine_audio.cpp); the writer has no
     // frames-written return value.
     loia::u64 frames = 0;
     // Repeat-expanded score play time, without the 3 s tail.
     double play_time_secs = 0.0;
-    // Audio span of the written file: play_time_secs + 3 s, in milliseconds.
+    // Audio span of the written file: play_time_secs + 3 s, truncated to milliseconds.
     double duration_secs = 0.0;
-    // File size after a successful export; 0 when the file does not exist.
+    // File size after a successful export.
     loia::u64 bytes = 0;
 };
 
@@ -432,9 +418,9 @@ struct AudioRenderResult {
 // (engine_audio_tracks); tracks outside the excerpt keep neutral values and
 // are skipped as muted.
 //
-// Inspect AudioRenderResult for failure details.
 // prepare_score_audio() followed by run_prepared_audio() on the same thread.
-AudioRenderResult export_score_audio(EngineAudio &audio, mu::engraving::MasterScore *master, const AudioRenderRequest &request);
+engrave::Result<AudioRenderStats> export_score_audio(EngineAudio &audio, mu::engraving::MasterScore *master,
+                                                     const AudioRenderRequest &request);
 
 // A render graph with every track loaded, owning no reference to the score, its
 // playback model or the request. While one exists (including after it ran), its
@@ -462,20 +448,19 @@ struct PreparedAudioRender {
 // selection, the flat playback model, the duration and 1 GiB projection, the
 // mix, every track's synth, SoundFont, preset and sample loads, and the aux
 // returns. request.cancelled is polled here only; request.output_path and
-// request.encoder_factory are ignored. A failure carries the AudioRenderResult
-// export_score_audio() would return; RESOURCE_LIMIT while another render is
-// active.
-loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(EngineAudio &audio, mu::engraving::MasterScore *master,
-                                                                           const AudioRenderRequest &request);
+// request.encoder_factory are ignored. Returns RESOURCE_LIMIT while another render is active.
+engrave::Result<PreparedAudioRender> prepare_score_audio(EngineAudio &audio, mu::engraving::MasterScore *master,
+                                                         const AudioRenderRequest &request);
 
 // Any one thread at a time. Synthesizes, mixes and encodes directly into
 // output_path, polling `cancelled` only on the calling thread (worker and
 // encoder threads see only stop flags), and tears the render session down
 // before returning, so a render runs once. Error precedence and output removal
 // follow export_score_audio(). encoder_factory is the export_score_audio() test seam.
-AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrView output_path, loia::UniqueFn<bool() const> cancelled,
-                                     loia::Optional<loia::FnRef<EncoderFactory>> encoder_factory = loia::nullopt,
-                                     bool remove_on_encoder_failure = true);
+engrave::Result<AudioRenderStats> run_prepared_audio(PreparedAudioRender &prepared, loia::StrView output_path,
+                                                     loia::UniqueFn<bool() const> cancelled,
+                                                     loia::Optional<loia::FnRef<EncoderFactory>> encoder_factory = loia::nullopt,
+                                                     bool remove_on_encoder_failure = true);
 
 // Lists the selected score's parts, their instrument tracks (one per
 // InstrumentTrackId, including instrument changes) and chord-symbol

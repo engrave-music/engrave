@@ -122,10 +122,11 @@ int export_probe(int argc, char **argv, loia::Optional<loia::Box<engrave::Engine
     if (!document) return fail(document.error().message.c_str());
     auto &context = engrave::DocAccess::context(**document);
     auto *master = engrave::DocAccess::master_score(**document);
-    loia::String error;
-    if (!music::initialize_engine_audio(context.audio(), music::EngineAudioSetup{loia::Vec<loia::String>::of(loia::String(argv[2])), rate},
-                                        &error))
-        return fail(error.c_str());
+    const auto initialized =
+        music::initialize_engine_audio(context.audio(), music::EngineAudioSetup{loia::Vec<loia::String>::of(loia::String(argv[2])), rate});
+    if (!initialized) return fail(initialized.error().message.c_str());
+    // Keep diagnostic projections complete, including muted tracks. Measurements exercise normal export.
+    request.full_playback = !measure;
     if (request.excerpt_id >= 0) {
         if (auto res = music::generate_score_excerpts(master); !res.has_value()) {
             return fail(res.error().message.c_str());
@@ -219,13 +220,13 @@ int export_probe(int argc, char **argv, loia::Optional<loia::Box<engrave::Engine
                     release_batches[(release_batches.size() * 95 - 1) / 100], release_batches.back());
     }
     if (cancel_phase) {
-        if (result.failure != music::AudioRenderResult::Failure::CANCELLED || observed == loia::TimePoint{} ||
+        if (result || result.error().code != engrave::ErrorCode::CANCELLED || observed == loia::TimePoint{} ||
             engrave::fs::exists(engrave::fs::join(dir, "audio.wav")))
             return fail("cancellation did not complete at requested phase");
         stats.print("request_to_observed_ms {:.12g}\nobserved_to_return_ms {:.12g}\nrequest_to_return_ms {:.12g}\n",
                     milliseconds(requested, observed), milliseconds(observed, returned), milliseconds(requested, returned));
-    } else if (!result.ok)
-        return fail(result.error.c_str());
+    } else if (!result)
+        return fail(result.error().message.c_str());
 #ifdef _WIN32
     PROCESS_MEMORY_COUNTERS counters{};
     if (!GetProcessMemoryInfo(GetCurrentProcess(), &counters, sizeof(counters))) return fail("GetProcessMemoryInfo failed");
@@ -260,7 +261,7 @@ int export_probe(int argc, char **argv, loia::Optional<loia::Box<engrave::Engine
 #ifdef _MSC_FULL_VER
     meta.print("msvc {}\n", static_cast<long long>(_MSC_FULL_VER));
 #endif
-    meta.print("rate {}\nframes {}\nchannels 2\nsample_format FLOAT32\n", rate, result.frames);
+    meta.print("rate {}\nframes {}\nchannels 2\nsample_format FLOAT32\n", rate, result ? result->frames : 0);
     stats.close();
     meta.close();
     if (!stats.ok || !meta.ok) return fail("report write failed");

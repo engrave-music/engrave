@@ -1,3 +1,7 @@
+module;
+
+#include <loia/macros/try.h>
+
 module engrave;
 
 import loia;
@@ -26,13 +30,10 @@ Result<void> Engine::set_soundfonts(const loia::Vec<loia::String> &files) {
         retained.push_back({loia::move(frozen->path), loia::move(*abs)});
     }
     if (!retained.empty()) {
-        loia::String error;
         loia::Vec<loia::String> paths;
         paths.reserve(retained.size());
         for (const auto &font : retained) paths.push_back(font.path);
-        if (!music::validate_engine_soundfonts(paths.as_span(), &error)) {
-            return loia::Unexpected(Error{ErrorCode::INVALID_INPUT, error});
-        }
+        LOIA_TRY_VOID(music::validate_engine_soundfonts(paths.as_span()));
     }
     DocAccess::engine_state(*this).soundfonts.swap(retained);
     return {};

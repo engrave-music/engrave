@@ -22,6 +22,9 @@ using namespace muse::audio;
 using namespace mu::engraving;
 
 namespace music {
+using engrave::ErrorCode;
+using engrave::fail;
+
 namespace {
 constexpr sample_rate_t k_default_sample_rate = 44100;
 constexpr samples_t k_samples_per_channel = 4096;
@@ -243,26 +246,19 @@ void set_engine_audio_midi_event_hook(EngineAudio &audio, EngineAudioMidiEventHo
     audio.state().midi_out_port.hook = loia::move(hook);
 }
 
-bool validate_engine_soundfonts(loia::Span<const loia::String> soundfont_paths, loia::String *error) {
-    const auto fail = [error](loia::String message) {
-        if (error) {
-            *error = loia::move(message);
-        }
-        return false;
-    };
-
+engrave::Result<void> validate_engine_soundfonts(loia::Span<const loia::String> soundfont_paths) {
     if (soundfont_paths.empty()) {
-        return fail("no SoundFont was given (one .sf2 or .sf3 file is needed)");
+        return fail(ErrorCode::INVALID_INPUT, "no SoundFont was given (one .sf2 or .sf3 file is needed)");
     }
     for (const loia::String &path : soundfont_paths) {
         if (path.empty() || !synth::is_sound_font(path)) {
-            return fail(loia::format("SoundFont must be an existing .sf2 or .sf3 file: {}", path));
+            return fail(ErrorCode::INVALID_INPUT, loia::format("SoundFont must be an existing .sf2 or .sf3 file: {}", path));
         }
     }
 
     // Uri::fromLocalFile() resolves the absolute path through the engine's file system.
     if (!io::file_system()) {
-        return fail("native runtime (NativeFileSystem) is not initialised; create the EngineContext first");
+        return fail(ErrorCode::INVALID_INPUT, "native runtime (NativeFileSystem) is not initialised; create the EngineContext first");
     }
 
     // Parser errors must reach the logger, not FluidSynth's default stdout sink.
@@ -273,35 +269,34 @@ bool validate_engine_soundfonts(loia::Span<const loia::String> soundfont_paths, 
     loia::FlatMap<loia::String, loia::String> names;
     for (const loia::String &path : soundfont_paths) {
         const auto parsed = synth::FluidSoundFontParser::parse_sound_font(path);
-        if (!parsed) return fail(loia::format("failed to load SoundFont '{}'", path));
+        if (!parsed) return fail(ErrorCode::INVALID_INPUT, loia::format("failed to load SoundFont '{}'", path));
         const auto [it, inserted] = names.emplace(parsed->name, path);
-        if (!inserted && it->second != path) return fail(loia::format("SoundFonts have the same resource name: {}", parsed->name));
+        if (!inserted && it->second != path)
+            return fail(ErrorCode::INVALID_INPUT, loia::format("SoundFonts have the same resource name: {}", parsed->name));
     }
-    return true;
+    return {};
 }
 
-bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, loia::String *error) {
+engrave::Result<void> initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup) {
     EngineAudio::State &state = audio.state();
-    const auto fail = [error](loia::String message) {
-        if (error) *error = loia::move(message);
-        return false;
-    };
     const loia::Span<const loia::String> soundfont_paths = setup.soundfonts;
     // A live render session borrows the repository, its cached fonts and the configuration.
-    if (state.render_active.load(loia::MemoryOrder::Acquire)) return fail("cannot change the audio setup while an audio render is active");
-    if (setup.audio_threads < 0) return fail(loia::format("audio thread count must not be negative: {}", setup.audio_threads));
+    if (state.render_active.load(loia::MemoryOrder::Acquire))
+        return fail(ErrorCode::INVALID_INPUT, "cannot change the audio setup while an audio render is active");
+    if (setup.audio_threads < 0)
+        return fail(ErrorCode::INVALID_INPUT, loia::format("audio thread count must not be negative: {}", setup.audio_threads));
     const loia::Vec<loia::String> soundfont_paths_vec(soundfont_paths.begin(), soundfont_paths.end());
     if (state.services_initialized) {
         if (!state.resources.soundfont_id.empty() && state.resources.soundfont_paths_value == soundfont_paths_vec &&
             state.sample_rate_value == setup.sample_rate) {
             state.audio_threads = setup.audio_threads;
-            return true;
+            return {};
         }
-        if (state.sample_rate_value != setup.sample_rate) return fail("audio sample rate is fixed");
+        if (state.sample_rate_value != setup.sample_rate) return fail(ErrorCode::INVALID_INPUT, "audio sample rate is fixed");
     }
     if (setup.sample_rate < 8000 || setup.sample_rate > 192000)
-        return fail(loia::format("audio sample rate must be between 8000 and 192000 Hz: {}", setup.sample_rate));
-    if (!validate_engine_soundfonts(soundfont_paths, error)) return false;
+        return fail(ErrorCode::INVALID_INPUT, loia::format("audio sample rate must be between 8000 and 192000 Hz: {}", setup.sample_rate));
+    LOIA_TRY_VOID(validate_engine_soundfonts(soundfont_paths));
 
     if (!state.services_initialized) {
         // Configuration and effects services live with the engine; each render
@@ -344,7 +339,7 @@ bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, 
         auto it = soundfonts.find(uri);
         if (it == soundfonts.end()) {
             restore();
-            return fail(loia::format("failed to load SoundFont '{}'", path));
+            return fail(ErrorCode::INVALID_INPUT, loia::format("failed to load SoundFont '{}'", path));
         }
 
         const AudioResourceMeta *found = nullptr;
@@ -356,7 +351,7 @@ bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, 
         }
         if (!found) {
             restore();
-            return fail(loia::format("SoundFont '{}' is not available as an audio input resource", path));
+            return fail(ErrorCode::INVALID_INPUT, loia::format("SoundFont '{}' is not available as an audio input resource", path));
         }
 
         AudioInputParams input;
@@ -374,14 +369,14 @@ bool initialize_engine_audio(EngineAudio &audio, const EngineAudioSetup &setup, 
     state.resources.soundfont_id = loia::move(default_id);
     state.audio_threads = setup.audio_threads;
 
-    return true;
+    return {};
 }
 
-bool initialize_engine_audio(EngineAudio &audio, loia::StrView soundfont_path, loia::String *error) {
+engrave::Result<void> initialize_engine_audio(EngineAudio &audio, loia::StrView soundfont_path) {
     EngineAudioSetup setup;
     setup.soundfonts.push_back(loia::String(soundfont_path));
     setup.sample_rate = ::music::k_default_sample_rate;
-    return initialize_engine_audio(audio, setup, error);
+    return initialize_engine_audio(audio, setup);
 }
 
 bool engine_audio_initialized(const EngineAudio &audio) {
@@ -400,28 +395,64 @@ loia::String engine_soundfont_resource_id(const EngineAudio &audio) { return aud
 
 loia::String engine_soundfont_uri(const EngineAudio &audio) { return audio.state().resources.soundfont_uri; }
 
-loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(EngineAudio &audio, MasterScore *master,
-                                                                           const AudioRenderRequest &request) {
+namespace {
+using AudioTrackPlan = loia::FlatMap<InstrumentTrackId, EngineAudioTrackParams>;
+
+engrave::Result<AudioTrackPlan> resolve_audio_tracks(MasterScore *master, const AudioRenderRequest &request, loia::usize font_count) {
+    LOIA_TRY_LET(const auto tracks, engine_audio_tracks(master, request.excerpt_id));
+    // Solo is a property of the complete public mix, even for hidden or chord-symbol
+    // tracks. Validate every source before removing anything from that mix.
+    AudioTrackPlan plan;
+    bool has_solo = false;
+    for (loia::usize i = 0; i < tracks.size(); ++i) {
+        const auto &id = tracks[i].id;
+        const auto mix = i < request.tracks.size() ? request.tracks[i] : EngineAudioTrackParams{};
+        if (mix.soundfont >= 0 && static_cast<loia::usize>(mix.soundfont) >= font_count) {
+            return fail(ErrorCode::ENGINE_FAILURE, "track names an unknown SoundFont");
+        }
+        if (id != playback_metronome_track_id() && mix.solo) has_solo = true;
+        plan.emplace(id, mix);
+    }
+
+    loia::FlatSet<ID> visible_parts;
+    if (request.excerpt_id >= 0) {
+        // engine_audio_tracks validated this excerpt and its ownership. An instrument
+        // change present only on a visible master part keeps the old neutral mix.
+        const auto *excerpt = master->excerpts()[request.excerpt_id]->excerpt_score();
+        for (const Part *part : excerpt->parts()) {
+            if (!part || !part->is_visible()) continue;
+            visible_parts.insert(part->id());
+            if (const Part *source = master->part_by_id(part->id())) {
+                for (const auto &id : source->instrument_track_id_list()) {
+                    if (id.is_valid()) plan.emplace(id, EngineAudioTrackParams{});
+                }
+            }
+        }
+    }
+
+    plan.erase_if([&](const auto &entry) {
+        const auto &[id, mix] = entry;
+        return mix.muted || (has_solo && !mix.solo) || is_playback_chord_symbols_track(id) || id == playback_metronome_track_id() ||
+               (request.excerpt_id >= 0 && !visible_parts.contains(id.part_id));
+    });
+    return plan;
+}
+} // namespace
+
+engrave::Result<PreparedAudioRender> prepare_score_audio(EngineAudio &audio, MasterScore *master, const AudioRenderRequest &request) {
     ScopedDenormalGuard denormal_guard;
     // Setup timings start from zero here and travel with the render to the run's report.
     OfflineTiming::current() = {};
-    const auto fail = [](AudioRenderResult::Failure kind, loia::String message) {
-        AudioRenderResult result;
-        result.failure = kind;
-        result.error = loia::move(message);
-        return loia::Unexpected(loia::move(result));
-    };
-
     EngineAudio::State &state = audio.state();
     if (!state.services_initialized || state.resources.soundfont_id.empty()) {
-        return fail(AudioRenderResult::Failure::ENGINE_FAILURE, "audio engine is not initialised");
+        return fail(ErrorCode::ENGINE_FAILURE, "audio engine is not initialised");
     }
     if (!master) {
-        return fail(AudioRenderResult::Failure::ENGINE_FAILURE, "score is null");
+        return fail(ErrorCode::ENGINE_FAILURE, "score is null");
     }
     // Declared first so a failed setup releases the lane only after the partial session is gone.
     auto render = loia::make_box<PreparedAudioRender::Impl>(state);
-    if (!render->acquire_lane()) return fail(AudioRenderResult::Failure::RESOURCE_LIMIT, "another audio render is already active");
+    if (!render->acquire_lane()) return fail(ErrorCode::RESOURCE_LIMIT, "another audio render is already active");
 
     bool cancelled = false;
     const auto poll = [&] {
@@ -432,41 +463,15 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
         return cancelled;
     };
     OfflineCancellation cancellation_scope(poll);
-    const auto abort_setup = [&]() { return fail(AudioRenderResult::Failure::CANCELLED, "audio render cancelled during setup"); };
+    const auto abort_setup = [&]() { return fail(ErrorCode::CANCELLED, "audio render cancelled during setup"); };
     if (poll()) return abort_setup();
 
     loia::Optional<OfflineTimer> setup_timer(loia::in_place, OfflineTiming::current().setup);
-    MasterScore *master_score = master;
-    // Excerpt selection mutes every master part that is absent from, or
-    // invisible in, the excerpt (masternotation.cpp:748-770).
-    loia::FlatSet<ID> muted_parts;
-    bool excerpt_selected = false;
-    if (request.excerpt_id >= 0) {
-        const auto &excerpts = master_score->excerpts();
-        if (static_cast<loia::usize>(request.excerpt_id) >= excerpts.size()) {
-            return fail(AudioRenderResult::Failure::ENGINE_FAILURE, "excerpt id is out of range");
-        }
-
-        const Excerpt *excerpt = excerpts[static_cast<loia::usize>(request.excerpt_id)];
-        if (!excerpt) {
-            return fail(AudioRenderResult::Failure::ENGINE_FAILURE, "excerpt entry is null");
-        }
-
-        const Score *excerpt_score = excerpt->excerpt_score();
-        if (!excerpt_score || excerpt_score->master_score() != master_score) {
-            return fail(AudioRenderResult::Failure::ENGINE_FAILURE, "excerpt has no score owned by this master score");
-        }
-
-        for (const Part *part : master_score->parts()) {
-            if (!part) {
-                continue;
-            }
-            const Part *excerpt_part = excerpt_score->part_by_id(part->id());
-            if (!excerpt_part || !excerpt_part->is_visible()) {
-                muted_parts.insert(part->id());
-            }
-        }
-        excerpt_selected = true;
+    LOIA_TRY_LET(const auto plan, resolve_audio_tracks(master, request, state.resources.font_inputs.size()));
+    loia::Optional<PlaybackScope> scope;
+    if (!request.full_playback) {
+        scope.emplace();
+        for (const auto &[id, mix] : plan) scope->insert(id);
     }
 
     // The export's flat MPE store, one track per walk track in id order. Sources borrow it only while
@@ -492,19 +497,19 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
             };
         }
 #endif
-        auto built = builder.build(master_score, loia::FnRef<bool()>(checkpoint));
+        auto built = builder.build(master, loia::FnRef<bool()>(checkpoint), loia::nullopt, scope);
         if (!built) {
             if (built.error().kind == PlaybackBuildError::Kind::Cancelled) {
                 return abort_setup();
             }
-            return fail(AudioRenderResult::Failure::RESOURCE_LIMIT, loia::String(loia::StrView(built.error().message)));
+            return fail(ErrorCode::RESOURCE_LIMIT, loia::String(loia::StrView(built.error().message)));
         }
         playback = loia::move(*built);
     }
     if (poll()) return abort_setup();
 
     if (playback.tracks.empty()) {
-        return fail(AudioRenderResult::Failure::INVALID_SCORE, "score has no playable tracks");
+        return fail(ErrorCode::INVALID_ARGUMENT, "score has no playable tracks");
     }
 
     // Repeat-expanded play time plus the upstream 3 s tail
@@ -516,15 +521,15 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
     // with muse::secs_to_msecs(), which rounds (global/types/secs.h:33), so the
     // conversion is spelled out here: the truncation is what fixes the render
     // length in whole milliseconds, and therefore the exact frame count.
-    const int last_utick = master_score->repeat_list(request.use_repeats).ticks();
-    const double play_time = master_score->utick2utime(last_utick);
+    const int last_utick = master->repeat_list(request.use_repeats).ticks();
+    const double play_time = master->utick2utime(last_utick);
     const msecs_t total_duration_ms = msecs_t(static_cast<loia::i64>((play_time + ::music::k_playback_tail_secs) * 1000.0));
     // Compare the raw value: msecs_t is a number_t<int64_t> since 5.0 and its
     // operator<=(T) / operator<=(number_t<T>) overloads are equally viable for an
     // int literal (C2666). The meaning is unchanged - a non-positive millisecond
     // duration means the score has nothing to play.
     if (total_duration_ms.raw() <= 0) {
-        return fail(AudioRenderResult::Failure::INVALID_SCORE, "score has no audio duration");
+        return fail(ErrorCode::INVALID_ARGUMENT, "score has no audio duration");
     }
 
     // 4.7.6 wrote (msecs * 1000 * rate) / 1000000 output frames. The writer
@@ -540,10 +545,9 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
     const double duration_secs_value = static_cast<double>(total_duration_ms) / 1000.0;
     const loia::u64 projected_bytes = projected_audio_bytes(request.format, duration_secs_value, state.sample_rate_value);
     if (projected_bytes > ::music::k_audio_output_limit) {
-        return fail(AudioRenderResult::Failure::RESOURCE_LIMIT,
-                    loia::format("projected {} output of {} min (~{} MiB) exceeds the 1 GiB audio export limit",
-                                 audio_format_name(request.format), static_cast<int>(duration_secs_value / 60.0),
-                                 projected_bytes / (1024 * 1024)));
+        return fail(ErrorCode::RESOURCE_LIMIT, loia::format("projected {} output of {} min (~{} MiB) exceeds the 1 GiB audio export limit",
+                                                            audio_format_name(request.format), static_cast<int>(duration_secs_value / 60.0),
+                                                            projected_bytes / (1024 * 1024)));
     }
 
     // Destroyed before `playback` on a failed setup, as the graph always was.
@@ -559,35 +563,7 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
         session->set_parallelism(state.synthesis_pool->get(), threads);
     }
 
-    // The public mix is indexed by the same deterministic track list that
-    // score_audio_tracks reports. Keep the list for the selected excerpt: for
-    // a part export it contains only the excerpt's parts, while master tracks
-    // outside it keep neutral values and are muted below.
-    auto mix_tracks_res = engine_audio_tracks(master_score, request.excerpt_id);
-    if (!mix_tracks_res) {
-        return fail(AudioRenderResult::Failure::ENGINE_FAILURE, loia::move(mix_tracks_res.error().message));
-    }
-    const loia::Vec<ScoreAudioTrackInfo> &mix_tracks = *mix_tracks_res;
-    loia::FlatMap<InstrumentTrackId, loia::usize> mix_index;
-    for (loia::usize index = 0; index < mix_tracks.size(); ++index) {
-        mix_index.emplace(mix_tracks[index].id, index);
-    }
-    const auto track_params = [&request](loia::usize index) {
-        return index < request.tracks.size() ? request.tracks[index] : EngineAudioTrackParams{};
-    };
-
-    // updateSoloMuteStates() derives forceMute from any non-metronome solo.
-    bool has_solo = false;
-    for (loia::usize index = 0; index < mix_tracks.size(); ++index) {
-        if (mix_tracks[index].id == playback_metronome_track_id()) {
-            continue;
-        }
-        if (track_params(index).solo) {
-            has_solo = true;
-            break;
-        }
-    }
-
+    if (request.inspect_playback) request.inspect_playback(playback);
     // Deterministic track order: upstream iterates the unordered track set, but
     // deterministic ids/mix order are needed for byte-identical exports. The
     // store is sorted by id.
@@ -610,39 +586,12 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
     loia::Optional<OfflineTimer> tracks_timer(loia::in_place, OfflineTiming::current().tracks);
     for (const auto &[track_id, events] : playback.tracks) {
         if (poll()) return abort_setup();
-        if (!events.setup.is_valid()) {
-            continue;
-        }
-
-        const bool is_metronome = track_id == playback_metronome_track_id();
-        const bool is_chord_symbols = is_playback_chord_symbols_track(track_id);
-
-        const auto index = mix_index.find(track_id);
-        EngineAudioTrackParams mix;
-        if (index != mix_index.end()) {
-            mix = track_params(index->second);
-        }
-
-        // Fold forceMute as PlaybackController::updateSoloMuteStates does:
-        // params.muted = mute || forceMute (the engine only honours
-        // ControlParams::muted, nodes/automationcontrolnode.cpp:49-52).
-        // Chord-symbol and metronome tracks are force-muted because chord
-        // playback and the metronome are off.
-        const bool force_mute = !is_metronome && has_solo && !mix.solo;
-
+        // A full diagnostic model can also contain muted tracks. A note-free
+        // track produces neither a FluidSynth voice nor a MIDI observer event.
+        const auto entry = plan.find(track_id);
+        if (entry == plan.end() || !events.setup.is_valid() || events.notes.empty()) continue;
+        const auto &mix = entry->second;
         const int font = mix.soundfont < 0 ? 0 : mix.soundfont;
-        if (static_cast<loia::usize>(font) >= state.resources.font_inputs.size()) {
-            return fail(AudioRenderResult::Failure::ENGINE_FAILURE, "track names an unknown SoundFont");
-        }
-
-        // Muted tracks never run FluidTrack::process() and note-free tracks
-        // trigger neither a FluidSynth voice nor a MIDI observer event
-        // (last_staff_ remains -1), so skip instantiating a synth for them.
-        const bool muted =
-            mix.muted || force_mute || is_chord_symbols || is_metronome || (excerpt_selected && muted_parts.count(track_id.part_id) > 0);
-        if (muted || events.notes.empty()) {
-            continue;
-        }
 
         TrackParams params;
         params.source = state.resources.font_inputs[static_cast<loia::usize>(font)];
@@ -669,14 +618,14 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
         const double send = request.reverb ? request.reverb_send : 0.0;
         params.aux_sends = loia::Vec<AuxSendParams>::of(AuxSendParams{static_cast<gain_t>(send), true}, AuxSendParams{0.0f, true});
 
-        const loia::String name = track_name(master_score, track_id);
+        const loia::String name = track_name(master, track_id);
         const loia::Expected<void, loia::String> added = session->add_track(name, events, params);
         if (poll()) return abort_setup();
         if (!added) {
             if (const auto &limit = session->store_limit()) {
-                return fail(AudioRenderResult::Failure::RESOURCE_LIMIT, loia::String(loia::StrView(limit->message)));
+                return fail(ErrorCode::RESOURCE_LIMIT, loia::String(loia::StrView(limit->message)));
             }
-            return fail(AudioRenderResult::Failure::ENGINE_FAILURE, loia::format("addTrack failed: {}", added.error()));
+            return fail(ErrorCode::ENGINE_FAILURE, loia::format("addTrack failed: {}", added.error()));
         }
     }
 
@@ -699,10 +648,10 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
     TrackParams reverb_params;
     reverb_params.fx_chain = make_reverb_fx_chain();
     if (const auto aux = session->add_aux_track(::music::k_reverb_track_name, reverb_params); !aux) {
-        return fail(AudioRenderResult::Failure::ENGINE_FAILURE, loia::format("addAuxTrack failed: {}", aux.error()));
+        return fail(ErrorCode::ENGINE_FAILURE, loia::format("addAuxTrack failed: {}", aux.error()));
     }
     if (const auto aux = session->add_aux_track(::music::k_aux_track_name, TrackParams()); !aux) {
-        return fail(AudioRenderResult::Failure::ENGINE_FAILURE, loia::format("addAuxTrack failed: {}", aux.error()));
+        return fail(ErrorCode::ENGINE_FAILURE, loia::format("addAuxTrack failed: {}", aux.error()));
     }
 
     aux_timer.reset();
@@ -727,20 +676,14 @@ loia::Expected<PreparedAudioRender, AudioRenderResult> prepare_score_audio(Engin
     return prepared;
 }
 
-AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrView output_path, loia::UniqueFn<bool() const> cancel,
-                                     loia::Optional<loia::FnRef<EncoderFactory>> encoder_factory, bool remove_on_encoder_failure) {
+engrave::Result<AudioRenderStats> run_prepared_audio(PreparedAudioRender &prepared, loia::StrView output_path,
+                                                     loia::UniqueFn<bool() const> cancel,
+                                                     loia::Optional<loia::FnRef<EncoderFactory>> encoder_factory,
+                                                     bool remove_on_encoder_failure) {
     ScopedDenormalGuard denormal_guard;
     OfflineTimingReport timing_report;
-    AudioRenderResult result;
-    const auto fail = [&result](AudioRenderResult::Failure kind, loia::String message) {
-        result.ok = false;
-        result.failure = kind;
-        result.error = loia::move(message);
-        return result;
-    };
-
-    if (!prepared.ready()) return fail(AudioRenderResult::Failure::ENGINE_FAILURE, "audio render was not prepared or has already run");
-    if (output_path.empty()) return fail(AudioRenderResult::Failure::ENGINE_FAILURE, "output path is empty");
+    if (!prepared.ready()) return fail(ErrorCode::ENGINE_FAILURE, "audio render was not prepared or has already run");
+    if (output_path.empty()) return fail(ErrorCode::ENGINE_FAILURE, "output path is empty");
     PreparedAudioRender::Impl &render = **prepared.impl;
     EngineAudio::State &state = render.state;
     OfflineTiming::current() = render.timing;
@@ -776,8 +719,7 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrVie
     io::StreamingFileDevice device(output_path, render.max_bytes, render.max_write_bytes, device_cancelled);
 
     if (!device.open(io::IODevice::WRITE_ONLY)) {
-        return fail(AudioRenderResult::Failure::IO,
-                    loia::format("cannot write {} output: '{}'", audio_format_name(render.format), output_path));
+        return fail(ErrorCode::IO, loia::format("cannot write {} output: '{}'", audio_format_name(render.format), output_path));
     }
     auto cleanup = loia::make_defer([&] {
         device.close();
@@ -808,99 +750,80 @@ AudioRenderResult run_prepared_audio(PreparedAudioRender &prepared, loia::StrVie
     if (poll()) {
         cleanup.dismiss();
         if (const auto remove_error = remove_output())
-            return fail(AudioRenderResult::Failure::IO, loia::format("cannot remove cancelled audio output: {}", *remove_error));
-        return fail(AudioRenderResult::Failure::CANCELLED, "audio render cancelled");
+            return fail(ErrorCode::IO, loia::format("cannot remove cancelled audio output: {}", *remove_error));
+        return fail(ErrorCode::CANCELLED, "audio render cancelled");
     }
 
     if (const auto &limit = session->store_limit()) {
         cleanup.dismiss();
         if (const auto remove_error = remove_output()) {
-            return fail(AudioRenderResult::Failure::IO,
-                        loia::format("cannot remove over-budget audio output: '{}': {}", output_path, *remove_error));
+            return fail(ErrorCode::IO, loia::format("cannot remove over-budget audio output: '{}': {}", output_path, *remove_error));
         }
-        return fail(AudioRenderResult::Failure::RESOURCE_LIMIT, loia::String(loia::StrView(limit->message)));
+        return fail(ErrorCode::RESOURCE_LIMIT, loia::String(loia::StrView(limit->message)));
     }
 
     if (device.limit_exceeded()) {
         cleanup.dismiss();
         if (const auto remove_error = remove_output()) {
-            return fail(AudioRenderResult::Failure::IO,
-                        loia::format("cannot remove over-budget audio output: '{}': {}", output_path, *remove_error));
+            return fail(ErrorCode::IO, loia::format("cannot remove over-budget audio output: '{}': {}", output_path, *remove_error));
         }
-        return fail(AudioRenderResult::Failure::RESOURCE_LIMIT, "audio intermediate byte limit exceeded");
+        return fail(ErrorCode::RESOURCE_LIMIT, "audio intermediate byte limit exceeded");
     }
 
     if (!write_ret || device.has_error()) {
         cleanup.dismiss();
         if (remove_on_encoder_failure) {
             if (const auto remove_error = remove_output()) {
-                return fail(AudioRenderResult::Failure::IO,
-                            loia::format("cannot remove failed audio output: '{}': {}", output_path, *remove_error));
+                return fail(ErrorCode::IO, loia::format("cannot remove failed audio output: '{}': {}", output_path, *remove_error));
             }
         }
         // SoundTrackWriter fails when an encoder could not be created or
         // stopped accepting data, e.g. the destination is not writable, and
         // its message has no context. Name the format and path as well.
         const loia::StrView detail = device.has_error() ? loia::StrView(device.error_string()) : loia::StrView(write_ret.error());
-        return fail(device.has_error() ? AudioRenderResult::Failure::IO : AudioRenderResult::Failure::ENGINE_FAILURE,
+        return fail(device.has_error() ? ErrorCode::IO : ErrorCode::ENGINE_FAILURE,
                     loia::format("{} encoder failed ({}): '{}'", audio_format_name(render.format), detail, output_path));
     }
 
-    result.ok = true;
-    result.frames = render.total_frames;
-    result.play_time_secs = render.play_time;
-    result.duration_secs = render.duration_secs;
     const auto size = engrave::fs::file_size(output_path);
     if (!size) {
         cleanup.dismiss();
         if (remove_on_encoder_failure) {
             if (const auto remove_error = remove_output()) {
-                return fail(AudioRenderResult::Failure::IO,
+                return fail(ErrorCode::IO,
                             loia::format("cannot remove audio output after size error: '{}': {}", output_path, *remove_error));
             }
         }
-        return fail(AudioRenderResult::Failure::IO,
-                    loia::format("cannot determine audio output size: '{}': {}", output_path, size.error().message));
+        return fail(ErrorCode::IO, loia::format("cannot determine audio output size: '{}': {}", output_path, size.error().message));
     }
-    result.bytes = *size;
-    if (result.bytes == 0) {
+    if (*size == 0) {
         cleanup.dismiss();
         if (remove_on_encoder_failure) {
             if (const auto remove_error = remove_output()) {
-                return fail(AudioRenderResult::Failure::IO,
-                            loia::format("cannot remove empty audio output: '{}': {}", output_path, *remove_error));
+                return fail(ErrorCode::IO, loia::format("cannot remove empty audio output: '{}': {}", output_path, *remove_error));
             }
         }
-        result.ok = false;
-        result.failure = AudioRenderResult::Failure::ENGINE_FAILURE;
-        result.error = "audio export reported success but wrote no data";
-        return result;
+        return fail(ErrorCode::ENGINE_FAILURE, "audio export reported success but wrote no data");
     }
 
     cleanup.dismiss();
-    return result;
+    return AudioRenderStats{render.total_frames, render.play_time, render.duration_secs, *size};
 }
 
-AudioRenderResult export_score_audio(EngineAudio &audio, MasterScore *master, const AudioRenderRequest &request) {
-    if (request.output_path.empty()) {
-        AudioRenderResult result;
-        result.failure = AudioRenderResult::Failure::ENGINE_FAILURE;
-        result.error = "output path is empty";
-        return result;
-    }
-    auto prepared = prepare_score_audio(audio, master, request);
-    if (!prepared) return loia::move(prepared.error());
+engrave::Result<AudioRenderStats> export_score_audio(EngineAudio &audio, MasterScore *master, const AudioRenderRequest &request) {
+    if (request.output_path.empty()) return fail(ErrorCode::ENGINE_FAILURE, "output path is empty");
+    LOIA_TRY_LET(auto prepared, prepare_score_audio(audio, master, request));
     loia::UniqueFn<bool() const> cancelled;
     if (request.cancelled) cancelled = [&request] { return request.cancelled(); };
     loia::Optional<loia::FnRef<EncoderFactory>> factory;
     if (request.encoder_factory) factory.emplace(request.encoder_factory);
-    return run_prepared_audio(*prepared, request.output_path, loia::move(cancelled), factory,
+    return run_prepared_audio(prepared, request.output_path, loia::move(cancelled), factory,
                               /*remove_on_encoder_failure=*/false);
 }
 
 engrave::Result<loia::Vec<ScoreAudioTrackInfo>> engine_audio_tracks(MasterScore *master, int excerpt_id) {
     if (!master) {
-        return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "engine_audio_tracks: master score is null"});
+        return fail(ErrorCode::INVALID_ARGUMENT, "engine_audio_tracks: master score is null");
     }
 
     LOIA_TRY_LET(mu::engraving::Score * selected, select_score(master, excerpt_id));

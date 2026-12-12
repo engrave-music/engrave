@@ -84,7 +84,7 @@ struct PlaybackWalk {
             for (const auto &pair : part->instruments()) {
                 if (checkpoint()) return false;
                 InstrumentTrackId track_id{part->id(), pair.second->id()};
-                if (!track_id.is_valid() || store.contains(track_id)) {
+                if (!track_id.is_valid() || !store.selected(track_id) || store.contains(track_id)) {
                     continue;
                 }
 
@@ -95,9 +95,9 @@ struct PlaybackWalk {
                 if (store.stopped()) return false;
             }
 
-            if (part->has_chord_symbol()) {
-                InstrumentTrackId track_id = playback_chord_symbols_track_id(part->id());
-                store.resolve_setup(track_id, [&](muse::mpe::PlaybackSetupData &setup_data) {
+            const auto chords = playback_chord_symbols_track_id(part->id());
+            if (store.selected(chords) && part->has_chord_symbol()) {
+                store.resolve_setup(chords, [&](muse::mpe::PlaybackSetupData &setup_data) {
                     setup_resolver.resolve_chord_symbols_setup_data(part->instrument(), setup_data);
                     setup_data.score_id = score_id;
                 });
@@ -129,10 +129,12 @@ struct PlaybackWalk {
                 continue;
             }
 
+            // The shared context above must see every staff. Only extract and freeze layers
+            // for tracks that will consume them, including individual instrument changes.
             InstrumentTrackIdSet track_ids = part->instrument_track_id_set();
-            if (part->has_chord_symbol()) {
-                track_ids.insert(playback_chord_symbols_track_id(part->id()));
-            }
+            track_ids.erase_if([&](const auto &id) { return !store.selected(id); });
+            const auto chords = playback_chord_symbols_track_id(part->id());
+            if (store.selected(chords) && part->has_chord_symbol()) track_ids.insert(chords);
 
             if (track_ids.empty()) {
                 continue;
@@ -181,7 +183,8 @@ struct PlaybackWalk {
                 continue;
             }
 
-            InstrumentTrackId track_id = playback_chord_symbols_track_id(item->part()->id());
+            const auto track_id = playback_chord_symbols_track_id(item->part()->id());
+            if (!store.selected(track_id)) continue;
 
             muse::mpe::ArticulationsProfilePtr profile = default_articulation_profile(track_id);
             if (!profile) {
@@ -244,9 +247,9 @@ struct PlaybackWalk {
                 }
             }
 
-            if (item->is_rest_family()) {
-                continue;
-            }
+            // A repeat placeholder can use another instrument. Select the referenced
+            // event at its source tick, after walking the repeat with its time offset.
+            if (item->is_rest_family() || !store.selected(track_id)) continue;
 
             muse::mpe::ArticulationsProfilePtr profile = default_articulation_profile(track_id);
             if (!profile) {
@@ -374,7 +377,7 @@ struct PlaybackWalk {
                     }
                 }
 
-                if (metronome_enabled) {
+                if (metronome_enabled && store.selected(playback_metronome_track_id())) {
                     store.emit(playback_metronome_track_id(), [&](auto &track, auto &progress) {
                         renderer.render_metronome(score, measure, tick_position_offset, metronome_profile, track, progress);
                     });
@@ -419,6 +422,7 @@ bool track_less(const loia::Pair<InstrumentTrackId, muse::mpe::TrackEvents> &ent
 
 struct FlatStore {
     PlaybackScore &score;
+    const loia::Optional<PlaybackScope> &scope;
     muse::mpe::FreezeProgress progress;
     loia::Optional<loia::FnRef<bool()>> on_grow = loia::nullopt;
     bool budget_stopped = false;
@@ -430,6 +434,8 @@ struct FlatStore {
             budget_stopped = true;
         }
     }
+
+    bool selected(const InstrumentTrackId &id) const { return !scope || scope->contains(id); }
 
     bool contains(const InstrumentTrackId &track_id) const { return score.find(track_id) != nullptr; }
 
@@ -453,7 +459,7 @@ struct FlatStore {
 
     template <class Walk>
     void apply_context(const InstrumentTrackId &track_id, const PlaybackPartData &data, const Walk &walk, bool) {
-        if (stopped()) return;
+        if (stopped() || !selected(track_id)) return;
         muse::mpe::TrackEvents &track = score.track(track_id);
         muse::mpe::freeze_dynamics(track, data.dynamics, progress);
         check_grow();
@@ -477,7 +483,8 @@ struct FlatStore {
 
     template <class Render>
     void emit(const InstrumentTrackId &track_id, Render &&render) {
-        if (stopped()) return;
+        if (stopped() || !selected(track_id)) return;
+        ++score.renderer_calls;
         render(score.track(track_id), progress);
         check_grow();
     }
@@ -543,9 +550,9 @@ bool PlaybackScore::release(loia::Optional<loia::FnRef<bool()>> checkpoint) {
     return !cancelled;
 }
 
-loia::Expected<PlaybackScore, PlaybackBuildError>
-PlaybackScoreBuilder::build(Score *score, loia::Optional<loia::FnRef<bool()>> checkpoint,
-                            loia::Optional<loia::FnRef<bool(loia::u64)>> charge_bytes) const {
+loia::Expected<PlaybackScore, PlaybackBuildError> PlaybackScoreBuilder::build(Score *score, loia::Optional<loia::FnRef<bool()>> checkpoint,
+                                                                              loia::Optional<loia::FnRef<bool(loia::u64)>> charge_bytes,
+                                                                              const loia::Optional<PlaybackScope> &scope) const {
     PlaybackScore result;
     if (!score) return result;
 
@@ -590,7 +597,7 @@ PlaybackScoreBuilder::build(Score *score, loia::Optional<loia::FnRef<bool()>> ch
         (checkpoint || charge_bytes) ? loia::Optional<loia::FnRef<bool()>>(polled_checkpoint) : checkpoint;
     const loia::Optional<loia::FnRef<bool()>> on_grow = charge_bytes ? loia::Optional<loia::FnRef<bool()>>(charge_growth) : loia::nullopt;
 
-    FlatStore store{result, {}, on_grow};
+    FlatStore store{result, scope, {}, on_grow};
     store.progress.checkpoint = active_checkpoint;
 #ifdef ENGRAVE_PLAYBACK_HARNESS
     auto dump_note_cb = [this](const muse::mpe::TrackEvents &track, const muse::mpe::NoteRecord &note,

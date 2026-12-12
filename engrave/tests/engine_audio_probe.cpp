@@ -269,8 +269,7 @@ int main(int argc, char **argv) {
     out.set("loadSeconds", seconds_since(runtime_start));
 
     auto engine_start = loia::SteadyClock::now();
-    loia::String bootstrap_error;
-    const bool engine_ready = music::initialize_engine_audio(context.audio(), soundfont, &bootstrap_error);
+    const auto engine_ready = music::initialize_engine_audio(context.audio(), soundfont);
     out.set("engineSeconds", seconds_since(engine_start));
     loia::JsonObject soundfont_json = loia::JsonObject::sorted();
     soundfont_json.set("path", soundfont);
@@ -279,7 +278,7 @@ int main(int argc, char **argv) {
     soundfont_json.set("uriRoundTrip", false);
     if (!engine_ready) {
         out.set("soundfont", loia::move(soundfont_json));
-        return report_failure(bootstrap_error.empty() ? loia::StrView("engine initialisation failed") : bootstrap_error.view());
+        return report_failure(engine_ready.error().message);
     }
 
     {
@@ -340,18 +339,19 @@ int main(int argc, char **argv) {
                                                     }
                                                 });
     }
-    const music::AudioRenderResult result = music::export_score_audio(context.audio(), master, request);
+    const auto result = music::export_score_audio(context.audio(), master, request);
     if (capture_midi) {
         music::set_engine_audio_midi_event_hook(context.audio(), nullptr);
     }
     out.set("exportSeconds", seconds_since(export_start));
 
-    out.set("playTime", result.play_time_secs);
-    out.set("duration", result.duration_secs);
-    out.set("frames", result.frames);
-    out.set("bytes", result.bytes);
-    out.set("ok", result.ok);
-    out.set("error", result.error);
+    const auto stats = result.value_or(music::AudioRenderStats{});
+    out.set("playTime", stats.play_time_secs);
+    out.set("duration", stats.duration_secs);
+    out.set("frames", stats.frames);
+    out.set("bytes", stats.bytes);
+    out.set("ok", result.has_value());
+    out.set("error", result ? loia::String{} : result.error().message);
     loia::JsonArray tracks_json;
     for (const music::ScoreAudioTrackInfo &track : tracks) {
         tracks_json.push_back(track_json(track));
