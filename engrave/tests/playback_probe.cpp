@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 #ifdef _WIN32
-#include <windows.h>
-#include <psapi.h>
+#include "win32_probe.h"
 #endif
 
 import loia;
@@ -228,9 +227,9 @@ int export_probe(int argc, char **argv, loia::Optional<loia::Box<engrave::Engine
     } else if (!result)
         return fail(result.error().message.c_str());
 #ifdef _WIN32
-    PROCESS_MEMORY_COUNTERS counters{};
-    if (!GetProcessMemoryInfo(GetCurrentProcess(), &counters, sizeof(counters))) return fail("GetProcessMemoryInfo failed");
-    stats.print("peak_working_set_bytes {}\n", static_cast<loia::u64>(counters.PeakWorkingSetSize));
+    const auto peak = win32_probe::peak_working_set_bytes();
+    if (!peak) return fail("GetProcessMemoryInfo failed");
+    stats.print("peak_working_set_bytes {}\n", peak);
 #endif
     const auto &t = OfflineTiming::current();
     const double values[] = {0, t.synth, t.render, t.encode, t.setup, t.teardown, t.create, t.fonts, t.flush, t.model, t.tracks, t.aux};

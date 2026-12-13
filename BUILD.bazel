@@ -2247,11 +2247,8 @@ cc_module_binary(
     name = "engine_audio_probe",
     srcs = ["engrave/tests/engine_audio_probe.cpp"],
     copts = ENGINE_COPTS,
+    hdrs = ["engrave/tests/win32_probe.h"],
     implementation_deps = MODULE_IMPL_DEPS.get("engine_audio_probe", []),
-    linkopts = select({
-        "@platforms//os:windows": ["-lpsapi"],
-        "//conditions:default": [],
-    }),
     src_imports = SRC_IMPORTS.get("engine_audio_probe", {}),
     deps = [
         ":engrave_audio_internal",
@@ -2401,11 +2398,8 @@ cc_module_binary(
     name = "playback_probe",
     srcs = ["engrave/tests/playback_probe.cpp"],
     copts = ENGINE_COPTS,
+    hdrs = ["engrave/tests/win32_probe.h"],
     implementation_deps = MODULE_IMPL_DEPS.get("playback_probe", []),
-    linkopts = select({
-        "@platforms//os:windows": ["-lpsapi"],
-        "//conditions:default": [],
-    }),
     local_defines = [
         'ENGRAVE_PLAYBACK_BUILD_MODE="bazel"',
     ],
@@ -2428,11 +2422,8 @@ cc_module_binary(
         "engrave/tests/playback_probe.cpp",
     ],
     copts = ENGINE_COPTS,
+    hdrs = ["engrave/tests/win32_probe.h"],
     implementation_deps = MODULE_IMPL_DEPS.get("playback_counting_probe", []),
-    linkopts = select({
-        "@platforms//os:windows": ["-lpsapi"],
-        "//conditions:default": [],
-    }),
     local_defines = [
         "ENGRAVE_PLAYBACK_COUNTING",
         'ENGRAVE_PLAYBACK_BUILD_MODE="bazel"',
@@ -2483,6 +2474,7 @@ cc_module_binary(
     name = "score_allocations",
     srcs = ["engrave/tests/score_allocations.cpp"],
     copts = ENGINE_COPTS,
+    hdrs = ["engrave/tests/win32_probe.h"],
     implementation_deps = MODULE_IMPL_DEPS.get("score_allocations", []),
     src_imports = SRC_IMPORTS.get("score_allocations", {}),
     tags = ["manual"],
@@ -2497,6 +2489,7 @@ cc_module_binary(
     name = "score_timing",
     srcs = ["engrave/tests/score_allocations.cpp"],
     copts = ENGINE_COPTS,
+    hdrs = ["engrave/tests/win32_probe.h"],
     implementation_deps = MODULE_IMPL_DEPS.get("score_timing", []),
     local_defines = ["ENGRAVE_PROBE_NO_HOOKS"],
     src_imports = SRC_IMPORTS.get("score_timing", {}),

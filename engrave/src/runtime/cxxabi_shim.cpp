@@ -12,16 +12,6 @@
 #include <stdlib.h>
 
 #if defined(_WIN32)
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#ifndef NOGDI
-#define NOGDI
-#endif
-#include <windows.h>
 #include <malloc.h>
 #else
 #include <pthread.h>
@@ -53,10 +43,42 @@ static_assert(sizeof(u64) == 8);
 static_assert(sizeof(u32) == 4);
 static_assert(sizeof(u8) == 1);
 
+#if defined(_WIN32)
+using BOOL = int;
+using DWORD = unsigned long;
+using HANDLE = void *;
+struct OVERLAPPED;
+
+struct SRWLOCK {
+    void *Ptr;
+};
+
+struct CONDITION_VARIABLE {
+    void *Ptr;
+};
+
+static_assert(sizeof(BOOL) == 4 && sizeof(DWORD) == 4);
+static_assert(sizeof(SRWLOCK) == 8 && alignof(SRWLOCK) == 8 && __builtin_offsetof(SRWLOCK, Ptr) == 0);
+static_assert(sizeof(CONDITION_VARIABLE) == 8 && alignof(CONDITION_VARIABLE) == 8 && __builtin_offsetof(CONDITION_VARIABLE, Ptr) == 0);
+
+constexpr DWORD STD_ERROR_HANDLE = static_cast<DWORD>(-12);
+constexpr DWORD INFINITE = 0xffffffff;
+
+extern "C" {
+__declspec(dllimport) HANDLE __stdcall GetStdHandle(DWORD);
+__declspec(dllimport) BOOL __stdcall WriteFile(HANDLE, const void *, DWORD, DWORD *, OVERLAPPED *);
+__declspec(dllimport) DWORD __stdcall GetCurrentThreadId();
+__declspec(dllimport) void __stdcall AcquireSRWLockExclusive(SRWLOCK *);
+__declspec(dllimport) void __stdcall ReleaseSRWLockExclusive(SRWLOCK *);
+__declspec(dllimport) BOOL __stdcall SleepConditionVariableSRW(CONDITION_VARIABLE *, SRWLOCK *, DWORD, unsigned long);
+__declspec(dllimport) void __stdcall WakeAllConditionVariable(CONDITION_VARIABLE *);
+}
+#endif
+
 void write_stderr(const char *msg, usize len) noexcept {
 #if defined(_WIN32)
     HANDLE h = GetStdHandle(STD_ERROR_HANDLE);
-    if (h && h != INVALID_HANDLE_VALUE) {
+    if (h && h != reinterpret_cast<HANDLE>(-1)) {
         DWORD written = 0;
         WriteFile(h, msg, static_cast<DWORD>(len), &written, nullptr);
     }
@@ -114,8 +136,8 @@ void init_tls_key() {
 #if !__has_feature(thread_sanitizer)
 
 #if defined(_WIN32)
-SRWLOCK g_guard_lock = SRWLOCK_INIT;
-CONDITION_VARIABLE g_guard_cv = CONDITION_VARIABLE_INIT;
+SRWLOCK g_guard_lock{};
+CONDITION_VARIABLE g_guard_cv{};
 
 void guard_lock() noexcept { AcquireSRWLockExclusive(&g_guard_lock); }
 

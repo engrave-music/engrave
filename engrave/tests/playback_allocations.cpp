@@ -6,8 +6,9 @@
 #include <new> // std::align_val_t / std::nothrow_t in the global operator new overloads
 #include <stdlib.h>
 
-#include <windows.h>
 #include <malloc.h>
+
+#include "win32_probe.h"
 
 import loia;
 import muse.audio;
@@ -42,11 +43,11 @@ void *count_calloc(loia::usize n, loia::usize s) {
 } // namespace
 
 void install_allocation_hooks() {
+    using namespace win32_probe;
     auto *base = reinterpret_cast<unsigned char *>(GetModuleHandleW(nullptr));
     auto *dos = reinterpret_cast<IMAGE_DOS_HEADER *>(base);
     auto *nt = reinterpret_cast<IMAGE_NT_HEADERS *>(base + dos->e_lfanew);
-    auto *desc =
-        reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR *>(base + nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress);
+    auto *desc = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR *>(base + nt->DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress);
     unsigned installed = 0;
     for (; desc->Name; ++desc) {
         if (!desc->OriginalFirstThunk) continue;
@@ -55,7 +56,7 @@ void install_allocation_hooks() {
         for (; names->u1.AddressOfData; ++names, ++slots) {
             if (IMAGE_SNAP_BY_ORDINAL(names->u1.Ordinal)) continue;
             auto *entry = reinterpret_cast<IMAGE_IMPORT_BY_NAME *>(base + names->u1.AddressOfData);
-            const loia::StrView name(reinterpret_cast<const char *>(entry->Name));
+            const loia::StrView name(entry->Name);
             ULONG_PTR replacement = 0;
             if (name == "malloc") {
                 original_malloc = reinterpret_cast<decltype(original_malloc)>(slots->u1.Function);
@@ -94,8 +95,11 @@ void install_allocation_hooks() {
         loia::oom_abort();
     }
     count_free(q);
-    auto *object = ::operator new(16);
-    ::operator delete(object);
+    // Keep the allocation pair observable in optimized builds so the CRT calls reach the counters.
+    void *(*volatile allocate)(loia::usize) = &::operator new;
+    void (*volatile deallocate)(void *) noexcept = &::operator delete;
+    auto *object = allocate(16);
+    deallocate(object);
     Metrics::enabled = false;
     if (Metrics::counts[0][Metrics::OP_NEW] != 1 || Metrics::counts[0][Metrics::OP_DELETE] != 1 ||
         Metrics::counts[0][Metrics::OP_MALLOC] < 2 || Metrics::counts[0][Metrics::OP_REALLOC] != 1 ||

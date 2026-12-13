@@ -15,8 +15,7 @@
 // JSON object on stdout; engine and engraving logs go to stderr.
 
 #ifdef _WIN32
-#include <windows.h>
-#include <psapi.h>
+#include "win32_probe.h"
 #endif
 
 import loia;
@@ -113,11 +112,7 @@ loia::Expected<loia::String, loia::String> read_file(loia::StrView path) {
 
 loia::u64 peak_working_set_bytes() {
 #ifdef _WIN32
-    PROCESS_MEMORY_COUNTERS_EX counters{};
-    if (!GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS *>(&counters), sizeof(counters))) {
-        return 0;
-    }
-    return static_cast<loia::u64>(counters.PeakWorkingSetSize);
+    return win32_probe::peak_working_set_bytes();
 #else
     // VmHWM is the peak resident set size in KiB on Linux.
     const auto status = loia::fs::read_file_string("/proc/self/status");
