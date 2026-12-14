@@ -243,8 +243,10 @@ PropertyValue Spanner::get_property_impl(Pid property_id) const {
         case Pid::SPANNER_TICK: return tick_;
         case Pid::SPANNER_TICKS: return ticks_;
         case Pid::SPANNER_TRACK2: return track2();
-        case Pid::LOCATION_STAVES: return (track2() / ::mu::engraving::voices) - (track() / ::mu::engraving::voices);
-        case Pid::LOCATION_VOICES: return (track2() % ::mu::engraving::voices) - (track() / ::mu::engraving::voices);
+        case Pid::LOCATION_STAVES:
+            return static_cast<int>(track2() / ::mu::engraving::voices) - static_cast<int>(track() / ::mu::engraving::voices);
+        case Pid::LOCATION_VOICES:
+            return static_cast<int>(track2() % ::mu::engraving::voices) - static_cast<int>(track() % ::mu::engraving::voices);
         case Pid::LOCATION_FRACTIONS: return ticks_;
         case Pid::LOCATION_MEASURES:
         case Pid::LOCATION_GRACE:

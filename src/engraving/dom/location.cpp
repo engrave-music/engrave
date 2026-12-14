@@ -241,8 +241,10 @@ PropertyValue Location::get_location_property(Pid pid, const EngravingItem *star
         return 0;
     }
     switch (pid) {
-        case Pid::LOCATION_STAVES: return (track(start) / ::mu::engraving::voices) - (track(end) / ::mu::engraving::voices);
-        case Pid::LOCATION_VOICES: return (track(start) % ::mu::engraving::voices) - (track(end) / ::mu::engraving::voices);
+        case Pid::LOCATION_STAVES:
+            return (track(start) / static_cast<int>(::mu::engraving::voices)) - (track(end) / static_cast<int>(::mu::engraving::voices));
+        case Pid::LOCATION_VOICES:
+            return (track(start) % static_cast<int>(::mu::engraving::voices)) - (track(end) % static_cast<int>(::mu::engraving::voices));
         case Pid::LOCATION_MEASURES: return measure(end) - measure(start);
         case Pid::LOCATION_FRACTIONS: return end->rtick() - start->rtick();
         case Pid::LOCATION_GRACE: return grace_index(start) - grace_index(end);
