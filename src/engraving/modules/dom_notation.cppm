@@ -384,8 +384,6 @@ public:
 
     AuthoredOverrideTable authored_overrides;
 
-    inline bool is_user_modified_impl() const { return !authored_overrides.entries.empty(); }
-
     struct LayoutData : public Articulation::LayoutData {
         ~LayoutData();
         loia::Optional<TappingHalfSlurData> half_slur_above;

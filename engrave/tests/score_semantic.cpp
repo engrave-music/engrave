@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-module engrave.internal;
+module engrave.test_score;
 
 import loia;
 import engrave.engraving.types;
 import engrave.engraving.dom;
+import engrave.test_json;
 
 using namespace mu::engraving;
 using json = music::Json;

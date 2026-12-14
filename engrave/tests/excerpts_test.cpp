@@ -14,6 +14,7 @@ import engrave.iex.musicxml;
 import engrave.iex.midi;
 import engrave.internal;
 import engrave.test_json;
+import engrave.test_score;
 
 namespace {
 void expect(bool value, const char *message) {

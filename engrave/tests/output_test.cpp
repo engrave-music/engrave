@@ -23,6 +23,7 @@ import engrave;
 import engrave.engraving.dom;
 import engrave.internal;
 import engrave.test_json;
+import engrave.test_score;
 import engrave.test_source;
 
 namespace music::test {

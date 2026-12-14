@@ -47,8 +47,8 @@ BeamBase::BeamBase(const ElementType &type, EngravingObject *parent, ElementFlag
 BeamBase::BeamBase(const BeamBase &b) : EngravingItem(b) {
     cross_staff_move_value = b.cross_staff_move_value;
     direction_ = b.direction_;
-    user_modified_[0] = b.user_modified_[0];
-    user_modified_[1] = b.user_modified_[1];
+    manual_beam_position_[0] = b.manual_beam_position_[0];
+    manual_beam_position_[1] = b.manual_beam_position_[1];
     if (is_checkpoint_copy_active()) {
         start_anchor_ = b.start_anchor_;
         end_anchor_ = b.end_anchor_;
@@ -70,7 +70,7 @@ PropertyValue BeamBase::get_property_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::BEAM_CROSS_STAFF_MOVE: return cross_staff_move();
         case Pid::STEM_DIRECTION: return direction();
-        case Pid::USER_MODIFIED: return user_modified();
+        case Pid::USER_MODIFIED: return has_manual_beam_position();
         default: return EngravingItem::get_property_impl(property_id);
     }
 }
@@ -79,7 +79,7 @@ bool BeamBase::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::BEAM_CROSS_STAFF_MOVE: set_cross_staff_move(v.to_int()); break;
         case Pid::STEM_DIRECTION: set_direction(v.value<DirectionV>()); break;
-        case Pid::USER_MODIFIED: set_user_modified(v.to_bool()); break;
+        case Pid::USER_MODIFIED: set_manual_beam_position(v.to_bool()); break;
         default:
             if (!EngravingItem::set_property_impl(property_id, v)) {
                 return false;
@@ -120,7 +120,7 @@ bool BeamBase::accept_cross_staff_move(int move) const {
     return new_cross_staff_idx >= min_move && new_cross_staff_idx <= max_move + 1;
 }
 
-bool BeamBase::user_modified() const {
+bool BeamBase::has_manual_beam_position() const {
     int idx = direction_idx();
     if (const auto *table = authored_override_table(this)) {
         const auto &entries = table->entries;
@@ -128,15 +128,15 @@ bool BeamBase::user_modified() const {
             return entry.child.role == AuthoredChildRole::BEAM_FRAGMENT && entry.child.direction == idx && entry.pid == Pid::BEAM_POS;
         });
     }
-    return user_modified_[idx];
+    return manual_beam_position_[idx];
 }
 
-void BeamBase::set_user_modified(bool val) {
+void BeamBase::set_manual_beam_position(bool val) {
     int idx = direction_idx();
     if (is_beam()) {
         auto *beam = static_cast<Beam *>(this);
         if (val) {
-            if (!user_modified()) beam->set_beam_pos(PairF(0.0, 0.0));
+            if (!has_manual_beam_position()) beam->set_beam_pos(PairF(0.0, 0.0));
         } else {
             beam->authored_overrides.entries.erase_if(
                 [idx](const auto &entry) { return entry.child.role == AuthoredChildRole::BEAM_FRAGMENT && entry.child.direction == idx; });
@@ -151,7 +151,7 @@ void BeamBase::set_user_modified(bool val) {
             table->erase(key, Pid::BEAM_POS);
         return;
     }
-    user_modified_[idx] = val;
+    manual_beam_position_[idx] = val;
 }
 
 int BeamBase::max_cr_move() const {

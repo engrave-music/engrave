@@ -1952,7 +1952,7 @@ bool SystemLayout::measure_has_cross_stuff_or_modified_beams(const Measure *meas
                 continue;
             }
             const Beam *beam = to_chord_rest(e)->beam();
-            if (beam && (beam->cross() || beam->user_modified())) {
+            if (beam && (beam->cross() || beam->has_manual_beam_position())) {
                 return true;
             }
             const Chord *c = e->is_chord() ? to_chord(e) : nullptr;
@@ -1960,13 +1960,13 @@ bool SystemLayout::measure_has_cross_stuff_or_modified_beams(const Measure *meas
                 const TremoloTwoChord *trem = c->tremolo_two_chord();
                 const Chord *c1 = trem->chord1();
                 const Chord *c2 = trem->chord2();
-                if (trem->user_modified() || c1->staff_move() != c2->staff_move()) {
+                if (trem->has_manual_beam_position() || c1->staff_move() != c2->staff_move()) {
                     return true;
                 }
             }
             if (e->is_chord() && !to_chord(e)->grace_notes().empty()) {
                 for (const Chord *grace : to_chord(e)->grace_notes()) {
-                    if (grace->beam() && (grace->beam()->cross() || grace->beam()->user_modified())) {
+                    if (grace->beam() && (grace->beam()->cross() || grace->beam()->has_manual_beam_position())) {
                         return true;
                     }
                 }
@@ -1995,7 +1995,7 @@ void SystemLayout::update_cross_beams(System *system, LayoutContext &ctx) {
                     continue;
                 }
                 for (Chord *grace : to_chord(e)->grace_notes()) {
-                    if (grace->beam() && (grace->beam()->cross() || grace->beam()->user_modified()) &&
+                    if (grace->beam() && (grace->beam()->cross() || grace->beam()->has_manual_beam_position()) &&
                         grace->beam()->rendered_elements().front() == grace) {
                         BeamLayout::layout(grace->beam(), ctx);
                     }
@@ -2018,7 +2018,7 @@ void SystemLayout::update_cross_beams(System *system, LayoutContext &ctx) {
                     continue;
                 }
                 Chord *chord = to_chord(e);
-                if (chord->beam() && (chord->beam()->cross() || chord->beam()->user_modified()) &&
+                if (chord->beam() && (chord->beam()->cross() || chord->beam()->has_manual_beam_position()) &&
                     chord->beam()->rendered_elements().front() == chord) {
                     bool prev_up = chord->up();
                     double prev_stem_length = chord->stem() ? chord->stem_length() : 0.0;
@@ -2032,7 +2032,7 @@ void SystemLayout::update_cross_beams(System *system, LayoutContext &ctx) {
                     TremoloTwoChord *t = chord->tremolo_two_chord();
                     Chord *c1 = t->chord1();
                     Chord *c2 = t->chord2();
-                    if (t->user_modified() || (c1->staff_move() != 0 || c2->staff_move() != 0)) {
+                    if (t->has_manual_beam_position() || (c1->staff_move() != 0 || c2->staff_move() != 0)) {
                         bool prev_up = chord->up();
                         ChordLayout::compute_up(chord, ctx);
                         if (chord->up() != prev_up) {

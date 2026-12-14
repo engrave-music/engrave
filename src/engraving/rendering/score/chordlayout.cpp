@@ -1357,7 +1357,7 @@ void ChordLayout::layout_stem(Chord *item, const LayoutContext &ctx) {
 bool ChordLayout::compute_up_beam_case(const Chord *item, Beam *beam) {
     if (beam->cross()) {
         return item->is_below_cross_beam(beam);
-    } else if (beam->user_modified()) {
+    } else if (beam->has_manual_beam_position()) {
         return is_chord_pos_below_beam(item, beam);
     }
 
@@ -1581,7 +1581,7 @@ bool ChordLayout::compute_up_tremolo_case(const Chord *item, TremoloTwoChord *tr
     }
 
     const Measure *measure = item->find_measure();
-    if (!cross && !tremolo->user_modified()) {
+    if (!cross && !tremolo->has_manual_beam_position()) {
         return tremolo->up();
     }
 
@@ -1593,7 +1593,7 @@ bool ChordLayout::compute_up_tremolo_case(const Chord *item, TremoloTwoChord *tr
         return item->ldata()->up;
     }
 
-    if (tremolo->user_modified()) {
+    if (tremolo->has_manual_beam_position()) {
         return ChordLayout::is_chord_pos_below_trem(item, tremolo);
     }
 

@@ -25,6 +25,7 @@ import engrave.engraving.dom;
 import engrave.audio.internal;
 import engrave.internal;
 import engrave.test_json;
+import engrave.test_score;
 
 namespace {
 using Json = music::Json;

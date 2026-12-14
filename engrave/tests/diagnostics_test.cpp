@@ -87,13 +87,12 @@ private:
 } // namespace
 
 TEST("Diagnostics/DisabledMessagesDoNotEvaluateOperands") {
-    auto *logger = muse::logger::Logger::instance();
-    logger->setLevel(muse::logger::Level::Off);
+    muse::logger::set_level(muse::logger::Level::Off);
     int calls = 0;
     LOGE() << ++calls;
     LOGD() << ++calls;
     LOGN() << ++calls;
-    logger->setLevel(muse::logger::Level::Normal);
+    muse::logger::set_level(muse::logger::Level::Normal);
     CHECK(calls == 0);
 }
 
@@ -119,8 +118,7 @@ TEST("Diagnostics/AssertionsEvaluateOnceAndRetainReleaseRecovery") {
 
 TEST("Diagnostics/DisabledAssertionMessagesRemainLazy") {
 #ifdef NDEBUG
-    auto *logger = muse::logger::Logger::instance();
-    logger->setLevel(muse::logger::Level::Off);
+    muse::logger::set_level(muse::logger::Level::Off);
     int conditions = 0;
     int messages = 0;
     int recoveries = 0;
@@ -128,7 +126,7 @@ TEST("Diagnostics/DisabledAssertionMessagesRemainLazy") {
     DO_ASSERT_X(++conditions == 99, ++messages);
     IF_ASSERT_FAILED_X(++conditions == 99, ++messages) { ++recoveries; }
     const auto output = capture.take();
-    logger->setLevel(muse::logger::Level::Normal);
+    muse::logger::set_level(muse::logger::Level::Normal);
     CHECK(conditions == 2);
     CHECK(messages == 0);
     CHECK(recoveries == 1);

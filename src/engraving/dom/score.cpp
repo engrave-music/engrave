@@ -71,11 +71,6 @@ bool Score::is_alive(const Score *score) {
     return scores.find(const_cast<Score *>(score)) != scores.end();
 }
 
-bool no_seq = false;
-bool no_midi = false;
-bool midi_input_trace = false;
-bool midi_output_trace = false;
-
 template <typename PartsRange>
 static void mark_instruments_as_primary(const PartsRange &parts) {
 

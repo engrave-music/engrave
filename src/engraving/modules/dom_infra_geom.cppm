@@ -331,7 +331,6 @@ struct MutationDispatch {
 
     static void spatium_changed(EngravingItem &item, double old_value, double new_value);
     static void local_spatium_changed(EngravingItem &item, double old_value, double new_value);
-    static bool is_user_modified(const EngravingItem &item);
     static EngravingItem *linked_clone(EngravingItem &item);
     static void set_visible(EngravingItem &item, bool f);
     static void set_color(EngravingItem &item, const Color &c);

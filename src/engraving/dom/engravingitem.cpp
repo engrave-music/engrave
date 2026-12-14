@@ -1787,35 +1787,6 @@ bool EngravingItem::sym_is_valid(SymId id) const { return score()->engraving_fon
 
 bool EngravingItem::concert_pitch() const { return style().style_b(Sid::CONCERT_PITCH); }
 
-//    Check if this element was modified by user and
-//    therefore must be saved.
-
-bool EngravingItem::is_user_modified() const { return MutationDispatch::is_user_modified(*this); }
-
-bool EngravingItem::is_user_modified_impl() const {
-    for (const StyledProperty &spp : *styled_properties()) {
-        Pid pid = spp.pid;
-        PropertyValue val = get_property(pid);
-        PropertyValue default_value = property_default(pid);
-
-        if (property_type(pid) == PType::ABSOLUTE) {
-            if (loia::abs(val.value<double>() - default_value.value<double>()) > 0.0001) { // we don’t care spatium diffs that small
-                return true;
-            }
-        } else {
-            if (get_property(pid) != property_default(pid)) {
-                return true;
-            }
-        }
-    }
-    for (Pid p : loia::Array{Pid::VISIBLE, Pid::OFFSET, Pid::COLOR, Pid::Z, Pid::AUTOPLACE}) {
-        if (get_property(p) != property_default(p)) {
-            return true;
-        }
-    }
-    return false;
-}
-
 void EngravingItem::trigger_layout() const { GeometryDispatch::trigger_layout(*this); }
 
 void EngravingItem::trigger_layout_impl() const {

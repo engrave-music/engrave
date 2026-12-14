@@ -931,8 +931,6 @@ void Spanner::reset_segment_overrides(PropertyGroup group) {
     if (erased && has_layout_data()) score()->layout_data_store()->erase(*this);
 }
 
-bool Spanner::is_user_modified_impl() const { return !authored_overrides.entries.empty(); }
-
 void Spanner::erase_spanner_segments() {
     if (is_slur_tie()) {
         static_cast<SlurTie *>(this)->erase_slur_segments();

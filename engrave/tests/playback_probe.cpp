@@ -13,6 +13,7 @@ import engrave.engraving.playback;
 import engrave.audio.internal;
 import engrave.internal;
 import engrave.test_playback;
+import engrave.test_score;
 
 #ifdef ENGRAVE_PLAYBACK_COUNTING
 void install_allocation_hooks();

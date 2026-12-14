@@ -18,7 +18,7 @@
 import loia;
 import engrave;
 import engrave.fs;
-import engrave.internal;
+import engrave.test_json;
 
 namespace {
 namespace efs = engrave::fs;

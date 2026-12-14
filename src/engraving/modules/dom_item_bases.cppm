@@ -673,8 +673,6 @@ public:
 
     using EngravingObject::change_property;
 
-    bool is_user_modified_impl() const;
-
 protected:
 
     Spanner(const ElementType &type, EngravingObject *parent, ElementFlags = ElementFlag::NOTHING);
@@ -1209,8 +1207,8 @@ public:
 
     inline void set_up(bool v) { mutldata()->computed_up = v; }
 
-    bool user_modified() const;
-    void set_user_modified(bool val);
+    bool has_manual_beam_position() const;
+    void set_manual_beam_position(bool val);
 
     inline DirectionV direction() const { return direction_; }
 
@@ -1300,7 +1298,7 @@ protected:
     PointF end_anchor_;
 
 private:
-    bool user_modified_[2]{false}; // 0: auto/down  1: up
+    bool manual_beam_position_[2]{false}; // 0: auto/down  1: up
     DirectionV direction_ = DirectionV::AUTO;
 };
 } // namespace mu::engraving

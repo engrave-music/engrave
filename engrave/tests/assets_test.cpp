@@ -10,6 +10,7 @@ import engrave;
 import engrave.fs;
 import engrave.audio.internal;
 import engrave.internal;
+import engrave.test_json;
 
 namespace {
 void expect(bool value, const char *message) {

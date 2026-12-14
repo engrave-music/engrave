@@ -5,6 +5,8 @@ import loia;
 import engrave.fs;
 import engrave.engraving.dom;
 import engrave.internal;
+import engrave.test_json;
+import engrave.test_score;
 
 int main(int argc, char **argv) {
     loia::String format;

@@ -1242,7 +1242,6 @@ public:
     PropertyValue get_property_impl(Pid property_id) const;
     bool set_property_impl(Pid property_id, const PropertyValue &);
     PropertyValue property_default_impl(Pid) const;
-    bool is_user_modified_impl() const;
 
     void reset_impl();
 

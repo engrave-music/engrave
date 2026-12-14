@@ -129,7 +129,7 @@ Pass `<destination_dir>` to `EngineOptions::resources` when initializing the eng
 
 ## Public API
 
-Public C++23 module interfaces live under `engrave/modules/` (exported by `//:engrave`, `//:engrave_fs`, and `//:engrave_testing`):
+Public C++23 module interfaces live under `engrave/modules/` (exported by `//:engrave` and `//:engrave_fs`):
 
 - `engrave.cppm` (`export module engrave;`): Primary public module umbrella re-exporting all `:engine`, `:document`, `:output`, `:audio`, `:edit`, `:ops`, `:query`, `:music`, `:handle`, `:fn`, `:value`, `:describe`, `:export_warning`, `:error`, and `:version` partitions.
 - `engine.cppm` (`engrave:engine`): `Engine` runtime lifecycle, font registration, SoundFont configuration, and document creation/opening.
@@ -148,7 +148,6 @@ Public C++23 module interfaces live under `engrave/modules/` (exported by `//:en
 - `export_warning.cppm` (`engrave:export_warning`): Structured warnings emitted by compatibility exporters.
 - `error.cppm` (`engrave:error`): Error codes (`ErrorCode`) and `Result<T>` monadic wrapper.
 - `version.cppm` (`engrave:version`): Engine version information.
-- `testing_write470.cppm` (`export module engrave.testing;`): Deprecated compatibility shim (`Write470Progress`, `write470_progress()`) over `engrave::export_progress()`; no production engine target depends on it.
 
 ### Execution Model and Lifecycle Rules
 

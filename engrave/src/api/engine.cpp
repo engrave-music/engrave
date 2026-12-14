@@ -211,7 +211,7 @@ static loia::Vec<TemplateInfo> read_templates(loia::StrView resources) {
     const loia::String root = fs::join(resources, "templates");
     auto text = fs::read_file_string(fs::join(root, "categories.json"));
     if (!text) return {};
-    const auto parsed = music::parse_json_expected(*text);
+    const auto parsed = loia::parse_json(*text);
     if (!parsed) return {};
     const auto *categories = parsed->try_array();
     if (!categories) return {};

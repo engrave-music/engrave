@@ -1428,8 +1428,6 @@ public:
     PropertyValue property_default_with_style(Pid pid, Sid sid) const;
 
     bool custom(Pid) const;
-    bool is_user_modified() const;
-    bool is_user_modified_impl() const;
 
     void draw_symbol(SymId id, muse::draw::Painter *p, const PointF &o = PointF(), double scale = 1.0) const;
     void draw_symbols(const SymIdList &, muse::draw::Painter *p, const PointF &o = PointF(), double scale = 1.0) const;

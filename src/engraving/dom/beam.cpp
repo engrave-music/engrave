@@ -525,7 +525,7 @@ void Beam::reset_impl() {
     if (!real_is_equal(grow_right(), 1.0)) {
         change_property(Pid::GROW_RIGHT, 1.0);
     }
-    if (user_modified()) {
+    if (has_manual_beam_position()) {
         change_property(Pid::BEAM_POS, PropertyValue::from_value(beam_pos()));
         change_property(Pid::USER_MODIFIED, false);
     }
@@ -583,7 +583,7 @@ void Beam::set_beam_pos(const PairF &bp) {
 
 void Beam::set_no_slope(bool b) {
     no_slope_ = b;
-    if (b && user_modified()) set_beam_pos(beam_pos());
+    if (b && has_manual_beam_position()) set_beam_pos(beam_pos());
 }
 
 void Beam::compute_and_set_slope() {
@@ -631,7 +631,7 @@ bool Beam::set_property_impl(Pid property_id, const PropertyValue &v) {
         case Pid::GROW_LEFT: set_grow_left(v.to_double()); break;
         case Pid::GROW_RIGHT: set_grow_right(v.to_double()); break;
         case Pid::BEAM_POS: set_beam_pos(v.value<PairF>()); break;
-        case Pid::USER_MODIFIED: set_user_modified(v.to_bool()); break;
+        case Pid::USER_MODIFIED: set_manual_beam_position(v.to_bool()); break;
         case Pid::BEAM_NO_SLOPE: set_no_slope(v.to_bool()); break;
         case Pid::POSITION_LINKED_TO_MASTER:
         case Pid::APPEARANCE_LINKED_TO_MASTER:

@@ -3,7 +3,7 @@
 import loia;
 import muse.global;
 import engrave.fs;
-import engrave.internal;
+import engrave.test_json;
 
 int main(int argc, char **argv) {
     auto fail = [](const char *msg) -> int {

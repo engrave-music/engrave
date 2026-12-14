@@ -897,7 +897,7 @@ void BeamLayout::vertical_adjust_beamed_rests(Rest *rest, Beam *beam, LayoutCont
 }
 
 void BeamLayout::check_cross_pos_and_stem_consistency(Beam *beam, LayoutContext &ctx) {
-    if (!beam->cross() || !beam->user_modified()) {
+    if (!beam->cross() || !beam->has_manual_beam_position()) {
         return;
     }
 
@@ -1417,7 +1417,7 @@ void BeamLayout::set_trem_anchors(Beam *item, const LayoutContext &ctx) {
             // there is an inset tremolo here!
             // figure out up / down
             bool trem_up = t->up();
-            if (item->user_modified()) {
+            if (item->has_manual_beam_position()) {
                 trem_up = c->up();
             } else if (item->cross() && t->chord1()->staff_move() == t->chord2()->staff_move()) {
                 trem_up = t->chord1()->staff_move() == item->max_cr_move();

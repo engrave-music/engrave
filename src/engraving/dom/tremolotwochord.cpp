@@ -153,7 +153,7 @@ void TremoloTwoChord::set_tremolo_type(TremoloType t) {
 
 void TremoloTwoChord::reset_impl() {
     EngravingItem::reset_impl();
-    if (user_modified()) {
+    if (has_manual_beam_position()) {
         //undoChangeProperty(Pid::BEAM_POS, PropertyValue::fromValue(beamPos()));
         change_property(Pid::USER_MODIFIED, false);
     }
@@ -298,7 +298,7 @@ bool TremoloTwoChord::set_property_impl(Pid property_id, const PropertyValue &va
             }
             break;
         case Pid::BEAM_POS: set_beam_pos(val.value<PairF>()); break;
-        case Pid::USER_MODIFIED: set_user_modified(val.to_bool()); break;
+        case Pid::USER_MODIFIED: set_manual_beam_position(val.to_bool()); break;
         case Pid::PLAY: set_play_tremolo(val.to_bool()); break;
         default: return BeamBase::set_property_impl(property_id, val);
     }

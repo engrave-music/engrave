@@ -23,6 +23,7 @@ import engrave.test_source;
 import engrave.audio.internal;
 import engrave.internal;
 import engrave.test_output;
+import engrave.test_score;
 
 namespace {
 

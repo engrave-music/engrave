@@ -152,10 +152,10 @@ TEST("Export470Plan/PlansBothTieReceiversAndPollsBeforePublishing") {
     REQUIRE(doc);
     auto &score = master_of(**doc);
     using namespace mu::engraving::write;
-    using Progress = engrave::testing::Write470Progress;
+    using Progress = engrave::ExportProgress;
     muse::io::WriteBudget budget;
     budget.cancelled.emplace([] {
-        auto p = engrave::testing::write470_progress();
+        auto p = engrave::export_progress();
         return p.stage == Progress::Stage::CONVERTING && p.units >= 2;
     });
     {
@@ -163,8 +163,7 @@ TEST("Export470Plan/PlansBothTieReceiversAndPollsBeforePublishing") {
         loia::ignore = build_write470_plan(score);
         CHECK(budget.failure == muse::io::WriteBudget::Failure::CANCELLED);
     }
-    CHECK(engrave::testing::write470_progress().stage == Progress::Stage::NONE);
-    CHECK(engrave::export_progress().stage == engrave::ExportProgress::Stage::NONE);
+    CHECK(engrave::export_progress().stage == Progress::Stage::NONE);
     const auto plan = build_write470_plan(score);
     REQUIRE(!plan.refusal);
     CHECK(plan.warnings.empty());
@@ -292,7 +291,7 @@ TEST("Export470/WarningIdentifiersVersionSelectionBudgetsAndViewModes") {
 }
 
 TEST("Export470/InterruptsConversionAndSerializationAndRecovers") {
-    using Progress = engrave::testing::Write470Progress;
+    using Progress = engrave::ExportProgress;
     auto doc = open_path(write470_fixture());
     REQUIRE(doc);
     const auto baseline = export_470(**doc);
@@ -302,7 +301,7 @@ TEST("Export470/InterruptsConversionAndSerializationAndRecovers") {
         const auto res = (*doc)->export_score_with_warnings({.format = engrave::Format::MSCX,
                                                              .capture = {.cancelled =
                                                                              [&] {
-                                                                                 const auto p = engrave::testing::write470_progress();
+                                                                                 const auto p = engrave::export_progress();
                                                                                  if (p.stage == stage && p.units >= 2) {
                                                                                      observed = p;
                                                                                      return true;
@@ -313,13 +312,13 @@ TEST("Export470/InterruptsConversionAndSerializationAndRecovers") {
         expect_code(res, ErrorCode::CANCELLED, "stage cancel");
         CHECK(observed.stage == stage);
         CHECK(observed.units >= 2u);
-        CHECK(engrave::testing::write470_progress().stage == Progress::Stage::NONE);
+        CHECK(engrave::export_progress().stage == Progress::Stage::NONE);
     }
     loia::u64 allowance = 0;
     REQUIRE((*doc)->export_score_with_warnings({.format = engrave::Format::MSCX,
                                                 .capture = {.cancelled =
                                                                 [&] {
-                                                                    const auto p = engrave::testing::write470_progress();
+                                                                    const auto p = engrave::export_progress();
                                                                     if (!allowance && p.stage == Progress::Stage::SERIALIZING &&
                                                                         p.units >= 2)
                                                                         allowance = p.working_bytes;
@@ -332,7 +331,7 @@ TEST("Export470/InterruptsConversionAndSerializationAndRecovers") {
     expect_code((*doc)->export_score_with_warnings({.format = engrave::Format::MSCX,
                                                     .capture = {.cancelled =
                                                                     [&] {
-                                                                        last = engrave::testing::write470_progress();
+                                                                        last = engrave::export_progress();
                                                                         return false;
                                                                     },
                                                                 .max_working_bytes = allowance},

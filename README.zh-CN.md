@@ -120,7 +120,7 @@ python tools/install_assets.py <destination_dir> --verify
 
 ## 公共 API
 
-公共 C++23 模块接口位于 `engrave/modules/`（由 `//:engrave`、`//:engrave_fs` 与 `//:engrave_testing` 导出）：
+公共 C++23 模块接口位于 `engrave/modules/`（由 `//:engrave` 与 `//:engrave_fs` 导出）：
 
 - `engrave.cppm`（`export module engrave;`）：汇总模块接口，重导出所有公开分区（`:engine`、`:document`、`:output`、`:audio`、`:edit`、`:ops`、`:query`、`:music`、`:handle`、`:fn`、`:value`、`:describe`、`:export_warning`、`:error`、`:version`）。
 - `engine.cppm`（`engrave:engine`）：`Engine` 运行时生命周期、字体注册、SoundFont 配置，以及文档创建/打开。
@@ -139,7 +139,6 @@ python tools/install_assets.py <destination_dir> --verify
 - `export_warning.cppm`（`engrave:export_warning`）：兼容导出器发出的结构化警告。
 - `error.cppm`（`engrave:error`）：错误码（`ErrorCode`）与 `Result<T>` 单子封装。
 - `version.cppm`（`engrave:version`）：引擎版本信息。
-- `testing_write470.cppm`（`export module engrave.testing;`）：基于 `engrave::export_progress()` 的已弃用兼容垫片（`Write470Progress`、`write470_progress()`）；生产引擎目标均不依赖它。
 
 ### 执行模型与生命周期规则
 

@@ -797,7 +797,6 @@ def main():
         }
     )
     allowed_fs_imports = frozenset({"loia.core", "loia.sys", "loia.text"})
-    allowed_testing_imports = frozenset({"loia.core"})
 
     def check_headers():
         legacy_include_root = a.engine_source / "engrave/include"
@@ -824,13 +823,11 @@ def main():
             rel_name = mod_file.relative_to(public_root).as_posix()
             if rel_name == "fs.cppm":
                 allowed = allowed_fs_imports
-            elif rel_name == "testing_write470.cppm":
-                allowed = allowed_testing_imports
             else:
                 allowed = allowed_engrave_imports
             for imp_match in import_directive.finditer(directive_text):
                 target = imp_match.group(1)
-                if target.startswith(":") and rel_name not in {"fs.cppm", "testing_write470.cppm"}:
+                if target.startswith(":") and rel_name != "fs.cppm":
                     continue
                 if target not in allowed:
                     raise RuntimeError(f"public module leak in {mod_file}: forbidden import {target!r}")

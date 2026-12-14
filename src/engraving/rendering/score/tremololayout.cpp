@@ -134,7 +134,7 @@ void TremoloLayout::layout_one_note_tremolo(TremoloSingleChord *item, const Layo
 }
 
 void TremoloLayout::calc_is_up(TremoloTwoChord *item) {
-    if (item->user_modified()) {
+    if (item->has_manual_beam_position()) {
         bool start_chord_up = ChordLayout::is_chord_pos_below_trem(item->chord1(), item);
         bool end_chord_up = ChordLayout::is_chord_pos_below_trem(item->chord2(), item);
 
@@ -198,7 +198,7 @@ void TremoloLayout::layout_two_notes_tremolo(TremoloTwoChord *item, const Layout
     } else {
         TremoloLayout::calc_is_up(item);
 
-        if (!item->user_modified()) {
+        if (!item->has_manual_beam_position()) {
             // user modified trems will be dealt with later
             ChordLayout::layout_stem(item->chord1(), ctx);
             ChordLayout::layout_stem(item->chord2(), ctx);
@@ -210,7 +210,7 @@ void TremoloLayout::layout_two_notes_tremolo(TremoloTwoChord *item, const Layout
     item->set_end_anchor(BeamTremoloLayout::chord_beam_anchor(item->ldata(), item->chord2(), ChordBeamAnchorType::END));
 
     // deal with manual adjustments here and return
-    if (item->user_modified()) {
+    if (item->has_manual_beam_position()) {
         int idx = item->direction_idx();
         const auto authored = item->beam_pos();
         item->beam_fragment().py1[idx] = authored.first * item->spatium();

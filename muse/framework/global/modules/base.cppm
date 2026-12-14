@@ -297,22 +297,12 @@ inline bool remove_if(loia::Vec<T> &vec, Predicate p) {
 }
 
 template <typename T>
-inline T take_at(loia::Vec<T> &vec, loia::usize idx) {
-    T v = value(vec, idx);
-    if (idx < vec.size()) {
-        vec.erase(vec.begin() + idx);
+inline T take_first(loia::Vec<T> &vec) {
+    T v = value(vec, 0);
+    if (!vec.empty()) {
+        vec.erase(vec.begin());
     }
     return v;
-}
-
-template <typename T>
-inline T take_first(loia::Vec<T> &vec) {
-    return take_at(vec, 0);
-}
-
-template <typename T>
-inline T take_last(loia::Vec<T> &vec) {
-    return take_at(vec, vec.size() - 1);
 }
 
 template <typename T>
@@ -988,10 +978,7 @@ private:
     Stream stream_;
 };
 
-struct Logger {
-    static Logger *instance();
-    void setLevel(Level);
-};
+void set_level(Level value);
 } // namespace muse::logger
 
 // === asserts ===
@@ -1498,7 +1485,6 @@ inline NumberT<T> operator*(T a, const NumberT<T> &b) noexcept {
     return NumberT<T>(a * b.raw());
 }
 
-using integer_t = NumberT<int>;
 using real_t = NumberT<double>;
 
 template <typename T>
@@ -1817,18 +1803,8 @@ export namespace muse {
 
 [[nodiscard]] inline float linear_to_db(const float v) { return 20.0f * loia::log10(loia::abs(v)); }
 
-//! NOTE Just linear ratio
-using ratio_t = NumberT<float>;
-
 //! NOTE logarithmic ratio (decibel)
 using db_t = NumberT<float>;
-
-inline ratio_t db_to_linear(db_t v) { return muse::db_to_linear(v.raw()); }
-
-inline db_t linear_to_db(ratio_t v) { return muse::linear_to_db(v.raw()); }
-
-//! NOTE Percent
-using percent_t = NumberT<float>;
 } // namespace muse
 
 // === secs ===

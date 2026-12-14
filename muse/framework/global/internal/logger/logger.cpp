@@ -46,12 +46,7 @@ Stream &format_into(Stream &stream, loia::String &buf, T value) {
 
 bool enabled(Level value) { return value != Level::Off && value <= threshold.load(loia::MemoryOrder::Relaxed); }
 
-Logger *Logger::instance() {
-    static Logger logger;
-    return &logger;
-}
-
-void Logger::setLevel(Level value) { threshold.store(value, loia::MemoryOrder::Relaxed); }
+void set_level(Level value) { threshold.store(value, loia::MemoryOrder::Relaxed); }
 
 LogInput::LogInput(loia::StrView type) : type_(type) {}
 

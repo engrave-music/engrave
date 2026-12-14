@@ -59,19 +59,6 @@ cc_module_library(
     deps = MODULE_DEPS.get("engrave_fs", []) + [":cxxabi_shim"],
 )
 
-# Diagnostic shim over engrave::export_progress(); no production target depends on it.
-cc_module_library(
-    name = "engrave_testing",
-    srcs = ["engrave/src/testing/write470_progress.cpp"],
-    copts = ENGINE_COPTS,
-    implementation_deps = MODULE_IMPL_DEPS.get("engrave_testing", []) + [":engrave_core"],
-    interface = "engrave/modules/testing_write470.cppm",
-    interface_copts = PURE_IFACE_COPTS,
-    module_name = "engrave.testing",
-    src_imports = SRC_IMPORTS.get("engrave_testing", {}),
-    deps = MODULE_DEPS.get("engrave_testing", []) + [":cxxabi_shim"],
-)
-
 cc_module_library(
     name = "engrave_api",
     copts = ENGINE_COPTS,
@@ -1940,17 +1927,6 @@ cc_module_library(
 )
 
 cc_module_library(
-    name = "engrave_internal_json",
-    copts = ENGINE_COPTS,
-    interface = "engrave/src/modules/engrave_internal_json.cppm",
-    interface_copts = PURE_IFACE_COPTS,
-    module_name = "engrave.internal:json",
-    two_phase = True,
-    visibility = ["//visibility:private"],
-    deps = MODULE_DEPS.get("engrave_internal_json", []),
-)
-
-cc_module_library(
     name = "engrave_internal_runtime",
     copts = ENGINE_COPTS,
     interface = "engrave/src/modules/engrave_internal_runtime.cppm",
@@ -2011,7 +1987,6 @@ cc_module_library(
         ["engrave/src/**/*.cpp"],
         exclude = [
             "engrave/src/runtime/cxxabi_shim.cpp",
-            "engrave/src/testing/write470_progress.cpp",
             "engrave/src/runtime/resource_filesystem.cpp",
             "engrave/src/runtime/runtime_assets.cpp",
             "engrave/src/audio/engine_audio.cpp",
@@ -2105,11 +2080,31 @@ cc_module_library(
 
 cc_module_library(
     name = "engrave_test_json_iface",
+    testonly = True,
     copts = ENGINE_COPTS,
     interface = "engrave/tests/modules/test_json.cppm",
     interface_copts = PURE_IFACE_COPTS,
     module_name = "engrave.test_json",
     deps = MODULE_DEPS.get("engrave_test_json_iface", []),
+)
+
+cc_module_library(
+    name = "engrave_test_score",
+    testonly = True,
+    srcs = [
+        "engrave/tests/score_excerpts_helpers.cpp",
+        "engrave/tests/score_metadata_json.cpp",
+        "engrave/tests/score_positions_json.cpp",
+        "engrave/tests/score_semantic.cpp",
+    ],
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("engrave_test_score", []),
+    interface = "engrave/tests/modules/test_score.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.test_score",
+    src_imports = SRC_IMPORTS.get("engrave_test_score", {}),
+    two_phase = True,
+    deps = MODULE_DEPS.get("engrave_test_score", []),
 )
 
 cc_module_library(
@@ -2123,6 +2118,7 @@ cc_module_library(
 
 cc_module_library(
     name = "engrave_test_core_iface",
+    testonly = True,
     copts = ENGINE_COPTS,
     interface = "engrave/tests/modules/test_core.cppm",
     interface_copts = PURE_IFACE_COPTS,
@@ -2206,6 +2202,7 @@ cc_module_binary(
 
 cc_module_binary(
     name = "archive_test",
+    testonly = True,
     srcs = ["engrave/tests/archive_test.cpp"],
     copts = ENGINE_COPTS,
     implementation_deps = MODULE_IMPL_DEPS.get("archive_test", []),
@@ -2216,6 +2213,7 @@ cc_module_binary(
 [
     cc_module_binary(
         name = name,
+        testonly = True,
         srcs = ["engrave/tests/%s.cpp" % name],
         copts = ENGINE_COPTS,
         implementation_deps = MODULE_IMPL_DEPS.get(name, []),
@@ -2232,6 +2230,7 @@ cc_module_binary(
 
 cc_module_binary(
     name = "assets_test",
+    testonly = True,
     srcs = ["engrave/tests/assets_test.cpp"],
     copts = ENGINE_COPTS,
     implementation_deps = MODULE_IMPL_DEPS.get("assets_test", []),
@@ -2245,6 +2244,7 @@ cc_module_binary(
 
 cc_module_binary(
     name = "engine_audio_probe",
+    testonly = True,
     srcs = ["engrave/tests/engine_audio_probe.cpp"],
     copts = ENGINE_COPTS,
     hdrs = ["engrave/tests/win32_probe.h"],
@@ -2258,6 +2258,7 @@ cc_module_binary(
 
 cc_module_binary(
     name = "engrave_core_tests",
+    testonly = True,
     srcs = [
         "engrave/tests/api_test.cpp",
         "engrave/tests/automation_json_test.cpp",
@@ -2312,6 +2313,7 @@ cc_module_binary(
 
 cc_module_binary(
     name = "engrave_output_test",
+    testonly = True,
     srcs = [
         "engrave/tests/audio_internal_test.cpp",
         "engrave/tests/audio_test.cpp",
@@ -2329,6 +2331,7 @@ cc_module_binary(
 
 cc_module_binary(
     name = "engrave_output_probe",
+    testonly = True,
     srcs = ["engrave/tests/output_probe.cpp"],
     copts = ENGINE_COPTS,
     implementation_deps = MODULE_IMPL_DEPS.get("engrave_output_probe", []),
@@ -2396,6 +2399,7 @@ staged_binary_group(
 # Opt-in playback harness and allocation probes (manual; build with --//bazel:playback_harness=true where needed).
 cc_module_binary(
     name = "playback_probe",
+    testonly = True,
     srcs = ["engrave/tests/playback_probe.cpp"],
     copts = ENGINE_COPTS,
     hdrs = ["engrave/tests/win32_probe.h"],
@@ -2417,6 +2421,7 @@ cc_module_binary(
 
 cc_module_binary(
     name = "playback_counting_probe",
+    testonly = True,
     srcs = [
         "engrave/tests/playback_allocations.cpp",
         "engrave/tests/playback_probe.cpp",

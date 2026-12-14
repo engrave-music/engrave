@@ -790,7 +790,7 @@ bool BeamTremoloLayout::calculate_anchors(const BeamBase *item, BeamBase::Layout
     ldata->end_anchor.set_y(quarter_space * (is_start_dictator ? pointer : dictator) + item->page_pos().y());
 
     bool add8th = true;
-    if (item->is_type(ElementType::BEAM) && item_cast<const Beam *>(item)->user_modified()) {
+    if (item->is_type(ElementType::BEAM) && item_cast<const Beam *>(item)->has_manual_beam_position()) {
         add8th = false;
     }
     if (!ldata->tab && add8th) {

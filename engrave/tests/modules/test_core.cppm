@@ -12,7 +12,6 @@ export import muse.global;
 export import muse.draw;
 export import engrave;
 export import engrave.fs;
-export import engrave.testing;
 export import engrave.engraving.types;
 export import engrave.engraving.dom;
 export import engrave.engraving.rendering;
@@ -22,6 +21,7 @@ export import engrave.engraving.playback;
 export import engrave.iex.musicxml;
 export import engrave.internal;
 export import engrave.test_json;
+export import engrave.test_score;
 export import engrave.test_source;
 
 // SPDX-License-Identifier: GPL-3.0-only
@@ -303,7 +303,7 @@ void expect_repaired(loia::StrView text);
 //
 //   engrave_read_test --assets=<resources> [--corpus=<file or dir>]...
 //
-// The corpus test compares a query with the semantic dump (engrave/src/score/
+// The corpus test compares a query with the semantic dump (engrave/tests/
 // score_semantic.cpp).  The comparison is exact and covers the element kinds both
 // walks report: for every score of a document, master and excerpts,
 //   - each chord, rest and measure repeat of every staff and voice, with its tick and

@@ -3,7 +3,7 @@
 import loia;
 import engrave;
 import engrave.fs;
-import engrave.internal;
+import engrave.test_json;
 
 int main(int argc, char **argv) {
     if (argc != 6 && argc != 7) {

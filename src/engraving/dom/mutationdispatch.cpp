@@ -41,7 +41,6 @@ struct MutationDispatch::Impl {
         void (*reset_property)(EngravingObject &, Pid);
         void (*spatium_changed)(EngravingItem &, double, double);
         void (*local_spatium_changed)(EngravingItem &, double, double);
-        bool (*is_user_modified)(const EngravingItem &);
         EngravingItem *(*linked_clone)(EngravingItem &);
         void (*set_visible)(EngravingItem &, bool);
         void (*set_color)(EngravingItem &, const Color &);
@@ -60,7 +59,6 @@ struct MutationDispatch::Impl {
             +[](EngravingObject &o, Pid id) { static_cast<T &>(o).T::reset_property_impl(id); },
             +[](EngravingItem &, double, double) {},
             +[](EngravingItem &, double, double) {},
-            +[](const EngravingItem &) -> bool { return false; },
             +[](EngravingItem &) -> EngravingItem * { return nullptr; },
             +[](EngravingItem &, bool) {},
             +[](EngravingItem &, const Color &) {},
@@ -83,7 +81,6 @@ struct MutationDispatch::Impl {
             +[](EngravingItem &i, double old_value, double new_value) {
                 static_cast<T &>(i).T::local_spatium_changed_impl(old_value, new_value);
             },
-            +[](const EngravingItem &i) -> bool { return static_cast<const T &>(i).T::is_user_modified_impl(); },
             +[](EngravingItem &i) -> EngravingItem * { return static_cast<T &>(i).T::linked_clone_impl(); },
             +[](EngravingItem &i, bool f) { static_cast<T &>(i).T::set_visible_impl(f); },
             +[](EngravingItem &i, const Color &c) { static_cast<T &>(i).T::set_color_impl(c); },
@@ -299,10 +296,6 @@ void MutationDispatch::spatium_changed(EngravingItem &item, double old_value, do
 
 void MutationDispatch::local_spatium_changed(EngravingItem &item, double old_value, double new_value) {
     Impl::table[static_cast<unsigned char>(item.type())].local_spatium_changed(item, old_value, new_value);
-}
-
-bool MutationDispatch::is_user_modified(const EngravingItem &item) {
-    return Impl::table[static_cast<unsigned char>(item.type())].is_user_modified(item);
 }
 
 EngravingItem *MutationDispatch::linked_clone(EngravingItem &item) {

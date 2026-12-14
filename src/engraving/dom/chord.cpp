@@ -1368,14 +1368,6 @@ PropertyValue Chord::property_default_impl(Pid property_id) const {
     }
 }
 
-bool Chord::is_user_modified_impl() const {
-    if (show_stem_slash() != property_default(Pid::SHOW_STEM_SLASH).to_bool()) {
-        return true;
-    }
-
-    return EngravingItem::is_user_modified_impl();
-}
-
 bool Chord::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
         case Pid::NO_STEM: set_no_stem(v.to_bool()); break;
