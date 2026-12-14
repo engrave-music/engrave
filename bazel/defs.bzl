@@ -21,6 +21,11 @@ ENGINE_PLATFORM_DEFINES = [
     "//conditions:default": [],
 })
 
+PURE_IFACE_COPTS = [
+    "-nostdinc",
+    "-nostdinc++",
+]
+
 ENGINE_COPTS = [
     "-fno-exceptions",
     "-fno-rtti",
@@ -134,3 +139,11 @@ def win_manifest_library(name, manifest, visibility = None):
         target_compatible_with = ["@platforms//os:windows"],
         visibility = visibility,
     )
+
+def win_manifest_deps(manifest_label):
+    return select({
+        "@platforms//os:windows": [manifest_label],
+        "//conditions:default": [],
+    })
+
+WIN_MANIFEST_DEPS = win_manifest_deps(Label("//:test_utf8_manifest"))

@@ -2944,8 +2944,8 @@ TEST("MusicWrite/Phase0AuditP1Guards") {
         // Entering concert C5 (72) in the excerpt stores 60 so the linked note reads back as concert C5 (72), not C6 (84).
         const SpelledPitch c5{StepName::C, 0, 5};
         const auto entered = (*doc)->edit(Batch{
-            .scope = ScoreSel{excerpt_id},
-            .ops = loia::Vec<Op>::of(EnterNotes{onset(1).at, {1, 4}, loia::Vec<Pitch>::of(Pitch{.spelled = c5}), PitchDomain::Concert})});
+            .ops = loia::Vec<Op>::of(EnterNotes{onset(1).at, {1, 4}, loia::Vec<Pitch>::of(Pitch{.spelled = c5}), PitchDomain::Concert}),
+            .scope = ScoreSel{excerpt_id}});
         REQUIRE((entered && !entered->rejection));
         CHECK(chord_at(*excerpt, {1, 4}, 0)->up_note()->pitch() == 60);
         const auto window = (*doc)->read_music({.score = ScoreSel{excerpt_id}, .measure_count = 1});

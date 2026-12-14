@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import tempfile
 import unittest
@@ -38,7 +40,8 @@ def _src_entries(value):
     return [{"key": k, "value": v} for k, v in value.items()]
 
 
-def _rule(name, kind="cc_module_library", **attrs):
+def _rule(name, kind="cc_module_library", *, pkg="", repo="", **attrs):
+    prefix = f"{repo}//{pkg}:"
     attribute = []
     for key, value in attrs.items():
         if isinstance(value, _Select):
@@ -47,17 +50,17 @@ def _rule(name, kind="cc_module_library", **attrs):
             )
             attribute.append(value.attribute(key, value_key, convert))
         elif key in ("interface", "module_name"):
-            value = "//:" + value if key == "interface" else value
+            value = prefix + value if key == "interface" else value
             attribute.append({"name": key, "stringValue": value, "explicitlySpecified": True})
         elif key in ("partitions", "internal_partitions"):
-            entries = [{"key": "//:" + k, "value": v} for k, v in value.items()]
+            entries = [{"key": prefix + k, "value": v} for k, v in value.items()]
             attribute.append({"name": key, "labelKeyedStringDictValue": entries, "explicitlySpecified": True})
         elif key == "src_imports":
             entries = [{"key": k, "value": v} for k, v in value.items()]
             attribute.append({"name": key, "stringListDictValue": entries, "explicitlySpecified": True})
         else:
             attribute.append({"name": key, "stringListValue": value, "explicitlySpecified": True})
-    return json.dumps({"type": "RULE", "rule": {"name": "//:" + name, "ruleClass": kind, "attribute": attribute}})
+    return json.dumps({"type": "RULE", "rule": {"name": prefix + name, "ruleClass": kind, "attribute": attribute}})
 
 
 class ScanTests(unittest.TestCase):
@@ -411,6 +414,361 @@ class CacheTests(unittest.TestCase):
         (self.root / "main.cpp").write_text("", encoding="utf-8")
         self.assertEqual(self.run_gen().src_imports["main"], {None: {"main.cpp": []}})
         self.assertEqual(self.queries, 1)
+
+
+class MultiPackageTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        files = {
+            "engrave/base/core.cppm": "export module engrave.base.core;\nimport ext;\n",
+            "engrave/base/util.cppm": "export module engrave.base.util;\nimport engrave.base.core;\nimport ext.core;\n",
+            "engrave/base/extra.cppm": "export module engrave.base.extra;\n",
+            "engrave/base/util.cpp": "module engrave.base.util;\nimport engrave.base.core;\n",
+            "engrave/audio/iface.cppm": (
+                "export module engrave.audio;\n"
+                "import engrave.base.core;\n"
+                "import engrave.audio.mix;\n"
+                "#ifdef HARNESS\n"
+                "import engrave.base.extra;\n"
+                "#endif\n"
+            ),
+            "engrave/audio/mix.cppm": "export module engrave.audio.mix;\nimport engrave.base.util;\n",
+            "engrave/audio/synth.cpp": "import engrave.audio;\nimport engrave.base.util;\n",
+        }
+        for rel, text in files.items():
+            path = self.root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        (self.root / "bazel").mkdir(parents=True, exist_ok=True)
+        self.config_data = {
+            "packages": ["engrave/base", "engrave/audio"],
+            "externals": {"ext": "@ext", "ext.core": "@ext//:core"},
+            "config_macros": {"HARNESS": "//bazel:harness"},
+            "reexports": {
+                "//engrave/audio:facade": ["//engrave/base:iface"],
+                "//engrave/base:base_facade": [":iface"],
+            },
+        }
+        self._write_config()
+        # Deliberately reuse the short target name "iface" in both packages to verify per-package isolation.
+        self.rules = [
+            (
+                "engrave/base",
+                "iface",
+                dict(interface="core.cppm", module_name="engrave.base.core", deps=["@ext//:ext"]),
+            ),
+            (
+                "engrave/base",
+                "util",
+                dict(
+                    interface="util.cppm",
+                    module_name="engrave.base.util",
+                    srcs=["//engrave/base:util.cpp"],
+                    deps=["//engrave/base:iface", "@ext//:core"],
+                    src_imports={"util.cpp": ["engrave.base.core", "engrave.base.util"]},
+                ),
+            ),
+            ("engrave/base", "extra", dict(interface="extra.cppm", module_name="engrave.base.extra")),
+            ("engrave/base", "base_facade", dict(deps=["//engrave/base:iface"])),
+            (
+                "engrave/audio",
+                "mix",
+                dict(
+                    interface="mix.cppm",
+                    module_name="engrave.audio.mix",
+                    deps=["//engrave/base:util"],
+                ),
+            ),
+            (
+                "engrave/audio",
+                "iface",
+                dict(
+                    interface="iface.cppm",
+                    module_name="engrave.audio",
+                    deps=_Select(
+                        ["//engrave/audio:mix", "//engrave/base:iface"],
+                        {"//bazel:harness": ["//engrave/base:extra"], "//conditions:default": []},
+                    ),
+                ),
+            ),
+            (
+                "engrave/audio",
+                "synth",
+                dict(
+                    kind="cc_module_binary",
+                    srcs=["//engrave/audio:synth.cpp"],
+                    implementation_deps=["//engrave/audio:iface", "//engrave/base:util"],
+                    src_imports={"synth.cpp": ["engrave.audio", "engrave.base.util"]},
+                ),
+            ),
+            ("engrave/audio", "facade", dict(deps=["//engrave/base:iface"])),
+        ]
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _write_config(self):
+        (self.root / "bazel/module_deps.json").write_text(json.dumps(self.config_data), encoding="utf-8")
+
+    def _write_query(self, rules=None, *, repo=""):
+        query = self.root / "query.jsonl"
+        lines = [_rule(name, pkg=pkg, repo=repo, **attrs) for pkg, name, attrs in (rules or self.rules)]
+        query.write_text("\n".join(lines), encoding="utf-8")
+        return query
+
+    def run_gen_packages(self, rules=None, *, package="//", repo=""):
+        query = self._write_query(rules, repo=repo)
+        args = gen.argparse.Namespace(
+            package_root=self.root,
+            config=gen.DEFAULT_CONFIG,
+            output=gen.DEFAULT_OUTPUT,
+            query_file=query,
+            workspace=None,
+            bazel=None,
+            package=package,
+            startup_arg=[],
+            query_arg=[],
+            regenerate_hint=None,
+        )
+        return gen.generate_packages(args)
+
+    def test_cross_package_and_same_package_deps_and_reexports(self):
+        generated, cfg = self.run_gen_packages()
+        self.assertEqual(list(generated.keys()), ["engrave/base", "engrave/audio"])
+        base = generated["engrave/base"]
+        audio = generated["engrave/audio"]
+        self.assertEqual(base.output_rel, "engrave/base/module_deps.bzl")
+        self.assertEqual(audio.output_rel, "engrave/audio/module_deps.bzl")
+
+        # Same-package deps shorten to :target; cross-package deps use //pkg:target.
+        self.assertEqual(base.result.deps["iface"], {None: {"@ext"}})
+        self.assertEqual(base.result.deps["util"], {None: {":iface", "@ext//:core"}})
+        self.assertEqual(base.result.impl_deps["util"], {None: set()})
+        self.assertEqual(
+            base.result.src_imports["util"], {None: {"util.cpp": ["engrave.base.core", "engrave.base.util"]}}
+        )
+        self.assertEqual(base.result.deps["base_facade"], {None: {":iface"}})
+
+        self.assertEqual(audio.result.deps["mix"], {None: {"//engrave/base:util"}})
+        self.assertEqual(
+            audio.result.deps["iface"],
+            {None: {":mix", "//engrave/base:iface"}, "//bazel:harness": {"//engrave/base:extra"}},
+        )
+        self.assertEqual(audio.result.impl_deps["synth"], {None: {":iface", "//engrave/base:util"}})
+        self.assertEqual(
+            audio.result.src_imports["synth"], {None: {"synth.cpp": ["engrave.audio", "engrave.base.util"]}}
+        )
+        self.assertEqual(audio.result.deps["facade"], {None: {"//engrave/base:iface"}})
+
+        # Rendered .bzl sorts same-package :target before cross-package //pkg:target before @ext.
+        self.assertIn('    "iface": [\n        ":mix",\n        "//engrave/base:iface",\n    ] + select(', audio.text)
+
+        targets_by_pkg = {pkg: out.targets for pkg, out in generated.items()}
+        results_by_pkg = {pkg: out.result for pkg, out in generated.items()}
+        self.assertEqual(gen.check_wiring_packages(targets_by_pkg, results_by_pkg, cfg), [])
+
+    def test_host_repo_prefixed_multi_package_query(self):
+        host_rules = [
+            (
+                "engrave/base",
+                "iface",
+                dict(interface="core.cppm", module_name="engrave.base.core", deps=["@ext//:ext"]),
+            ),
+            (
+                "engrave/base",
+                "util",
+                dict(
+                    interface="util.cppm",
+                    module_name="engrave.base.util",
+                    srcs=["@engrave//engrave/base:util.cpp"],
+                    deps=["@engrave//engrave/base:iface", "@ext//:core"],
+                    src_imports={"util.cpp": ["engrave.base.core", "engrave.base.util"]},
+                ),
+            ),
+            ("engrave/base", "extra", dict(interface="extra.cppm", module_name="engrave.base.extra")),
+            ("engrave/base", "base_facade", dict(deps=["@engrave//engrave/base:iface"])),
+            (
+                "engrave/audio",
+                "mix",
+                dict(interface="mix.cppm", module_name="engrave.audio.mix", deps=["@engrave//engrave/base:util"]),
+            ),
+            (
+                "engrave/audio",
+                "iface",
+                dict(
+                    interface="iface.cppm",
+                    module_name="engrave.audio",
+                    deps=_Select(
+                        ["@engrave//engrave/audio:mix", "@engrave//engrave/base:iface"],
+                        {"@engrave//bazel:harness": ["@engrave//engrave/base:extra"], "//conditions:default": []},
+                    ),
+                ),
+            ),
+            (
+                "engrave/audio",
+                "synth",
+                dict(
+                    kind="cc_module_binary",
+                    srcs=["@engrave//engrave/audio:synth.cpp"],
+                    implementation_deps=["@engrave//engrave/audio:iface", "@engrave//engrave/base:util"],
+                    src_imports={"synth.cpp": ["engrave.audio", "engrave.base.util"]},
+                ),
+            ),
+            ("engrave/audio", "facade", dict(deps=["@engrave//engrave/base:iface"])),
+        ]
+        generated, cfg = self.run_gen_packages(host_rules, package="@engrave//", repo="@engrave")
+        targets_by_pkg = {pkg: out.targets for pkg, out in generated.items()}
+        results_by_pkg = {pkg: out.result for pkg, out in generated.items()}
+        self.assertEqual(gen.check_wiring_packages(targets_by_pkg, results_by_pkg, cfg), [])
+
+    def test_wiring_rejects_hand_written_cross_package_provider(self):
+        rules = list(self.rules)
+        # Add //engrave/base:extra by hand to //engrave/audio:mix deps.
+        rules[4] = (
+            "engrave/audio",
+            "mix",
+            dict(
+                interface="mix.cppm",
+                module_name="engrave.audio.mix",
+                deps=["//engrave/base:util", "//engrave/base:extra"],
+            ),
+        )
+        generated, cfg = self.run_gen_packages(rules)
+        targets_by_pkg = {pkg: out.targets for pkg, out in generated.items()}
+        results_by_pkg = {pkg: out.result for pkg, out in generated.items()}
+        errors = gen.check_wiring_packages(targets_by_pkg, results_by_pkg, cfg)
+        self.assertEqual(
+            errors,
+            [
+                "//engrave/audio:mix: deps lists module providers by hand ['//engrave/base:extra']; "
+                "use the generated values"
+            ],
+        )
+
+    def test_reexports_unknown_cross_package_target_fails(self):
+        self.config_data["reexports"]["//engrave/audio:missing"] = ["//engrave/base:iface"]
+        self._write_config()
+        with self.assertRaisesRegex(gen.GenError, "//engrave/audio:missing"):
+            self.run_gen_packages()
+
+    def test_main_writes_and_checks_per_package_files_and_detects_staleness(self):
+        query = self._write_query()
+        (self.root / "engrave/base/BUILD.bazel").write_text('x = MODULE_DEPS.get("iface", [])\n', encoding="utf-8")
+        (self.root / "engrave/audio/BUILD.bazel").write_text('y = MODULE_DEPS.get("synth", [])\n', encoding="utf-8")
+
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            rc = gen.main(["--package-root", str(self.root), "--query-file", str(query)])
+        self.assertEqual(rc, 0, stderr.getvalue())
+        self.assertTrue((self.root / "engrave/base/module_deps.bzl").is_file())
+        self.assertTrue((self.root / "engrave/audio/module_deps.bzl").is_file())
+        self.assertFalse((self.root / "bazel/module_deps.bzl").exists())
+
+        # Fresh --check passes.
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            rc = gen.main(["--package-root", str(self.root), "--query-file", str(query), "--check"])
+        self.assertEqual(rc, 0, stderr.getvalue())
+
+        # Corrupt one package's module_deps.bzl -> --check fails with diff and stale message.
+        audio_bzl = self.root / "engrave/audio/module_deps.bzl"
+        saved = audio_bzl.read_text(encoding="utf-8")
+        audio_bzl.write_text(saved.replace('"//engrave/base:util"', '"//engrave/base:stale"'), encoding="utf-8")
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            rc = gen.main(["--package-root", str(self.root), "--query-file", str(query), "--check"])
+        self.assertEqual(rc, 1)
+        self.assertIn("engrave/audio/module_deps.bzl (checked in)", stdout.getvalue())
+        self.assertIn("is stale; rerun without --check", stderr.getvalue())
+        audio_bzl.write_text(saved, encoding="utf-8")
+
+        # Typo in subpackage BUILD.bazel key -> --check reports exact subpackage BUILD path.
+        (self.root / "engrave/audio/BUILD.bazel").write_text('y = MODULE_DEPS.get("snth", [])\n', encoding="utf-8")
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            rc = gen.main(["--package-root", str(self.root), "--query-file", str(query), "--check"])
+        self.assertEqual(rc, 1)
+        self.assertIn('engrave/audio/BUILD.bazel:1: MODULE_DEPS key "snth" names no module target', stderr.getvalue())
+
+    def test_mixed_root_and_subpackage_layout(self):
+        (self.root / "root.cppm").write_text(
+            "export module engrave.root;\nimport engrave.base.core;\n", encoding="utf-8"
+        )
+        self.config_data = {
+            "packages": ["", "engrave/base"],
+            "externals": {"ext": "@ext"},
+        }
+        self._write_config()
+        rules = [
+            ("", "root_lib", dict(interface="root.cppm", module_name="engrave.root", deps=["//engrave/base:iface"])),
+            (
+                "engrave/base",
+                "iface",
+                dict(interface="core.cppm", module_name="engrave.base.core", deps=["@ext//:ext"]),
+            ),
+        ]
+        generated, cfg = self.run_gen_packages(rules)
+        self.assertEqual(generated[""].output_rel, "bazel/module_deps.bzl")
+        self.assertEqual(generated["engrave/base"].output_rel, "engrave/base/module_deps.bzl")
+        self.assertEqual(generated[""].result.deps["root_lib"], {None: {"//engrave/base:iface"}})
+        self.assertEqual(
+            gen.check_wiring_packages(
+                {pkg: out.targets for pkg, out in generated.items()},
+                {pkg: out.result for pkg, out in generated.items()},
+                cfg,
+            ),
+            [],
+        )
+
+    def test_invalid_packages_config_rejected(self):
+        for bad in ([], ["//engrave/base"], ["engrave:base"], ["../other"], ["a", "a"], [123]):
+            with self.subTest(packages=bad):
+                self.config_data["packages"] = bad
+                self._write_config()
+                with self.assertRaises(gen.GenError):
+                    gen.load_config(self.root / "bazel/module_deps.json")
+
+    def test_multi_package_cache_ignores_generated_outputs_and_queries_union(self):
+        (self.root / "engrave/base/BUILD.bazel").write_text("# base\n", encoding="utf-8")
+        (self.root / "engrave/audio/BUILD.bazel").write_text("# audio\n", encoding="utf-8")
+        seen_scopes = []
+        real_run_query = gen.run_query
+
+        def fake_query(_bazel, _workspace, packages, _startup, _query_args):
+            seen_scopes.append(packages)
+            return [_rule(name, pkg=pkg, **attrs) for pkg, name, attrs in self.rules]
+
+        gen.run_query = fake_query
+        try:
+            with tempfile.TemporaryDirectory() as cache_tmp:
+                cache_dir = Path(cache_tmp)
+                args = gen.argparse.Namespace(
+                    package_root=self.root,
+                    config=gen.DEFAULT_CONFIG,
+                    output=gen.DEFAULT_OUTPUT,
+                    query_file=None,
+                    workspace=None,
+                    bazel="bazel",
+                    package="//",
+                    startup_arg=[],
+                    query_arg=[],
+                    regenerate_hint=None,
+                    cache_dir=cache_dir,
+                )
+                gen.generate_packages(args)
+                self.assertEqual(seen_scopes, [["//engrave/base", "//engrave/audio"]])
+                # Writing generated per-package module_deps.bzl files must not invalidate the query cache.
+                (self.root / "engrave/base/module_deps.bzl").write_text("# generated\n", encoding="utf-8")
+                (self.root / "engrave/audio/module_deps.bzl").write_text("# generated\n", encoding="utf-8")
+                gen.generate_packages(args)
+                self.assertEqual(len(seen_scopes), 1)
+                # Editing a subpackage BUILD.bazel invalidates the query cache.
+                (self.root / "engrave/audio/BUILD.bazel").write_text("# audio 2\n", encoding="utf-8")
+                gen.generate_packages(args)
+                self.assertEqual(len(seen_scopes), 2)
+        finally:
+            gen.run_query = real_run_query
 
 
 if __name__ == "__main__":

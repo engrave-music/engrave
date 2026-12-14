@@ -1,6 +1,15 @@
 load("@loia//bazel:cc_modules.bzl", "cc_module_binary", "cc_module_library", "cc_module_test")
 load("@rules_cc//cc:defs.bzl", "cc_library")
-load("//bazel:defs.bzl", "ENGINE_COPTS", "ENGINE_LINKOPTS", "ENGINE_PLATFORM_DEFINES", "staged_binary_group", "win_manifest_library")
+load(
+    "//bazel:defs.bzl",
+    "ENGINE_COPTS",
+    "ENGINE_LINKOPTS",
+    "ENGINE_PLATFORM_DEFINES",
+    "PURE_IFACE_COPTS",
+    "WIN_MANIFEST_DEPS",
+    "staged_binary_group",
+    "win_manifest_library",
+)
 load("//bazel:module_deps.bzl", "MODULE_DEPS", "MODULE_IMPL_DEPS", "SRC_IMPORTS")
 
 package(default_visibility = ["//visibility:public"])
@@ -10,20 +19,10 @@ exports_files([
     "engrave/tests/utf8.manifest",
 ])
 
-PURE_IFACE_COPTS = [
-    "-nostdinc",
-    "-nostdinc++",
-]
-
 win_manifest_library(
     name = "test_utf8_manifest",
     manifest = "engrave/tests/utf8.manifest",
 )
-
-WIN_MANIFEST_DEPS = select({
-    "@platforms//os:windows": [":test_utf8_manifest"],
-    "//conditions:default": [],
-})
 
 # ---------------------------------------------------------------------------
 # Layer 0: Runtime shims, defines, and public API modules
