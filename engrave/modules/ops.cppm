@@ -43,14 +43,6 @@ using PropertyOps = loia::Tuple<SetProperty, ResetProperty, SetStyle>;
 // Note, chord, grace, and percussion operations
 // ---------------------------------------------------------------------------
 
-// A note to enter. tpc is the concert-pitch spelling the engine keeps as tpc1; the
-// written one follows the staff's transposition. Without it the key at the note's
-// position decides, as it does when the same pitch is played in.
-struct Pitch {
-    loia::i32 pitch = 0;
-    loia::Optional<loia::i32> tpc;
-};
-
 // Enters a chord, or a rest when there are no pitches, on the pitched staff and
 // voice named by a RelativePosition or ChordRest SegmentAddress. It is the
 // engine's note entry: what already holds the position is shortened or filled up with
@@ -62,6 +54,7 @@ struct EnterNotes {
     EditAddress at;
     Fraction duration; // of a whole note, e.g. {1, 4} for a quarter
     loia::Vec<Pitch> pitches;
+    PitchDomain pitch_mode = PitchDomain::Concert;
 };
 
 // Native grace spellings with fixed values carry the written denominator in their name.
@@ -81,6 +74,7 @@ struct AddGraceChord {
     GraceEntry grace;
     // For an after-grace on a held event, anchor to the piece ending at this score tick.
     loia::Optional<Fraction> event_end;
+    PitchDomain pitch_mode = PitchDomain::Concert;
 };
 
 struct DrumKey {
@@ -103,6 +97,8 @@ struct SetPitch {
     Ref note;
     loia::i32 pitch = 0;
     loia::Optional<loia::i32> tpc;
+    loia::Optional<SpelledPitch> spelled;
+    PitchDomain pitch_mode = PitchDomain::Concert;
 };
 
 // Changes the length of a chord or of a rest: the freed time is filled with rests, and
@@ -233,8 +229,8 @@ using PartOps = loia::Tuple<AddPart, RemovePart, AddStaff, RemoveStaff, Generate
 // reaches the linked staves the engine copies it to. The values in props are set
 // as SetProperty sets them, once the spanner is in the score.
 //
-// A type the engine creates some other way (a tie, a glissando, a volta) is
-// InvalidArgument: AddTie is the tie's operation.
+// A Glissando joins notes. A single-note chord can stand for its note.
+// Ties and voltas have dedicated operations.
 struct AddSpanner {
     loia::String type;
     Ref start;
@@ -294,22 +290,29 @@ using SpannerOps = loia::Tuple<AddSpanner, AddTie, AddTuplet, AddSpannerToBarEnd
 // Text and generic add operations
 // ---------------------------------------------------------------------------
 
+struct LyricOptions {
+    loia::Optional<loia::i32> verse;
+    loia::Optional<loia::String> syllabic;
+    loia::Optional<Fraction> melisma;
+};
+
 // Adds text at the chord or rest named by a RelativePosition or ChordRest SegmentAddress.
-// The saved-score style names are "staff", "system", "tempo" and "lyrics_odd".
-// Lyrics follow the existing verses at the anchor. The text uses the engine's
+// Styles include "staff", "system", "tempo", "rehearsal_mark" and "lyrics_odd" ("lyric") or "lyrics_even".
+// Lyrics use the first free verse when omitted. The text uses the engine's
 // markup (<sym>...</sym>, <b>, ...) and must be nonempty to receive a persistent ID.
 struct AddText {
     EditAddress at;
     loia::String style;
     loia::String text;
+    loia::Optional<LyricOptions> lyric;
 };
 
 // Adds the item a type names to the element or position the anchor names.  type and
 // props use the descriptions' names (Engine::describe), so a tempo text is "Tempo"
 // and a dynamic's kind is "DYNAMIC_TYPE".  Supported (anchor type, child type) pairs
-// are an articulation on a chord, and a fermata, dynamic, expression, staff text,
-// tempo text or harmony on a ChordRest segment.  Every other pair, and every other
-// type, is an InvalidArgument.  props are set as SetProperty
+// include articulations, ornaments, arpeggios and single-chord tremolos on a chord,
+// and text, dynamics, fermatas and harmony on its segment. Every unsupported
+// pair returns InvalidArgument. The operation applies props as SetProperty
 // sets them; an articulation needs its "symbol" and a text its "text".
 // A Harmony requires nonempty initial text in props.
 struct Add {
@@ -318,6 +321,26 @@ struct Add {
     loia::Vec<loia::Pair<loia::String, Value>> props;
 };
 
-using TextOps = loia::Tuple<AddText, Add>;
+// Point markings use anchor. Lines and paired tremolos use start and end.
+// A MeasureIndex end extends a segment line through the entire final measure.
+struct AddMarking {
+    loia::String type;
+    loia::Optional<Ref> anchor;
+    loia::Optional<Ref> start;
+    loia::Optional<Ref> end;
+    loia::Optional<loia::String> value;
+    loia::Optional<loia::String> symbol;
+    loia::Optional<bool> ornament;
+    loia::Optional<loia::String> kind;
+    loia::Optional<loia::String> subtype;
+    loia::Optional<loia::String> text;
+    loia::Optional<loia::String> clef;
+    loia::Optional<loia::i32> verse;
+    loia::Optional<loia::String> syllabic;
+    loia::Optional<Fraction> melisma;
+    loia::Vec<loia::Pair<loia::String, Value>> props;
+};
+
+using TextOps = loia::Tuple<AddText, Add, AddMarking>;
 
 } // namespace engrave

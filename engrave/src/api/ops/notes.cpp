@@ -88,14 +88,16 @@ NoteVal note_value(const Pitch &pitch) {
     return value;
 }
 
-Result<loia::Vec<NoteVal>> note_values(const loia::Vec<Pitch> &pitches) {
+Result<loia::Vec<NoteVal>> note_values(const loia::Vec<Pitch> &pitches, const Staff &staff, mu::engraving::Fraction tick,
+                                       PitchDomain mode) {
     loia::Vec<NoteVal> values;
     values.reserve(pitches.size());
+    loia::FlatSet<int> seen;
     for (const auto &pitch : pitches) {
-        if (!mu::engraving::pitch_is_valid(pitch.pitch)) return invalid(loia::format("{} is not a pitch", pitch.pitch));
-        if (pitch.tpc && !mu::engraving::tpc_is_valid(*pitch.tpc))
-            return invalid(loia::format("{} is not a tonal pitch class", *pitch.tpc));
-        values.push_back(note_value(pitch));
+        auto resolved = entry_pitch(pitch, staff, tick, mode);
+        if (!resolved) return loia::Unexpected(resolved.error());
+        if (!seen.insert(resolved->pitch).second) return invalid("the pitches or drum keys of one chord must differ");
+        values.push_back(note_value(*resolved));
     }
     return values;
 }
@@ -119,24 +121,22 @@ loia::Optional<GraceStyle> grace_style(GraceKind kind) {
     return loia::nullopt;
 }
 
-Result<void> validate_chord(const loia::Vec<NoteVal> &values) {
-    loia::Vec<int> keys;
-    keys.reserve(values.size());
-    for (const auto &value : values) keys.push_back(value.pitch);
-    loia::sort(keys.begin(), keys.end());
-    for (loia::usize i = 1; i < keys.size(); ++i) {
-        if (keys[i - 1] == keys[i]) return invalid("the pitches or drum keys of one chord must differ");
+Result<void> validate_pitches(const loia::Vec<Pitch> &pitches, PitchDomain mode) {
+    loia::FlatSet<int> raw;
+    for (const auto &pitch : pitches) {
+        if (auto valid = validate_pitch(pitch, mode); !valid) return valid;
+        if (!pitch.spelled && !raw.insert(pitch.pitch).second) return invalid("the pitches of one chord must differ");
     }
     return {};
 }
 
-Result<Step> prepare_entry(Target target, Fraction length, loia::Vec<NoteVal> values, bool percussion) {
+Result<Step> prepare_entry(Target target, Fraction length, loia::Vec<Pitch> pitches, PitchDomain mode, bool percussion) {
     const auto duration = to_reduced_engine_fraction(length);
     if (!duration || length.num <= 0) return invalid("the duration must be a positive fraction of a whole note");
-    if (auto valid = validate_chord(values); !valid) return loia::Unexpected(valid.error());
+    if (auto valid = validate_pitches(pitches, mode); !valid) return loia::Unexpected(valid.error());
 
-    return [target = loia::move(target), duration = *duration, values = loia::move(values),
-            percussion](EditContext &context) -> Result<void> {
+    return [target = loia::move(target), duration = *duration, percussion, pitches = loia::move(pitches),
+            mode](EditContext &context) -> Result<void> {
         const auto location = context.position(target);
         if (!location) return loia::Unexpected(location.error());
         const auto &at = location->address;
@@ -150,6 +150,9 @@ Result<Step> prepare_entry(Target target, Fraction length, loia::Vec<NoteVal> va
         const auto track = mu::engraving::staff2track(at.staff, at.voice);
         const Staff *staff = score->staff(at.staff);
 
+        auto resolved = note_values(pitches, *staff, tick, mode);
+        if (!resolved) return loia::Unexpected(resolved.error());
+        const auto &values = *resolved;
         const mu::engraving::Drumset *kit = nullptr;
         if (percussion) {
             if (staff->is_drum_staff(tick)) kit = staff->origin_part(tick)->instrument(tick)->drumset();
@@ -310,22 +313,20 @@ Result<Step> prepare_entry(Target target, Fraction length, loia::Vec<NoteVal> va
 Result<Step> prepare(EditContext &context, const EnterNotes &op) {
     auto at = context.position_target(op.at, true);
     if (!at) return loia::Unexpected(at.error());
-    auto values = note_values(op.pitches);
-    if (!values) return loia::Unexpected(values.error());
-    return prepare_entry(loia::move(*at), op.duration, loia::move(*values), false);
+    return prepare_entry(loia::move(*at), op.duration, op.pitches, op.pitch_mode, false);
 }
 
 Result<Step> prepare(EditContext &context, const EnterDrums &op) {
-    loia::Vec<NoteVal> values;
+    loia::Vec<Pitch> values;
     values.reserve(op.keys.size());
     for (const auto key : op.keys) {
         if (key.key < 0 || key.key >= mu::engraving::drum_instruments)
             return invalid(loia::format("drum key {} must be between 0 and 127", key.key));
-        values.emplace_back(key.key);
+        values.push_back(Pitch{key.key});
     }
     auto at = context.position_target(op.at);
     if (!at) return loia::Unexpected(at.error());
-    return prepare_entry(loia::move(*at), op.duration, loia::move(values), true);
+    return prepare_entry(loia::move(*at), op.duration, loia::move(values), PitchDomain::Concert, true);
 }
 
 Result<Step> prepare(EditContext &context, const AddGraceChord &op) {
@@ -338,18 +339,16 @@ Result<Step> prepare(EditContext &context, const AddGraceChord &op) {
         (style->denominator && *duration != mu::engraving::Fraction(1, style->denominator)))
         return invalid("the written duration does not fit the grace kind");
     if (op.grace.pitches.empty()) return invalid("a grace chord needs at least one pitch");
-    auto values = note_values(op.grace.pitches);
-    if (!values) return loia::Unexpected(values.error());
-    if (auto valid = validate_chord(*values); !valid) return loia::Unexpected(valid.error());
-    auto target = context.target(op.principal, "principal");
+    if (auto valid = validate_pitches(op.grace.pitches, op.pitch_mode); !valid) return loia::Unexpected(valid.error());
+    auto target = context.target(op.principal, "principal", Selector::CHORD);
     if (!target) return loia::Unexpected(target.error());
     const bool after = bool(style->type & (NoteType::GRACE8_AFTER | NoteType::GRACE16_AFTER | NoteType::GRACE32_AFTER));
     const auto event_end = op.event_end ? to_reduced_engine_fraction(*op.event_end) : loia::nullopt;
     if (op.event_end && (!after || !event_end || event_end->numerator() <= 0))
         return invalid("an event end requires an after-grace and a positive score tick");
 
-    return [target = *target, type = style->type, after, event_end, written,
-            values = loia::move(*values)](EditContext &context) -> Result<void> {
+    return [target = *target, type = style->type, after, event_end, written, pitches = op.grace.pitches,
+            mode = op.pitch_mode](EditContext &context) -> Result<void> {
         auto item = edited_item(context, target);
         if (!item) return loia::Unexpected(item.error());
         if (!(*item)->is_chord()) return invalid("a grace chord requires a principal chord");
@@ -369,6 +368,9 @@ Result<Step> prepare(EditContext &context, const AddGraceChord &op) {
         const auto tick = principal->tick();
         if (principal->staff()->is_tab_staff(tick) || principal->staff()->is_drum_staff(tick))
             return invalid("AddGraceChord requires a pitched staff");
+        auto resolved = note_values(pitches, *principal->staff(), tick, mode);
+        if (!resolved) return loia::Unexpected(resolved.error());
+        const auto &values = *resolved;
         auto *score = principal->score();
 
         const auto &first = values.front();
@@ -389,17 +391,22 @@ Result<Step> prepare(EditContext &context, const AddGraceChord &op) {
 }
 
 Result<Step> prepare(EditContext &context, const SetPitch &op) {
-    if (!mu::engraving::pitch_is_valid(op.pitch)) return invalid(loia::format("{} is not a pitch", op.pitch));
-    if (op.tpc && !mu::engraving::tpc_is_valid(*op.tpc)) return invalid(loia::format("{} is not a tonal pitch class", *op.tpc));
-    auto target = context.target(op.note, "note");
+    if (auto valid = validate_pitch({op.pitch, op.tpc, op.spelled}, op.pitch_mode); !valid) return loia::Unexpected(valid.error());
+    auto target = context.target(op.note, "note", Selector::NOTE);
     if (!target) return loia::Unexpected(target.error());
-    return [target = *target, pitch = op.pitch, tpc = op.tpc](EditContext &context) -> Result<void> {
+    target->pitch_mode = op.pitch_mode;
+    return [target = *target, input = Pitch{op.pitch, op.tpc, op.spelled}, mode = op.pitch_mode](EditContext &context) -> Result<void> {
         auto item = edited_item(context, target);
         if (!item) return loia::Unexpected(item.error());
         if (!(*item)->is_note()) return invalid("SetPitch sets the pitch of a note");
         Note *note = mu::engraving::to_note(*item);
         if (const auto why = unchangeable(*note)) return invalid(loia::format("the note keeps its pitch: {}", *why));
-        const auto [tpc1, tpc2] = spell(*note, pitch, tpc);
+        auto resolved = entry_pitch(input, *note->staff(), note->chord()->tick(), mode);
+        if (!resolved) return loia::Unexpected(resolved.error());
+        const auto pitch = resolved->pitch;
+        for (const auto *other : note->chord()->notes())
+            if (other != note && other->pitch() == pitch) return invalid("the pitches of one chord must differ");
+        const auto [tpc1, tpc2] = spell(*note, pitch, resolved->tpc);
         if (!mu::engraving::tpc_is_valid(tpc1) || !mu::engraving::tpc_is_valid(tpc2))
             return invalid(loia::format("the pitch cannot be spelled at this position as {}", pitch));
         loia::Vec<Note *> changed_notes;
@@ -422,7 +429,7 @@ Result<Step> prepare(EditContext &context, const SetPitch &op) {
 Result<Step> prepare(EditContext &context, const SetDuration &op) {
     const auto duration = to_reduced_engine_fraction(op.duration);
     if (!duration || op.duration.num <= 0) return invalid("the duration must be a positive fraction of a whole note");
-    auto target = context.target(op.chord_rest, "chord_rest");
+    auto target = context.target(op.chord_rest, "chord_rest", Selector::CHORD_REST);
     if (!target) return loia::Unexpected(target.error());
     return [target = *target, duration = *duration](EditContext &context) -> Result<void> {
         auto item = edited_item(context, target);
@@ -436,7 +443,7 @@ Result<Step> prepare(EditContext &context, const SetDuration &op) {
 }
 
 Result<Step> prepare(EditContext &context, const Remove &op) {
-    auto target = context.target(op.target, "target");
+    auto target = context.target(op.target, "target", Selector::ELEMENT);
     if (!target) return loia::Unexpected(target.error());
     return [target = *target](EditContext &context) -> Result<void> {
         auto item = edited_item(context, target);

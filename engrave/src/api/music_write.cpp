@@ -3,7 +3,6 @@ module engrave;
 import loia;
 import engrave.engraving.dom;
 import engrave.engraving.types;
-import engrave.engraving.editing;
 import engrave.internal;
 
 namespace engrave {
@@ -13,7 +12,6 @@ using Tick = mu::engraving::Fraction;
 using mu::engraving::Measure;
 using mu::engraving::Staff;
 using mu::engraving::TDuration;
-using mu::engraving::Transpose;
 
 constexpr int shortest_denominator = 1024;
 
@@ -61,24 +59,7 @@ loia::Optional<Tick> written_duration(Fraction value) {
 Result<Pitch> entry_pitch(const EntryPitch &entry, const Staff &staff, Tick tick, PitchDomain domain) {
     const auto *spelled = loia::get_if<SpelledPitch>(&entry);
     if (!spelled) return invalid("a pitched staff requires a spelled pitch");
-    const auto step = static_cast<int>(spelled->step);
-    if (step < 0 || step >= mu::engraving::step_delta_octave || spelled->alter < -3 || spelled->alter > 3)
-        return invalid("a pitch needs a step from C through B and an alteration from -3 through 3");
-    const auto tpc = mu::engraving::step2tpc(step, static_cast<mu::engraving::AccidentalVal>(spelled->alter));
-    const auto interval = staff.transpose(tick);
-    const auto midi = (static_cast<loia::i64>(spelled->octave) + 1) * mu::engraving::pitch_delta_octave + mu::engraving::tpc2pitch(tpc) +
-                      (domain == PitchDomain::Written ? interval.chromatic : 0);
-    if (midi < mu::engraving::min_pitch || midi > mu::engraving::max_pitch) return invalid("the concert pitch is outside MIDI range");
-
-    int concert_tpc = tpc;
-    if (domain == PitchDomain::Written) {
-        concert_tpc = Transpose::transpose_tpc(tpc, interval, true);
-        auto inverse = interval;
-        inverse.flip();
-        if (Transpose::transpose_tpc(concert_tpc, inverse, true) != tpc)
-            return invalid("the written pitch cannot retain its spelling under this transposition");
-    }
-    return Pitch{static_cast<int>(midi), concert_tpc};
+    return api::entry_pitch(Pitch{.spelled = *spelled}, staff, tick, domain);
 }
 
 Result<DrumKey> entry_drum(const EntryPitch &entry, const mu::engraving::Drumset &kit) {
@@ -107,6 +88,7 @@ struct ChordRefs {
     Tick end;
     loia::Vec<int> keys;
     loia::Vec<OpRef> ties;
+    loia::Vec<OpRef> incoming;
     loia::usize entry_op;
     PhraseLocation location;
 };
@@ -130,15 +112,50 @@ struct PhraseBatch {
         return index;
     }
 
-    Result<void> add_ties() {
+    Result<void> add_ties(const mu::engraving::Score &score) {
         loia::sort(rhythms.begin(), rhythms.end(),
                    [](const Rhythm &a, const Rhythm &b) noexcept { return a.track != b.track ? a.track < b.track : a.start < b.start; });
         for (auto it = rhythms.begin(); it != rhythms.end(); ++it) {
             const auto &chord = it->chord;
+            for (const auto &dest : chord.incoming) {
+                const auto key = chord.keys[dest.item - 1];
+                if (it != rhythms.begin() && (it - 1)->track == it->track && (it - 1)->chord.end == it->start) {
+                    const auto &prev = (it - 1)->chord;
+                    auto match = loia::find(prev.keys.begin(), prev.keys.end(), key);
+                    if (match == prev.keys.end()) return invalid(chord.location.prefix() + "the preceding event lacks the tied pitch");
+                    const OpRef source{prev.entry_op, static_cast<loia::usize>(match - prev.keys.begin()) + 1};
+                    if (!loia::any_of(prev.ties.begin(), prev.ties.end(), [&](const auto &tie) { return tie.item == source.item; }))
+                        append(AddTie{source, dest}, chord.location);
+                    continue;
+                }
+                auto *measure = score.tick2measure(it->start);
+                if (measure && measure->tick() == it->start) measure = measure->prev_measure();
+                mu::engraving::Note *source = nullptr;
+                if (measure) {
+                    for (auto *seg = measure->first(mu::engraving::SegmentType::CHORD_REST); seg && seg->tick() < it->start;
+                         seg = seg->next(mu::engraving::SegmentType::CHORD_REST)) {
+                        auto *item = seg->element(it->track);
+                        if (!item || !item->is_chord()) continue;
+                        auto *prior = mu::engraving::to_chord(item);
+                        if (prior->end_tick() == it->start) source = prior->find_note(key);
+                    }
+                }
+                if (!source) return invalid(chord.location.prefix() + "tie_from_prev needs a contiguous preceding note of the same pitch");
+                append(AddTie{from_engine(source->eid()), dest}, chord.location);
+            }
             if (chord.ties.empty()) continue;
             const auto next = it + 1;
-            if (next == rhythms.end() || next->track != it->track || next->start != chord.end || next->chord.keys.empty())
-                return invalid(chord.location.prefix() + "a tie needs a next contiguous chord on the same track");
+            if (next == rhythms.end() || next->track != it->track || next->start != chord.end) {
+                auto *following = score.find_cr(chord.end, it->track);
+                if (!following || !following->is_chord() || following->tick() != chord.end)
+                    return invalid(chord.location.prefix() + "a tie needs a next contiguous chord on the same track");
+                for (const auto &source : chord.ties) {
+                    auto *note = mu::engraving::to_chord(following)->find_note(chord.keys[source.item - 1]);
+                    if (!note) return invalid(chord.location.prefix() + "the next chord has no note of the same pitch");
+                    append(AddTie{source, from_engine(note->eid())}, chord.location);
+                }
+                continue;
+            }
             for (const auto &source : chord.ties) {
                 const auto key = chord.keys[source.item - 1];
                 const auto &keys = next->chord.keys;
@@ -151,7 +168,11 @@ struct PhraseBatch {
     }
 
     void label(Error &error) const {
-        if (error.op_index && *error.op_index < locations.size()) error.message = locations[*error.op_index].prefix() + error.message;
+        if (!error.op_index || *error.op_index >= batch.ops.size()) return;
+        const auto index = *error.op_index;
+        // Phrase markings are appended as a contiguous suffix after lane edits and ties.
+        const auto prefix = index < locations.size() ? locations[index].prefix() : loia::format("markings[{}]: ", index - locations.size());
+        error.message = prefix + error.message;
     }
 };
 
@@ -274,6 +295,7 @@ struct LaneBuilder {
         result.entry_op = drums ? batch.append(EnterDrums{at, length, loia::move(keys)}, location) :
                                   batch.append(EnterNotes{at, length, loia::move(pitches)}, location);
         for (loia::usize i = 0; i < event.notes.size(); ++i) {
+            if (event.notes[i].tie_from_prev) result.incoming.push_back({result.entry_op, i + 1});
             if (continue_ties || event.notes[i].tie_to_next) result.ties.push_back({result.entry_op, i + 1});
         }
         const auto entry = result.entry_op;
@@ -292,6 +314,13 @@ struct LaneBuilder {
         auto span = advance(*duration, drums, ratio);
         if (!span) return loia::Unexpected(loia::move(span.error()));
         const auto end = span->end.tick;
+        if (event.expected_elapsed) {
+            const auto expected = as_tick(*event.expected_elapsed);
+            const auto elapsed = public_fraction(end - cursor.tick);
+            if (!expected || public_fraction(*expected) != elapsed)
+                return invalid(loia::format("expected_elapsed {}/{} does not match actual elapsed duration {}/{}",
+                                            event.expected_elapsed->num, event.expected_elapsed->den, elapsed.num, elapsed.den));
+        }
         if (auto checked = check_tuplet_overlap(end); !checked) return checked;
 
         auto remaining = *duration;
@@ -314,17 +343,26 @@ struct LaneBuilder {
         return {};
     }
 
-    Result<void> add_tuplet(const TupletGroup &group) {
-        if (!cursor.measure) return invalid("the tuplet starts past the end of the score");
+    Result<Tick> tuplet_duration(const TupletGroup &group, int depth) {
+        if (depth > 32) return invalid("tuplet nesting exceeds 32 levels");
         if (group.actual <= 0 || group.normal <= 0 || group.actual > shortest_denominator || group.normal > shortest_denominator)
             return invalid("the tuplet counts must be between 1 and 1024");
         if (group.members.empty()) return invalid("a tuplet needs at least one member");
         Tick sum;
         for (loia::usize index = 0; index < group.members.size(); ++index) {
             location.member = index;
-            const auto duration = written_duration(group.members[index].written_duration);
-            if (!duration) return invalid("the tuplet member needs a positive duration in ordinary note values");
-            const auto total = checked_tick(sum + *duration);
+            const auto &member = group.members[index];
+            Tick length;
+            if (const auto *event = loia::get_if<PhraseEvent>(&member)) {
+                const auto duration = written_duration(event->written_duration);
+                if (!duration) return invalid("the tuplet member needs a positive duration in ordinary note values");
+                length = *duration;
+            } else {
+                const auto duration = tuplet_duration(*loia::get<loia::Arc<const TupletGroup>>(member), depth + 1);
+                if (!duration) return loia::Unexpected(duration.error());
+                length = *duration;
+            }
+            const auto total = checked_tick(sum + length);
             if (!total) return invalid_tick();
             sum = *total;
         }
@@ -334,8 +372,15 @@ struct LaneBuilder {
         if (!placeholder) return invalid_tick();
         if (!TDuration::is_valid(*base) || *placeholder < Tick(1, 512) || mu::engraving::to_duration_list(*placeholder, true).size() != 1)
             return invalid("the ratio and member durations do not give one notated span for a tuplet");
+        return *placeholder;
+    }
+
+    Result<void> add_tuplet(const TupletGroup &group, Tick parent_ratio = {1, 1}) {
+        if (!cursor.measure) return invalid("the tuplet starts past the end of the score");
+        auto placeholder = tuplet_duration(group, 1);
+        if (!placeholder) return loia::Unexpected(placeholder.error());
         const bool drums = staff.is_drum_staff(cursor.tick);
-        auto span = advance(*placeholder, drums, {1, 1});
+        auto span = advance(*placeholder, drums, parent_ratio);
         if (!span) return loia::Unexpected(loia::move(span.error()));
         if (public_fraction(span->end.tick) > public_fraction(cursor.measure->end_tick()))
             return invalid("a tuplet must fit within one measure");
@@ -346,10 +391,14 @@ struct LaneBuilder {
         const OpRef target{rest, 0};
         batch.append(AddTuplet{target, target, group.actual, group.normal}, location);
 
-        const Tick ratio(group.actual, group.normal);
+        const auto ratio = checked_tick(parent_ratio * Tick(group.actual, group.normal));
+        if (!ratio) return invalid_tick();
         for (loia::usize index = 0; index < group.members.size(); ++index) {
             location.member = index;
-            if (auto result = add_event(group.members[index], ratio); !result) return result;
+            const auto &member = group.members[index];
+            const auto *event = loia::get_if<PhraseEvent>(&member);
+            auto result = event ? add_event(*event, *ratio) : add_tuplet(*loia::get<loia::Arc<const TupletGroup>>(member), *ratio);
+            if (!result) return result;
         }
         location.member.reset();
         return {};
@@ -429,7 +478,8 @@ Result<void> lower_lane(const PhraseLane &lane, const mu::engraving::Score &scor
     auto prefix_error = [](Error error, const PhraseLocation &at) {
         return loia::Unexpected(Error{error.code, at.prefix() + error.message});
     };
-    if (loia::all_of(lane.items.begin(), lane.items.end(), [](const auto &item) { return loia::holds_alternative<BarCheck>(item); }))
+    if (loia::all_of(lane.items.begin(), lane.items.end(),
+                     [](const auto &item) { return loia::holds_alternative<BarCheck>(item) || loia::holds_alternative<OffsetSeek>(item); }))
         return invalid(location.prefix() + "a lane needs at least one musical event or tuplet");
     if (lane.domain != PitchDomain::Concert && lane.domain != PitchDomain::Written)
         return invalid(location.prefix() + "unknown pitch domain");
@@ -455,6 +505,10 @@ Result<void> lower_lane(const PhraseLane &lane, const mu::engraving::Score &scor
     }
     const auto linked_track = mu::engraving::staff2track(linked_staff, start.voice);
     LaneBuilder builder{staff, start.staff, start.voice, lane.domain, {measure, *tick}, batch, location};
+    auto run_start = *tick;
+    auto flush = [&] {
+        if (run_start < builder.cursor.tick) intervals.push_back({linked_track, run_start, builder.cursor.tick, index});
+    };
     for (loia::usize item = 0; item < lane.items.size(); ++item) {
         builder.location.item = item;
         auto result = loia::visit(
@@ -463,7 +517,20 @@ Result<void> lower_lane(const PhraseLane &lane, const mu::engraving::Score &scor
                     return builder.add_event(entry);
                 else if constexpr (loia::SameAs<loia::decay_t<decltype(entry)>, TupletGroup>)
                     return builder.add_tuplet(entry);
-                else {
+                else if constexpr (loia::SameAs<loia::decay_t<decltype(entry)>, OffsetSeek>) {
+                    auto &cursor = builder.cursor;
+                    const auto local = as_tick(entry.offset);
+                    if (!cursor.measure || !local || *local >= cursor.measure->ticks())
+                        return invalid("seek offset is outside the measure");
+                    auto target = checked_tick(cursor.measure->tick() + *local);
+                    if (!target) return invalid_tick();
+                    if (*target < cursor.tick) return invalid("an offset seek cannot move backwards");
+                    if (*target > cursor.tick) {
+                        flush();
+                        run_start = cursor.tick = *target;
+                    }
+                    return {};
+                } else {
                     if (!builder.cursor.measure || builder.cursor.tick == builder.cursor.measure->tick()) return {};
                     return invalid("bar check is not at a measure boundary");
                 }
@@ -471,7 +538,7 @@ Result<void> lower_lane(const PhraseLane &lane, const mu::engraving::Score &scor
             lane.items[item]);
         if (!result) return prefix_error(loia::move(result.error()), builder.location);
     }
-    intervals.push_back({linked_track, *tick, builder.cursor.tick, index});
+    flush();
     return {};
 }
 
@@ -485,6 +552,7 @@ Result<EditResult> Document::write_phrase(const Phrase &phrase, const EditOption
     if (!score) return loia::Unexpected(loia::move(score.error()));
     if (phrase.lanes.empty()) return invalid("a phrase needs at least one lane");
     PhraseBatch batch;
+    batch.batch.scope = phrase.score;
     loia::Vec<LaneInterval> intervals;
     Result<void> lowered;
     for (loia::usize index = 0; index < phrase.lanes.size(); ++index) {
@@ -493,7 +561,8 @@ Result<EditResult> Document::write_phrase(const Phrase &phrase, const EditOption
     }
     if (auto overlap = check_overlaps(intervals); !overlap) return loia::Unexpected(loia::move(overlap.error()));
     if (!lowered) return loia::Unexpected(loia::move(lowered.error()));
-    if (auto ties = batch.add_ties(); !ties) return loia::Unexpected(loia::move(ties.error()));
+    if (auto ties = batch.add_ties(**score); !ties) return loia::Unexpected(loia::move(ties.error()));
+    for (const auto &mark : phrase.markings) batch.batch.ops.push_back(mark);
     auto result = edit(batch.batch, options);
     if (!result)
         batch.label(result.error());

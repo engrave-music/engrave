@@ -50,16 +50,40 @@ Result<PropertyValue> from_value(PType type, const Value &value);
 
 // Batch edit engine
 
-enum struct Selector { NONE, MEASURE, STAFF, POSITION };
+struct Setting {
+    mu::engraving::Pid pid;
+    PropertyValue value;
+};
+
+using Props = loia::Vec<loia::Pair<loia::String, Value>>;
+inline constexpr int lyric_verse_count = 64;
+Result<PropertyValue> property_value(mu::engraving::Pid pid, const Value &value);
+Result<void> validate_setting(loia::StrView type, const Setting &setting, const mu::engraving::EngravingObject *target = nullptr);
+MarkScope annotation_scope(const mu::engraving::EngravingItem &item);
+TextMark::Kind text_kind(mu::engraving::ElementType type);
+SpelledPitch spelling(int pitch, int tpc);
+Result<loia::Vec<Setting>> settings(const Props &props, loia::StrView type);
+void set_setting(mu::engraving::EngravingItem &item, const Setting &setting);
+void change_settings(mu::engraving::EngravingItem &item, const loia::Vec<Setting> &props);
+Result<void> validate_pitch(const Pitch &pitch, PitchDomain domain);
+Result<Pitch> entry_pitch(const Pitch &pitch, const mu::engraving::Staff &staff, mu::engraving::Fraction tick, PitchDomain domain);
+loia::StrView barline_token(loia::StrView input);
+loia::StrView hairpin_token(mu::engraving::HairpinType type);
+loia::StrView mark_symbol(loia::StrView symbol, bool fermata);
+loia::StrView spanner_name(loia::StrView type);
+loia::StrView arpeggio_token(mu::engraving::ArpeggioType type);
+enum struct Selector { NONE, MEASURE, STAFF, POSITION, PART, NOTE, CHORD, CHORD_REST, ELEMENT };
 
 // Only EIDs can supply a preflight object. The other references depend on
 // what preceding operations leave in the score.
 struct Target {
-    loia::Variant<ElementId, OpRef, SegmentAddress, MeasureIndex, StaffIndex, RelativePosition> ref;
+    loia::Variant<ElementId, OpRef, SegmentAddress, MeasureIndex, StaffIndex, RelativePosition, PartIndex, ElementAt> ref;
     loia::StrView field;
     mu::engraving::EngravingObject *object = nullptr;
     loia::usize epoch = 0;
     mu::engraving::SourceHandle handle;
+    Selector selector = Selector::NONE;
+    PitchDomain pitch_mode = PitchDomain::Concert;
 
     inline bool is_position() const {
         return loia::holds_alternative<SegmentAddress>(ref) || loia::holds_alternative<RelativePosition>(ref);
@@ -75,6 +99,10 @@ struct SegmentTrack {
     mu::engraving::Segment *segment;
     mu::engraving::track_idx_t track;
 };
+
+Result<mu::engraving::EngravingObject *> element_at(mu::engraving::Measure &measure, const ElementAt &at, Selector selector,
+                                                    PitchDomain mode);
+Result<mu::engraving::Note *> selected_note(mu::engraving::Chord &chord, const ElementAt &at, PitchDomain mode = PitchDomain::Concert);
 
 struct BatchGuard;
 
@@ -164,6 +192,10 @@ Result<Step> prepare(EditContext &context, const AddTie &op);
 Result<Step> prepare(EditContext &context, const AddTuplet &op);
 Result<Step> prepare(EditContext &context, const AddText &op);
 Result<Step> prepare(EditContext &context, const Add &op);
+Result<Step> prepare(EditContext &context, const AddMarking &op);
+Result<Step> prepare_add(EditContext &context, const Add &op, mu::engraving::ArticulationTextType text_type);
+Result<Step> prepare_lyric(EditContext &context, Target anchor, loia::String text, const LyricOptions &options, const Props &props);
+Result<Step> prepare_clef(EditContext &context, Target target, loia::String clef, const Props &props);
 
 // Owns references to the current score throughout a single edit transaction.
 struct BatchGuard {

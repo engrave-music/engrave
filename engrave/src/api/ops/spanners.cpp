@@ -14,8 +14,6 @@ using mu::engraving::EngravingItem;
 using mu::engraving::EngravingObject;
 using mu::engraving::Note;
 using mu::engraving::Pid;
-using mu::engraving::PropertyFlags;
-using mu::engraving::PropertyValue;
 using mu::engraving::Score;
 using mu::engraving::Segment;
 using mu::engraving::SegmentType;
@@ -34,6 +32,20 @@ Result<mu::engraving::Measure *> measure_endpoint(const EditContext &context, co
     if (!object) return loia::Unexpected(object.error());
     if (!(*object)->is_measure()) return invalid(loia::format("{}: a measure is required", target.field));
     return mu::engraving::to_measure(*object);
+}
+
+Result<Note *> gliss_endpoint(const EditContext &context, const Target &target) {
+    if (target.is_position()) {
+        auto cr = context.chord_rest_at(target);
+        if (!cr) return loia::Unexpected(cr.error());
+        if (!(*cr)->is_chord()) return rejected("a glissando requires two notes");
+        return selected_note(*mu::engraving::to_chord(*cr), {});
+    }
+    auto found = context.object(target);
+    if (!found) return loia::Unexpected(found.error());
+    if ((*found)->is_note()) return mu::engraving::to_note(*found);
+    if ((*found)->is_chord()) return selected_note(*mu::engraving::to_chord(*found), {});
+    return rejected("a glissando requires two notes");
 }
 
 Result<SegmentTrack> line_endpoint(const EditContext &context, const Target &target) {
@@ -65,6 +77,18 @@ bool segment_line(ElementType type) {
     }
 }
 
+void set_line_properties(Spanner &spanner, const loia::Vec<Setting> &props) {
+    change_settings(spanner, props);
+    if (!spanner.is_trill()) return;
+    // TRILL_TYPE is a local property. Its native setter materializes the
+    // ornament owned by each line, independently of the chord's articulations.
+    for (auto *link : spanner.link_list()) {
+        if (link == &spanner || !link->is_trill()) continue;
+        for (const auto &setting : props)
+            if (setting.pid == Pid::TRILL_TYPE) link->change_property(setting.pid, setting.value);
+    }
+}
+
 void add_at_ticks(Spanner *spanner, mu::engraving::track_idx_t track, const mu::engraving::Fraction &start,
                   const mu::engraving::Fraction &end) {
     spanner->set_track(track);
@@ -74,55 +98,39 @@ void add_at_ticks(Spanner *spanner, mu::engraving::track_idx_t track, const mu::
     spanner->score()->add_element_linked(spanner, true);
 }
 
-// The properties of an operation, checked against the catalogue's kinds.
-Result<loia::Vec<loia::Pair<Pid, PropertyValue>>> properties(const loia::Vec<loia::Pair<loia::String, Value>> &props) {
-    loia::Vec<loia::Pair<Pid, PropertyValue>> resolved;
-    resolved.reserve(props.size());
-    for (const auto &[name, value] : props) {
-        const Pid pid = pid_of(name);
-        if (pid == Pid::END) return invalid(loia::format("no property '{}'", name));
-        auto checked = from_value(mu::engraving::property_type(pid), value);
-        if (!checked) return loia::Unexpected(checked.error());
-        resolved.emplace_back(pid, *checked);
-    }
-    return resolved;
-}
-
-Result<void> validate_properties(loia::StrView type, const loia::Vec<loia::Pair<Pid, PropertyValue>> &props) {
-    for (const auto &property : props) {
-        const Pid pid = property.first;
-        const loia::Optional<bool> listed = settable(type, pid);
-        if (!listed.has_value()) return invalid(loia::format("a {} has no property '{}'", type, name_of(pid)));
-        if (!*listed) {
-            return invalid(loia::format("'{}' of a {} is changed by structural operations only", name_of(pid), type));
-        }
-    }
-    return {};
-}
-
-// Apply through the attached item so changes also reach its linked copies.
-void set_properties(EngravingItem &object, const loia::Vec<loia::Pair<Pid, PropertyValue>> &props) {
-    for (const auto &[pid, value] : props) {
-        const PropertyFlags flags = object.property_flags(pid);
-        object.change_property(pid, value, flags == PropertyFlags::STYLED ? PropertyFlags::UNSTYLED : flags);
-    }
-}
-
 } // namespace
 
 Result<Step> prepare(EditContext &context, const AddSpanner &op) {
-    auto start = context.target(op.start, "start", Selector::POSITION);
-    if (!start) return loia::Unexpected(start.error());
-    auto end = context.target(op.end, "end", Selector::POSITION);
-    if (!end) return loia::Unexpected(end.error());
     const ElementType type = mu::engraving::TConv::from_xml(op.type, ElementType::INVALID);
-    if (type != ElementType::SLUR && !segment_line(type)) return invalid(loia::format("'{}' is not an addable spanner type", op.type));
-    auto props = properties(op.props);
+    const auto selector = [&](const Ref &ref) {
+        return type == ElementType::GLISSANDO && loia::holds_alternative<ElementAt>(ref) ? Selector::NOTE : Selector::POSITION;
+    };
+    auto start = context.target(op.start, "start", selector(op.start));
+    if (!start) return loia::Unexpected(start.error());
+    auto end = context.target(op.end, "end", selector(op.end));
+    if (!end) return loia::Unexpected(end.error());
+    if (type != ElementType::SLUR && type != ElementType::GLISSANDO && !segment_line(type))
+        return invalid(loia::format("'{}' is not an addable spanner type", op.type));
+    auto props = settings(op.props, mu::engraving::TConv::to_xml(type));
     if (!props) return loia::Unexpected(props.error());
-    if (auto valid = validate_properties(mu::engraving::TConv::to_xml(type), *props); !valid) return loia::Unexpected(valid.error());
     return [start = *start, end = *end, type, props = loia::move(*props)](EditContext &context) -> Result<void> {
         Spanner *spanner = nullptr;
-        if (type == ElementType::SLUR) {
+        if (type == ElementType::GLISSANDO) {
+            auto first = gliss_endpoint(context, start);
+            if (!first) return loia::Unexpected(first.error());
+            auto last = gliss_endpoint(context, end);
+            if (!last) return loia::Unexpected(last.error());
+            if ((*first)->score() != (*last)->score() || (*first)->tick() >= (*last)->tick())
+                return rejected("glissando notes must occur in order in one score");
+            auto *line = mu::engraving::Factory::create_glissando(*first);
+            line->set_note_span(*first, *last);
+            // Glissando type is local once attached. Initialize it before copying
+            // to the linked notes, then apply the remaining overrides normally.
+            for (const auto &setting : props)
+                if (setting.pid == Pid::GLISS_TYPE) set_setting(*line, setting);
+            (*first)->score()->add_element_linked(line);
+            spanner = line;
+        } else if (type == ElementType::SLUR) {
             auto first = context.chord_rest_at(start);
             if (!first) return loia::Unexpected(first.error());
             auto last = context.chord_rest_at(end);
@@ -151,7 +159,7 @@ Result<Step> prepare(EditContext &context, const AddSpanner &op) {
             // The end operand supplies only a tick. Linked copies use the track delta in their own score.
             add_at_ticks(spanner, first->track, from, to);
         }
-        set_properties(*spanner, props);
+        set_line_properties(*spanner, props);
         context.created(spanner);
         return {};
     };
@@ -165,9 +173,8 @@ Result<Step> prepare(EditContext &context, const AddSpannerToBarEnd &op) {
     if (end->object && !end->object->is_measure()) return invalid("end: a measure is required");
     const ElementType type = mu::engraving::TConv::from_xml(op.type, ElementType::INVALID);
     if (!segment_line(type)) return invalid(loia::format("'{}' is not an addable segment spanner type", op.type));
-    auto props = properties(op.props);
+    auto props = settings(op.props, mu::engraving::TConv::to_xml(type));
     if (!props) return loia::Unexpected(props.error());
-    if (auto valid = validate_properties(mu::engraving::TConv::to_xml(type), *props); !valid) return loia::Unexpected(valid.error());
     return [start = *start, end = *end, type, props = loia::move(*props)](EditContext &context) -> Result<void> {
         auto first = line_endpoint(context, start);
         if (!first) return loia::Unexpected(first.error());
@@ -187,7 +194,7 @@ Result<Step> prepare(EditContext &context, const AddSpannerToBarEnd &op) {
         guard.dismiss();
         auto *spanner = mu::engraving::to_spanner(item);
         add_at_ticks(spanner, first->track, from, to);
-        set_properties(*spanner, props);
+        set_line_properties(*spanner, props);
         context.created(spanner);
         return {};
     };
@@ -242,11 +249,11 @@ Result<Step> prepare(EditContext &context, const AddVolta &op) {
 }
 
 Result<Step> prepare(EditContext &context, const AddTie &op) {
-    auto target = context.target(op.note, "note");
+    auto target = context.target(op.note, "note", Selector::NOTE);
     if (!target) return loia::Unexpected(target.error());
     loia::Optional<Target> end_target;
     if (op.end_note) {
-        auto end = context.target(*op.end_note, "end_note");
+        auto end = context.target(*op.end_note, "end_note", Selector::NOTE);
         if (!end) return loia::Unexpected(end.error());
         end_target = *end;
     }
@@ -300,9 +307,9 @@ Result<Step> prepare(EditContext &context, const AddTie &op) {
 
 Result<Step> prepare(EditContext &context, const AddTuplet &op) {
     if (op.actual <= 0 || op.normal <= 0) return invalid(loia::format("{}:{} is not a tuplet ratio", op.actual, op.normal));
-    auto first = context.target(op.first, "first");
+    auto first = context.target(op.first, "first", Selector::CHORD_REST);
     if (!first) return loia::Unexpected(first.error());
-    auto last = context.target(op.last, "last");
+    auto last = context.target(op.last, "last", Selector::CHORD_REST);
     if (!last) return loia::Unexpected(last.error());
     return [first = *first, last = *last, actual = op.actual, normal = op.normal](EditContext &context) -> Result<void> {
         auto first_rest = context.chord_rest_at(first);

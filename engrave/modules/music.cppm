@@ -6,17 +6,10 @@ import :query;
 import :value;
 import loia.containers.seq;
 import loia.core;
+import loia.mem;
 import loia.text;
 
 export namespace engrave {
-
-enum struct StepName { C, D, E, F, G, A, B };
-
-struct SpelledPitch {
-    StepName step = StepName::C;
-    loia::i32 alter = 0;
-    loia::i32 octave = 4;
-};
 
 struct PitchedNote {
     loia::i32 midi = 0;
@@ -234,9 +227,6 @@ struct MusicRange {
     bool clamp_to_score_end = false; // Shorten the count if the starting bar exists but fewer bars remain.
 };
 
-// NOLINTNEXTLINE(readability-identifier-naming) -- Preserve the public PitchDomain spelling.
-enum struct PitchDomain { Concert, Written };
-
 using EntryPitch = loia::Variant<SpelledPitch, DrumKey>;
 
 struct PhraseGrace {
@@ -248,6 +238,7 @@ struct PhraseGrace {
 struct PhraseNote {
     EntryPitch pitch;
     bool tie_to_next = false;
+    bool tie_from_prev = false;
 };
 
 struct PhraseEvent {
@@ -255,17 +246,28 @@ struct PhraseEvent {
     loia::Vec<PhraseNote> notes; // An empty chord enters a rest.
     loia::Vec<PhraseGrace> before;
     loia::Vec<PhraseGrace> after;
+    loia::Optional<Fraction> expected_elapsed;
 };
+
+// Shared immutable subgroups keep phrases copyable. Each group occupies
+// its written span in the enclosing tuplet's time.
+struct TupletGroup;
+using TupletMember = loia::Variant<PhraseEvent, loia::Arc<const TupletGroup>>;
 
 struct TupletGroup {
     loia::i32 actual = 3;
     loia::i32 normal = 2;
-    loia::Vec<PhraseEvent> members;
+    loia::Vec<TupletMember> members;
 };
 
 struct BarCheck {};
 
-using PhraseItem = loia::Variant<PhraseEvent, TupletGroup, BarCheck>;
+// Advance to an onset in the current measure without writing over the gap.
+struct OffsetSeek {
+    Fraction offset;
+};
+
+using PhraseItem = loia::Variant<PhraseEvent, TupletGroup, BarCheck, OffsetSeek>;
 
 struct PhraseLane {
     Position start;
@@ -276,6 +278,7 @@ struct PhraseLane {
 struct Phrase {
     ScoreSel score;
     loia::Vec<PhraseLane> lanes;
+    loia::Vec<AddMarking> markings;
 };
 
 } // namespace engrave

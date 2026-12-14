@@ -416,6 +416,7 @@ struct Where {
     Fraction duration;
     loia::i32 measure_index = -1;
     loia::Optional<ElementId> measure;
+    loia::Optional<Fraction> offset;
 };
 
 Where where_of(const EngravingObject &object, const MeasureLookup &index) {
@@ -438,6 +439,7 @@ Where where_of(const EngravingObject &object, const MeasureLookup &index) {
     }
     if (where.measure_index >= 0) {
         const Measure *measure = index.measures[static_cast<loia::usize>(where.measure_index)];
+        where.offset = object.is_measure() ? Fraction{} : musical_time(mu::engraving::to_engraving_item(&object)->tick() - measure->tick());
         if (measure->eid().is_valid()) where.measure = from_engine(measure->eid());
     }
     return where;
@@ -760,6 +762,15 @@ Result<QueryResult> Document::query(const Query &request) {
             return fail(ErrorCode::INVALID_ARGUMENT, loia::format("voice {} is not in 0..{}", voice, mu::engraving::voices - 1));
         }
     }
+    if (request.from_offset || request.to_offset) {
+        if (request.from_tick || request.to_tick)
+            return fail(ErrorCode::INVALID_ARGUMENT, "measure offsets cannot be combined with absolute ticks");
+        for (auto bound : loia::Array{request.from_offset, request.to_offset})
+            if (bound && (bound->num < 0 || bound->den <= 0))
+                return fail(ErrorCode::INVALID_ARGUMENT, "offsets must be nonnegative fractions");
+        if (request.from_offset && request.to_offset && before(*request.to_offset, *request.from_offset))
+            return fail(ErrorCode::INVALID_ARGUMENT, "to_offset precedes from_offset");
+    }
     if ((request.from_tick && request.from_tick->den <= 0) || (request.to_tick && request.to_tick->den <= 0)) {
         return fail(ErrorCode::INVALID_ARGUMENT, "a tick range must have positive denominators");
     }
@@ -787,6 +798,8 @@ Result<QueryResult> Document::query(const Query &request) {
         if (!request.voices.empty() && !contains(request.voices, voice)) return loia::nullopt;
         const Where where = where_of(object, measures);
         if (window->given && (where.measure_index < window->first || where.measure_index >= window->last)) return loia::nullopt;
+        if (request.from_offset && (!where.offset || before(*where.offset, *request.from_offset))) return loia::nullopt;
+        if (request.to_offset && (!where.offset || !before(*where.offset, *request.to_offset))) return loia::nullopt;
         if (request.from_tick && before(where.tick, *request.from_tick)) return loia::nullopt;
         if (request.to_tick && !before(where.tick, *request.to_tick)) return loia::nullopt;
         return where;
@@ -839,6 +852,7 @@ Result<QueryResult> Document::query(const Query &request) {
         info.staff = row.order.staff;
         info.voice = row.order.voice;
         info.tick = row.where.tick;
+        info.offset = row.where.offset;
         info.duration = row.where.duration;
         info.parent = parent_of(object);
         info.links = links_of(object, master);
@@ -909,6 +923,14 @@ Result<loia::Vec<PropertyRead>> Document::get(const Ref &target, const loia::Vec
                     }
                     if constexpr (loia::SameAs<T, ElementId> || loia::SameAs<T, Address>) {
                         return resolve(master, value);
+                    } else if constexpr (loia::SameAs<T, ElementAt> || loia::SameAs<T, PartIndex>) {
+                        api::EditContext context(master);
+                        auto prepared =
+                            context.target(target, "target", loia::SameAs<T, PartIndex> ? api::Selector::PART : api::Selector::ELEMENT);
+                        if (!prepared) return loia::Unexpected(prepared.error());
+                        auto found = context.object(*prepared);
+                        if (!found) return loia::Unexpected(found.error());
+                        return Resolved{*found};
                     } else {
                         return fail(ErrorCode::INVALID_ARGUMENT, "ordinal and relative selectors are only available in edit batches");
                     }

@@ -59,7 +59,7 @@ Result<Step> prepare(EditContext &context, const AddPart &op) {
     if (!found.instr_template) return invalid(loia::format("no instrument '{}'", op.instrument_id));
     loia::Optional<Target> before;
     if (op.before) {
-        auto target = context.target(*op.before, "before");
+        auto target = context.target(*op.before, "before", Selector::PART);
         if (!target) return loia::Unexpected(target.error());
         before = *target;
     }
@@ -91,7 +91,7 @@ Result<Step> prepare(EditContext &context, const AddPart &op) {
 }
 
 Result<Step> prepare(EditContext &context, const RemovePart &op) {
-    auto target = context.target(op.part, "part");
+    auto target = context.target(op.part, "part", Selector::PART);
     if (!target) return loia::Unexpected(target.error());
     return [target = *target](EditContext &context) -> Result<void> {
         auto found = part_at(context, target);
@@ -121,7 +121,7 @@ Result<Step> prepare(EditContext &context, const RemovePart &op) {
 }
 
 Result<Step> prepare(EditContext &context, const AddStaff &op) {
-    auto target = context.target(op.part, "part");
+    auto target = context.target(op.part, "part", Selector::PART);
     if (!target) return loia::Unexpected(target.error());
     return [target = *target](EditContext &context) -> Result<void> {
         auto found = part_at(context, target);
@@ -172,7 +172,7 @@ Result<Step> prepare(EditContext &context, const GenerateExcerpts &op) {
     loia::Vec<Target> targets;
     targets.reserve(op.parts.size());
     for (const Ref &ref : op.parts) {
-        auto target = context.target(ref, "parts");
+        auto target = context.target(ref, "parts", Selector::PART);
         if (!target) return loia::Unexpected(target.error());
         targets.push_back(*target);
     }

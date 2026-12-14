@@ -227,18 +227,29 @@ Result<Step> prepare(EditContext &context, const SetKeySig &op) {
 Result<Step> prepare(EditContext &context, const InsertClef &op) {
     auto target = context.position_target(op.at, false);
     if (!target) return loia::Unexpected(target.error());
-    auto value = from_value(mu::engraving::PType::CLEF_TYPE, Enum{op.clef});
+    return prepare_clef(context, *target, op.clef, {});
+}
+
+Result<Step> prepare_clef(EditContext &, Target target, loia::String name, const Props &props) {
+    auto checked = settings(props, "Clef");
+    if (!checked) return loia::Unexpected(checked.error());
+    auto value = from_value(mu::engraving::PType::CLEF_TYPE, Enum{name});
     if (!value) return loia::Unexpected(value.error());
     const ClefType clef = value->value<ClefType>();
-    return [target = *target, clef](EditContext &context) -> Result<void> {
-        const auto at = context.position(target);
+    return [target = loia::move(target), clef, props = loia::move(*checked)](EditContext &context) -> Result<void> {
+        auto resolve = [&]() -> Result<SegmentTrack> {
+            if (target.is_position()) return context.segment_track(target);
+            auto cr = context.chord_rest_at(target);
+            if (!cr) return loia::Unexpected(cr.error());
+            return SegmentTrack{(*cr)->segment(), (*cr)->track()};
+        };
+        auto at = resolve();
         if (!at) return loia::Unexpected(at.error());
-        const auto found = context.segment(*at, target);
-        if (!found) return loia::Unexpected(found.error());
-        Segment *segment = *found;
+        Segment *segment = at->segment;
+        if (!segment) return invalid("clef anchor has no segment");
         Score *score = segment->score();
-        const auto staff = at->address.staff;
-        const auto voice = at->address.voice;
+        const auto staff = mu::engraving::track2staff(at->track);
+        const auto voice = mu::engraving::track2voice(at->track);
         Staff *staff_of = score->staff(mu::engraving::staff_idx_t(staff));
         EngravingItem *before =
             segment->element(mu::engraving::staff2track(mu::engraving::staff_idx_t(staff), mu::engraving::voice_idx_t(voice)));
@@ -248,8 +259,9 @@ Result<Step> prepare(EditContext &context, const InsertClef &op) {
         mu::engraving::EditClef::change_clef(score, staff_of, before, clef);
         // A clef that the change put in place of nothing, or of another clef, is what
         // the operation created; a clef that changed in place was already the caller's.
-        if (Clef *now = clef_in_effect(score, tick, mu::engraving::staff2track(mu::engraving::staff_idx_t(staff))); now && now != was) {
-            context.created(now);
+        if (Clef *now = clef_in_effect(score, tick, mu::engraving::staff2track(mu::engraving::staff_idx_t(staff))); now) {
+            change_settings(*now, props);
+            if (now != was) context.created(now);
         }
         return {};
     };

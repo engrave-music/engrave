@@ -45,6 +45,7 @@ struct ElementInfo {
     loia::i32 staff = -1;              // 0-based staff index; -1 when it is on none
     loia::i32 voice = -1;              // 0-based voice; -1 when it has none
     Fraction tick;                     // position in the score, in whole notes
+    loia::Optional<Fraction> offset;   // relative to the containing measure, including its end barline
     Fraction duration;                 // its length; zero for a point event
     loia::Optional<ElementId> parent;  // the element it hangs off, when that has an id
     loia::Vec<ElementId> links;        // its link group (linked parts), master first
@@ -144,6 +145,9 @@ struct Query {
     // reported when its tick is in it. Denominators must be positive.
     loia::Optional<Fraction> from_tick;
     loia::Optional<Fraction> to_tick;
+    // Half-open window repeated in every measure, mutually exclusive with absolute ticks.
+    loia::Optional<Fraction> from_offset;
+    loia::Optional<Fraction> to_offset;
 
     // The properties to read for every element, by catalogue name. Empty: none. A
     // property the element's type does not have is left out, because one query can

@@ -785,7 +785,8 @@ Result<PropertyValue> from_value(PType type, const Value &value) {
             if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<AutoOnOff>(token->token, AutoOnOff::AUTO);
             return fail(ValueKind::ENUM);
         case PType::BARLINE_TYPE:
-            if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<BarLineType>(token->token, BarLineType::NORMAL);
+            if (const auto *token = loia::get_if<Enum>(&value))
+                return enum_value<BarLineType>(barline_token(token->token), BarLineType::NORMAL);
             return fail(ValueKind::ENUM);
         case PType::BEAM_MODE:
             if (const auto *token = loia::get_if<Enum>(&value)) return enum_value<BeamMode>(token->token, BeamMode::AUTO);

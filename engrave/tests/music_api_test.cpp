@@ -1246,7 +1246,7 @@ TEST("MusicWrite/TupletMembersAndOrderedGracesSurviveNativeSave") {
     REQUIRE(document);
     const auto bar = (*document)->outline()->measures[1].id;
     const TupletGroup triplet{
-        .members = loia::Vec<PhraseEvent>::of(
+        .members = loia::Vec<TupletMember>::of(
             PhraseEvent{{1, 8},
                         loia::Vec<PhraseNote>::of(PhraseNote{c4, true}, PhraseNote{g4}),
                         loia::Vec<PhraseGrace>::of(PhraseGrace{GraceKind::Appoggiatura, {1, 8}, loia::Vec<EntryPitch>::of(e4)},
@@ -1508,4 +1508,752 @@ TEST("MusicWrite/HugeFractionTermsAreRejectedBeforeComparingLanes") {
     CHECK((*document)->revision() == revision);
 }
 
+bool refused(const Result<EditResult> &edit) { return !edit || edit->rejection.has_value(); }
+
+Result<loia::Box<Document>> blank_pair() {
+    return open_fixture(piano_score_xml(R"(<Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+<Rest><durationType>measure</durationType><duration>1/1</duration></Rest></voice></Measure>
+<Measure><voice><Rest><durationType>measure</durationType><duration>1/1</duration></Rest></voice></Measure>)"));
+}
+
+ElementAt onset(int quarter, int bar = 0) { return {.at = {{bar}, 0, 0, {quarter, 4}}, .offset_explicit = true}; }
+
+EnterNotes single(int quarter, int midi, int bar = 0) {
+    return EnterNotes{onset(quarter, bar).at, {1, 4}, loia::Vec<Pitch>::of(Pitch{midi})};
+}
+
+template <class T, class Predicate>
+bool has_mark(const MeasureMusic &bar, Predicate predicate) {
+    return any_of_in(bar.markings, [&](const MarkMusic &row) {
+        const auto *payload = loia::get_if<T>(&row.payload);
+        return payload && predicate(*payload);
+    });
+}
+
+TEST("Symmetry/LiveSpellingAndExactNoteSelection") {
+    auto doc = open_fixture(clarinet_fixture);
+    REQUIRE(doc);
+    const auto at = onset(0, 2);
+    auto low = at;
+    low.note_index = 0;
+    auto high = at;
+    high.pitch = Pitch{.spelled = e4};
+    const auto edit = (*doc)->edit(make_batch(
+        EnterNotes{at.at, {1, 4}, loia::Vec<Pitch>::of(Pitch{.spelled = e4}, Pitch{.spelled = c4})},
+        SetPitch{.note = low, .spelled = c4, .pitch_mode = PitchDomain::Written}, SetPitch{.note = high, .spelled = g4},
+        AddGraceChord{.principal = at,
+                      .grace = {GraceKind::Appoggiatura, {1, 8}, loia::Vec<Pitch>::of(Pitch{.spelled = e4})},
+                      .pitch_mode = PitchDomain::Written},
+        EnterNotes{onset(1, 2).at, {1, 4}, loia::Vec<Pitch>::of(Pitch{.spelled = c4}), PitchDomain::Written},
+        AddGraceChord{.principal = onset(1, 2), .grace = {GraceKind::Appoggiatura, {1, 8}, loia::Vec<Pitch>::of(Pitch{.spelled = e4})}}));
+    REQUIRE(edit, "{}", edit.error().message);
+    REQUIRE(!edit->rejection, "{}", edit->rejection->error.message);
+    auto ambiguous = (*doc)->edit(make_batch(SetPitch{at, 61}));
+    REQUIRE((ambiguous && ambiguous->rejection));
+    CHECK(ambiguous->rejection->error.code == ErrorCode::EDIT_REJECTED);
+    CHECK(ambiguous->rejection->error.message.contains("[Bb3, G4]"), "{}", ambiguous->rejection->error.message);
+    CHECK(ambiguous->rejection->error.message.contains("note (1-based)"));
+    high.pitch = Pitch{67};
+    const auto props = (*doc)->get(high, loia::Vec<loia::String>::of("pitch"));
+    REQUIRE(props);
+    CHECK(props->front().value == Value{loia::i64(67)});
+    high.note_index = 1;
+    CHECK(!(*doc)->get(high, {}));
+    CHECK(refused((*doc)->edit(make_batch(SetPitch{low, 67}))));
+    CHECK(refused((*doc)->edit(make_batch(SetPitch{low, 60, 15}))));
+    CHECK(refused((*doc)->edit(make_batch(SetPitch{.note = low, .tpc = 14, .spelled = c4}))));
+    CHECK(refused((*doc)->edit(make_batch(EnterNotes{at.at, {1, 4}, loia::Vec<Pitch>::of(Pitch{60}, Pitch{.spelled = c4})}))));
+    auto copy = reload(**doc);
+    REQUIRE(copy);
+    for (auto *score : {doc->get(), copy->get()}) {
+        const auto window = score->read_music({.first_measure = 2});
+        REQUIRE(window);
+        const auto &events = window->measures[0].voices[0].events;
+        const auto &first = loia::get<ChordMusic>(events[0].body);
+        const auto &second = loia::get<ChordMusic>(events[1].body);
+        REQUIRE(first.notes.size() == 2u);
+        CHECK(loia::get<PitchedNote>(first.notes[0].pitch).midi == 58);
+        CHECK(loia::get<PitchedNote>(first.notes[1].pitch).midi == 67);
+        CHECK(loia::get<PitchedNote>(second.notes[0].pitch).midi == 58);
+        REQUIRE((!first.before.empty() && !second.before.empty()));
+        CHECK(loia::get<PitchedNote>(first.before[0].notes[0].pitch).midi == 62);
+        CHECK(loia::get<PitchedNote>(second.before[0].notes[0].pitch).midi == 64);
+    }
+}
+
+TEST("Symmetry/PartOrdinalsAreLiveAndBarOffsetsRepeat") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    auto edit =
+        (*doc)->edit(make_batch(AddPart{"violin", PartIndex{0}}, AddStaff{PartIndex{0}}, RemovePart{PartIndex{1}},
+                                GenerateExcerpts{loia::Vec<Ref>::of(PartIndex{0})}, single(0, 60), single(1, 62), single(1, 64, 1)));
+    REQUIRE(edit, "{}", edit.error().message);
+    REQUIRE(!edit->rejection, "{}", edit->rejection->error.message);
+    const auto outline = (*doc)->outline();
+    REQUIRE(outline);
+    REQUIRE(outline->parts.size() == 1u);
+    CHECK(outline->parts[0].staves.size() == 2u);
+    CHECK(outline->excerpts.size() == 1u);
+    CHECK((*doc)->get(PartIndex{0}, {}));
+    Query query{.types = loia::Vec<loia::String>::of("Note"), .from_offset = Fraction{1, 4}, .to_offset = Fraction{1, 2}};
+    auto notes = (*doc)->query(query);
+    REQUIRE(notes);
+    REQUIRE(notes->total == 2u);
+    for (const auto &note : notes->elements) CHECK((note.offset == Fraction{1, 4}));
+    query.from_tick = Fraction{};
+    CHECK(!(*doc)->query(query));
+    CHECK(refused((*doc)->edit(make_batch(SetDuration{ElementAt{.at = {{0}, 0, 0, {1, 8}}}, {1, 8}}))));
+}
+
+TEST("Symmetry/PointMarkingsAndLyricsSurviveNativeSave") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    auto a = onset(0);
+    auto b = onset(1);
+    auto c = onset(2);
+    auto d = onset(3);
+    auto result = (*doc)->edit(make_batch(
+        single(0, 60), single(1, 62), single(2, 64), single(3, 65), AddMarking{"mf", a},
+        AddMarking{.type = "dynamic", .anchor = b, .value = "sotto voce"}, AddMarking{"staccato", a}, AddMarking{"mordent", a},
+        AddMarking{.type = "articulation", .anchor = b, .symbol = "trill", .ornament = true},
+        AddMarking{.type = "articulation", .anchor = c, .symbol = "Slap"}, AddMarking{"fermata", c},
+        AddMarking{.type = "harmony", .anchor = a, .text = "Cm7"}, AddMarking{.type = "expression", .anchor = b, .text = "dolce"},
+        AddMarking{.type = "staff_text", .anchor = c, .text = "solo"}, AddMarking{.type = "system_text", .anchor = c, .text = "tutti"},
+        AddMarking{.type = "rehearsal_mark", .anchor = a, .text = "A"},
+        AddMarking{.type = "lyric", .anchor = a, .text = "hel", .verse = 1, .syllabic = "begin", .melisma = Fraction{1, 4}},
+        AddText{b.at, "lyric", "lo", LyricOptions{1, "end"}}, AddMarking{.type = "arpeggio", .anchor = a, .subtype = "up_straight"},
+        AddMarking{.type = "tremolo", .anchor = b, .subtype = "r16"}, AddMarking{.type = "tremolo", .start = c, .end = d, .subtype = "c16"},
+        AddMarking{.type = "clef", .anchor = b, .value = "F"}));
+    REQUIRE(result, "{}", result.error().message);
+    REQUIRE(!result->rejection, "{}", result->rejection->error.message);
+    CHECK(refused((*doc)->edit(make_batch(AddText{a.at, "lyric", "duplicate", LyricOptions{1}}))));
+    CHECK(refused((*doc)->edit(make_batch(AddMarking{"arpeggio", a}))));
+    CHECK(refused((*doc)->edit(make_batch(AddMarking{.type = "tremolo", .anchor = d, .subtype = "r8"}))));
+    auto copy = reload(**doc);
+    REQUIRE(copy, "{}", copy.error().message);
+    for (auto *score : {doc->get(), copy->get()}) {
+        auto window = score->read_music({});
+        REQUIRE(window);
+        const auto &bar = window->measures[0];
+        CHECK(has_mark<DynamicMark>(bar, [](const auto &m) { return m.value == "mf"; }));
+        CHECK(has_mark<DynamicMark>(bar, [](const auto &m) { return m.value == "sotto voce"; }));
+        CHECK(has_mark<ArticulationMark>(bar, [](const auto &m) { return !m.ornament && m.symbol == "articStaccatoAbove"; }));
+        CHECK(has_mark<ArticulationMark>(bar, [](const auto &m) { return m.ornament && m.symbol == "ornamentMordent"; }));
+        CHECK(has_mark<ArticulationMark>(bar, [](const auto &m) { return m.ornament && m.symbol == "ornamentTrill"; }));
+        CHECK(has_mark<ArticulationMark>(bar, [](const auto &m) { return m.symbol == "Slap"; }));
+        CHECK(has_mark<FermataMark>(bar, [](const auto &m) { return m.symbol == "fermataAbove"; }));
+        CHECK(has_mark<HarmonyMark>(bar, [](const auto &m) { return m.text == "Cm7"; }));
+        for (auto kind : {TextMark::Kind::EXPRESSION, TextMark::Kind::STAFF, TextMark::Kind::SYSTEM, TextMark::Kind::REHEARSAL})
+            CHECK(has_mark<TextMark>(bar, [kind](const auto &m) { return m.kind == kind && !m.text.empty(); }));
+        CHECK(has_mark<LyricMark>(bar, [](const auto &m) {
+            return m.text == "hel" && m.verse == 1 && m.syllabic == "begin" && m.melisma_ticks == Fraction{1, 4};
+        }));
+        CHECK(has_mark<ArpeggioMark>(bar, [](const auto &m) { return m.subtype == "up_straight"; }));
+        CHECK(has_mark<TremoloMark>(bar, [](const auto &m) { return m.subtype == "r16" && !m.two_chord; }));
+        CHECK(has_mark<TremoloMark>(bar, [](const auto &m) { return m.subtype == "c16" && m.two_chord && m.end_event; }));
+        CHECK(has_mark<ClefMark>(bar, [](const auto &m) { return m.clef == "F"; }));
+    }
+}
+
+TEST("Symmetry/OccurrenceSelectorsAndBarlines") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    auto a = onset(0);
+    auto mark = a;
+    mark.type = "staff_text";
+    auto second = mark;
+    second.index = 1;
+    auto result = (*doc)->edit(make_batch(
+        single(0, 60), single(1, 62), AddMarking{.type = "staff_text", .anchor = a, .text = "first"},
+        AddMarking{.type = "text", .anchor = a, .text = "second"}, SetProperty{second, "text", loia::String("edited")},
+        ResetProperty{second, "visible"}, AddMarking{.type = "barline", .anchor = MeasureIndex{0}, .subtype = "reverse_end"},
+        AddMarking{.type = "barline", .anchor = onset(1), .subtype = "double_heavy"}, SetRepeatBarlines{MeasureIndex{1}, true, true, 3},
+        AddMarking{.type = "barline",
+                   .anchor = MeasureIndex{1},
+                   .subtype = "double",
+                   .props = make_props(Prop{"BARLINE_TYPE", Enum{"final"}}, Prop{"visible", true})}));
+    REQUIRE(result, "{}", result.error().message);
+    REQUIRE(!result->rejection, "{}", result->rejection->error.message);
+    CHECK(!(*doc)->get(mark, {}));
+    auto props = (*doc)->get(second, loia::Vec<loia::String>::of("text"));
+    REQUIRE(props);
+    CHECK(props->front().value == Value{loia::String("edited")});
+    REQUIRE((*doc)->edit(make_batch(Remove{second})));
+    CHECK((*doc)->get(mark, {}));
+    auto copy = reload(**doc);
+    REQUIRE(copy);
+    for (auto *score : {doc->get(), copy->get()}) {
+        auto window = score->read_music({.measure_count = 2});
+        REQUIRE(window);
+        const auto &bar = window->measures[0];
+        CHECK(has_mark<BarlineMark>(bar, [](const auto &m) { return m.subtype == "reverse-end"; }));
+        CHECK(has_mark<BarlineMark>(bar, [](const auto &m) { return m.subtype == "double-heavy"; }));
+        const auto &last = window->measures[1];
+        CHECK((last.repeat_start && last.repeat_end && last.repeat_count == 3));
+        auto lines = score->query(
+            {.types = loia::Vec<loia::String>::of("BarLine"), .first_measure = 0, .measure_count = 1, .from_offset = Fraction{1, 1}});
+        REQUIRE(lines);
+        REQUIRE(lines->total == 1u);
+        CHECK((lines->elements[0].offset == Fraction{1, 1}));
+    }
+}
+
+TEST("Symmetry/LinesUseLiveNotesAndMeasureEnds") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    const auto a = onset(0);
+    const auto b = onset(1);
+    const auto c = onset(2);
+    const auto d = onset(3);
+    auto high = c;
+    high.note_index = 1;
+    auto edit = (*doc)->edit(make_batch(
+        single(0, 60), single(1, 62), EnterNotes{c.at, {1, 4}, loia::Vec<Pitch>::of(Pitch{60}, Pitch{67})}, single(3, 65),
+        AddMarking{.type = "glissando", .start = a, .end = b, .subtype = "wavy", .text = "slide"}, AddSpanner{"Glissando", high, d},
+        AddMarking{.type = "slur", .start = a, .end = b}, AddMarking{.type = "diminuendo_line", .start = b, .end = MeasureIndex{0}},
+        AddMarking{.type = "Ottava", .start = b, .end = d, .subtype = "8vb"},
+        AddMarking{.type = "trill", .start = b, .end = c, .subtype = "downprall"},
+        AddMarking{.type = "Pedal", .start = a, .end = MeasureIndex{0}},
+        AddMarking{.type = "text_line", .start = c, .end = d, .text = "rit."}));
+    REQUIRE(edit, "{}", edit.error().message);
+    REQUIRE(!edit->rejection, "{}", edit->rejection->error.message);
+    CHECK(refused((*doc)->edit(make_batch(AddSpanner{"Glissando", c, d}))));
+    CHECK(refused((*doc)->edit(make_batch(AddSpannerToBarEnd{"Glissando", a, {MeasureIndex{1}}}))));
+    auto copy = reload(**doc);
+    REQUIRE(copy, "{}", copy.error().message);
+    for (auto *score : {doc->get(), copy->get()}) {
+        auto window = score->read_music({.measure_count = 2});
+        REQUIRE(window);
+        const auto &lines = window->spanners;
+        CHECK(lines.size() == 8u);
+        for (auto name : {"Slur", "HairPin", "Ottava", "Pedal", "TextLine", "Trill", "Glissando"})
+            CHECK(any_of_in(lines, [&](const auto &line) { return line.type == name; }), "{}", name);
+        CHECK(any_of_in(lines, [](const auto &line) { return line.subtype == "wavy" && line.detail && line.detail->text == "slide"; }));
+        CHECK(any_of_in(lines, [](const auto &line) {
+            return line.subtype == "diminuendo_line" && line.end.measure_index == 1 && line.end.offset.num == 0;
+        }));
+        CHECK(any_of_in(lines, [](const auto &line) { return line.subtype == "8vb"; }));
+        CHECK(any_of_in(lines, [](const auto &line) { return line.subtype == "downprall"; }));
+        for (auto name : {"glissando", "slur", "pedal"}) {
+            auto target = a;
+            target.type = loia::String(name);
+            CHECK(score->get(target, loia::Vec<loia::String>::of("visible")), "{}", name);
+        }
+    }
+}
+
+TEST("Symmetry/PhraseRunsTiesAndMarkingsAreAtomic") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    auto bars = (*doc)->outline()->measures;
+    REQUIRE(!refused((*doc)->edit(make_batch(single(3, 60)))));
+    auto incoming = note_ev({1, 4}, c4);
+    incoming.expected_elapsed = Fraction{2, 8};
+    incoming.notes.front().tie_from_prev = true;
+    auto both = incoming;
+    both.notes.front().tie_to_next = true;
+    Phrase phrase{.lanes = loia::Vec<PhraseLane>::of(lane_of(bars[1].id, {}, both, incoming, OffsetSeek{{3, 4}}, note_ev({1, 4}, g4)),
+                                                     lane_of(bars[1].id, {1, 2}, note_ev({1, 4}, e4))),
+                  .markings = loia::Vec<AddMarking>::of(AddMarking{"ff", onset(0, 1)})};
+    auto edit = (*doc)->write_phrase(phrase);
+    REQUIRE(edit, "{}", edit.error().message);
+    REQUIRE(!edit->rejection, "{}", edit->rejection->error.message);
+    auto copy = reload(**doc);
+    REQUIRE(copy);
+    for (auto *score : {doc->get(), copy->get()}) {
+        auto window = score->read_music({.first_measure = 1});
+        REQUIRE(window);
+        const auto &bar = window->measures[0];
+        REQUIRE(bar.voices[0].events.size() == 4u);
+        const auto &first = loia::get<ChordMusic>(bar.voices[0].events[0].body).notes.front();
+        CHECK((first.incoming && first.outgoing));
+        CHECK(has_mark<DynamicMark>(bar, [](const auto &m) { return m.value == "ff"; }));
+    }
+    auto revision = (*doc)->revision();
+    auto mismatch = note_ev({1, 4}, c4);
+    mismatch.expected_elapsed = Fraction{1, 8};
+    auto bad = (*doc)->write_phrase({.lanes = loia::Vec<PhraseLane>::of(lane_of(bars[0].id, {}, mismatch))});
+    REQUIRE(!bad);
+    CHECK(bad.error().message.contains("expected_elapsed"));
+    CHECK(!(*doc)->write_phrase({.lanes = loia::Vec<PhraseLane>::of(lane_of(bars[0].id, {}, OffsetSeek{{1, 4}}))}));
+    CHECK(!(*doc)->write_phrase({.lanes = loia::Vec<PhraseLane>::of(lane_of(bars[0].id, {}, incoming))}));
+    CHECK(!(*doc)->write_phrase({.lanes = loia::Vec<PhraseLane>::of(lane_of(bars[0].id, {}, note_ev({1, 4}, c4), OffsetSeek{{1, 8}}))}));
+    auto rollback =
+        (*doc)->write_phrase({.lanes = loia::Vec<PhraseLane>::of(lane_of(bars[0].id, {}, note_ev({1, 4}, g4))),
+                              .markings = loia::Vec<AddMarking>::of(AddMarking{"arpeggio", onset(0)}, AddMarking{"arpeggio", onset(0)})});
+    REQUIRE((rollback && rollback->rejection));
+    CHECK(rollback->rejection->error.message.starts_with("markings[1]: "));
+    CHECK((*doc)->revision() == revision);
+    CHECK(chord_at(read_test::master_of(**doc), {0, 1}, 0) == nullptr);
+}
+
+TEST("Symmetry/NestedTupletsAndIncomingTiesWithinRun") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    const auto bar = (*doc)->outline()->measures[0].id;
+    auto sixteenth = note_ev({1, 16}, c4);
+    sixteenth.expected_elapsed = Fraction{1, 36};
+    TupletGroup inner{.members = loia::Vec<TupletMember>::of(sixteenth, sixteenth, sixteenth)};
+    auto tied = note_ev({1, 8}, c4);
+    tied.notes[0].tie_from_prev = true;
+    TupletGroup group{.members =
+                          loia::Vec<TupletMember>::of(note_ev({1, 8}, c4), tied, loia::make_arc<const TupletGroup>(loia::move(inner)))};
+    auto edit = (*doc)->write_phrase({.lanes = loia::Vec<PhraseLane>::of(lane_of(bar, {}, group))});
+    REQUIRE(edit, "{}", edit.error().message);
+    REQUIRE(!edit->rejection, "{}", edit->rejection->error.message);
+    auto copy = reload(**doc);
+    REQUIRE(copy);
+    for (auto *score : {doc->get(), copy->get()}) {
+        auto window = score->read_music({});
+        REQUIRE(window);
+        REQUIRE(window->tuplets.size() == 2u);
+        const auto &events = window->measures[0].voices[0].events;
+        REQUIRE(events.size() >= 5u);
+        CHECK(loia::get<ChordMusic>(events[0].body).notes[0].outgoing.has_value());
+        for (int i = 2; i < 5; ++i) {
+            CHECK(events[i].tuplet_path.size() == 2u);
+            expect_fraction(events[i].elapsed_duration, 1, 36);
+        }
+    }
+}
+
+TEST("Symmetry/LinkedMarkingsRespectScopeAndRollback") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    const auto a = onset(0);
+    const auto b = onset(1);
+    const auto c = onset(2);
+    const auto d = onset(3);
+    auto result = (*doc)->edit(
+        make_batch(
+            single(0, 60), single(1, 62), single(2, 64), single(3, 65), GenerateExcerpts{loia::Vec<Ref>::of(PartIndex{0})},
+            AddMarking{.type = "dynamic", .anchor = a, .value = "sfz", .text = "subito", .props = make_props(Prop{"visible", false})},
+            AddMarking{.type = "glissando", .start = a, .end = b, .subtype = "wavy"},
+            AddMarking{.type = "trill", .start = a, .end = c, .subtype = "upprall"},
+            AddMarking{.type = "tremolo", .start = c, .end = d, .subtype = "c32"},
+            AddMarking{.type = "barline", .anchor = MeasureIndex{0}, .subtype = "double"}, AddMarking{"trill", a},
+            AddMarking{.type = "lyric", .anchor = a, .text = "one", .verse = 0}),
+        EditOptions{});
+    REQUIRE(result, "{}", result.error().message);
+    REQUIRE(!result->rejection, "{}", result->rejection->error.message);
+    auto dynamic = a;
+    dynamic.type = "dynamic";
+    auto props = (*doc)->get(dynamic, loia::Vec<loia::String>::of("visible"));
+    REQUIRE(props);
+    CHECK(props->front().value == Value{false});
+    auto selection = ScoreSel{(*doc)->outline()->excerpts[0].id};
+    auto batch = make_batch(SetPitch{a, 59}, AddMarking{.type = "lyric", .anchor = a, .text = "duplicate", .verse = 0});
+    batch.scope = selection;
+    const auto revision = (*doc)->revision();
+    auto failed = (*doc)->edit(batch, EditOptions{});
+    REQUIRE((failed && failed->rejection));
+    CHECK(failed->rejection->op_index == 1u);
+    CHECK((*doc)->revision() == revision);
+    auto copy = reload(**doc);
+    REQUIRE(copy, "{}", copy.error().message);
+    for (auto *score : {doc->get(), copy->get()}) {
+        auto info = score->outline();
+        REQUIRE((info && info->excerpts.size() == 1u));
+        for (auto sel : {ScoreSel{}, ScoreSel{info->excerpts.front().id}}) {
+            auto window = score->read_music({.score = sel});
+            REQUIRE(window);
+            const auto &bar = window->measures.front();
+            const auto &chord = loia::get<ChordMusic>(bar.voices.front().events.front().body);
+            CHECK(loia::get<PitchedNote>(chord.notes.front().pitch).midi == 60);
+            CHECK(has_mark<LyricMark>(bar, [](const auto &m) { return m.text == "one"; }));
+            CHECK(has_mark<DynamicMark>(bar, [](const auto &m) { return m.value == "sfz" && m.custom_text == "subito"; }));
+            CHECK(has_mark<TremoloMark>(bar, [](const auto &m) { return m.two_chord && m.subtype == "c32"; }));
+            CHECK(has_mark<BarlineMark>(bar, [](const auto &m) { return m.subtype == "double"; }));
+            CHECK(has_mark<ArticulationMark>(bar, [](const auto &m) { return m.ornament && m.symbol == "ornamentTrill"; }));
+            CHECK(any_of_in(window->spanners, [](const auto &line) { return line.subtype == "wavy"; }));
+            CHECK(any_of_in(window->spanners, [](const auto &line) { return line.subtype == "upprall"; }));
+        }
+    }
+}
+
+TEST("Symmetry/RawOpsAndInvalidMarkings") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    auto a = onset(0);
+    auto b = onset(1);
+    auto c = onset(2);
+    auto applied = (*doc)->edit(make_batch(single(0, 60), single(1, 60), single(2, 64), AddTie{a, b},
+                                           Add{a, "Ornament", make_props(Prop{"symbol", Enum{"ornamentTurn"}})}, Add{b, "Arpeggio", {}},
+                                           Add{c, "TremoloSingleChord", {}}, AddText{a.at, "rehearsal_mark", "B"}, SetDuration{c, {1, 8}},
+                                           AddTuplet{onset(0, 1), onset(0, 1), 3, 2}));
+    REQUIRE(applied, "{}", applied.error().message);
+    REQUIRE(!applied->rejection, "{}", applied->rejection->error.message);
+    const auto revision = (*doc)->revision();
+    for (const auto &mark : {AddMarking{.type = "barline", .anchor = a, .subtype = "end-repeat"},
+                             AddMarking{.type = "tremolo", .start = a, .end = c, .subtype = "c8"},
+                             AddMarking{.type = "tremolo", .anchor = a, .subtype = "c16"},
+                             AddMarking{.type = "lyric", .anchor = a, .text = "a", .melisma = Fraction{-1, 4}},
+                             AddMarking{.type = "arpeggio", .anchor = a, .subtype = "other"},
+                             AddMarking{.type = "ornament", .anchor = a, .symbol = "missingSym"},
+                             AddMarking{.type = "fermata", .anchor = a, .props = make_props(Prop{"pitch", loia::i64(64)})},
+                             AddMarking{.type = "glissando", .start = a, .end = MeasureIndex{0}},
+                             AddMarking{.type = "arpeggio", .anchor = a, .props = make_props(Prop{"ARPEGGIO_TYPE", loia::i64(75)})}}) {
+        CHECK(refused((*doc)->edit(make_batch(mark), EditOptions{})), "{}", mark.type);
+        CHECK((*doc)->revision() == revision);
+    }
+    auto copy = reload(**doc);
+    REQUIRE(copy, "{}", copy.error().message);
+    const auto window = (*copy)->read_music({.measure_count = 2});
+    REQUIRE(window);
+    CHECK(window->tuplets.size() == 1u);
+    auto &bar = window->measures[0];
+    CHECK(has_mark<ArticulationMark>(bar, [](const auto &m) { return m.ornament && m.symbol == "ornamentTurn"; }));
+    CHECK(has_mark<TremoloMark>(bar, [](const auto &m) { return m.subtype == "r8"; }));
+    CHECK(has_mark<TextMark>(bar, [](const auto &m) { return m.kind == TextMark::Kind::REHEARSAL && m.text == "B"; }));
+}
+
+TEST("Symmetry/BarlineStaffAndOffsetPresenceAreIndependent") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    auto middle = onset(2);
+    middle.at.staff = 1;
+    middle.staff_explicit = true;
+    auto end = onset(4);
+    auto edit = (*doc)->edit(make_batch(AddPart{"violin"}, AddMarking{.type = "barline", .anchor = middle, .subtype = "dashed"},
+                                        AddMarking{.type = "barline", .anchor = end, .subtype = "double-heavy"}),
+                             EditOptions{});
+    REQUIRE(edit, "{}", edit.error().message);
+    REQUIRE(!edit->rejection, "{}", edit->rejection->error.message);
+    auto copy = reload(**doc);
+    REQUIRE(copy, "{}", copy.error().message);
+    for (auto *score : {doc->get(), copy->get()}) {
+        auto query = score->query({.types = loia::Vec<loia::String>::of("BarLine"), .measure_count = 1});
+        REQUIRE(query);
+        CHECK(query->total == 3u);
+        auto selected = middle;
+        selected.type = "barline";
+        CHECK(score->get(selected, loia::Vec<loia::String>::of("BARLINE_TYPE")));
+        selected.at.staff = 0;
+        CHECK(!score->get(selected, {}));
+        selected.offset_explicit = false;
+        auto bar = score->get(selected, loia::Vec<loia::String>::of("BARLINE_TYPE"));
+        REQUIRE(bar);
+        CHECK(bar->front().value == Value{Enum{"double-heavy"}});
+    }
+}
+
+ElementAt marking_at(loia::StrView type, int quarter = 0, int bar = 0) {
+    auto ref = onset(quarter, bar);
+    ref.type = loia::String(type);
+    return ref;
+}
+
+void expect_refusal(Document &doc, Batch batch, ErrorCode code = ErrorCode::INVALID_ARGUMENT, loia::StrView message = {}) {
+    const auto revision = doc.revision();
+    const auto result = doc.edit(batch, EditOptions{});
+    REQUIRE(refused(result), "expected rejection containing '{}'", message);
+    const auto &error = result ? result->rejection->error : result.error();
+    CHECK(error.code == code, "{}", error.message);
+    CHECK(error.message.contains(message), "expected '{}', got '{}'", message, error.message);
+    CHECK(doc.revision() == revision);
+}
+
+TEST("Symmetry/GraceAnchorsCannotReplacePrincipalMarkings") {
+    auto doc = open_fixture(expressive_fixture);
+    REQUIRE(doc);
+    const auto grace = *element_id_from_string("B_L");
+    for (const auto &mark : {AddMarking{.type = "lyric", .anchor = grace, .text = "bad"}, AddMarking{"arpeggio", grace},
+                             AddMarking{.type = "tremolo", .anchor = grace, .subtype = "r32"}})
+        expect_refusal(**doc, make_batch(mark), ErrorCode::EDIT_REJECTED, "grace chord");
+    for (const auto *type : {"Arpeggio", "TremoloSingleChord"})
+        expect_refusal(**doc, make_batch(Add{grace, type, {}}), ErrorCode::EDIT_REJECTED, "grace chord");
+    const auto window = (*doc)->read_music({});
+    REQUIRE(window);
+    CHECK(find_mark(window->measures.front(), "B_U"));
+    CHECK(find_mark(window->measures.front(), "B_V"));
+}
+
+TEST("Symmetry/LyricStylesFillHolesAndSelectorsFollowVerseOrder") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    const auto a = onset(0);
+    auto result = (*doc)->edit(make_batch(single(0, 60), GenerateExcerpts{loia::Vec<Ref>::of(PartIndex{0})},
+                                          AddMarking{.type = "lyric", .anchor = a, .text = "last", .verse = 63},
+                                          AddText{a.at, "lyrics_odd", "third", LyricOptions{2}}, AddText{a.at, "lyric", "first"},
+                                          AddText{a.at, "lyrics_even", "second"}, AddText{a.at, "lyrics_odd", "fourth"}),
+                               EditOptions{});
+    REQUIRE((result && !result->rejection));
+    const int verses[] = {0, 1, 2, 3, 63};
+    const loia::StrView words[] = {"first", "second", "third", "fourth", "last"};
+    for (auto selection : {ScoreSel{}, ScoreSel{(*doc)->outline()->excerpts.front().id}}) {
+        auto window = (*doc)->read_music({.score = selection});
+        REQUIRE(window);
+        const auto &marks = window->measures.front().markings;
+        REQUIRE(marks.size() == 5u);
+        for (int i = 0; i < 5; ++i) {
+            const auto &lyric = loia::get<LyricMark>(marks[i].payload);
+            CHECK(lyric.verse == verses[i]);
+            CHECK(lyric.text == words[i]);
+            auto ref = marking_at("lyric");
+            ref.index = i;
+            auto props = (*doc)->get(ref, loia::Vec<loia::String>::of("no"));
+            REQUIRE(props);
+            CHECK(props->front().value == Value{loia::i64(verses[i])});
+        }
+    }
+    auto lyric = marking_at("lyric");
+    lyric.index = 0;
+    for (const auto verse : {-1, 64, loia::max_value<int>()}) {
+        expect_refusal(**doc, make_batch(AddText{a.at, "lyric", "bad", LyricOptions{verse}}));
+        expect_refusal(**doc, make_batch(AddMarking{.type = "lyric", .anchor = a, .text = "bad", .verse = verse}));
+        expect_refusal(
+            **doc, make_batch(AddMarking{.type = "lyric", .anchor = a, .text = "bad", .props = make_props(Prop{"no", loia::i64(verse)})}));
+        expect_refusal(**doc, make_batch(SetProperty{lyric, "no", loia::i64(verse)}));
+    }
+    expect_refusal(**doc, make_batch(SetProperty{lyric, "syllabic", loia::i64(4)}));
+    expect_refusal(**doc, make_batch(SetProperty{lyric, "ticks_f", Fraction{-1, 4}}));
+    expect_refusal(**doc, make_batch(SetProperty{lyric, "ticks_f", Fraction{1, 0}}));
+}
+
+TEST("Symmetry/ArpeggioSpanCountsTracksWithinTheAnchoredPart") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    auto a = onset(0);
+    a.at.voice = 1;
+    auto bottom = a;
+    bottom.at.voice = 3;
+    REQUIRE(!refused((*doc)->edit(make_batch(AddPart{"violin"}, single(0, 60), EnterNotes{a.at, {1, 4}, loia::Vec<Pitch>::of(Pitch{64})},
+                                             EnterNotes{bottom.at, {1, 4}, loia::Vec<Pitch>::of(Pitch{55})},
+                                             GenerateExcerpts{loia::Vec<Ref>::of(PartIndex{0})}))));
+    for (auto span : {-1, 0, 4, loia::max_value<int>()}) {
+        const auto props = make_props(Prop{"arpeggioSpan", loia::i64(span)});
+        expect_refusal(**doc, make_batch(Add{a, "Arpeggio", props}));
+        expect_refusal(**doc, make_batch(AddMarking{.type = "arpeggio", .anchor = a, .props = props}));
+    }
+    auto added = (*doc)->edit(make_batch(Add{a, "Arpeggio", make_props(Prop{"arpeggioSpan", loia::i64(3)})}));
+    REQUIRE(!refused(added));
+    auto &score = read_test::master_of(**doc);
+    score.do_layout();
+    auto *top_chord = chord_at(score, {0, 1}, 1);
+    auto *bottom_chord = chord_at(score, {0, 1}, 3);
+    REQUIRE((top_chord && bottom_chord && top_chord->arpeggio()));
+    CHECK(top_chord->arpeggio()->span() == 3);
+    CHECK(bottom_chord->span_arpeggio() == top_chord->arpeggio());
+    auto ref = a;
+    ref.type = "arpeggio";
+    for (auto span : {0, 4, loia::max_value<int>()}) expect_refusal(**doc, make_batch(SetProperty{ref, "arpeggioSpan", loia::i64(span)}));
+    expect_refusal(**doc, make_batch(SetProperty{ref, "ARPEGGIO_TYPE", loia::i64(6)}));
+    REQUIRE(!refused((*doc)->edit(make_batch(SetProperty{ref, "arpeggioSpan", loia::i64(1)}))));
+}
+
+TEST("Symmetry/LivePropertyValidationChecksEachMarkingFamily") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    const auto a = onset(0), b = onset(1), c = onset(2), d = onset(3);
+    auto added = (*doc)->edit(make_batch(
+        single(0, 60), single(1, 62), single(2, 64), single(3, 65), AddMarking{"ff", a},
+        AddMarking{.type = "tremolo", .anchor = a, .subtype = "r8"}, AddMarking{.type = "tremolo", .start = c, .end = d, .subtype = "c16"},
+        AddMarking{.type = "ottava", .start = a, .end = b}, AddMarking{.type = "trill", .start = a, .end = b},
+        AddMarking{.type = "hairpin", .start = a, .end = b}, AddMarking{.type = "glissando", .start = a, .end = b},
+        AddMarking{.type = "barline", .anchor = MeasureIndex{0}, .subtype = "double"}));
+    REQUIRE(!refused(added));
+    for (const auto &op :
+         {SetProperty{marking_at("ottava"), "OTTAVA_TYPE", loia::i64(6)}, SetProperty{marking_at("trill"), "TRILL_TYPE", loia::i64(4)},
+          SetProperty{marking_at("hairpin"), "HAIRPIN_TYPE", loia::i64(-1)}, SetProperty{marking_at("glissando"), "GLISS_TYPE", Enum{"2"}},
+          SetProperty{marking_at("dynamic"), "DYNAMIC_TYPE", Enum{"unknown"}},
+          SetProperty{marking_at("barline", 4), "BARLINE_TYPE", Enum{"123"}},
+          SetProperty{marking_at("tremolo"), "TREMOLO_TYPE", loia::i64(7)},
+          SetProperty{marking_at("tremolo", 2), "TREMOLO_TYPE", loia::i64(6)}})
+        expect_refusal(**doc, make_batch(op));
+    expect_refusal(**doc, make_batch(AddSpanner{"Ottava", a, b, make_props(Prop{"OTTAVA_TYPE", loia::i64(6)})}));
+    expect_refusal(**doc, make_batch(AddMarking{"arpeggio", b}, SetProperty{OpRef{0, 0}, "arpeggioSpan", loia::i64(0)}));
+    CHECK(!(*doc)->get(marking_at("arpeggio", 1), {}));
+    REQUIRE(!refused((*doc)->edit(make_batch(SetProperty{marking_at("tremolo", 2), "TREMOLO_TYPE", loia::i64(7)}))));
+}
+
+TEST("Symmetry/MarkingPropsCannotRedirectLinkedEndpointsOrRepeatProperties") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    const auto a = onset(0), b = onset(1);
+    REQUIRE(!refused((*doc)->edit(make_batch(single(0, 60), single(1, 62), GenerateExcerpts{loia::Vec<Ref>::of(PartIndex{0})}))));
+    for (const auto *name : {"voice", "track", "TRACK"}) {
+        const auto props = make_props(Prop{name, loia::i64(1)});
+        for (const auto *type : {"Articulation", "Ornament", "Arpeggio", "TremoloSingleChord"})
+            expect_refusal(**doc, make_batch(Add{a, type, props}), ErrorCode::INVALID_ARGUMENT, "selector");
+        for (const auto &op :
+             {AddMarking{.type = "mf", .anchor = a, .props = props}, AddMarking{.type = "hairpin", .start = a, .end = b, .props = props},
+              AddMarking{.type = "tremolo", .start = a, .end = b, .subtype = "c8", .props = props}})
+            expect_refusal(**doc, make_batch(op), ErrorCode::INVALID_ARGUMENT, "selector");
+    }
+    expect_refusal(**doc,
+                   make_batch(AddMarking{.type = "barline",
+                                         .anchor = MeasureIndex{0},
+                                         .props = make_props(Prop{"BARLINE_TYPE", Enum{"double"}}, Prop{"BARLINE_TYPE", Enum{"normal"}})}),
+                   ErrorCode::INVALID_ARGUMENT, "duplicate");
+    expect_refusal(**doc, make_batch(Add{a, "Arpeggio", make_props(Prop{"visible", true}, Prop{"visible", false})}),
+                   ErrorCode::INVALID_ARGUMENT, "duplicate");
+}
+
+TEST("Symmetry/SelectorScopeAndOccurrenceMatchReadMusic") {
+    auto doc = open_fixture(expressive_fixture);
+    REQUIRE(doc);
+    for (const auto *type : {"system_text", "rehearsal_mark", "tempo"}) {
+        auto ref = marking_at(type);
+        ref.at.staff = 1;
+        ref.at.voice = 2;
+        ref.voice_explicit = true;
+        CHECK((*doc)->get(ref, {}), "{}", type);
+    }
+    for (const auto *type : {"staff_text", "fermata", "expression", "harmony", "dynamic"}) {
+        auto ref = marking_at(type);
+        ref.at.voice = 3;
+        ref.index = 0;
+        CHECK((*doc)->get(ref, {}), "{}", type);
+        ref.voice_explicit = true;
+        CHECK(!(*doc)->get(ref, {}), "{}", type);
+    }
+    const auto window = (*doc)->read_music({});
+    REQUIRE(window);
+    int index = 0;
+    for (const auto &row : window->measures.front().markings) {
+        if (row.offset != Fraction{} || row.staff > 0 || !loia::holds_alternative<TextMark>(row.payload)) continue;
+        auto ref = marking_at("text");
+        ref.index = index++;
+        REQUIRE(row.id);
+        const auto by_index = (*doc)->get(ref, loia::Vec<loia::String>::of("text"));
+        const auto by_id = (*doc)->get(*row.id, loia::Vec<loia::String>::of("text"));
+        REQUIRE((by_index && by_id));
+        CHECK(by_index->front().value == by_id->front().value);
+    }
+    CHECK(index == 4);
+    auto chord = blank_pair();
+    REQUIRE(chord);
+    auto a = onset(0);
+    REQUIRE(!refused((*chord)->edit(make_batch(single(0, 60), AddMarking{"mordent", a}, AddMarking{"accent", a},
+                                               AddMarking{.type = "staff_text", .anchor = a, .text = "z"},
+                                               AddMarking{.type = "staff_text", .anchor = a, .text = "a"}))));
+    REQUIRE(!refused((*chord)->edit(make_batch(Remove{marking_at("articulation")}))));
+    CHECK((*chord)->get(marking_at("ornament"), {}));
+    CHECK(!(*chord)->get(marking_at("articulation"), {}));
+    const auto ordered = (*chord)->read_music({});
+    REQUIRE(ordered);
+    index = 0;
+    for (const auto &row : ordered->measures.front().markings) {
+        const auto *text = loia::get_if<TextMark>(&row.payload);
+        if (!text) continue;
+        auto ref = marking_at("staff_text");
+        ref.index = index++;
+        auto by_index = (*chord)->get(ref, loia::Vec<loia::String>::of("text"));
+        REQUIRE(by_index);
+        CHECK(by_index->front().value == Value{text->text});
+    }
+    CHECK(index == 2);
+}
+
+TEST("Symmetry/MeasureEndDoesNotSelectFollowingSpanners") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    const auto a = onset(0, 1);
+    auto result = (*doc)->edit(make_batch(single(0, 60, 1), single(1, 62, 1), AddMarking{.type = "hairpin", .start = a, .end = onset(1, 1)},
+                                          AddVolta{MeasureIndex{1}, MeasureIndex{1}, loia::Vec<int>::of(1)},
+                                          AddMarking{.type = "barline", .anchor = MeasureIndex{0}, .subtype = "double"}));
+    REQUIRE(!refused(result));
+    for (const auto *type : {"hairpin", "volta"}) {
+        expect_refusal(**doc, make_batch(Remove{marking_at(type, 4)}), ErrorCode::EDIT_REJECTED, "offset");
+        CHECK((*doc)->get(marking_at(type, 0, 1), {}), "{}", type);
+    }
+    CHECK((*doc)->get(marking_at("BarLine", 4), {}));
+}
+
+TEST("Symmetry/MarkingFieldsAreCheckedBeforeMutation") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    const auto a = onset(0), b = onset(1);
+    REQUIRE(!refused((*doc)->edit(make_batch(single(0, 60), single(1, 62), AddMarking{.type = "clef", .anchor = b, .clef = "F"}))));
+    const auto window = (*doc)->read_music({});
+    REQUIRE(window);
+    CHECK(has_mark<ClefMark>(window->measures.front(), [](const auto &mark) { return mark.clef == "F"; }));
+
+    struct BadMark {
+        AddMarking mark;
+        loia::StrView field;
+    };
+
+    const BadMark cases[] = {{{.type = "mf", .anchor = a, .value = "pp"}, "value"},
+                             {{.type = "staccato", .anchor = a, .symbol = "accent"}, "symbol"},
+                             {{.type = "crescendo", .start = a, .end = b, .subtype = "crescendo"}, "subtype"},
+                             {{.type = "rehearsal_mark", .anchor = a, .kind = "staff_text", .text = "A"}, "kind"},
+                             {{.type = "clef", .anchor = a, .value = "F", .clef = "F"}, "clef"},
+                             {{.type = "clef", .anchor = a, .value = "F", .subtype = "G"}, "subtype"},
+                             {{.type = "ornament", .anchor = a, .symbol = "turn", .ornament = false}, "ornament"},
+                             {{.type = "articulation", .anchor = a, .symbol = "accent", .text = "bad"}, "text"},
+                             {{.type = "fermata", .anchor = a, .ornament = false}, "ornament"},
+                             {{.type = "barline", .anchor = a, .value = "double"}, "value"},
+                             {{.type = "hairpin", .start = a, .end = b, .value = "crescendo"}, "value"},
+                             {{.type = "slur", .start = a, .end = b, .subtype = "bad"}, "subtype"},
+                             {{.type = "pedal", .start = a, .end = b, .text = "bad"}, "text"},
+                             {{.type = "text_line", .anchor = a, .start = a, .end = b}, "anchor"},
+                             {{.type = "ottava", .start = a, .end = b, .clef = "F"}, "clef"},
+                             {{.type = "trill", .start = a, .end = b, .verse = 0}, "verse"},
+                             {{.type = "glissando", .start = a, .end = b, .melisma = Fraction{1, 4}}, "melisma"},
+                             {{.type = "harmony", .anchor = a, .kind = "expression", .text = "C"}, "kind"},
+                             {{.type = "text", .anchor = a, .text = "A", .syllabic = "end"}, "syllabic"},
+                             {{.type = "lyric", .anchor = a, .start = b, .text = "A"}, "start"},
+                             {{.type = "dynamic", .anchor = a, .end = b, .value = "p"}, "end"},
+                             {{.type = "arpeggio", .anchor = a, .symbol = "accent"}, "symbol"},
+                             {{.type = "tremolo", .anchor = a, .start = a, .end = b, .subtype = "c8"}, "anchor"},
+                             {{.type = "tremolo", .anchor = a, .start = a, .subtype = "r8"}, "start"}};
+    for (const auto &entry : cases) expect_refusal(**doc, make_batch(entry.mark), ErrorCode::INVALID_ARGUMENT, entry.field);
+}
+
+TEST("Symmetry/SetPitchResolvesWrittenSelectorOnClarinet") {
+    auto doc = open_fixture(clarinet_fixture);
+    REQUIRE(doc);
+    auto a = onset(0, 2);
+    const SpelledPitch c5{StepName::C, 0, 5}, e5{StepName::E, 0, 5};
+    a.pitch = Pitch{.spelled = c5};
+    const auto result = (*doc)->edit(make_batch(EnterNotes{a.at, {1, 4}, loia::Vec<Pitch>::of(Pitch{.spelled = c5}), PitchDomain::Written},
+                                                SetPitch{.note = a, .spelled = e5, .pitch_mode = PitchDomain::Written}));
+    REQUIRE(!refused(result));
+    a.pitch = Pitch{74};
+    CHECK((*doc)->get(a, {}));
+    a.pitch = Pitch{.spelled = e5};
+    CHECK(!(*doc)->get(a, {}));
+}
+
+TEST("Symmetry/PhraseTiesToExistingNextMeasureAndLabelsPreflightErrors") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    const auto bar = (*doc)->outline()->measures.front().id;
+    REQUIRE(!refused((*doc)->edit(make_batch(single(0, 60, 1)))));
+    Phrase phrase{.lanes = loia::Vec<PhraseLane>::of(lane_of(bar, {3, 4}, note_ev({1, 4}, e4, true)))};
+    CHECK(!(*doc)->write_phrase(phrase));
+    phrase.lanes.front() = lane_of(bar, {3, 4}, note_ev({1, 4}, c4, true));
+    phrase.markings.push_back(AddMarking{.type = "mf", .anchor = onset(3), .value = "p"});
+    const auto bad = (*doc)->write_phrase(phrase);
+    REQUIRE(!bad);
+    CHECK(bad.error().message.starts_with("markings[0]: "), "{}", bad.error().message);
+    phrase.markings.clear();
+    const auto result = (*doc)->write_phrase(phrase);
+    REQUIRE(!refused(result));
+    const auto window = (*doc)->read_music({.first_measure = 1});
+    REQUIRE(window);
+    const auto &chord = loia::get<ChordMusic>(window->measures.front().voices.front().events.front().body);
+    CHECK(chord.notes.front().incoming.has_value());
+}
+
+TEST("Symmetry/LayoutBoundsMalformedImportedSpansAndSparseVerses") {
+    auto doc = open_fixture(expressive_fixture);
+    REQUIRE(doc);
+    auto &score = read_test::master_of(**doc);
+    auto lyric = resolve(score, *element_id_from_string("B_T"));
+    auto arp = resolve(score, *element_id_from_string("B_U"));
+    REQUIRE((lyric && arp));
+    auto *arpeggio = mu::engraving::to_arpeggio(arp->object);
+    for (int span : {-1, 0, loia::max_value<int>()}) {
+        arpeggio->set_span(span);
+        arpeggio->find_and_attach_to_chords();
+        CHECK(arpeggio->span() >= 1);
+        CHECK(arpeggio->end_track() < arpeggio->part()->track_range().end_track);
+    }
+    auto *lyrics = mu::engraving::to_lyrics(lyric->object);
+    lyrics->set_verse(loia::max_value<int>());
+    score.do_layout();
+    CHECK(lyrics->verse() == loia::max_value<int>());
+}
 } // namespace

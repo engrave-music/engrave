@@ -1712,12 +1712,12 @@ TEST("ScoreCheckpointTest/AtomicRollbackAfterCommittedEditsReusesImagesExactly")
     REQUIRE(!committed->rejection);
     verify_atomic_rollback(**doc,
                            make_batch(engrave::SetStyle{loia::nullopt, "staffDistance", 9.5},
-                                      engrave::SetStyle{engrave::ScoreSel{ex0}, "pageWidth", 9.0}, engrave::SetPitch{note_id, 70, 20},
+                                      engrave::SetStyle{engrave::ScoreSel{ex0}, "pageWidth", 9.0}, engrave::SetPitch{note_id, 70, 12},
                                       engrave::InsertMeasures{loia::nullopt, 2}, engrave::Remove{chord_id}),
                            "StyleExcerptPoolAfterCommit", true);
     // The same failing batch again, now against images restored by the previous rollback.
     verify_atomic_rollback(**doc,
-                           make_batch(engrave::SetStyle{engrave::ScoreSel{ex0}, "pageWidth", 8.5}, engrave::SetPitch{note_id, 71, 15},
+                           make_batch(engrave::SetStyle{engrave::ScoreSel{ex0}, "pageWidth", 8.5}, engrave::SetPitch{note_id, 71, 19},
                                       engrave::InsertMeasures{loia::nullopt, 1}),
                            "StyleExcerptPoolAfterRollback");
     // A failing batch that leaves styles untouched restores without copying them back.

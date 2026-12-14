@@ -35,7 +35,6 @@ using mu::engraving::Staff;
 using mu::engraving::TConv;
 using mu::engraving::TextBase;
 using mu::engraving::Tie;
-using mu::engraving::VoiceAssignment;
 
 constexpr int max_measures = 128;
 constexpr loia::usize max_rows = 32768;
@@ -126,12 +125,9 @@ bool mark_before(const MarkMusic &a, const MarkMusic &b) noexcept {
     const auto ka = ta ? ta->kind : TextMark::Kind::EXPRESSION;
     const auto kb = tb ? tb->kind : TextMark::Kind::EXPRESSION;
     if (ka != kb) return ka < kb;
-    if (a.id.has_value() != b.id.has_value()) return !a.id.has_value();
-    if (a.id && *a.id != *b.id) return *a.id < *b.id;
-    const auto ma = mark_text(a.payload);
-    const auto mb = mark_text(b.payload);
-    if (ma[0] != mb[0]) return ma[0] < mb[0];
-    return ma[1] < mb[1];
+    if (const auto *lyric = loia::get_if<LyricMark>(&a.payload)) return lyric->verse < loia::get<LyricMark>(b.payload).verse;
+    // Equal keys retain the DOM order used by occurrence selectors.
+    return false;
 }
 
 struct LinkedMarkKey {
@@ -210,9 +206,8 @@ Result<void> read_annotation(const EngravingItem &item, Fraction offset, MarkRea
         if (harmony->generated()) return {};
         return read_annotation(*harmony, offset, read);
     }
-    const bool system = item.system_flag() || type == ElementType::SYSTEM_TEXT || type == ElementType::REHEARSAL_MARK;
-    MarkMusic mark{.offset = offset, .scope = system ? MarkScope::SYSTEM : MarkScope::STAFF};
-    if (system) {
+    MarkMusic mark{.offset = offset, .scope = api::annotation_scope(item)};
+    if (mark.scope == MarkScope::SYSTEM) {
         if (read.staves.empty()) return {};
     } else {
         if (item.track() == muse::nidx) return {};
@@ -220,14 +215,7 @@ Result<void> read_annotation(const EngravingItem &item, Fraction offset, MarkRea
         if (type == ElementType::DYNAMIC || type == ElementType::EXPRESSION) {
             if (!charge(read.work, read.staves.size() * read.voices.size())) return music_limit();
             if (!applies_to_selection(item, read.staves, read.voices)) return {};
-            switch (static_cast<const TextBase &>(item).voice_assignment()) {
-                case VoiceAssignment::ALL_VOICE_IN_INSTRUMENT: mark.scope = MarkScope::INSTRUMENT; break;
-                case VoiceAssignment::ALL_VOICE_IN_STAFF: break;
-                case VoiceAssignment::CURRENT_VOICE_ONLY:
-                    mark.scope = MarkScope::VOICE;
-                    mark.voice = static_cast<int>(item.voice());
-                    break;
-            }
+            if (mark.scope == MarkScope::VOICE) mark.voice = static_cast<int>(item.voice());
         } else if (!contains_sorted(read.staves, mark.staff)) {
             return {};
         }
@@ -256,11 +244,7 @@ Result<void> read_annotation(const EngravingItem &item, Fraction offset, MarkRea
         case ElementType::STAFF_TEXT:
         case ElementType::SYSTEM_TEXT:
         case ElementType::REHEARSAL_MARK: {
-            auto kind = TextMark::Kind::EXPRESSION;
-            if (type == ElementType::STAFF_TEXT) kind = TextMark::Kind::STAFF;
-            if (type == ElementType::SYSTEM_TEXT) kind = TextMark::Kind::SYSTEM;
-            if (type == ElementType::REHEARSAL_MARK) kind = TextMark::Kind::REHEARSAL;
-            mark.payload = TextMark{kind, static_cast<const TextBase &>(item).plain_text()};
+            mark.payload = TextMark{api::text_kind(type), static_cast<const TextBase &>(item).plain_text()};
             break;
         }
         default: return {};
@@ -283,28 +267,11 @@ Result<void> read_structural_mark(const EngravingItem &item, const Segment &segm
         if (subtype == BarLineType::NORMAL || subtype == BarLineType::START_REPEAT || subtype == BarLineType::END_REPEAT ||
             subtype == BarLineType::END_START_REPEAT)
             return {};
-        auto name = token(TConv::to_xml(subtype));
-        for (char &c : name) {
-            if (c == '-') c = '_';
-        }
-        mark.payload = BarlineMark{loia::move(name)};
+        mark.payload = BarlineMark{token(TConv::to_xml(subtype))};
     } else {
         return {};
     }
     return append_mark(item, loia::move(mark), read);
-}
-
-loia::StrView arpeggio_token(mu::engraving::ArpeggioType type) {
-    using mu::engraving::ArpeggioType;
-    switch (type) {
-        case ArpeggioType::NORMAL: return "normal";
-        case ArpeggioType::UP: return "up";
-        case ArpeggioType::DOWN: return "down";
-        case ArpeggioType::BRACKET: return "bracket";
-        case ArpeggioType::UP_STRAIGHT: return "up_straight";
-        case ArpeggioType::DOWN_STRAIGHT: return "down_straight";
-    }
-    return {};
 }
 
 Result<void> read_event_marks(const ChordRest &source, MarkMusic mark, MarkRead &read) {
@@ -330,7 +297,7 @@ Result<void> read_event_marks(const ChordRest &source, MarkMusic mark, MarkRead 
     if (const auto *arpeggio = chord.arpeggio()) {
         if (!charge(read.work, 1)) return music_limit();
         if (!arpeggio->generated()) {
-            mark.payload = ArpeggioMark{loia::String(arpeggio_token(arpeggio->arpeggio_type()))};
+            mark.payload = ArpeggioMark{loia::String(api::arpeggio_token(arpeggio->arpeggio_type()))};
             if (auto result = append_mark(*arpeggio, mark, read); !result) return result;
         }
     }
@@ -375,14 +342,6 @@ Result<void> read_attached_marks(const ChordRest &event, Fraction offset, int st
     return {};
 }
 
-SpelledPitch spelling(int pitch, int tpc) {
-    if (!mu::engraving::tpc_is_valid(tpc)) {
-        tpc = mu::engraving::pitch2tpc(pitch, mu::engraving::Key::C, mu::engraving::Prefer::NEAREST);
-    }
-    return {static_cast<StepName>(mu::engraving::tpc2step(tpc)), static_cast<int>(mu::engraving::tpc2alter(tpc)),
-            (pitch - mu::engraving::tpc2pitch(tpc)) / mu::engraving::pitch_delta_octave - 1};
-}
-
 loia::Optional<TieLink> tie_link(const Tie *tie, bool incoming) {
     const auto id = optional_id(tie);
     if (!id) return loia::nullopt;
@@ -408,7 +367,7 @@ Result<loia::Vec<NoteMusic>> read_notes(const Chord &chord, const Staff &staff, 
             }
             row.pitch = loia::move(drum);
         } else {
-            row.pitch = PitchedNote{pitch, spelling(pitch, note->tpc1()), spelling(pitch - transpose.chromatic, note->tpc2())};
+            row.pitch = PitchedNote{pitch, api::spelling(pitch, note->tpc1()), api::spelling(pitch - transpose.chromatic, note->tpc2())};
         }
         notes.push_back(loia::move(row));
     }
@@ -624,14 +583,8 @@ loia::Optional<SpanDetail> read_span_detail(const Spanner &source, loia::Optiona
         if (direction == DirectionV::DOWN) detail.direction = loia::String("down");
     } else if (source.is_hairpin()) {
         const auto &hairpin = *mu::engraving::to_hairpin(&source);
-        using mu::engraving::HairpinType;
-        switch (hairpin.hairpin_type()) {
-            case HairpinType::CRESC_HAIRPIN: subtype = loia::String("crescendo"); break;
-            case HairpinType::DIM_HAIRPIN: subtype = loia::String("diminuendo"); break;
-            case HairpinType::CRESC_LINE: subtype = loia::String("crescendo_line"); break;
-            case HairpinType::DIM_LINE: subtype = loia::String("diminuendo_line"); break;
-            case HairpinType::INVALID: break;
-        }
+        const auto name = api::hairpin_token(hairpin.hairpin_type());
+        if (!name.empty()) subtype = loia::String(name);
         detail.niente = hairpin.hairpin_circled_tip();
         if (hairpin.property_flags(Pid::BEGIN_TEXT) != PropertyFlags::STYLED) detail.begin_text = line_text(source, hairpin.begin_text());
         if (hairpin.property_flags(Pid::CONTINUE_TEXT) != PropertyFlags::STYLED)

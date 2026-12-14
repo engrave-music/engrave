@@ -77,6 +77,30 @@ struct StaffIndex {
     loia::i32 index = 0;
 };
 
+enum struct StepName { C, D, E, F, G, A, B };
+
+struct SpelledPitch {
+    StepName step = StepName::C;
+    loia::i32 alter = 0;
+    loia::i32 octave = 4;
+};
+
+// NOLINTNEXTLINE(readability-identifier-naming) -- Preserve the public PitchDomain spelling.
+enum struct PitchDomain { Concert, Written, CONCERT = Concert, WRITTEN = Written };
+
+// A note to enter. tpc is the concert-pitch spelling the engine keeps as tpc1; the
+// written one follows the staff's transposition. Without it the key at the note's
+// position decides, as it does when the same pitch is played in.
+struct Pitch {
+    loia::i32 pitch = 0;
+    loia::Optional<loia::i32> tpc;
+    loia::Optional<SpelledPitch> spelled; // replaces MIDI, mutually exclusive with tpc
+};
+
+struct PartIndex {
+    loia::i32 index = 0;
+};
+
 struct RelativePosition {
     MeasureIndex measure{};
     loia::i32 staff = 0;
@@ -84,7 +108,19 @@ struct RelativePosition {
     Fraction offset{}; // whole-note units from the measure's start
 };
 
-using Ref = loia::Variant<ElementId, Address, OpRef, MeasureIndex, StaffIndex, RelativePosition>;
+// A live onset in the selected score. Note and occurrence indices are zero-based.
+struct ElementAt {
+    RelativePosition at;
+    bool staff_explicit = false;
+    bool offset_explicit = false;
+    bool voice_explicit = false;
+    loia::Optional<loia::i32> note_index;
+    loia::Optional<Pitch> pitch;
+    loia::Optional<loia::String> type;
+    loia::Optional<loia::i32> index;
+};
+
+using Ref = loia::Variant<ElementId, Address, OpRef, MeasureIndex, StaffIndex, RelativePosition, PartIndex, ElementAt>;
 using EditAddress = loia::Variant<Address, RelativePosition>;
 using EntryAddress = loia::Variant<SegmentAddress, RelativePosition>;
 

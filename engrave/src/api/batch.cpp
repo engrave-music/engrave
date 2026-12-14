@@ -198,6 +198,31 @@ Result<Target> EditContext::target(const Ref &ref, loia::StrView field, Selector
             }
             return Target{*made, field};
         }
+        if (const auto *part = loia::get_if<PartIndex>(&ref)) {
+            if (selector != Selector::PART || part->index < 0)
+                return fail(ErrorCode::INVALID_ARGUMENT, "expected a nonnegative part selector in a part field");
+            return Target{*part, field};
+        }
+        if (const auto *element = loia::get_if<ElementAt>(&ref)) {
+            if (selector != Selector::POSITION && selector != Selector::ELEMENT && selector != Selector::NOTE &&
+                selector != Selector::CHORD && selector != Selector::CHORD_REST)
+                return fail(ErrorCode::INVALID_ARGUMENT, "an element selector is not accepted here");
+            const auto &at = element->at;
+            if (at.measure.index < 0 || at.staff < 0 || at.voice < 0 || at.offset.num < 0 || !to_reduced_engine_fraction(at.offset))
+                return fail(ErrorCode::INVALID_ARGUMENT, "invalid measure, staff, voice or offset");
+            if ((element->note_index && *element->note_index < 0) || (element->index && *element->index < 0))
+                return fail(ErrorCode::INVALID_ARGUMENT, "indices must be nonnegative");
+            if (element->note_index && element->pitch)
+                return fail(ErrorCode::INVALID_ARGUMENT, "note (1-based) and pitch are mutually exclusive");
+            const bool note = element->type && (*element->type == "note" || *element->type == "Note");
+            if ((element->note_index || element->pitch || note) &&
+                ((element->type && !note) || (selector != Selector::NOTE && selector != Selector::ELEMENT)))
+                return fail(ErrorCode::INVALID_ARGUMENT, "a note selector requires a note target");
+            if ((element->type && !note && selector != Selector::ELEMENT) || (element->index && (!element->type || note)))
+                return fail(ErrorCode::INVALID_ARGUMENT, "an occurrence index requires a marking type on an element target");
+            if (selector == Selector::POSITION) return Target{at, field};
+            return Target{.ref = *element, .field = field, .selector = selector};
+        }
         if (const auto *index = loia::get_if<MeasureIndex>(&ref)) {
             if (selector != Selector::MEASURE) return fail(ErrorCode::INVALID_ARGUMENT, "a measure index is not accepted here");
             if (index->index < 0) return fail(ErrorCode::INVALID_ARGUMENT, "the measure index must be nonnegative");
@@ -372,6 +397,17 @@ Result<EngravingObject *> EditContext::object(const Target &target) const {
         return found->segment;
     }
     const auto locate = [&]() -> Result<EngravingObject *> {
+        if (const auto *part = loia::get_if<PartIndex>(&target.ref)) {
+            const auto &parts = (scoped_score_ ? *scoped_score_ : master_).parts();
+            if (static_cast<loia::usize>(part->index) >= parts.size())
+                return fail(ErrorCode::EDIT_REJECTED, "part index outside the score");
+            return parts[part->index];
+        }
+        if (const auto *element = loia::get_if<ElementAt>(&target.ref)) {
+            const auto measure = measure_at(element->at.measure);
+            if (!measure) return loia::Unexpected(measure.error());
+            return element_at(**measure, *element, target.selector, target.pitch_mode);
+        }
         if (const auto *measure = loia::get_if<MeasureIndex>(&target.ref)) {
             const auto found = measure_at(*measure);
             if (!found) return loia::Unexpected(found.error());

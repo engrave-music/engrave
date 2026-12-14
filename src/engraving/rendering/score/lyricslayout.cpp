@@ -504,7 +504,7 @@ void LyricsLayout::set_default_positions(staff_idx_t staff_idx, const LyricsVers
     double staff_height = ctx.dom().staff(staff_idx)->staff_height();
     double lyrics_line_height_factor = ctx.conf().style_d(Sid::LYRICS_LINE_HEIGHT);
 
-    int max_verse_above = !lyrics_verses_above.empty() ? lyrics_verses_above.crbegin()->first : 0;
+    const double max_verse_above = !lyrics_verses_above.empty() ? lyrics_verses_above.crbegin()->first : 0;
     for (auto &pair : lyrics_verses_above) {
         int verse = pair.first;
         const LyricsVerse &lyrics_verse = pair.second;
@@ -550,30 +550,23 @@ void LyricsLayout::check_collisions_with_staff_elements(System *system, staff_id
     SkylineLine &staff_skyline_north = system_staff->skyline().north();
     SkylineLine &staff_skyline_south = system_staff->skyline().south();
 
-    int max_verse_above = !lyrics_verses_above.empty() ? lyrics_verses_above.crbegin()->first : 0;
-    int max_verse_below = !lyrics_verses_below.empty() ? lyrics_verses_below.crbegin()->first : 0;
-
-    for (int verse = max_verse_above; verse >= 0; --verse) {
-        if (lyrics_verses_above.count(verse) == 0) {
-            continue;
-        }
+    for (auto it = lyrics_verses_above.crbegin(); it != lyrics_verses_above.crend(); ++it) {
+        const int verse = it->first;
         SkylineLine verse_skyline = create_skyline_for_verse(verse, false, lyrics_verses_above, system);
         double min_distance = -verse_skyline.min_distance(staff_skyline_north);
         if (min_distance < lyrics_min_dist) {
             double diff = lyrics_min_dist - min_distance;
-            move_this_verse_and_outer_ones(verse, 0, true, -diff, lyrics_verses_above);
+            move_this_verse_and_outer_ones(verse, true, -diff, lyrics_verses_above);
         }
     }
 
-    for (int verse = 0; verse <= max_verse_below; ++verse) {
-        if (lyrics_verses_below.count(verse) == 0) {
-            continue;
-        }
+    for (const auto &entry : lyrics_verses_below) {
+        const int verse = entry.first;
         SkylineLine verse_skyline = create_skyline_for_verse(verse, true, lyrics_verses_below, system);
         double min_distance = -staff_skyline_south.min_distance(verse_skyline);
         if (min_distance < lyrics_min_dist) {
             double diff = lyrics_min_dist - min_distance;
-            move_this_verse_and_outer_ones(verse, max_verse_below, false, diff, lyrics_verses_below);
+            move_this_verse_and_outer_ones(verse, false, diff, lyrics_verses_below);
         }
     }
 }
@@ -604,29 +597,12 @@ SkylineLine LyricsLayout::create_skyline_for_verse(int verse, bool north, const 
     return lyrics_skyline;
 }
 
-void LyricsLayout::move_this_verse_and_outer_ones(int verse, int last_verse, bool above, double diff,
-                                                  const LyricsVersesMap &lyrics_verses) {
-    auto move_verse = [&](int verse) {
-        if (lyrics_verses.count(verse) > 0) {
-            const LyricsVerse &lyrics_verse = lyrics_verses.at(verse);
-            for (Lyrics *lyrics : lyrics_verse.lyrics()) {
-                lyrics->move(PointF(0.0, diff));
-            }
-            for (const LyricsLineRef &ref : lyrics_verse.lines()) {
-                if (LyricsLineSegmentData *seg = ref.line->lyrics_segment_at(ref.seg_idx)) {
-                    seg->pos.ry() += diff;
-                }
-            }
-        }
-    };
-
-    if (above) {
-        for (int other_verse = verse; other_verse >= last_verse; --other_verse) {
-            move_verse(other_verse);
-        }
-    } else {
-        for (int other_verse = verse; other_verse <= last_verse; ++other_verse) {
-            move_verse(other_verse);
+void LyricsLayout::move_this_verse_and_outer_ones(int verse, bool above, double diff, const LyricsVersesMap &lyrics_verses) {
+    for (const auto &[number, group] : lyrics_verses) {
+        if (above ? number > verse : number < verse) continue;
+        for (Lyrics *lyrics : group.lyrics()) lyrics->move(PointF(0.0, diff));
+        for (const LyricsLineRef &ref : group.lines()) {
+            if (LyricsLineSegmentData *seg = ref.line->lyrics_segment_at(ref.seg_idx)) seg->pos.ry() += diff;
         }
     }
 }

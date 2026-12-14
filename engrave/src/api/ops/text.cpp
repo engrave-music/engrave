@@ -12,14 +12,10 @@ import engrave.engraving.dom;
 namespace engrave::api {
 namespace {
 
-using mu::engraving::Chord;
-using mu::engraving::DirectionV;
 using mu::engraving::ElementType;
 using mu::engraving::EngravingItem;
 using mu::engraving::EngravingObject;
 using mu::engraving::Pid;
-using mu::engraving::PlacementV;
-using mu::engraving::PropertyFlags;
 using mu::engraving::PropertyValue;
 using mu::engraving::Score;
 using mu::engraving::Segment;
@@ -36,10 +32,8 @@ loia::Unexpected<Error> rejected(loia::String message) { return loia::Unexpected
 // mapping, and a dynamic carries a DynamicType apart from its text; each is left to
 // its own operation or slice.
 constexpr TextStyleType add_text_styles[] = {
-    TextStyleType::STAFF,
-    TextStyleType::SYSTEM,
-    TextStyleType::TEMPO,
-    TextStyleType::LYRICS_ODD,
+    TextStyleType::STAFF,      TextStyleType::SYSTEM,      TextStyleType::TEMPO,
+    TextStyleType::LYRICS_ODD, TextStyleType::LYRICS_EVEN, TextStyleType::REHEARSAL_MARK,
 };
 
 loia::String add_text_style_names() {
@@ -54,6 +48,8 @@ loia::String add_text_style_names() {
 // The style an AddText names: the engine's own style name, as a saved score writes
 // it ("staff", "tempo", "lyrics_odd").
 Result<TextStyleType> add_text_style(const loia::String &name) {
+    if (name == "lyric") return TextStyleType::LYRICS_ODD;
+    if (name == "rehearsal_mark") return TextStyleType::REHEARSAL_MARK;
     const TextStyleType style = mu::engraving::TConv::from_xml(name, TextStyleType::TEXT_TYPES);
     for (const TextStyleType allowed : add_text_styles) {
         if (allowed == style) return style;
@@ -72,6 +68,9 @@ constexpr Pair add_pairs[] = {
     // EditChord::toggle_articulation (editing/editchord.cpp) sets the symbol,
     // the parent and the track, then adds the articulation to the chord.
     {"Chord", "Articulation"},
+    {"Chord", "Ornament"},
+    {"Chord", "Arpeggio"},
+    {"Chord", "TremoloSingleChord"},
     // The reader attaches a fermata to its segment (track, ownership parent, add).
     {"Segment", "Fermata"},
     // Score::add_text's DYNAMICS case (editing/editelement.cpp), which attaches a Dynamic to its segment.
@@ -80,6 +79,8 @@ constexpr Pair add_pairs[] = {
     // Score::add_text's STAFF case (editing/editelement.cpp), and the reader's
     // StaffText (rw/read/measureread.cpp).
     {"Segment", "StaffText"},
+    {"Segment", "SystemText"},
+    {"Segment", "RehearsalMark"},
     // Score::add_text's TEMPO case (editing/editelement.cpp) and the reader's
     // TempoText (rw/read/measureread.cpp).
     {"Segment", "Tempo"},
@@ -113,42 +114,6 @@ Result<void> check_pair(const EngravingObject &anchor, loia::StrView child) {
     return invalid(loia::format("Add creates {}; not a {} on a {}", add_pairs_text(), child, anchor.type_name()));
 }
 
-struct Setting {
-    Pid pid;
-    PropertyValue value;
-};
-
-// The properties of an operation, resolved against the type the new item will have
-// and checked against the catalogue, as SetProperty checks them.
-Result<loia::Vec<Setting>> settings(const loia::Vec<loia::Pair<loia::String, Value>> &props, loia::StrView type) {
-    loia::Vec<Setting> settings;
-    settings.reserve(props.size());
-    for (const auto &[name, value] : props) {
-        const Pid pid = pid_of(name);
-        if (pid == Pid::END) return invalid(loia::format("no property '{}'", name));
-        const loia::Optional<bool> listed = settable(type, pid);
-        if (!listed.has_value()) return invalid(loia::format("a {} has no property '{}'", type, name_of(pid)));
-        if (!*listed) {
-            return invalid(loia::format("'{}' of a {} is changed by structural operations only", name_of(pid), type));
-        }
-        auto checked = from_value(mu::engraving::property_type(pid), value);
-        if (!checked) return loia::Unexpected(checked.error());
-        settings.push_back({pid, *checked});
-    }
-    return settings;
-}
-
-void set_setting(EngravingItem &item, const Setting &setting) {
-    auto [pid, value] = setting;
-    if (pid == Pid::PLACEMENT && item.has_voice_assignment_properties()) {
-        pid = Pid::DIRECTION;
-        value = value.value<PlacementV>() == PlacementV::ABOVE ? DirectionV::UP : DirectionV::DOWN;
-    }
-    const PropertyFlags flags = item.property_flags(pid);
-    item.set_property(pid, value);
-    item.set_property_flags(pid, flags == PropertyFlags::STYLED ? PropertyFlags::UNSTYLED : flags);
-}
-
 mu::engraving::TempoText *add_tempo_text(Score &score, Segment &segment, const loia::String &text) {
     mu::engraving::TempoText *tempo = mu::engraving::Factory::create_tempo_text(&segment);
     tempo->set_track(0);
@@ -161,6 +126,63 @@ mu::engraving::TempoText *add_tempo_text(Score &score, Segment &segment, const l
 
 } // namespace
 
+Result<Step> prepare_lyric(EditContext &, Target anchor, loia::String text, const LyricOptions &options, const Props &props) {
+    using mu::engraving::LyricsSyllabic;
+    if (text.empty()) return invalid("a lyric needs text");
+    if (options.verse && (*options.verse < 0 || *options.verse >= lyric_verse_count))
+        return invalid("lyric verse must be in 1..64 (0..63 internally)");
+    auto syllabic = LyricsSyllabic::SINGLE;
+    if (options.syllabic) {
+        if (*options.syllabic == "begin")
+            syllabic = LyricsSyllabic::BEGIN;
+        else if (*options.syllabic == "middle")
+            syllabic = LyricsSyllabic::MIDDLE;
+        else if (*options.syllabic == "end")
+            syllabic = LyricsSyllabic::END;
+        else if (*options.syllabic != "single")
+            return invalid("invalid lyric syllabic");
+    }
+    auto melisma = to_reduced_engine_fraction(options.melisma.value_or(Fraction{}));
+    if (!melisma || melisma->numerator() < 0) return invalid("melisma must be a nonnegative fraction");
+    auto checked = settings(props, "Lyrics");
+    if (!checked) return loia::Unexpected(checked.error());
+    auto verse = options.verse;
+    for (const auto &setting : *checked) {
+        if (setting.pid == Pid::VERSE) verse = setting.value.to_int();
+        if (setting.pid == Pid::TEXT && setting.value.value<loia::String>().empty()) return invalid("a lyric needs text");
+    }
+    return [anchor = loia::move(anchor), text = loia::move(text), verse, syllabic, melisma = *melisma,
+            props = loia::move(*checked)](EditContext &context) -> Result<void> {
+        auto found = context.chord_rest_at(anchor);
+        if (!found) return loia::Unexpected(found.error());
+        auto *cr = *found;
+        if (cr->is_grace()) return rejected("lyrics must be anchored to a principal chord or rest, not a grace chord");
+        loia::Array<bool, lyric_verse_count> occupied{};
+        for (const auto *link : cr->link_list()) {
+            if (!link->is_chord_rest()) continue;
+            for (const auto *existing : mu::engraving::to_chord_rest(link)->lyrics()) {
+                const int number = existing->verse();
+                if (number >= 0 && number < lyric_verse_count) occupied[number] = true;
+            }
+        }
+        int number = verse.value_or(0);
+        if (verse && occupied[number]) return rejected("the lyric verse is already occupied");
+        while (number < lyric_verse_count && occupied[number]) ++number;
+        if (number == lyric_verse_count) return rejected("all 64 lyric verses are occupied");
+        auto *lyric = mu::engraving::Factory::create_lyrics(cr);
+        lyric->set_track(cr->track());
+        lyric->set_property(Pid::VERSE, number);
+        lyric->set_property(Pid::SYLLABIC, int(syllabic));
+        lyric->set_property(Pid::LYRIC_TICKS, melisma);
+        lyric->set_xml_text(muse::text_ops::from_utf8(text));
+        for (const auto &setting : props)
+            if (setting.pid != Pid::VERSE) set_setting(*lyric, setting);
+        cr->score()->add_element_linked(lyric);
+        context.created(lyric);
+        return {};
+    };
+}
+
 Result<Step> prepare(EditContext &context, const AddText &op) {
     auto target = context.position_target(op.at, true);
     if (!target) return loia::Unexpected(target.error());
@@ -169,6 +191,9 @@ Result<Step> prepare(EditContext &context, const AddText &op) {
     // The writer stores no id for an empty text, so one is not an item a caller can
     // address afterwards.
     if (op.text.empty()) return invalid("a text has at least one character");
+    if (*style == TextStyleType::LYRICS_ODD || *style == TextStyleType::LYRICS_EVEN)
+        return prepare_lyric(context, *target, op.text, op.lyric.value_or(LyricOptions{}), {});
+    if (op.lyric) return invalid("lyric options require a lyric style");
     return [target = *target, style = *style, text = op.text, name = op.style](EditContext &context) -> Result<void> {
         const auto found = context.chord_rest_at(target);
         if (!found) return loia::Unexpected(found.error());
@@ -179,15 +204,7 @@ Result<Step> prepare(EditContext &context, const AddText &op) {
         if (style == TextStyleType::TEMPO) {
             added = add_tempo_text(*score, *segment, text);
         } else {
-            // Score::add_text's lyrics branch (editing/editelement.cpp) writes under a note or
-            // a rest, not under the chord.
-            EngravingItem *destination = anchor;
-            if (style == TextStyleType::LYRICS_ODD && anchor->is_chord()) {
-                Chord *chord = mu::engraving::to_chord(anchor);
-                if (chord->notes().empty()) return rejected("the chord has no note to write the lyrics under");
-                destination = chord->notes().front();
-            }
-            added = score->add_text(style, destination);
+            added = score->add_text(style, anchor);
             if (!added) return rejected(loia::format("the engine did not add a '{}' text here", name));
             // add_text creates the item without text; changing Pid::TEXT as a property
             // also reaches its linked copies.
@@ -198,7 +215,9 @@ Result<Step> prepare(EditContext &context, const AddText &op) {
     };
 }
 
-Result<Step> prepare(EditContext &context, const Add &op) {
+Result<Step> prepare(EditContext &context, const Add &op) { return prepare_add(context, op, mu::engraving::ArticulationTextType::NO_TEXT); }
+
+Result<Step> prepare_add(EditContext &context, const Add &op, mu::engraving::ArticulationTextType text_type) {
     const ElementType type = mu::engraving::TConv::from_xml(op.type, ElementType::INVALID);
     if (type == ElementType::INVALID) return invalid(loia::format("no element type '{}'", op.type));
     const loia::String name(mu::engraving::TConv::to_xml(type));
@@ -232,13 +251,13 @@ Result<Step> prepare(EditContext &context, const Add &op) {
     auto anchor = context.target(op.anchor, "anchor", Selector::POSITION);
     if (!anchor) return loia::Unexpected(anchor.error());
     // Deferred anchors are checked when the step runs against the live score.
-    if (anchor->object) {
+    if (anchor->object && !(anchor->object->is_chord_rest() && add_pair("Segment", name))) {
         if (auto pair = check_pair(*anchor->object, name); !pair) return loia::Unexpected(pair.error());
     }
-    return [anchor = *anchor, type, name, props = loia::move(*props)](EditContext &context) -> Result<void> {
+    return [anchor = *anchor, type, name, text_type, props = loia::move(*props)](EditContext &context) -> Result<void> {
         EngravingObject *object = nullptr;
         mu::engraving::track_idx_t track;
-        if (anchor.is_position() && type != ElementType::ARTICULATION) {
+        if (anchor.is_position() && add_pair("Segment", name)) {
             const auto at = context.segment_track(anchor);
             if (!at) return loia::Unexpected(at.error());
             if (at->segment->segment_type() != mu::engraving::SegmentType::CHORD_REST)
@@ -248,21 +267,50 @@ Result<Step> prepare(EditContext &context, const Add &op) {
         } else if (anchor.is_position()) {
             const auto chord = context.chord_rest_at(anchor);
             if (!chord) return loia::Unexpected(chord.error());
-            if (!(*chord)->is_chord()) return rejected("anchor: an articulation requires a chord");
+            if (!(*chord)->is_chord()) return rejected("anchor: this marking requires a chord");
             object = *chord;
             track = (*chord)->track();
         } else {
             const auto found = context.object(anchor);
             if (!found) return loia::Unexpected(found.error());
             object = *found;
-            if (auto pair = check_pair(*object, name); !pair) return loia::Unexpected(pair.error());
             if (object->is_segment()) return invalid("anchor: a segment address is required to specify the track");
+            if (!object->is_engraving_item()) return invalid("anchor requires a score item");
             track = mu::engraving::to_engraving_item(object)->track();
+            if (object->is_chord_rest() && add_pair("Segment", name)) object = mu::engraving::to_chord_rest(object)->segment();
+            if (!object) return invalid("anchor has no segment");
+            if (auto pair = check_pair(*object, name); !pair) return loia::Unexpected(pair.error());
         }
-        EngravingItem *created = mu::engraving::Factory::create_item(type, mu::engraving::to_engraving_item(object));
+        using mu::engraving::Factory;
+        EngravingItem *created = nullptr;
+        if (object->is_chord()) {
+            auto *chord = mu::engraving::to_chord(object);
+            if ((type == ElementType::ARPEGGIO || type == ElementType::TREMOLO_SINGLECHORD) && chord->is_grace())
+                return rejected("arpeggios/tremolos must be anchored to a principal chord, not a grace chord");
+            if (type == ElementType::ARPEGGIO) {
+                for (const auto &setting : props) {
+                    if (setting.pid != Pid::ARPEGGIO_SPAN) continue;
+                    if (auto valid = validate_setting(name, setting, chord); !valid) return valid;
+                }
+                if (chord->arpeggio()) return rejected("the chord already has an arpeggio");
+                created = Factory::create_arpeggio(chord);
+            } else if (type == ElementType::TREMOLO_SINGLECHORD) {
+                if (chord->tremolo_single_chord() || chord->tremolo_two_chord()) return rejected("the chord already has a tremolo");
+                auto *tremolo = Factory::create_tremolo_single_chord(chord);
+                tremolo->set_tremolo_type(mu::engraving::TremoloType::R8);
+                created = tremolo;
+            } else if (type == ElementType::ORNAMENT) {
+                created = Factory::create_ornament(chord);
+            } else {
+                created = Factory::create_articulation(chord);
+            }
+        } else {
+            created = Factory::create_item(type, mu::engraving::to_engraving_item(object));
+        }
         auto guard = loia::make_defer([created] { delete created; });
         if (!created) return invalid(loia::format("the engine does not create a {}", name));
         created->set_track(track);
+        if (text_type != mu::engraving::ArticulationTextType::NO_TEXT) mu::engraving::to_articulation(created)->set_text_type(text_type);
         if (type == ElementType::HARMONY) {
             // The parser's meaning depends on the type, independently of property order.
             for (const Setting &setting : props)
@@ -270,6 +318,10 @@ Result<Step> prepare(EditContext &context, const Add &op) {
         }
         for (const Setting &setting : props)
             if (type != ElementType::HARMONY || setting.pid != Pid::HARMONY_TYPE) set_setting(*created, setting);
+        if (type == ElementType::DYNAMIC) {
+            auto *dynamic = mu::engraving::to_dynamic(created);
+            if (dynamic->xml_text().empty()) dynamic->set_xml_text(mu::engraving::Dynamic::dynamic_text(dynamic->dynamic_type()));
+        }
         if (type == ElementType::HARMONY) {
             const auto *harmony = mu::engraving::to_harmony(created);
             if (harmony->chords().empty() || muse::text_ops::trim_unicode(harmony->xml_text()).empty())

@@ -255,6 +255,15 @@ static void initialize_membership(MasterScore &master) {
     }
 }
 
+// A trill owns a serialized ornament even when its layout parent is still
+// the dummy chord. Like authored measure labels it needs a native ID, but is
+// not a standalone child of the anchor chord in the public source registry.
+static void identify_trill_ornament(EngravingObject &object) {
+    if (!object.is_trill()) return;
+    auto *ornament = mu::engraving::to_trill(&object)->ornament();
+    if (ornament && !ornament->eid().is_valid()) ornament->assign_new_eid();
+}
+
 static void identify_measure_text(Measure &measure) {
     for (const auto &staff : measure.mstaves()) {
         const auto identify = [](EngravingItem *text) {
@@ -286,11 +295,13 @@ static void assign_touched_ids(MasterScore &master) {
     };
 
     loia::HashMap<Score *, Pending> pending;
+    loia::Vec<EngravingObject *> trills;
     auto &registry = *master.eid_register();
     for (const auto &slot : registry.touched_slots()) {
         const mu::engraving::SourceHandle handle{registry.document_id(), slot.id};
         auto *object = registry.live_item(handle);
         if (!object) continue;
+        if (object->is_trill()) trills.push_back(object);
         if (!object->is_measure() && (registry.published(handle) || !takes_id(*object))) continue;
         auto &work = pending[object->score()];
         if (!object->is_engraving_item() || object->is_staff()) {
@@ -313,6 +324,8 @@ static void assign_touched_ids(MasterScore &master) {
             work.include_base(object);
         }
     }
+    // Assigning an ID can enroll another slot and invalidate touched_slots().
+    for (auto *trill : trills) identify_trill_ornament(*trill);
     if (pending.empty()) return;
     const auto identify = [&](EngravingObject *object) {
         if (!object || registry.published(registry.handle_of(object)) || !mu::engraving::source_object(*object) || !takes_id(*object))
@@ -359,6 +372,7 @@ void assign_missing_ids(MasterScore &master) {
     const bool initial = !master.eid_register()->membership_ready();
     for_each_object(master, [&document, &master](EngravingObject &object) {
         document.insert(&object);
+        identify_trill_ornament(object);
         if (takes_id(object)) {
             if (!object.eid().is_valid()) object.assign_new_eid();
             master.eid_register()->publish(object);

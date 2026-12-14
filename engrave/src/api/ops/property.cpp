@@ -33,7 +33,7 @@ Result<EngravingObject *> settable_object(const EditContext &context, const Targ
 } // namespace
 
 Result<Step> prepare(EditContext &context, const SetProperty &op) {
-    auto target = context.target(op.target, "target");
+    auto target = context.target(op.target, "target", Selector::ELEMENT);
     if (!target) return loia::Unexpected(target.error());
     const auto pid = property_id(op.property);
     if (!pid) return loia::Unexpected(pid.error());
@@ -41,11 +41,12 @@ Result<Step> prepare(EditContext &context, const SetProperty &op) {
         const auto object = settable_object(context, *target, *pid);
         if (!object) return loia::Unexpected(object.error());
     }
-    auto value = from_value(mu::engraving::property_type(*pid), op.value);
+    auto value = property_value(*pid, op.value);
     if (!value) return loia::Unexpected(value.error());
     return [target = *target, pid = *pid, value = *value](EditContext &context) -> Result<void> {
         const auto object = settable_object(context, target, pid);
         if (!object) return loia::Unexpected(object.error());
+        if (auto valid = validate_setting((*object)->type_name(), {pid, value}, *object); !valid) return valid;
         // A styled property that is given a value of its own stops following the style.
         const PropertyFlags flags = (*object)->property_flags(pid);
         (*object)->change_property(pid, value, flags == PropertyFlags::STYLED ? PropertyFlags::UNSTYLED : flags);
@@ -54,7 +55,7 @@ Result<Step> prepare(EditContext &context, const SetProperty &op) {
 }
 
 Result<Step> prepare(EditContext &context, const ResetProperty &op) {
-    auto target = context.target(op.target, "target");
+    auto target = context.target(op.target, "target", Selector::ELEMENT);
     if (!target) return loia::Unexpected(target.error());
     const auto pid = property_id(op.property);
     if (!pid) return loia::Unexpected(pid.error());

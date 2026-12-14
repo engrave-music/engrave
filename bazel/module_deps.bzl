@@ -1976,6 +1976,13 @@ SRC_IMPORTS = {
             "engrave.mnx.model",
             "loia",
         ],
+        "engrave/src/api/music_codec.cpp": [
+            "engrave.engraving.dom",
+            "engrave.engraving.editing",
+            "engrave.engraving.types",
+            "engrave.internal",
+            "loia",
+        ],
         "engrave/src/api/music_read.cpp": [
             "engrave",
             "engrave.engraving.dom",
@@ -1986,6 +1993,12 @@ SRC_IMPORTS = {
         ],
         "engrave/src/api/music_write.cpp": [
             "engrave",
+            "engrave.engraving.dom",
+            "engrave.engraving.types",
+            "engrave.internal",
+            "loia",
+        ],
+        "engrave/src/api/ops/marking.cpp": [
             "engrave.engraving.dom",
             "engrave.engraving.editing",
             "engrave.engraving.types",
@@ -2053,6 +2066,12 @@ SRC_IMPORTS = {
             "engrave.internal",
             "loia",
             "muse.global",
+        ],
+        "engrave/src/api/selectors.cpp": [
+            "engrave.engraving.dom",
+            "engrave.engraving.types",
+            "engrave.internal",
+            "loia",
         ],
         "engrave/src/api/sniff.cpp": [
             "engrave.fs",

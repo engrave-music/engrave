@@ -460,7 +460,7 @@ public:
 
     inline int span() const { return span_; }
 
-    inline void set_span(int val) { span_ = val; }
+    inline void set_span(int val) { span_ = loia::max(1, val); }
 
     inline track_idx_t end_track() const { return track() + span_ - 1; }
 

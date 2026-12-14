@@ -117,7 +117,7 @@ private:
                                                      const LyricsVersesMap &lyrics_verses_above,
                                                      const LyricsVersesMap &lyrics_verses_below);
     static SkylineLine create_skyline_for_verse(int verse, bool north, const LyricsVersesMap &lyrics_verses, System *system);
-    static void move_this_verse_and_outer_ones(int verse, int last_verse, bool above, double diff, const LyricsVersesMap &lyrics_verses);
+    static void move_this_verse_and_outer_ones(int verse, bool above, double diff, const LyricsVersesMap &lyrics_verses);
 
     static void add_to_skyline(System *system, staff_idx_t staff_idx, LayoutContext &ctx, const LyricsVersesMap &lyrics_verses_above,
                                const LyricsVersesMap &lyrics_verses_below);
