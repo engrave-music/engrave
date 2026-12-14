@@ -41,10 +41,8 @@ using namespace mu::engraving;
 //   MasterScore
 //---------------------------------------------------------
 
-MasterScore::MasterScore(const EngravingServices &services, loia::Weak<engraving::EngravingProject> project)
-    : Score(services, /* is_master */ true), eid_register_(dom_pool()) {
+MasterScore::MasterScore(const EngravingServices &services) : Score(services, /* is_master */ true), eid_register_(dom_pool()) {
     set_master_score(this);
-    project_ = loia::move(project);
     mutation_session_ = loia::make_box<MutationSession>(this);
     sigmap_ = new TimeSigMap();
     automation_controller_ = new ScoreAutomationController();
@@ -73,16 +71,9 @@ MasterScore::MasterScore(const EngravingServices &services, loia::Weak<engraving
     meta_tags().insert({"creationDate", muse::Date::current_date().to_string(muse::DateFormat::ISO_DATE)});
 }
 
-MasterScore::MasterScore(const EngravingServices &services, const MStyle &s, loia::Weak<engraving::EngravingProject> project)
-    : MasterScore{services, loia::move(project)} {
-    set_style(s);
-}
+MasterScore::MasterScore(const EngravingServices &services, const MStyle &s) : MasterScore{services} { set_style(s); }
 
 MasterScore::~MasterScore() {
-    if (auto project = project_.upgrade()) {
-        (*project)->master_score_ = nullptr;
-    }
-
     (*mutation_session_)->cleanup_detached();
     cmd_state_.flush_postponed_deletions();
     muse::delete_all(excerpts_);
@@ -91,6 +82,50 @@ MasterScore::~MasterScore() {
     delete non_expanded_repeat_list_;
     delete sigmap_;
     delete automation_controller_;
+}
+
+void MasterScore::finish_load() {
+    connect_ties();
+    // 5.0 moved the post-load MIDI wiring into the MSCX reader, so a score that did not
+    // come from MSCX keeps an empty MasterScore::midi_mapping(): every InstrChannel
+    // still has channel() == -1 and MasterScore::playback_channel() indexes midi_mapping_
+    // with it. Run the same three steps, in the same order, where every reader converges.
+    for (Part *part : parts()) {
+        part->update_harmony_channels(false);
+    }
+    rebuild_midi_mapping();
+    update_channel();
+
+    update_padding_tables();
+    for (Score *s : score_list()) {
+        s->update_padding_tables();
+    }
+
+    set_layout_all();
+    update_repeat_list(false);
+    update();
+    init_automation();
+
+    corrupted_upon_loading_ = !sanity_check();
+
+    // MusicXML import can call Part::set_midi_program after the MIDI mapping was
+    // built, leaving playback channels on the template program until an MSCZ
+    // reload rebuilds them. Sync now so playback is stable across reloads.
+    for (Part *part : parts()) {
+        for (const auto &pair : part->instruments()) {
+            for (InstrChannel *channel : pair.second->channel()) {
+                if (InstrChannel *playback = playback_channel(channel)) {
+                    playback->set_program(channel->program());
+                    playback->set_bank(channel->bank());
+                }
+            }
+        }
+    }
+
+    set_layout_all();
+    normalize_document(*this, {.mode = NormalizeMode::LOAD});
+    update();
+    init_automation();
 }
 
 const loia::String &MasterScore::file_path() const { return file_path_; }

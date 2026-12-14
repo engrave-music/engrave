@@ -48,8 +48,8 @@ loia::UniqueFn<void() const> &on_png_encoders_joined_for_test() {
 }
 } // namespace api
 
-DocumentState::DocumentState(loia::Arc<EngineState> eng, music::ScoreProject proj) noexcept
-    : engine(loia::move(eng)), project(loia::move(proj)) {}
+DocumentState::DocumentState(loia::Arc<EngineState> eng, loia::Box<mu::engraving::MasterScore> score) noexcept
+    : engine(loia::move(eng)), master(loia::move(score)) {}
 
 DocumentState::~DocumentState() = default;
 
@@ -84,13 +84,13 @@ Result<int> excerpt_id_of(mu::engraving::MasterScore &master, const ScoreSel &se
     return loia::Unexpected(Error{ErrorCode::STALE_HANDLE, "the selected excerpt is not part of the document"});
 }
 
-loia::Box<Document> DocumentState::make(const loia::Arc<EngineState> &engine, music::ScoreProject project,
+loia::Box<Document> DocumentState::make(const loia::Arc<EngineState> &engine, loia::Box<mu::engraving::MasterScore> master,
                                         music::ScoreAudioMixDefaults audio_defaults, loia::Vec<Diagnostic> diagnostics) {
-    auto state = loia::make_box<DocumentState>(engine, loia::move(project));
-    state->project->master_score()->invalidate_repeat_list();
-    state->project->master_score()->init_automation();
-    state->bind_layout_boundary(*state->project->master_score(), state->layout_outputs);
-    for (auto *score : state->project->master_score()->score_list()) {
+    auto state = loia::make_box<DocumentState>(engine, loia::move(master));
+    state->master->invalidate_repeat_list();
+    state->master->init_automation();
+    state->bind_layout_boundary(*state->master, state->layout_outputs);
+    for (auto *score : state->master->score_list()) {
         score->layout_state.font_generation = engine->font_generation;
         score->layout_state.revision = state->revision;
     }
@@ -98,7 +98,7 @@ loia::Box<Document> DocumentState::make(const loia::Arc<EngineState> &engine, mu
     state->diagnostics = loia::move(diagnostics);
     // Every path that produces a document (open, create, and later a restore) hands
     // out ids here, so that an element always has one before a caller can name it.
-    assign_missing_ids(*state->project->master_score());
+    assign_missing_ids(*state->master);
     return DocAccess::make_document(loia::move(state));
 }
 
@@ -147,7 +147,7 @@ Result<DocumentState::Snapshot> DocumentState::capture_snapshot(loia::Optional<l
         return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "snapshot capture byte limit exceeded"});
     };
     if (!budget.poll()) return stopped();
-    auto &master = *project->master_score();
+    auto &score_master = *master;
     auto remaining = byte_limit;
     const auto reserve = [&](loia::usize count, loia::usize width = 1) {
         if (count > remaining / width) return false;
@@ -157,12 +157,12 @@ Result<DocumentState::Snapshot> DocumentState::capture_snapshot(loia::Optional<l
     if (!reserve(checkpoint_name_size ? sizeof(Checkpoint) : sizeof(Snapshot)) || !reserve(1) ||
         (checkpoint_name_size && (!reserve(*checkpoint_name_size) || !reserve(1))))
         return stopped();
-    if (const auto *timeline = master.tempo_timeline_override()) {
+    if (const auto *timeline = score_master.tempo_timeline_override()) {
         constexpr auto pause_bytes = sizeof(mu::engraving::PausesMap::value_type) + 4 * sizeof(void *);
         if (!reserve(timeline->points().size(), sizeof(mu::engraving::TempoTimePoint)) || !reserve(timeline->pauses().size(), pause_bytes))
             return stopped();
     }
-    const auto scores = master.score_list();
+    const auto scores = score_master.score_list();
     if (!reserve(scores.size(), sizeof(Snapshot::Versions))) return stopped();
     for (const auto *score : scores) {
         if (!budget.poll() || !reserve(score->mscore_version().size()) || !reserve(1)) return stopped();
@@ -172,7 +172,7 @@ Result<DocumentState::Snapshot> DocumentState::capture_snapshot(loia::Optional<l
     // XML escaping and temporary entry buffers also consume working memory.
     budget.working = 16 * static_cast<loia::u64>(remaining);
     Snapshot snapshot;
-    auto exported = music::export_native_score(**engine->context, project, Format::MSCZ,
+    auto exported = music::export_native_score(**engine->context, score_master, Format::MSCZ,
                                                music::ExportOptions{.transaction_snapshot = true, .compress = false});
     if (budget.failed() || !budget.poll()) return stopped();
     if (!exported) return loia::Unexpected(Error{ErrorCode::IO, loia::format("cannot capture the snapshot: {}", exported.error().message)});
@@ -185,9 +185,9 @@ Result<DocumentState::Snapshot> DocumentState::capture_snapshot(loia::Optional<l
     if (zip.file_info_list().empty() || zip.has_error())
         return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "the snapshot exceeds the native ZIP reader limits"});
     if (!budget.poll()) return stopped();
-    snapshot.meta.runtime_tempo = master.runtime_tempo_state();
-    snapshot.meta.source_revision = master.source_revision();
-    snapshot.meta.saved_revision = master.saved_revision();
+    snapshot.meta.runtime_tempo = score_master.runtime_tempo_state();
+    snapshot.meta.source_revision = score_master.source_revision();
+    snapshot.meta.saved_revision = score_master.saved_revision();
     snapshot.meta.revision = revision;
     snapshot.meta.versions.reserve(scores.size());
     for (const auto *score : scores) {
@@ -199,10 +199,11 @@ Result<DocumentState::Snapshot> DocumentState::capture_snapshot(loia::Optional<l
     return snapshot;
 }
 
-Result<void> DocumentState::apply_restored_project(music::ScoreProject restored, const SnapshotMeta &meta, bool advance_revision) {
+Result<void> DocumentState::apply_restored_score(loia::Box<mu::engraving::MasterScore> restored, const SnapshotMeta &meta,
+                                                 bool advance_revision) {
     LayoutOutputs restored_outputs;
-    auto &master = *restored->master_score();
-    const auto scores = master.score_list();
+    auto &score_master = *restored;
+    const auto scores = score_master.score_list();
     if (scores.size() != meta.versions.size())
         return loia::Unexpected(Error{ErrorCode::IO, "the restored snapshot has a different number of linked scores"});
     auto versions = meta.versions.begin();
@@ -213,21 +214,21 @@ Result<void> DocumentState::apply_restored_project(music::ScoreProject restored,
         mu::engraving::invalidate_normalization(*score);
         ++versions;
     }
-    mu::engraving::normalize_document(master, {.mode = mu::engraving::NormalizeMode::LOAD});
-    master.invalidate_repeat_list();
-    master.init_automation();
-    master.restore_runtime_tempo_state(meta.runtime_tempo);
-    master.restore_source_revisions(meta.source_revision, meta.saved_revision);
-    assign_missing_ids(master);
-    bind_layout_boundary(master, restored_outputs);
+    mu::engraving::normalize_document(score_master, {.mode = mu::engraving::NormalizeMode::LOAD});
+    score_master.invalidate_repeat_list();
+    score_master.init_automation();
+    score_master.restore_runtime_tempo_state(meta.runtime_tempo);
+    score_master.restore_source_revisions(meta.source_revision, meta.saved_revision);
+    assign_missing_ids(score_master);
+    bind_layout_boundary(score_master, restored_outputs);
     const auto restored_revision = advance_revision ? revision + 1 : meta.revision;
     for (auto *score : scores) {
         score->layout_state.revision = restored_revision;
         score->layout_state.font_generation = engine->font_generation;
         score->invalidate_layout(mu::engraving::Fraction(0, 1), mu::engraving::Fraction(-1, 1));
     }
-    // The old project needs its layout stores throughout DOM teardown.
-    project = loia::move(restored);
+    // The old master needs its layout stores throughout DOM teardown.
+    master = loia::move(restored);
     layout_outputs.swap(restored_outputs);
     revision = restored_revision;
     poisoned = false;
@@ -239,18 +240,18 @@ Result<void> DocumentState::restore_snapshot(const Snapshot &snapshot, bool adva
         return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "document revision exhausted"});
     auto restored = music::load_native_score(**engine->context, snapshot.bytes, "mscz", true);
     if (!restored) return loia::Unexpected(Error{ErrorCode::IO, loia::format("cannot restore the snapshot: {}", restored.error().message)});
-    return apply_restored_project(loia::move(*restored), snapshot.meta, advance_revision);
+    return apply_restored_score(loia::move(*restored), snapshot.meta, advance_revision);
 }
 
 void DocumentState::rollback_score_checkpoint(mu::engraving::ScoreCheckpoint checkpoint, loia::u64 saved_revision) {
-    auto &master = *project->master_score();
-    master.mutation_session()->end_for_rollback();
-    master.eid_register()->end_id_diff();
+    auto &score_master = *master;
+    score_master.mutation_session()->end_for_rollback();
+    score_master.eid_register()->end_id_diff();
     for (auto &output : layout_outputs) {
         if (output->score()) output->clear();
     }
-    loia::move(checkpoint).rollback(master);
-    const auto live_scores = master.score_list();
+    loia::move(checkpoint).rollback(score_master);
+    const auto live_scores = score_master.score_list();
     for (loia::usize i = layout_outputs.size(); i > 0; --i) {
         auto *store_score = layout_outputs[i - 1]->score();
         const bool alive = store_score != nullptr && loia::find(live_scores.begin(), live_scores.end(), store_score) != live_scores.end();
@@ -258,7 +259,7 @@ void DocumentState::rollback_score_checkpoint(mu::engraving::ScoreCheckpoint che
     }
     revision = saved_revision;
     poisoned = false;
-    master.eid_register()->end_id_diff();
+    score_master.eid_register()->end_id_diff();
     for (auto *score : live_scores) {
         score->layout_state.revision = saved_revision;
         score->layout_state.font_generation = engine->font_generation;

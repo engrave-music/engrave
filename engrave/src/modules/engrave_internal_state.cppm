@@ -99,18 +99,18 @@ struct DocumentState {
                                       loia::Optional<loia::usize> checkpoint_name_size = {}) const;
     Result<void> restore_snapshot(const Snapshot &snapshot, bool advance_revision);
     void rollback_score_checkpoint(mu::engraving::ScoreCheckpoint checkpoint, loia::u64 saved_revision);
-    Result<void> apply_restored_project(music::ScoreProject restored, const SnapshotMeta &meta, bool advance_revision);
+    Result<void> apply_restored_score(loia::Box<mu::engraving::MasterScore> restored, const SnapshotMeta &meta, bool advance_revision);
 
-    explicit DocumentState(loia::Arc<EngineState> eng, music::ScoreProject proj) noexcept;
+    explicit DocumentState(loia::Arc<EngineState> eng, loia::Box<mu::engraving::MasterScore> score) noexcept;
 
     loia::Vec<Checkpoint> checkpoints;
     loia::usize checkpoint_byte_limit = 64 * 1024 * 1024;
     ~DocumentState();
     loia::Arc<EngineState> engine;
-    // Declared before project: payloads remain available throughout DOM teardown.
+    // Declared before master: payloads remain available throughout DOM teardown.
     using LayoutOutputs = loia::Vec<loia::Box<mu::engraving::rendering::score::LayoutDataStore>>;
     LayoutOutputs layout_outputs;
-    music::ScoreProject project;
+    mutable loia::Box<mu::engraving::MasterScore> master;
     // The source MSCZ's audiosettings.json, read before the DOM exists; a
     // document from any other format, or from a template, has neutral values.
     music::ScoreAudioMixDefaults audio_defaults;
@@ -128,7 +128,7 @@ struct DocumentState {
     void ensure_layout(mu::engraving::Score &score);
     void discard_layout_output(mu::engraving::Score &score);
 
-    static loia::Box<Document> make(const loia::Arc<EngineState> &engine, music::ScoreProject project,
+    static loia::Box<Document> make(const loia::Arc<EngineState> &engine, loia::Box<mu::engraving::MasterScore> master,
                                     music::ScoreAudioMixDefaults audio_defaults, loia::Vec<Diagnostic> diagnostics);
 };
 
@@ -150,11 +150,7 @@ export extern "C++" {
         static loia::Box<Document> make_document(loia::Box<DocumentState> state);
         static EngineState &engine_state(const Engine &engine) noexcept;
 
-        static inline mu::engraving::MasterScore *master_score(Document &document) noexcept {
-            return impl(document).project->master_score();
-        }
-
-        static inline music::ScoreProject &project(Document &document) noexcept { return impl(document).project; }
+        static inline mu::engraving::MasterScore *master_score(Document &document) noexcept { return impl(document).master.get(); }
 
         static inline music::EngineContext &context(Document &document) noexcept { return **impl(document).engine->context; }
     };

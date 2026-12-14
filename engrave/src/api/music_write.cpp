@@ -551,7 +551,7 @@ Result<void> lower_lane(const PhraseLane &lane, const mu::engraving::Score &scor
 Result<EditResult> Document::write_phrase(const Phrase &phrase, const EditOptions &options) {
     DocAccess::impl(*this).engine->check_thread();
     if (auto admitted = api::BatchGuard(*this).admit(options.expected_revision); !admitted) return loia::Unexpected(admitted.error());
-    auto &master = *DocAccess::impl(*this).project->master_score();
+    auto &master = *DocAccess::impl(*this).master;
     auto score = select_score(master, phrase.score);
     if (!score) return loia::Unexpected(loia::move(score.error()));
     if (phrase.lanes.empty()) return invalid("a phrase needs at least one lane");

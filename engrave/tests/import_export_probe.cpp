@@ -22,17 +22,17 @@ int main(int argc, char **argv) {
         loia::eprintln("Cannot read input");
         return 1;
     }
-    auto project = music::load_native_score(context, *input, "musicxml");
-    if (!project) {
-        loia::eprintln("{}", project.error().message);
+    auto score = music::load_native_score(context, *input, "musicxml");
+    if (!score) {
+        loia::eprintln("{}", score.error().message);
         return 1;
     }
-    auto xml = music::export_native_score(context, *project, engrave::Format::MUSIC_XML);
+    auto xml = music::export_native_score(context, **score, engrave::Format::MUSIC_XML);
     if (!xml) {
         loia::eprintln("{}", xml.error().message);
         return 1;
     }
-    auto midi = music::export_native_score(context, *project, engrave::Format::MIDI);
+    auto midi = music::export_native_score(context, **score, engrave::Format::MIDI);
     if (!midi) {
         loia::eprintln("{}", midi.error().message);
         return 1;
@@ -41,7 +41,6 @@ int main(int argc, char **argv) {
         loia::eprintln("Cannot write export output");
         return 1;
     }
-    auto *score = (*project)->master_score();
-    loia::println("Import/layout/export: parts={} pages={} bytes={}", score->parts().size(), score->npages(), xml->size());
+    loia::println("Import/layout/export: parts={} pages={} bytes={}", (*score)->parts().size(), (*score)->npages(), xml->size());
     return 0;
 }

@@ -751,7 +751,7 @@ Result<void> read_spans(const Score &score, Tick begin, Tick end, const loia::Ve
 
 Result<MusicWindow> Document::read_music(const MusicRange &range) const {
     DocAccess::impl(*this).engine->check_thread();
-    auto selected = select_score(*DocAccess::impl(*this).project->master_score(), range.score);
+    auto selected = select_score(*DocAccess::impl(*this).master, range.score);
     if (!selected) return loia::Unexpected(loia::move(selected.error()));
     const auto &score = **selected;
     if (range.first_measure < 0 || range.measure_count <= 0)

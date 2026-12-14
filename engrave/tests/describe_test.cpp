@@ -69,7 +69,7 @@ const char *backend_name(engrave::Format format) {
 
 // One loaded corpus score per file, with the first live instance of each type.
 struct Corpus {
-    loia::Vec<music::ScoreProject> projects;
+    loia::Vec<loia::Box<mu::engraving::MasterScore>> scores;
     loia::HashMap<ElementType, EngravingObject *> instances;
     loia::Vec<loia::String> unreadable;
 
@@ -114,14 +114,14 @@ struct Corpus {
             unreadable.push_back(file);
             return;
         }
-        auto project = music::load_native_score(engrave::DocAccess::context(engrave::test::core_env().ensure_describe_anchor()), bytes,
-                                                backend_name(*format));
-        if (!project) {
+        auto loaded = music::load_native_score(engrave::DocAccess::context(engrave::test::core_env().ensure_describe_anchor()), bytes,
+                                               backend_name(*format));
+        if (!loaded) {
             unreadable.push_back(file);
             return;
         }
-        projects.push_back(*loia::move(project));
-        mu::engraving::MasterScore *master = projects.back()->master_score();
+        scores.push_back(loia::move(*loaded));
+        mu::engraving::MasterScore *master = scores.back().get();
         add_score(master);
         for (mu::engraving::Excerpt *excerpt : master->excerpts()) add_score(excerpt->excerpt_score());
     }

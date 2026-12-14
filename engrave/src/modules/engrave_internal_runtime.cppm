@@ -141,25 +141,22 @@ private:
     mutable loia::Box<Impl> impl_;
 };
 
-using ScoreProject = loia::Arc<mu::engraving::EngravingProject>;
-engrave::Result<ScoreProject> load_native_score(const EngineContext &context, loia::StrView bytes, loia::StrView format,
-                                                bool transaction_snapshot = false);
+engrave::Result<loia::Box<mu::engraving::MasterScore>> load_native_score(const EngineContext &context, loia::StrView bytes,
+                                                                         loia::StrView format, bool transaction_snapshot = false);
 
-inline engrave::Result<ScoreProject> load_native_score(const EngineContext &context, loia::Span<const loia::u8> bytes, loia::StrView format,
-                                                       bool transaction_snapshot = false) {
+inline engrave::Result<loia::Box<mu::engraving::MasterScore>>
+load_native_score(const EngineContext &context, loia::Span<const loia::u8> bytes, loia::StrView format, bool transaction_snapshot = false) {
     return load_native_score(context, loia::StrView(reinterpret_cast<const char *>(bytes.data()), bytes.size()), format,
                              transaction_snapshot);
 }
 
 // Loads the .mscx of an MSCX directory (score_style.mss and META-INF/ beside
 // it, the layout of the score templates) with load_native_score's post-load steps.
-engrave::Result<ScoreProject> load_native_score_dir(const EngineContext &context, loia::StrView mscx_path);
-// The post-load steps every reader converges on: ties, MIDI wiring, master-score
-// setup, playback programs, LOAD normalization and automation. ENGINE_FAILURE
-// when the master score setup fails.
-engrave::Result<void> finish_load(mu::engraving::EngravingProject &project);
-engrave::Result<loia::Vec<loia::u8>> export_native_score(const EngineContext &context, const ScoreProject &project, engrave::Format format,
-                                                         const ExportOptions &options = {});
+engrave::Result<loia::Box<mu::engraving::MasterScore>>
+load_native_score_dir(const EngineContext &context, loia::StrView mscx_path,
+                      loia::Optional<loia::FnRef<void(mu::engraving::MasterScore &)>> before_finish = loia::nullopt);
+engrave::Result<loia::Vec<loia::u8>> export_native_score(const EngineContext &context, mu::engraving::MasterScore &master,
+                                                         engrave::Format format, const ExportOptions &options = {});
 // fail_on_loss refuses any degradation warning after planning, before a byte is serialized.
 engrave::Result<engrave::ExportOutput> export_native_score_470(mu::engraving::Score &selected, engrave::Format format, bool fail_on_loss);
 
@@ -202,17 +199,9 @@ private:
 engrave::Result<PngRaster> rasterize_png(const EngineContext &engine, mu::engraving::Score *score, const ExportOptions &options);
 bool render_timing_enabled();
 
-// Imports Guitar Pro 3/4/5/6/7 (.gp3/.gp4/.gp5/.gpx/.gp) and Power Tab (.ptb)
-// bytes into an already-created master score. The caller owns layout setup.
-engrave::Result<void> import_guitarpro_score(mu::engraving::MasterScore *score, loia::StrView bytes);
-
 } // namespace music
 
 export namespace engrave {
-
-// Imports an MNX document. Malformed input (invalid JSON, a schema violation or a semantic
-// error) is INVALID_INPUT; a failed post-load setup is finish_load's ENGINE_FAILURE.
-Result<music::ScoreProject> open_mnx(music::EngineContext &context, loia::StrView bytes);
 
 bool looks_like_xml(loia::StrView data);
 // The format the content identifies itself as, in this order: a zip whose

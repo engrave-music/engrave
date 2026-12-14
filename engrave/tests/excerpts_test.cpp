@@ -29,9 +29,9 @@ void save(loia::StrView path, loia::Span<const loia::u8> bytes) {
     expect(bool(engrave::fs::write_file_bytes(path, bytes)), "Cannot write test output");
 }
 
-loia::Vec<loia::u8> finalized_native_export(const music::EngineContext &context, const music::ScoreProject &project) {
-    engrave::assign_missing_ids(*project->master_score());
-    return music::export_native_score(context, project, engrave::Format::MSCZ).value();
+loia::Vec<loia::u8> finalized_native_export(const music::EngineContext &context, mu::engraving::MasterScore &master) {
+    engrave::assign_missing_ids(master);
+    return music::export_native_score(context, master, engrave::Format::MSCZ).value();
 }
 
 loia::Vec<loia::u8> export_selection(const music::EngineContext &context, mu::engraving::Score *score, bool midi) {
@@ -94,8 +94,8 @@ mu::engraving::ChordLine *check_chordline_playback(mu::engraving::Score *score, 
 }
 
 void test_chordline_playback(const music::EngineContext &context, bool enabled) {
-    auto project = music::load_native_score(context, chordline_mscx(enabled), "mscx").value();
-    auto *master = project->master_score();
+    auto master_box = music::load_native_score(context, chordline_mscx(enabled), "mscx").value();
+    auto *master = master_box.get();
     expect(music::list_score_excerpts(master).value().empty(), "Chordline fixture already has excerpts");
     auto *original = check_chordline_playback(master, enabled, "master before generation");
     expect(music::generate_score_excerpts(master).value(), "Chordline excerpt was not generated");
@@ -105,9 +105,9 @@ void test_chordline_playback(const music::EngineContext &context, bool enabled) 
     expect(excerpt != master, "Expected a separate excerpt score");
     expect(check_chordline_playback(excerpt, enabled, "generated excerpt") != original, "Expected a cloned chordline in excerpt");
 
-    const auto archive = finalized_native_export(context, project);
+    const auto archive = finalized_native_export(context, *master);
     auto reopened = music::load_native_score(context, archive, "mscz").value();
-    auto *reopened_master = reopened->master_score();
+    auto *reopened_master = reopened.get();
     expect(music::list_score_excerpts(reopened_master).value().size() == 1, "Saved chordline excerpt lost");
     expect(!music::generate_score_excerpts(reopened_master).value(), "Saved chordline excerpt regenerated");
     check_chordline_playback(reopened_master, enabled, "reopened master");
@@ -129,8 +129,8 @@ mu::engraving::Note *first_measure_note(mu::engraving::Score *score, mu::engravi
 // Headless excerpts have no open view; MutationSession::end alone must propagate linked master edits.
 void test_unopened_excerpt_follows_master_edit(const music::EngineContext &context) {
     using namespace mu::engraving;
-    auto project = music::load_native_score(context, transposing_fixture, "musicxml").value();
-    auto *master = project->master_score();
+    auto master_box = music::load_native_score(context, transposing_fixture, "musicxml").value();
+    auto *master = master_box.get();
     expect(music::generate_score_excerpts(master).value(), "Transposing excerpts were not generated");
     expect(music::list_score_excerpts(master).value().size() == 2, "Expected one excerpt per transposing fixture part");
     expect(!music::select_score(master, 1).value()->is_open(), "Generated excerpt unexpectedly has an open view");
@@ -143,18 +143,18 @@ void test_unopened_excerpt_follows_master_edit(const music::EngineContext &conte
 
     music::ExportOptions clarinet_excerpt;
     clarinet_excerpt.excerpt_id = 1;
-    const auto xml = music::export_native_score(context, project, engrave::Format::MUSIC_XML, clarinet_excerpt).value();
+    const auto xml = music::export_native_score(context, *master, engrave::Format::MUSIC_XML, clarinet_excerpt).value();
     auto reopened = music::load_native_score(context, xml, "musicxml").value();
-    expect(reopened->master_score()->parts().size() == 1, "Excerpt export contained other parts");
-    const Note *exported = first_measure_note(reopened->master_score(), 0);
+    expect(reopened->parts().size() == 1, "Excerpt export contained other parts");
+    const Note *exported = first_measure_note(reopened.get(), 0);
     expect(exported->pitch() == 73, "Unopened excerpt export lost the linked pitch edit");
     expect(exported->tpc2() == Tpc::TPC_D_S, "Unopened excerpt export lost the written D#5 spelling");
 }
 
 void test_instrument_lifetimes(const music::EngineContext &context) {
     using namespace mu::engraving;
-    auto project = music::load_native_score(context, fixture, "musicxml").value();
-    auto *master = project->master_score();
+    auto master_box = music::load_native_score(context, fixture, "musicxml").value();
+    auto *master = master_box.get();
     auto *part = master->parts().front();
     auto *old_playback = master->playback_channel(part->instrument()->channel(0));
     const auto *flute = search_template("flute");
@@ -211,8 +211,8 @@ int main(int argc, char **argv) {
     test_unopened_excerpt_follows_master_edit(context);
 
     // Emit CLI-contract artifacts inspected by tests/integration/test_excerpts.py.
-    auto project = music::load_native_score(context, fixture, "musicxml").value();
-    auto *master = project->master_score();
+    auto master_box = music::load_native_score(context, fixture, "musicxml").value();
+    auto *master = master_box.get();
     expect(music::generate_score_excerpts(master).value(), "No excerpts generated");
     for (int i = 0; i < 2; ++i) {
         auto *selected = music::select_score(master, i).value();
@@ -222,11 +222,11 @@ int main(int argc, char **argv) {
         save(engrave::fs::join(out, loia::format("part{}.svg", i)),
              music::render_score(context, selected, engrave::RenderFormat::SVG).value());
     }
-    const auto archive = finalized_native_export(context, project);
+    const auto archive = finalized_native_export(context, *master);
     save(engrave::fs::join(out, "with-excerpts.mscz"), archive);
     auto reopened = music::load_native_score(context, archive, "mscz").value();
     for (int i = 0; i < 2; ++i) {
-        auto *selected = music::select_score(reopened->master_score(), i).value();
+        auto *selected = music::select_score(reopened.get(), i).value();
         selected->ensure_layout();
         save(engrave::fs::join(out, loia::format("reopened-part{}.musicxml", i)), export_selection(context, selected, false));
     }
@@ -255,8 +255,8 @@ int main(int argc, char **argv) {
     expect_invalid_metadata(master, dup_bindings, "Duplicate metadata track accepted");
     save(engrave::fs::join(out, "metadata.json"), music::dump_json(metadata, 2));
 
-    auto track_project = music::load_native_score(context, fixture, "musicxml").value();
-    auto *tracks_score = track_project->master_score();
+    auto track_score_box = music::load_native_score(context, fixture, "musicxml").value();
+    auto *tracks_score = track_score_box.get();
     tracks_score->parts()[0]->set_id(muse::ID(loia::u64(10)));
     tracks_score->parts()[1]->set_id(muse::ID(loia::u64(2)));
     music::MetadataTrack upper = binding, lower = binding;

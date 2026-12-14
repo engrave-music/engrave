@@ -695,7 +695,7 @@ struct Order {
 
 Result<Outline> Document::outline(const ScoreSel &selection) {
     DocAccess::impl(*this).engine->check_thread();
-    MasterScore &master = *DocAccess::impl(*this).project->master_score();
+    MasterScore &master = *DocAccess::impl(*this).master;
     const Result<Score *> selected = select_score(master, selection);
     if (!selected) return loia::Unexpected(selected.error());
     Score &score = **selected;
@@ -726,7 +726,7 @@ Result<Outline> Document::outline(const ScoreSel &selection) {
 
 Result<loia::Vec<ElementId>> Document::measure_ids(const ScoreSel &selection) {
     DocAccess::impl(*this).engine->check_thread();
-    MasterScore &master = *DocAccess::impl(*this).project->master_score();
+    MasterScore &master = *DocAccess::impl(*this).master;
     const Result<Score *> selected = select_score(master, selection);
     if (!selected) return loia::Unexpected(selected.error());
     loia::Vec<ElementId> ids;
@@ -737,7 +737,7 @@ Result<loia::Vec<ElementId>> Document::measure_ids(const ScoreSel &selection) {
 
 Result<QueryResult> Document::query(const Query &request) {
     DocAccess::impl(*this).engine->check_thread();
-    MasterScore &master = *DocAccess::impl(*this).project->master_score();
+    MasterScore &master = *DocAccess::impl(*this).master;
     const Result<Score *> selected = select_score(master, request.score);
     if (!selected) return loia::Unexpected(selected.error());
     Score &score = **selected;
@@ -875,7 +875,7 @@ Result<QueryResult> Document::query(const Query &request) {
 
 Result<loia::Vec<PropertyRead>> Document::get(const Ref &target, const loia::Vec<loia::String> &props) {
     DocAccess::impl(*this).engine->check_thread();
-    MasterScore &master = *DocAccess::impl(*this).project->master_score();
+    MasterScore &master = *DocAccess::impl(*this).master;
     if (const auto *address = loia::get_if<Address>(&target)) {
         if (const auto *spanner_seg = loia::get_if<SpannerSegmentAddress>(address)) {
             const auto spanner = resolve(master, spanner_seg->spanner);

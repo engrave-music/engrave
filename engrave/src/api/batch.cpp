@@ -493,7 +493,7 @@ void EditContext::prepare_semantics() {
     assign_missing_ids(master_);
 }
 
-BatchGuard::BatchGuard(Document &document) : document_(document), context_(*DocAccess::impl(document).project->master_score()) {}
+BatchGuard::BatchGuard(Document &document) : document_(document), context_(*DocAccess::impl(document).master) {}
 
 Result<void> BatchGuard::admit(loia::Optional<loia::u64> expected_revision) const {
     const auto &document = DocAccess::impl(document_);

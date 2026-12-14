@@ -1316,7 +1316,6 @@ cc_module_library(
         "src/engraving/editing/editrests.cpp",
         "src/engraving/editing/editspannerops.cpp",
         "src/engraving/editing/edittuplet.cpp",
-        "src/engraving/engravingproject.cpp",
         "src/engraving/infrastructure/dompoolstore.cpp",
         "src/engraving/infrastructure/dompoolstore_snapshot.cpp",
         "src/engraving/infrastructure/layoutdatastore.cpp",

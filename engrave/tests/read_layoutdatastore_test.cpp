@@ -546,16 +546,20 @@ TEST("DestroyDispatch/NonPolymorphicDomAndDestroyingDelete") {
     EngravingItem *vbox_item = Factory::create_v_box(&master);
     delete vbox_item;
 
-    // Deleting a MasterScore via Score * must dispatch to ~MasterScore() (clearing
-    // project->master_score()) and deallocate with sizeof(MasterScore).
-    auto project = EngravingProject::create(master.services());
-    Score *as_score = project->master_score();
-    REQUIRE(as_score != nullptr);
+    // Deleting a MasterScore via Score * must dispatch to ~MasterScore() (destroying
+    // owned excerpts) and deallocate with sizeof(MasterScore).
+    auto *owned_master = new MasterScore(master.services());
+    Score *excerpt_score = owned_master->create_score();
+    auto *owned_excerpt = new Excerpt(owned_master);
+    owned_excerpt->set_excerpt_score(excerpt_score);
+    owned_master->add_excerpt(owned_excerpt);
+    Score *as_score = owned_master;
     REQUIRE(as_score->is_master());
     REQUIRE(Score::is_alive(as_score));
+    REQUIRE(Score::is_alive(excerpt_score));
     delete as_score;
-    CHECK(project->master_score() == nullptr);
     CHECK(!Score::is_alive(as_score));
+    CHECK(!Score::is_alive(excerpt_score));
 
     // Deleting a non-master Score via EngravingObject * must dispatch to ~Score()
     // and deallocate with sizeof(Score).

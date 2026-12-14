@@ -174,7 +174,6 @@ struct EngravingFont;
 struct EngravingFontsProvider;
 struct EngravingItem;
 struct EngravingObject;
-struct EngravingProject;
 struct EngravingServices;
 struct Excerpt;
 struct Expression;

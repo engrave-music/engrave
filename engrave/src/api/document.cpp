@@ -136,9 +136,9 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
                                          ExportWarningObject{"request", "version:" + options.native_version}});
         return loia::Unexpected(loia::move(error));
     }
-    const auto excerpt = excerpt_id_of(*st.project->master_score(), options.score);
+    const auto excerpt = excerpt_id_of(*st.master, options.score);
     if (!excerpt) return loia::Unexpected(excerpt.error());
-    const auto selected = select_score(*st.project->master_score(), options.score);
+    const auto selected = select_score(*st.master, options.score);
     if (!selected) return loia::Unexpected(selected.error());
     if (!native && options.format != Format::MIDI) st.ensure_layout(**selected);
     music::ExportOptions backend;
@@ -148,7 +148,7 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
     backend.midi_export_rpns = options.midi_rpns;
     if (!options.capture.max_bytes && !options.capture.max_working_bytes && !options.capture.cancelled) {
         if (options.native_version == "4.70") return music::export_native_score_470(**selected, options.format, options.fail_on_loss);
-        auto data = music::export_native_score(**st.engine->context, st.project, options.format, backend);
+        auto data = music::export_native_score(**st.engine->context, *st.master, options.format, backend);
         if (!data) return loia::Unexpected(loia::move(data.error()));
         return ExportOutput{loia::move(*data), {}};
     }
@@ -174,7 +174,7 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
         if (result && !budget.output_size(result->bytes.size())) return stopped();
         return result;
     }
-    auto data = music::export_native_score(**st.engine->context, st.project, options.format, backend);
+    auto data = music::export_native_score(**st.engine->context, *st.master, options.format, backend);
     if (budget.failed() || !budget.poll()) return stopped();
     if (!data) return loia::Unexpected(loia::move(data.error()));
     if (!budget.output_size(data->size())) return stopped();
@@ -201,7 +201,7 @@ Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options
         } else if (options.mode == EditMode::Atomic) {
             if (st.revision == loia::max_value<loia::u64>())
                 return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "document revision exhausted"});
-            auto &master = *st.project->master_score();
+            auto &master = *st.master;
             if (master.source_revision() == loia::max_value<loia::u64>())
                 return loia::Unexpected(
                     Error{ErrorCode::EDIT_REJECTED, "the engine refused to commit the batch: source revision exhausted"});
@@ -219,7 +219,7 @@ Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options
         defer_cleanup.reset();
         if (result && checkpoint) {
             checkpoint.reset();
-            st.project->master_score()->mutation_session()->cleanup_detached();
+            st.master->mutation_session()->cleanup_detached();
         }
         return result;
     }

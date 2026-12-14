@@ -208,7 +208,7 @@ loia::Optional<Result<RenderOutput>> render_png_pages(const music::EngineContext
 
 Result<loia::i32> Document::page_count(const ScoreSel &selection) {
     DocAccess::impl(*this).engine->check_thread();
-    const Result<mu::engraving::Score *> selected = select_score(*DocAccess::impl(*this).project->master_score(), selection);
+    const Result<mu::engraving::Score *> selected = select_score(*DocAccess::impl(*this).master, selection);
     if (!selected) return loia::Unexpected(selected.error());
     DocAccess::impl(*this).ensure_layout(**selected);
     return static_cast<loia::i32>((*selected)->npages());
@@ -217,7 +217,7 @@ Result<loia::i32> Document::page_count(const ScoreSel &selection) {
 Result<loia::Vec<PageLayout>> Document::layout(const ScoreSel &selection) {
     auto &document = DocAccess::impl(*this);
     document.engine->check_thread();
-    LOIA_TRY_LET(auto *score, select_score(*document.project->master_score(), selection));
+    LOIA_TRY_LET(auto *score, select_score(*document.master, selection));
     document.ensure_layout(*score);
     loia::Vec<PageLayout> pages;
     loia::i32 next_measure = 0;
@@ -242,7 +242,7 @@ Result<RenderOutput> Document::render(const RenderOptions &options) {
     DocAccess::impl(*this).engine->check_thread();
     if (options.format != RenderFormat::PDF && options.format != RenderFormat::PNG && options.format != RenderFormat::SVG)
         return fail(ErrorCode::INVALID_ARGUMENT, "Unsupported render format");
-    const Result<mu::engraving::Score *> selected = select_score(*DocAccess::impl(*this).project->master_score(), options.score);
+    const Result<mu::engraving::Score *> selected = select_score(*DocAccess::impl(*this).master, options.score);
     if (!selected) return loia::Unexpected(selected.error());
     mu::engraving::Score &score = **selected;
 
@@ -320,7 +320,7 @@ Result<Positions> Document::positions(PositionKind kind, const ScoreSel &selecti
     if (kind != PositionKind::MEASURE && kind != PositionKind::SEGMENT) return fail(ErrorCode::INVALID_ARGUMENT, "unknown position kind");
     const auto cancelled = [&] { return capture.cancelled && (*capture.cancelled)(); };
     if (cancelled()) return fail(ErrorCode::CANCELLED, "position capture cancelled");
-    const auto selected = select_score(*DocAccess::impl(*this).project->master_score(), selection);
+    const auto selected = select_score(*DocAccess::impl(*this).master, selection);
     if (!selected) return loia::Unexpected(selected.error());
     DocAccess::impl(*this).ensure_layout(**selected);
     if ((*selected)->npages() == 0) return fail(ErrorCode::INVALID_ARGUMENT, "the score has no pages");

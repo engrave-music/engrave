@@ -8,9 +8,13 @@ import loia;
 import muse.global;
 import engrave;
 import engrave.engraving.dom;
+import engrave.engraving.editing;
 import engrave.engraving.rw;
-import engrave.iex.musicxml;
+import engrave.iex.guitarpro;
 import engrave.iex.midi;
+import engrave.iex.mnx;
+import engrave.iex.musicxml;
+import engrave.mnx.model;
 
 namespace music {
 using namespace muse;
@@ -109,57 +113,78 @@ engrave::Result<void> check_zip(ZipReader &zip) {
     return {};
 }
 
-} // namespace
+constexpr loia::usize max_guitarpro_import_bytes = 8 * 1024 * 1024;
 
-engrave::Result<void> finish_load(engraving::EngravingProject &project) {
-    auto *score = project.master_score();
-    score->connect_ties();
-    // 5.0 moved the post-load MIDI wiring out of EngravingProject::setupMasterScore
-    // into the MSCX reader, so a score that did not
-    // come from MSCX keeps an empty MasterScore::midiMapping(): every InstrChannel
-    // still has channel() == -1 (dom/instrument.cpp:319) and
-    // MasterScore::playbackChannel() indexes midiMapping_ with it
-    // (dom/masterscore.h:185), i.e. reads 72*(channel()+1) bytes out of bounds.
-    // Run the same three steps, in the same order, where every reader converges.
-    for (auto *part : score->parts()) part->update_harmony_channels(false);
-    score->rebuild_midi_mapping();
-    score->update_channel();
-    if (auto setup = project.setup_master_score(true); !setup) {
-        return engine_failure(setup.error().message);
+engrave::Result<void> load_guitarpro_style(engraving::MasterScore *score) {
+    const auto style = io::file_system()->read_file(":/engraving/styles/gp-style.mss");
+    if (!style) {
+        return engine_failure("Failed to load the Guitar Pro style");
     }
-    // MusicXML import can call Part::setMidiProgram after the MIDI mapping was
-    // built, leaving playback channels on the template program until an MSCZ
-    // reload rebuilds them. Sync now so playback is stable across reloads.
-    for (auto *part : score->parts()) {
-        for (const auto &pair : part->instruments()) {
-            for (auto *channel : pair.second->channel()) {
-                if (auto *playback = score->playback_channel(channel)) {
-                    playback->set_program(channel->program());
-                    playback->set_bank(channel->bank());
-                }
-            }
-        }
+    io::ByteView style_view(loia::Span<const loia::u8>(style->data(), style->size()));
+    if (!engraving::EditStyle::load_style(score, style_view)) {
+        return engine_failure("Failed to load the Guitar Pro style");
     }
-    score->set_layout_all();
-    engraving::normalize_document(*score, {.mode = engraving::NormalizeMode::LOAD});
-    score->update();
-    score->init_automation();
     return {};
 }
 
-engrave::Result<ScoreProject> load_native_score(const EngineContext &context, loia::StrView input, loia::StrView format,
-                                                bool transaction_snapshot) {
+engrave::Result<void> import_guitarpro_score(engraving::MasterScore *score, loia::StrView bytes) {
+    if (!score) {
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "Guitar Pro import requires a score"});
+    }
+    if (bytes.empty() || bytes.size() > max_guitarpro_import_bytes) {
+        return invalid_input("Input must contain 1..8388608 bytes");
+    }
+
+    io::ByteView buffer(loia::Span<const loia::u8>(reinterpret_cast<const loia::u8 *>(bytes.data()), bytes.size()));
+
+    loia::DiagScope<loia::String> diag;
+    const engraving::Err err = iex::guitarpro::import_gtp(score, &buffer, false);
+    if (err != engraving::Err::NO_ERROR) {
+        if (const auto *msg = diag.get_if()) {
+            return invalid_input(loia::format("Guitar Pro import failed: {}", *msg));
+        }
+        return invalid_input(loia::format("Guitar Pro import failed with error {}", static_cast<int>(err)));
+    }
+    if (!score->first_measure() || score->parts().empty()) {
+        return invalid_input("Guitar Pro import produced an empty score");
+    }
+
+    // GuitarProReader loads the same style after import. Linked tab staves are
+    // deliberately not created; the no-linked-tab default is preserved.
+    LOIA_TRY_VOID(load_guitarpro_style(score));
+    return {};
+}
+
+} // namespace
+
+engrave::Result<loia::Box<engraving::MasterScore>> load_native_score(const EngineContext &context, loia::StrView input,
+                                                                     loia::StrView format, bool transaction_snapshot) {
     const auto limit =
         format == "mscx" || format == "musicxml" || format == "xml" ? engrave::max_uncompressed_file_bytes : engrave::max_input_bytes;
     if (input.empty() || (!transaction_snapshot && input.size() > limit))
         return invalid_input(loia::format("Input must contain 1..{} bytes", limit));
-    auto project = engraving::EngravingProject::create(context.engraving());
-    project->set_file_path("Untitled.mscz");
+    if (format == "mnx") {
+        // MuseScore cannot target grace notes or voices with ottavas.
+        const iex::mnxio::model::IndexOptions options{.ottavas_respect_grace_targets = false, .ottavas_respect_voice_targets = false};
+        const auto doc = iex::mnxio::model::load_document(input, options);
+        if (!doc) return invalid_input(loia::String(doc.error().message));
+        if (doc->root().global.measures.empty() || doc->root().parts.empty()) return invalid_input("the score has no measures or no parts");
+        auto master = loia::make_box<engraving::MasterScore>(context.engraving());
+        master->set_file_path("Untitled.mnx");
+        {
+            iex::mnxio::MnxImporter importer(master.get(), *doc);
+            // A failed import leaves a partly built score; the unpublished score is dropped here.
+            if (auto imported = importer.import_mnx(); !imported) return invalid_input(loia::move(imported.error()));
+        }
+        master->finish_load();
+        return master;
+    }
+    auto master = loia::make_box<engraving::MasterScore>(context.engraving());
+    master->set_file_path("Untitled.mscz");
     if (format == "mid" || format == "midi" || format == "kar") {
-        if (mu::iex::midi::import_midi_from_buffer(project->master_score(), input) != engraving::Err::NO_ERROR)
-            return invalid_input("MIDI import failed");
-        LOIA_TRY_VOID(finish_load(*project));
-        return project;
+        if (iex::midi::import_midi_from_buffer(master.get(), input) != engraving::Err::NO_ERROR) return invalid_input("MIDI import failed");
+        master->finish_load();
+        return master;
     }
     loia::Vec<loia::u8> mxl_root;
     if (format == "mxl" || format == "mscz") {
@@ -189,7 +214,7 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, lo
     if (format == "mscx") {
         engraving::rw::ReadInOutData inout;
         inout.transaction_snapshot = transaction_snapshot;
-        auto loaded = engraving::MscLoader().load_mscx(project->master_score(), input.as_bytes(), &inout);
+        auto loaded = engraving::MscLoader().load_mscx(master.get(), input.as_bytes(), &inout);
         if (!loaded) return load_error(loaded.error());
     } else if (format == "mscz") {
         io::ByteView buffer(input.as_bytes());
@@ -202,7 +227,8 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, lo
             return invalid_input("Embedded score images are not yet supported by the native backend");
         engraving::rw::ReadInOutData inout;
         inout.transaction_snapshot = transaction_snapshot;
-        const auto loaded = project->load_mscz(reader, &inout, false);
+        master->cmd_state().clear_error();
+        const auto loaded = engraving::MscLoader().load_mscz(master.get(), reader, &inout, false);
         if (!loaded) return load_error(loaded.error());
     } else if (format == "musicxml" || format == "xml" || format == "mxl") {
         XmlStreamReader scan(format == "mxl" ? loia::Span<const loia::u8>(mxl_root) : input.as_bytes());
@@ -214,41 +240,44 @@ engrave::Result<ScoreProject> load_native_score(const EngineContext &context, lo
         if (scan.error() != XmlStreamReader::NO_ERROR) return invalid_input("Malformed MusicXML");
         loia::DiagScope<loia::String> diag;
         // The passes traverse the document scan parsed.
-        if (iex::musicxml::import_music_xml_document(project->master_score(), "input.musicxml", scan, context.music_xml()) !=
+        if (iex::musicxml::import_music_xml_document(master.get(), "input.musicxml", scan, context.music_xml()) !=
             engraving::Err::NO_ERROR) {
             if (const auto *detail = diag.get_if()) return invalid_input(loia::format("MusicXML import failed: {}", *detail));
             return invalid_input("MusicXML import failed");
         }
     } else if (format == "gp" || format == "gp3" || format == "gp4" || format == "gp5" || format == "gp6" || format == "gp7" ||
                format == "gpx" || format == "gtp" || format == "ptb") {
-        if (auto imported = import_guitarpro_score(project->master_score(), input); !imported)
-            return loia::Unexpected(loia::move(imported.error()));
+        if (auto imported = import_guitarpro_score(master.get(), input); !imported) return loia::Unexpected(loia::move(imported.error()));
     } else
         return invalid_input("Unsupported score input format");
-    LOIA_TRY_VOID(finish_load(*project));
-    return project;
+    master->finish_load();
+    return master;
 }
 
-engrave::Result<ScoreProject> load_native_score_dir(const EngineContext &context, loia::StrView mscx_path) {
-    auto project = engraving::EngravingProject::create(context.engraving());
-    project->set_file_path("Untitled.mscz");
+engrave::Result<loia::Box<engraving::MasterScore>>
+load_native_score_dir(const EngineContext &context, loia::StrView mscx_path,
+                      loia::Optional<loia::FnRef<void(engraving::MasterScore &)>> before_finish) {
+    auto master = loia::make_box<engraving::MasterScore>(context.engraving());
+    master->set_file_path("Untitled.mscz");
     engraving::MscReader::Params params;
     params.file_path = loia::String(mscx_path);
     params.mode = engraving::MscIoMode::DIR;
     engraving::MscReader reader(params);
     if (auto opened = reader.open(); !opened) return invalid_input(opened.error().message);
     engraving::rw::ReadInOutData inout;
-    if (auto loaded = project->load_mscz(reader, &inout, false); !loaded) return load_error(loaded.error());
-    LOIA_TRY_VOID(finish_load(*project));
-    return project;
+    master->cmd_state().clear_error();
+    if (auto loaded = engraving::MscLoader().load_mscz(master.get(), reader, &inout, false); !loaded) return load_error(loaded.error());
+    if (before_finish) (*before_finish)(*master);
+    master->finish_load();
+    return master;
 }
 
-engrave::Result<loia::Vec<loia::u8>> export_native_score(const EngineContext &context, const ScoreProject &project, engrave::Format format,
-                                                         const ExportOptions &options) {
+engrave::Result<loia::Vec<loia::u8>> export_native_score(const EngineContext &context, engraving::MasterScore &master,
+                                                         engrave::Format format, const ExportOptions &options) {
     using engrave::Format;
-    mu::engraving::Score *score = project->master_score();
+    mu::engraving::Score *score = &master;
     if (!options.transaction_snapshot) {
-        auto selected = select_score(project->master_score(), options.excerpt_id);
+        auto selected = select_score(&master, options.excerpt_id);
         if (!selected) return loia::Unexpected(loia::move(selected.error()));
         score = *selected;
     }
@@ -284,9 +313,9 @@ engrave::Result<loia::Vec<loia::u8>> export_native_score(const EngineContext &co
             return engine_failure(opened.error().message, diag);
         }
         if (options.excerpt_id == -1) {
-            engraving::write::WriteContext write_ctx(project->master_score());
+            engraving::write::WriteContext write_ctx(&master);
             write_ctx.set_transaction_snapshot(options.transaction_snapshot);
-            success = project->write_mscz(writer, options.transaction_snapshot ? &write_ctx : nullptr);
+            success = engraving::MscSaver().write_mscz(&master, writer, options.transaction_snapshot ? &write_ctx : nullptr);
         } else {
             loia::Vec<loia::u8> style_data, score_data;
             io::Buffer style_buffer(&style_data), score_buffer(&score_data);

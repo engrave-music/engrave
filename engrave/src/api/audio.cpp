@@ -134,9 +134,9 @@ MixContext resolve_mix(const music::ScoreAudioMixDefaults &audio_defaults, int e
     return context;
 }
 
-loia::String excerpt_name_of(const music::ScoreProject &project, int excerpt_id) {
+loia::String excerpt_name_of(const MasterScore &master, int excerpt_id) {
     if (excerpt_id < 0) return {};
-    const auto &excerpts = project->master_score()->excerpts();
+    const auto &excerpts = master.excerpts();
     if (static_cast<loia::usize>(excerpt_id) < excerpts.size() && excerpts[excerpt_id]) return excerpts[excerpt_id]->name();
     return {};
 }
@@ -145,11 +145,10 @@ loia::String excerpt_name_of(const music::ScoreProject &project, int excerpt_id)
 
 Result<AudioTracks> Document::audio_tracks(const ScoreSel &selection) {
     DocAccess::impl(*this).engine->check_thread();
-    MasterScore &master = *DocAccess::impl(*this).project->master_score();
+    MasterScore &master = *DocAccess::impl(*this).master;
     LOIA_TRY_LET(const auto excerpt_id, excerpt_id_of(master, selection));
     LOIA_TRY_LET(auto *selected, select_score(master, selection));
-    const auto context = resolve_mix(DocAccess::impl(*this).audio_defaults, excerpt_id, *selected,
-                                     excerpt_name_of(DocAccess::impl(*this).project, excerpt_id));
+    const auto context = resolve_mix(DocAccess::impl(*this).audio_defaults, excerpt_id, *selected, excerpt_name_of(master, excerpt_id));
 
     AudioTracks result;
     result.master = to_mix(context.defaults.master);
@@ -241,7 +240,7 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
     if (engine.audio_job_active.load(loia::MemoryOrder::Acquire))
         return fail(ErrorCode::RESOURCE_LIMIT, "another audio render is already active");
     engine.drain_soundfonts();
-    MasterScore &master = *DocAccess::impl(*this).project->master_score();
+    MasterScore &master = *DocAccess::impl(*this).master;
     LOIA_TRY_LET(const auto excerpt_id, excerpt_id_of(master, options.score));
     LOIA_TRY_LET(auto *selected, select_score(master, options.score));
 
@@ -269,8 +268,7 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
         return fail(ErrorCode::INVALID_ARGUMENT, "reverb_send must be in [0, 1]");
     if (const auto error = mix_error(options.master_volume_db, options.master_balance, "master")) return loia::Unexpected(*error);
 
-    const auto context = resolve_mix(DocAccess::impl(*this).audio_defaults, excerpt_id, *selected,
-                                     excerpt_name_of(DocAccess::impl(*this).project, excerpt_id));
+    const auto context = resolve_mix(DocAccess::impl(*this).audio_defaults, excerpt_id, *selected, excerpt_name_of(master, excerpt_id));
 
     auto by_track = loia::Vec<const AudioTrackOptions *>::filled(context.tracks.size(), nullptr);
     for (const AudioTrackOptions &track : options.tracks) {

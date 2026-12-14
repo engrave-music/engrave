@@ -40,12 +40,12 @@ int main(int argc, char **argv) {
         loia::eprintln("semantic_dump: {}", context_res.error().message);
         return 1;
     }
-    auto project = music::load_native_score(**context_res, *bytes, format);
-    if (!project) {
-        loia::eprintln("semantic_dump: {}", project.error().message);
+    auto score = music::load_native_score(**context_res, *bytes, format);
+    if (!score) {
+        loia::eprintln("semantic_dump: {}", score.error().message);
         return 1;
     }
-    auto *master = (*project)->master_score();
+    auto *master = score->get();
     if (generate) {
         if (auto res = music::generate_score_excerpts(master); !res.has_value()) {
             loia::eprintln("semantic_dump: {}", res.error().message);

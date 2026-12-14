@@ -261,7 +261,7 @@ int main(int argc, char **argv) {
     music::EngineContext &context = **context_res;
     auto score = music::load_native_score(context, score_bytes, score_format);
     if (!score) return report_failure(score.error().message);
-    mu::engraving::MasterScore *master = (*score)->master_score();
+    mu::engraving::MasterScore *master = score->get();
     out.set("loadSeconds", seconds_since(runtime_start));
 
     auto engine_start = loia::SteadyClock::now();

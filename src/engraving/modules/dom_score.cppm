@@ -1023,14 +1023,16 @@ struct MasterScore : Score {
 
 public:
 
-    explicit MasterScore(const EngravingServices &services, loia::Weak<EngravingProject> project = {});
-    MasterScore(const EngravingServices &services, const MStyle &, loia::Weak<EngravingProject> project = {});
+    explicit MasterScore(const EngravingServices &services);
+    MasterScore(const EngravingServices &services, const MStyle &);
     ~MasterScore();
 
     Score *create_score();
     Score *create_score(const MStyle &s);
 
-    inline loia::Optional<loia::Arc<EngravingProject>> project() const { return project_.upgrade(); }
+    inline bool is_corrupted_upon_loading() const noexcept { return corrupted_upon_loading_; }
+
+    void finish_load();
 
     inline EIDRegister *eid_register() { return &eid_register_; }
 
@@ -1171,7 +1173,6 @@ private:
 
     friend struct CheckpointAccess;
     friend struct Score;
-    friend struct EngravingProject;
     friend struct MutationSession;
 
     void init_parts(Excerpt *);
@@ -1202,66 +1203,7 @@ private:
     bool is_simple_midi_mapping_ = false; // midi mapping is simple if all ports and channels
     // don't decrease and don't have gaps
 
-    loia::Weak<EngravingProject> project_;
-
-    // FIXME: Move to EngravingProject
-    // We can't yet, because project_ is not set on every MasterScore
     loia::String file_path_;
+    bool corrupted_upon_loading_ = false;
 };
-} // namespace mu::engraving
-
-//! NOTE In addition to the score itself, the mscz file also stores other data,
-//! such as synthesizer, mixer settings, omr, etc.
-//! We should talk not just about the score, but about the Project.
-//! So, the Engraving Project contains the score and all other data,
-//! such as additional styles, sound settings, sound samples, and others.
-//!
-//! To simplify logic and reduce combinatorics,
-//! we need to strive to ensure that there is work with the project everywhere;
-//! accordingly, only the project should create and load the master score.
-
-export namespace mu::engraving {
-
-struct EngravingProject {
-    ~EngravingProject() noexcept;
-
-    EngravingProject(const EngravingProject &) = delete;
-    EngravingProject &operator=(const EngravingProject &) = delete;
-    EngravingProject(EngravingProject &&) = delete;
-    EngravingProject &operator=(EngravingProject &&) = delete;
-
-    // services must outlive the project.
-    static loia::Arc<EngravingProject> create(const EngravingServices &services);
-    static loia::Arc<EngravingProject> create(const MStyle &style, const EngravingServices &services);
-
-    const loia::String &file_path() const;
-    void set_file_path(loia::StrView path);
-
-    loia::String app_version() const;
-    int msc_version() const;
-
-    bool read_only() const;
-
-    MasterScore *master_score() const;
-    void set_master_score(MasterScore *score);
-    EngravingResult<void> setup_master_score(bool force_mode);
-
-    EngravingResult<void> load_mscz(const MscReader &msc, rw::ReadInOutData *data, bool ignore_version_error);
-    bool write_mscz(MscWriter &writer, const write::WriteContext *ctx = nullptr);
-
-    bool is_corrupted_upon_loading() const;
-    EngravingResult<void> check_corrupted() const;
-
-private:
-    friend struct MasterScore;
-
-    EngravingProject(const EngravingServices &services, const MStyle &style, loia::Weak<EngravingProject> self);
-
-    const EngravingServices &services_;
-    MasterScore *master_score_ = nullptr;
-
-    bool is_corrupted_upon_loading_ = false;
-};
-
-using EngravingProjectPtr = loia::Arc<EngravingProject>;
 } // namespace mu::engraving
