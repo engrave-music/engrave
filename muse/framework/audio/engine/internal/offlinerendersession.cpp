@@ -353,8 +353,8 @@ loia::Expected<void, loia::String> OfflineRenderSession::process(float *out, sam
                 return loia::err(loia::move(pool_res.error));
             }
         } else {
-            LOIA_TRY_LET(const bool _synth_ok, synthesize(frames, slot_, false));
-            loia::ignore = _synth_ok;
+            LOIA_TRY_LET(const bool synth_ok, synthesize(frames, slot_, false));
+            loia::ignore = synth_ok;
         }
         cancelled = OfflineCancellation::requested();
     }
