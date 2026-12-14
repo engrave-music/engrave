@@ -184,12 +184,13 @@ Result<void> validate_pitches(const loia::Vec<Pitch> &pitches, PitchDomain mode)
     return {};
 }
 
-Result<Step> prepare_entry(Target target, Fraction length, loia::Vec<Pitch> pitches, PitchDomain mode, bool percussion) {
+Result<Step> prepare_entry(Target target, Fraction length, loia::Vec<Pitch> pitches, PitchDomain mode, bool percussion,
+                           bool replace_graces) {
     const auto duration = to_reduced_engine_fraction(length);
     if (!duration || length.num <= 0) return invalid("the duration must be a positive fraction of a whole note");
     if (auto valid = validate_pitches(pitches, mode); !valid) return loia::Unexpected(valid.error());
 
-    return [target = loia::move(target), duration = *duration, percussion, pitches = loia::move(pitches),
+    return [target = loia::move(target), duration = *duration, percussion, replace_graces, pitches = loia::move(pitches),
             mode](EditContext &context) -> Result<void> {
         const auto location = context.position(target);
         if (!location) return loia::Unexpected(location.error());
@@ -288,6 +289,11 @@ Result<Step> prepare_entry(Target target, Fraction length, loia::Vec<Pitch> pitc
         const NoteVal first = values.empty() ? NoteVal() : mapped_value(values.front());
         const auto stem = kit && !values.empty() ? kit->stem_direction(first.pitch) : DirectionV::AUTO;
         EngravingItem *last = nullptr;
+        // Native entry reparents the original chord's graces. Phrase writes
+        // replace both sides, then add the requested graces in separate steps.
+        if (auto *old = start->element(track); replace_graces && old && old->is_chord()) {
+            for (auto *grace : mu::engraving::to_chord(old)->grace_notes().to_vec()) score->remove_element_linked(grace);
+        }
         score->set_note_rest_at(start, track, first, duration, stem, false, {}, false, &last);
         const auto piece_at = [&](const mu::engraving::Fraction &offset) -> ChordRest * {
             auto *current = measure;
@@ -342,7 +348,7 @@ Result<Step> prepare_entry(Target target, Fraction length, loia::Vec<Pitch> pitc
 Result<Step> prepare(EditContext &context, const EnterNotes &op) {
     auto at = context.position_target(op.at, true);
     if (!at) return loia::Unexpected(at.error());
-    return prepare_entry(loia::move(*at), op.duration, op.pitches, op.pitch_mode, false);
+    return prepare_entry(loia::move(*at), op.duration, op.pitches, op.pitch_mode, false, op.replace_graces);
 }
 
 Result<Step> prepare(EditContext &context, const EnterDrums &op) {
@@ -355,7 +361,7 @@ Result<Step> prepare(EditContext &context, const EnterDrums &op) {
     }
     auto at = context.position_target(op.at);
     if (!at) return loia::Unexpected(at.error());
-    return prepare_entry(loia::move(*at), op.duration, loia::move(values), PitchDomain::Concert, true);
+    return prepare_entry(loia::move(*at), op.duration, loia::move(values), PitchDomain::Concert, true, op.replace_graces);
 }
 
 Result<Step> prepare(EditContext &context, const AddGraceChord &op) {

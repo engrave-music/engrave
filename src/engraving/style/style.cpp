@@ -400,7 +400,7 @@ bool is_active_five_only(Style470Disposition disposition, const MStyle &style, c
         case Style470Disposition::CHECK_IF_JIANPU: return features.jianpu;
         case Style470Disposition::CHECK_IF_NAMES: return features.names;
         case Style470Disposition::CHECK_IF_DASHED_BARS: return features.dashed_bars;
-        case Style470Disposition::CHECK_IF_LYRICS_AND_DYNAMICS: return features.lyrics && features.dynamics;
+        case Style470Disposition::CHECK_IF_LYRICS: return features.lyrics;
         case Style470Disposition::CHECK_IF_LYRICS_AND_GRAND_STAFF: return features.lyrics && features.grand_staff;
         case Style470Disposition::CHECK_IF_LYRICS_AND_VOCAL_STAVES: return features.lyrics && features.vocal_staves;
         case Style470Disposition::CHECK_IF_DYNAMICS_AND_VOCAL_STAVES: return features.dynamics && features.vocal_staves;
@@ -512,8 +512,8 @@ loia::Optional<loia::String> validate_style_470(const Score &score, const write:
     loia::String rejected;
     for (const StyleDef::StyleValue &st : StyleDef::style_values) {
         if (!poll_write_budget()) return loia::nullopt;
-        // The export plan reports active score-level masks as a defined visual loss.
-        if (st.sid == Sid::MASK_SLURS || st.sid == Sid::MASK_TIES) continue;
+        // The export plan reports these score-level styles as defined visual losses.
+        if (st.sid == Sid::MASK_SLURS || st.sid == Sid::MASK_TIES || st.sid == Sid::LYRICS_STACKING_ORDER) continue;
         if (!style_sid_is_470_compatible(style, st.sid, features)) {
             if (!rejected.empty()) {
                 rejected += ", ";

@@ -292,8 +292,10 @@ struct LaneBuilder {
         }
         const auto at = address();
         const auto length = public_fraction(duration);
-        result.entry_op = drums ? batch.append(EnterDrums{at, length, loia::move(keys)}, location) :
-                                  batch.append(EnterNotes{at, length, loia::move(pitches)}, location);
+        result.entry_op =
+            drums ?
+                batch.append(EnterDrums{.at = at, .duration = length, .keys = loia::move(keys), .replace_graces = true}, location) :
+                batch.append(EnterNotes{.at = at, .duration = length, .pitches = loia::move(pitches), .replace_graces = true}, location);
         for (loia::usize i = 0; i < event.notes.size(); ++i) {
             if (event.notes[i].tie_from_prev) result.incoming.push_back({result.entry_op, i + 1});
             if (continue_ties || event.notes[i].tie_to_next) result.ties.push_back({result.entry_op, i + 1});

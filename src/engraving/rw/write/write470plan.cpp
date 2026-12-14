@@ -1533,14 +1533,19 @@ Write470Plan build_write470_plan(const Score &selected, loia::Optional<Write470V
         if (sink.stopped()) break;
         planner.connectors();
         if (sink.stopped()) break;
-        // save_470 omits both 5.00 style tags. Per-element masking is still
+        // save_470 omits these 5.00 style tags. Per-element masking is still
         // checked independently by the notation planner.
-        for (Sid sid : loia::Array{Sid::MASK_SLURS, Sid::MASK_TIES}) {
+        for (Sid sid : loia::Array{Sid::MASK_SLURS, Sid::MASK_TIES, Sid::LYRICS_STACKING_ORDER}) {
             if (style_sid_is_470_compatible(score->style(), sid, plan.features)) continue;
             auto owner = identity(*score);
             if (!owner) {
                 sink.fail_invalid(loia::move(owner.error()));
                 break;
+            }
+            if (sid == Sid::LYRICS_STACKING_ORDER) {
+                planner.warn({::engrave::export_warning_code::lyrics_stacking_style_dropped,
+                              "Score style lyricsStackingOrder was omitted. 4.70 places lyrics after pedals.", loia::move(*owner)});
+                continue;
             }
             const auto name = sid == Sid::MASK_SLURS ? "maskSlurs" : "maskTies";
             planner.warn({::engrave::export_warning_code::mask_style_dropped,

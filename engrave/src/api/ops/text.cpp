@@ -173,7 +173,8 @@ Result<Step> prepare_lyric(EditContext &, Target anchor, loia::String text, cons
         lyric->set_track(cr->track());
         lyric->set_property(Pid::VERSE, number);
         lyric->set_property(Pid::SYLLABIC, int(syllabic));
-        lyric->set_property(Pid::LYRIC_TICKS, melisma);
+        // A fresh lyric already has zero ticks. Setting the property schedules melisma cleanup.
+        if (melisma.is_not_zero()) lyric->set_property(Pid::LYRIC_TICKS, melisma);
         lyric->set_xml_text(muse::text_ops::from_utf8(escape_text_ampersands(text)));
         for (const auto &setting : props)
             if (setting.pid != Pid::VERSE) set_setting(*lyric, setting);

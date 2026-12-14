@@ -119,6 +119,7 @@ struct AudioRenderResult {
     float peak_sample = 0.f;       // Post-master, before encoding.
     loia::u64 clipped_samples = 0; // Individual channel samples exceeding full scale or non-finite.
     loia::u64 nonfinite_samples = 0;
+    bool float_wav = false;
     loia::Optional<ExportWarning> clipping_warning() const;
 };
 

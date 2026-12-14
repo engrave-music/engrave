@@ -393,7 +393,9 @@ void Lyrics::remove_invalid_segments() {
     const ChordRest *end_chord = score()->find_cr(end_tick(), track());
     const ChordRest *last_chord_rest = meas ? meas->last_chord_rest(track()) : nullptr;
     if (end_chord == last_chord_rest && last_chord_rest && last_chord_rest->has_following_jump_item()) return;
-    if (chord_rest() && source_melisma() && ticks_ < chord_rest()->ticks()) {
+    // A zero-length BEGIN/MIDDLE is a hyphen, even while the next syllable is
+    // missing. Only a shortened, explicitly timed melisma needs this repair.
+    if (chord_rest() && ticks_.is_not_zero() && ticks_ < chord_rest()->ticks()) {
         set_ticks(Fraction(0, 1));
         if (LyricsLine *separ = resolve(separator_)) {
             separator_ = {};

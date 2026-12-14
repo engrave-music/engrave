@@ -125,6 +125,9 @@ Result<mu::engraving::EngravingObject *> element_at(mu::engraving::Measure &meas
             if (annotation->is_fret_diagram()) annotation = mu::engraving::to_fret_diagram(annotation)->harmony();
             if (!annotation || !matches(*annotation, *ref.type)) continue;
             const auto scope = annotation_scope(*annotation);
+            // Specific system aliases remain addressable from any staff. A generic
+            // text selector on a lower staff addresses that staff's own markings.
+            if (scope == MarkScope::SYSTEM && at.staff > 0 && *ref.type == "text") continue;
             if (scope != MarkScope::SYSTEM &&
                 (annotation->staff_idx() != static_cast<loia::usize>(at.staff) || (ref.voice_explicit && annotation->track() != track)))
                 continue;

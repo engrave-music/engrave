@@ -211,8 +211,9 @@ loia::Optional<ExportWarning> AudioRenderResult::clipping_warning() const {
     } else {
         const double peak = 20.0 * loia::log10(static_cast<double>(peak_sample));
         warning.peak_dbfs = peak;
-        warning.message =
-            loia::format("Post-master peak {:.3f} dBFS, {} samples above full scale. Reduce master_volume_db.", peak, clipped_samples);
+        warning.message = loia::format("Post-master peak {:.3f} dBFS, {} samples exceeded 0 dBFS. ", peak, clipped_samples);
+        warning.message +=
+            float_wav ? "32-bit float WAV preserved these samples unclipped. Integer PCM or MP3 would clip." : "Reduce master_volume_db.";
     }
     return warning;
 }
@@ -227,7 +228,8 @@ Result<AudioRenderResult> PreparedAudio::run(loia::StrView output_path, loia::Op
     if (cancelled) poll = [fn = *cancelled] { return fn(); };
     LOIA_TRY_LET(const auto rendered, music::run_prepared_audio((*impl_)->render, path, loia::move(poll)));
     return AudioRenderResult{rendered.bytes,       rendered.frames,          rendered.duration_secs,
-                             rendered.peak_sample, rendered.clipped_samples, rendered.nonfinite_samples};
+                             rendered.peak_sample, rendered.clipped_samples, rendered.nonfinite_samples,
+                             rendered.float_wav};
 }
 
 Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {

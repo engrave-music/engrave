@@ -373,6 +373,43 @@ TEST("Export470/ReopenedFiveScoreWithSlurAndTieDropsOnlyMaskStyles") {
     REQUIRE(g_engine->open(archive->bytes));
 }
 
+TEST("Export470/LyricStackingIsAVisualLossOnly") {
+    auto src = five_00_text(write470_fixture());
+    insert_before(src, "</Chord>", "<Lyrics><text>blue</text></Lyrics>");
+    auto doc = g_engine->open(as_bytes(src));
+    REQUIRE(doc);
+    auto &master = master_of(**doc);
+    constexpr auto sid = mu::engraving::Sid::LYRICS_STACKING_ORDER;
+    const auto out = export_470(**doc);
+    REQUIRE(out, "{}", out.error().message);
+    REQUIRE(out->warnings.size() == 1u);
+    const auto &warning = out->warnings.front();
+    CHECK(warning.code == "B470_LYRICS_STACKING_STYLE_DROPPED");
+    REQUIRE(warning.object);
+    CHECK(warning.object->kind == "score");
+    CHECK(warning.object->id == master.eid().to_string());
+    CHECK(!as_text(out->bytes).contains("<lyricsStackingOrder>"));
+    auto reopened = g_engine->open(out->bytes);
+    REQUIRE(reopened);
+    const auto music = (*reopened)->read_music({});
+    REQUIRE(music);
+    const auto &marks = music->measures.front().markings;
+    REQUIRE(marks.size() == 1u);
+    CHECK(loia::get<engrave::LyricMark>(marks.front().payload).text == "blue");
+    CHECK(master_of(**reopened).style().style_v(sid).to_int() == 0);
+    CHECK(master.style().style_v(sid).to_int() == 1);
+    const auto strict =
+        (*doc)->export_score_with_warnings({.format = engrave::Format::MSCZ, .native_version = "4.70", .fail_on_loss = true});
+    REQUIRE(!strict);
+    CHECK(strict.error().code == ErrorCode::UNSUPPORTED);
+    REQUIRE(strict.error().export_warnings.size() == 1u);
+    CHECK(strict.error().export_warnings.front().code == warning.code);
+    master.style().set(sid, 0);
+    const auto neutral = export_470(**doc);
+    REQUIRE(neutral);
+    CHECK(neutral->warnings.empty());
+}
+
 TEST("Export470/StyleDowngradeNeutralityAndRefusals") {
     using namespace mu::engraving;
     // Preserved legacy style fields + inactive MASK_TIES stripped.
@@ -586,6 +623,8 @@ TEST("Export470/FeatureRefusalsAndDormantFieldHandling") {
         INFO("{}", c.label);
         auto doc = g_engine->open(as_bytes(c.xml));
         REQUIRE(doc, "{}", doc.error().message.c_str());
+        // Isolate the feature refusal from the independent lyric stacking warning.
+        master_of(**doc).style().set(Sid::LYRICS_STACKING_ORDER, 0);
         expect_470_refused(**doc, c.detail, "B470_UNSUPPORTED_FEATURE", c.object_id, true, c.single);
     }
 
@@ -606,13 +645,17 @@ TEST("Export470/FeatureRefusalsAndDormantFieldHandling") {
             k_rest_measure,
             R"(<PartialLyricsLine><eid>D_D</eid><track>0</track><startTick>0/1</startTick><ticks>1/2</ticks><centerBetweenStaves>auto</centerBetweenStaves></PartialLyricsLine>)")));
         loia::XmlDocument xml;
-        REQUIRE((doc && export_470_parsed(**doc, xml)));
+        REQUIRE(doc);
+        master_of(**doc).style().set(Sid::LYRICS_STACKING_ORDER, 0);
+        REQUIRE(export_470_parsed(**doc, xml));
         CHECK(!(xml.find_descendant("PartialLyricsLine").child("centerBetweenStaves")));
     }
     {
         auto doc = g_engine->open(as_bytes(lyric_xml("off", false)));
         loia::XmlDocument xml;
-        REQUIRE((doc && export_470_parsed(**doc, xml)));
+        REQUIRE(doc);
+        master_of(**doc).style().set(Sid::LYRICS_STACKING_ORDER, 0);
+        REQUIRE(export_470_parsed(**doc, xml));
         CHECK(xml.find_descendant("Lyrics").child("centerBetweenStaves").child_value() == loia::StrView("off"));
     }
     {

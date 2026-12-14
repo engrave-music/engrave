@@ -2241,6 +2241,38 @@ TEST("Symmetry/GraceAnchorsCannotReplacePrincipalMarkings") {
     CHECK(find_mark(window->measures.front(), "B_V"));
 }
 
+TEST("Symmetry/LyricSyllablesSurviveIndividualEditsAndBatches") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    REQUIRE(!refused((*doc)->edit(make_batch(single(0, 60), single(1, 62), single(2, 64), single(3, 65)))));
+    constexpr const char *names[] = {"begin", "middle", "end", "single"};
+    constexpr const char *words[] = {"glo", "ri", "a", "blue"};
+    for (int i = 0; i < 4; ++i) {
+        REQUIRE(!refused((*doc)->edit(make_batch(AddText{onset(i).at, "lyric", words[i], LyricOptions{0, names[i]}}))));
+        const auto window = (*doc)->read_music({});
+        REQUIRE(window);
+        CHECK(loia::get<LyricMark>(window->measures.front().markings.back().payload).syllabic == names[i]);
+    }
+    const auto mark = [&](int i) {
+        return AddMarking{.type = "lyric", .anchor = onset(i), .text = words[i], .verse = 1, .syllabic = names[i]};
+    };
+    REQUIRE(!refused((*doc)->edit(make_batch(mark(0), mark(1), mark(2), mark(3)))));
+    auto copy = reload(**doc);
+    REQUIRE(copy);
+    for (auto *score : {doc->get(), copy->get()}) {
+        const auto window = score->read_music({});
+        REQUIRE(window);
+        const auto &marks = window->measures.front().markings;
+        REQUIRE(marks.size() == 8u);
+        for (int i = 0; i < 8; ++i) {
+            const auto &lyric = loia::get<LyricMark>(marks[i].payload);
+            CHECK(lyric.verse == i % 2);
+            CHECK(lyric.text == words[i / 2]);
+            CHECK(lyric.syllabic == names[i / 2]);
+        }
+    }
+}
+
 TEST("Symmetry/LyricStylesFillHolesAndSelectorsFollowVerseOrder") {
     auto doc = blank_pair();
     REQUIRE(doc);

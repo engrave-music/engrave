@@ -841,7 +841,9 @@ engrave::Result<AudioRenderStats> run_prepared_audio(PreparedAudioRender &prepar
                             *size,
                             session->levels().peak_sample,
                             session->levels().clipped_samples,
-                            session->levels().nonfinite_samples};
+                            session->levels().nonfinite_samples,
+                            render.format == EngineAudioFormat::WAV &&
+                                render.soundtrack_format.sample_format == AudioSampleFormat::FLOAT32};
 }
 
 engrave::Result<AudioRenderStats> export_score_audio(EngineAudio &audio, MasterScore *master, const AudioRenderRequest &request) {

@@ -55,6 +55,7 @@ struct EnterNotes {
     Fraction duration; // of a whole note, e.g. {1, 4} for a quarter
     loia::Vec<Pitch> pitches;
     PitchDomain pitch_mode = PitchDomain::Concert;
+    bool replace_graces = false; // Phrase entry supplies the entire grace sequence.
 };
 
 // Native grace spellings with fixed values carry the written denominator in their name.
@@ -87,6 +88,7 @@ struct EnterDrums {
     EntryAddress at;
     Fraction duration;
     loia::Vec<DrumKey> keys;
+    bool replace_graces = false;
 };
 
 // Sets the pitch and the spelling of a note through the engine's own pitch change,
