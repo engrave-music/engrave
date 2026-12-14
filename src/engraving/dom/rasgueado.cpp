@@ -109,7 +109,7 @@ PropertyValue Rasgueado::property_default_impl(Pid property_id) const {
         case Pid::BEGIN_LINE_ARROW_HEIGHT:
         case Pid::BEGIN_LINE_ARROW_WIDTH:
         case Pid::END_LINE_ARROW_HEIGHT:
-        case Pid::END_LINE_ARROW_WIDTH: return 0.0;
+        case Pid::END_LINE_ARROW_WIDTH: return Spatium(0.0);
 
         default: return TextLineBase::property_default_impl(property_id);
     }
