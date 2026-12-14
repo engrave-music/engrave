@@ -141,7 +141,7 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
     const auto selected = select_score(*st.master, options.score);
     if (!selected) return loia::Unexpected(selected.error());
     if (!native && options.format != Format::MIDI) st.ensure_layout(**selected);
-    music::ExportOptions backend;
+    music::ScoreWriteOptions backend;
     backend.excerpt_id = *excerpt;
     backend.standalone_score = true;
     backend.midi_expand_repeats = options.midi_expand_repeats;

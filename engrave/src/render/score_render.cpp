@@ -115,7 +115,7 @@ struct RasterOut {
 };
 
 engrave::Result<loia::Vec<loia::u8>> render_impl(const EngineContext &engine, mu::engraving::Score *score, RenderFormat format,
-                                                 const ExportOptions &options, RasterOut *raster) {
+                                                 const RenderRequest &options, RasterOut *raster) {
     const auto poll = [&] { return options.cancelled && options.cancelled(); };
     if (poll()) return loia::Unexpected(engrave::Error{engrave::ErrorCode::CANCELLED, "render cancelled"});
     using namespace mu::engraving;
@@ -288,17 +288,17 @@ engrave::Result<loia::Vec<loia::u8>> render_impl(const EngineContext &engine, mu
 } // namespace
 
 engrave::Result<loia::Vec<loia::u8>> render_score(const EngineContext &engine, mu::engraving::Score *score, RenderFormat format,
-                                                  const ExportOptions &options) {
-    return render_impl(engine, score, format, options, nullptr);
+                                                  const RenderRequest &request) {
+    return render_impl(engine, score, format, request, nullptr);
 }
 
-engrave::Result<PngRaster> rasterize_png(const EngineContext &engine, mu::engraving::Score *score, const ExportOptions &options) {
+engrave::Result<PngRaster> rasterize_png(const EngineContext &engine, mu::engraving::Score *score, const RenderRequest &request) {
     RasterOut out;
-    auto drawn = render_impl(engine, score, RenderFormat::PNG, options, &out);
+    auto drawn = render_impl(engine, score, RenderFormat::PNG, request, &out);
     if (!drawn) return loia::Unexpected(loia::move(drawn.error()));
     PngRaster raster;
     raster.surface_ = out.surface;
-    raster.page = options.page;
+    raster.page = request.page;
     raster.dpi = out.dpi;
     raster.raster_seconds = out.seconds;
     return raster;

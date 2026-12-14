@@ -662,7 +662,7 @@ engrave::Op runtime_fail_op(loia::usize op_index = 0) {
 loia::String native_source_bytes(engrave::Document &doc) {
     auto exported =
         music::export_native_score(engrave::DocAccess::context(doc), *engrave::DocAccess::master_score(doc), engrave::Format::MSCX,
-                                   music::ExportOptions{.standalone_score = true, .transaction_snapshot = true});
+                                   music::ScoreWriteOptions{.standalone_score = true, .transaction_snapshot = true});
     CHECK(exported, "{}", (exported ? "" : exported.error().message.c_str()));
     return exported ? loia::String(reinterpret_cast<const char *>(exported->data()), exported->size()) : loia::String{};
 }

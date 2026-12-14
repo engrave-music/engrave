@@ -67,8 +67,9 @@ int export_probe(int argc, char **argv, loia::Optional<loia::Box<engrave::Engine
     using namespace muse::audio;
     const loia::String dir(argv[4]);
     if (!engrave::fs::create_directories(dir).is_ok()) return fail("cannot create output directory");
-    music::AudioRenderRequest request;
-    request.output_path = engrave::fs::join(dir, "audio.wav");
+    const loia::String output_path = engrave::fs::join(dir, "audio.wav");
+    engrave::AudioOptions options;
+    int excerpt_id = -1;
     int rate = 44100, cancel_phase = 0, cancel_poll = 1, mute_part = -1;
     bool measure = false;
     for (int i = 5; i < argc; ++i) {
@@ -89,9 +90,9 @@ int export_probe(int argc, char **argv, loia::Optional<loia::Box<engrave::Engine
         if (arg == "--rate") {
             if (!parse_int(rate)) return 1;
         } else if (arg == "--no-repeats")
-            request.use_repeats = false;
+            options.use_repeats = false;
         else if (arg == "--no-reverb")
-            request.reverb = false;
+            options.reverb = false;
         else if (arg == "--measure")
             measure = true;
         else if (arg == "--cancel-phase") {
@@ -101,7 +102,7 @@ int export_probe(int argc, char **argv, loia::Optional<loia::Box<engrave::Engine
         } else if (arg == "--mute-part") {
             if (!parse_int(mute_part)) return 1;
         } else if (arg == "--excerpt") {
-            if (!parse_int(request.excerpt_id)) return 1;
+            if (!parse_int(excerpt_id)) return 1;
         } else {
             loia::eprintln("unknown option: {}", arg);
             return 1;
@@ -126,18 +127,20 @@ int export_probe(int argc, char **argv, loia::Optional<loia::Box<engrave::Engine
         music::initialize_engine_audio(context.audio(), music::EngineAudioSetup{loia::Vec<loia::String>::of(loia::String(argv[2])), rate});
     if (!initialized) return fail(initialized.error().message.c_str());
     // Keep diagnostic projections complete, including muted tracks. Measurements exercise normal export.
-    request.full_playback = !measure;
-    if (request.excerpt_id >= 0) {
+    music::AudioRenderDebugHooks hooks;
+    hooks.full_playback = !measure;
+    hooks.remove_on_encoder_failure = false;
+    if (excerpt_id >= 0) {
         if (auto res = music::generate_score_excerpts(master); !res.has_value()) {
             return fail(res.error().message.c_str());
         }
     }
-    auto tracks_res = music::engine_audio_tracks(master, request.excerpt_id);
+    auto tracks_res = music::engine_audio_tracks(master, excerpt_id);
     if (!tracks_res) return fail(tracks_res.error().message.c_str());
     const auto &tracks = *tracks_res;
-    request.tracks.resize(tracks.size());
+    loia::Vec<music::ResolvedTrackMix> track_mixes(tracks.size());
     for (loia::usize i = 0; i < tracks.size(); ++i)
-        if (static_cast<int>(tracks[i].part_index) == mute_part) request.tracks[i].muted = true;
+        if (static_cast<int>(tracks[i].part_index) == mute_part) track_mixes[i].mix.mute = true;
     test::PlaybackCapture::ids.clear();
     Dump a, b, c;
     if (!measure) {
@@ -171,7 +174,7 @@ int export_probe(int argc, char **argv, loia::Optional<loia::Box<engrave::Engine
     loia::Vec<double> release_batches;
     release_batches.reserve(1024);
     int polls = 0;
-    request.cancelled = [&] {
+    const auto cancel = [&] {
         if (measure && OfflineCancellation::phase == OfflineCancellation::Phase::EVENT_RELEASE) {
             const auto now = Clock::now();
             if (release_poll != loia::TimePoint{}) release_batches.push_back(milliseconds(release_poll, now));
@@ -189,6 +192,7 @@ int export_probe(int argc, char **argv, loia::Optional<loia::Box<engrave::Engine
         }
         return false;
     };
+    options.cancelled = engrave::FnRef<bool()>(cancel);
 #ifdef ENGRAVE_PLAYBACK_COUNTING
     install_allocation_hooks();
     // Allocation data cover only export, including teardown, excluding import/bootstrap/capture.
@@ -196,7 +200,8 @@ int export_probe(int argc, char **argv, loia::Optional<loia::Box<engrave::Engine
     test::AllocationMetrics::enabled = true;
 #endif
     const auto start = Clock::now();
-    const auto result = music::export_score_audio(context.audio(), master, request);
+    const auto result =
+        music::export_score_audio(context.audio(), master, output_path, options, track_mixes.as_span(), excerpt_id, {}, hooks);
     const auto returned = Clock::now();
     test::AllocationMetrics::enabled = false;
     test::PlaybackCapture::track = {};

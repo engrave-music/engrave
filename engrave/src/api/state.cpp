@@ -173,7 +173,7 @@ Result<DocumentState::Snapshot> DocumentState::capture_snapshot(loia::Optional<l
     budget.working = 16 * static_cast<loia::u64>(remaining);
     Snapshot snapshot;
     auto exported = music::export_native_score(**engine->context, score_master, Format::MSCZ,
-                                               music::ExportOptions{.transaction_snapshot = true, .compress = false});
+                                               music::ScoreWriteOptions{.transaction_snapshot = true, .compress = false});
     if (budget.failed() || !budget.poll()) return stopped();
     if (!exported) return loia::Unexpected(Error{ErrorCode::IO, loia::format("cannot capture the snapshot: {}", exported.error().message)});
     snapshot.bytes = loia::move(*exported);

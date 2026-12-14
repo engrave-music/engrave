@@ -107,13 +107,12 @@ TEST("AudioInternal/RenderAudioRestoresCallerDenormalState") {
                                           loia::format("engrave-denormal-{}.wav", loia::env::current_pid()));
     for (const auto entry_mode : {decltype(Fp::read()){0}, Fp::k_denormal_mask}) {
         INFO("{}", entry_mode);
-        music::AudioRenderRequest request;
-        request.output_path = output;
+        engrave::AudioOptions options;
         const auto entry = (restore.state & ~Fp::k_denormal_mask) | entry_mode;
         const auto callback_rounding = (entry ^ Fp::k_rounding_bit) & Fp::k_rounding_bit;
         Fp::write(entry);
         int polls = 0;
-        request.cancelled = [&] {
+        const auto cancel = [&] {
             const auto current = Fp::read();
             if (polls < 2) {
                 CHECK((current & Fp::k_denormal_mask) == entry_mode);
@@ -123,6 +122,7 @@ TEST("AudioInternal/RenderAudioRestoresCallerDenormalState") {
             Fp::write((current & ~(Fp::k_denormal_mask | Fp::k_rounding_bit)) | callback_rounding);
             return false;
         };
+        options.cancelled = engrave::FnRef<bool()>(cancel);
         int observed_events = 0;
         music::set_engine_audio_midi_event_hook(audio, [&](const auto &, loia::u64) {
             CHECK(polls > 0);
@@ -131,7 +131,7 @@ TEST("AudioInternal/RenderAudioRestoresCallerDenormalState") {
             CHECK((current & Fp::k_rounding_bit) == callback_rounding);
             ++observed_events;
         });
-        const auto rendered = music::export_score_audio(audio, master, request);
+        const auto rendered = music::export_score_audio(audio, master, output, options);
         const auto current = Fp::read();
         Fp::write(restore.state);
         music::set_engine_audio_midi_event_hook(audio, {});
@@ -217,15 +217,14 @@ TEST("AudioInternal/FlatPlanConstructionFailureDestroysTracksAndRecovers") {
     REQUIRE(FluidTrack::live_instances() == 0);
     auto &audio = engrave::DocAccess::context(document).audio();
     auto *master = engrave::DocAccess::master_score(document);
-    music::AudioRenderRequest request;
-    request.output_path = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), "engrave-plan-fault.wav");
+    const auto output = engrave::fs::join(engrave::fs::temp_directory_path().value_or("."), "engrave-plan-fault.wav");
     for (int count : {0, 1}) {
         struct Reset {
             ~Reset() { OfflineRenderSession::fail_after_tracks = -1; }
         } reset;
 
         OfflineRenderSession::fail_after_tracks = count;
-        const auto failed = music::export_score_audio(audio, master, request);
+        const auto failed = music::export_score_audio(audio, master, output);
         REQUIRE(!failed);
         CHECK(failed.error().code == engrave::ErrorCode::ENGINE_FAILURE);
         CHECK(FluidTrack::live_instances() == 0);
@@ -598,9 +597,7 @@ TEST("AudioInternal/MidiHookKeepsSynthesisSerialAndOrdered") {
             const auto *words = event.midi20_words();
             events.emplace_back(words[0], words[1], frame);
         });
-        music::AudioRenderRequest request;
-        request.output_path = path;
-        const auto result = music::export_score_audio(audio, master, request);
+        const auto result = music::export_score_audio(audio, master, path);
         music::set_engine_audio_midi_event_hook(audio, {});
         CHECK(result, "{}", result.error().message.c_str());
         const auto bytes = engrave::fs::read_file_bytes(path).value_or(loia::Vec<loia::u8>{});
@@ -658,9 +655,8 @@ TEST("AudioInternal/ParallelSynthesisMatchesSerialAcrossRoundingModesAndSrandSee
         CHECK(::fesetround(FE_TONEAREST) == 0);
         set_audio_threads(document, threads);
         bool flipped = false;
-        music::AudioRenderRequest request;
-        request.output_path = path;
-        request.cancelled = [&]() -> bool {
+        engrave::AudioOptions options;
+        const auto cancel = [&]() -> bool {
             if (!flipped && muse::audio::OfflineCancellation::phase == muse::audio::OfflineCancellation::Phase::SYNTHESIS) {
                 flipped = true;
                 CHECK(::fesetround(FE_TOWARDZERO) == 0);
@@ -669,7 +665,8 @@ TEST("AudioInternal/ParallelSynthesisMatchesSerialAcrossRoundingModesAndSrandSee
             }
             return false;
         };
-        const auto res = music::export_score_audio(audio, master, request);
+        options.cancelled = engrave::FnRef<bool()>(cancel);
+        const auto res = music::export_score_audio(audio, master, path, options);
         CHECK(res, "{}", res.error().message.c_str());
         CHECK(flipped, "threads={}", threads);
         CHECK(::fegetround() == FE_TOWARDZERO, "threads={}", threads);
@@ -764,12 +761,6 @@ loia::String temp_output(loia::StrView stem, const char *extension) {
                              loia::format("{}-{}{}", stem, loia::env::current_pid(), extension));
 }
 
-music::AudioRenderRequest request_for(loia::StrView path) {
-    music::AudioRenderRequest request;
-    request.output_path = loia::String(path);
-    return request;
-}
-
 loia::Vec<char> read_file(loia::StrView path) {
     const auto data = engrave::fs::read_file_string(path).value_or(loia::String{});
     return loia::Vec<char>(data.begin(), data.end());
@@ -862,17 +853,20 @@ TEST("AudioInternal/AsyncEncoderStaysOnOneThreadAndReportsFailures") {
             INFO("threads={} mode={}", threads, static_cast<int>(mode));
             EncoderRecord record;
             record.mode = mode;
-            auto request = request_for(path);
-            request.encoder_factory = [&record](const muse::audio::SoundTrackFormat &format, muse::io::IODevice &device) {
+            engrave::AudioOptions options;
+            music::AudioRenderDebugHooks hooks;
+            hooks.remove_on_encoder_failure = false;
+            hooks.encoder_factory = [&record](const muse::audio::SoundTrackFormat &format, muse::io::IODevice &device) {
                 return loia::make_box<RecordingEncoder>(format, device, record);
             };
             int polls = 0;
-            request.cancelled = [&] {
+            const auto cancel = [&] {
                 CHECK(loia::this_thread::id() == owner);
                 ++polls;
                 return false;
             };
-            const auto result = music::export_score_audio(audio, master, request);
+            options.cancelled = engrave::FnRef<bool()>(cancel);
+            const auto result = music::export_score_audio(audio, master, path, options, {}, -1, {}, hooks);
             CHECK(result.has_value() == (mode == Mode::OK));
             if (!result) {
                 CHECK(result.error().code == engrave::ErrorCode::ENGINE_FAILURE);
@@ -894,11 +888,12 @@ TEST("AudioInternal/AsyncEncoderStaysOnOneThreadAndReportsFailures") {
             EncoderRecord record;
             record.mode = Mode::ENCODE_FAILS;
             record.end_also_fails = true;
-            auto request = request_for(path);
-            request.encoder_factory = [&record](const muse::audio::SoundTrackFormat &format, muse::io::IODevice &device) {
+            music::AudioRenderDebugHooks hooks;
+            hooks.remove_on_encoder_failure = false;
+            hooks.encoder_factory = [&record](const muse::audio::SoundTrackFormat &format, muse::io::IODevice &device) {
                 return loia::make_box<RecordingEncoder>(format, device, record);
             };
-            const auto result = music::export_score_audio(audio, master, request);
+            const auto result = music::export_score_audio(audio, master, path, {}, {}, -1, {}, hooks);
             REQUIRE(!result);
             CHECK(result.error().code == engrave::ErrorCode::ENGINE_FAILURE);
             CHECK(record.ended == 1);
@@ -907,22 +902,25 @@ TEST("AudioInternal/AsyncEncoderStaysOnOneThreadAndReportsFailures") {
         // An over-budget short write reports RESOURCE_LIMIT and deletes the file.
         {
             EncoderRecord record;
-            auto request = request_for(path);
-            request.max_bytes = 1024;
-            request.encoder_factory = [&record](const muse::audio::SoundTrackFormat &format, muse::io::IODevice &device) {
+            engrave::AudioOptions options;
+            options.max_bytes = 1024;
+            music::AudioRenderDebugHooks hooks;
+            hooks.remove_on_encoder_failure = false;
+            hooks.encoder_factory = [&record](const muse::audio::SoundTrackFormat &format, muse::io::IODevice &device) {
                 return loia::make_box<RecordingEncoder>(format, device, record);
             };
-            const auto result = music::export_score_audio(audio, master, request);
+            const auto result = music::export_score_audio(audio, master, path, options, {}, -1, {}, hooks);
             REQUIRE(!result);
             CHECK(result.error().code == engrave::ErrorCode::RESOURCE_LIMIT, "{}", result.error().message.c_str());
             CHECK(!engrave::fs::exists(path));
         }
         // A factory that returns no encoder fails cleanly.
-        auto request = request_for(path);
-        request.encoder_factory = [](const muse::audio::SoundTrackFormat &, muse::io::IODevice &) {
+        music::AudioRenderDebugHooks null_hooks;
+        null_hooks.remove_on_encoder_failure = false;
+        null_hooks.encoder_factory = [](const muse::audio::SoundTrackFormat &, muse::io::IODevice &) {
             return loia::Optional<loia::Box<RecordingEncoder>>{};
         };
-        const auto result = music::export_score_audio(audio, master, request);
+        const auto result = music::export_score_audio(audio, master, path, {}, {}, -1, {}, null_hooks);
         REQUIRE(!result);
         CHECK(result.error().code == engrave::ErrorCode::ENGINE_FAILURE);
         loia::ignore = engrave::fs::remove(path);
@@ -954,13 +952,14 @@ TEST("AudioInternal/CancellationAcrossAllPhasesAndPublicationRecovers") {
     for (const Phase target : {Phase::PLAYBACK_MODEL, Phase::SEQUENCER, Phase::EVENT_RELEASE, Phase::SYNTHESIS, Phase::ENCODING}) {
         INFO("{}", static_cast<int>(target));
         bool observed = false;
-        auto request = request_for(path);
-        request.cancelled = [&] {
+        engrave::AudioOptions options;
+        const auto cancel = [&] {
             CHECK(loia::this_thread::id() == owner);
             if (muse::audio::OfflineCancellation::phase == target) observed = true;
             return observed;
         };
-        const auto result = music::export_score_audio(audio, master, request);
+        options.cancelled = engrave::FnRef<bool()>(cancel);
+        const auto result = music::export_score_audio(audio, master, path, options);
         CHECK(observed);
         REQUIRE(!result);
         CHECK(result.error().code == engrave::ErrorCode::CANCELLED);
@@ -974,12 +973,15 @@ TEST("AudioInternal/CancellationAcrossAllPhasesAndPublicationRecovers") {
         for (const bool final_flush : {false, true}) {
             bool cancelled = false;
             int encoded = 0, writes = 0;
-            auto request = request_for(path);
-            request.cancelled = [&] { return cancelled; };
-            request.encoder_factory = [&](const muse::audio::SoundTrackFormat &f, muse::io::IODevice &d) {
+            engrave::AudioOptions options;
+            const auto cancel = [&] { return cancelled; };
+            options.cancelled = engrave::FnRef<bool()>(cancel);
+            music::AudioRenderDebugHooks hooks;
+            hooks.remove_on_encoder_failure = false;
+            hooks.encoder_factory = [&](const muse::audio::SoundTrackFormat &f, muse::io::IODevice &d) {
                 return loia::make_box<CancellingEncoder>(f, d, cancelled, final_flush, encoded, writes);
             };
-            const auto result = music::export_score_audio(audio, master, request);
+            const auto result = music::export_score_audio(audio, master, path, options, {}, -1, {}, hooks);
             REQUIRE(!result);
             CHECK(result.error().code == engrave::ErrorCode::CANCELLED);
             CHECK(!engrave::fs::exists(path));
@@ -1061,13 +1063,15 @@ TEST("AudioInternal/ParallelAndAsyncEncodeCancellationDrainsAndReusesWorkers") {
             ~ReleaseOnExit() { r.release(); }
         } release_guard{record};
 
-        auto request = request_for(path);
-        request.encoder_factory = [&record](const muse::audio::SoundTrackFormat &f, muse::io::IODevice &d) {
+        engrave::AudioOptions options;
+        music::AudioRenderDebugHooks hooks;
+        hooks.remove_on_encoder_failure = false;
+        hooks.encoder_factory = [&record](const muse::audio::SoundTrackFormat &f, muse::io::IODevice &d) {
             return loia::make_box<RecordingEncoder>(f, d, record);
         };
         int phase_polls = 0;
         bool fired = false;
-        request.cancelled = [&]() -> bool {
+        const auto cancel = [&]() -> bool {
             CHECK(loia::this_thread::id() == owner);
             const auto phase = muse::audio::OfflineCancellation::phase;
             const bool armed = hold ? phase == Phase::ENCODING : phase == Phase::SYNTHESIS && record.blocks.load() >= 3;
@@ -1076,7 +1080,8 @@ TEST("AudioInternal/ParallelAndAsyncEncodeCancellationDrainsAndReusesWorkers") {
             record.release();
             return true;
         };
-        const auto cancelled_render = music::export_score_audio(audio, master, request);
+        options.cancelled = engrave::FnRef<bool()>(cancel);
+        const auto cancelled_render = music::export_score_audio(audio, master, path, options, {}, -1, {}, hooks);
         REQUIRE(!cancelled_render);
         CHECK(cancelled_render.error().code == engrave::ErrorCode::CANCELLED);
         CHECK(fired);
@@ -1581,19 +1586,22 @@ struct PlaybackComparison {
     PlaybackWork scoped;
     loia::Vec<loia::Pair<muse::midi::Event, loia::u64>> midi;
     loia::Vec<char> wav;
-    music::AudioRenderStats stats;
+    engrave::AudioRenderResult stats;
+    double play_time_secs = 0.0;
 };
 
 // Run the identical mix through the full and scoped master-score walks. Capture the
 // model before lowering, then compare every MIDI word, frame position and encoded byte.
-PlaybackComparison compare_playback(engrave::Document &document, music::AudioRenderRequest request, loia::usize expected_synths) {
+PlaybackComparison compare_playback(engrave::Document &document, const engrave::AudioOptions &options,
+                                    loia::Span<const music::ResolvedTrackMix> tracks, int excerpt_id, loia::usize expected_synths) {
     auto &audio = engrave::DocAccess::context(document).audio();
     auto *master = engrave::DocAccess::master_score(document);
     const RemoveFile out{temp_output("engrave-scoped-playback", ".wav")};
     PlaybackComparison result;
     const auto render = [&](bool full, PlaybackWork &work) {
-        request.full_playback = full;
-        request.inspect_playback = [&](const mu::engraving::PlaybackScore &score) {
+        music::AudioRenderDebugHooks hooks;
+        hooks.full_playback = full;
+        hooks.inspect_playback = [&](const mu::engraving::PlaybackScore &score) {
             work.calls = score.renderer_calls;
             const auto *metronome = score.find(mu::engraving::playback_metronome_track_id());
             REQUIRE(metronome);
@@ -1611,10 +1619,11 @@ PlaybackComparison compare_playback(engrave::Document &document, music::AudioRen
         music::set_engine_audio_midi_event_hook(audio,
                                                 [&](const muse::midi::Event &event, loia::u64 frame) { midi.emplace_back(event, frame); });
         const auto reset = loia::make_defer([&] { music::set_engine_audio_midi_event_hook(audio, {}); });
-        auto prepared = music::prepare_score_audio(audio, master, request);
+        auto prepared = music::prepare_score_audio(audio, master, options, tracks, excerpt_id, {}, hooks);
         REQUIRE(prepared, "{}", prepared.error().message.c_str());
         CHECK(prepared->synth_track_count() == expected_synths);
-        const auto run = music::run_prepared_audio(*prepared, out.path, {});
+        const double play_time = prepared->play_time_secs();
+        const auto run = music::run_prepared_audio(*prepared, out.path);
         REQUIRE(run, "{}", run.error().message.c_str());
         auto wav = read_file(out.path);
         REQUIRE(!wav.empty());
@@ -1622,12 +1631,13 @@ PlaybackComparison compare_playback(engrave::Document &document, music::AudioRen
         CHECK(midi.empty() == (expected_synths == 0));
         if (full) {
             result.stats = *run;
+            result.play_time_secs = play_time;
             result.midi = loia::move(midi);
             result.wav = loia::move(wav);
         } else {
             CHECK(run->frames == result.stats.frames);
-            CHECK(run->duration_secs == result.stats.duration_secs);
-            CHECK(run->play_time_secs == result.stats.play_time_secs);
+            CHECK(run->seconds == result.stats.seconds);
+            CHECK(play_time == result.play_time_secs);
             CHECK(wav == result.wav);
             CHECK(midi == result.midi);
         }
@@ -1679,9 +1689,8 @@ TEST("AudioInternal/SkipsSynthInstantiationForMutedExcludedAndNoteFreeTracks") {
 
     // Default mix: 3 playable parts instantiate synths; Metronome, ChordSymbols, and rest-only Part 4 are skipped.
     {
-        music::AudioRenderRequest request;
-        request.tracks.resize(tracks.size());
-        auto prepared = music::prepare_score_audio(audio, master, request);
+        loia::Vec<music::ResolvedTrackMix> mix(tracks.size());
+        auto prepared = music::prepare_score_audio(audio, master, {}, mix.as_span());
         REQUIRE(prepared, "{}", prepared.error().message.c_str());
         CHECK(prepared->synth_track_count() == 3u);
 #ifdef ENGRAVE_PLAYBACK_HARNESS
@@ -1694,31 +1703,25 @@ TEST("AudioInternal/SkipsSynthInstantiationForMutedExcludedAndNoteFreeTracks") {
 
     // Explicitly muting Part 2 leaves 2 active synths.
     {
-        music::AudioRenderRequest request;
-        request.tracks.resize(tracks.size());
-        request.tracks[*part2_idx].muted = true;
-        auto prepared = music::prepare_score_audio(audio, master, request);
+        loia::Vec<music::ResolvedTrackMix> mix(tracks.size());
+        mix[*part2_idx].mix.mute = true;
+        auto prepared = music::prepare_score_audio(audio, master, {}, mix.as_span());
         REQUIRE(prepared, "{}", prepared.error().message.c_str());
         CHECK(prepared->synth_track_count() == 2u);
     }
 
     // Soloing Part 1, muting Parts 2+3, and rendering Excerpt 0 (Part 1) must each instantiate 1 synth
     // and produce byte-identical WAV output.
-    music::AudioRenderRequest solo_p1;
-    solo_p1.tracks.resize(tracks.size());
-    solo_p1.tracks[*part1_idx].solo = true;
+    loia::Vec<music::ResolvedTrackMix> solo_p1(tracks.size());
+    solo_p1[*part1_idx].mix.solo = true;
 
-    music::AudioRenderRequest mute_p2_p3;
-    mute_p2_p3.tracks.resize(tracks.size());
-    mute_p2_p3.tracks[*part2_idx].muted = true;
-    mute_p2_p3.tracks[*part3_idx].muted = true;
+    loia::Vec<music::ResolvedTrackMix> mute_p2_p3(tracks.size());
+    mute_p2_p3[*part2_idx].mix.mute = true;
+    mute_p2_p3[*part3_idx].mix.mute = true;
 
-    music::AudioRenderRequest excerpt_p1;
-    excerpt_p1.excerpt_id = 0;
-
-    const auto solo = compare_playback(document, loia::move(solo_p1), 1);
-    const auto muted = compare_playback(document, loia::move(mute_p2_p3), 1);
-    const auto excerpt = compare_playback(document, loia::move(excerpt_p1), 1);
+    const auto solo = compare_playback(document, {}, solo_p1.as_span(), -1, 1);
+    const auto muted = compare_playback(document, {}, mute_p2_p3.as_span(), -1, 1);
+    const auto excerpt = compare_playback(document, {}, {}, 0, 1);
     CHECK(solo.wav == muted.wav);
     CHECK(solo.wav == excerpt.wav);
     CHECK(solo.midi == muted.midi);
@@ -1737,41 +1740,36 @@ TEST("AudioInternal/SkipsSynthInstantiationForMutedExcludedAndNoteFreeTracks") {
     CHECK(excerpt.scoped.tracks == 1u);
 
     // A solo on an always-muted chord track still force-mutes the instrument tracks.
-    music::AudioRenderRequest chord_solo;
-    chord_solo.tracks.resize(tracks.size());
-    for (loia::usize i = 0; i < tracks.size(); ++i) chord_solo.tracks[i].solo = tracks[i].chord_symbols;
-    const auto chords = compare_playback(document, loia::move(chord_solo), 0);
+    loia::Vec<music::ResolvedTrackMix> chord_solo(tracks.size());
+    for (loia::usize i = 0; i < tracks.size(); ++i) chord_solo[i].mix.solo = tracks[i].chord_symbols;
+    const auto chords = compare_playback(document, {}, chord_solo.as_span(), -1, 0);
     CHECK(chords.scoped.tracks == 0u);
     CHECK(chords.scoped.calls == 0u);
 
     // Note-free Part 4 unmuted vs explicitly muted produces identical WAV and MIDI.
-    music::AudioRenderRequest p4_muted;
-    p4_muted.tracks.resize(tracks.size());
-    p4_muted.tracks[*part4_idx].muted = true;
-    const auto unmuted = compare_playback(document, {}, 3);
-    const auto rest_muted = compare_playback(document, loia::move(p4_muted), 3);
+    loia::Vec<music::ResolvedTrackMix> p4_muted(tracks.size());
+    p4_muted[*part4_idx].mix.mute = true;
+    const auto unmuted = compare_playback(document, {}, {}, -1, 3);
+    const auto rest_muted = compare_playback(document, {}, p4_muted.as_span(), -1, 3);
     CHECK(unmuted.wav == rest_muted.wav);
     CHECK(unmuted.midi == rest_muted.midi);
 
     // The excerpt can hide a part without removing it from its public mix.
     auto *excerpt_part = master->excerpts().front()->excerpt_score()->parts().front();
     excerpt_part->set_show(false);
-    music::AudioRenderRequest hidden;
-    hidden.excerpt_id = 0;
-    hidden.tracks.resize(1);
-    hidden.tracks.front().solo = true;
-    const auto invisible = compare_playback(document, loia::move(hidden), 0);
+    loia::Vec<music::ResolvedTrackMix> hidden(1);
+    hidden.front().mix.solo = true;
+    const auto invisible = compare_playback(document, {}, hidden.as_span(), 0, 0);
     CHECK(invisible.scoped.tracks == 0u);
     CHECK(invisible.scoped.calls == 0u);
     excerpt_part->set_show(true);
 
     // Invalid SoundFont index on a muted track must still be rejected before skipping.
     {
-        music::AudioRenderRequest invalid_font;
-        invalid_font.tracks.resize(tracks.size());
-        invalid_font.tracks[*part2_idx].muted = true;
-        invalid_font.tracks[*part2_idx].soundfont = 99;
-        auto prepared = music::prepare_score_audio(audio, master, invalid_font);
+        loia::Vec<music::ResolvedTrackMix> invalid_font(tracks.size());
+        invalid_font[*part2_idx].mix.mute = true;
+        invalid_font[*part2_idx].soundfont = 99;
+        auto prepared = music::prepare_score_audio(audio, master, {}, invalid_font.as_span());
         REQUIRE(!prepared);
         CHECK(prepared.error().code == engrave::ErrorCode::ENGINE_FAILURE);
     }
@@ -1797,10 +1795,9 @@ TEST("AudioInternal/AllMutedAndRestOnlyScoresEmitExactSilentAudioWithZeroSynths"
     REQUIRE(tracks_res, "{}", tracks_res.error().message.c_str());
     const auto &tracks = *tracks_res;
 
-    music::AudioRenderRequest silent;
-    silent.tracks.resize(tracks.size());
-    for (auto &track : silent.tracks) track.muted = true;
-    const auto muted = compare_playback(document, loia::move(silent), 0);
+    loia::Vec<music::ResolvedTrackMix> silent(tracks.size());
+    for (auto &track : silent) track.mix.mute = true;
+    const auto muted = compare_playback(document, {}, silent.as_span(), -1, 0);
     CHECK(muted.full.calls >= 3u);
     CHECK(muted.scoped.tracks == 0u);
     CHECK(muted.scoped.notes == 0u);
@@ -1815,21 +1812,20 @@ TEST("AudioInternal/AllMutedAndRestOnlyScoresEmitExactSilentAudioWithZeroSynths"
         INFO("{}", thread_count);
         set_audio_threads(document, thread_count);
 
-        music::AudioRenderRequest all_muted;
-        all_muted.tracks.resize(tracks.size());
-        for (auto &t : all_muted.tracks) t.muted = true;
+        loia::Vec<music::ResolvedTrackMix> all_muted(tracks.size());
+        for (auto &t : all_muted) t.mix.mute = true;
 
         const RemoveFile out{temp_output("engrave-all-muted", ".wav")};
-        auto prepared = music::prepare_score_audio(audio, master, all_muted);
+        auto prepared = music::prepare_score_audio(audio, master, {}, all_muted.as_span());
         REQUIRE(prepared, "{}", prepared.error().message.c_str());
         CHECK(prepared->synth_track_count() == 0u);
 #ifdef ENGRAVE_PLAYBACK_HARNESS
         CHECK(muse::audio::synth::FluidTrack::live_instances() == 0);
 #endif
-        const auto run = music::run_prepared_audio(*prepared, out.path, {});
+        const auto run = music::run_prepared_audio(*prepared, out.path);
         REQUIRE(run, "{}", run.error().message.c_str());
         CHECK(run->frames == unmuted_result->frames);
-        CHECK_NEAR(run->duration_secs, unmuted_result->seconds, 1e-9);
+        CHECK_NEAR(run->seconds, unmuted_result->seconds, 1e-9);
 
         const auto bytes = read_file(out.path);
         const auto data = find_wav_data_chunk(bytes);
@@ -1869,7 +1865,7 @@ TEST("AudioInternal/AllMutedAndRestOnlyScoresEmitExactSilentAudioWithZeroSynths"
         music::test::g_engine->open(loia::as_bytes(loia::Span<const char>(rest_only.data(), rest_only.size())), open_options);
     REQUIRE(opened_rest, "{}", opened_rest.error().message.c_str());
     auto &rest_doc = **opened_rest;
-    const auto rest = compare_playback(rest_doc, {}, 0);
+    const auto rest = compare_playback(rest_doc, {}, {}, -1, 0);
     CHECK(rest.scoped.calls == 0u);
     CHECK(rest.stats.frames == unmuted_result->frames);
     const auto &rest_bytes = rest.wav;
@@ -1902,10 +1898,9 @@ TEST("AudioInternal/ScopedInstrumentChangeAtMeasureRepeatUsesSourceInstrument") 
     REQUIRE(tracks->size() == 2u);
     REQUIRE((*tracks)[0].part_id == (*tracks)[1].part_id);
     for (loia::usize selected = 0; selected < tracks->size(); ++selected) {
-        music::AudioRenderRequest request;
-        request.tracks.resize(tracks->size());
-        request.tracks[selected].solo = true;
-        const auto capture = compare_playback(document, loia::move(request), 1);
+        loia::Vec<music::ResolvedTrackMix> mix(tracks->size());
+        mix[selected].mix.solo = true;
+        const auto capture = compare_playback(document, {}, mix.as_span(), -1, 1);
         CHECK(capture.full.notes == 41u);
         CHECK(capture.scoped.tracks == 1u);
         CHECK(capture.scoped.notes == ((*tracks)[selected].instrument_id == "viola" ? 33u : 8u));
@@ -1919,26 +1914,25 @@ TEST("AudioInternal/ScopedAutomationAndMeasurelessTailMatchFullModel") {
     auto &document = **opened;
     const AutomaticAudioThreads restore{document};
     set_audio_threads(document, 1);
-    const auto expanded = compare_playback(document, {}, 1);
+    const auto expanded = compare_playback(document, {}, {}, -1, 1);
     CHECK(expanded.scoped.dynamics > 1u);
     CHECK(expanded.scoped.dynamics == expanded.full.dynamics);
-    music::AudioRenderRequest muted;
-    muted.tracks.resize(1);
-    muted.tracks.front().muted = true;
-    const auto silent = compare_playback(document, loia::move(muted), 0);
+    loia::Vec<music::ResolvedTrackMix> muted(1);
+    muted.front().mix.mute = true;
+    const auto silent = compare_playback(document, {}, muted.as_span(), -1, 0);
     CHECK(silent.full.dynamics == expanded.full.dynamics);
     CHECK(silent.scoped.dynamics == 0u);
     CHECK(silent.scoped.calls == 0u);
     CHECK(silent.stats.frames == expanded.stats.frames);
-    music::AudioRenderRequest linear;
+    engrave::AudioOptions linear;
     linear.use_repeats = false;
-    const auto once = compare_playback(document, loia::move(linear), 1);
+    const auto once = compare_playback(document, linear, {}, -1, 1);
     CHECK(expanded.stats.frames > once.stats.frames);
     CHECK(expanded.scoped.notes > once.scoped.notes);
     auto *master = engrave::DocAccess::master_score(document);
     master->delete_measures(master->first_measure(), master->last_measure());
     REQUIRE(!master->first_measure());
-    const auto empty = compare_playback(document, {}, 0);
+    const auto empty = compare_playback(document, {}, {}, -1, 0);
     CHECK(empty.stats.frames == 132300u);
     CHECK(empty.scoped.tracks == 0u);
     CHECK(empty.scoped.calls == 0u);

@@ -567,7 +567,7 @@ TEST("Audio/ScoreAudioMixDefaultsDosGuardsForceMuteAndInstrumentChange") {
     const auto &output = mix.tracks.at({"1", "piano"});
     CHECK(output.volume_db == -6.125);
     CHECK(output.balance == 0.0);
-    CHECK(output.muted);
+    CHECK(output.mute);
     CHECK(!output.solo);
 
     // 2. Hostile 100-deep JSON and >1 MiB uncompressed entry DoS guards.
@@ -576,14 +576,18 @@ TEST("Audio/ScoreAudioMixDefaultsDosGuardsForceMuteAndInstrumentChange") {
     const loia::String huge = loia::String::repeated(' ', 1024 * 1024 + 16);
     CHECK(music::score_audio_mix_defaults(detail::make_audiosettings_zip({huge.data(), huge.size()})).is_neutral());
 
-    // 3. derive_force_mute silences non-solo tracks and marks mix non-neutral.
-    music::AudioMix forced;
-    forced.tracks.push_back({0, music::AudioOutputParams{.solo = true}});
-    forced.tracks.push_back({1, music::AudioOutputParams{}});
-    music::derive_force_mute(forced);
-    CHECK(!forced.tracks[0].output.force_mute);
-    CHECK(forced.tracks[1].output.force_mute);
-    CHECK(!music::is_neutral_mix(forced));
+    // 3. Default mix mutes chord-symbol tracks and preserves solo/mute state.
+    music::ScoreAudioMixDefaults defaults;
+    defaults.tracks.emplace(music::TrackIdentityKey{"1", "piano"}, engrave::AudioMix{.solo = true});
+    auto track_infos = loia::Vec<music::ScoreAudioTrackInfo>::of(
+        music::ScoreAudioTrackInfo{.part_id = "1", .instrument_id = "piano"},
+        music::ScoreAudioTrackInfo{.part_id = "1", .instrument_id = "chords", .chord_symbols = true});
+    const auto resolved = music::score_audio_default_mix(defaults, track_infos.as_span());
+    CHECK(!defaults.is_neutral());
+    REQUIRE(resolved.tracks.size() == 2u);
+    CHECK(resolved.tracks[0].solo);
+    CHECK(!resolved.tracks[0].mute);
+    CHECK(resolved.tracks[1].mute);
 
     // 4. Instrument changes expose one track per instrument sharing the part identity.
     const auto changed_path = engrave::fs::join(engrave::test::source_root(), "src/engraving/tests/instrumentchange_data/change-ref.mscx");

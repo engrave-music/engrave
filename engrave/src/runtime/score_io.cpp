@@ -80,7 +80,7 @@ loia::Unexpected<engrave::Error> engine_failure(loia::StrView message, const loi
     return engine_failure(loia::String(message));
 }
 
-bool write_excerpt_score(engraving::Score *score, io::IODevice &device, const ExportOptions &options, bool inline_style) {
+bool write_excerpt_score(engraving::Score *score, io::IODevice &device, const ScoreWriteOptions &options, bool inline_style) {
     auto effective_tags = score->master_score()->meta_tags();
     for (const auto &[key, value] : score->meta_tags()) effective_tags[key] = value;
     engraving::rw::WriteInOutData inout(score);
@@ -273,7 +273,7 @@ load_native_score_dir(const EngineContext &context, loia::StrView mscx_path,
 }
 
 engrave::Result<loia::Vec<loia::u8>> export_native_score(const EngineContext &context, engraving::MasterScore &master,
-                                                         engrave::Format format, const ExportOptions &options) {
+                                                         engrave::Format format, const ScoreWriteOptions &options) {
     using engrave::Format;
     mu::engraving::Score *score = &master;
     if (!options.transaction_snapshot) {

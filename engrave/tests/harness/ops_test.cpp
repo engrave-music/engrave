@@ -54,7 +54,7 @@ loia::Optional<loia::Box<engrave::Document>> make_doc(loia::StrView tmpl = "Treb
 loia::String native_source(engrave::Document &document) {
     auto exported =
         music::export_native_score(engrave::DocAccess::context(document), *engrave::DocAccess::master_score(document),
-                                   engrave::Format::MSCX, music::ExportOptions{.standalone_score = true, .transaction_snapshot = true});
+                                   engrave::Format::MSCX, music::ScoreWriteOptions{.standalone_score = true, .transaction_snapshot = true});
     CHECK(exported, "{}", exported.error().message.c_str());
     return exported ? loia::String(reinterpret_cast<const char *>(exported->data()), exported->size()) : loia::String{};
 }

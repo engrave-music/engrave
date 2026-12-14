@@ -18,12 +18,7 @@ struct _cairo_surface;
 
 export namespace music {
 
-struct ExportOptions {
-    int page = 0;
-    // PDF only: the pages the document holds, both ends inclusive. A negative
-    // last_page means the score's last page.
-    int first_page = 0;
-    int last_page = -1;
+struct ScoreWriteOptions {
     int excerpt_id = -1;
     // Public score export: write an independent score, with no links to the
     // source master and with an inline style for uncompressed master MSCX.
@@ -32,13 +27,21 @@ struct ExportOptions {
     // fonts or geometry.
     bool transaction_snapshot = false;
     bool compress = true;
+    bool midi_expand_repeats = true;
+    bool midi_export_rpns = true;
+};
+
+struct RenderRequest {
+    int page = 0;
+    // PDF only: the pages the document holds, both ends inclusive. A negative
+    // last_page means the score's last page.
+    int first_page = 0;
+    int last_page = -1;
     int png_dpi = 144;
     bool draw_page_background = false;
     bool transparent = true;
     loia::UniqueFn<bool() const> cancelled;
     loia::Optional<loia::u64> max_bytes;
-    bool midi_expand_repeats = true;
-    bool midi_export_rpns = true;
 };
 
 // These are private core helpers, not a public API. They take raw pointers to
@@ -231,12 +234,12 @@ engrave::Result<loia::Box<mu::engraving::MasterScore>>
 load_native_score_dir(const EngineContext &context, loia::StrView mscx_path,
                       loia::Optional<loia::FnRef<void(mu::engraving::MasterScore &)>> before_finish = loia::nullopt);
 engrave::Result<loia::Vec<loia::u8>> export_native_score(const EngineContext &context, mu::engraving::MasterScore &master,
-                                                         engrave::Format format, const ExportOptions &options = {});
+                                                         engrave::Format format, const ScoreWriteOptions &options = {});
 // fail_on_loss refuses any degradation warning after planning, before a byte is serialized.
 engrave::Result<engrave::ExportOutput> export_native_score_470(mu::engraving::Score &selected, engrave::Format format, bool fail_on_loss);
 
 engrave::Result<loia::Vec<loia::u8>> render_score(const EngineContext &engine, mu::engraving::Score *score, engrave::RenderFormat format,
-                                                  const ExportOptions &options = {});
+                                                  const RenderRequest &request = {});
 
 // One page drawn for PNG and not yet deflated. It owns its image surface
 // alone, so encode() may run on any one thread while the engine draws on.
@@ -265,13 +268,13 @@ struct PngRaster {
     double raster_seconds = 0, encode_seconds = 0;
 
 private:
-    friend engrave::Result<PngRaster> rasterize_png(const EngineContext &, mu::engraving::Score *, const ExportOptions &);
+    friend engrave::Result<PngRaster> rasterize_png(const EngineContext &, mu::engraving::Score *, const RenderRequest &);
     _cairo_surface *surface_ = nullptr;
 };
 
-// Draws options.page exactly as render_score(..., RenderFormat::PNG, options) does, polling
-// options.cancelled the same way, but stops before encoding.
-engrave::Result<PngRaster> rasterize_png(const EngineContext &engine, mu::engraving::Score *score, const ExportOptions &options);
+// Draws request.page exactly as render_score(..., RenderFormat::PNG, request) does, polling
+// request.cancelled the same way, but stops before encoding.
+engrave::Result<PngRaster> rasterize_png(const EngineContext &engine, mu::engraving::Score *score, const RenderRequest &request);
 bool render_timing_enabled();
 
 } // namespace music

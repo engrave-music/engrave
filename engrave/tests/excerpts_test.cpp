@@ -141,7 +141,7 @@ void test_unopened_excerpt_follows_master_edit(const music::EngineContext &conte
     EditNote::change_pitch(master, clarinet_note, 73, Tpc::TPC_C_S, Tpc::TPC_D_S);
     master->mutation_session()->end();
 
-    music::ExportOptions clarinet_excerpt;
+    music::ScoreWriteOptions clarinet_excerpt;
     clarinet_excerpt.excerpt_id = 1;
     const auto xml = music::export_native_score(context, *master, engrave::Format::MUSIC_XML, clarinet_excerpt).value();
     auto reopened = music::load_native_score(context, xml, "musicxml").value();

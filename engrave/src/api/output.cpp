@@ -135,7 +135,7 @@ struct PngEncoders {
 
 // Empty when no worker thread could start.
 loia::Optional<Result<RenderOutput>> render_png_pages(const music::EngineContext &context, mu::engraving::Score &score,
-                                                      music::ExportOptions &backend, loia::i32 first, loia::i32 last, loia::usize workers,
+                                                      music::RenderRequest &backend, loia::i32 first, loia::i32 last, loia::usize workers,
                                                       loia::Optional<loia::u64> max_bytes) {
     const auto count = static_cast<loia::usize>(last - first + 1);
     PngEncoders encoders(count, max_bytes);
@@ -265,7 +265,7 @@ Result<RenderOutput> Document::render(const RenderOptions &options) {
                     loia::format("the page range {}..{} is outside the score's 0..{}", first, last, npages - 1));
     }
 
-    music::ExportOptions backend;
+    music::RenderRequest backend;
     backend.png_dpi = options.dpi;
     backend.draw_page_background = options.background;
     backend.transparent = options.transparent;

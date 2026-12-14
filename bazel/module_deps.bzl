@@ -1126,6 +1126,7 @@ MODULE_IMPL_DEPS = {
         "@loia//:test",
     ],
     "engine_audio_probe": [
+        ":engrave_api",
         ":engrave_audio_internal_iface",
         ":engrave_fs",
         ":engrave_internal_iface",
@@ -1881,6 +1882,7 @@ SRC_IMPORTS = {
     },
     "engine_audio_probe": {
         "engrave/tests/engine_audio_probe.cpp": [
+            "engrave",
             "engrave.audio.internal",
             "engrave.engraving.dom",
             "engrave.fs",

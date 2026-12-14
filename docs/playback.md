@@ -2,7 +2,7 @@
 
 ## Thread-Safety & Lifetime Invariants
 
-- **Single active lane**: `prepare_score_audio` acquires `EngineAudio::State::render_active`; `~PreparedAudioRender` tears down the session before releasing it. Concurrent `prepare_audio`/`render_audio` returns `ErrorCode::RESOURCE_LIMIT`.
+- **Single active lane**: `prepare_score_audio` acquires `EngineAudio::State::render_active`; `~OfflineRenderJob` tears down the session before releasing it. Concurrent `prepare_audio`/`render_audio` returns `ErrorCode::RESOURCE_LIMIT`.
 - **Owner-thread teardown order**: `PreparedAudio` borrows `EngineState` without owning it so `~EngineState` never runs off the owner thread. Every `PreparedAudio` must be destroyed before the last `Engine`/`Document`, or teardown aborts.
 - **FluidSynth `NO_THREADS` contract**: SoundFont/sample loads, preset selection, and synth creation run strictly on the owner thread during setup. `FluidTrack` refuses `PROGRAM_CHANGE` while `PLAYING_OFFLINE`. Workers share the cached defsfont safely only because sample voice refcounts are atomic and tracks pin legato mode 0.
 - **Bit-identical parallel FP state**: Synthesis and encoder workers inherit the render's pinned FTZ/DAZ + rounding mode via `ScopedDenormalGuard::RenderModePin` / `WorkerScope`, and mix tracks in fixed ascending track-index order into disjoint buffers.

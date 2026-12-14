@@ -71,48 +71,44 @@ struct EngineAudio::State {
     loia::Atomic<bool> render_active{false};
 };
 
-struct PreparedAudioRender::Impl {
-    explicit Impl(EngineAudio::State &state) noexcept : state(state) {}
+OfflineRenderJob::OfflineRenderJob() noexcept = default;
 
-    ~Impl() {
-        session.reset();
-        if (owns_lane) state.render_active.store(false, loia::MemoryOrder::Release);
-    }
+OfflineRenderJob::OfflineRenderJob(OfflineRenderJob &&other) noexcept
+    : state_(loia::exchange(other.state_, nullptr)), owns_lane_(loia::exchange(other.owns_lane_, false)), session_(other.session_.take()),
+      format_(other.format_), soundtrack_format_(loia::move(other.soundtrack_format_)), render_secs_(other.render_secs_),
+      total_frames_(other.total_frames_), play_time_(other.play_time_), duration_secs_(other.duration_secs_), max_bytes_(other.max_bytes_),
+      max_write_bytes_(other.max_write_bytes_), async_encode_(other.async_encode_), timing_(other.timing_) {}
 
-    Impl(const Impl &) = delete;
-    Impl &operator=(const Impl &) = delete;
-
-    bool acquire_lane() noexcept {
-        owns_lane = !state.render_active.exchange(true, loia::MemoryOrder::Acquire);
-        return owns_lane;
-    }
-
-    EngineAudio::State &state;
-    bool owns_lane = false;
-    loia::Optional<loia::Box<engine::OfflineRenderSession>> session;
-    EngineAudioFormat format = EngineAudioFormat::WAV;
-    SoundTrackFormat soundtrack_format;
-    secs_t render_secs;
-    loia::u64 total_frames = 0;
-    double play_time = 0.0;
-    double duration_secs = 0.0;
-    loia::Optional<loia::u64> max_bytes;
-    loia::Optional<loia::u64> max_write_bytes;
-    bool async_encode = false;
-    // The preparing thread's setup timings, carried to the run's report.
-    OfflineTiming timing;
-};
-
-PreparedAudioRender::PreparedAudioRender() noexcept = default;
-PreparedAudioRender::PreparedAudioRender(PreparedAudioRender &&) noexcept = default;
-PreparedAudioRender &PreparedAudioRender::operator=(PreparedAudioRender &&) noexcept = default;
-PreparedAudioRender::~PreparedAudioRender() = default;
-
-bool PreparedAudioRender::ready() const noexcept { return impl && (*impl)->session; }
-
-loia::usize PreparedAudioRender::synth_track_count() const noexcept {
-    return impl && (*impl)->session ? (*(*impl)->session)->track_count() : 0;
+OfflineRenderJob &OfflineRenderJob::operator=(OfflineRenderJob &&other) noexcept {
+    if (this == &other) return *this;
+    session_.reset();
+    if (owns_lane_ && state_) state_->render_active.store(false, loia::MemoryOrder::Release);
+    state_ = loia::exchange(other.state_, nullptr);
+    owns_lane_ = loia::exchange(other.owns_lane_, false);
+    session_ = other.session_.take();
+    format_ = other.format_;
+    soundtrack_format_ = loia::move(other.soundtrack_format_);
+    render_secs_ = other.render_secs_;
+    total_frames_ = other.total_frames_;
+    play_time_ = other.play_time_;
+    duration_secs_ = other.duration_secs_;
+    max_bytes_ = other.max_bytes_;
+    max_write_bytes_ = other.max_write_bytes_;
+    async_encode_ = other.async_encode_;
+    timing_ = other.timing_;
+    return *this;
 }
+
+OfflineRenderJob::~OfflineRenderJob() {
+    session_.reset();
+    if (owns_lane_ && state_) state_->render_active.store(false, loia::MemoryOrder::Release);
+}
+
+bool OfflineRenderJob::ready() const noexcept { return session_.has_value(); }
+
+loia::usize OfflineRenderJob::synth_track_count() const noexcept { return session_ ? (*session_)->track_count() : 0; }
+
+double OfflineRenderJob::play_time_secs() const noexcept { return play_time_; }
 
 EngineAudio::EngineAudio(const muse::mpe::ArticulationProfilesRepository &profiles) : state_(loia::make_box<State>(profiles)) {}
 
@@ -142,28 +138,28 @@ AudioFxChain make_reverb_fx_chain() {
     return chain;
 }
 
-SoundTrackFormat make_soundtrack_format(EngineAudioFormat format, const AudioRenderRequest &request, const OutputSpec &spec) {
+SoundTrackFormat make_soundtrack_format(const engrave::AudioOptions &options, const OutputSpec &spec) {
     SoundTrackFormat result;
     result.output_spec = spec;
 
-    switch (format) {
-        case EngineAudioFormat::WAV:
+    switch (options.format) {
+        case engrave::AudioFormat::WAV:
             result.type = SoundTrackType::WAV;
             result.sample_format = AudioSampleFormat::FLOAT32;
             result.bit_rate = 0;
             break;
-        case EngineAudioFormat::FLAC:
+        case engrave::AudioFormat::FLAC:
             result.type = SoundTrackType::FLAC;
             result.sample_format = AudioSampleFormat::INT16;
             result.bit_rate = 0;
             break;
-        case EngineAudioFormat::OGG:
+        case engrave::AudioFormat::OPUS:
             // Desktop OggWriter hard-codes 128 kbps (oggwriter.cpp:42).
             result.type = SoundTrackType::OGG;
             result.sample_format = AudioSampleFormat::UNDEFINED;
             result.bit_rate = 128;
             break;
-        case EngineAudioFormat::MP3:
+        case engrave::AudioFormat::MP3:
             // Desktop default exportMp3Bitrate is 128
             // (audioexportconfiguration.cpp:44).
             result.type = SoundTrackType::MP3;
@@ -173,23 +169,23 @@ SoundTrackFormat make_soundtrack_format(EngineAudioFormat format, const AudioRen
     }
 
     // Caller overrides; the API validates them against the format.
-    if (request.bit_rate > 0) result.bit_rate = request.bit_rate;
-    if (request.bit_depth == 16)
+    if (options.bitrate_kbps > 0) result.bit_rate = options.bitrate_kbps;
+    if (options.bit_depth == 16)
         result.sample_format = AudioSampleFormat::INT16;
-    else if (request.bit_depth == 24)
+    else if (options.bit_depth == 24)
         result.sample_format = AudioSampleFormat::INT24;
-    else if (request.bit_depth == 32)
+    else if (options.bit_depth == 32)
         result.sample_format = AudioSampleFormat::FLOAT32;
 
     return result;
 }
 
-const char *audio_format_name(EngineAudioFormat format) {
+const char *audio_format_name(engrave::AudioFormat format) {
     switch (format) {
-        case EngineAudioFormat::WAV: return "WAV";
-        case EngineAudioFormat::FLAC: return "FLAC";
-        case EngineAudioFormat::OGG: return "Ogg";
-        case EngineAudioFormat::MP3: return "MP3";
+        case engrave::AudioFormat::WAV: return "WAV";
+        case engrave::AudioFormat::FLAC: return "FLAC";
+        case engrave::AudioFormat::OPUS: return "Ogg";
+        case engrave::AudioFormat::MP3: return "MP3";
     }
     return "audio";
 }
@@ -227,16 +223,16 @@ loia::String track_name(const MasterScore *master, const InstrumentTrackId &id) 
 // volume/balance/mute (audiotypes.h:435-447); solo is a desktop UI concept
 // that PlaybackController folds into `muted` before it reaches the engine
 // (playbackcontroller.cpp:1811-1824) and `forceMute` does not exist at all.
-void set_track_control(ControlParams &control, const EngineAudioTrackParams &params) {
-    control.volume = volume_db_t(static_cast<float>(params.volume_db));
-    control.balance = balance_t(static_cast<float>(params.balance));
-    control.muted = params.muted;
+void set_track_control(ControlParams &control, const engrave::AudioMix &mix) {
+    control.volume = volume_db_t(static_cast<float>(mix.volume_db));
+    control.balance = balance_t(static_cast<float>(mix.balance));
+    control.muted = mix.mute;
 }
 
-void configure_master(engine::OfflineRenderSession &context, const AudioRenderRequest &request) {
+void configure_master(engine::OfflineRenderSession &context, double master_volume_db, double master_balance) {
     // Smoothing from centre would leak the first samples into a channel silenced by the master pan.
-    context.master_control().set_immediate(volume_db_t(static_cast<float>(request.master_volume_db)),
-                                           balance_t(static_cast<float>(request.master_balance)), false);
+    context.master_control().set_immediate(volume_db_t(static_cast<float>(master_volume_db)), balance_t(static_cast<float>(master_balance)),
+                                           false);
 }
 
 static_assert(::music::k_max_worker_threads == engine::WorkerPool::k_max_workers);
@@ -424,50 +420,53 @@ loia::String engine_soundfont_resource_id(const EngineAudio &audio) { return aud
 loia::String engine_soundfont_uri(const EngineAudio &audio) { return audio.state().resources.soundfont_uri; }
 
 namespace {
-using AudioTrackPlan = loia::FlatMap<InstrumentTrackId, EngineAudioTrackParams>;
+using AudioTrackPlan = loia::FlatMap<InstrumentTrackId, ResolvedTrackMix>;
 
-engrave::Result<AudioTrackPlan> resolve_audio_tracks(MasterScore *master, const AudioRenderRequest &request, loia::usize font_count) {
-    LOIA_TRY_LET(const auto tracks, engine_audio_tracks(master, request.excerpt_id));
+engrave::Result<AudioTrackPlan> resolve_audio_tracks(MasterScore *master, int excerpt_id, loia::Span<const ResolvedTrackMix> track_mixes,
+                                                     loia::usize font_count) {
+    LOIA_TRY_LET(const auto tracks, engine_audio_tracks(master, excerpt_id));
     // Solo is a property of the complete public mix, even for hidden or chord-symbol
     // tracks. Validate every source before removing anything from that mix.
     AudioTrackPlan plan;
     bool has_solo = false;
     for (loia::usize i = 0; i < tracks.size(); ++i) {
         const auto &id = tracks[i].id;
-        const auto mix = i < request.tracks.size() ? request.tracks[i] : EngineAudioTrackParams{};
-        if (mix.soundfont >= 0 && static_cast<loia::usize>(mix.soundfont) >= font_count) {
+        const auto resolved = i < track_mixes.size() ? track_mixes[i] : ResolvedTrackMix{};
+        if (resolved.soundfont < 0 || static_cast<loia::usize>(resolved.soundfont) >= font_count) {
             return fail(ErrorCode::ENGINE_FAILURE, "track names an unknown SoundFont");
         }
-        if (id != playback_metronome_track_id() && mix.solo) has_solo = true;
-        plan.emplace(id, mix);
+        if (id != playback_metronome_track_id() && resolved.mix.solo) has_solo = true;
+        plan.emplace(id, resolved);
     }
 
     loia::FlatSet<ID> visible_parts;
-    if (request.excerpt_id >= 0) {
+    if (excerpt_id >= 0) {
         // engine_audio_tracks validated this excerpt and its ownership. An instrument
         // change present only on a visible master part keeps the old neutral mix.
-        const auto *excerpt = master->excerpts()[request.excerpt_id]->excerpt_score();
+        const auto *excerpt = master->excerpts()[excerpt_id]->excerpt_score();
         for (const Part *part : excerpt->parts()) {
             if (!part || !part->is_visible()) continue;
             visible_parts.insert(part->id());
             if (const Part *source = master->part_by_id(part->id())) {
                 for (const auto &id : source->instrument_track_id_list()) {
-                    if (id.is_valid()) plan.emplace(id, EngineAudioTrackParams{});
+                    if (id.is_valid()) plan.emplace(id, ResolvedTrackMix{});
                 }
             }
         }
     }
 
     plan.erase_if([&](const auto &entry) {
-        const auto &[id, mix] = entry;
-        return mix.muted || (has_solo && !mix.solo) || is_playback_chord_symbols_track(id) || id == playback_metronome_track_id() ||
-               (request.excerpt_id >= 0 && !visible_parts.contains(id.part_id));
+        const auto &[id, resolved] = entry;
+        return resolved.mix.mute || (has_solo && !resolved.mix.solo) || is_playback_chord_symbols_track(id) ||
+               id == playback_metronome_track_id() || (excerpt_id >= 0 && !visible_parts.contains(id.part_id));
     });
     return plan;
 }
 } // namespace
 
-engrave::Result<PreparedAudioRender> prepare_score_audio(EngineAudio &audio, MasterScore *master, const AudioRenderRequest &request) {
+engrave::Result<OfflineRenderJob> prepare_score_audio(EngineAudio &audio, MasterScore *master, const engrave::AudioOptions &options,
+                                                      loia::Span<const ResolvedTrackMix> tracks, int excerpt_id,
+                                                      const engrave::AudioMix &master_mix, const AudioRenderDebugHooks &hooks) {
     ScopedDenormalGuard denormal_guard;
     // Setup timings start from zero here and travel with the render to the run's report.
     OfflineTiming::current() = {};
@@ -479,14 +478,16 @@ engrave::Result<PreparedAudioRender> prepare_score_audio(EngineAudio &audio, Mas
         return fail(ErrorCode::ENGINE_FAILURE, "score is null");
     }
     // Declared first so a failed setup releases the lane only after the partial session is gone.
-    auto render = loia::make_box<PreparedAudioRender::Impl>(state);
-    if (!render->acquire_lane()) return fail(ErrorCode::RESOURCE_LIMIT, "another audio render is already active");
+    OfflineRenderJob job;
+    job.state_ = &state;
+    job.owns_lane_ = !state.render_active.exchange(true, loia::MemoryOrder::Acquire);
+    if (!job.owns_lane_) return fail(ErrorCode::RESOURCE_LIMIT, "another audio render is already active");
 
     bool cancelled = false;
     const auto poll = [&] {
-        if (!cancelled && request.cancelled) {
+        if (!cancelled && options.cancelled) {
             const ScopedDenormalGuard::Suspend suspend(denormal_guard);
-            cancelled = request.cancelled();
+            cancelled = (*options.cancelled)();
         }
         return cancelled;
     };
@@ -495,11 +496,11 @@ engrave::Result<PreparedAudioRender> prepare_score_audio(EngineAudio &audio, Mas
     if (poll()) return abort_setup();
 
     loia::Optional<OfflineTimer> setup_timer(loia::in_place, OfflineTiming::current().setup);
-    LOIA_TRY_LET(const auto plan, resolve_audio_tracks(master, request, state.resources.font_inputs.size()));
+    LOIA_TRY_LET(const auto plan, resolve_audio_tracks(master, excerpt_id, tracks, state.resources.font_inputs.size()));
     loia::Optional<PlaybackScope> scope;
-    if (!request.full_playback) {
+    if (!hooks.full_playback) {
         scope.emplace();
-        for (const auto &[id, mix] : plan) scope->insert(id);
+        for (const auto &[id, resolved] : plan) scope->insert(id);
     }
 
     // The export's flat MPE store, one track per walk track in id order. Sources borrow it only while
@@ -515,7 +516,7 @@ engrave::Result<PreparedAudioRender> prepare_score_audio(EngineAudio &audio, Mas
         muse::mpe::ArticulationProfileBundle profiles;
         profiles.repository = &state.profiles;
         PlaybackScoreBuilder builder{loia::move(profiles)};
-        builder.play_repeats = request.use_repeats;
+        builder.play_repeats = options.use_repeats;
         builder.metronome_enabled = false;
 #ifdef ENGRAVE_PLAYBACK_HARNESS
         if (FlatPlaybackCapture::dump_note) {
@@ -549,7 +550,7 @@ engrave::Result<PreparedAudioRender> prepare_score_audio(EngineAudio &audio, Mas
     // with muse::secs_to_msecs(), which rounds (global/types/secs.h:33), so the
     // conversion is spelled out here: the truncation is what fixes the render
     // length in whole milliseconds, and therefore the exact frame count.
-    const int last_utick = master->repeat_list(request.use_repeats).ticks();
+    const int last_utick = master->repeat_list(options.use_repeats).ticks();
     const double play_time = master->utick2utime(last_utick);
     const msecs_t total_duration_ms = msecs_t(static_cast<loia::i64>((play_time + ::music::k_playback_tail_secs) * 1000.0));
     // Compare the raw value: msecs_t is a number_t<int64_t> since 5.0 and its
@@ -571,10 +572,10 @@ engrave::Result<PreparedAudioRender> prepare_score_audio(EngineAudio &audio, Mas
     // parent applies the same projection before spawning a worker; this guard
     // also covers direct callers (engine_audio_probe, tests).
     const double duration_secs_value = static_cast<double>(total_duration_ms) / 1000.0;
-    const loia::u64 projected_bytes = projected_audio_bytes(request.format, duration_secs_value, state.sample_rate_value);
+    const loia::u64 projected_bytes = projected_audio_bytes(options.format, duration_secs_value, state.sample_rate_value);
     if (projected_bytes > ::music::k_audio_output_limit) {
         return fail(ErrorCode::RESOURCE_LIMIT, loia::format("projected {} output of {} min (~{} MiB) exceeds the 1 GiB audio export limit",
-                                                            audio_format_name(request.format), static_cast<int>(duration_secs_value / 60.0),
+                                                            audio_format_name(options.format), static_cast<int>(duration_secs_value / 60.0),
                                                             projected_bytes / (1024 * 1024)));
     }
 
@@ -582,7 +583,8 @@ engrave::Result<PreparedAudioRender> prepare_score_audio(EngineAudio &audio, Mas
     auto session = loia::make_box<engine::OfflineRenderSession>(
         output_spec(state.sample_rate_value), state.resources, (*state.services)->configuration().render_settings(),
         [&state](const midi::Event &event) { state.midi_out_port.send_event(event); });
-    configure_master(*session, request);
+    configure_master(*session, options.master_volume_db.value_or(master_mix.volume_db),
+                     options.master_balance.value_or(master_mix.balance));
     // A MIDI hook observes events in track order on this thread, and reads the frames encoded so far,
     // so it keeps synthesis and encoding serial.
     const loia::usize threads = state.midi_out_port.hook ? 1 : render_worker_threads(state.audio_threads);
@@ -591,7 +593,7 @@ engrave::Result<PreparedAudioRender> prepare_score_audio(EngineAudio &audio, Mas
         session->set_parallelism(state.synthesis_pool->get(), threads);
     }
 
-    if (request.inspect_playback) request.inspect_playback(playback);
+    if (hooks.inspect_playback) hooks.inspect_playback(playback);
     // Deterministic track order: upstream iterates the unordered track set, but
     // deterministic ids/mix order are needed for byte-identical exports. The
     // store is sorted by id.
@@ -618,12 +620,11 @@ engrave::Result<PreparedAudioRender> prepare_score_audio(EngineAudio &audio, Mas
         // track produces neither a FluidSynth voice nor a MIDI observer event.
         const auto entry = plan.find(track_id);
         if (entry == plan.end() || !events.setup.is_valid() || events.notes.empty()) continue;
-        const auto &mix = entry->second;
-        const int font = mix.soundfont < 0 ? 0 : mix.soundfont;
+        const auto &resolved = entry->second;
 
         TrackParams params;
-        params.source = state.resources.font_inputs[static_cast<loia::usize>(font)];
-        set_track_control(params.control, mix);
+        params.source = state.resources.font_inputs[static_cast<loia::usize>(resolved.soundfont)];
+        set_track_control(params.control, resolved.mix);
         params.control.muted = false;
         // Desktop adds the two Fluid default sends only for non-metronome
         // tracks (playbackcontroller.cpp:1220-1227; defaultAuxSendValue is
@@ -643,7 +644,7 @@ engrave::Result<PreparedAudioRender> prepare_score_audio(EngineAudio &audio, Mas
         // chain *params* were empty (4.7.6 mixer.cpp:507-509, 527-529), so
         // that send was discarded there; keeping it zero reproduces the
         // 4.7.6 mix bit-exactly.
-        const double send = request.reverb ? request.reverb_send : 0.0;
+        const double send = options.reverb ? options.reverb_send : 0.0;
         params.aux_sends = loia::Vec<AuxSendParams>::of(AuxSendParams{static_cast<gain_t>(send), true}, AuxSendParams{0.0f, true});
 
         const loia::String name = track_name(master, track_id);
@@ -688,42 +689,38 @@ engrave::Result<PreparedAudioRender> prepare_score_audio(EngineAudio &audio, Mas
     if (poll()) return abort_setup();
     setup_timer.reset();
 
-    render->session = loia::move(session);
-    render->format = request.format;
-    render->soundtrack_format = make_soundtrack_format(request.format, request, output_spec(state.sample_rate_value));
-    render->render_secs = render_secs;
-    render->total_frames = total_frames;
-    render->play_time = play_time;
-    render->duration_secs = duration_secs_value;
-    render->max_bytes = request.max_bytes;
-    render->max_write_bytes = request.max_write_bytes;
-    render->async_encode = threads > 1 && !engine::OfflineRenderSession::serial_only();
-    render->timing = OfflineTiming::current();
-    PreparedAudioRender prepared;
-    prepared.impl = loia::move(render);
-    return prepared;
+    job.session_ = loia::move(session);
+    job.format_ = options.format;
+    job.soundtrack_format_ = make_soundtrack_format(options, output_spec(state.sample_rate_value));
+    job.render_secs_ = render_secs;
+    job.total_frames_ = total_frames;
+    job.play_time_ = play_time;
+    job.duration_secs_ = duration_secs_value;
+    job.max_bytes_ = options.max_bytes;
+    job.max_write_bytes_ = options.max_write_bytes;
+    job.async_encode_ = threads > 1 && !engine::OfflineRenderSession::serial_only();
+    job.timing_ = OfflineTiming::current();
+    return job;
 }
 
-engrave::Result<AudioRenderStats> run_prepared_audio(PreparedAudioRender &prepared, loia::StrView output_path,
-                                                     loia::UniqueFn<bool() const> cancel,
-                                                     loia::Optional<loia::FnRef<EncoderFactory>> encoder_factory,
-                                                     bool remove_on_encoder_failure) {
+engrave::Result<engrave::AudioRenderResult> run_prepared_audio(OfflineRenderJob &job, loia::StrView output_path,
+                                                               loia::Optional<loia::FnRef<bool()>> cancel,
+                                                               const AudioRenderDebugHooks &hooks) {
     ScopedDenormalGuard denormal_guard;
     OfflineTimingReport timing_report;
-    if (!prepared.ready()) return fail(ErrorCode::ENGINE_FAILURE, "audio render was not prepared or has already run");
+    if (!job.ready()) return fail(ErrorCode::ENGINE_FAILURE, "audio render was not prepared or has already run");
     if (output_path.empty()) return fail(ErrorCode::ENGINE_FAILURE, "output path is empty");
-    PreparedAudioRender::Impl &render = **prepared.impl;
-    EngineAudio::State &state = render.state;
-    OfflineTiming::current() = render.timing;
+    EngineAudio::State &state = *job.state_;
+    OfflineTiming::current() = job.timing_;
     // A render runs once: the session is torn down on this thread before the
-    // report prints, and the EngineAudio stays held until `prepared` is destroyed.
-    loia::Box<engine::OfflineRenderSession> session = *render.session.take();
+    // report prints, and the EngineAudio stays held until `job` is destroyed.
+    loia::Box<engine::OfflineRenderSession> session = *job.session_.take();
 
     bool cancelled = false;
     const auto poll = [&] {
         if (!cancelled && cancel) {
             const ScopedDenormalGuard::Suspend suspend(denormal_guard);
-            cancelled = cancel();
+            cancelled = (*cancel)();
         }
         return cancelled;
     };
@@ -744,16 +741,19 @@ engrave::Result<AudioRenderStats> run_prepared_audio(PreparedAudioRender &prepar
         if (!removed.is_ok()) return removed.error().message;
         return loia::nullopt;
     };
-    io::StreamingFileDevice device(output_path, render.max_bytes, render.max_write_bytes, device_cancelled);
+    io::StreamingFileDevice device(output_path, job.max_bytes_, job.max_write_bytes_, device_cancelled);
 
     if (!device.open(io::IODevice::WRITE_ONLY)) {
-        return fail(ErrorCode::IO, loia::format("cannot write {} output: '{}'", audio_format_name(render.format), output_path));
+        return fail(ErrorCode::IO, loia::format("cannot write {} output: '{}'", audio_format_name(job.format_), output_path));
     }
     auto cleanup = loia::make_defer([&] {
         device.close();
         session->set_mode(ProcessMode::IDLE);
         remove_output();
     });
+
+    loia::Optional<loia::FnRef<EncoderFactory>> encoder_factory;
+    if (hooks.encoder_factory) encoder_factory.emplace(hooks.encoder_factory);
 
     // The writer owns the render loop: it sets the source to PlayingOffline,
     // renders in 4096-frame chunks, encodes them (on its encoder thread when
@@ -762,9 +762,9 @@ engrave::Result<AudioRenderStats> run_prepared_audio(PreparedAudioRender &prepar
     {
         const ScopedDenormalGuard::RenderModePin render_fp_pin(denormal_guard);
         soundtrack::SoundTrackWriter writer(
-            device, render.soundtrack_format, render.render_secs, session.get(),
+            device, job.soundtrack_format_, job.render_secs_, session.get(),
             [&state](loia::u64 frames) { state.midi_out_port.rendered_frames = frames; }, encoder_factory, poll,
-            render.async_encode ? &encoder_stop : nullptr);
+            job.async_encode_ ? &encoder_stop : nullptr);
         write_ret = writer.write();
     }
 
@@ -800,7 +800,7 @@ engrave::Result<AudioRenderStats> run_prepared_audio(PreparedAudioRender &prepar
 
     if (!write_ret || device.has_error()) {
         cleanup.dismiss();
-        if (remove_on_encoder_failure) {
+        if (hooks.remove_on_encoder_failure) {
             if (const auto remove_error = remove_output()) {
                 return fail(ErrorCode::IO, loia::format("cannot remove failed audio output: '{}': {}", output_path, *remove_error));
             }
@@ -810,13 +810,13 @@ engrave::Result<AudioRenderStats> run_prepared_audio(PreparedAudioRender &prepar
         // its message has no context. Name the format and path as well.
         const loia::StrView detail = device.has_error() ? loia::StrView(device.error_string()) : loia::StrView(write_ret.error());
         return fail(device.has_error() ? ErrorCode::IO : ErrorCode::ENGINE_FAILURE,
-                    loia::format("{} encoder failed ({}): '{}'", audio_format_name(render.format), detail, output_path));
+                    loia::format("{} encoder failed ({}): '{}'", audio_format_name(job.format_), detail, output_path));
     }
 
     const auto size = engrave::fs::file_size(output_path);
     if (!size) {
         cleanup.dismiss();
-        if (remove_on_encoder_failure) {
+        if (hooks.remove_on_encoder_failure) {
             if (const auto remove_error = remove_output()) {
                 return fail(ErrorCode::IO,
                             loia::format("cannot remove audio output after size error: '{}': {}", output_path, *remove_error));
@@ -826,7 +826,7 @@ engrave::Result<AudioRenderStats> run_prepared_audio(PreparedAudioRender &prepar
     }
     if (*size == 0) {
         cleanup.dismiss();
-        if (remove_on_encoder_failure) {
+        if (hooks.remove_on_encoder_failure) {
             if (const auto remove_error = remove_output()) {
                 return fail(ErrorCode::IO, loia::format("cannot remove empty audio output: '{}': {}", output_path, *remove_error));
             }
@@ -835,26 +835,28 @@ engrave::Result<AudioRenderStats> run_prepared_audio(PreparedAudioRender &prepar
     }
 
     cleanup.dismiss();
-    return AudioRenderStats{render.total_frames,
-                            render.play_time,
-                            render.duration_secs,
-                            *size,
-                            session->levels().peak_sample,
-                            session->levels().clipped_samples,
-                            session->levels().nonfinite_samples,
-                            render.format == EngineAudioFormat::WAV &&
-                                render.soundtrack_format.sample_format == AudioSampleFormat::FLOAT32};
+    return engrave::AudioRenderResult{
+        .bytes = *size,
+        .frames = job.total_frames_,
+        .seconds = job.duration_secs_,
+        .peak_sample = session->levels().peak_sample,
+        .clipped_samples = session->levels().clipped_samples,
+        .nonfinite_samples = session->levels().nonfinite_samples,
+        .float_wav = job.format_ == engrave::AudioFormat::WAV && job.soundtrack_format_.sample_format == AudioSampleFormat::FLOAT32,
+    };
 }
 
-engrave::Result<AudioRenderStats> export_score_audio(EngineAudio &audio, MasterScore *master, const AudioRenderRequest &request) {
-    if (request.output_path.empty()) return fail(ErrorCode::ENGINE_FAILURE, "output path is empty");
-    LOIA_TRY_LET(auto prepared, prepare_score_audio(audio, master, request));
-    loia::UniqueFn<bool() const> cancelled;
-    if (request.cancelled) cancelled = [&request] { return request.cancelled(); };
-    loia::Optional<loia::FnRef<EncoderFactory>> factory;
-    if (request.encoder_factory) factory.emplace(request.encoder_factory);
-    return run_prepared_audio(prepared, request.output_path, loia::move(cancelled), factory,
-                              /*remove_on_encoder_failure=*/false);
+engrave::Result<engrave::AudioRenderResult> export_score_audio(EngineAudio &audio, MasterScore *master, loia::StrView output_path,
+                                                               const engrave::AudioOptions &options,
+                                                               loia::Span<const ResolvedTrackMix> tracks, int excerpt_id,
+                                                               const engrave::AudioMix &master_mix, const AudioRenderDebugHooks &hooks,
+                                                               double *play_time_secs) {
+    if (output_path.empty()) return fail(ErrorCode::ENGINE_FAILURE, "output path is empty");
+    LOIA_TRY_LET(auto job, prepare_score_audio(audio, master, options, tracks, excerpt_id, master_mix, hooks));
+    const double play_time = job.play_time_secs();
+    LOIA_TRY_LET(auto result, run_prepared_audio(job, output_path, options.cancelled, hooks));
+    if (play_time_secs) *play_time_secs = play_time;
+    return result;
 }
 
 engrave::Result<loia::Vec<ScoreAudioTrackInfo>> engine_audio_tracks(MasterScore *master, int excerpt_id) {

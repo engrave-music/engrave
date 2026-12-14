@@ -150,7 +150,7 @@ loia::BTreeMap<loia::String, loia::String> unzip_entries(loia::StrView zip_bytes
 /// The engine's own MSCX of the score (or of one of its excerpts). The version it
 /// carries is the current one, so the reader that repairs ids is the one under test.
 loia::String export_mscx(engrave::Document &document, int excerpt_id) {
-    music::ExportOptions options;
+    music::ScoreWriteOptions options;
     options.excerpt_id = excerpt_id;
     auto exported = music::export_native_score(engrave::DocAccess::context(document), *engrave::DocAccess::master_score(document),
                                                engrave::Format::MSCX, options);

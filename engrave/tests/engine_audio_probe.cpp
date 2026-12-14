@@ -20,6 +20,7 @@
 
 import loia;
 import muse.audio;
+import engrave;
 import engrave.fs;
 import engrave.engraving.dom;
 import engrave.audio.internal;
@@ -80,18 +81,18 @@ loia::Expected<loia::String, loia::String> audio_format_from_path(loia::StrView 
     return loia::Unexpected(loia::String("unsupported audio extension: ") + ext);
 }
 
-loia::Expected<music::EngineAudioFormat, loia::String> parse_audio_format(loia::StrView name) {
+loia::Expected<engrave::AudioFormat, loia::String> parse_audio_format(loia::StrView name) {
     if (name == "wav") {
-        return music::EngineAudioFormat::WAV;
+        return engrave::AudioFormat::WAV;
     }
     if (name == "flac") {
-        return music::EngineAudioFormat::FLAC;
+        return engrave::AudioFormat::FLAC;
     }
     if (name == "ogg") {
-        return music::EngineAudioFormat::OGG;
+        return engrave::AudioFormat::OPUS;
     }
     if (name == "mp3") {
-        return music::EngineAudioFormat::MP3;
+        return engrave::AudioFormat::MP3;
     }
     return loia::Unexpected(loia::String("unsupported audio format: ") + name);
 }
@@ -302,19 +303,17 @@ int main(int argc, char **argv) {
 
     const auto parsed_audio_format = parse_audio_format(audio_format);
     if (!parsed_audio_format) return report_failure(parsed_audio_format.error());
-    music::AudioRenderRequest request;
-    request.format = *parsed_audio_format;
-    request.output_path = output_path_value;
-    request.excerpt_id = excerpt_id_value;
-    request.use_repeats = use_repeats_value;
-    request.tracks.resize(tracks.size());
+    engrave::AudioOptions options;
+    options.format = *parsed_audio_format;
+    options.use_repeats = use_repeats_value;
+    loia::Vec<music::ResolvedTrackMix> track_mixes(tracks.size());
     for (const int mute_part : mute_parts) {
         if (mute_part < 0 || static_cast<loia::usize>(mute_part) >= master->parts().size()) {
             return report_failure("--mute-part index is out of range");
         }
         for (loia::usize index = 0; index < tracks.size(); ++index) {
             if (tracks[index].part_index == static_cast<loia::usize>(mute_part)) {
-                request.tracks[index].muted = true;
+                track_mixes[index].mix.mute = true;
             }
         }
     }
@@ -335,15 +334,17 @@ int main(int argc, char **argv) {
                                                     }
                                                 });
     }
-    const auto result = music::export_score_audio(context.audio(), master, request);
+    double play_time_secs = 0.0;
+    const auto result = music::export_score_audio(context.audio(), master, output_path_value, options, track_mixes.as_span(),
+                                                  excerpt_id_value, {}, {.remove_on_encoder_failure = false}, &play_time_secs);
     if (capture_midi) {
         music::set_engine_audio_midi_event_hook(context.audio(), nullptr);
     }
     out.set("exportSeconds", seconds_since(export_start));
 
-    const auto stats = result.value_or(music::AudioRenderStats{});
-    out.set("playTime", stats.play_time_secs);
-    out.set("duration", stats.duration_secs);
+    const auto stats = result.value_or(engrave::AudioRenderResult{});
+    out.set("playTime", play_time_secs);
+    out.set("duration", stats.seconds);
     out.set("frames", stats.frames);
     out.set("bytes", stats.bytes);
     out.set("ok", result.has_value());
