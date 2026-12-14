@@ -81,9 +81,8 @@ Result<Step> prepare(EditContext &context, const AddPart &op) {
         // when the part is not in the score yet, which lands them at the end.
         for (loia::usize i = 0; i < templ->staff_count; ++i) {
             Staff *staff = mu::engraving::Factory::create_staff(part);
-            mu::engraving::StaffType *type = staff->staff_type(mu::engraving::Fraction(0, 1));
             master.insert_staff_tracked(staff, i);
-            staff->init(templ, type, i);
+            staff->init(templ, nullptr, i);
             context.created(staff);
         }
         return {};

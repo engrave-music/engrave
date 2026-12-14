@@ -32,6 +32,9 @@ struct NoteMusic {
     loia::Variant<PitchedNote, DrumNote> pitch;
     loia::Optional<TieLink> incoming;
     loia::Optional<TieLink> outgoing;
+    bool ghost = false;
+    bool dead = false;
+    loia::Optional<loia::String> head;
 };
 
 struct GraceMusic {
@@ -167,10 +170,11 @@ struct MeasureMusic {
     MeasureInfo measure;
     bool repeat_start = false;
     bool repeat_end = false;
-    loia::i32 repeat_count = 2;
+    loia::i32 repeat_count = 1;
     loia::Vec<SignatureInfo> signature_changes;
     loia::Vec<VoiceEvents> voices;
     loia::Vec<MarkMusic> markings;
+    loia::Optional<loia::String> layout_break;
 };
 
 struct TupletMusic {

@@ -246,22 +246,59 @@ BeatsPerSecond TempoText::tempo() const {
 //---------------------------------------------------------
 
 void TempoText::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags ps) {
-    if (id == Pid::TEMPO_FOLLOW_TEXT) {
-        EngravingObject::change_property_impl(id, v, ps);
-        if (follow_text_) {
-            update_tempo();
-        }
-    } else {
-        EngravingObject::change_property_impl(id, v, ps);
-    }
+    EngravingObject::change_property_impl(id, v, ps);
+    if (follow_text_ && (id == Pid::TEXT || id == Pid::TEMPO_FOLLOW_TEXT)) update_tempo();
 }
 
-//---------------------------------------------------------
-//   updateTempo
-//---------------------------------------------------------
+struct MetronomeNote {
+    loia::StrView unicode;
+    loia::StrView glyph;
+    loia::StrView markup;
+};
+
+static constexpr loia::Array<MetronomeNote, 5> metronome_notes = {{
+    {"♩", "\uECA5", "<sym>metNoteQuarterUp</sym>"},
+    {"♪", "\uECA7", "<sym>metNote8thUp</sym>"},
+    {"𝅗𝅥", "\uECA3", "<sym>metNoteHalfUp</sym>"},
+    {"𝅝", "\uECA2", "<sym>metNoteWhole</sym>"},
+    {"𝅘𝅥𝅯", "\uECA9", "<sym>metNote16thUp</sym>"},
+}};
+
+static loia::String tempo_xml(loia::StrView text) {
+    loia::String xml;
+    while (!text.empty()) {
+        const auto *note =
+            loia::find_if(metronome_notes.begin(), metronome_notes.end(), [&](const auto &n) { return text.starts_with(n.unicode); });
+        if (note == metronome_notes.end()) {
+            xml += text.front();
+            text.remove_prefix(1);
+            continue;
+        }
+        xml += note->markup;
+        text.remove_prefix(note->unicode.size());
+        // Only consume dots attached to a note, preserving decimal BPM and prose.
+        static constexpr loia::Array<loia::StrView, 3> dots{".", "·", "𝅭"};
+        while (!text.empty()) {
+            const auto dot = loia::find_if(dots.begin(), dots.end(), [&](auto symbol) { return text.starts_with(symbol); });
+            if (dot == dots.end()) break;
+            text.remove_prefix(dot->size());
+            xml += "<sym>metAugmentationDot</sym>";
+        }
+    }
+    return xml;
+}
+
+loia::String TempoText::readable_text() const {
+    auto text = plain_text();
+    for (const auto &note : metronome_notes) muse::text_ops::replace_in_place(text, note.glyph, note.unicode);
+    muse::text_ops::replace_in_place(text, TempoPattern::dot_glyph, ".");
+    return text;
+}
 
 void TempoText::update_tempo() {
     loia::String s = plain_text();
+    // Imported scores can still contain literal Unicode marks.
+    for (const auto &note : metronome_notes) muse::text_ops::replace_in_place(s, note.unicode, note.glyph);
     muse::text_ops::replace_in_place(s, ",", ".");
     muse::text_ops::replace_in_place(s, "<sym>space</sym>", " ");
     muse::text_ops::replace_in_place(s, "≒", "=");
@@ -344,6 +381,7 @@ PropertyValue TempoText::get_property_impl(Pid property_id) const {
 
 bool TempoText::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
+        case Pid::TEXT: set_xml_text(tempo_xml(v.value<loia::String>())); break;
         case Pid::PLAY: set_play_tempo_text(v.to_bool()); break;
         case Pid::TEMPO: set_tempo(v.value<BeatsPerSecond>()); break;
         case Pid::TEMPO_FOLLOW_TEXT: set_follow_text(v.to_bool()); break;

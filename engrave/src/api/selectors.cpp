@@ -172,7 +172,7 @@ Result<mu::engraving::EngravingObject *> element_at(mu::engraving::Measure &meas
     }
     if (!ref.index && found.size() > 1) return rejected(loia::format("{} matching '{}' elements, specify index", found.size(), *ref.type));
     const auto index = static_cast<loia::usize>(ref.index.value_or(0));
-    if (index >= found.size()) return rejected(loia::format("no matching '{}' at index {}", *ref.type, index));
+    if (index >= found.size()) return rejected(loia::format("no matching '{}' at index {} (1-based)", *ref.type, index + 1));
     return found[index];
 }
 } // namespace engrave::api

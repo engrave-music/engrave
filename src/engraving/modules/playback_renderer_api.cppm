@@ -69,6 +69,12 @@ inline RenderingContext build_rendering_ctx(const Chord *chord, const int tick_p
     return ctx;
 }
 
+inline muse::mpe::NoteAttack note_attack(const Note *note) {
+    using muse::mpe::NoteAttack;
+    if (note->dead_note()) return NoteAttack::DEAD;
+    return note->ghost() ? NoteAttack::GHOST : NoteAttack::NORMAL;
+}
+
 struct NominalNoteCtx {
     voice_idx_t voice_idx = 0;
     staff_idx_t staff_idx = 0;
@@ -77,6 +83,7 @@ struct NominalNoteCtx {
     BeatsPerSecond tempo = 0;
     muse::mpe::dynamic_level_t dynamic_level = 0;
     float user_velocity_fraction = 0.f;
+    muse::mpe::NoteAttack attack;
 
     muse::mpe::pitch_level_t pitch_level = 0;
 
@@ -86,8 +93,8 @@ struct NominalNoteCtx {
     inline explicit NominalNoteCtx(const Note *note, const RenderingContext &ctx)
         : voice_idx(note->voice()), staff_idx(note->staff_idx()), timestamp(ctx.nominal_timestamp), duration(ctx.nominal_duration),
           tempo(ctx.beats_per_second), dynamic_level(ctx.nominal_dynamic_level), user_velocity_fraction(note->user_velocity_fraction()),
-          pitch_level(note_pitch_level(note->playing_tpc(), note->playing_octave(), note->playing_tuning())), chord_ctx(ctx),
-          articulations(ctx.common_articulations) {}
+          attack(note_attack(note)), pitch_level(note_pitch_level(note->playing_tpc(), note->playing_octave(), note->playing_tuning())),
+          chord_ctx(ctx), articulations(ctx.common_articulations) {}
 
     NominalNoteCtx(const Note *, RenderingContext &&) = delete;
 };

@@ -2111,12 +2111,13 @@ bool Note::set_property_impl(Pid property_id, const PropertyValue &v) {
             if (has_links()) {
                 for (EngravingObject *score_element : link_list()) {
                     Note *note = to_note(score_element);
-                    note->set_dead_note(staff() && !staff()->is_drum_staff(tick()) && head_group_ == NoteHeadGroup::HEAD_CROSS);
+                    if (note->staff() && !note->staff()->is_drum_staff(note->tick())) {
+                        note->set_dead_note(head_group_ == NoteHeadGroup::HEAD_CROSS);
+                    }
                     note->set_head_group(head_group_);
                 }
-            } else {
-                set_dead_note(staff() && !staff()->is_drum_staff(tick()) && head_group_ == NoteHeadGroup::HEAD_CROSS);
-                set_head_group(head_group_);
+            } else if (staff() && !staff()->is_drum_staff(tick())) {
+                set_dead_note(head_group_ == NoteHeadGroup::HEAD_CROSS);
             }
             break;
         case Pid::USER_VELOCITY: set_user_velocity(v.to_int()); break;
@@ -2127,9 +2128,7 @@ bool Note::set_property_impl(Pid property_id, const PropertyValue &v) {
         case Pid::DEAD:
             set_dead_note(v.to_bool());
             if (!staff()->is_drum_staff(tick())) {
-                NoteHeadGroup head =
-                    (dead_note_ && head_group_ != NoteHeadGroup::HEAD_CROSS) ? NoteHeadGroup::HEAD_CROSS : NoteHeadGroup::HEAD_NORMAL;
-                set_head_group(head);
+                set_head_group(dead_note_ ? NoteHeadGroup::HEAD_CROSS : NoteHeadGroup::HEAD_NORMAL);
             }
             break;
         case Pid::HEAD_TYPE: set_head_type(v.value<NoteHeadType>()); break;

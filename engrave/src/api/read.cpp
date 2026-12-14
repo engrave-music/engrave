@@ -576,7 +576,7 @@ void fill_signatures(Outline &outline, Score &score) {
                 info.type = "Tempo";
                 info.tick = whole_notes(item->tick().ticks());
                 info.bpm = loia::round(tempo->tempo().val * 60.0 * 1e4) / 1e4;
-                info.text = plain_text(tempo->plain_text());
+                info.text = tempo->readable_text();
                 if (takes_id(*tempo) && tempo->eid().is_valid()) info.id = from_engine(tempo->eid());
                 outline.signatures.push_back(loia::move(info));
             }
@@ -923,16 +923,16 @@ Result<loia::Vec<PropertyRead>> Document::get(const Ref &target, const loia::Vec
                     }
                     if constexpr (loia::SameAs<T, ElementId> || loia::SameAs<T, Address>) {
                         return resolve(master, value);
-                    } else if constexpr (loia::SameAs<T, ElementAt> || loia::SameAs<T, PartIndex>) {
+                    } else if constexpr (loia::SameAs<T, ElementAt> || loia::SameAs<T, PartIndex> || loia::SameAs<T, MeasureIndex> ||
+                                         loia::SameAs<T, StaffIndex>) {
                         api::EditContext context(master);
-                        auto prepared =
-                            context.target(target, "target", loia::SameAs<T, PartIndex> ? api::Selector::PART : api::Selector::ELEMENT);
+                        auto prepared = context.property_target(target);
                         if (!prepared) return loia::Unexpected(prepared.error());
                         auto found = context.object(*prepared);
                         if (!found) return loia::Unexpected(found.error());
                         return Resolved{*found};
                     } else {
-                        return fail(ErrorCode::INVALID_ARGUMENT, "ordinal and relative selectors are only available in edit batches");
+                        return fail(ErrorCode::INVALID_ARGUMENT, "relative positions are only available in edit batches");
                     }
                 }
             },

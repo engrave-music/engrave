@@ -52,9 +52,9 @@ void warn_mismatched_ties(MasterScore &master, const loia::Vec<mu::engraving::So
 }
 
 template <class Op>
-constexpr bool requires_master_score =
-    loia::SameAs<Op, InsertMeasures> || loia::SameAs<Op, RemoveMeasures> || loia::SameAs<Op, AddPart> || loia::SameAs<Op, RemovePart> ||
-    loia::SameAs<Op, GenerateExcerpts> || loia::SameAs<Op, SetTimeSig> || loia::SameAs<Op, SetRepeatBarlines>;
+constexpr bool requires_master_score = loia::SameAs<Op, InsertMeasures> || loia::SameAs<Op, RemoveMeasures> || loia::SameAs<Op, AddPart> ||
+                                       loia::SameAs<Op, RemovePart> || loia::SameAs<Op, GenerateExcerpts> || loia::SameAs<Op, SetTimeSig> ||
+                                       loia::SameAs<Op, SetPickup> || loia::SameAs<Op, SetRepeatBarlines>;
 
 // Note, rhythm and property operations whose source mutations are classified
 // per object for scoped normalization. Every other operation keeps the
@@ -80,7 +80,7 @@ loia::Unexpected<Error> past_end(PositionError::Kind kind, loia::i32 index, loia
         case PositionError::Kind::STAFF: noun = "staff"; break;
         case PositionError::Kind::VOICE: noun = "voice"; break;
     }
-    Error error{code, loia::format("the score has no {} at index {}", noun, index)};
+    Error error{code, loia::format("the score has no {} at index {} (1-based)", noun, static_cast<loia::i64>(index) + 1)};
     error.position = PositionError{kind, {}, index, count};
     return loia::Unexpected(loia::move(error));
 }
@@ -187,6 +187,13 @@ bool can_defer_note_entry(const MasterScore &master, const Batch &batch) {
     }
 
     return true;
+}
+
+Result<Target> EditContext::property_target(const Ref &ref) const {
+    if (loia::holds_alternative<MeasureIndex>(ref)) return target(ref, "target", Selector::MEASURE);
+    if (loia::holds_alternative<StaffIndex>(ref)) return target(ref, "target", Selector::STAFF);
+    if (loia::holds_alternative<PartIndex>(ref)) return target(ref, "target", Selector::PART);
+    return target(ref, "target", Selector::ELEMENT);
 }
 
 Result<Target> EditContext::target(const Ref &ref, loia::StrView field, Selector selector) const {
@@ -634,6 +641,7 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
             failure = Error{ErrorCode::EDIT_REJECTED, loia::format("the engine refused to commit the batch: {}", prepared.error())};
         } else if (check_engine({})) {
             assign_missing_ids(master);
+            result.diagnostics.append_range(context_.diagnostics_.as_span());
             warn_mismatched_ties(master, context_.repitched_, result.diagnostics);
             auto diff = batch_id_diff(master);
             result.created = loia::move(diff.created);

@@ -358,6 +358,13 @@ loia::Expected<void, loia::String> OfflineRenderSession::process(float *out, sam
     session_signal_.process(out, frames);
     outer_master_.process(out, frames);
     outer_signal_.process(out, frames);
+    // Count interleaved samples before the encoder can clamp or quantize them.
+    const loia::usize size = frames * spec_.audio_channel_count;
+    for (loia::usize i = 0; i < size; ++i) {
+        const float magnitude = loia::fabs(out[i]);
+        peak_sample_ = loia::max(peak_sample_, magnitude);
+        clipped_samples_ += magnitude > 1.f;
+    }
     if (OfflineTiming::enabled()) OfflineTiming::current().mix += (loia::SteadyClock::now() - mix_start).as_s_f64();
     return {};
 }

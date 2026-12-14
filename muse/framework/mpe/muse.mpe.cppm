@@ -1861,6 +1861,8 @@ struct CurvePoint {
     percentage_t value = 0;
 };
 
+enum class NoteAttack { NORMAL, GHOST, DEAD };
+
 struct NoteEmitInput {
     timestamp_t nominal_timestamp = 0;
     duration_t nominal_duration = 0;
@@ -1871,6 +1873,7 @@ struct NoteEmitInput {
     double bps = 0.0;
     bool clamp_negative_timestamp = false;
     float required_velocity_fraction = 0.f;
+    NoteAttack attack = NoteAttack::NORMAL;
 };
 
 struct NoteTiming {
@@ -1894,6 +1897,7 @@ struct NoteRecord {
     pitch_level_t nominal_pitch_level = 0;
     dynamic_level_t nominal_dynamic_level = 0;
     loia::Optional<float> velocity_override;
+    float velocity_scale = 1.f; // Applied after the backend maps dynamics to velocity.
     staff_layer_idx_t staff_layer = 0;
     voice_layer_idx_t voice_layer = 0;
 };

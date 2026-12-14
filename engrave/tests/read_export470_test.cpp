@@ -345,6 +345,34 @@ TEST("Export470/InterruptsConversionAndSerializationAndRecovers") {
     CHECK(recovery->bytes == baseline->bytes);
 }
 
+TEST("Export470/ReopenedFiveScoreWithSlurAndTieDropsOnlyMaskStyles") {
+    auto doc = open_path(write470_sibling("ties.mscx"));
+    REQUIRE(doc);
+    auto &master = master_of(**doc);
+    master.style().set(mu::engraving::Sid::MASK_SLURS, true);
+    master.style().set(mu::engraving::Sid::MASK_TIES, true);
+    const auto edit = (*doc)->edit({loia::Vec<engrave::Op>::of(
+        engrave::AddSpanner{"Slur", *engrave::element_id_from_string("F_F"), *engrave::element_id_from_string("I_I"), {}})});
+    REQUIRE((edit && !edit->rejection));
+    const auto saved = (*doc)->export_score({.format = engrave::Format::MSCZ, .native_version = "5.00"});
+    REQUIRE(saved);
+    auto reopened = g_engine->open(*saved);
+    REQUIRE(reopened);
+    const auto out = export_470(**reopened);
+    REQUIRE(out, "{}", out.error().message);
+    const auto xml = as_text(out->bytes);
+    CHECK(!xml.contains("<maskSlurs>"));
+    CHECK(!xml.contains("<maskTies>"));
+    CHECK(xml.contains("<Tie>"));
+    CHECK(xml.contains("<Slur>"));
+    REQUIRE(out->warnings.size() == 2u);
+    CHECK(out->warnings[0].message.contains("maskSlurs"));
+    CHECK(out->warnings[1].message.contains("maskTies"));
+    const auto archive = export_470(**reopened, engrave::Format::MSCZ);
+    REQUIRE(archive);
+    REQUIRE(g_engine->open(archive->bytes));
+}
+
 TEST("Export470/StyleDowngradeNeutralityAndRefusals") {
     using namespace mu::engraving;
     // Preserved legacy style fields + inactive MASK_TIES stripped.
@@ -391,20 +419,29 @@ TEST("Export470/StyleDowngradeNeutralityAndRefusals") {
         CHECK(as_text(b->bytes).find("staveSharingChangeMinDistance") == loia::nullopt);
     }
 
-    // Non-neutral MASK_TIES refused on master and on embedded excerpt (naming owner EID).
+    // Active mask styles are dropped with the owning score's identity.
     {
         auto doc = open_path(write470_sibling("ties.mscx"));
         REQUIRE(doc);
         auto &master = master_of(**doc);
         master.style().set(Sid::MASK_TIES, true);
-        expect_470_refused(**doc, "maskTies", "B470_UNSUPPORTED_FEATURE", engrave::to_string(engrave::from_engine(master.eid())));
+        const auto expect_mask_loss = [](engrave::Document &doc, loia::StrView owner) {
+            const auto out = export_470(doc);
+            REQUIRE(out);
+            CHECK(!as_text(out->bytes).contains("<maskTies>"));
+            CHECK(loia::any_of(out->warnings.begin(), out->warnings.end(), [&](const auto &warning) {
+                return warning.code == "B470_MASK_STYLE_DROPPED" && warning.message.contains("maskTies") && warning.object &&
+                       warning.object->kind == "score" && warning.object->id == owner;
+            }));
+        };
+        expect_mask_loss(**doc, master.eid().to_string());
         CHECK(master.style().style_b(Sid::MASK_TIES));
 
         auto ex_doc = open_path(write470_sibling("excerpts.mscx"));
         REQUIRE(ex_doc);
         auto *ex = master_of(**ex_doc).excerpts().front()->excerpt_score();
         ex->style().set(Sid::MASK_TIES, true);
-        expect_470_refused(**ex_doc, "maskTies", "B470_UNSUPPORTED_FEATURE", ex->eid().to_string());
+        expect_mask_loss(**ex_doc, ex->eid().to_string());
     }
 
     // Multiple unmapped styles deduplicate; dashBarWidth is neutral when matching barWidth.

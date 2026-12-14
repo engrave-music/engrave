@@ -840,12 +840,13 @@ velocity_t FluidSequencer::note_velocity(const mpe::NoteRecord &note, const loia
 
     if (use_dynamic_events_) {
         float fraction = expression_curve.empty() ? 0.5f : mpe::velocity_fraction(expression_curve);
-        velocity_t result = real_round(fraction * max_supported_velocity, 0);
+        velocity_t result = real_round(fraction * max_supported_velocity * note.velocity_scale, 0);
         return loia::clamp<velocity_t>(result, 0, max_supported_velocity);
     }
 
     dynamic_level_t dynamic_level = expression_curve.empty() ? note.nominal_dynamic_level : mpe::max_amplitude_level(expression_curve);
-    return expression_level(dynamic_level) << 9; // midi::Event::scaleUp(7,16)
+    const int velocity = real_round(expression_level(dynamic_level) * note.velocity_scale, 0);
+    return velocity << 9; // midi::Event::scaleUp(7,16)
 }
 
 int FluidSequencer::expression_level(const mpe::dynamic_level_t dynamic_level) const {

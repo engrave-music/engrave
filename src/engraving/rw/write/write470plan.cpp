@@ -1533,6 +1533,20 @@ Write470Plan build_write470_plan(const Score &selected, loia::Optional<Write470V
         if (sink.stopped()) break;
         planner.connectors();
         if (sink.stopped()) break;
+        // save_470 omits both 5.00 style tags. Per-element masking is still
+        // checked independently by the notation planner.
+        for (Sid sid : loia::Array{Sid::MASK_SLURS, Sid::MASK_TIES}) {
+            if (style_sid_is_470_compatible(score->style(), sid, plan.features)) continue;
+            auto owner = identity(*score);
+            if (!owner) {
+                sink.fail_invalid(loia::move(owner.error()));
+                break;
+            }
+            const auto name = sid == Sid::MASK_SLURS ? "maskSlurs" : "maskTies";
+            planner.warn({"B470_MASK_STYLE_DROPPED", loia::format("Score style {} was omitted. 4.70 draws without masking.", name),
+                          loia::move(*owner)});
+        }
+        if (sink.stopped()) break;
         if (style) {
             auto detail = (*style)(*score, plan.features);
             if (sink.stopped()) break;

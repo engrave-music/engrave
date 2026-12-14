@@ -1583,7 +1583,9 @@ void update_percussion_notes(Chord *c, const Drumset *drumset) {
                 //! NOTE May be called too often
                 //LOGW("unmapped drum note %d", pitch);
             } else if (!note->fixed()) {
-                note->change_property(Pid::HEAD_GROUP, drumset->note_head(pitch));
+                // A kit supplies the default head. Keep non-normal heads authored
+                // on individual hits when the staff is refreshed or reopened.
+                if (note->head_group() == NoteHeadGroup::HEAD_NORMAL) note->set_head_group(drumset->note_head(pitch));
                 note->set_line(drumset->line(pitch));
             }
         }

@@ -254,6 +254,11 @@ NoteTiming compute_note_timing(const NoteEmitInput &input, const ArticulationMap
         }
         timing.actual_timestamp = 0;
     }
+    // A muted attack keeps its written spacing but sounds for at most 40 ms.
+    if (input.attack == NoteAttack::DEAD && timing.actual_duration > 0) {
+        const auto gate = loia::clamp<duration_t>(input.nominal_duration / 5, 1, 40'000);
+        timing.actual_duration = loia::min(timing.actual_duration, gate);
+    }
     return timing;
 }
 
@@ -280,6 +285,10 @@ void emit_note(TrackEvents &track, const timestamp_t group_timestamp, const Note
     record.nominal_dynamic_level = input.nominal_dynamic_level;
     if (!real_is_null(input.required_velocity_fraction)) {
         record.velocity_override = input.required_velocity_fraction;
+    } else if (input.attack == NoteAttack::GHOST) {
+        record.velocity_scale = 0.5f;
+    } else if (input.attack == NoteAttack::DEAD) {
+        record.velocity_scale = 0.6f;
     }
     record.staff_layer = input.staff_layer;
     record.voice_layer = input.voice_layer;

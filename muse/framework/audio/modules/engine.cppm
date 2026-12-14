@@ -273,12 +273,19 @@ struct OfflineRenderSession {
     // True while playback-harness capture or fault injection requires a single-threaded render.
     static bool serial_only();
 
+    inline float peak_sample() const noexcept { return peak_sample_; }
+
+    inline loia::u64 clipped_samples() const noexcept { return clipped_samples_; }
+
     inline OfflineControl &master_control() { return outer_master_; }
 
     inline loia::usize track_count() const noexcept { return tracks_.size(); }
 
     inline const loia::Optional<StoreLimit> &store_limit() const noexcept { return store_limit_; }
 private:
+    float peak_sample_ = 0.f;
+    loia::u64 clipped_samples_ = 0;
+
     struct Slot {
         loia::Vec<float> buffer;
         bool processed = false;

@@ -1,6 +1,6 @@
 """Runner for upstream engraving playback and MPE GoogleTest binaries.
 
-Asserts the pinned test inventory (94 engraving playback tests in 10 suites,
+Asserts the pinned test inventory (95 engraving playback tests in 10 suites,
 9 MPE tests in 3 suites) and fails on any failure, unexpected skip, disabled
 test, or zero-test run. Suites run serially in isolated temporary working
 directories so playback timing assertions stay uncontended.
@@ -21,7 +21,7 @@ from pathlib import Path
 from engrave_testing.paths import REPO_ROOT
 
 EXPECTED_SUITES = {
-    "engraving_playback_tests": {"total": 94, "test_suites": 10},
+    "engraving_playback_tests": {"total": 95, "test_suites": 10},
     "mpe_tests": {"total": 10, "test_suites": 3},
 }
 ALLOWED_SKIPS: set[str] = set()

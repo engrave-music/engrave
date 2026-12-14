@@ -39,6 +39,24 @@ TEST("TextParsing/TempoDurationUsesUtf8AndTablePriority") {
     CHECK(!duration.is_valid());
 }
 
+TEST("TextParsing/UnicodeMetronomeMarksKeepTheirText") {
+    auto score = loia::make_box<MasterScore>(ScoreRW::services());
+    const DeletePtr<TempoText> tempo(Factory::create_tempo_text(score->dummy()));
+    constexpr loia::Pair<loia::StrView, double> cases[] = {
+        {"♩ = 102", 1.7}, {"♪ = 120", 1.0}, {"𝅗𝅥 = 90", 3.0}, {"𝅝 = 60", 4.0}, {"𝅘𝅥𝅯 = 120", 0.5}, {"Allegro", 0.5},
+    };
+    for (const auto &[text, expected] : cases) {
+        tempo->set_xml_text(loia::String(text));
+        tempo->update_tempo();
+        CHECK_NEAR(tempo->tempo().val, expected, 1e-9);
+        CHECK(tempo->xml_text() == text);
+        // API edits store real SMuFL runs while the read model stays legible.
+        REQUIRE(tempo->set_property(Pid::TEXT, loia::String(text)));
+        CHECK(tempo->readable_text() == text);
+        if (text != "Allegro") CHECK(tempo->xml_text().starts_with("<sym>metNote"));
+    }
+}
+
 TEST("TextParsing/TempoRepeatedEquations") {
     auto score = loia::make_box<MasterScore>(ScoreRW::services());
     const DeletePtr<TempoText> tempo(Factory::create_tempo_text(score->dummy()));

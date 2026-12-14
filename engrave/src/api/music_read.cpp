@@ -357,6 +357,12 @@ Result<loia::Vec<NoteMusic>> read_notes(const Chord &chord, const Staff &staff, 
     notes.reserve(chord.notes().size());
     for (const auto *note : chord.notes()) {
         NoteMusic row{.id = music_id(*note), .incoming = tie_link(note->tie_back(), true), .outgoing = tie_link(note->tie_for(), false)};
+        row.ghost = note->ghost();
+        row.dead = note->dead_note();
+        if (note->head_group() != mu::engraving::NoteHeadGroup::HEAD_NORMAL) {
+            row.head = token(TConv::to_xml(note->head_group()));
+            if (!charge_text(budget, *row.head)) return music_limit();
+        }
         const int pitch = note->pitch();
         if (drums) {
             DrumNote drum{pitch};
@@ -367,7 +373,10 @@ Result<loia::Vec<NoteMusic>> read_notes(const Chord &chord, const Staff &staff, 
             }
             row.pitch = loia::move(drum);
         } else {
-            row.pitch = PitchedNote{pitch, api::spelling(pitch, note->tpc1()), api::spelling(pitch - transpose.chromatic, note->tpc2())};
+            // Ottavas change the octave without respelling the pitch class. Playback-only capos do not.
+            const int sounding = pitch + staff.pitch_offset(tick) + note->linked_ottava_pitch_offset();
+            row.pitch =
+                PitchedNote{sounding, api::spelling(sounding, note->tpc1()), api::spelling(pitch - transpose.chromatic, note->tpc2())};
         }
         notes.push_back(loia::move(row));
     }
@@ -478,7 +487,7 @@ Result<void> read_segment_marks(const Segment &segment, MarkRead &read) {
         if (item->is_tempo_text()) {
             if (!charge(read.budget.rows, 1)) return music_limit();
             const auto *tempo = mu::engraving::to_tempo_text(item);
-            loia::String text = tempo->plain_text();
+            loia::String text = tempo->readable_text();
             if (!charge_text(read.budget, text)) return music_limit();
             read.bar.signature_changes.push_back(
                 {"Tempo", tick, -1, {}, 0, loia::round(tempo->tempo().val * 60.0 * 1e4) / 1e4, loia::move(text), persisted_id(*tempo)});
@@ -614,6 +623,31 @@ loia::Optional<SpanDetail> read_span_detail(const Spanner &source, loia::Optiona
         detail.begin_hook || detail.end_hook)
         return detail;
     return loia::nullopt;
+}
+
+// File formats can enumerate simultaneous lines in different orders. Compare
+// musical positions and visible content only, independent of regenerated IDs.
+bool span_before(const SpanMusic &a, const SpanMusic &b) noexcept {
+    if (a.start.measure_index != b.start.measure_index) return a.start.measure_index < b.start.measure_index;
+    if (a.start.offset != b.start.offset) return a.start.offset < b.start.offset;
+    if (a.end.measure_index != b.end.measure_index) return a.end.measure_index < b.end.measure_index;
+    if (a.end.offset != b.end.offset) return a.end.offset < b.end.offset;
+    if (a.start.staff != b.start.staff) return a.start.staff < b.start.staff;
+    if (a.start.voice != b.start.voice) return a.start.voice < b.start.voice;
+    if (a.end.staff != b.end.staff) return a.end.staff < b.end.staff;
+    if (a.end.voice != b.end.voice) return a.end.voice < b.end.voice;
+    if (a.type != b.type) return a.type < b.type;
+    const auto text = [](const loia::Optional<loia::String> &s) { return s ? s->view() : loia::StrView{}; };
+    if (text(a.subtype) != text(b.subtype)) return text(a.subtype) < text(b.subtype);
+    if (!a.detail || !b.detail) return !a.detail && b.detail.has_value();
+    if (a.detail->niente != b.detail->niente) return a.detail->niente < b.detail->niente;
+    for (const auto field : loia::Array{&SpanDetail::direction, &SpanDetail::text, &SpanDetail::begin_text, &SpanDetail::continue_text,
+                                        &SpanDetail::end_text, &SpanDetail::begin_hook, &SpanDetail::end_hook}) {
+        const auto left = text((*a.detail).*field);
+        const auto right = text((*b.detail).*field);
+        if (left != right) return left < right;
+    }
+    return false;
 }
 
 Result<void> read_spans(const Score &score, Tick begin, Tick end, const loia::Vec<int> &staves, const loia::Vec<int> &voices,
@@ -776,7 +810,15 @@ Result<MusicWindow> Document::read_music(const MusicRange &range) const {
         MeasureMusic bar{{music_id(*measure), range.first_measure + index, reduced(measure->tick()), reduced(measure->ticks())},
                          measure->repeat_start(),
                          measure->repeat_end(),
-                         measure->repeat_end() ? measure->repeat_count() : 2};
+                         measure->repeat_end() ? measure->repeat_count() : 1};
+        if (measure->section_break())
+            bar.layout_break = "section";
+        else if (measure->page_break())
+            bar.layout_break = "page";
+        else if (measure->line_break())
+            bar.layout_break = "line";
+        else if (measure->no_break())
+            bar.layout_break = "nobreak";
         MarkRead marks{bar, *staves, *voices, indices, seen_links, budget, work};
         for (const auto *segment = measure->first(); segment; segment = segment->next()) {
             if (!charge(work, 1)) return music_limit();
@@ -808,6 +850,7 @@ Result<MusicWindow> Document::read_music(const MusicRange &range) const {
     }
     if (auto result = read_spans(score, begin, end, *staves, *voices, indices, window, budget, work); !result)
         return loia::Unexpected(loia::move(result.error()));
+    loia::stable_sort(window.spanners.begin(), window.spanners.end(), span_before);
     return window;
 }
 

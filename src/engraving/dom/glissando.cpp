@@ -364,7 +364,7 @@ bool Glissando::set_property_impl(Pid property_id, const PropertyValue &v) {
 PropertyValue Glissando::property_default_impl(Pid property_id) const {
     switch (property_id) {
         case Pid::GLISS_TYPE: return style().style_v(Sid::GLISSANDO_TYPE);
-        case Pid::GLISS_SHOW_TEXT: return true;
+        case Pid::GLISS_SHOW_TEXT: return style().style_v(Sid::GLISSANDO_SHOW_TEXT);
         case Pid::GLISS_STYLE: return style().style_v(get_property_style(property_id));
         case Pid::GLISS_SHIFT: return false;
         case Pid::GLISS_EASEIN:

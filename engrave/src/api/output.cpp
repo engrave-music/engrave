@@ -214,6 +214,30 @@ Result<loia::i32> Document::page_count(const ScoreSel &selection) {
     return static_cast<loia::i32>((*selected)->npages());
 }
 
+Result<loia::Vec<PageLayout>> Document::layout(const ScoreSel &selection) {
+    auto &document = DocAccess::impl(*this);
+    document.engine->check_thread();
+    LOIA_TRY_LET(auto *score, select_score(*document.project->master_score(), selection));
+    document.ensure_layout(*score);
+    loia::Vec<PageLayout> pages;
+    loia::i32 next_measure = 1;
+    for (const auto *page : score->pages()) {
+        PageLayout layout;
+        for (const auto *system : page->systems()) {
+            const auto first = next_measure;
+            for (const auto *item : system->measures()) {
+                if (!item->is_measure()) continue;
+                const auto *measure = mu::engraving::to_measure(item);
+                next_measure += measure->is_mm_rest() ? measure->mm_rest_count() : 1;
+            }
+            // Title frames also occupy systems, but contain no bars.
+            if (next_measure != first) layout.systems.push_back({first, next_measure - 1});
+        }
+        pages.push_back(loia::move(layout));
+    }
+    return pages;
+}
+
 Result<RenderOutput> Document::render(const RenderOptions &options) {
     DocAccess::impl(*this).engine->check_thread();
     if (options.format != RenderFormat::PDF && options.format != RenderFormat::PNG && options.format != RenderFormat::SVG)

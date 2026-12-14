@@ -90,6 +90,7 @@ struct Document {
     // InvalidArgument as outline() reports them; an excerpt that has never been
     // laid out is laid out first.
     Result<loia::i32> page_count(const ScoreSel &score = {});
+    Result<loia::Vec<PageLayout>> layout(const ScoreSel &score = {});
 
     // Draws pages of the selected score. InvalidArgument for an unknown format, a
     // page range outside the score, a PNG dpi outside 36..1200 or a non-default

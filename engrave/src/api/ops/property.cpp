@@ -24,7 +24,13 @@ Result<EngravingObject *> settable_object(const EditContext &context, const Targ
     auto object = context.object(target);
     if (!object) return object;
     const loia::Optional<bool> listed = settable((*object)->type_name(), pid);
-    if (!listed.has_value()) return invalid(loia::format("a {} has no property '{}'", (*object)->type_name(), name_of(pid)));
+    if (!listed.has_value()) {
+        auto message = loia::format("a {} has no property '{}'", (*object)->type_name(), name_of(pid));
+        if ((*object)->is_chord() && settable("Note", pid).has_value()) {
+            message += " (add note: 1 or pitch to target a Note inside this Chord)";
+        }
+        return invalid(loia::move(message));
+    }
     if (!*listed)
         return invalid(loia::format("'{}' of a {} is changed by structural operations only", name_of(pid), (*object)->type_name()));
     return object;
@@ -33,7 +39,7 @@ Result<EngravingObject *> settable_object(const EditContext &context, const Targ
 } // namespace
 
 Result<Step> prepare(EditContext &context, const SetProperty &op) {
-    auto target = context.target(op.target, "target", Selector::ELEMENT);
+    auto target = context.property_target(op.target);
     if (!target) return loia::Unexpected(target.error());
     const auto pid = property_id(op.property);
     if (!pid) return loia::Unexpected(pid.error());
@@ -47,6 +53,8 @@ Result<Step> prepare(EditContext &context, const SetProperty &op) {
         const auto object = settable_object(context, target, pid);
         if (!object) return loia::Unexpected(object.error());
         if (auto valid = validate_setting((*object)->type_name(), {pid, value}, *object); !valid) return valid;
+        if (pid == Pid::TIMESIG_ACTUAL && (*object)->is_measure())
+            return resize_measure(*mu::engraving::to_measure(*object), value.value<mu::engraving::Fraction>(), false);
         // A styled property that is given a value of its own stops following the style.
         const PropertyFlags flags = (*object)->property_flags(pid);
         (*object)->change_property(pid, value, flags == PropertyFlags::STYLED ? PropertyFlags::UNSTYLED : flags);
@@ -55,7 +63,7 @@ Result<Step> prepare(EditContext &context, const SetProperty &op) {
 }
 
 Result<Step> prepare(EditContext &context, const ResetProperty &op) {
-    auto target = context.target(op.target, "target", Selector::ELEMENT);
+    auto target = context.property_target(op.target);
     if (!target) return loia::Unexpected(target.error());
     const auto pid = property_id(op.property);
     if (!pid) return loia::Unexpected(pid.error());

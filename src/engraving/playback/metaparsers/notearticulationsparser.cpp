@@ -176,7 +176,9 @@ void NoteArticulationsParser::parse_playing_technique(const RenderingContext &ct
 }
 
 void NoteArticulationsParser::parse_ghost_note(const Note *note, const RenderingContext &ctx, mpe::ArticulationMap &result) {
-    if (!note->ghost() && !note->parenthesis_info()) {
+    // Explicit ghosts use NoteAttack across all instruments. Applying the
+    // profile as well would attenuate them a second time on keyboards.
+    if (note->ghost() || !note->parenthesis_info()) {
         return;
     }
 

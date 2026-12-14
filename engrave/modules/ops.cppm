@@ -110,7 +110,7 @@ struct SetDuration {
 
 // Removes an element the way Delete does in the score. What can be removed is the
 // engine's decision: a chord becomes a rest of its length, one note of a chord goes
-// alone, and a rest of the first voice stays.
+// alone. First-voice and tuplet rests are rejected. Other rests become gaps.
 struct Remove {
     Ref target;
 };
@@ -142,6 +142,12 @@ struct RemoveMeasures {
 struct SetTimeSig {
     Ref measure;
     Fraction sig; // numerator and denominator, both positive
+};
+
+// Resize a bar without changing the nominal meter and exclude it from numbering.
+struct SetPickup {
+    Fraction duration;
+    Ref measure = MeasureIndex{0};
 };
 
 // Sets the key signature at `measure`: on one staff, or on every staff of the score
@@ -179,7 +185,8 @@ struct SetRepeatBarlines {
     loia::Optional<loia::i32> count;
 };
 
-using MeasureOps = loia::Tuple<InsertMeasures, RemoveMeasures, SetTimeSig, SetKeySig, InsertClef, SetLayoutBreak, SetRepeatBarlines>;
+using MeasureOps =
+    loia::Tuple<InsertMeasures, RemoveMeasures, SetTimeSig, SetPickup, SetKeySig, InsertClef, SetLayoutBreak, SetRepeatBarlines>;
 
 // ---------------------------------------------------------------------------
 // Parts, staves, and excerpts operations
@@ -339,6 +346,7 @@ struct AddMarking {
     loia::Optional<loia::String> syllabic;
     loia::Optional<Fraction> melisma;
     loia::Vec<loia::Pair<loia::String, Value>> props;
+    loia::Optional<loia::String> scope;
 };
 
 using TextOps = loia::Tuple<AddText, Add, AddMarking>;

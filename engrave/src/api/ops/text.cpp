@@ -118,7 +118,7 @@ mu::engraving::TempoText *add_tempo_text(Score &score, Segment &segment, const l
     mu::engraving::TempoText *tempo = mu::engraving::Factory::create_tempo_text(&segment);
     tempo->set_track(0);
     tempo->set_follow_text(true);
-    tempo->set_xml_text(muse::text_ops::from_utf8(text));
+    tempo->set_property(Pid::TEXT, muse::text_ops::from_utf8(escape_text_ampersands(text)));
     score.add_element_linked(tempo);
     tempo->update_tempo();
     return tempo;
@@ -174,7 +174,7 @@ Result<Step> prepare_lyric(EditContext &, Target anchor, loia::String text, cons
         lyric->set_property(Pid::VERSE, number);
         lyric->set_property(Pid::SYLLABIC, int(syllabic));
         lyric->set_property(Pid::LYRIC_TICKS, melisma);
-        lyric->set_xml_text(muse::text_ops::from_utf8(text));
+        lyric->set_xml_text(muse::text_ops::from_utf8(escape_text_ampersands(text)));
         for (const auto &setting : props)
             if (setting.pid != Pid::VERSE) set_setting(*lyric, setting);
         cr->score()->add_element_linked(lyric);
@@ -208,7 +208,7 @@ Result<Step> prepare(EditContext &context, const AddText &op) {
             if (!added) return rejected(loia::format("the engine did not add a '{}' text here", name));
             // add_text creates the item without text; changing Pid::TEXT as a property
             // also reaches its linked copies.
-            added->change_property(Pid::TEXT, PropertyValue(muse::text_ops::from_utf8(text)));
+            added->change_property(Pid::TEXT, PropertyValue(muse::text_ops::from_utf8(escape_text_ampersands(text))));
         }
         context.created(added);
         return {};
@@ -258,12 +258,20 @@ Result<Step> prepare_add(EditContext &context, const Add &op, mu::engraving::Art
         EngravingObject *object = nullptr;
         mu::engraving::track_idx_t track;
         if (anchor.is_position() && add_pair("Segment", name)) {
-            const auto at = context.segment_track(anchor);
+            const auto at = context.position(anchor);
             if (!at) return loia::Unexpected(at.error());
-            if (at->segment->segment_type() != mu::engraving::SegmentType::CHORD_REST)
-                return invalid("anchor: a ChordRest segment is required");
-            object = at->segment;
-            track = at->track;
+            const auto *relative = loia::get_if<RelativePosition>(&anchor.ref);
+            const auto found = context.segment(*at, anchor, type == ElementType::HARMONY && relative);
+            if (!found) return loia::Unexpected(found.error());
+            // Native score readers attach Harmony to a ChordRest segment even
+            // when no voice starts a note there. Keep explicit addresses strict.
+            auto *segment = *found;
+            if (!segment)
+                segment =
+                    at->measure->ensure_segment_r(mu::engraving::SegmentType::CHORD_REST, *to_reduced_engine_fraction(relative->offset));
+            if (!segment->is_chord_rest_type()) return invalid("anchor: a ChordRest segment is required");
+            object = segment;
+            track = mu::engraving::staff2track(at->address.staff, at->address.voice);
         } else if (anchor.is_position()) {
             const auto chord = context.chord_rest_at(anchor);
             if (!chord) return loia::Unexpected(chord.error());
@@ -326,6 +334,24 @@ Result<Step> prepare_add(EditContext &context, const Add &op, mu::engraving::Art
             const auto *harmony = mu::engraving::to_harmony(created);
             if (harmony->chords().empty() || muse::text_ops::trim_unicode(harmony->xml_text()).empty())
                 return invalid("a harmony requires nonempty initial text");
+            if (harmony->harmony_type() != mu::engraving::HarmonyType::ROMAN) {
+                for (const auto *chord : harmony->chords()) {
+                    if (mu::engraving::tpc_is_valid(chord->root_tpc()) || mu::engraving::tpc_is_valid(chord->bass_tpc())) continue;
+                    context.warn(loia::format("Unrecognized harmony '{}', retained as custom text", harmony->xml_text()));
+                    break;
+                }
+            }
+            const auto *segment = mu::engraving::to_segment(object);
+            for (const auto &other : segment->measure()->segments()) {
+                if (other.rtick() != segment->rtick()) continue;
+                for (const auto *item : other.annotations()) {
+                    if (item->staff_idx() == created->staff_idx() &&
+                        (item->is_harmony() || (item->is_fret_diagram() && mu::engraving::to_fret_diagram(item)->harmony()))) {
+                        context.warn("Duplicate harmony at the same tick and staff");
+                        break;
+                    }
+                }
+            }
         }
         Score *score = created->score();
         guard.dismiss();

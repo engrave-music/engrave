@@ -28,7 +28,7 @@ void NoteEmitter::emit(const NoteEmitInput &input, const ArticulationMap &articu
 
 void NoteEmitter::emit(const NominalNoteCtx &ctx, const bool clamp_negative_timestamp) const {
     emit({ctx.timestamp, ctx.duration, static_cast<voice_layer_idx_t>(ctx.voice_idx), static_cast<staff_layer_idx_t>(ctx.staff_idx),
-          ctx.pitch_level, ctx.dynamic_level, ctx.tempo.val, clamp_negative_timestamp, ctx.user_velocity_fraction},
+          ctx.pitch_level, ctx.dynamic_level, ctx.tempo.val, clamp_negative_timestamp, ctx.user_velocity_fraction, ctx.attack},
          ctx.articulations);
 }
 } // namespace mu::engraving

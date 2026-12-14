@@ -478,6 +478,12 @@ static void update_style(EngravingItem *e) {
     bool v = e->generated();
     e->style_changed();
     e->set_generated(v);
+    // Spanner::scan_elements does not visit the semantic line. Refresh the
+    // glissando once at its start note, including before the first layout.
+    if (e->is_note()) {
+        for (auto *span : to_note(e)->spanner_for())
+            if (span->is_glissando()) span->style_changed();
+    }
 }
 
 //    must be called after every style change

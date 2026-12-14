@@ -108,6 +108,87 @@ loia::Vec<NoteSpan> collect_note_spans(const MidiTrack &track) {
     return spans;
 }
 
+TEST("ExportMidi/StaffDynamicsGivePianoHandsIndependentVelocities") {
+    auto doc = open_mscx(R"(<museScore version="5.00"><Score><Division>480</Division>
+      <Part id="1"><Staff id="1"/><Staff id="2"/><trackName>Piano</trackName>
+      <Instrument id="piano"><trackName>Piano</trackName><Channel><program value="0"/></Channel></Instrument></Part>
+      <Staff id="1"><Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+      <Chord><durationType>whole</durationType><Note><pitch>72</pitch><tpc>14</tpc></Note></Chord></voice></Measure></Staff>
+      <Staff id="2"><Measure><voice>
+      <Chord><durationType>whole</durationType><Note><pitch>48</pitch><tpc>14</tpc></Note></Chord></voice></Measure></Staff>
+      </Score></museScore>)");
+    REQUIRE(doc);
+    const auto dynamic = [](int staff, const char *value) {
+        return engrave::AddMarking{
+            .type = "dynamic", .anchor = engrave::ElementAt{.at = {{0}, staff}, .staff_explicit = true}, .value = value, .scope = "staff"};
+    };
+    const auto edit = (*doc)->edit({loia::Vec<engrave::Op>::of(dynamic(0, "f"), dynamic(1, "p"))});
+    REQUIRE((edit && !edit->rejection));
+    const auto midi = export_smf(**doc);
+    int right = 0, left = 0;
+    for (const auto &track : midi.tracks()) {
+        for (const auto &note : collect_note_spans(track)) {
+            if (note.pitch == 72) right = note.velocity;
+            if (note.pitch == 48) left = note.velocity;
+        }
+    }
+    CHECK(left > 0);
+    CHECK(right > left, "right {}, left {}", right, left);
+}
+
+TEST("ExportMidi/OttavaMatchesConcertReadbackAndPreservesWrittenSpelling") {
+    for (int shift : loia::Array{12, -12}) {
+        auto doc = open_mscx(piano_score(R"(<Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+          <Chord><durationType>whole</durationType><Note><pitch>78</pitch><tpc>20</tpc></Note></Chord></voice></Measure>)"));
+        REQUIRE(doc);
+        const auto edited =
+            (*doc)->edit({loia::Vec<engrave::Op>::of(engrave::AddMarking{.type = "ottava",
+                                                                         .start = engrave::ElementAt{.staff_explicit = true},
+                                                                         .end = engrave::MeasureIndex{0},
+                                                                         .subtype = shift > 0 ? "8va" : "8vb"})});
+        REQUIRE((edited && !edited->rejection));
+        const auto window = (*doc)->read_music({});
+        REQUIRE(window);
+        const auto &chord = loia::get<engrave::ChordMusic>(window->measures[0].voices[0].events[0].body);
+        const auto &pitch = loia::get<engrave::PitchedNote>(chord.notes[0].pitch);
+        const auto midi = export_smf(**doc);
+        REQUIRE(midi.tracks().size() == 1u);
+        const auto notes = collect_note_spans(midi.tracks()[0]);
+        REQUIRE(notes.size() == 1u);
+        CHECK(pitch.midi == notes[0].pitch);
+        CHECK(pitch.midi == 78 + shift);
+        CHECK(pitch.concert.step == engrave::StepName::F);
+        CHECK(pitch.concert.alter == 1);
+        CHECK(pitch.concert.octave == 5 + shift / 12);
+        CHECK(pitch.written.step == engrave::StepName::F);
+        CHECK(pitch.written.alter == 1);
+        CHECK(pitch.written.octave == 5);
+    }
+}
+
+TEST("ExportMidi/GhostsAreSoftAndDeadNotesAreShortWithoutChangingTheGrid") {
+    auto doc = open_mscx(piano_score(R"(<Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+      <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+      <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc><ghost>1</ghost></Note></Chord>
+      <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc><dead>1</dead></Note></Chord>
+      <Chord><durationType>quarter</durationType><Note><pitch>60</pitch><tpc>14</tpc><ghost>1</ghost><velocity>91</velocity></Note></Chord>
+      </voice></Measure>)"));
+    REQUIRE(doc);
+    const auto midi = export_smf(**doc);
+    REQUIRE(midi.tracks().size() == 1u);
+    const auto notes = collect_note_spans(midi.tracks().front());
+    REQUIRE(notes.size() == 4u);
+    const int normal = notes[0].velocity;
+    CHECK_NEAR(notes[1].velocity, normal * 0.5, 1.0);
+    CHECK_NEAR(notes[2].velocity, normal * 0.6, 1.0);
+    CHECK(notes[3].velocity == 91);
+    const int gate = notes[0].off - notes[0].on;
+    CHECK(notes[1].off - notes[1].on == gate);
+    CHECK(notes[2].off > notes[2].on);
+    CHECK(notes[2].off - notes[2].on <= gate / 10);
+    CHECK(notes[3].on - notes[2].on == notes[1].on - notes[0].on);
+}
+
 TEST("ExportMidi/OverlappingSamePitchUnisonsDoNotCutOffEarly") {
     // Measure 1: staggered overlap C4 [0..960] + C4 [480..1440]
     // Measure 2: nested overlap D4 [1920..3840] + D4 [2400..2880]

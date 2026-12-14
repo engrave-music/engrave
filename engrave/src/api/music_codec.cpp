@@ -165,7 +165,40 @@ using mu::engraving::EngravingItem;
 using mu::engraving::DirectionV;
 using mu::engraving::PlacementV;
 
+// Preserve rich text and already-escaped XML. Only a bare ampersand
+// needs quoting before the text parser sees it.
+loia::String escape_text_ampersands(loia::StrView text) {
+    const auto entity = [](loia::StrView tail) {
+        if (tail.starts_with("amp;") || tail.starts_with("lt;") || tail.starts_with("gt;") || tail.starts_with("quot;") ||
+            tail.starts_with("apos;"))
+            return true;
+        if (!tail.starts_with('#')) return false;
+        const bool hex = tail.starts_with("#x");
+        const loia::usize start = hex ? 2 : 1;
+        for (loia::usize i = start; i < tail.size(); ++i) {
+            const char c = tail[i];
+            if (c == ';') return i > start;
+            if (c >= '0' && c <= '9') continue;
+            if (!hex || !((c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) return false;
+        }
+        return false;
+    };
+    loia::String result;
+    loia::usize start = 0;
+    for (loia::usize i = 0; i < text.size(); ++i) {
+        if (text[i] != '&' || entity(text.substr(i + 1))) continue;
+        result += text.substr(start, i - start);
+        result += "&amp;";
+        start = i + 1;
+    }
+    result += text.substr(start);
+    return result;
+}
+
 Result<PropertyValue> property_value(Pid pid, const Value &value) {
+    if (pid == Pid::TEXT) {
+        if (const auto *text = loia::get_if<loia::String>(&value)) return PropertyValue(escape_text_ampersands(*text));
+    }
     if (const auto *fraction = loia::get_if<Fraction>(&value); fraction && fraction->den <= 0)
         return invalid(loia::format("{} requires a positive denominator", name_of(pid)));
     // Check the catalogue before invoking legacy enum readers. Some accept

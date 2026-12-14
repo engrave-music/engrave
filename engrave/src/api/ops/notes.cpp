@@ -5,6 +5,17 @@ import engrave.engraving.dom;
 import engrave.engraving.editing;
 
 namespace engrave::api {
+
+bool has_authored_attachments(const mu::engraving::Rest &target) {
+    for (const auto *link : target.link_list()) {
+        const auto *rest = mu::engraving::to_rest(link);
+        if (!rest->lyrics().empty() || !rest->el().empty() || rest->dead_slapped() || rest->authored_beam() ||
+            !rest->authored_overrides.entries.empty() || !rest->authored_overrides.carriers.empty())
+            return true;
+    }
+    return false;
+}
+
 namespace {
 
 using mu::engraving::Chord;
@@ -21,6 +32,42 @@ using mu::engraving::TDuration;
 using mu::engraving::Transpose;
 
 loia::Unexpected<Error> invalid(loia::String message) { return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::move(message)}); }
+
+// A requested duration may cross a barline. Each existing source event that
+// make_gap will consume must still belong entirely to its own bar.
+Result<void> check_source(const ChordRest &cr) {
+    const auto *bar = cr.measure();
+    if (!bar || cr.tick() < bar->tick() || cr.end_tick() > bar->end_tick() || cr.end_tick() <= cr.tick())
+        return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the source chord or rest does not fit its measure"});
+    return {};
+}
+
+// Entry can append measures. Lengthening an existing event only consumes
+// existing bars, and retains the source event rather than replacing it.
+Result<void> check_rhythm_span(mu::engraving::Measure *bar, mu::engraving::track_idx_t track, mu::engraving::Fraction cursor,
+                               mu::engraving::Fraction remaining, mu::engraving::Tuplet *tuplet, const ChordRest *source = nullptr) {
+    const auto *staff = bar->score()->staff(mu::engraving::track2staff(track));
+    for (; bar; bar = bar->next_measure()) {
+        const auto scale = mu::engraving::actual_ticks({1, 1}, tuplet, staff->time_stretch(cursor));
+        const auto room = (bar->end_tick() - cursor).reduced();
+        const auto needed = (remaining * scale).reduced();
+        const auto stop = needed <= room ? (cursor + needed).reduced() : bar->end_tick();
+        for (auto *segment = bar->first(mu::engraving::SegmentType::CHORD_REST); segment && segment->tick() < stop;
+             segment = segment->next(mu::engraving::SegmentType::CHORD_REST)) {
+            if (segment->tick() < cursor) continue;
+            const auto *item = segment->element(track);
+            if (!item || !item->is_chord_rest() || item == source) continue;
+            if (auto valid = check_source(*mu::engraving::to_chord_rest(item)); !valid) return valid;
+            if (item->is_rest() && has_authored_attachments(*mu::engraving::to_rest(item)))
+                return invalid("the entry would split or replace a rest with authored attachments");
+        }
+        if (needed <= room) return {};
+        remaining = (remaining - (room / scale).reduced()).reduced();
+        cursor = bar->end_tick();
+    }
+    if (source) return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the duration extends past the end of the score"});
+    return {};
+}
 
 ChordRest *rhythm_covering(mu::engraving::Measure &measure, const mu::engraving::Fraction &tick, mu::engraving::track_idx_t track) {
     EngravingItem *previous = nullptr;
@@ -166,6 +213,9 @@ Result<Step> prepare_entry(Target target, Fraction length, loia::Vec<Pitch> pitc
 
         const bool interior = measure->tick() < tick && tick < measure->end_tick();
         auto *covered = interior && (!start || !start->element(track)) ? rhythm_covering(*measure, tick, track) : nullptr;
+        if (covered) {
+            if (auto valid = check_source(*covered); !valid) return valid;
+        }
         if (covered && !covered->is_rest()) return invalid("the entry position falls inside a sounding event");
         auto *covering = covered ? mu::engraving::to_rest(covered) : nullptr;
         const bool open_voice = interior && at.voice != 0 && !measure->has_voice(track);
@@ -195,36 +245,8 @@ Result<Step> prepare_entry(Target target, Fraction length, loia::Vec<Pitch> pitc
                 if (rhythm->end_tick() > tick && rhythm->tuplet() != tuplet) return invalid("drum entry cannot cross a tuplet boundary");
             }
         }
-        auto has_authored_attachments = [](const mu::engraving::Rest *target) {
-            for (const auto *link : target->link_list()) {
-                const auto *rest = mu::engraving::to_rest(link);
-                if (!rest->lyrics().empty() || !rest->el().empty() || rest->dead_slapped() || rest->authored_beam() ||
-                    !rest->authored_overrides.entries.empty() || !rest->authored_overrides.carriers.empty())
-                    return true;
-            }
-            return false;
-        };
-        if (covering && has_authored_attachments(covering)) return invalid("the entry would split a rest with authored attachments");
-        {
-            auto remaining_span = duration;
-            auto cursor = tick;
-            for (auto *current = measure; current && remaining_span > mu::engraving::Fraction(0, 1); current = current->next_measure()) {
-                const auto scale = mu::engraving::actual_ticks({1, 1}, tuplet, staff->time_stretch(cursor));
-                const auto room = (current->end_tick() - cursor).reduced();
-                const auto needed = (remaining_span * scale).reduced();
-                const auto stop = needed <= room ? (cursor + needed).reduced() : current->end_tick();
-                for (auto *segment = current->first(mu::engraving::SegmentType::CHORD_REST); segment && segment->tick() < stop;
-                     segment = segment->next(mu::engraving::SegmentType::CHORD_REST)) {
-                    if (segment->tick() < cursor) continue;
-                    const auto *item = segment->element(track);
-                    if (item && item->is_rest() && has_authored_attachments(mu::engraving::to_rest(item)))
-                        return invalid("the entry would split or replace a rest with authored attachments");
-                }
-                if (needed <= room) break;
-                remaining_span = (remaining_span - (room / scale).reduced()).reduced();
-                cursor = current->end_tick();
-            }
-        }
+        if (covering && has_authored_attachments(*covering)) return invalid("the entry would split a rest with authored attachments");
+        if (auto valid = check_rhythm_span(measure, track, tick, duration, tuplet); !valid) return valid;
         if (covering || open_voice) {
             const auto begin = covering ? covering->tick() : measure->tick();
             const auto end = covering ? covering->end_tick() : measure->end_tick();
@@ -436,6 +458,18 @@ Result<Step> prepare(EditContext &context, const SetDuration &op) {
         if (!item) return loia::Unexpected(item.error());
         if (!(*item)->is_chord_rest()) return invalid("SetDuration changes the length of a chord or of a rest");
         ChordRest *chord_rest = mu::engraving::to_chord_rest(*item);
+        if (auto valid = check_source(*chord_rest); !valid) return valid;
+        const auto tick = chord_rest->tick();
+        const auto span = mu::engraving::actual_ticks(duration, chord_rest->tuplet(), chord_rest->staff()->time_stretch(tick));
+        if (chord_rest->is_rest() && tick + span > chord_rest->measure()->end_tick())
+            return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "a rest cannot extend beyond its measure"});
+        if (chord_rest->is_full_measure_rest() && duration == chord_rest->ticks()) return {};
+        if (duration > chord_rest->ticks()) {
+            if (auto valid =
+                    check_rhythm_span(chord_rest->measure(), chord_rest->track(), tick, duration, chord_rest->tuplet(), chord_rest);
+                !valid)
+                return valid;
+        }
         Score *score = chord_rest->score();
         score->change_c_rlen(chord_rest, duration);
         return {};
@@ -450,6 +484,11 @@ Result<Step> prepare(EditContext &context, const Remove &op) {
         if (!item) return loia::Unexpected(item.error());
         EngravingItem *target_item = *item;
         Score *score = target_item->score();
+        if (target_item->is_rest()) {
+            if (target_item->voice() == 0) return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "a first-voice rest cannot be removed"});
+            if (mu::engraving::to_rest(target_item)->tuplet())
+                return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "a tuplet rest cannot be removed"});
+        }
         if (target_item->is_note()) {
             // deleteItem's note case: one note of a chord goes alone; the last one goes
             // with its chord, which deleteItem replaces with a rest of the same length.

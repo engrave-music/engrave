@@ -36,6 +36,7 @@ struct AudioMix {
 // AudioOptions names them.
 struct AudioTrackInfo {
     loia::i32 track = 0; // the value AudioTrackOptions::track uses
+    loia::i32 part = 0;  // 1-based outline part number in the selected score
     loia::String part_id;
     loia::String instrument_id;
     loia::String part_name;
@@ -111,9 +112,11 @@ struct AudioOptions {
 using ByteSink = FnRef<void(loia::Span<const loia::u8> chunk)>;
 
 struct AudioRenderResult {
-    loia::u64 bytes = 0;  // what the sink received, or the size of the file PreparedAudio::run wrote
-    loia::u64 frames = 0; // sample frames the engine rendered
-    double seconds = 0.0; // the encoded span: play time plus the 3 s tail
+    loia::u64 bytes = 0;           // what the sink received, or the size of the file PreparedAudio::run wrote
+    loia::u64 frames = 0;          // sample frames the engine rendered
+    double seconds = 0.0;          // the encoded span: play time plus the 3 s tail
+    float peak_sample = 0.f;       // Post-master, before encoding.
+    loia::u64 clipped_samples = 0; // Individual channel samples exceeding full scale.
 };
 
 // An audio render that Document::prepare_audio set up on the Engine's thread:

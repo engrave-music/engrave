@@ -512,6 +512,8 @@ loia::Optional<loia::String> validate_style_470(const Score &score, const write:
     loia::String rejected;
     for (const StyleDef::StyleValue &st : StyleDef::style_values) {
         if (!poll_write_budget()) return loia::nullopt;
+        // The export plan reports active score-level masks as a defined visual loss.
+        if (st.sid == Sid::MASK_SLURS || st.sid == Sid::MASK_TIES) continue;
         if (!style_sid_is_470_compatible(style, st.sid, features)) {
             if (!rejected.empty()) {
                 rejected += ", ";

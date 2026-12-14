@@ -80,6 +80,8 @@ Result<void> check_fields(const AddMarking &mark, loia::StrView line, bool paire
                             {"symbol", mark.symbol.has_value(), articulation || type == "fermata"},
                             {"ornament", mark.ornament.has_value(), articulation},
                             {"kind", mark.kind.has_value(), type == "text"},
+                            {"scope", mark.scope.has_value(),
+                             type == "dynamic" || line == "HairPin" || (type == "text" && mark.kind && *mark.kind == "expression")},
                             {"subtype", mark.subtype.has_value(), subtype},
                             {"text", mark.text.has_value(), text},
                             {"clef", mark.clef.has_value(), clef},
@@ -273,6 +275,18 @@ Result<Step> prepare(EditContext &context, const AddMarking &op) {
     }
     const bool paired = mu::engraving::is_tremolo_two_chord(tremolo);
     if (auto valid = check_fields(mark, line, paired); !valid) return loia::Unexpected(valid.error());
+    if (mark.scope) {
+        loia::String assignment;
+        if (*mark.scope == "instrument")
+            assignment = "allInInstrument";
+        else if (*mark.scope == "staff")
+            assignment = "allInStaff";
+        else if (*mark.scope == "voice")
+            assignment = "currentVoiceOnly";
+        else
+            return invalid("scope must be instrument, staff or voice");
+        mark.props.emplace_back("voiceAssignment", Enum{loia::move(assignment)});
+    }
     if (!line.empty()) return prepare_line(context, mark, line);
     if (paired) return paired_tremolo(context, mark, tremolo);
     if (type == "barline") return barline(context, mark);

@@ -515,6 +515,7 @@ public:
     inline void set_follow_text(bool v) { follow_text_ = v; }
 
     void update_tempo();
+    loia::String readable_text() const;
 
     TDuration duration() const;
 

@@ -6,6 +6,7 @@ import loia.text;
 
 export namespace engrave {
 namespace export_warning_code {
+inline constexpr char audio_clipping[] = "AUDIO_CLIPPING";
 inline constexpr char shared_part[] = "B470_SHARED_PART_DROPPED";
 inline constexpr char stave_sharing_label[] = "B470_STAVE_SHARING_LABEL_DROPPED";
 inline constexpr char page_lock[] = "B470_PAGE_LOCK_DROPPED";
@@ -33,6 +34,8 @@ struct ExportWarning {
     loia::String code;
     loia::String message;
     loia::Optional<ExportWarningObject> object;
+    loia::Optional<double> peak_dbfs;
+    loia::Optional<loia::u64> clipped_samples;
 
     ExportWarning() = default;
 

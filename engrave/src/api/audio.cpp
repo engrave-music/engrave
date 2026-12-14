@@ -158,6 +158,7 @@ Result<AudioTracks> Document::audio_tracks(const ScoreSel &selection) {
         const music::ScoreAudioTrackInfo &track = context.tracks[index];
         AudioTrackInfo info;
         info.track = static_cast<loia::i32>(index);
+        info.part = static_cast<loia::i32>(track.part_index + 1);
         info.part_id = track.part_id;
         info.instrument_id = track.instrument_id;
         info.part_name = track.part_name;
@@ -207,7 +208,7 @@ Result<AudioRenderResult> PreparedAudio::run(loia::StrView output_path, loia::Op
     // run_prepared_audio runs synchronously and destroys its file device before returning.
     if (cancelled) poll = [fn = *cancelled] { return fn(); };
     LOIA_TRY_LET(const auto rendered, music::run_prepared_audio((*impl_)->render, path, loia::move(poll)));
-    return AudioRenderResult{rendered.bytes, rendered.frames, rendered.duration_secs};
+    return AudioRenderResult{rendered.bytes, rendered.frames, rendered.duration_secs, rendered.peak_sample, rendered.clipped_samples};
 }
 
 Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
@@ -355,7 +356,8 @@ Result<AudioRenderResult> Document::render_audio(const AudioOptions &options, By
         sink(loia::Span<const loia::u8>(chunk.data(), *count));
         bytes += static_cast<loia::u64>(*count);
     }
-    return AudioRenderResult{bytes, rendered.frames, rendered.seconds};
+    rendered.bytes = bytes;
+    return rendered;
 }
 
 } // namespace engrave

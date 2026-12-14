@@ -166,6 +166,80 @@ Result<Step> prepare(EditContext &context, const SetRepeatBarlines &op) {
     };
 }
 
+Result<void> resize_measure(Measure &measure, mu::engraving::Fraction length, bool pickup) {
+    using mu::engraving::Pid;
+    if (length.numerator64() <= 0 || length.denominator64() <= 0) return invalid("the measure length must be a positive fraction");
+    const auto start = measure.tick();
+    const auto end = start + length;
+    const auto old_end = measure.end_tick();
+    loia::Vec<Measure *> measures;
+    loia::Vec<mu::engraving::ChordRest *> full_rests;
+    loia::Vec<mu::engraving::ChordRest *> trailing_rests;
+    loia::HashSet<const mu::engraving::EngravingObject *> seen;
+
+    // Check every voice in every score before touching a linked object. Excerpts can
+    // contain independent music, and changing a bar moves all later tick lookups.
+    for (Score *score : measure.score()->score_list()) {
+        auto *bar = score->tick2measure(start);
+        if (!bar || bar->tick() != start || bar->end_tick() != old_end) return refused("the linked measure could not be matched");
+        measures.push_back(bar);
+        for (auto *s = bar->first(SegmentType::CHORD_REST); s; s = s->next(SegmentType::CHORD_REST)) {
+            for (auto *item : s->elist()) {
+                if (!item || !item->is_chord_rest()) continue;
+                auto *cr = mu::engraving::to_chord_rest(item);
+                if (cr->is_rest() && cr->is_full_measure_rest() && s->tick() == start) {
+                    full_rests.push_back(cr);
+                } else if (s->tick() >= end || cr->end_tick() > end) {
+                    if (!cr->is_rest() || cr->tuplet()) return refused("the new measure length would truncate music");
+                    if (has_authored_attachments(*mu::engraving::to_rest(cr)))
+                        return refused("the new measure length would truncate a rest with authored attachments");
+                    if (s->tick() < end) {
+                        const auto kept = ((end - s->tick()) * cr->staff()->time_stretch(s->tick())).reduced();
+                        const auto shortest = mu::engraving::TDuration(mu::engraving::DurationType::V_1024TH).fraction();
+                        if (shortest.denominator() % kept.denominator() != 0) return refused("the shortened rest cannot be notated");
+                    }
+                    if (seen.insert(cr).second) {
+                        for (auto *link : cr->link_list()) seen.insert(link);
+                        trailing_rests.push_back(cr);
+                    }
+                }
+            }
+        }
+    }
+    for (auto *cr : trailing_rests) {
+        if (cr->tick() >= end)
+            cr->score()->remove_element_linked(cr);
+        else
+            cr->score()->change_c_rlen(cr, (end - cr->tick()) * cr->staff()->time_stretch(cr->tick()), false);
+    }
+    const auto delta = end - old_end;
+    const auto change_at = loia::min(end, old_end);
+    if (!delta.is_zero()) measure.master_score()->insert_time_linked(change_at, delta);
+    for (auto *bar : measures) {
+        bar->change_property(Pid::TIMESIG_ACTUAL, length);
+        if (pickup) bar->change_property(Pid::EXCLUDE_FROM_NUMBERING, true);
+    }
+    for (auto *cr : full_rests) cr->change_property(Pid::DURATION, cr->measure()->stretched_len(cr->staff()));
+    for (auto *bar : measures) {
+        auto *score = bar->score();
+        score->update_ticks_and_time_sig_map();
+        if (!delta.is_zero()) mu::engraving::mutate_insert_time(*score, change_at, delta);
+    }
+    return {};
+}
+
+Result<Step> prepare(EditContext &context, const SetPickup &op) {
+    const auto length = to_reduced_engine_fraction(op.duration);
+    if (!length || op.duration.num <= 0) return invalid("the pickup duration must be a positive fraction");
+    auto target = context.target(op.measure, "measure", Selector::MEASURE);
+    if (!target) return loia::Unexpected(target.error());
+    return [target = *target, length = *length](EditContext &context) -> Result<void> {
+        auto bar = measure_of(context, target);
+        if (!bar) return loia::Unexpected(bar.error());
+        return resize_measure(**bar, length, true);
+    };
+}
+
 Result<Step> prepare(EditContext &context, const SetTimeSig &op) {
     auto measure = context.target(op.measure, "measure", Selector::MEASURE);
     if (!measure) return loia::Unexpected(measure.error());

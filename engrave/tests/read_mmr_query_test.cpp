@@ -66,7 +66,11 @@ TEST("Read/RepeatChangeAndTieInOneBatchMatchSeparateBatches") {
 
 TEST("Read/ActualMeasureLengthRefreshesFollowingTempo") {
     using namespace mu::engraving;
-    auto opened = g_engine->open(as_bytes(repeat_edit_xml), {.format = engrave::Format::MUSIC_XML});
+    loia::String xml(repeat_edit_xml);
+    replace_first(
+        xml, R"(<measure number="2"><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note>)",
+        R"(<measure number="2"><note><rest measure="yes"/><duration>4</duration></note>)");
+    auto opened = g_engine->open(as_bytes(xml), {.format = engrave::Format::MUSIC_XML});
     REQUIRE(opened);
     auto &document = **opened;
     auto &master = master_of(document);
@@ -810,9 +814,16 @@ TEST("Read/MatchesTheSemanticOracle") {
         loia::BTreeMultiSet<loia::String> expected_tempi;
         for (const music::Json &annotation : music::json_at(dump, "annotations").elements()) {
             if (music::json_as<loia::StrView>(music::json_at(annotation, "type")) != "Tempo") continue;
+            // The semantic dump records font glyphs. Outline exposes readable metronome symbols.
+            auto text = music::json_as<loia::String>(music::json_at(annotation, "text"));
+            muse::text_ops::replace_in_place(text, "\uECA2", "𝅝");
+            muse::text_ops::replace_in_place(text, "\uECA3", "𝅗𝅥");
+            muse::text_ops::replace_in_place(text, "\uECA5", "♩");
+            muse::text_ops::replace_in_place(text, "\uECA7", "♪");
+            muse::text_ops::replace_in_place(text, "\uECA9", "𝅘𝅥𝅯");
+            muse::text_ops::replace_in_place(text, "\uECB7", ".");
             expected_tempi.insert(loia::format("tick={} bpm={} text={}", music::json_as<int>(music::json_at(annotation, "tick")),
-                                               music::json_as<double>(music::json_at(annotation, "bpm")),
-                                               music::json_as<loia::StrView>(music::json_at(annotation, "text"))));
+                                               music::json_as<double>(music::json_at(annotation, "bpm")), text));
         }
         loia::BTreeMultiSet<loia::String> actual_tempi;
         for (const engrave::SignatureInfo &signature : outline->signatures) {

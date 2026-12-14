@@ -334,7 +334,7 @@ void BendsRenderer::emit_bend(const Note *start_note, const RenderingContext &st
     // The merged note applies the first note's articulation timing again to the combined duration.
     emitter.emit({timestamp, duration, static_cast<voice_layer_idx_t>(start_note->voice()),
                   static_cast<staff_layer_idx_t>(start_note->staff_idx()), pitch, start_note_ctx.nominal_dynamic_level,
-                  start_note_ctx.beats_per_second.val, false, start_note->user_velocity_fraction()},
+                  start_note_ctx.beats_per_second.val, false, start_note->user_velocity_fraction(), note_attack(start_note)},
                  articulations, curve);
 }
 

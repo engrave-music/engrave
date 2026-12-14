@@ -326,7 +326,11 @@ TouchedSlot EIDRegister::id_state_with_object(DomId id, const EngravingObject *o
         const auto &item = *to_engraving_item(&object);
         state.published = (!item.generated() || item.is_tie() || item.is_partial_tie() || item.is_laissez_vib()) &&
                           (!item.is_text() || destroying || !to_text_base(&item)->empty());
-        if (static_cast<long long>(item.track()) >= 0) {
+        // Annotations share an onset with other elements and have no exclusive
+        // rhythmic slot. A new chord/rest at this tick cannot replace one.
+        const bool annotation =
+            (item.is_text_base() || item.is_fermata()) && item.ownership_parent() && item.ownership_parent()->is_segment();
+        if (!annotation && static_cast<long long>(item.track()) >= 0) {
             // During ~EngravingItem(), derived subobjects are already destroyed;
             // avoid GeometryDispatch::tick() and read the base parent-chain tick.
             state.placement.tick = (destroying ? item.EngravingItem::tick_impl() : item.tick()).ticks();

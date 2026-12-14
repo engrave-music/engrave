@@ -62,6 +62,7 @@ Result<void> validate_setting(loia::StrView type, const Setting &setting, const 
 MarkScope annotation_scope(const mu::engraving::EngravingItem &item);
 TextMark::Kind text_kind(mu::engraving::ElementType type);
 SpelledPitch spelling(int pitch, int tpc);
+loia::String escape_text_ampersands(loia::StrView text);
 Result<loia::Vec<Setting>> settings(const Props &props, loia::StrView type);
 void set_setting(mu::engraving::EngravingItem &item, const Setting &setting);
 void change_settings(mu::engraving::EngravingItem &item, const loia::Vec<Setting> &props);
@@ -116,6 +117,7 @@ struct EditContext {
     // The operation being prepared or run.
     inline loia::usize op() const { return op_; }
 
+    Result<Target> property_target(const Ref &ref) const;
     Result<Target> target(const Ref &ref, loia::StrView field, Selector selector = Selector::NONE) const;
     Result<Target> position_target(const EditAddress &at, bool chord_rest_only) const;
     Result<Target> position_target(const EntryAddress &at) const;
@@ -131,6 +133,9 @@ struct EditContext {
 
     // Records an element the running operation created, for OpRef and OpResult.
     void created(mu::engraving::EngravingObject *object);
+
+    inline void warn(loia::String message) { diagnostics_.push_back({Severity::WARNING, loia::move(message)}); }
+
     // Records a note whose pitch the running operation changed; its ties are
     // checked when the batch commits.
     void repitched(mu::engraving::EngravingObject &note);
@@ -150,6 +155,7 @@ private:
     loia::usize epoch_ = 0; // advanced by every operation that changed more than properties
     loia::Vec<loia::Vec<mu::engraving::SourceHandle>> created_;
     loia::Vec<mu::engraving::SourceHandle> repitched_;
+    loia::Vec<Diagnostic> diagnostics_;
 };
 
 // Applies an operation after all independent inputs have been prepared.
@@ -176,6 +182,9 @@ Result<Step> prepare(EditContext &context, const Remove &op);
 Result<Step> prepare(EditContext &context, const InsertMeasures &op);
 Result<Step> prepare(EditContext &context, const RemoveMeasures &op);
 Result<Step> prepare(EditContext &context, const SetTimeSig &op);
+Result<Step> prepare(EditContext &context, const SetPickup &op);
+bool has_authored_attachments(const mu::engraving::Rest &rest);
+Result<void> resize_measure(mu::engraving::Measure &measure, mu::engraving::Fraction length, bool pickup);
 Result<Step> prepare(EditContext &context, const SetKeySig &op);
 Result<Step> prepare(EditContext &context, const InsertClef &op);
 Result<Step> prepare(EditContext &context, const SetLayoutBreak &op);

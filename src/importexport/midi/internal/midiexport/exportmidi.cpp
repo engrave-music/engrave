@@ -95,11 +95,11 @@ int note_velocity(const muse::mpe::NoteRecord &note, loia::Span<const muse::mpe:
     }
     if (supports_single_note_dynamics) {
         const float fraction = expression_curve.empty() ? 0.5f : muse::mpe::velocity_fraction(expression_curve);
-        return loia::clamp(static_cast<int>(loia::lround(fraction * 127.0f)), 1, 127);
+        return loia::clamp(static_cast<int>(loia::lround(fraction * 127.0f * note.velocity_scale)), 1, 127);
     }
     const muse::mpe::dynamic_level_t level =
         expression_curve.empty() ? note.nominal_dynamic_level : muse::mpe::max_amplitude_level(expression_curve);
-    return loia::clamp(expression_level(level), 1, 127);
+    return loia::clamp(static_cast<int>(loia::lround(expression_level(level) * note.velocity_scale)), 1, 127);
 }
 
 loia::u8 note_pitch_index(muse::mpe::pitch_level_t pitch_level) {

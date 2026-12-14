@@ -180,7 +180,11 @@ bool Ottava::set_property_impl(Pid property_id, const PropertyValue &val) {
             staff()->update_ottava();
             break;
 
-        case Pid::OTTAVA_TYPE: set_ottava_type(OttavaType(val.to_int())); break;
+        case Pid::OTTAVA_TYPE:
+            set_ottava_type(OttavaType(val.to_int()));
+            // An attached line was registered with its initial subtype.
+            if (auto *st = staff()) st->update_ottava();
+            break;
 
         case Pid::NUMBERS_ONLY: numbers_only_ = val.to_bool(); break;
 

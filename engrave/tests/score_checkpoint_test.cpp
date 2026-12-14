@@ -902,7 +902,7 @@ engrave::ElementId find_tiable_note_id(engrave::Document &doc) {
 
 } // namespace
 
-TEST("ScoreCheckpointTest/ExhaustiveAll28ApiOpsAtomicRollbackOracle") {
+TEST("ScoreCheckpointTest/ExhaustiveAllApiOpsAtomicRollbackOracle") {
     using Prop = loia::Pair<loia::String, engrave::Value>;
     using Props = loia::Vec<Prop>;
     loia::FlatSet<loia::String> covered_ops;
@@ -912,7 +912,7 @@ TEST("ScoreCheckpointTest/ExhaustiveAll28ApiOpsAtomicRollbackOracle") {
         verify_atomic_rollback(doc, loia::move(batch), op_name, post_commit);
     };
 
-    // --- MeasureOps (7) ---
+    // --- MeasureOps (8) ---
     {
         auto doc = open_golden("linked_parts.mscx");
         REQUIRE(doc);
@@ -928,6 +928,7 @@ TEST("ScoreCheckpointTest/ExhaustiveAll28ApiOpsAtomicRollbackOracle") {
     {
         auto doc = open_golden("linked_parts.mscx");
         REQUIRE(doc);
+        cover("SetPickup", **doc, make_batch(engrave::InsertMeasures{first_measure_id(**doc, 0), 1}, engrave::SetPickup{{1, 4}}), true);
         cover("SetKeySig", **doc, make_batch(engrave::SetKeySig{first_measure_id(**doc, 0), 3, loia::nullopt}));
     }
     {
@@ -1085,9 +1086,9 @@ TEST("ScoreCheckpointTest/ExhaustiveAll28ApiOpsAtomicRollbackOracle") {
               true);
     }
 
-    // Verify all 28 distinct API op names were swept (InsertMeasures(VBox) is a bonus subcase, so erase it before counting).
+    // Verify the distinct API op names swept (InsertMeasures(VBox) is a bonus subcase, so erase it before counting).
     covered_ops.erase("InsertMeasures(VBox)");
-    CHECK(covered_ops.size() == 28u);
+    CHECK(covered_ops.size() == 29u);
 }
 
 TEST("ScoreCheckpointTest/AllRegisteredHarnessCasesAtomicRollback") {
