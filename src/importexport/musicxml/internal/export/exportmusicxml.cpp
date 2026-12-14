@@ -5342,7 +5342,7 @@ void ExportMusicXml::text_line(TextLineBase const *const tl, staff_idx_t staff, 
 
     if (!tl->begin_text().empty() && tl->tick() == tick) {
         xml_.start_element("direction-type");
-        xml_.tag("words", tl->begin_text());
+        xml_.tag("words", TextBase::un_escape(tl->begin_text()));
         xml_.end_element();
     }
 
@@ -5358,7 +5358,7 @@ void ExportMusicXml::text_line(TextLineBase const *const tl, staff_idx_t staff, 
 
     if (!tl->end_text().empty() && tl->tick() != tick) {
         xml_.start_element("direction-type");
-        xml_.tag("words", tl->end_text());
+        xml_.tag("words", TextBase::un_escape(tl->end_text()));
         xml_.end_element();
     }
 

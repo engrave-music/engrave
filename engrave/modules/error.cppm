@@ -38,6 +38,14 @@ struct PositionError {
     loia::usize count = 0; // number of available measures, staves or voices
 };
 
+// Selector diagnostics that callers may present using their own ordinal conventions.
+struct SelectorError {
+    enum struct Kind { NOTE_RANGE, NOTE_REQUIRED, ELEMENT_RANGE };
+    Kind kind;
+    loia::i32 index = 0;
+    loia::usize count = 0;
+};
+
 struct Error {
     ErrorCode code = ErrorCode::INVALID_ARGUMENT;
     loia::String message;
@@ -48,6 +56,7 @@ struct Error {
     bool poisoned = false;
     // Operations completed before an edit failed; op_index may have partially written.
     loia::Vec<loia::usize> applied_ops;
+    loia::Optional<SelectorError> selector;
 };
 
 template <typename T>

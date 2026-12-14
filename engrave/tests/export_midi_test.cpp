@@ -189,6 +189,28 @@ TEST("ExportMidi/GhostsAreSoftAndDeadNotesAreShortWithoutChangingTheGrid") {
     CHECK(notes[3].on - notes[2].on == notes[1].on - notes[0].on);
 }
 
+TEST("ExportMidi/DrumkitGhostSnareAndDeadSnareKeepTheirAttacks") {
+    auto doc = open_mscx(R"(<museScore version="5.00"><Score><Division>480</Division>
+      <Part id="1"><Staff id="1"><StaffType group="percussion"/></Staff><trackName>Drumset</trackName>
+      <Instrument id="drumset"><useDrumset>1</useDrumset>
+      <Drum pitch="38"><name>Snare</name><head>normal</head><line>3</line><stem>1</stem><voice>0</voice></Drum>
+      <Channel><program value="0"/></Channel></Instrument></Part>
+      <Staff id="1"><Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+      <Chord><durationType>quarter</durationType><Note><pitch>38</pitch><tpc>16</tpc></Note></Chord>
+      <Chord><durationType>quarter</durationType><Note><pitch>38</pitch><tpc>16</tpc><ghost>1</ghost></Note></Chord>
+      <Chord><durationType>quarter</durationType><Note><pitch>38</pitch><tpc>16</tpc><dead>1</dead></Note></Chord>
+      <Rest><durationType>quarter</durationType></Rest></voice></Measure></Staff></Score></museScore>)");
+    REQUIRE(doc);
+    const auto midi = export_smf(**doc);
+    REQUIRE(midi.tracks().size() == 1u);
+    const auto notes = collect_note_spans(midi.tracks().front());
+    REQUIRE(notes.size() == 3u);
+    for (const auto &note : notes) CHECK(note.pitch == 38);
+    CHECK_NEAR(notes[1].velocity, notes[0].velocity * 0.5, 1.0);
+    CHECK_NEAR(notes[2].velocity, notes[0].velocity * 0.6, 1.0);
+    CHECK(notes[2].off - notes[2].on < notes[0].off - notes[0].on);
+}
+
 TEST("ExportMidi/OverlappingSamePitchUnisonsDoNotCutOffEarly") {
     // Measure 1: staggered overlap C4 [0..960] + C4 [480..1440]
     // Measure 2: nested overlap D4 [1920..3840] + D4 [2400..2880]

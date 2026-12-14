@@ -11,6 +11,12 @@ using mu::engraving::EngravingItem;
 
 loia::Unexpected<Error> rejected(loia::String message) { return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, loia::move(message)}); }
 
+loia::Unexpected<Error> selection_error(loia::String message, SelectorError detail) {
+    Error error{ErrorCode::EDIT_REJECTED, loia::move(message)};
+    error.selector = detail;
+    return loia::Unexpected(loia::move(error));
+}
+
 bool matches(const EngravingItem &item, loia::StrView type) {
     if (item.type_name() == type) return true;
     const auto line = spanner_name(type);
@@ -45,7 +51,8 @@ Result<mu::engraving::Note *> selected_note(mu::engraving::Chord &chord, const E
     const auto &notes = chord.notes();
     if (at.note_index) {
         if (static_cast<loia::usize>(*at.note_index) >= notes.size())
-            return rejected(loia::format("note (1-based) must be in 1..{}", notes.size()));
+            return selection_error(loia::format("note index must be less than {}", notes.size()),
+                                   {SelectorError::Kind::NOTE_RANGE, *at.note_index, notes.size()});
         return notes[*at.note_index];
     }
     if (at.pitch) {
@@ -53,8 +60,11 @@ Result<mu::engraving::Note *> selected_note(mu::engraving::Chord &chord, const E
         if (!pitch) return loia::Unexpected(pitch.error());
         mu::engraving::Note *found = nullptr;
         for (auto *note : notes) {
-            if (note->pitch() != pitch->pitch || (pitch->tpc && note->tpc1() != *pitch->tpc)) continue;
-            if (found) return rejected("multiple notes have the selected pitch, specify note (1-based)");
+            const int midi = mode == PitchDomain::Written && at.pitch->spelled ? note->pitch() : sounding_pitch(*note);
+            if (midi != pitch->pitch || (pitch->tpc && note->tpc1() != *pitch->tpc)) continue;
+            if (found)
+                return selection_error("multiple notes have the selected pitch, specify a note index",
+                                       {SelectorError::Kind::NOTE_REQUIRED});
             found = note;
         }
         if (!found) return rejected("the chord has no note with the selected pitch");
@@ -63,11 +73,12 @@ Result<mu::engraving::Note *> selected_note(mu::engraving::Chord &chord, const E
     if (notes.size() == 1) return notes.front();
     loia::String list;
     for (auto *note : notes) {
-        const auto pitch = spelling(note->pitch(), note->tpc1());
+        const auto pitch = spelling(sounding_pitch(*note), note->tpc1());
         static constexpr loia::StrView accidentals[] = {"bbb", "bb", "b", "", "#", "##", "###"};
         loia::format_to(list, "{}{}{}{}", list.empty() ? "" : ", ", "CDEFGAB"[int(pitch.step)], accidentals[pitch.alter + 3], pitch.octave);
     }
-    return rejected(loia::format("select a note with note (1-based) or pitch from concert pitches [{}]", list));
+    return selection_error(loia::format("select a note by index or pitch from concert pitches [{}]", list),
+                           {SelectorError::Kind::NOTE_REQUIRED});
 }
 
 Result<mu::engraving::EngravingObject *> element_at(mu::engraving::Measure &measure, const ElementAt &ref, Selector selector,
@@ -172,7 +183,9 @@ Result<mu::engraving::EngravingObject *> element_at(mu::engraving::Measure &meas
     }
     if (!ref.index && found.size() > 1) return rejected(loia::format("{} matching '{}' elements, specify index", found.size(), *ref.type));
     const auto index = static_cast<loia::usize>(ref.index.value_or(0));
-    if (index >= found.size()) return rejected(loia::format("no matching '{}' at index {} (1-based)", *ref.type, index + 1));
+    if (index >= found.size())
+        return selection_error(loia::format("no matching '{}' at index {}", *ref.type, index),
+                               {SelectorError::Kind::ELEMENT_RANGE, ref.index.value_or(0), found.size()});
     return found[index];
 }
 } // namespace engrave::api

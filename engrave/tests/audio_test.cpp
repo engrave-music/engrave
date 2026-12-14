@@ -513,6 +513,7 @@ TEST("Audio/AudioTracksReportTheDefaultsAndTheExcerpt") {
     const auto tracks = (*document)->audio_tracks();
     REQUIRE(tracks, "{}", tracks.error().message.c_str());
     REQUIRE(!tracks->tracks.empty());
+    CHECK(tracks->tracks.front().part == 0);
     for (loia::usize index = 0; index < tracks->tracks.size(); ++index) {
         CHECK(tracks->tracks[index].track == static_cast<loia::i32>(index));
         CHECK(!tracks->tracks[index].part_id.empty());

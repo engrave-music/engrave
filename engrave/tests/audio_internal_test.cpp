@@ -26,6 +26,26 @@ import engrave.test_output;
 
 namespace {
 
+TEST("AudioInternal/InvalidSamplesAreCountedSilencedAndNeverProduceInvalidDbfs") {
+    muse::audio::engine::OfflineRenderSession::Levels levels;
+    float samples[] = {1.f, -1.f, 1.5f, -2.f, loia::infinity<float>(), -loia::infinity<float>(), loia::bit_cast<float>(0x7fc00000u)};
+    levels.observe(samples);
+    CHECK(levels.clipped_samples == 5u);
+    CHECK(levels.nonfinite_samples == 3u);
+    CHECK(levels.peak_sample == 2.f);
+    for (int i = 4; i < 7; ++i) CHECK(samples[i] == 0.f);
+    engrave::AudioRenderResult result{
+        .peak_sample = levels.peak_sample, .clipped_samples = levels.clipped_samples, .nonfinite_samples = levels.nonfinite_samples};
+    const auto invalid = result.clipping_warning();
+    REQUIRE(invalid);
+    CHECK(!invalid->peak_dbfs);
+    CHECK(invalid->message.contains("3 non-finite"));
+    result.nonfinite_samples = 0;
+    const auto finite = result.clipping_warning();
+    REQUIRE((finite && finite->peak_dbfs));
+    CHECK_NEAR(*finite->peak_dbfs, 6.0206, 0.0001);
+}
+
 // Sets the thread count the way render_audio passes EngineOptions::audio_threads.
 void set_audio_threads(engrave::Document &document, int threads) {
     auto &engine = *engrave::DocAccess::impl(document).engine;

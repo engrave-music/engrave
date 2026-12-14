@@ -1564,7 +1564,7 @@ TEST("Symmetry/LiveSpellingAndExactNoteSelection") {
     REQUIRE((ambiguous && ambiguous->rejection));
     CHECK(ambiguous->rejection->error.code == ErrorCode::EDIT_REJECTED);
     CHECK(ambiguous->rejection->error.message.contains("[Bb3, G4]"), "{}", ambiguous->rejection->error.message);
-    CHECK(ambiguous->rejection->error.message.contains("note (1-based)"));
+    CHECK(ambiguous->rejection->error.message.contains("by index or pitch"));
     high.pitch = Pitch{67};
     const auto props = (*doc)->get(high, loia::Vec<loia::String>::of("pitch"));
     REQUIRE(props);
@@ -1965,6 +1965,104 @@ void expect_refusal(Document &doc, Batch batch, ErrorCode code = ErrorCode::INVA
     CHECK(doc.revision() == revision);
 }
 
+TEST("MusicWrite/RejectsUnnotatableCrossBarRemainderBeforeChangingMusic") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    REQUIRE(!refused((*doc)->edit(make_batch(single(0, 60)))));
+    for (const auto numerator : {2049, 2561}) {
+        expect_refusal(**doc, make_batch(SetDuration{onset(0), {numerator, 2048}}), ErrorCode::EDIT_REJECTED, "notated");
+    }
+    REQUIRE(!refused((*doc)->edit(make_batch(SetDuration{onset(0), {5, 4}}))));
+}
+
+TEST("MusicWrite/ExpandingAndResettingAPopulatedPickupFillsLinkedFirstVoices") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    REQUIRE(!refused((*doc)->edit(make_batch(SetPickup{{1, 4}}, single(0, 60), GenerateExcerpts{loia::Vec<Ref>::of(PartIndex{0})}))));
+    const auto verify = [&](int quarter, int end) {
+        for (auto *score : read_test::master_of(**doc).score_list()) {
+            auto *bar = score->first_measure();
+            CHECK(bar->next_measure()->tick() == mu::engraving::Fraction(end, 4));
+            auto tick = mu::engraving::Fraction(quarter, 4);
+            while (tick < bar->end_tick()) {
+                const auto *rest = bar->find_chord_rest(tick, 0);
+                REQUIRE((rest && rest->is_rest() && rest->end_tick() > tick));
+                tick = rest->end_tick();
+            }
+            CHECK(tick == bar->end_tick());
+        }
+    };
+    REQUIRE(!refused((*doc)->edit(make_batch(SetPickup{{1, 2}}))));
+    verify(1, 2);
+    REQUIRE(!refused((*doc)->edit(make_batch(single(1, 62), ResetProperty{MeasureIndex{0}, "timesigActual"}))));
+    verify(2, 4);
+    REQUIRE(!refused((*doc)->edit(make_batch(single(2, 64)))));
+}
+
+TEST("MusicWrite/ActualLengthRequiresMasterForSetAndReset") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    REQUIRE(!refused((*doc)->edit(make_batch(GenerateExcerpts{loia::Vec<Ref>::of(PartIndex{0})}))));
+    const ScoreSel part{(*doc)->outline()->excerpts[0].id};
+    const auto id = (*doc)->outline(part)->measures[0].id;
+    for (const auto &target : loia::Array{Ref{MeasureIndex{0}}, Ref{id}}) {
+        for (auto batch :
+             {make_batch(SetProperty{target, "timesigActual", Fraction{1, 4}}), make_batch(ResetProperty{target, "timesigActual"})}) {
+            if (loia::holds_alternative<ElementId>(target)) expect_refusal(**doc, batch, ErrorCode::INVALID_ARGUMENT, "master score");
+            batch.scope = part;
+            expect_refusal(**doc, batch, ErrorCode::INVALID_ARGUMENT, "master score");
+        }
+    }
+}
+
+TEST("MusicWrite/ShrinkProtectsHarmonyOnOtherwiseEmptySegment") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    REQUIRE(!refused((*doc)->edit(make_batch(AddMarking{.type = "harmony", .anchor = onset(2), .text = "F7"}))));
+    for (const int quarter : {1, 2}) expect_refusal(**doc, make_batch(SetPickup{{quarter, 4}}), ErrorCode::EDIT_REJECTED, "annotation");
+    REQUIRE(!refused((*doc)->edit(make_batch(SetPickup{{3, 4}}))));
+}
+
+TEST("MusicWrite/InvalidHarmonyInPrefixModeLeavesNoSegment") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    const auto before = (*doc)->revision();
+    const auto result =
+        (*doc)->edit(make_batch(AddMarking{.type = "harmony", .anchor = onset(2), .text = "<b></b>"}), {.mode = EditMode::Prefix});
+    REQUIRE((result && result->rejection));
+    CHECK(result->applied == 0u);
+    CHECK(!result->rejection->error.poisoned);
+    CHECK((*doc)->revision() == before);
+    CHECK(!read_test::master_of(**doc).first_measure()->find_segment_r(mu::engraving::SegmentType::CHORD_REST, {1, 2}));
+    REQUIRE(!refused((*doc)->edit(make_batch(single(2, 60)))));
+}
+
+TEST("MusicRead/OttavaSelectorsResolveSoundingMidiToTheSameNote") {
+    for (const int shift : {12, -12}) {
+        auto doc = blank_pair();
+        REQUIRE(doc);
+        REQUIRE(!refused((*doc)->edit(
+            make_batch(EnterNotes{onset(0).at, {1, 4}, loia::Vec<Pitch>::of(Pitch{60}, Pitch{72})},
+                       AddMarking{.type = "ottava", .start = onset(0), .end = MeasureIndex{0}, .subtype = shift > 0 ? "8va" : "8vb"}))));
+        const auto music = (*doc)->read_music({});
+        REQUIRE(music);
+        const auto &notes = loia::get<ChordMusic>(music->measures[0].voices[0].events[0].body).notes;
+        REQUIRE(notes.size() == 2u);
+        for (const auto &note : notes) {
+            auto selector = onset(0);
+            const auto &pitch = loia::get<PitchedNote>(note.pitch);
+            selector.pitch = Pitch{pitch.midi};
+            const auto props = (*doc)->get(selector, loia::Vec<loia::String>::of("pitch"));
+            REQUIRE(props);
+            CHECK(props->front().value == Value{loia::i64(pitch.midi - shift)});
+            selector.pitch = Pitch{.spelled = pitch.concert};
+            const auto spelled = (*doc)->get(selector, loia::Vec<loia::String>::of("pitch"));
+            REQUIRE(spelled);
+            CHECK(spelled->front().value == props->front().value);
+        }
+    }
+}
+
 TEST("MusicWrite/PickupResizesLinkedRestsAndKeepsCrossBarTies") {
     auto doc = blank_pair();
     REQUIRE(doc);
@@ -2060,7 +2158,7 @@ TEST("MusicWrite/ChordPropertyErrorPointsToNoteSelector") {
     REQUIRE(doc);
     REQUIRE(!refused((*doc)->edit(make_batch(single(0, 60)))));
     expect_refusal(**doc, make_batch(SetProperty{onset(0), "dead", true}), ErrorCode::INVALID_ARGUMENT,
-                   "a Chord has no property 'dead' (add note: 1 or pitch to target a Note inside this Chord)");
+                   "a Chord has no property 'dead' (select a Note inside this Chord by index or pitch)");
 }
 
 TEST("MusicRead/SimultaneousSpannersHaveCanonicalOrderAcrossNativeVersions") {
@@ -2285,7 +2383,46 @@ TEST("Symmetry/TextEditsKeepBareAmpersandsAndRichText") {
     check(first, symbol);
     check(second, "A &amp; B");
     const auto escaped = api::escape_text_ampersands("<b>A & B</b> &amp;&lt;&gt;&quot;&apos;&#65;&#x41; &bad; &#; &#x;");
-    CHECK(escaped == "<b>A &amp; B</b> &amp;&lt;&gt;&quot;&apos;&#65;&#x41; &amp;bad; &amp;#; &amp;#x;");
+    CHECK(escaped == "<b>A &amp; B</b> &amp;&lt;&gt;&quot;&amp;apos;&amp;#65;&amp;#x41; &amp;bad; &amp;#; &amp;#x;");
+}
+
+TEST("Symmetry/RichTextAndCustomHarmonyRoundTripAmpersands") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    const auto edited = (*doc)->edit(
+        make_batch(single(0, 60), single(1, 62), AddText{onset(0).at, "staff", "A & B &apos; &#65; &#x41;"},
+                   AddMarking{.type = "harmony", .anchor = onset(0), .text = "R&B"},
+                   AddSpanner{"TextLine", onset(0), onset(1),
+                              make_props(Prop{"beginText", loia::String("slow & clear")}, Prop{"continueText", loia::String("A & B")},
+                                         Prop{"endText", loia::String("C & D")})}));
+    REQUIRE(!refused(edited));
+    const auto verify = [](Document &score, bool native) {
+        const auto window = score.read_music({});
+        REQUIRE(window);
+        const auto &bar = window->measures.front();
+        CHECK(has_mark<TextMark>(bar, [](const auto &m) { return m.text == "A & B &apos; &#65; &#x41;"; }));
+        CHECK(has_mark<HarmonyMark>(bar, [](const auto &m) { return m.text == "R&B"; }));
+        REQUIRE((window->spanners.size() == 1u && window->spanners.front().detail));
+        const auto &line = *window->spanners.front().detail;
+        CHECK(line.begin_text == "slow & clear");
+        if (native) {
+            CHECK(line.continue_text == "A & B");
+            CHECK(line.end_text == "C & D");
+        }
+    };
+    verify(**doc, true);
+    REQUIRE(!refused((*doc)->edit(make_batch(SetProperty{marking_at("harmony"), "text", loia::String("R&B")},
+                                             SetProperty{marking_at("text_line"), "beginText", loia::String("slow & clear")}))));
+    for (const auto &options :
+         loia::Array{ExportOptions{.format = Format::MSCX}, ExportOptions{.format = Format::MSCX, .native_version = "4.70"},
+                     ExportOptions{.format = Format::MUSIC_XML}}) {
+        INFO("{}", to_string(options.format));
+        const auto bytes = (*doc)->export_score(options);
+        REQUIRE(bytes, "{}", bytes.error().message);
+        auto copy = test::core_env().engine->open(*bytes, {.format = options.format});
+        REQUIRE(copy, "{}", copy.error().message);
+        verify(**copy, options.format == Format::MSCX);
+    }
 }
 
 TEST("Symmetry/GlissandoTextFollowsStyleBeforeAndAfterCreation") {
@@ -2365,7 +2502,7 @@ TEST("Symmetry/RemovingSegmentTextDoesNotConsumeAReplacementSlot") {
     CHECK(!loia::contains(edit->replaced.as_span(), id));
     const auto missing = (*doc)->get(marking_at("tempo"), {});
     REQUIRE(!missing);
-    CHECK(missing.error().message.contains("index 1 (1-based)"));
+    CHECK(missing.error().message.contains("index 0"));
 }
 
 TEST("Symmetry/SelectorScopeAndOccurrenceMatchReadMusic") {

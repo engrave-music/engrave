@@ -51,6 +51,8 @@ struct EngineOptions {
     // shutdown. Opt in to read-only, source-named copies at startup and on
     // replacement, retired once deselected and no render needs them.
     bool manage_soundfonts = false;
+    // Keep managed startup copies available by retained path even while deselected.
+    bool retain_startup_soundfonts = false;
 };
 
 struct SoundFontInfo {

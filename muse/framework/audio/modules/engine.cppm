@@ -246,6 +246,13 @@ export namespace muse::audio::engine {
 // (its buffer and the silence flag snapshotted after synthesis) and the immutable sends, and writes
 // only the reverb and master stages.
 struct OfflineRenderSession {
+    struct Levels {
+        float peak_sample = 0.f;
+        loia::u64 clipped_samples = 0;
+        loia::u64 nonfinite_samples = 0;
+        void observe(loia::Span<float> samples);
+    };
+
     OfflineRenderSession(const OutputSpec &, AudioResources &, const OfflineRenderSettings &,
                          loia::UniqueFn<void(const midi::Event &) const>);
     ~OfflineRenderSession();
@@ -273,9 +280,7 @@ struct OfflineRenderSession {
     // True while playback-harness capture or fault injection requires a single-threaded render.
     static bool serial_only();
 
-    inline float peak_sample() const noexcept { return peak_sample_; }
-
-    inline loia::u64 clipped_samples() const noexcept { return clipped_samples_; }
+    inline const Levels &levels() const noexcept { return levels_; }
 
     inline OfflineControl &master_control() { return outer_master_; }
 
@@ -283,8 +288,7 @@ struct OfflineRenderSession {
 
     inline const loia::Optional<StoreLimit> &store_limit() const noexcept { return store_limit_; }
 private:
-    float peak_sample_ = 0.f;
-    loia::u64 clipped_samples_ = 0;
+    Levels levels_;
 
     struct Slot {
         loia::Vec<float> buffer;

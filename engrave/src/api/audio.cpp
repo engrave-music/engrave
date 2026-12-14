@@ -158,7 +158,7 @@ Result<AudioTracks> Document::audio_tracks(const ScoreSel &selection) {
         const music::ScoreAudioTrackInfo &track = context.tracks[index];
         AudioTrackInfo info;
         info.track = static_cast<loia::i32>(index);
-        info.part = static_cast<loia::i32>(track.part_index + 1);
+        info.part = static_cast<loia::i32>(track.part_index);
         info.part_id = track.part_id;
         info.instrument_id = track.instrument_id;
         info.part_name = track.part_name;
@@ -199,6 +199,24 @@ PreparedAudio::~PreparedAudio() = default;
 
 loia::u64 PreparedAudio::source_revision() const noexcept { return impl_ ? (*impl_)->revision : 0; }
 
+loia::Optional<ExportWarning> AudioRenderResult::clipping_warning() const {
+    if (!clipped_samples) return loia::nullopt;
+    ExportWarning warning;
+    warning.code = export_warning_code::audio_clipping;
+    warning.clipped_samples = clipped_samples;
+    if (nonfinite_samples || !loia::is_finite(peak_sample) || peak_sample <= 0.f) {
+        warning.message =
+            loia::format("Post-master audio contains {} clipped or invalid samples, including {} non-finite samples. Check the mix.",
+                         clipped_samples, nonfinite_samples);
+    } else {
+        const double peak = 20.0 * loia::log10(static_cast<double>(peak_sample));
+        warning.peak_dbfs = peak;
+        warning.message =
+            loia::format("Post-master peak {:.3f} dBFS, {} samples above full scale. Reduce master_volume_db.", peak, clipped_samples);
+    }
+    return warning;
+}
+
 Result<AudioRenderResult> PreparedAudio::run(loia::StrView output_path, loia::Optional<loia::FnRef<bool()>> cancelled) {
     if (!impl_ || !(*impl_)->render.ready())
         return fail(ErrorCode::INVALID_ARGUMENT, "the prepared audio has already run or was moved from");
@@ -208,7 +226,8 @@ Result<AudioRenderResult> PreparedAudio::run(loia::StrView output_path, loia::Op
     // run_prepared_audio runs synchronously and destroys its file device before returning.
     if (cancelled) poll = [fn = *cancelled] { return fn(); };
     LOIA_TRY_LET(const auto rendered, music::run_prepared_audio((*impl_)->render, path, loia::move(poll)));
-    return AudioRenderResult{rendered.bytes, rendered.frames, rendered.duration_secs, rendered.peak_sample, rendered.clipped_samples};
+    return AudioRenderResult{rendered.bytes,       rendered.frames,          rendered.duration_secs,
+                             rendered.peak_sample, rendered.clipped_samples, rendered.nonfinite_samples};
 }
 
 Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
@@ -305,7 +324,7 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &options) {
         LOIA_TRY_LET(auto validated, music::validate_engine_soundfonts(engine.soundfonts(), engine.soundfont_metadata));
         validated.remember(engine.soundfont_metadata);
         engine.validated_soundfonts = loia::move(validated);
-        engine.startup_soundfonts.clear();
+        if (!engine.retain_startup_soundfonts) engine.startup_soundfonts.clear();
     }
     if (engine.validated_soundfonts) setup.validated = &*engine.validated_soundfonts;
     // This is also a cheap no-op for an unchanged selection; a replacement is

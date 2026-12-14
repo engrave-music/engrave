@@ -416,7 +416,8 @@ struct AudioRenderStats {
     // File size after a successful export.
     loia::u64 bytes = 0;
     float peak_sample = 0.f;       // Post-master, before encoding.
-    loia::u64 clipped_samples = 0; // Individual channel samples exceeding full scale.
+    loia::u64 clipped_samples = 0; // Includes non-finite samples.
+    loia::u64 nonfinite_samples = 0;
 };
 
 // Renders `master` with the engine and writes one audio file. The request

@@ -1543,8 +1543,8 @@ Write470Plan build_write470_plan(const Score &selected, loia::Optional<Write470V
                 break;
             }
             const auto name = sid == Sid::MASK_SLURS ? "maskSlurs" : "maskTies";
-            planner.warn({"B470_MASK_STYLE_DROPPED", loia::format("Score style {} was omitted. 4.70 draws without masking.", name),
-                          loia::move(*owner)});
+            planner.warn({::engrave::export_warning_code::mask_style_dropped,
+                          loia::format("Score style {} was omitted. 4.70 draws without masking.", name), loia::move(*owner)});
         }
         if (sink.stopped()) break;
         if (style) {

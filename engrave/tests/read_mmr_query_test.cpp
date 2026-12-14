@@ -332,6 +332,17 @@ TEST("Read/PositionsUsePageLocalCoordinatesOnLaterPages") {
     const auto pages = (*document)->page_count();
     REQUIRE(pages);
     REQUIRE(*pages >= 2);
+    const auto layout = (*document)->layout({});
+    REQUIRE(layout);
+    loia::i32 next = 0;
+    for (const auto &page : *layout) {
+        for (const auto &system : page.systems) {
+            CHECK(system.first_measure == next);
+            CHECK(system.last_measure >= next);
+            next = system.last_measure + 1;
+        }
+    }
+    CHECK(next == static_cast<loia::i32>((*document)->outline()->measures.size()));
     const auto positions = (*document)->positions(engrave::PositionKind::MEASURE);
     REQUIRE(positions);
     CHECK_NEAR(positions->page_width, 9921.264, 1.0);

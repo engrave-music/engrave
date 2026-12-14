@@ -23,11 +23,15 @@ Result<Pid> property_id(loia::StrView name) {
 Result<EngravingObject *> settable_object(const EditContext &context, const Target &target, Pid pid) {
     auto object = context.object(target);
     if (!object) return object;
+    if (pid == Pid::TIMESIG_ACTUAL && (*object)->score() != &context.master())
+        return invalid("changing the measure length requires the master score");
     const loia::Optional<bool> listed = settable((*object)->type_name(), pid);
     if (!listed.has_value()) {
         auto message = loia::format("a {} has no property '{}'", (*object)->type_name(), name_of(pid));
         if ((*object)->is_chord() && settable("Note", pid).has_value()) {
-            message += " (add note: 1 or pitch to target a Note inside this Chord)";
+            Error error{ErrorCode::INVALID_ARGUMENT, message + " (select a Note inside this Chord by index or pitch)"};
+            error.selector = SelectorError{SelectorError::Kind::NOTE_REQUIRED};
+            return loia::Unexpected(loia::move(error));
         }
         return invalid(loia::move(message));
     }
@@ -57,7 +61,11 @@ Result<Step> prepare(EditContext &context, const SetProperty &op) {
             return resize_measure(*mu::engraving::to_measure(*object), value.value<mu::engraving::Fraction>(), false);
         // A styled property that is given a value of its own stops following the style.
         const PropertyFlags flags = (*object)->property_flags(pid);
-        (*object)->change_property(pid, value, flags == PropertyFlags::STYLED ? PropertyFlags::UNSTYLED : flags);
+        const auto applied_flags = flags == PropertyFlags::STYLED ? PropertyFlags::UNSTYLED : flags;
+        if (pid == Pid::TEXT && !(*object)->is_harmony())
+            (*object)->change_property(pid, PropertyValue(escape_text_ampersands(value.value<loia::String>())), applied_flags);
+        else
+            (*object)->change_property(pid, value, applied_flags);
         return {};
     };
 }
@@ -74,6 +82,10 @@ Result<Step> prepare(EditContext &context, const ResetProperty &op) {
     return [target = *target, pid = *pid](EditContext &context) -> Result<void> {
         const auto object = settable_object(context, target, pid);
         if (!object) return loia::Unexpected(object.error());
+        if (pid == Pid::TIMESIG_ACTUAL && (*object)->is_measure()) {
+            auto &bar = *mu::engraving::to_measure(*object);
+            return resize_measure(bar, bar.timesig(), false);
+        }
         (*object)->reset_property_linked(pid);
         return {};
     };

@@ -11,6 +11,14 @@ namespace {
 loia::Unexpected<Error> invalid(loia::String message) { return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::move(message)}); }
 } // namespace
 
+int sounding_pitch(const mu::engraving::Note &note) {
+    const auto &staff = *note.staff();
+    const auto tick = note.chord()->tick();
+    if (staff.is_drum_staff(tick)) return note.pitch();
+    // Ottavas change the octave without respelling the pitch class. Playback-only capos do not.
+    return note.pitch() + staff.pitch_offset(tick) + note.linked_ottava_pitch_offset();
+}
+
 SpelledPitch spelling(int pitch, int tpc) {
     if (!mu::engraving::tpc_is_valid(tpc)) {
         tpc = mu::engraving::pitch2tpc(pitch, mu::engraving::Key::C, mu::engraving::Prefer::NEAREST);
@@ -165,23 +173,10 @@ using mu::engraving::EngravingItem;
 using mu::engraving::DirectionV;
 using mu::engraving::PlacementV;
 
-// Preserve rich text and already-escaped XML. Only a bare ampersand
-// needs quoting before the text parser sees it.
+// Preserve only entities decoded by TextBase's rich-text parser.
 loia::String escape_text_ampersands(loia::StrView text) {
     const auto entity = [](loia::StrView tail) {
-        if (tail.starts_with("amp;") || tail.starts_with("lt;") || tail.starts_with("gt;") || tail.starts_with("quot;") ||
-            tail.starts_with("apos;"))
-            return true;
-        if (!tail.starts_with('#')) return false;
-        const bool hex = tail.starts_with("#x");
-        const loia::usize start = hex ? 2 : 1;
-        for (loia::usize i = start; i < tail.size(); ++i) {
-            const char c = tail[i];
-            if (c == ';') return i > start;
-            if (c >= '0' && c <= '9') continue;
-            if (!hex || !((c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) return false;
-        }
-        return false;
+        return tail.starts_with("amp;") || tail.starts_with("lt;") || tail.starts_with("gt;") || tail.starts_with("quot;");
     };
     loia::String result;
     loia::usize start = 0;
@@ -196,7 +191,7 @@ loia::String escape_text_ampersands(loia::StrView text) {
 }
 
 Result<PropertyValue> property_value(Pid pid, const Value &value) {
-    if (pid == Pid::TEXT) {
+    if (pid == Pid::BEGIN_TEXT || pid == Pid::CONTINUE_TEXT || pid == Pid::END_TEXT) {
         if (const auto *text = loia::get_if<loia::String>(&value)) return PropertyValue(escape_text_ampersands(*text));
     }
     if (const auto *fraction = loia::get_if<Fraction>(&value); fraction && fraction->den <= 0)
@@ -287,6 +282,7 @@ void set_setting(EngravingItem &item, const Setting &setting) {
         value = value.value<PlacementV>() == PlacementV::ABOVE ? DirectionV::UP : DirectionV::DOWN;
     }
     const PropertyFlags flags = item.property_flags(pid);
+    if (pid == Pid::TEXT && !item.is_harmony()) value = PropertyValue(escape_text_ampersands(value.value<loia::String>()));
     item.set_property(pid, value);
     item.set_property_flags(pid, flags == PropertyFlags::STYLED ? PropertyFlags::UNSTYLED : flags);
 }

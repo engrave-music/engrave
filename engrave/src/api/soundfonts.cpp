@@ -23,6 +23,14 @@ Result<void> configure_soundfonts(Engine &engine, const loia::Vec<loia::String> 
         if (!fs::is_regular_file(file)) return fail(ErrorCode::NOT_FOUND, "no SoundFont file '" + file + "'");
         auto abs = fs::absolute(file);
         if (!abs) return fail(ErrorCode::INVALID_INPUT, abs.error().message);
+        if (state.retain_startup_soundfonts) {
+            const auto &startup = state.startup_soundfonts;
+            const auto it = loia::find_if(startup.begin(), startup.end(), [&](const auto &item) { return item.path == *abs; });
+            if (it != startup.end()) {
+                staged.push_back(*it);
+                continue;
+            }
+        }
         auto frozen = assets.stage_sound_font(*abs, state.manage_soundfonts);
         if (!frozen) return fail(ErrorCode::INVALID_INPUT, loia::move(frozen.error()));
         staged.push_back({loia::move(frozen->path), loia::move(*abs), frozen->id, frozen->content_id, state.manage_soundfonts});
@@ -40,11 +48,13 @@ Result<void> configure_soundfonts(Engine &engine, const loia::Vec<loia::String> 
 
     // Delay retirement until the text-font transaction has chosen a winner.
     const auto finish = loia::make_defer([&] {
-        if (state.validated_soundfonts) state.startup_soundfonts.clear();
+        if (state.validated_soundfonts && !state.retain_startup_soundfonts) state.startup_soundfonts.clear();
         if (state.manage_soundfonts) {
             const auto &selected = state.soundfonts();
             assets.select_sound_fonts([&](loia::u64 id) {
-                return loia::any_of(selected.begin(), selected.end(), [id](const auto &item) { return item.id == id; });
+                const auto matches = [id](const auto &item) { return item.id == id; };
+                return loia::any_of(selected.begin(), selected.end(), matches) ||
+                       loia::any_of(state.startup_soundfonts.begin(), state.startup_soundfonts.end(), matches);
             });
             state.drain_soundfonts();
         }

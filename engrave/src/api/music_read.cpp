@@ -373,8 +373,7 @@ Result<loia::Vec<NoteMusic>> read_notes(const Chord &chord, const Staff &staff, 
             }
             row.pitch = loia::move(drum);
         } else {
-            // Ottavas change the octave without respelling the pitch class. Playback-only capos do not.
-            const int sounding = pitch + staff.pitch_offset(tick) + note->linked_ottava_pitch_offset();
+            const int sounding = api::sounding_pitch(*note);
             row.pitch =
                 PitchedNote{sounding, api::spelling(sounding, note->tpc1()), api::spelling(pitch - transpose.chromatic, note->tpc2())};
         }

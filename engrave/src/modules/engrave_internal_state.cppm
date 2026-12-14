@@ -28,6 +28,7 @@ struct EngineState {
     // Where a render_audio writes its temporary file. Set by Engine::create.
     loia::String cache_dir;
     bool manage_soundfonts = false;
+    bool retain_startup_soundfonts = false;
     // A startup selection remains unparsed until first audio use. A validated
     // selection replaces it as a unit, including the ordered source identities.
     loia::Vec<EngineSoundFont> startup_soundfonts;

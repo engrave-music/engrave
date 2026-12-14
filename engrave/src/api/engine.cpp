@@ -121,6 +121,7 @@ Result<loia::Box<Engine>> Engine::create(const EngineOptions &options) {
         state->cache_dir = loia::move(*abs_cache);
     }
     state->manage_soundfonts = options.manage_soundfonts;
+    state->retain_startup_soundfonts = options.manage_soundfonts && options.retain_startup_soundfonts;
     for (const auto &soundfont : options.soundfonts) {
         auto abs_sf = fs::absolute(soundfont);
         if (!abs_sf) return fail(ErrorCode::INVALID_INPUT, loia::move(abs_sf.error().message));

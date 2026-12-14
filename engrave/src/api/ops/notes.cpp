@@ -52,6 +52,13 @@ Result<void> check_rhythm_span(mu::engraving::Measure *bar, mu::engraving::track
         const auto room = (bar->end_tick() - cursor).reduced();
         const auto needed = (remaining * scale).reduced();
         const auto stop = needed <= room ? (cursor + needed).reduced() : bar->end_tick();
+        if (source) {
+            auto span = needed <= room ? remaining : (room / scale).reduced();
+            const auto durations = mu::engraving::to_duration_list(span, true);
+            for (const auto &d : durations) span -= d.fraction();
+            if (durations.empty() || !span.is_zero())
+                return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the duration cannot be notated within the measure"});
+        }
         for (auto *segment = bar->first(mu::engraving::SegmentType::CHORD_REST); segment && segment->tick() < stop;
              segment = segment->next(mu::engraving::SegmentType::CHORD_REST)) {
             if (segment->tick() < cursor) continue;
@@ -470,6 +477,8 @@ Result<Step> prepare(EditContext &context, const SetDuration &op) {
                 !valid)
                 return valid;
         }
+        if (duration < chord_rest->ticks() && mu::engraving::to_duration_list(duration, true).empty())
+            return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the duration cannot be notated"});
         Score *score = chord_rest->score();
         score->change_c_rlen(chord_rest, duration);
         return {};

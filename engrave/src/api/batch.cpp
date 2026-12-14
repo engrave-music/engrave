@@ -52,9 +52,13 @@ void warn_mismatched_ties(MasterScore &master, const loia::Vec<mu::engraving::So
 }
 
 template <class Op>
-constexpr bool requires_master_score = loia::SameAs<Op, InsertMeasures> || loia::SameAs<Op, RemoveMeasures> || loia::SameAs<Op, AddPart> ||
-                                       loia::SameAs<Op, RemovePart> || loia::SameAs<Op, GenerateExcerpts> || loia::SameAs<Op, SetTimeSig> ||
-                                       loia::SameAs<Op, SetPickup> || loia::SameAs<Op, SetRepeatBarlines>;
+bool requires_master_score(const Op &op) {
+    if constexpr (loia::SameAs<Op, SetProperty> || loia::SameAs<Op, ResetProperty>)
+        return pid_of(op.property) == mu::engraving::Pid::TIMESIG_ACTUAL;
+    return loia::SameAs<Op, InsertMeasures> || loia::SameAs<Op, RemoveMeasures> || loia::SameAs<Op, AddPart> ||
+           loia::SameAs<Op, RemovePart> || loia::SameAs<Op, GenerateExcerpts> || loia::SameAs<Op, SetTimeSig> ||
+           loia::SameAs<Op, SetPickup> || loia::SameAs<Op, SetRepeatBarlines>;
+}
 
 // Note, rhythm and property operations whose source mutations are classified
 // per object for scoped normalization. Every other operation keeps the
@@ -80,7 +84,7 @@ loia::Unexpected<Error> past_end(PositionError::Kind kind, loia::i32 index, loia
         case PositionError::Kind::STAFF: noun = "staff"; break;
         case PositionError::Kind::VOICE: noun = "voice"; break;
     }
-    Error error{code, loia::format("the score has no {} at index {} (1-based)", noun, static_cast<loia::i64>(index) + 1)};
+    Error error{code, loia::format("the score has no {} at index {}", noun, index)};
     error.position = PositionError{kind, {}, index, count};
     return loia::Unexpected(loia::move(error));
 }
@@ -220,7 +224,7 @@ Result<Target> EditContext::target(const Ref &ref, loia::StrView field, Selector
             if ((element->note_index && *element->note_index < 0) || (element->index && *element->index < 0))
                 return fail(ErrorCode::INVALID_ARGUMENT, "indices must be nonnegative");
             if (element->note_index && element->pitch)
-                return fail(ErrorCode::INVALID_ARGUMENT, "note (1-based) and pitch are mutually exclusive");
+                return fail(ErrorCode::INVALID_ARGUMENT, "note index and pitch are mutually exclusive");
             const bool note = element->type && (*element->type == "note" || *element->type == "Note");
             if ((element->note_index || element->pitch || note) &&
                 ((element->type && !note) || (selector != Selector::NOTE && selector != Selector::ELEMENT)))
@@ -523,11 +527,8 @@ Result<loia::Vec<Step>> BatchGuard::prepare_batch(const Batch &batch) {
         context_.op_ = i;
         auto step = loia::visit(
             [this](const auto &op) -> Result<Step> {
-                using Operation = loia::remove_cvref_t<decltype(op)>;
-                if constexpr (requires_master_score<Operation>) {
-                    if (context_.scope_ && context_.scope_->excerpt)
-                        return fail(ErrorCode::INVALID_ARGUMENT, "scope: this operation requires the master score");
-                }
+                if (context_.scope_ && context_.scope_->excerpt && requires_master_score(op))
+                    return fail(ErrorCode::INVALID_ARGUMENT, "scope: this operation requires the master score");
                 return prepare(context_, op);
             },
             batch.ops[i]);

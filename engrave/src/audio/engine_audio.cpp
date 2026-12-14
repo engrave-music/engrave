@@ -835,8 +835,13 @@ engrave::Result<AudioRenderStats> run_prepared_audio(PreparedAudioRender &prepar
     }
 
     cleanup.dismiss();
-    return AudioRenderStats{render.total_frames,    render.play_time,          render.duration_secs, *size,
-                            session->peak_sample(), session->clipped_samples()};
+    return AudioRenderStats{render.total_frames,
+                            render.play_time,
+                            render.duration_secs,
+                            *size,
+                            session->levels().peak_sample,
+                            session->levels().clipped_samples,
+                            session->levels().nonfinite_samples};
 }
 
 engrave::Result<AudioRenderStats> export_score_audio(EngineAudio &audio, MasterScore *master, const AudioRenderRequest &request) {

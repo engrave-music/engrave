@@ -412,6 +412,39 @@ TEST("EngravingArticulationPrecedenceTests/ProgramChoice") {
     }
 }
 
+TEST("EngravingArticulationPrecedenceTests/GhostDeadAndVelocityBounds") {
+    for (const bool dynamic : {false, true}) {
+        const auto velocity = [&](NoteAttack attack, float scale = 1.f) {
+            ArticulationMap articulations;
+            add_articulation(articulations, ArticulationType::STANDARD, blank_pattern(), 0, quarter_note_duration);
+            articulations.pre_calculate_average_data();
+            TrackEvents track;
+            track.setup = PlaybackSetupData(SoundId::PIANO, SoundCategory::KEYBOARDS, {}, dynamic);
+            FreezeProgress progress;
+            NoteEmitInput note{
+                0, quarter_note_duration, 0, 0, pitch_level(PitchClass::C, 4), dynamic_level_from_type(mpe::DynamicType::NATURAL), 2.0};
+            note.attack = attack;
+            emit_note(track, 0, note, articulations, {}, progress);
+            CHECK(track.notes.size() == 1u);
+            if (track.notes.empty()) return -1;
+            auto &record = track.notes.front();
+            record.velocity_scale *= scale;
+            if (attack == NoteAttack::DEAD) CHECK(record.actual_duration < record.nominal_duration);
+            TimelineSequencer sequencer;
+            load_sequencer(sequencer, track, dynamic);
+            const auto events = midi_events_at(sequencer, 0, midi::Event::Opcode::NOTE_ON);
+            CHECK(events.size() == 1u);
+            if (events.empty()) return -1;
+            return static_cast<int>(events.front()->velocity7());
+        };
+        const int normal = velocity(NoteAttack::NORMAL);
+        CHECK_NEAR(velocity(NoteAttack::GHOST), normal * 0.5, 1.0);
+        CHECK_NEAR(velocity(NoteAttack::DEAD), normal * 0.6, 1.0);
+        CHECK(velocity(NoteAttack::NORMAL, 0.f) == 1);
+        CHECK(velocity(NoteAttack::NORMAL, 4.f) == 127);
+    }
+}
+
 // Averaging fallback when no articulation has a meaningful dynamic: the lowest enum type's curve is used.
 TEST("EngravingArticulationPrecedenceTests/NaturalFallback") {
     const ArticulationPattern empty_curve = blank_pattern();
@@ -453,7 +486,7 @@ TEST("EngravingArticulationPrecedenceTests/NaturalFallback") {
             const auto note_on = midi_events_at(sequencer, 0, midi::Event::Opcode::NOTE_ON);
             REQUIRE(note_on.size() == 1u);
             if (single_note_dynamics) {
-                CHECK(note_on.front()->velocity16() == (c.expect_empty ? 32768 : 65535));
+                CHECK(note_on.front()->velocity7() == (c.expect_empty ? 64 : 127));
             } else {
                 velocities_without_snd.push_back(note_on.front()->velocity16());
             }

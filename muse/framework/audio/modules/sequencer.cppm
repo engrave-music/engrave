@@ -222,7 +222,7 @@ private:
 
     midi::note_idx_t note_index(mpe::pitch_level_t pitch_level) const;
     midi::tuning_t note_tuning(mpe::pitch_level_t nominal_pitch_level, int note_idx) const;
-    midi::velocity_t note_velocity(const mpe::NoteRecord &note, loia::Span<const mpe::CurvePoint> expression_curve) const;
+    loia::u8 note_velocity(const mpe::NoteRecord &note, loia::Span<const mpe::CurvePoint> expression_curve) const;
     int expression_level(mpe::dynamic_level_t dynamic_level) const;
     int pitch_bend_level(mpe::pitch_level_t pitch_level) const;
 

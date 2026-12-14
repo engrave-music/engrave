@@ -1,6 +1,7 @@
 export module engrave:audio;
 
 import :error;
+import :export_warning;
 import :fn;
 import :handle;
 import loia.containers.seq;
@@ -36,7 +37,7 @@ struct AudioMix {
 // AudioOptions names them.
 struct AudioTrackInfo {
     loia::i32 track = 0; // the value AudioTrackOptions::track uses
-    loia::i32 part = 0;  // 1-based outline part number in the selected score
+    loia::i32 part = 0;  // 0-based outline part index in the selected score
     loia::String part_id;
     loia::String instrument_id;
     loia::String part_name;
@@ -116,7 +117,9 @@ struct AudioRenderResult {
     loia::u64 frames = 0;          // sample frames the engine rendered
     double seconds = 0.0;          // the encoded span: play time plus the 3 s tail
     float peak_sample = 0.f;       // Post-master, before encoding.
-    loia::u64 clipped_samples = 0; // Individual channel samples exceeding full scale.
+    loia::u64 clipped_samples = 0; // Individual channel samples exceeding full scale or non-finite.
+    loia::u64 nonfinite_samples = 0;
+    loia::Optional<ExportWarning> clipping_warning() const;
 };
 
 // An audio render that Document::prepare_audio set up on the Engine's thread:

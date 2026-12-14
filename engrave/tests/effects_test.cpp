@@ -240,16 +240,20 @@ TEST("Export470/HardRefusalsIgnoreFailOnLoss") {
         const auto lenient = export_470(**doc, false);
         REQUIRE(lenient);
         REQUIRE(lenient->warnings.size() == 1u);
-        CHECK(lenient->warnings[0].code == "B470_MASK_STYLE_DROPPED");
+        CHECK(lenient->warnings[0].code == engrave::export_warning_code::mask_style_dropped);
         const auto strict = export_470(**doc, true);
         REQUIRE(!strict);
         CHECK(strict.error().message == k_loss_message);
         CHECK(same_warnings(strict.error().export_warnings, lenient->warnings));
 
-        master_of(**doc).style().set(Sid::MASK_TIES, false);
         auto *tie = to_chord(master_of(**doc).first_measure()->first(SegmentType::CHORD_REST)->element(0))->up_note()->tie_for();
         REQUIRE(tie);
         tie->set_mask_slur_tie(AutoOnOff::ON);
+        expect_refused(**doc, "B470_UNSUPPORTED_FEATURE", "This score contains content the 4.70 writer cannot convert.");
+        REQUIRE(warnings.size() == 2u);
+        CHECK(warnings.front().code == engrave::export_warning_code::mask_style_dropped);
+        CHECK((warnings.back().object && warnings.back().object->kind == "tie"));
+        master_of(**doc).style().set(Sid::MASK_TIES, false);
         expect_refused(**doc, "B470_UNSUPPORTED_FEATURE", "This score contains content the 4.70 writer cannot convert.");
 
         // Degradations precede the unsupported feature under either policy.

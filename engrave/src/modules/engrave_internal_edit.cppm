@@ -61,6 +61,7 @@ Result<PropertyValue> property_value(mu::engraving::Pid pid, const Value &value)
 Result<void> validate_setting(loia::StrView type, const Setting &setting, const mu::engraving::EngravingObject *target = nullptr);
 MarkScope annotation_scope(const mu::engraving::EngravingItem &item);
 TextMark::Kind text_kind(mu::engraving::ElementType type);
+int sounding_pitch(const mu::engraving::Note &note);
 SpelledPitch spelling(int pitch, int tpc);
 loia::String escape_text_ampersands(loia::StrView text);
 Result<loia::Vec<Setting>> settings(const Props &props, loia::StrView type);

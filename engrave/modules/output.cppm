@@ -122,7 +122,7 @@ inline constexpr loia::u64 position_capture_index_bound(loia::u64 max_bytes) noe
     return (max_bytes / sizeof(PositionElement)) * (sizeof(void *) + sizeof(loia::usize));
 }
 
-// One-based physical measure ranges, including measures folded into multi-measure rests.
+// Zero-based inclusive physical measure ranges, including measures folded into multi-measure rests.
 struct SystemRange {
     loia::i32 first_measure;
     loia::i32 last_measure;

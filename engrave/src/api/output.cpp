@@ -220,7 +220,7 @@ Result<loia::Vec<PageLayout>> Document::layout(const ScoreSel &selection) {
     LOIA_TRY_LET(auto *score, select_score(*document.project->master_score(), selection));
     document.ensure_layout(*score);
     loia::Vec<PageLayout> pages;
-    loia::i32 next_measure = 1;
+    loia::i32 next_measure = 0;
     for (const auto *page : score->pages()) {
         PageLayout layout;
         for (const auto *system : page->systems()) {

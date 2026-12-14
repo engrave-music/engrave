@@ -256,6 +256,8 @@ Result<Step> prepare_add(EditContext &context, const Add &op, mu::engraving::Art
     }
     return [anchor = *anchor, type, name, text_type, props = loia::move(*props)](EditContext &context) -> Result<void> {
         EngravingObject *object = nullptr;
+        Segment *pending = nullptr;
+        auto discard_segment = loia::make_defer([&] { delete pending; });
         mu::engraving::track_idx_t track;
         if (anchor.is_position() && add_pair("Segment", name)) {
             const auto at = context.position(anchor);
@@ -266,9 +268,13 @@ Result<Step> prepare_add(EditContext &context, const Add &op, mu::engraving::Art
             // Native score readers attach Harmony to a ChordRest segment even
             // when no voice starts a note there. Keep explicit addresses strict.
             auto *segment = *found;
-            if (!segment)
-                segment =
-                    at->measure->ensure_segment_r(mu::engraving::SegmentType::CHORD_REST, *to_reduced_engine_fraction(relative->offset));
+            if (!segment) {
+                // Parse against the correct tick and key, but publish the segment only
+                // after the Harmony has passed every check, including in prefix mode.
+                pending = mu::engraving::Factory::create_segment(at->measure, mu::engraving::SegmentType::CHORD_REST,
+                                                                 *to_reduced_engine_fraction(relative->offset));
+                segment = pending;
+            }
             if (!segment->is_chord_rest_type()) return invalid("anchor: a ChordRest segment is required");
             object = segment;
             track = mu::engraving::staff2track(at->address.staff, at->address.voice);
@@ -332,7 +338,8 @@ Result<Step> prepare_add(EditContext &context, const Add &op, mu::engraving::Art
         }
         if (type == ElementType::HARMONY) {
             const auto *harmony = mu::engraving::to_harmony(created);
-            if (harmony->chords().empty() || muse::text_ops::trim_unicode(harmony->xml_text()).empty())
+            if (harmony->chords().empty() || muse::text_ops::trim_unicode(harmony->xml_text()).empty() ||
+                (harmony->xml_text().contains('<') && muse::text_ops::trim_unicode(harmony->plain_text()).empty()))
                 return invalid("a harmony requires nonempty initial text");
             if (harmony->harmony_type() != mu::engraving::HarmonyType::ROMAN) {
                 for (const auto *chord : harmony->chords()) {
@@ -354,6 +361,10 @@ Result<Step> prepare_add(EditContext &context, const Add &op, mu::engraving::Art
             }
         }
         Score *score = created->score();
+        if (pending) {
+            discard_segment.dismiss();
+            score->add_element_linked(pending);
+        }
         guard.dismiss();
         score->add_element_linked(created);
         context.created(created);

@@ -789,9 +789,9 @@ static loia::String next_part_of_formatted_string(XmlStreamReader &e, const Musi
     loia::String font_family = e.attribute("font-family");
     // TODO: color, enclosure, yoffset in only part of the text, ...
 
+    // The XML reader has already resolved character references. A literal
+    // "&#65;" here came from "&amp;#65;" and must survive as authored text.
     loia::String txt = e.read_text();
-    // replace HTML entities
-    txt = muse::text_ops::decode_xml_entities(txt);
     loia::String syms = xmlpass2::text2syms(txt, fonts, is_dolet);
 
     loia::String importedtext;

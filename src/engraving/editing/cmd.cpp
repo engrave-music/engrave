@@ -925,6 +925,8 @@ void Score::change_c_rlen(ChordRest *cr, const Fraction &dst_f, bool fill_with_r
 
     bool first = true;
     for (const Fraction &f2 : flist) {
+        const auto d_list = to_duration_list(f2, true);
+        if (d_list.empty()) return;
         if (!cr1) {
             expand_voice(s, track);
             cr1 = to_chord_rest(s->element(track));
@@ -936,7 +938,6 @@ void Score::change_c_rlen(ChordRest *cr, const Fraction &dst_f, bool fill_with_r
         if (cr->is_rest()) {
             Fraction time_stretch = cr1->staff()->time_stretch(cr1->tick());
             if (first) {
-                loia::Vec<TDuration> d_list = to_duration_list(f2, true);
                 change_chord_rest_len(cr, d_list[0]);
                 Fraction tick2 = cr->tick();
                 for (unsigned i = 1; i < d_list.size(); ++i) {
@@ -952,7 +953,6 @@ void Score::change_c_rlen(ChordRest *cr, const Fraction &dst_f, bool fill_with_r
             }
             tick += actual_ticks(f2, tuplet, time_stretch);
         } else {
-            loia::Vec<TDuration> d_list = to_duration_list(f2, true);
             Measure *measure = tick2measure(tick);
             Fraction etick = measure->tick();
 

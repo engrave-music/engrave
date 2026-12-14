@@ -175,6 +175,14 @@ Result<void> resize_measure(Measure &measure, mu::engraving::Fraction length, bo
     loia::Vec<Measure *> measures;
     loia::Vec<mu::engraving::ChordRest *> full_rests;
     loia::Vec<mu::engraving::ChordRest *> trailing_rests;
+
+    struct Extension {
+        Measure *bar;
+        mu::engraving::track_idx_t track;
+        mu::engraving::Fraction duration;
+    };
+
+    loia::Vec<Extension> extensions;
     loia::HashSet<const mu::engraving::EngravingObject *> seen;
 
     // Check every voice in every score before touching a linked object. Excerpts can
@@ -183,9 +191,31 @@ Result<void> resize_measure(Measure &measure, mu::engraving::Fraction length, bo
         auto *bar = score->tick2measure(start);
         if (!bar || bar->tick() != start || bar->end_tick() != old_end) return refused("the linked measure could not be matched");
         measures.push_back(bar);
-        for (auto *s = bar->first(SegmentType::CHORD_REST); s; s = s->next(SegmentType::CHORD_REST)) {
+        if (end > old_end) {
+            for (loia::usize i = 0; i < score->nstaves(); ++i) {
+                const auto track = mu::engraving::staff2track(i);
+                const auto *first = bar->find_chord_rest(start, track);
+                if (first && first->is_rest() && first->is_full_measure_rest()) continue;
+                const auto duration = ((end - old_end) * score->staff(i)->time_stretch(start)).reduced();
+                const auto shortest = mu::engraving::TDuration(mu::engraving::DurationType::V_1024TH).fraction();
+                if (shortest.denominator() % duration.denominator() != 0) return refused("the extension cannot be notated");
+                extensions.push_back({bar, track, duration});
+            }
+        }
+        for (auto *s = bar->first(); s; s = s->next()) {
+            const bool truncated = end < old_end && s->tick() >= end;
+            if (truncated) {
+                for (auto *annotation : s->annotations())
+                    if (!annotation->generated()) return refused("the new measure length would truncate an annotation");
+            }
             for (auto *item : s->elist()) {
-                if (!item || !item->is_chord_rest()) continue;
+                if (!item) continue;
+                if (!item->is_chord_rest()) {
+                    // End barlines follow the measure boundary in Measure::move_ticks_impl.
+                    if (truncated && !item->generated() && !(s->is_end_bar_line_type() && s->tick() == old_end))
+                        return refused("the new measure length would truncate an authored element");
+                    continue;
+                }
                 auto *cr = mu::engraving::to_chord_rest(item);
                 if (cr->is_rest() && cr->is_full_measure_rest() && s->tick() == start) {
                     full_rests.push_back(cr);
@@ -224,6 +254,10 @@ Result<void> resize_measure(Measure &measure, mu::engraving::Fraction length, bo
         auto *score = bar->score();
         score->update_ticks_and_time_sig_map();
         if (!delta.is_zero()) mu::engraving::mutate_insert_time(*score, change_at, delta);
+    }
+    for (const auto &[bar, track, duration] : extensions) {
+        // set_rest propagates to linked staves. Fill independent tracks only once.
+        if (!bar->find_chord_rest(old_end, track)) bar->score()->set_rest(old_end, track, duration, false, nullptr, false);
     }
     return {};
 }

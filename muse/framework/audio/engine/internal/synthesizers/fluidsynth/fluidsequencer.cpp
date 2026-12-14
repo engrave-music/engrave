@@ -591,7 +591,7 @@ loia::Expected<bool, StoreLimit> FluidSequencer::add_note_event(engine::MidiTime
     LOIA_TRY_LET(const loia::Span<const mpe::CurvePoint> expression_curve, events.expression_curve(note));
     const channel_t channel_idx = channels_.resolve_channel_for_event(note, articulations);
     const note_idx_t note_idx = note_index(note.nominal_pitch_level);
-    const velocity_t velocity = note_velocity(note, expression_curve);
+    const auto velocity = note_velocity(note, expression_curve);
     const tuning_t tuning = note_tuning(note.nominal_pitch_level, note_idx);
 
     // Assumption: 1:1 mapping between staff and instrument and FluidSynth and FluidSequencer instances.
@@ -615,7 +615,7 @@ loia::Expected<bool, StoreLimit> FluidSequencer::add_note_event(engine::MidiTime
         midi::Event note_on(Event::Opcode::NOTE_ON, Event::MessageType::CHANNEL_VOICE20);
         note_on.set_channel(channel_idx);
         note_on.set_note(note_idx);
-        note_on.set_velocity16(velocity);
+        note_on.set_velocity7(velocity);
         note_on.set_pitch_note(note_idx, tuning);
 
         if (!engine::try_emplace_checked(destination.events, engine::TimedMidiEvent{note.actual_timestamp, note_on})) {
@@ -830,23 +830,19 @@ tuning_t FluidSequencer::note_tuning(const mpe::pitch_level_t nominal_pitch_leve
     return tuning_pitch_level / static_cast<float>(mpe::pitch_level_step);
 }
 
-velocity_t FluidSequencer::note_velocity(const mpe::NoteRecord &note, const loia::Span<const mpe::CurvePoint> expression_curve) const {
-    static constexpr midi::velocity_t max_supported_velocity = loia::max_value<midi::velocity_t>();
-
-    if (note.velocity_override.has_value()) {
-        velocity_t velocity = real_round(note.velocity_override.value() * max_supported_velocity, 0);
-        return loia::clamp<velocity_t>(velocity, 0, max_supported_velocity);
+loia::u8 FluidSequencer::note_velocity(const mpe::NoteRecord &note, const loia::Span<const mpe::CurvePoint> expression_curve) const {
+    float velocity;
+    if (note.velocity_override) {
+        velocity = *note.velocity_override * 127.f;
+    } else if (use_dynamic_events_) {
+        const float fraction = expression_curve.empty() ? 0.5f : mpe::velocity_fraction(expression_curve);
+        velocity = fraction * 127.f * note.velocity_scale;
+    } else {
+        const auto level = expression_curve.empty() ? note.nominal_dynamic_level : mpe::max_amplitude_level(expression_curve);
+        velocity = expression_level(level) * note.velocity_scale;
     }
-
-    if (use_dynamic_events_) {
-        float fraction = expression_curve.empty() ? 0.5f : mpe::velocity_fraction(expression_curve);
-        velocity_t result = real_round(fraction * max_supported_velocity * note.velocity_scale, 0);
-        return loia::clamp<velocity_t>(result, 0, max_supported_velocity);
-    }
-
-    dynamic_level_t dynamic_level = expression_curve.empty() ? note.nominal_dynamic_level : mpe::max_amplitude_level(expression_curve);
-    const int velocity = real_round(expression_level(dynamic_level) * note.velocity_scale, 0);
-    return velocity << 9; // midi::Event::scaleUp(7,16)
+    // FluidSynth consumes velocity7(). A zero note-on would become a note-off.
+    return static_cast<loia::u8>(loia::clamp(static_cast<int>(loia::lround(velocity)), 1, 127));
 }
 
 int FluidSequencer::expression_level(const mpe::dynamic_level_t dynamic_level) const {

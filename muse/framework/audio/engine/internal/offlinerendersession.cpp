@@ -17,6 +17,20 @@ using namespace muse;
 using namespace muse::audio;
 using namespace muse::audio::engine;
 
+void OfflineRenderSession::Levels::observe(loia::Span<float> samples) {
+    for (float &sample : samples) {
+        if (!loia::is_finite(sample)) {
+            ++nonfinite_samples;
+            ++clipped_samples;
+            sample = 0.f; // Never pass invalid samples to integer encoders.
+            continue;
+        }
+        const float magnitude = loia::fabs(sample);
+        peak_sample = loia::max(peak_sample, magnitude);
+        clipped_samples += magnitude > 1.f;
+    }
+}
+
 OfflineRenderSession::Track::Track() = default;
 OfflineRenderSession::Track::~Track() = default;
 OfflineRenderSession::Track::Track(Track &&) noexcept = default;
@@ -360,11 +374,7 @@ loia::Expected<void, loia::String> OfflineRenderSession::process(float *out, sam
     outer_signal_.process(out, frames);
     // Count interleaved samples before the encoder can clamp or quantize them.
     const loia::usize size = frames * spec_.audio_channel_count;
-    for (loia::usize i = 0; i < size; ++i) {
-        const float magnitude = loia::fabs(out[i]);
-        peak_sample_ = loia::max(peak_sample_, magnitude);
-        clipped_samples_ += magnitude > 1.f;
-    }
+    levels_.observe({out, size});
     if (OfflineTiming::enabled()) OfflineTiming::current().mix += (loia::SteadyClock::now() - mix_start).as_s_f64();
     return {};
 }
