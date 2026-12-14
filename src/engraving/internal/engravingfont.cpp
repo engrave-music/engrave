@@ -60,12 +60,12 @@ struct EngravingFont::Metadata {
 // ScoreFont
 // =============================================
 
-EngravingFont::EngravingFont(FontProvider &font_provider, const EngravingFontsProvider &engraving_fonts, loia::StrView name,
+EngravingFont::EngravingFont(FontEngine &font_engine, const EngravingFontsProvider &engraving_fonts, loia::StrView name,
                              loia::StrView family, loia::StrView file_path, loia::StrView metadata_path)
-    : font_provider_(&font_provider), engraving_fonts_(&engraving_fonts), symbols_(static_cast<loia::usize>(SymId::LAST_SYM) + 1),
-      name_(name), family_(family), font_path_(file_path), metadata_path_(metadata_path) {}
+    : font_engine_(&font_engine), engraving_fonts_(&engraving_fonts), symbols_(static_cast<loia::usize>(SymId::LAST_SYM) + 1), name_(name),
+      family_(family), font_path_(file_path), metadata_path_(metadata_path) {}
 
-EngravingFont::EngravingFont(const EngravingFont &other) : font_provider_(other.font_provider_), engraving_fonts_(other.engraving_fonts_) {
+EngravingFont::EngravingFont(const EngravingFont &other) : font_engine_(other.font_engine_), engraving_fonts_(other.engraving_fonts_) {
     loaded_ = false;
     symbols_ = other.symbols_;
     name_ = other.name_;
@@ -96,7 +96,7 @@ void EngravingFont::ensure_load() {
     }
 
     const loia::String family = text_ops::from_utf8(family_.view());
-    if (font_path_.empty() || -1 == font_provider()->add_symbol_font(family, font_path_)) {
+    if (font_path_.empty() || -1 == font_engine()->add_symbol_font(family, font_path_)) {
         LOGE() << "fatal error: cannot load font: " << name_;
         return;
     }
@@ -482,15 +482,15 @@ void EngravingFont::load_engraving_defaults(const Metadata &metadata) {
 }
 
 void EngravingFont::compute_metrics(EngravingFont::Sym &sym, const Smufl::Code &code) {
-    if (font_provider()->in_font(font_, code.smufl_code)) {
+    if (font_engine()->in_font(font_, code.smufl_code)) {
         sym.code = code.smufl_code;
-    } else if (font_provider()->in_font(font_, code.music_sym_block_code)) {
+    } else if (font_engine()->in_font(font_, code.music_sym_block_code)) {
         sym.code = code.music_sym_block_code;
     }
 
     if (sym.code > 0) {
-        sym.bbox = font_provider()->bounding_rect(font_, sym.code);
-        sym.advance = font_provider()->horizontal_advance(font_, sym.code);
+        sym.bbox = font_engine()->bounding_rect(font_, sym.code);
+        sym.advance = font_engine()->horizontal_advance(font_, sym.code);
     }
 }
 

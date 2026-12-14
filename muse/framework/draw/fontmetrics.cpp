@@ -29,12 +29,12 @@ using namespace muse;
 using namespace muse::draw;
 
 namespace {
-FontProvider *s_provider = nullptr;
+FontEngine *s_provider = nullptr;
 } // namespace
 
-void FontMetrics::set_provider(FontProvider *provider) { s_provider = provider; }
+void FontMetrics::set_provider(FontEngine *provider) { s_provider = provider; }
 
-FontProvider *FontMetrics::font_provider() { return s_provider; }
+FontEngine *FontMetrics::font_provider() { return s_provider; }
 
 FontMetrics::FontMetrics(const Font &font) : font_(font) {}
 

@@ -96,6 +96,81 @@ inline constexpr loia::usize k_max_worker_threads = 64;
 // the configured value.
 loia::usize render_worker_threads(int configured);
 
+struct RuntimeResourceLease;
+
+struct RuntimeFontInfo {
+    int id = 0;
+    loia::String family;
+    bool bold = false;
+    bool italic = false;
+    loia::String path;
+    // crc32:<8 lowercase hex>:<byte size>; identity only, not a security hash.
+    loia::String content_hash;
+};
+
+struct RuntimeSoundFontInfo {
+    loia::String path;
+    // Same non-cryptographic identity format as RuntimeFontInfo.
+    loia::String content_hash;
+    loia::u64 id = 0;
+    loia::u64 content_id = 0; // shared only after exact byte comparison
+};
+
+// The engine's font registry/engine and its retained runtime fonts and
+// SoundFonts. EngineContext owns the only instance. Construction binds it to the
+// calling thread; every later call, including the draw-engine calls, must come
+// from that owner thread.
+struct RuntimeAssets {
+    // cache_root is the parent directory of the runtime cache directory; empty
+    // selects the system temporary directory.
+    explicit RuntimeAssets(loia::StrView cache_root = {});
+    ~RuntimeAssets();
+
+    RuntimeAssets(const RuntimeAssets &) = delete;
+    RuntimeAssets &operator=(const RuntimeAssets &) = delete;
+
+    muse::draw::FontRegistry &fonts_database();
+    muse::draw::FontEngine &font_engine();
+    muse::draw::CairoFontCache &cairo_fonts();
+
+    // Owner-thread final shutdown, after scores and background jobs have been
+    // destroyed. Releases cached faces; retained files survive outstanding leases.
+    // The destructor shuts down when this was not called.
+    loia::Expected<void, loia::String> shutdown();
+
+    // Keeps immutable files alive for an audio session that outlives the core.
+    // Acquire and release on the owner thread; the last lease performs deferred
+    // cleanup after shutdown. The token contains no engraving pointers.
+    loia::Optional<loia::Arc<const RuntimeResourceLease>> retain();
+
+    // Adds a font file and selects it for its exact family/bold/italic key.
+    // A family whose only faces are not regular (e.g. a Medium face that FreeType
+    // flags bold) also satisfies regular lookups when built-ins have no such family.
+    // The score layer owns relayout.
+    loia::Expected<RuntimeFontInfo, loia::String> add_font(loia::StrView source_path);
+
+    // Returns an immutable snapshot of the currently selected fonts.
+    loia::Vec<RuntimeFontInfo> fonts() const;
+
+    // One owner-thread batch at a time. Pending files count against the
+    // limits when budgeted, and cannot be selected until the caller finishes validation.
+    loia::Expected<RuntimeSoundFontInfo, loia::String> stage_sound_font(loia::StrView source_path, bool managed,
+                                                                        bool enforce_limits = true);
+    void publish_sound_fonts();
+    void discard_sound_fonts();
+    // Mark all managed files outside the current selection for retirement.
+    void select_sound_fonts(loia::FnRef<bool(loia::u64)> selected);
+    void drain_sound_fonts(loia::FnRef<bool(loia::u64, loia::StrView)> evict);
+
+    // Copies and validates a SoundFont. The immutable retained path remains valid
+    // until shutdown and the last lease. Owner-thread only.
+    loia::Expected<RuntimeSoundFontInfo, loia::String> freeze_sound_font(loia::StrView source_path);
+
+private:
+    struct Impl;
+    loia::Box<Impl> impl_;
+};
+
 // The engine's services, owned in a fixed initialisation order and destroyed in
 // the reverse order (see notes/cleanup/c5/DESIGN.md in the superproject). One
 // context per process, created and destroyed on the owner thread; every
@@ -124,7 +199,7 @@ struct EngineContext {
 
     inline EngineAudio *existing_audio() const { return audio_; }
 
-    music::RuntimeFontsDatabase &fonts_database() const;
+    muse::draw::FontRegistry &fonts_database() const;
     // The services every score of this engine is built with. Tests may replace
     // a service before they create scores.
     mu::engraving::EngravingServices &engraving() const;

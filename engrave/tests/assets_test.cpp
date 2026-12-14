@@ -79,7 +79,7 @@ int main(int argc, char **argv) {
     auto document = loia::move(*opened);
     auto &context = engrave::DocAccess::context(*document);
     music::RuntimeAssets &assets = context.assets();
-    music::RuntimeFontsEngine *engine = &assets.fonts_engine();
+    muse::draw::FontEngine *engine = &assets.font_engine();
 
     muse::draw::Font font(muse::draw::Font::FontFamily(family), muse::draw::Font::Type::TEXT);
     font.set_point_size_f(12);

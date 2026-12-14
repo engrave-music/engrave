@@ -836,7 +836,7 @@ using EngravingFontPtr = EngravingFont *;
 
 struct EngravingFont {
 
-    EngravingFont(muse::draw::FontProvider &font_provider, const EngravingFontsProvider &engraving_fonts, loia::StrView name,
+    EngravingFont(muse::draw::FontEngine &font_engine, const EngravingFontsProvider &engraving_fonts, loia::StrView name,
                   loia::StrView family, loia::StrView file_path, loia::StrView metadata_path);
     EngravingFont(const EngravingFont &other);
 
@@ -909,11 +909,11 @@ private:
 
     bool use_fallback_font(SymId id) const;
 
-    inline muse::draw::FontProvider *font_provider() const { return font_provider_; }
+    inline muse::draw::FontEngine *font_engine() const { return font_engine_; }
 
     inline const EngravingFontsProvider *engraving_fonts() const { return engraving_fonts_; }
 
-    muse::draw::FontProvider *font_provider_ = nullptr;
+    muse::draw::FontEngine *font_engine_ = nullptr;
     const EngravingFontsProvider *engraving_fonts_ = nullptr;
     bool loaded_ = false;
     loia::Vec<Sym> symbols_;
@@ -967,7 +967,7 @@ export namespace mu::engraving {
 
 struct EngravingFontsProvider {
 
-    inline explicit EngravingFontsProvider(muse::draw::FontProvider &font_provider) : font_provider_(font_provider) {}
+    inline explicit EngravingFontsProvider(muse::draw::FontEngine &font_engine) : font_engine_(font_engine) {}
 
     void deinit();
 
@@ -993,7 +993,7 @@ private:
         EngravingFont *font = nullptr;
     };
 
-    muse::draw::FontProvider &font_provider_;
+    muse::draw::FontEngine &font_engine_;
     mutable Fallback fallback_;
     loia::Vec<loia::Arc<EngravingFont>> symbol_fonts_;
     loia::HashMap<loia::String, loia::Arc<EngravingFont>> external_symbol_fonts_;

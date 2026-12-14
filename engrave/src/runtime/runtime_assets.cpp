@@ -3,14 +3,13 @@
 
 module;
 
-#include <ft2build.h>
-#include FT_FREETYPE_H
 #include <zlib.h>
 
-module muse.draw;
+module engrave.internal;
 
 import loia;
 import muse.global;
+import muse.draw;
 import engrave.fs;
 
 namespace music {
@@ -32,6 +31,12 @@ struct SoundFontRecord {
         if (managed) loia::ignore = efs::remove(directory); // only if empty
         return true;
     }
+};
+
+struct FontRecord {
+    RuntimeFontInfo info;
+    muse::draw::FontDataKey key;
+    loia::Arc<const loia::Vec<loia::u8>> bytes;
 };
 } // namespace
 
@@ -179,68 +184,6 @@ private:
     loia::String path_;
     bool committed_ = false;
 };
-
-struct ParsedFont {
-    loia::String family;
-    bool bold = false;
-    bool italic = false;
-};
-
-struct FreeTypeLibraryGuard {
-    FT_Library library = nullptr;
-
-    ~FreeTypeLibraryGuard() {
-        if (library) {
-            FT_Done_FreeType(library);
-        }
-    }
-};
-
-struct FreeTypeFaceGuard {
-    FT_Face face = nullptr;
-
-    ~FreeTypeFaceGuard() {
-        if (face) {
-            FT_Done_Face(face);
-        }
-    }
-};
-
-loia::Expected<ParsedFont, loia::String> validate_font(loia::Span<const loia::u8> bytes, loia::StrView input_source_path) {
-    FT_Library library = nullptr;
-    const FT_Error init_error = FT_Init_FreeType(&library);
-    FreeTypeLibraryGuard library_guard{library};
-    if (init_error != 0) {
-        return loia::Unexpected(loia::format("Failed to initialize FreeType for font validation: {}", input_source_path));
-    }
-
-    FT_Face face = nullptr;
-    const FT_Error face_error =
-        FT_New_Memory_Face(library, reinterpret_cast<const FT_Byte *>(bytes.data()), static_cast<FT_Long>(bytes.size()), 0, &face);
-    FreeTypeFaceGuard face_guard{face};
-    if (face_error != 0 || !face) {
-        return loia::Unexpected(loia::format("FreeType could not parse the font: {}", input_source_path));
-    }
-
-    if (face->num_faces != 1) {
-        return loia::Unexpected(loia::format("Multi-face font files are not supported: {}", input_source_path));
-    }
-    if (!FT_IS_SCALABLE(face)) {
-        return loia::Unexpected(loia::format("Font is not scalable: {}", input_source_path));
-    }
-    if (FT_Select_Charmap(face, FT_ENCODING_UNICODE) != 0) {
-        return loia::Unexpected(loia::format("Font has no Unicode character map: {}", input_source_path));
-    }
-    if (!face->family_name || face->family_name[0] == '\0') {
-        return loia::Unexpected(loia::format("Font has no family name: {}", input_source_path));
-    }
-
-    ParsedFont parsed;
-    parsed.family = face->family_name;
-    parsed.bold = (face->style_flags & FT_STYLE_FLAG_BOLD) != 0;
-    parsed.italic = (face->style_flags & FT_STYLE_FLAG_ITALIC) != 0;
-    return parsed;
-}
 
 loia::Expected<loia::Vec<loia::u8>, loia::String> read_resource_file(loia::StrView input_source_path, loia::u64 limit, loia::StrView kind) {
     if (input_source_path.empty() || input_source_path.contains('\0')) {
@@ -424,23 +367,31 @@ loia::Expected<void, loia::String> copy_sound_font_stream(loia::StrView source_p
     return {};
 }
 
-loia::Box<draw::FontsEngine> create_engine(music::RuntimeFontsDatabase &database) { return loia::make_box<draw::FontsEngine>(database); }
-
 } // namespace
 
 struct RuntimeAssets::Impl {
-    RuntimeFontsOwner owner;
+    loia::ThreadId owner = loia::this_thread::id();
+    bool installed = true;
     loia::Optional<loia::Arc<RuntimeCacheStore>> cache_store;
-    loia::Optional<loia::Box<RuntimeFontsDatabase>> database;
-    loia::Optional<loia::Box<draw::CairoFontCache>> cairo_fonts;
-    loia::Optional<loia::Box<RuntimeFontsEngine>> proxy_engine;
-    loia::Optional<loia::Box<draw::FontProvider>> provider;
-    int next_font_id = 1;
+    loia::Optional<loia::Box<draw::FontRegistry>> registry;
     loia::Vec<FontRecord> retained_fonts;
+    loia::Vec<FontRecord> active_fonts;
+    loia::Optional<loia::Box<draw::CairoFontCache>> cairo_fonts;
+    loia::Optional<loia::Box<draw::FontEngine>> engine;
+    int next_font_id = 1;
+
+    void check_owner() const noexcept {
+        if (!installed) {
+            loia::panic("Runtime font services are not installed");
+        }
+        if (loia::this_thread::id() != owner) {
+            loia::panic("Runtime font services called from a non-owner thread");
+        }
+    }
 
     loia::u64 retained_resource_bytes() const {
         loia::u64 result = 0;
-        for (const auto &font : retained_fonts) result += font.bytes ? (*font.bytes)->size() : 0;
+        for (const auto &font : retained_fonts) result += font.bytes->size();
         for (const auto &font : (*cache_store)->retained_sound_fonts) {
             if (font.budgeted) result += font.size;
         }
@@ -467,13 +418,12 @@ struct RuntimeAssets::Impl {
 RuntimeFontInfo RuntimeAssets::Impl::reactivate_retained(const FontRecord &retained) {
     RuntimeFontInfo result = retained.info;
 
-    const loia::Arc<const ActiveTable> current = (*database)->active_table();
-    loia::usize index = current->size();
+    loia::usize index = active_fonts.size();
     bool already_active = false;
-    for (loia::usize i = 0; i < current->size(); ++i) {
-        if ((*current)[i].key == retained.key) {
+    for (loia::usize i = 0; i < active_fonts.size(); ++i) {
+        if (active_fonts[i].key == retained.key) {
             index = i;
-            already_active = (*current)[i].info.id == retained.info.id;
+            already_active = active_fonts[i].info.id == retained.info.id;
             break;
         }
     }
@@ -482,18 +432,13 @@ RuntimeFontInfo RuntimeAssets::Impl::reactivate_retained(const FontRecord &retai
         return result;
     }
 
-    auto next = loia::make_arc<ActiveTable>(*current);
-    if (index < next->size()) {
-        (*next)[index] = retained;
+    if (index < active_fonts.size()) {
+        active_fonts[index] = retained;
     } else {
-        next->push_back(retained);
+        active_fonts.push_back(retained);
     }
 
-    auto new_engine = create_engine(**database);
-
-    loia::Arc<const ActiveTable> published = loia::move(next);
-    (*proxy_engine)->set_engine(loia::move(new_engine));
-    (*database)->publish(published);
+    (*registry)->set_runtime_font(retained.key, retained.bytes);
     return result;
 }
 
@@ -502,65 +447,64 @@ RuntimeAssets::RuntimeAssets(loia::StrView cache_root) : impl_(loia::make_box<Im
         loia::ignore = efs::create_directories(cache_root);
     }
     impl_->cache_store = loia::make_arc<RuntimeCacheStore>(loia::String(cache_root));
-    impl_->database = loia::make_box<RuntimeFontsDatabase>(loia::make_arc<ActiveTable>());
-    impl_->cairo_fonts = loia::make_box<draw::CairoFontCache>(**impl_->database);
-    impl_->proxy_engine = loia::make_box<RuntimeFontsEngine>(impl_->owner, *impl_->cache_store, create_engine(**impl_->database));
-    impl_->provider = loia::make_box<draw::FontProvider>(**impl_->database, **impl_->proxy_engine);
+    impl_->registry = loia::make_box<draw::FontRegistry>();
+    impl_->cairo_fonts = loia::make_box<draw::CairoFontCache>(**impl_->registry);
+    impl_->engine = loia::make_box<draw::FontEngine>(**impl_->registry);
 }
 
 RuntimeAssets::~RuntimeAssets() {
-    if (!impl_->owner.installed) return;
+    if (!impl_->installed) return;
     if (auto closed = shutdown(); !closed) {
         loia::eprintln("Runtime resource cleanup: {}", closed.error());
     }
 }
 
-music::RuntimeFontsDatabase &RuntimeAssets::fonts_database() { return **impl_->database; }
+draw::FontRegistry &RuntimeAssets::fonts_database() { return **impl_->registry; }
 
-RuntimeFontsEngine &RuntimeAssets::fonts_engine() { return **impl_->proxy_engine; }
-
-draw::FontProvider &RuntimeAssets::font_provider() { return **impl_->provider; }
+draw::FontEngine &RuntimeAssets::font_engine() { return **impl_->engine; }
 
 draw::CairoFontCache &RuntimeAssets::cairo_fonts() { return **impl_->cairo_fonts; }
 
 loia::Expected<void, loia::String> RuntimeAssets::shutdown() {
-    if (!impl_->owner.installed) return {};
-    impl_->owner.check();
-    // Release the face cache and retained files explicitly; leases keep the
+    if (!impl_->installed) return {};
+    impl_->check_owner();
+    // Release the face caches and retained files explicitly; leases keep the
     // cache directory until the last one is released.
     impl_->cairo_fonts.reset();
-    (*impl_->proxy_engine)->set_engine(loia::nullopt);
+    if (impl_->engine) {
+        (*impl_->engine)->clear_loaded_faces();
+    }
     if (auto cleared = (*impl_->cache_store)->shutdown(); !cleared) {
         return cleared;
     }
     impl_->retained_fonts.clear();
-    impl_->owner.installed = false;
+    impl_->active_fonts.clear();
+    impl_->installed = false;
     return {};
 }
 
 loia::Optional<loia::Arc<const RuntimeResourceLease>> RuntimeAssets::retain() {
-    impl_->owner.check();
+    impl_->check_owner();
     return loia::make_arc<RuntimeResourceLease>(*impl_->cache_store);
 }
 
 loia::Expected<RuntimeFontInfo, loia::String> RuntimeAssets::add_font(loia::StrView source_path) {
     Impl &d = *impl_;
-    d.owner.check();
+    d.check_owner();
 
     auto loaded_bytes = read_resource_file(source_path, ::music::k_max_font_file_bytes, "Font");
     if (!loaded_bytes) return loia::Unexpected(loia::move(loaded_bytes.error()));
     loia::Vec<loia::u8> bytes = loia::move(*loaded_bytes);
 
     for (const FontRecord &retained : d.retained_fonts) {
-        if (retained.bytes && (*retained.bytes)->size() == bytes.size() &&
-            loia::mem_cmp((*retained.bytes)->data(), bytes.data(), bytes.size()) == 0) {
+        if (retained.bytes->size() == bytes.size() && loia::mem_cmp(retained.bytes->data(), bytes.data(), bytes.size()) == 0) {
             return d.reactivate_retained(retained);
         }
     }
 
-    auto parsed_result = validate_font(bytes, source_path);
+    auto parsed_result = draw::inspect_font_bytes(bytes, source_path);
     if (!parsed_result) return loia::Unexpected(loia::move(parsed_result.error()));
-    const ParsedFont &parsed = *parsed_result;
+    const draw::ParsedFontMeta &parsed = *parsed_result;
 
     const loia::usize retained_bytes = d.retained_resource_bytes();
     if (d.retained_fonts.size() >= ::music::k_max_retained_fonts) {
@@ -598,20 +542,22 @@ loia::Expected<RuntimeFontInfo, loia::String> RuntimeAssets::add_font(loia::StrV
 
     auto shared_bytes = loia::make_arc<const loia::Vec<loia::u8>>(loia::move(bytes));
 
-    FontRecord record;
-    record.info.id = font_id;
-    record.info.family = parsed.family;
-    record.info.bold = parsed.bold;
-    record.info.italic = parsed.italic;
-    record.info.path = retained_path;
-    record.info.content_hash = content_hash_value;
-    record.key = key;
-    record.bytes = loia::move(shared_bytes);
+    FontRecord record{
+        .info =
+            RuntimeFontInfo{
+                .id = font_id,
+                .family = parsed.family,
+                .bold = parsed.bold,
+                .italic = parsed.italic,
+                .path = retained_path,
+                .content_hash = content_hash_value,
+            },
+        .key = key,
+        .bytes = loia::move(shared_bytes),
+    };
 
-    const loia::Arc<const ActiveTable> current = (*d.database)->active_table();
-    auto next_active = loia::make_arc<ActiveTable>(*current);
     bool replaced = false;
-    for (FontRecord &existing : *next_active) {
+    for (FontRecord &existing : d.active_fonts) {
         if (existing.key == record.key) {
             existing = record;
             replaced = true;
@@ -619,33 +565,24 @@ loia::Expected<RuntimeFontInfo, loia::String> RuntimeAssets::add_font(loia::StrV
         }
     }
     if (!replaced) {
-        next_active->push_back(record);
+        d.active_fonts.push_back(record);
     }
 
-    loia::Vec<FontRecord> next_retained = d.retained_fonts;
-    next_retained.push_back(record);
-
-    RuntimeFontInfo result = record.info;
-    auto new_engine = create_engine(**d.database);
-
-    loia::Arc<const ActiveTable> published = loia::move(next_active);
-    (*d.proxy_engine)->set_engine(loia::move(new_engine));
-    (*d.database)->publish(published);
-    d.retained_fonts.swap(next_retained);
+    d.retained_fonts.push_back(record);
+    (*d.registry)->set_runtime_font(record.key, record.bytes);
     d.next_font_id = font_id + 1;
     (*d.cache_store)->font_paths.push_back(retained_path);
     cache_file_guard.commit();
-    return result;
+    return record.info;
 }
 
 loia::Vec<RuntimeFontInfo> RuntimeAssets::fonts() const {
     const Impl &d = *impl_;
-    d.owner.check();
+    d.check_owner();
 
-    const loia::Arc<const ActiveTable> active = (*d.database)->active_table();
     loia::Vec<RuntimeFontInfo> result;
-    result.reserve(active->size());
-    for (const FontRecord &record : *active) {
+    result.reserve(d.active_fonts.size());
+    for (const FontRecord &record : d.active_fonts) {
         result.push_back(record.info);
     }
     return result;
@@ -654,7 +591,7 @@ loia::Vec<RuntimeFontInfo> RuntimeAssets::fonts() const {
 loia::Expected<RuntimeSoundFontInfo, loia::String> RuntimeAssets::stage_sound_font(loia::StrView source_path, bool managed,
                                                                                    bool enforce_limits) {
     Impl &d = *impl_;
-    d.owner.check();
+    d.check_owner();
     auto summary_res = inspect_sound_font_stream(source_path, enforce_limits);
     if (!summary_res) return loia::Unexpected(loia::move(summary_res.error()));
     const StreamSoundFontSummary &summary = *summary_res;
@@ -712,21 +649,21 @@ loia::Expected<RuntimeSoundFontInfo, loia::String> RuntimeAssets::stage_sound_fo
 }
 
 void RuntimeAssets::publish_sound_fonts() {
-    impl_->owner.check();
+    impl_->check_owner();
     auto &store = **impl_->cache_store;
     for (auto &record : store.pending_sound_fonts) store.retained_sound_fonts.push_back(loia::move(record));
     store.pending_sound_fonts.clear();
 }
 
 void RuntimeAssets::discard_sound_fonts() {
-    impl_->owner.check();
+    impl_->check_owner();
     auto &store = **impl_->cache_store;
     for (const auto &record : store.pending_sound_fonts) record.remove();
     store.pending_sound_fonts.clear();
 }
 
 void RuntimeAssets::select_sound_fonts(loia::FnRef<bool(loia::u64)> selected) {
-    impl_->owner.check();
+    impl_->check_owner();
     // Retirement lives on the retained record, so A -> B -> A cancels A's
     // retirement and both count against the budget until physically removed.
     for (auto &record : (*impl_->cache_store)->retained_sound_fonts) {
@@ -735,7 +672,7 @@ void RuntimeAssets::select_sound_fonts(loia::FnRef<bool(loia::u64)> selected) {
 }
 
 void RuntimeAssets::drain_sound_fonts(loia::FnRef<bool(loia::u64, loia::StrView)> evict) {
-    impl_->owner.check();
+    impl_->check_owner();
     auto &store = **impl_->cache_store;
     if (store.leased()) return;
     loia::ignore = store.retained_sound_fonts.erase_if(

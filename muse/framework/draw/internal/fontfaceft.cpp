@@ -461,3 +461,59 @@ SymbolMetrics *FontFaceFT::symbol_metrics(glyph_idx_t idx) const {
 
     return &sm;
 }
+
+loia::Expected<ParsedFontMeta, loia::String> muse::draw::inspect_font_bytes(loia::Span<const loia::u8> bytes, loia::StrView source_path) {
+    struct FreeTypeLibraryGuard {
+        FT_Library library = nullptr;
+
+        ~FreeTypeLibraryGuard() {
+            if (library) {
+                FT_Done_FreeType(library);
+            }
+        }
+    };
+
+    struct FreeTypeFaceGuard {
+        FT_Face face = nullptr;
+
+        ~FreeTypeFaceGuard() {
+            if (face) {
+                FT_Done_Face(face);
+            }
+        }
+    };
+
+    FT_Library library = nullptr;
+    const FT_Error init_error = FT_Init_FreeType(&library);
+    FreeTypeLibraryGuard library_guard{library};
+    if (init_error != 0) {
+        return loia::Unexpected(loia::format("Failed to initialize FreeType for font validation: {}", source_path));
+    }
+
+    FT_Face face = nullptr;
+    const FT_Error face_error =
+        FT_New_Memory_Face(library, reinterpret_cast<const FT_Byte *>(bytes.data()), static_cast<FT_Long>(bytes.size()), 0, &face);
+    FreeTypeFaceGuard face_guard{face};
+    if (face_error != 0 || !face) {
+        return loia::Unexpected(loia::format("FreeType could not parse the font: {}", source_path));
+    }
+
+    if (face->num_faces != 1) {
+        return loia::Unexpected(loia::format("Multi-face font files are not supported: {}", source_path));
+    }
+    if (!FT_IS_SCALABLE(face)) {
+        return loia::Unexpected(loia::format("Font is not scalable: {}", source_path));
+    }
+    if (FT_Select_Charmap(face, FT_ENCODING_UNICODE) != 0) {
+        return loia::Unexpected(loia::format("Font has no Unicode character map: {}", source_path));
+    }
+    if (!face->family_name || face->family_name[0] == '\0') {
+        return loia::Unexpected(loia::format("Font has no family name: {}", source_path));
+    }
+
+    ParsedFontMeta parsed;
+    parsed.family = face->family_name;
+    parsed.bold = (face->style_flags & FT_STYLE_FLAG_BOLD) != 0;
+    parsed.italic = (face->style_flags & FT_STYLE_FLAG_ITALIC) != 0;
+    return parsed;
+}

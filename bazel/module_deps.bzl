@@ -1747,7 +1747,6 @@ MODULE_IMPL_DEPS = {
     ],
     "muse_draw_iface": [],
     "muse_draw_impl": [
-        ":engrave_fs",
         ":muse_draw_harfbuzz",
         ":muse_draw_iface",
         ":muse_global_iface",
@@ -2123,6 +2122,13 @@ SRC_IMPORTS = {
             "muse.draw",
             "muse.global",
             "muse.mpe",
+        ],
+        "engrave/src/runtime/runtime_assets.cpp": [
+            "engrave.fs",
+            "engrave.internal",
+            "loia",
+            "muse.draw",
+            "muse.global",
         ],
         "engrave/src/runtime/score_io.cpp": [
             "engrave",
@@ -7818,13 +7824,12 @@ SRC_IMPORTS = {
         ],
     },
     "muse_draw_impl": {
-        "engrave/src/runtime/runtime_assets.cpp": [
-            "engrave.fs",
+        "muse/framework/draw/fontmetrics.cpp": [
             "loia",
             "muse.draw",
             "muse.global",
         ],
-        "muse/framework/draw/fontmetrics.cpp": [
+        "muse/framework/draw/internal/fontengine.cpp": [
             "loia",
             "muse.draw",
             "muse.global",
@@ -7835,17 +7840,7 @@ SRC_IMPORTS = {
             "muse.draw.harfbuzz",
             "muse.global",
         ],
-        "muse/framework/draw/internal/fontprovider.cpp": [
-            "loia",
-            "muse.draw",
-            "muse.global",
-        ],
-        "muse/framework/draw/internal/fontsdatabase.cpp": [
-            "loia",
-            "muse.draw",
-            "muse.global",
-        ],
-        "muse/framework/draw/internal/fontsengine.cpp": [
+        "muse/framework/draw/internal/fontregistry.cpp": [
             "loia",
             "muse.draw",
             "muse.global",

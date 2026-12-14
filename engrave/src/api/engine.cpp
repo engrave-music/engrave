@@ -161,8 +161,8 @@ Result<void> Engine::add_font(loia::StrView file) {
     if (!fs::is_regular_file(file)) return fail(ErrorCode::NOT_FOUND, loia::format("no font file '{}'", file));
     auto abs_file = fs::absolute(file);
     if (!abs_file) return fail(ErrorCode::INVALID_INPUT, abs_file.error().message);
-    // add_font publishes a new registry and replaces the font engine, discarding
-    // its cached FreeType faces and glyph metrics before documents relayout.
+    // add_font updates the FontRegistry and bumps its revision, invalidating
+    // cached FreeType/Cairo faces and glyph metrics before documents relayout.
     if (auto added = (*impl_->state->context)->assets().add_font(*abs_file); !added)
         return fail(ErrorCode::INVALID_INPUT, loia::move(added.error()));
     ++impl_->state->font_generation;

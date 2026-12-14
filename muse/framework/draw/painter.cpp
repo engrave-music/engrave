@@ -375,7 +375,7 @@ struct CachedFont {
 } // namespace
 
 struct CairoFontCache::Impl {
-    explicit Impl(const music::RuntimeFontsDatabase &fonts) : db(fonts) {}
+    explicit Impl(const FontRegistry &fonts) : db(fonts), cached_revision_(fonts.revision()) {}
 
     loia::Expected<loia::Arc<CachedFont>, loia::String> get(const Font &font) {
         const FontDataKey requested = data_key_for_font(font);
@@ -383,18 +383,18 @@ struct CairoFontCache::Impl {
             return loia::err(loia::String("Painter: text drawing requires a non-empty font family"));
         }
 
-        // Match FontsEngine's interpretation of ordinary score text before
+        // Match FontEngine's interpretation of ordinary score text before
         // resolving a registered family's regular-style fallback.
         const Font::Type type = font.type() == Font::Type::UNDEFINED || font.type() == Font::Type::UNKNOWN ? Font::Type::TEXT : font.type();
         const CacheKey request_key{requested, type};
 
-        const auto active = db.active_table();
-        if (!active_ || active != *active_) {
-            // A published registry can change both fallback resolution and the
+        const loia::u64 rev = db.revision();
+        if (rev != cached_revision_) {
+            // A registry update can change both fallback resolution and the
             // bytes selected for an existing family/style. Only request aliases
             // expire; resolved faces remain alive for Cairo surfaces using them.
             by_request_.clear();
-            active_ = active;
+            cached_revision_ = rev;
         }
         auto request_it = by_request_.find(request_key);
         if (request_it != by_request_.end()) {
@@ -403,12 +403,11 @@ struct CairoFontCache::Impl {
 
         const FontData font_data = db.font_data(requested, type);
         if (!font_data.valid()) {
-            return loia::err(
-                loia::format("Painter: music::RuntimeFontsDatabase returned no font data for family '{}'", requested.family().id().view()));
+            return loia::err(loia::format("Painter: FontRegistry returned no font data for family '{}'", requested.family().id().view()));
         }
 
-        const music::FontRecord *record = music::find_record(*active, font_data.key);
-        const ActualKey actual_key{font_data.key, type, record ? record->bytes : loia::nullopt};
+        auto retained = db.retain_font(font_data.key);
+        const ActualKey actual_key{font_data.key, type, retained};
         if (auto actual_it = by_actual_.find(actual_key); actual_it != by_actual_.end()) {
             by_request_.insert_or_assign(request_key, actual_it->second);
             return actual_it->second;
@@ -430,7 +429,7 @@ struct CairoFontCache::Impl {
         auto &entry = cached->entry;
         entry->library = *ft_library_;
         entry->key = font_data.key;
-        entry->resource_owner = db.retain_font(font_data.key);
+        entry->resource_owner = loia::move(retained);
         entry->data = font_data.data;
         if (entry->data.empty()) {
             return loia::err(loia::String("Painter: empty font file"));
@@ -466,7 +465,7 @@ struct CairoFontCache::Impl {
 private:
     using CacheKey = loia::Pair<FontDataKey, Font::Type>;
 
-    // Retain immutable runtime byte identity so replacements get new faces,
+    // Retain immutable font byte identity so replacements get new faces,
     // reactivation reuses old faces, and an identity can never be recycled.
     struct ActualKey {
         FontDataKey key;
@@ -483,14 +482,14 @@ private:
         }
     };
 
-    const music::RuntimeFontsDatabase &db;
-    loia::Optional<loia::Arc<const music::ActiveTable>> active_;
+    const FontRegistry &db;
+    loia::u64 cached_revision_ = 0;
     loia::Optional<loia::Arc<FtLibrary>> ft_library_;
     loia::FlatMap<ActualKey, loia::Arc<CachedFont>> by_actual_;
     loia::FlatMap<CacheKey, loia::Arc<CachedFont>> by_request_;
 };
 
-CairoFontCache::CairoFontCache(const music::RuntimeFontsDatabase &fonts) : impl_(loia::make_box<Impl>(fonts)) {}
+CairoFontCache::CairoFontCache(const FontRegistry &fonts) : impl_(loia::make_box<Impl>(fonts)) {}
 
 CairoFontCache::~CairoFontCache() = default;
 

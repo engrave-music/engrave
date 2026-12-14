@@ -68,13 +68,9 @@ TEST("Painter/MissingFontFailsAndRegisteredFaceOutlivesItsCache") {
     cairo_surface_t *recording = cairo_recording_surface_create(CAIRO_CONTENT_COLOR_ALPHA, &extents);
     REQUIRE(cairo_surface_status(recording) == CAIRO_STATUS_SUCCESS);
     {
-        music::FontRecord record;
-        record.info.family = "FreeSerif";
-        record.key = muse::draw::FontDataKey(muse::draw::Font::FontFamily("FreeSerif"), false, false);
-        record.bytes = loia::make_arc<const loia::Vec<loia::u8>>(loia::move(*font_bytes));
-        music::ActiveTable table;
-        table.push_back(loia::move(record));
-        music::RuntimeFontsDatabase db(loia::make_arc<const music::ActiveTable>(loia::move(table)));
+        muse::draw::FontRegistry db;
+        db.set_runtime_font(muse::draw::FontDataKey(muse::draw::Font::FontFamily("FreeSerif"), false, false),
+                            loia::make_arc<const loia::Vec<loia::u8>>(loia::move(*font_bytes)));
         db.set_default_font(muse::draw::Font::Type::TEXT,
                             muse::draw::FontDataKey(muse::draw::Font::FontFamily("MissingDefaultFamily"), false, false));
         muse::draw::CairoFontCache cache(db);

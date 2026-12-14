@@ -20,7 +20,7 @@ loia::Atomic<bool> s_context_active = false;
 
 // The built-in text, music and tablature faces and their defaults (upstream's
 // EngravingModule::onInit).
-void register_builtin_fonts(music::RuntimeFontsDatabase &fdb, EngravingFontsProvider &engraving_fonts) {
+void register_builtin_fonts(FontRegistry &fdb, EngravingFontsProvider &engraving_fonts) {
     // Text
     fdb.add_font(FontDataKey("Edwin", false, false), ":/fonts/edwin/Edwin-Roman.otf");
     fdb.add_font(FontDataKey("Edwin", false, true), ":/fonts/edwin/Edwin-Italic.otf");
@@ -160,9 +160,9 @@ engrave::Result<loia::Box<EngineContext>> EngineContext::create(loia::StrView as
     io::set_file_system(d.file_system->get());
 
     d.assets = loia::make_box<RuntimeAssets>(cache_root);
-    FontMetrics::set_provider(&(*d.assets)->font_provider());
+    FontMetrics::set_provider(&(*d.assets)->font_engine());
 
-    d.engraving_fonts = loia::make_box<EngravingFontsProvider>((*d.assets)->font_provider());
+    d.engraving_fonts = loia::make_box<EngravingFontsProvider>((*d.assets)->font_engine());
     d.configuration = loia::make_box<EngravingConfiguration>();
     d.renderer = loia::make_box<rendering::score::ScoreRenderer>();
     d.articulation_profiles = loia::make_box<mpe::ArticulationProfilesRepository>(**d.file_system);
@@ -208,7 +208,7 @@ io::NativeFileSystem &EngineContext::file_system() const { return **impl_->file_
 
 RuntimeAssets &EngineContext::assets() const { return **impl_->assets; }
 
-music::RuntimeFontsDatabase &EngineContext::fonts_database() const { return (*impl_->assets)->fonts_database(); }
+FontRegistry &EngineContext::fonts_database() const { return (*impl_->assets)->fonts_database(); }
 
 EngravingServices &EngineContext::engraving() const { return impl_->engraving; }
 

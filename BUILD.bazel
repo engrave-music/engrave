@@ -224,14 +224,12 @@ cc_module_library(
     srcs = glob([
         "muse/framework/draw/**/*.cpp",
     ]) + [
-        "engrave/src/runtime/runtime_assets.cpp",
         "muse/framework/draw/internal/fontfaceutils.inc",
     ],
     copts = ENGINE_COPTS,
     implementation_deps = MODULE_IMPL_DEPS.get("muse_draw_impl", []) + [
         "@cairo",
         "@freetype",
-        "@zlib",
     ],
     src_imports = SRC_IMPORTS.get("muse_draw_impl", {}),
 )
@@ -1987,7 +1985,6 @@ cc_module_library(
         exclude = [
             "engrave/src/runtime/cxxabi_shim.cpp",
             "engrave/src/runtime/resource_filesystem.cpp",
-            "engrave/src/runtime/runtime_assets.cpp",
             "engrave/src/audio/engine_audio.cpp",
             "engrave/src/runtime/engine_context_audio.cpp",
             "engrave/src/api/audio.cpp",
@@ -1998,6 +1995,7 @@ cc_module_library(
     implementation_deps = MODULE_IMPL_DEPS.get("engrave_core_internal", []) + [
         "@cairo",
         "@engrave_config//:muse_generated",
+        "@zlib",
     ],
     src_imports = SRC_IMPORTS.get("engrave_core_internal", {}),
     visibility = ["//visibility:private"],

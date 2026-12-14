@@ -45,14 +45,14 @@ void EngravingFontsProvider::deinit() {
 
 void EngravingFontsProvider::add_internal_font(loia::StrView name, loia::StrView family, loia::StrView file_path) {
     const loia::String metadata_path = loia::path::join(loia::path::parent(file_path), "metadata.json");
-    symbol_fonts_.push_back(loia::make_arc<EngravingFont>(font_provider_, *this, name, family, file_path, metadata_path));
+    symbol_fonts_.push_back(loia::make_arc<EngravingFont>(font_engine_, *this, name, family, file_path, metadata_path));
     fallback_.font = nullptr;
 }
 
 void EngravingFontsProvider::add_external_font(loia::StrView name, loia::StrView family, loia::StrView file_path,
                                                loia::StrView metadata_path) {
     external_symbol_fonts_.emplace(muse::text_ops::to_lower_ascii(name),
-                                   loia::make_arc<EngravingFont>(font_provider_, *this, name, family, file_path, metadata_path));
+                                   loia::make_arc<EngravingFont>(font_engine_, *this, name, family, file_path, metadata_path));
 }
 
 EngravingFont *EngravingFontsProvider::do_font_by_name(loia::StrView name) const {

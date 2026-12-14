@@ -111,7 +111,7 @@ private:
 };
 } // namespace muse::draw
 
-// === fontsdatabase ===
+// === fontregistry ===
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-CLA-applies
@@ -135,8 +135,16 @@ private:
  */
 
 export namespace muse::draw {
-struct FontsDatabase {
-    FontsDatabase() = default;
+struct ParsedFontMeta {
+    loia::String family;
+    bool bold = false;
+    bool italic = false;
+};
+
+loia::Expected<ParsedFontMeta, loia::String> inspect_font_bytes(loia::Span<const loia::u8> bytes, loia::StrView source_path);
+
+struct FontRegistry {
+    FontRegistry() = default;
 
     void set_default_font(Font::Type type, const FontDataKey &key);
     void insert_substitution(loia::StrView f1, loia::StrView substitute_name);
@@ -146,15 +154,20 @@ struct FontsDatabase {
     int add_font(const FontDataKey &key, io::IODevice &device);
     void remove_font(const FontDataKey &key);
 
+    // Inserts or replaces the runtime override for exact `key` and bumps `revision_`.
+    void set_runtime_font(const FontDataKey &key, loia::Arc<const loia::Vec<loia::u8>> bytes);
+
     FontDataKey actual_font(const FontDataKey &require_key, Font::Type type) const;
     loia::Vec<FontDataKey> substitution_fonts(const FontDataKey &require_key) const;
     FontData font_data(const FontDataKey &require_key, Font::Type type) const;
-    loia::Optional<loia::Arc<const loia::Vec<loia::u8>>> font_bytes(const FontDataKey &key) const;
+    // Cairo surfaces/cache entries can outlive the engine registry. Their spans
+    // retain only the individual font bytes, without copying or holding the
+    // entire built-in font registry alive.
+    loia::Optional<loia::Arc<const loia::Vec<loia::u8>>> retain_font(const FontDataKey &key) const;
 
     loia::u64 revision() const;
 
 private:
-
     struct FontInfo {
         int id = -1;
         FontDataKey key;
@@ -164,257 +177,31 @@ private:
         inline bool valid() const { return id > -1; }
     };
 
+    struct RuntimeEntry {
+        FontDataKey key;
+        loia::Arc<const loia::Vec<loia::u8>> bytes;
+    };
+
     int add_font_bytes(const FontDataKey &key, loia::Vec<loia::u8> data);
     const FontDataKey &default_font(Font::Type type) const;
     const FontInfo &font_info(const FontDataKey &key) const;
-    void release(const FontInfo &fi);
+    FontDataKey builtin_actual_font(const FontDataKey &require_key, Font::Type type) const;
+    const RuntimeEntry *find_runtime(const FontDataKey &key) const;
+    const RuntimeEntry *find_regular_family_fallback(const FontDataKey &key) const;
 
     loia::SegmentedHashMap<Font::Type, FontDataKey> defaults_;
     loia::HashMap<FontDataKey, loia::Vec<FontDataKey>, FontDataKeyHash> family_substitutions_;
     loia::HashMap<FontDataKey, FontInfo, FontDataKeyHash> fonts_;
+    loia::Vec<RuntimeEntry> runtime_fonts_;
     // Stable resource storage, including retired versions borrowed by old faces.
-    // Every FontsEngine/FontFaceFT using this database must be destroyed first.
+    // Every FontEngine/FontFaceFT using this registry must be destroyed first.
     loia::Vec<loia::Arc<const loia::Vec<loia::u8>>> font_bytes_;
     loia::u64 revision_ = 0;
     int font_id_ = -1;
 };
 } // namespace muse::draw
 
-// === runtime_assets ===
-// SPDX-License-Identifier: GPL-3.0-only
-// Native runtime font services and retained asset storage.
-
-export namespace muse::draw {
-struct CairoFontCache;
-struct FontProvider;
-} // namespace muse::draw
-
-export namespace music {
-struct RuntimeCacheStore;
-struct RuntimeResourceLease;
-struct RuntimeFontsDatabase;
-struct RuntimeFontsEngine;
-
-struct RuntimeFontInfo {
-    int id = 0;
-    loia::String family;
-    bool bold = false;
-    bool italic = false;
-    loia::String path;
-    // crc32:<8 lowercase hex>:<byte size>; identity only, not a security hash.
-    loia::String content_hash;
-};
-
-struct RuntimeSoundFontInfo {
-    loia::String path;
-    // Same non-cryptographic identity format as RuntimeFontInfo.
-    loia::String content_hash;
-    loia::u64 id = 0;
-    loia::u64 content_id = 0; // shared only after exact byte comparison
-};
-
-// The engine's font database/engine/provider and its retained runtime fonts and
-// SoundFonts. EngineContext owns the only instance. Construction binds it to the
-// calling thread; every later call, including the draw-engine calls, must come
-// from that owner thread.
-struct RuntimeAssets {
-    // cacheRoot is the parent directory of the runtime cache directory; empty
-    // selects the system temporary directory.
-    explicit RuntimeAssets(loia::StrView cache_root = {});
-    ~RuntimeAssets();
-
-    RuntimeAssets(const RuntimeAssets &) = delete;
-    RuntimeAssets &operator=(const RuntimeAssets &) = delete;
-
-    music::RuntimeFontsDatabase &fonts_database();
-    RuntimeFontsEngine &fonts_engine();
-    muse::draw::FontProvider &font_provider();
-    muse::draw::CairoFontCache &cairo_fonts();
-
-    // Owner-thread final shutdown, after scores and background jobs have been
-    // destroyed. Releases cached faces; retained files survive outstanding leases.
-    // The destructor shuts down when this was not called.
-    loia::Expected<void, loia::String> shutdown();
-
-    // Keeps immutable files alive for an audio session that outlives the core.
-    // Acquire and release on the owner thread; the last lease performs deferred
-    // cleanup after shutdown. The token contains no engraving pointers.
-    loia::Optional<loia::Arc<const RuntimeResourceLease>> retain();
-
-    // Adds a font file and selects it for its exact family/bold/italic key.
-    // A family whose only faces are not regular (e.g. a Medium face that FreeType
-    // flags bold) also satisfies regular lookups when upstream has no such family.
-    // The score layer owns relayout.
-    loia::Expected<RuntimeFontInfo, loia::String> add_font(loia::StrView source_path);
-
-    // Returns an immutable snapshot of the currently selected fonts.
-    loia::Vec<RuntimeFontInfo> fonts() const;
-
-    // One owner-thread batch at a time. Pending files count against the
-    // limits when budgeted, and cannot be selected until the caller finishes validation.
-    loia::Expected<RuntimeSoundFontInfo, loia::String> stage_sound_font(loia::StrView source_path, bool managed,
-                                                                        bool enforce_limits = true);
-    void publish_sound_fonts();
-    void discard_sound_fonts();
-    // Mark all managed files outside the current selection for retirement.
-    void select_sound_fonts(loia::FnRef<bool(loia::u64)> selected);
-    void drain_sound_fonts(loia::FnRef<bool(loia::u64, loia::StrView)> evict);
-
-    // Copies and validates a SoundFont. The immutable retained path remains valid
-    // until shutdown and the last lease. Owner-thread only.
-    loia::Expected<RuntimeSoundFontInfo, loia::String> freeze_sound_font(loia::StrView source_path);
-
-private:
-    struct Impl;
-    loia::Box<Impl> impl_;
-};
-
-} // namespace music
-
-// === fonts_database ===
-// SPDX-License-Identifier: GPL-3.0-only
-
-export namespace music {
-struct FontRecord {
-    RuntimeFontInfo info;
-    muse::draw::FontDataKey key;
-    loia::Optional<loia::Arc<const loia::Vec<loia::u8>>> bytes;
-};
-
-using ActiveTable = loia::Vec<FontRecord>;
-
-inline const FontRecord *find_record(const ActiveTable &table, const muse::draw::FontDataKey &key) {
-    for (const FontRecord &record : table) {
-        // FontDataKey equality: case-insensitive family, exact bold/italic.
-        if (record.key == key) {
-            return &record;
-        }
-    }
-    return nullptr;
-}
-
-inline const FontRecord *find_regular_family_fallback(const ActiveTable &table, const muse::draw::FontDataKey &key) {
-    // Families such as Ubuntu ship a Medium face that FreeType flags as bold,
-    // so a regular query has no exact record. Upstream/desktop resolves by
-    // family and the closest available style; choose an upright face of the
-    // requested family when the exact regular style is absent. Bold/italic
-    // queries keep exact-key semantics (no synthetic styling is invented).
-    if (key.bold() || key.italic()) {
-        return nullptr;
-    }
-    const FontRecord *italic = nullptr;
-    for (const FontRecord &record : table) {
-        if (record.key.family() != key.family()) {
-            continue;
-        }
-        if (!record.key.italic()) {
-            return &record;
-        }
-        if (!italic) {
-            italic = &record;
-        }
-    }
-    return italic;
-}
-
-struct RuntimeFontsDatabase {
-    using Font = muse::draw::Font;
-    using FontDataKey = muse::draw::FontDataKey;
-
-    inline void set_default_font(Font::Type type, const FontDataKey &key) { return database_->set_default_font(type, key); }
-
-    inline void insert_substitution(loia::StrView f1, loia::StrView substitute_name) {
-        return database_->insert_substitution(f1, substitute_name);
-    }
-
-    inline void remove_substitutions(loia::StrView f1, loia::Span<const loia::String> substitute_names) {
-        return database_->remove_substitutions(f1, substitute_names);
-    }
-
-    inline int add_font(const FontDataKey &key, loia::StrView path) { return database_->add_font(key, path); }
-
-    inline int add_font(const FontDataKey &key, muse::io::IODevice &device) { return database_->add_font(key, device); }
-
-    inline void remove_font(const FontDataKey &key) { return database_->remove_font(key); }
-
-    inline loia::u64 revision() const { return database_->revision(); }
-
-    inline explicit RuntimeFontsDatabase(loia::Arc<const ActiveTable> active) : active_(loia::move(active)) {}
-
-    ~RuntimeFontsDatabase() = default;
-
-    inline void publish(loia::Arc<const ActiveTable> active) noexcept { active_.swap(active); }
-
-    inline loia::Arc<const ActiveTable> active_table() const { return active_; }
-
-    inline muse::draw::FontDataKey actual_font(const muse::draw::FontDataKey &require_key, muse::draw::Font::Type type) const {
-        if (const FontRecord *exact = find_record(*active_, require_key)) {
-            return exact->key;
-        }
-
-        const muse::draw::FontDataKey base_key = database_->actual_font(require_key, type);
-        if (const FontRecord *overridden = find_record(*active_, base_key)) {
-            return overridden->key;
-        }
-
-        // Built-in families keep priority; only a family the upstream database
-        // cannot provide at all falls back to its registered runtime face.
-        // FontsEngine normalises Undefined/Unknown to Text before querying, so
-        // this fallback must not apply to symbol/music faces.
-        if (type == muse::draw::Font::Type::TEXT && base_key.family() != require_key.family()) {
-            if (const FontRecord *fallback = find_regular_family_fallback(*active_, require_key)) {
-                return fallback->key;
-            }
-        }
-
-        // Only the upstream database's own default fallback is accepted here
-        // when no registered face can represent the requested family.
-        return base_key;
-    }
-
-    inline loia::Vec<muse::draw::FontDataKey> substitution_fonts(const muse::draw::FontDataKey &require_key) const {
-        loia::Vec<muse::draw::FontDataKey> result = database_->substitution_fonts(require_key);
-        // 5.0 keys the substitution list by family instead of by font type, so
-        // the 4.7.6 rule "every registered runtime face is a text fallback" has
-        // no type to gate on. Keep the registered faces as extra glyph-fallback
-        // candidates: the primary face is always tried first, so this only
-        // changes codepoints it cannot render (for example CJK text in a score
-        // that names a Latin-only family).
-        result.reserve(result.size() + active_->size());
-        for (const FontRecord &record : *active_) {
-            if (loia::find(result.begin(), result.end(), record.key) == result.end()) {
-                result.push_back(record.key);
-            }
-        }
-        return result;
-    }
-
-    inline muse::draw::FontData font_data(const muse::draw::FontDataKey &require_key, muse::draw::Font::Type type) const {
-        const muse::draw::FontDataKey actual_key = actual_font(require_key, type);
-        if (const FontRecord *record = find_record(*active_, actual_key)) {
-            muse::draw::FontData data;
-            data.key = record->key;
-            data.data = {(*record->bytes)->data(), (*record->bytes)->size()};
-            return data;
-        }
-        return database_->font_data(require_key, type);
-    }
-
-    // Cairo surfaces/cache entries can outlive the engine registry. Their spans
-    // retain only the individual font bytes, without copying or holding the
-    // entire built-in font database alive.
-    inline loia::Optional<loia::Arc<const loia::Vec<loia::u8>>> retain_font(const FontDataKey &key) const {
-        if (const FontRecord *record = find_record(*active_, key)) return record->bytes;
-        return database_->font_bytes(key);
-    }
-
-private:
-    loia::Box<muse::draw::FontsDatabase> database_ = loia::make_box<muse::draw::FontsDatabase>();
-    loia::Arc<const ActiveTable> active_;
-};
-} // namespace music
-
-// === fontsengine ===
+// === fontengine ===
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * MuseScore-CLA-applies
@@ -440,200 +227,16 @@ private:
 export namespace muse::draw {
 struct FontFaceFT;
 
-struct FontsEngine {
-private:
-    music::RuntimeFontsDatabase &database_;
-    mutable loia::u64 database_revision_ = 0;
+struct FontEngine {
+    explicit FontEngine(FontRegistry &registry);
+    ~FontEngine();
 
-public:
-    explicit FontsEngine(music::RuntimeFontsDatabase &database);
-
-    ~FontsEngine();
-
-    void clear_loaded_faces();
-
-    double line_spacing(const Font &f) const;
-    double x_height(const Font &f) const;
-    double height(const Font &f) const;
-    double cap_height(const Font &f) const;
-    double ascent(const Font &f) const;
-    double descent(const Font &f) const;
-
-    double underline_pos(const Font &f) const;
-    double line_width(const Font &f) const;
-    double strike_out_pos(const Font &f) const;
-
-    bool in_font(const Font &f, char32_t ucs4) const;
-
-    double horizontal_advance(const Font &f, const char32_t &ch) const;
-    double horizontal_advance(const Font &f, loia::Span<const char32_t> text) const;
-
-    RectF bounding_rect(const Font &f, const char32_t &ch) const;
-    RectF bounding_rect(const Font &f, loia::Span<const char32_t> text) const;
-    RectF tight_bounding_rect(const Font &f, loia::Span<const char32_t> text) const;
-
-private:
-
-    struct TextBlock {
-        const char32_t *text = nullptr;
-        int lenght = 0;
-    };
-
-    struct FontFaceTextBlock {
-        TextBlock text;
-        const FontFaceFT *face = nullptr;
-    };
-
-    struct RequireFace {
-        FontFaceFT *face = nullptr; // real loaded face
-        loia::Vec<FontFaceFT *> subtitution_faces;
-        FaceKey require_key;         // require face
-        FontDataKey actual_data_key; // resolved face
-
-        bool is_symbol_mode() const;
-        double pixel_scale() const;
-        double pixel_scale_for(const FontFaceFT *loaded_face) const;
-    };
-
-    RequireFace *font_face(const Font &f, bool is_symbol_mode = false) const;
-    FontFaceFT *font_face_by_actual_data_key(const FontDataKey &actual_data_key, Font::Type type, int loaded_pixel_size,
-                                             bool is_symbol_mode) const;
-
-    loia::Vec<FontFaceTextBlock> split_text_by_font_faces(const RequireFace *rf, const TextBlock &text) const;
-
-    mutable loia::Vec<loia::Box<FontFaceFT>> loaded_faces_;
-    mutable loia::Vec<loia::Box<RequireFace>> required_faces_;
-};
-} // namespace muse::draw
-
-// === fonts_engine_proxy ===
-// SPDX-License-Identifier: GPL-3.0-only
-
-export namespace music {
-struct RuntimeCacheStore;
-
-struct RuntimeFontsOwner {
-    loia::ThreadId owner = loia::this_thread::id();
-    bool installed = true;
-
-    inline void check() const noexcept {
-        if (!installed) {
-            loia::panic("Runtime font services are not installed");
-        }
-        if (loia::this_thread::id() != owner) {
-            loia::panic("Runtime font services called from a non-owner thread");
-        }
-    }
-};
-
-struct RuntimeFontsEngine {
-    inline RuntimeFontsEngine(const RuntimeFontsOwner &owner, loia::Arc<RuntimeCacheStore> cache_store,
-                              loia::Box<muse::draw::FontsEngine> engine)
-        : owner_(owner), cache_store_(loia::move(cache_store)), engine_(loia::move(engine)) {}
-
-    inline ~RuntimeFontsEngine() {
-        engine_.reset();
-        cache_store_.reset();
-    }
-
-    // The caller has already checked ownership and prepared the new engine.
-    // Replacing the engine drops every upstream cached face, so replacements
-    // and reactivations cannot keep using the old face.
-    inline void set_engine(loia::Optional<loia::Box<muse::draw::FontsEngine>> engine) noexcept { engine_ = loia::move(engine); }
-
-    inline void clear_loaded_faces() {
-        owner_.check();
-        if (engine_) {
-            (*engine_)->clear_loaded_faces();
-        }
-    }
-
-    inline double line_spacing(const muse::draw::Font &f) const { return engine()->line_spacing(f); }
-
-    inline double x_height(const muse::draw::Font &f) const { return engine()->x_height(f); }
-
-    inline double height(const muse::draw::Font &f) const { return engine()->height(f); }
-
-    inline double cap_height(const muse::draw::Font &f) const { return engine()->cap_height(f); }
-
-    inline double ascent(const muse::draw::Font &f) const { return engine()->ascent(f); }
-
-    inline double descent(const muse::draw::Font &f) const { return engine()->descent(f); }
-
-    inline double underline_pos(const muse::draw::Font &f) const { return engine()->underline_pos(f); }
-
-    inline double line_width(const muse::draw::Font &f) const { return engine()->line_width(f); }
-
-    inline double strike_out_pos(const muse::draw::Font &f) const { return engine()->strike_out_pos(f); }
-
-    inline bool in_font(const muse::draw::Font &f, char32_t ucs4) const { return engine()->in_font(f, ucs4); }
-
-    inline double horizontal_advance(const muse::draw::Font &f, const char32_t &ch) const { return engine()->horizontal_advance(f, ch); }
-
-    inline double horizontal_advance(const muse::draw::Font &f, loia::Span<const char32_t> text) const {
-        return engine()->horizontal_advance(f, text);
-    }
-
-    inline muse::RectF bounding_rect(const muse::draw::Font &f, const char32_t &ch) const { return engine()->bounding_rect(f, ch); }
-
-    inline muse::RectF bounding_rect(const muse::draw::Font &f, loia::Span<const char32_t> text) const {
-        return engine()->bounding_rect(f, text);
-    }
-
-    inline muse::RectF tight_bounding_rect(const muse::draw::Font &f, loia::Span<const char32_t> text) const {
-        return engine()->tight_bounding_rect(f, text);
-    }
-
-private:
-    inline const muse::draw::FontsEngine *engine() const {
-        owner_.check();
-        if (!engine_) {
-            loia::panic("Runtime font engine is not initialized");
-        }
-        return engine_->get();
-    }
-
-    const RuntimeFontsOwner &owner_;
-    loia::Optional<loia::Arc<RuntimeCacheStore>> cache_store_;
-    loia::Optional<loia::Box<muse::draw::FontsEngine>> engine_;
-};
-} // namespace music
-
-// === fontprovider ===
-/*
- * SPDX-License-Identifier: GPL-3.0-only
- * MuseScore-CLA-applies
- *
- * MuseScore Studio
- * Music Composition & Notation
- *
- * Copyright (C) 2024 MuseScore Limited and others
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License version 3 as
- * published by the Free Software Foundation.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
- */
-
-export namespace muse::draw {
-struct FontProvider {
-
-private:
-    music::RuntimeFontsDatabase &database_;
-    music::RuntimeFontsEngine &engine_;
-
-public:
-    inline FontProvider(music::RuntimeFontsDatabase &database, music::RuntimeFontsEngine &engine) : database_(database), engine_(engine) {}
+    FontEngine(const FontEngine &) = delete;
+    FontEngine &operator=(const FontEngine &) = delete;
 
     int add_symbol_font(loia::StrView family, loia::StrView path);
     int add_symbol_font(loia::StrView family, io::IODevice &device);
+    void clear_loaded_faces();
 
     double line_spacing(const Font &f) const;
     double x_height(const Font &f) const;
@@ -656,9 +259,46 @@ public:
     double horizontal_advance(const Font &f, char32_t ucs4) const;
 
     RectF bounding_rect(const Font &f, loia::StrView string) const;
+    RectF bounding_rect(const Font &f, loia::Span<const char32_t> text) const;
     RectF bounding_rect(const Font &f, char32_t ucs4) const;
 
     RectF tight_bounding_rect(const Font &f, loia::StrView string) const;
+    RectF tight_bounding_rect(const Font &f, loia::Span<const char32_t> text) const;
+
+private:
+    struct TextBlock {
+        const char32_t *text = nullptr;
+        int lenght = 0;
+    };
+
+    struct FontFaceTextBlock {
+        TextBlock text;
+        const FontFaceFT *face = nullptr;
+    };
+
+    struct RequireFace {
+        FontFaceFT *face = nullptr; // real loaded face
+        loia::Vec<FontFaceFT *> subtitution_faces;
+        FaceKey require_key;         // require face
+        FontDataKey actual_data_key; // resolved face
+
+        bool is_symbol_mode() const;
+        double pixel_scale() const;
+        double pixel_scale_for(const FontFaceFT *loaded_face) const;
+    };
+
+    void check_owner_thread() const noexcept;
+    RequireFace *font_face(const Font &f, bool is_symbol_mode = false) const;
+    FontFaceFT *font_face_by_actual_data_key(const FontDataKey &actual_data_key, Font::Type type, int loaded_pixel_size,
+                                             bool is_symbol_mode) const;
+
+    loia::Vec<FontFaceTextBlock> split_text_by_font_faces(const RequireFace *rf, const TextBlock &text) const;
+
+    FontRegistry &registry_;
+    loia::ThreadId owner_thread_ = loia::this_thread::id();
+    mutable loia::u64 database_revision_ = 0;
+    mutable loia::Vec<loia::Box<FontFaceFT>> loaded_faces_;
+    mutable loia::Vec<loia::Box<RequireFace>> required_faces_;
 };
 } // namespace muse::draw
 
@@ -690,9 +330,9 @@ struct FontMetrics {
     FontMetrics(const Font &font);
 
     // FontMetrics is a value type constructed throughout layout without an owner
-    // to carry a provider, so EngineContext binds its font provider here for its
+    // to carry an engine, so EngineContext binds its font engine here for its
     // lifetime; null outside it.
-    static void set_provider(FontProvider *provider);
+    static void set_provider(FontEngine *provider);
 
     double line_spacing() const;
     double x_height() const;
@@ -726,22 +366,18 @@ struct FontMetrics {
     static double cap_height(const Font &f);
 
 private:
-    static FontProvider *font_provider();
+    static FontEngine *font_provider();
 
     Font font_;
 };
 } // namespace muse::draw
 
 // === cairo_font_cache ===
-export namespace music {
-struct RuntimeFontsDatabase;
-} // namespace music
-
 export namespace muse::draw {
 
 // Used by painters on the runtime's owner thread.
 struct CairoFontCache {
-    explicit CairoFontCache(const music::RuntimeFontsDatabase &fonts);
+    explicit CairoFontCache(const FontRegistry &fonts);
     ~CairoFontCache();
 
     CairoFontCache(const CairoFontCache &) = delete;
