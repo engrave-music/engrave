@@ -895,14 +895,24 @@ void Score::change_c_rlen(ChordRest *cr, const Fraction &dst_f, bool fill_with_r
             return;
         }
         change_chord_rest_len(cr, d_list[0]);
-        Fraction tick2 = cr->tick();
-        for (unsigned i = 1; i < d_list.size(); ++i) {
-            tick2 += actual_ticks(d_list[i - 1].ticks(), tuplet, time_stretch);
-            TDuration d = d_list[i];
-            set_rest(tick2, track, d.fraction(), (d.dots() > 0), tuplet);
+        Fraction tick2 = cr->end_tick();
+        if (cr->is_chord()) {
+            Chord *oc = to_chord(cr);
+            for (unsigned i = 1; i < d_list.size(); ++i) {
+                oc = add_chord(tick2, d_list[i], oc, true, tuplet);
+                if (!oc) break;
+                tick2 += oc->actual_ticks();
+            }
+            if (d_list.size() > 1) connect_ties();
+        } else {
+            for (unsigned i = 1; i < d_list.size(); ++i) {
+                TDuration d = d_list[i];
+                set_rest(tick2, track, d.fraction(), (d.dots() > 0), tuplet);
+                tick2 += actual_ticks(d.ticks(), tuplet, time_stretch);
+            }
         }
         if (fill_with_rest) {
-            set_rest(cr->end_tick(), track, src_f - dst_f, false, tuplet);
+            set_rest(tick2, track, src_f - dst_f, false, tuplet);
         }
 
         return;

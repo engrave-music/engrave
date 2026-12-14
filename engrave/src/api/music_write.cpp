@@ -260,9 +260,9 @@ struct LaneBuilder {
             for (const auto &note : grace.notes) {
                 auto pitch = entry_pitch(note, staff, pitch_tick, domain);
                 if (!pitch) return loia::Unexpected(loia::move(pitch.error()));
-                pitches.push_back(*pitch);
+                pitches.push_back(Pitch{.spelled = loia::get<SpelledPitch>(note)});
             }
-            batch.append(AddGraceChord{principal, {grace.kind, grace.written_duration, loia::move(pitches)}, event_end}, location);
+            batch.append(AddGraceChord{principal, {grace.kind, grace.written_duration, loia::move(pitches)}, event_end, domain}, location);
         }
         return {};
     }
@@ -285,7 +285,7 @@ struct LaneBuilder {
                 auto pitch = entry_pitch(note.pitch, staff, cursor.tick, domain);
                 if (!pitch) return loia::Unexpected(loia::move(pitch.error()));
                 key = pitch->pitch;
-                pitches.push_back(*pitch);
+                pitches.push_back(Pitch{.spelled = loia::get<SpelledPitch>(note.pitch)});
             }
             if (!seen.insert(key).second) return invalid("the pitches or drum keys of one chord must differ");
             result.keys.push_back(key);
@@ -295,7 +295,9 @@ struct LaneBuilder {
         result.entry_op =
             drums ?
                 batch.append(EnterDrums{.at = at, .duration = length, .keys = loia::move(keys), .replace_graces = true}, location) :
-                batch.append(EnterNotes{.at = at, .duration = length, .pitches = loia::move(pitches), .replace_graces = true}, location);
+                batch.append(
+                    EnterNotes{.at = at, .duration = length, .pitches = loia::move(pitches), .pitch_mode = domain, .replace_graces = true},
+                    location);
         for (loia::usize i = 0; i < event.notes.size(); ++i) {
             if (event.notes[i].tie_from_prev) result.incoming.push_back({result.entry_op, i + 1});
             if (continue_ties || event.notes[i].tie_to_next) result.ties.push_back({result.entry_op, i + 1});

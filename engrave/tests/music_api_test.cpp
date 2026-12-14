@@ -2704,4 +2704,254 @@ TEST("Symmetry/LayoutBoundsMalformedImportedSpansAndSparseVerses") {
     score.do_layout();
     CHECK(lyrics->verse() == loia::max_value<int>());
 }
+
+TEST("MusicWrite/StructuralPropertyBypassesAndExcerptPickupAreRejected") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    REQUIRE(!refused((*doc)->edit(make_batch(GenerateExcerpts{loia::Vec<Ref>::of(PartIndex{0})}, SetPickup{{1, 4}}))));
+    expect_refusal(**doc, make_batch(SetProperty{onset(0), "DURATION", Fraction{1, 1}}), ErrorCode::INVALID_ARGUMENT, "structural");
+    expect_refusal(**doc, make_batch(SetProperty{onset(0), "GAP", true}), ErrorCode::INVALID_ARGUMENT, "structural");
+    expect_refusal(**doc, make_batch(SetProperty{onset(0), "voice", loia::i64(1)}), ErrorCode::INVALID_ARGUMENT, "structural");
+    const auto bar = (*doc)->outline()->measures.front().id;
+    expect_refusal(**doc, make_batch(SetProperty{bar, "timesigNominal", Fraction{3, 4}}), ErrorCode::INVALID_ARGUMENT, "structural");
+    auto &master = read_test::master_of(**doc);
+    REQUIRE(master.excerpts().size() == 1u);
+    const auto excerpt_bar = from_engine(master.excerpts().front()->excerpt_score()->first_measure()->eid());
+    expect_refusal(**doc, make_batch(SetPickup{{1, 2}, excerpt_bar}), ErrorCode::INVALID_ARGUMENT, "master score");
+    CHECK(master.first_measure()->ticks() == mu::engraving::Fraction(1, 4));
+    CHECK(master.find_cr({0, 1}, 0)->ticks() == mu::engraving::Fraction(1, 4));
+}
+
+TEST("MusicWrite/SetDurationRealizesCompoundShorteningAndRejectsImpossibleEdits") {
+    // 1. Shorten a half-note chord to 5/16 -> tied quarter + 16th (sounded 5/16) + 3/16 rest.
+    {
+        auto doc = blank_pair();
+        REQUIRE(doc);
+        REQUIRE(!refused((*doc)->edit(make_batch(EnterNotes{onset(0).at, {1, 2}, loia::Vec<Pitch>::of(Pitch{60})}))));
+        REQUIRE(!refused((*doc)->edit(make_batch(SetDuration{onset(0), {5, 16}}))));
+        const auto window = (*doc)->read_music({.measure_count = 1});
+        REQUIRE(window);
+        const auto &events = window->measures.front().voices.front().events;
+        REQUIRE(events.size() >= 3u);
+        REQUIRE(loia::holds_alternative<ChordMusic>(events[0].body));
+        REQUIRE(loia::holds_alternative<ChordMusic>(events[1].body));
+        CHECK((events[0].written_duration == Fraction{1, 4}));
+        CHECK((events[1].written_duration == Fraction{1, 16}));
+        CHECK(loia::get<ChordMusic>(events[0].body).notes.front().outgoing.has_value());
+        CHECK(loia::get<ChordMusic>(events[1].body).notes.front().incoming.has_value());
+        CHECK(loia::holds_alternative<RestMusic>(events[2].body));
+    }
+    // 2. Shorten a whole note to unnotatable 1/3 -> rejected atomically.
+    {
+        auto doc = blank_pair();
+        REQUIRE(doc);
+        REQUIRE(!refused((*doc)->edit(make_batch(EnterNotes{onset(0).at, {1, 1}, loia::Vec<Pitch>::of(Pitch{60})}))));
+        const auto rev = (*doc)->revision();
+        expect_refusal(**doc, make_batch(SetDuration{onset(0), {1, 3}}), ErrorCode::EDIT_REJECTED, "notated");
+        CHECK((*doc)->revision() == rev);
+        CHECK(chord_at(read_test::master_of(**doc), {0, 1}, 0)->ticks() == mu::engraving::Fraction(1, 1));
+    }
+    // 3. Lengthen last eighth of a triplet to a quarter -> rejected atomically (tuplet overflow).
+    {
+        auto doc = blank_pair();
+        REQUIRE(doc);
+        const auto bar = (*doc)->outline()->measures.front().id;
+        PhraseLane lane{.start = {bar, {0, 1}, 0, 0},
+                        .items = loia::Vec<PhraseItem>::of(PhraseItem{
+                            TupletGroup{3, 2,
+                                        loia::Vec<TupletMember>::of(TupletMember{note_ev({1, 8}, c4)}, TupletMember{note_ev({1, 8}, e4)},
+                                                                    TupletMember{note_ev({1, 8}, g4)})}})};
+        REQUIRE(!refused((*doc)->write_phrase({.lanes = loia::Vec<PhraseLane>::of(lane)})));
+        const ElementAt last_triplet{.at = {MeasureIndex{0}, 0, 0, {1, 6}}};
+        const auto rev = (*doc)->revision();
+        expect_refusal(**doc, make_batch(SetDuration{last_triplet, {1, 4}}), ErrorCode::EDIT_REJECTED, "tuplet");
+        CHECK((*doc)->revision() == rev);
+        CHECK(chord_at(read_test::master_of(**doc), {1, 6}, 0)->ticks() == mu::engraving::Fraction(1, 8));
+    }
+    // 4. MeasureRepeat cannot have its duration changed.
+    {
+        auto doc = open_fixture(piano_score_xml(
+            "<Measure><voice><Chord><durationType>whole</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord></voice></Measure>"
+            "<Measure><voice><MeasureRepeat><subtype>1</subtype><durationType>measure</durationType><duration>4/4</duration></"
+            "MeasureRepeat></voice></Measure>"));
+        REQUIRE(doc);
+        const ElementAt repeat_bar{.at = {MeasureIndex{1}, 0, 0, {0, 1}}};
+        expect_refusal(**doc, make_batch(SetDuration{repeat_bar, {1, 2}}), ErrorCode::EDIT_REJECTED, "measure repeat");
+    }
+}
+
+TEST("MusicWrite/PitchedEntryAndLengthenCannotCrossTupletBoundary") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    const auto bar = (*doc)->outline()->measures.front().id;
+    PhraseLane lane{.start = {bar, {1, 4}, 0, 0},
+                    .items = loia::Vec<PhraseItem>::of(PhraseItem{
+                        TupletGroup{3, 2,
+                                    loia::Vec<TupletMember>::of(TupletMember{note_ev({1, 8}, c4)}, TupletMember{note_ev({1, 8}, e4)},
+                                                                TupletMember{note_ev({1, 8}, g4)})}})};
+    REQUIRE(!refused((*doc)->write_phrase({.lanes = loia::Vec<PhraseLane>::of(lane)})));
+    REQUIRE(!refused((*doc)->edit(make_batch(EnterNotes{onset(0).at, {1, 4}, loia::Vec<Pitch>::of(Pitch{60})}))));
+    const auto rev = (*doc)->revision();
+    expect_refusal(**doc, make_batch(EnterNotes{onset(0).at, {1, 2}, loia::Vec<Pitch>::of(Pitch{62})}), ErrorCode::INVALID_ARGUMENT,
+                   "tuplet boundary");
+    expect_refusal(**doc, make_batch(SetDuration{onset(0), {1, 2}}), ErrorCode::INVALID_ARGUMENT, "tuplet boundary");
+    CHECK((*doc)->revision() == rev);
+    auto *tri_first = chord_at(read_test::master_of(**doc), {1, 4}, 0);
+    REQUIRE((tri_first && tri_first->tuplet()));
+    CHECK(tri_first->tuplet()->elements().size() == 3u);
+}
+
+TEST("MusicRead/OttavaConcertPitchRoundTripAndOverlappingSpans") {
+    // Concert pitch read -> select -> write -> read is idempotent under 8va, and phrase write does not double-shift.
+    {
+        auto doc = blank_pair();
+        REQUIRE(doc);
+        REQUIRE(
+            !refused((*doc)->edit(make_batch(EnterNotes{onset(0).at, {1, 4}, loia::Vec<Pitch>::of(Pitch{60})},
+                                             AddMarking{.type = "ottava", .start = onset(0), .end = MeasureIndex{0}, .subtype = "8va"}))));
+        const auto before = (*doc)->read_music({.measure_count = 1});
+        REQUIRE(before);
+        const auto &note = loia::get<PitchedNote>(loia::get<ChordMusic>(before->measures[0].voices[0].events[0].body).notes[0].pitch);
+        const auto same_spelled = [](const SpelledPitch &a, const SpelledPitch &b) {
+            return a.step == b.step && a.alter == b.alter && a.octave == b.octave;
+        };
+        CHECK(note.midi == 72);
+        CHECK(same_spelled(note.concert, SpelledPitch{StepName::C, 0, 5}));
+        auto selector = onset(0);
+        selector.pitch = Pitch{.spelled = note.concert};
+        // Writing back the read concert pitch C5 keeps stored C4 (60) and sounding C5 (72).
+        REQUIRE(
+            !refused((*doc)->edit(make_batch(SetPitch{.note = selector, .spelled = note.concert, .pitch_mode = PitchDomain::Concert}))));
+        CHECK(chord_at(read_test::master_of(**doc), {0, 1}, 0)->up_note()->pitch() == 60);
+        // Writing D5 (concert) stores D4 (62) and reads back D5 (74).
+        const SpelledPitch d5{StepName::D, 0, 5};
+        REQUIRE(!refused((*doc)->edit(make_batch(SetPitch{.note = selector, .spelled = d5, .pitch_mode = PitchDomain::Concert}))));
+        CHECK(chord_at(read_test::master_of(**doc), {0, 1}, 0)->up_note()->pitch() == 62);
+        const auto after = (*doc)->read_music({.measure_count = 1});
+        REQUIRE(after);
+        const auto &updated = loia::get<PitchedNote>(loia::get<ChordMusic>(after->measures[0].voices[0].events[0].body).notes[0].pitch);
+        CHECK(updated.midi == 74);
+        CHECK(same_spelled(updated.concert, d5));
+        // Phrase write at offset 1/4 under the existing 8va writes C5 concert -> stored 60 -> sounding 72.
+        const auto bar = (*doc)->outline()->measures.front().id;
+        const SpelledPitch c5{StepName::C, 0, 5};
+        REQUIRE(!refused((*doc)->write_phrase({.lanes = loia::Vec<PhraseLane>::of(lane_of(bar, {1, 4}, note_ev({1, 4}, c5)))})));
+        CHECK(chord_at(read_test::master_of(**doc), {1, 4}, 0)->up_note()->pitch() == 60);
+        const auto after_phrase = (*doc)->read_music({.measure_count = 1});
+        REQUIRE(after_phrase);
+        const auto &second =
+            loia::get<PitchedNote>(loia::get<ChordMusic>(after_phrase->measures[0].voices[0].events[1].body).notes[0].pitch);
+        CHECK(second.midi == 72);
+        CHECK(same_spelled(second.concert, c5));
+    }
+    // Overlapping ottavas preserve the outer ottava after the inner span ends.
+    {
+        auto doc = blank_pair();
+        REQUIRE(doc);
+        REQUIRE(!refused((*doc)->edit(make_batch(single(0, 60), single(1, 60), single(2, 60), single(3, 60),
+                                                 AddMarking{.type = "ottava", .start = onset(0), .end = MeasureIndex{0}, .subtype = "8va"},
+                                                 AddMarking{.type = "ottava", .start = onset(1), .end = onset(2), .subtype = "15ma"}))));
+        const auto *staff = read_test::master_of(**doc).staff(0);
+        CHECK(staff->pitch_offset({0, 1}) == 12);
+        CHECK(staff->pitch_offset({1, 4}) == 24);
+        CHECK(staff->pitch_offset({1, 2}) == 12);
+        CHECK(staff->pitch_offset({3, 4}) == 12);
+    }
+}
+
+TEST("MusicWrite/TripletLyricMelismaSurvivesNormalization") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    const auto bar = (*doc)->outline()->measures.front().id;
+    PhraseLane lane{.start = {bar, {0, 1}, 0, 0},
+                    .items = loia::Vec<PhraseItem>::of(PhraseItem{
+                        TupletGroup{3, 2,
+                                    loia::Vec<TupletMember>::of(TupletMember{note_ev({1, 8}, c4)}, TupletMember{note_ev({1, 8}, e4)},
+                                                                TupletMember{note_ev({1, 8}, g4)})}})};
+    REQUIRE(!refused((*doc)->write_phrase({.lanes = loia::Vec<PhraseLane>::of(lane)})));
+    // Melisma from beat 0 to beat 1/12 (second triplet eighth): score-time 1/12 < written 1/8, must survive normalization.
+    REQUIRE(!refused((*doc)->edit(
+        make_batch(AddMarking{.type = "lyric", .anchor = onset(0), .text = "ah", .syllabic = "single", .melisma = Fraction{1, 12}}))));
+    // Trigger another edit + normalization pass on the same score.
+    REQUIRE(!refused((*doc)->edit(make_batch(single(2, 62)))));
+    const auto *chord = chord_at(read_test::master_of(**doc), {0, 1}, 0);
+    REQUIRE((chord && chord->lyrics().size() == 1u));
+    CHECK(chord->lyrics().front()->ticks() == mu::engraving::Fraction(1, 12));
+    CHECK(chord->lyrics().front()->plain_text() == "ah");
+}
+
+TEST("MusicWrite/EmptyRestDotCarrierDoesNotBlockSplit") {
+    auto doc =
+        open_fixture(piano_score_xml("<Measure><voice><Rest><durationType>measure</durationType><NoteDot/></Rest></voice></Measure>"));
+    REQUIRE(doc);
+    auto *rest = read_test::master_of(**doc).find_cr({0, 1}, 0);
+    REQUIRE((rest && rest->is_rest()));
+    CHECK(!mu::engraving::to_rest(rest)->authored_overrides.carriers.empty());
+    CHECK(mu::engraving::to_rest(rest)->authored_overrides.entries.empty());
+    REQUIRE(!refused((*doc)->edit(make_batch(EnterNotes{onset(1).at, {1, 4}, loia::Vec<Pitch>::of(Pitch{60})}))));
+    REQUIRE(chord_at(read_test::master_of(**doc), {1, 4}, 0) != nullptr);
+}
+
+TEST("MusicWrite/Phase0AuditP1Guards") {
+    // 1. SetDuration rejects grace chords without touching the principal or following chord.
+    {
+        auto doc = blank_pair();
+        REQUIRE(doc);
+        const auto added = (*doc)->edit(
+            make_batch(EnterNotes{onset(0).at, {1, 8}, loia::Vec<Pitch>::of(Pitch{60})},
+                       EnterNotes{ElementAt{.at = {MeasureIndex{0}, 0, 0, {1, 8}}}.at, {1, 8}, loia::Vec<Pitch>::of(Pitch{62})},
+                       AddGraceChord{OpRef{0, 0}, {GraceKind::Appoggiatura, {1, 4}, loia::Vec<Pitch>::of(Pitch{64})}}));
+        REQUIRE((added && !added->rejection && added->ops[2].created.front()));
+        const auto grace_id = *added->ops[2].created.front();
+        expect_refusal(**doc, make_batch(SetDuration{grace_id, {1, 8}}), ErrorCode::EDIT_REJECTED, "grace chord");
+        CHECK(chord_at(read_test::master_of(**doc), {1, 8}, 0) != nullptr);
+    }
+    // 2. MeasureRepeat.SUBTYPE and duration-changing TimeSig.TIMESIG writes are rejected.
+    {
+        auto doc = open_fixture(
+            piano_score_xml("<Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig><Chord><durationType>whole</durationType>"
+                            "<Note><pitch>60</pitch><tpc>14</tpc></Note></Chord></voice></Measure>"
+                            "<Measure><voice><MeasureRepeat><subtype>1</subtype><durationType>measure</durationType><duration>4/4</"
+                            "duration></MeasureRepeat>"
+                            "</voice></Measure>"));
+        REQUIRE(doc);
+        const ElementAt repeat_bar{.at = {MeasureIndex{1}, 0, 0, {0, 1}}};
+        expect_refusal(**doc, make_batch(SetProperty{repeat_bar, "subtype", loia::i64(4)}), ErrorCode::INVALID_ARGUMENT, "structural");
+        const auto ts = (*doc)->read_music({.measure_count = 1})->measures.front().signature_changes.front().id;
+        REQUIRE(ts);
+        expect_refusal(**doc, make_batch(SetProperty{*ts, "timesig", Fraction{3, 4}}), ErrorCode::INVALID_ARGUMENT, "SetTimeSig");
+        REQUIRE(!refused((*doc)->edit(make_batch(SetProperty{*ts, "timesig", Fraction{2, 2}}))));
+    }
+    // 3. Linked ottava offset is applied when entering concert pitch in an excerpt where master's 8va is excluded.
+    {
+        auto doc = blank_pair();
+        REQUIRE(doc);
+        REQUIRE(
+            !refused((*doc)->edit(make_batch(single(0, 60), GenerateExcerpts{loia::Vec<Ref>::of(PartIndex{0})},
+                                             AddMarking{.type = "ottava", .start = onset(0), .end = MeasureIndex{0}, .subtype = "8va"}))));
+        auto &master = read_test::master_of(**doc);
+        auto *excerpt = master.excerpts().front()->excerpt_score();
+        const auto excerpt_id = from_engine(excerpt->eid());
+        // Remove the excerpt's own ottava so only master carries 8va (simulating excluded ottava).
+        loia::Vec<mu::engraving::Spanner *> excerpt_ottavas;
+        for (auto entry : excerpt->spanner())
+            if (entry.second->is_ottava()) excerpt_ottavas.push_back(entry.second);
+        REQUIRE(!excerpt_ottavas.empty());
+        for (auto *sp : excerpt_ottavas) excerpt->remove_spanner(sp);
+        excerpt->staff(0)->update_ottava();
+        REQUIRE(excerpt->staff(0)->pitch_offset({1, 4}) == 0);
+        REQUIRE(master.staff(0)->pitch_offset({1, 4}) == 12);
+        // Entering concert C5 (72) in the excerpt stores 60 so the linked note reads back as concert C5 (72), not C6 (84).
+        const SpelledPitch c5{StepName::C, 0, 5};
+        const auto entered = (*doc)->edit(Batch{
+            .scope = ScoreSel{excerpt_id},
+            .ops = loia::Vec<Op>::of(EnterNotes{onset(1).at, {1, 4}, loia::Vec<Pitch>::of(Pitch{.spelled = c5}), PitchDomain::Concert})});
+        REQUIRE((entered && !entered->rejection));
+        CHECK(chord_at(*excerpt, {1, 4}, 0)->up_note()->pitch() == 60);
+        const auto window = (*doc)->read_music({.score = ScoreSel{excerpt_id}, .measure_count = 1});
+        REQUIRE(window);
+        const auto &second = loia::get<PitchedNote>(loia::get<ChordMusic>(window->measures[0].voices[0].events[1].body).notes[0].pitch);
+        CHECK(second.midi == 72);
+    }
+}
 } // namespace

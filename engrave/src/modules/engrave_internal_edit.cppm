@@ -68,7 +68,8 @@ Result<loia::Vec<Setting>> settings(const Props &props, loia::StrView type);
 void set_setting(mu::engraving::EngravingItem &item, const Setting &setting);
 void change_settings(mu::engraving::EngravingItem &item, const loia::Vec<Setting> &props);
 Result<void> validate_pitch(const Pitch &pitch, PitchDomain domain);
-Result<Pitch> entry_pitch(const Pitch &pitch, const mu::engraving::Staff &staff, mu::engraving::Fraction tick, PitchDomain domain);
+Result<Pitch> entry_pitch(const Pitch &pitch, const mu::engraving::Staff &staff, mu::engraving::Fraction tick, PitchDomain domain,
+                          int linked_ottava = 0, bool use_staff_links = true);
 loia::StrView barline_token(loia::StrView input);
 loia::StrView hairpin_token(mu::engraving::HairpinType type);
 loia::StrView mark_symbol(loia::StrView symbol, bool fermata);

@@ -968,13 +968,40 @@ void Staff::set_color(const Fraction &tick, const Color &val) { staff_type(tick)
 void Staff::update_ottava() {
     staff_idx_t staff_idx = idx();
     pitch_offset_map_.clear();
+
+    struct Span {
+        int start;
+        int end;
+        int shift;
+    };
+
+    loia::Vec<Span> spans;
+    loia::Vec<int> points;
     for (auto i : score()->spanner()) {
         const Spanner *s = i.second;
         if (s->is_ottava() && s->staff_idx() == staff_idx && s->play_spanner()) {
             const Ottava *o = to_ottava(s);
-            pitch_offset_map_[o->tick().ticks()] = o->pitch_shift();
-            pitch_offset_map_[o->tick2().ticks()] = 0;
+            const int start = o->tick().ticks();
+            const int end = o->tick2().ticks();
+            if (start >= end) continue;
+            spans.push_back({start, end, o->pitch_shift()});
+            points.push_back(start);
+            points.push_back(end);
         }
+    }
+    if (spans.empty()) return;
+    loia::sort(points.begin(), points.end());
+    points.erase(loia::unique(points.begin(), points.end()), points.end());
+    for (int tick : points) {
+        int shift = 0;
+        int best_start = -1;
+        for (const Span &span : spans) {
+            if (span.start <= tick && tick < span.end && span.start >= best_start) {
+                best_start = span.start;
+                shift = span.shift;
+            }
+        }
+        pitch_offset_map_[tick] = shift;
     }
 }
 

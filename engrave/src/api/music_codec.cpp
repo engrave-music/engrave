@@ -9,6 +9,20 @@ namespace engrave::api {
 
 namespace {
 loia::Unexpected<Error> invalid(loia::String message) { return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::move(message)}); }
+
+int effective_ottava_offset(const mu::engraving::Staff &staff, const mu::engraving::Fraction &tick, int linked_ottava,
+                            bool use_staff_links) {
+    if (staff.is_drum_staff(tick)) return 0;
+    if (const int offset = staff.pitch_offset(tick); offset != 0) return offset;
+    if (linked_ottava != 0) return linked_ottava;
+    if (use_staff_links && staff.has_links()) {
+        for (const auto *link : staff.link_list()) {
+            if (!link || !link->is_staff()) continue;
+            if (const int offset = mu::engraving::to_staff(link)->pitch_offset(tick); offset != 0) return offset;
+        }
+    }
+    return 0;
+}
 } // namespace
 
 int sounding_pitch(const mu::engraving::Note &note) {
@@ -69,16 +83,23 @@ Result<void> validate_pitch(const Pitch &pitch, PitchDomain domain) {
     return {};
 }
 
-Result<Pitch> entry_pitch(const Pitch &pitch, const mu::engraving::Staff &staff, mu::engraving::Fraction tick, PitchDomain domain) {
+Result<Pitch> entry_pitch(const Pitch &pitch, const mu::engraving::Staff &staff, mu::engraving::Fraction tick, PitchDomain domain,
+                          int linked_ottava, bool use_staff_links) {
     using mu::engraving::Transpose;
     if (auto valid = validate_pitch(pitch, domain); !valid) return loia::Unexpected(valid.error());
-    if (!pitch.spelled) return pitch;
+    const bool apply_ottava = !staff.is_drum_staff(tick) && (domain == PitchDomain::Concert || !pitch.spelled);
+    const int ottava = apply_ottava ? effective_ottava_offset(staff, tick, linked_ottava, use_staff_links) : 0;
+    if (!pitch.spelled) {
+        const loia::i64 midi = static_cast<loia::i64>(pitch.pitch) - ottava;
+        if (midi < mu::engraving::min_pitch || midi > mu::engraving::max_pitch) return invalid("the concert pitch is outside MIDI range");
+        return Pitch{static_cast<int>(midi), pitch.tpc};
+    }
     const auto &spelled = pitch.spelled;
     const auto step = static_cast<int>(spelled->step);
     const auto tpc = mu::engraving::step2tpc(step, static_cast<mu::engraving::AccidentalVal>(spelled->alter));
     const auto interval = staff.transpose(tick);
     const auto midi = (static_cast<loia::i64>(spelled->octave) + 1) * mu::engraving::pitch_delta_octave + mu::engraving::tpc2pitch(tpc) +
-                      (domain == PitchDomain::Written ? interval.chromatic : 0);
+                      (domain == PitchDomain::Written ? interval.chromatic : -ottava);
     if (midi < mu::engraving::min_pitch || midi > mu::engraving::max_pitch) return invalid("the concert pitch is outside MIDI range");
 
     int concert_tpc = tpc;

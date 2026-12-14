@@ -395,7 +395,10 @@ void Lyrics::remove_invalid_segments() {
     if (end_chord == last_chord_rest && last_chord_rest && last_chord_rest->has_following_jump_item()) return;
     // A zero-length BEGIN/MIDDLE is a hyphen, even while the next syllable is
     // missing. Only a shortened, explicitly timed melisma needs this repair.
-    if (chord_rest() && ticks_.is_not_zero() && ticks_ < chord_rest()->ticks()) {
+    // Compare score-time displacement (`ticks_`) against elapsed score-time
+    // duration (`actual_ticks()`), not written duration (`ticks()`), so valid
+    // melismas inside tuplets or time-stretched staves are preserved.
+    if (chord_rest() && ticks_.is_not_zero() && ticks_ < chord_rest()->actual_ticks()) {
         set_ticks(Fraction(0, 1));
         if (LyricsLine *separ = resolve(separator_)) {
             separator_ = {};

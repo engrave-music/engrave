@@ -33,15 +33,27 @@ import re
 import sys
 from pathlib import Path
 
-# Structural Pids: they follow from where an element sits, not from an edit of the
-# element.  PITCH and the tonal pitch classes must go through EditNote's pitch edit.
+# Structural Pids: they follow from where an element sits or control measure/voice
+# timelines, so they must go through domain/structural operations rather than raw
+# property writes.
 DENY = {
+    "ACTUAL_NOTES",
+    "DURATION",
+    "DURATION_TYPE_WITH_DOTS",
+    "GAP",
     "GENERATED",
+    "NORMAL_NOTES",
     "PITCH",
+    "SPANNER_TICK",
+    "SPANNER_TICKS",
+    "SPANNER_TRACK2",
     "TICK",
+    "TIMESIG_NOMINAL",
+    "TIMESIG_STRETCH",
     "TPC1",
     "TPC2",
     "TRACK",
+    "VOICE",
 }
 
 HEADER = """\
@@ -378,6 +390,8 @@ def build(root):
             settable.discard("SMALL")
         if element_type == "TIMESIG":
             settable.discard("SYSTEM_FLAG")
+        if element_type == "MEASURE_REPEAT":
+            settable.discard("SUBTYPE")
         pids = sorted(get | settable)
         rows.append((xml_name, [(pid, pid in settable and pid not in DENY) for pid in pids]))
     rows.sort()

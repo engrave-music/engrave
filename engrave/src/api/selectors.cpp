@@ -56,12 +56,15 @@ Result<mu::engraving::Note *> selected_note(mu::engraving::Chord &chord, const E
         return notes[*at.note_index];
     }
     if (at.pitch) {
-        auto pitch = entry_pitch(*at.pitch, *chord.staff(), chord.tick(), mode);
+        const auto &staff = *chord.staff();
+        const auto tick = chord.tick();
+        auto pitch = entry_pitch(*at.pitch, staff, tick, mode, 0, false);
         if (!pitch) return loia::Unexpected(pitch.error());
+        const bool apply_linked = !staff.is_drum_staff(tick) && (mode == PitchDomain::Concert || !at.pitch->spelled);
         mu::engraving::Note *found = nullptr;
         for (auto *note : notes) {
-            const int midi = mode == PitchDomain::Written && at.pitch->spelled ? note->pitch() : sounding_pitch(*note);
-            if (midi != pitch->pitch || (pitch->tpc && note->tpc1() != *pitch->tpc)) continue;
+            const int target_midi = pitch->pitch - (apply_linked ? note->linked_ottava_pitch_offset() : 0);
+            if (note->pitch() != target_midi || (pitch->tpc && note->tpc1() != *pitch->tpc)) continue;
             if (found)
                 return selection_error("multiple notes have the selected pitch, specify a note index",
                                        {SelectorError::Kind::NOTE_REQUIRED});

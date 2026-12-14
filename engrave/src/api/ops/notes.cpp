@@ -10,7 +10,7 @@ bool has_authored_attachments(const mu::engraving::Rest &target) {
     for (const auto *link : target.link_list()) {
         const auto *rest = mu::engraving::to_rest(link);
         if (!rest->lyrics().empty() || !rest->el().empty() || rest->dead_slapped() || rest->authored_beam() ||
-            !rest->authored_overrides.entries.empty() || !rest->authored_overrides.carriers.empty())
+            !rest->authored_overrides.entries.empty())
             return true;
     }
     return false;
@@ -42,29 +42,54 @@ Result<void> check_source(const ChordRest &cr) {
     return {};
 }
 
+bool is_exact_duration_list(const mu::engraving::Fraction &span) {
+    if (span.numerator64() <= 0 || span.denominator64() <= 0) return false;
+    const auto durations = mu::engraving::to_duration_list(span, true);
+    if (durations.empty()) return false;
+    mu::engraving::Fraction sum(0, 1);
+    for (const auto &d : durations) sum += d.fraction();
+    return sum == span;
+}
+
 // Entry can append measures. Lengthening an existing event only consumes
 // existing bars, and retains the source event rather than replacing it.
 Result<void> check_rhythm_span(mu::engraving::Measure *bar, mu::engraving::track_idx_t track, mu::engraving::Fraction cursor,
                                mu::engraving::Fraction remaining, mu::engraving::Tuplet *tuplet, const ChordRest *source = nullptr) {
     const auto *staff = bar->score()->staff(mu::engraving::track2staff(track));
+    if (tuplet) {
+        const auto tuplet_end = tuplet->tick() + tuplet->actual_ticks();
+        const auto scale = mu::engraving::actual_ticks({1, 1}, tuplet, staff->time_stretch(cursor));
+        const auto needed = (remaining * scale).reduced();
+        if (cursor + needed > tuplet_end)
+            return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the duration does not fit within its tuplet"});
+        if (source) {
+            mu::engraving::Fraction available = tuplet->elements_duration();
+            for (const auto *de : tuplet->elements()) {
+                if (de == source) break;
+                available -= de->ticks();
+            }
+            if (remaining > available)
+                return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the duration does not fit within its tuplet"});
+        }
+    }
     for (; bar; bar = bar->next_measure()) {
         const auto scale = mu::engraving::actual_ticks({1, 1}, tuplet, staff->time_stretch(cursor));
         const auto room = (bar->end_tick() - cursor).reduced();
         const auto needed = (remaining * scale).reduced();
         const auto stop = needed <= room ? (cursor + needed).reduced() : bar->end_tick();
         if (source) {
-            auto span = needed <= room ? remaining : (room / scale).reduced();
-            const auto durations = mu::engraving::to_duration_list(span, true);
-            for (const auto &d : durations) span -= d.fraction();
-            if (durations.empty() || !span.is_zero())
+            const auto span = needed <= room ? remaining : (room / scale).reduced();
+            if (!is_exact_duration_list(span))
                 return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the duration cannot be notated within the measure"});
         }
         for (auto *segment = bar->first(mu::engraving::SegmentType::CHORD_REST); segment && segment->tick() < stop;
              segment = segment->next(mu::engraving::SegmentType::CHORD_REST)) {
-            if (segment->tick() < cursor) continue;
             const auto *item = segment->element(track);
             if (!item || !item->is_chord_rest() || item == source) continue;
-            if (auto valid = check_source(*mu::engraving::to_chord_rest(item)); !valid) return valid;
+            const auto *rhythm = mu::engraving::to_chord_rest(item);
+            if (rhythm->end_tick() > cursor && rhythm->tuplet() != tuplet) return invalid("rhythm edit cannot cross a tuplet boundary");
+            if (segment->tick() < cursor) continue;
+            if (auto valid = check_source(*rhythm); !valid) return valid;
             if (item->is_rest() && has_authored_attachments(*mu::engraving::to_rest(item)))
                 return invalid("the entry would split or replace a rest with authored attachments");
         }
@@ -436,7 +461,7 @@ Result<Step> prepare(EditContext &context, const SetPitch &op) {
         if (!(*item)->is_note()) return invalid("SetPitch sets the pitch of a note");
         Note *note = mu::engraving::to_note(*item);
         if (const auto why = unchangeable(*note)) return invalid(loia::format("the note keeps its pitch: {}", *why));
-        auto resolved = entry_pitch(input, *note->staff(), note->chord()->tick(), mode);
+        auto resolved = entry_pitch(input, *note->staff(), note->chord()->tick(), mode, note->linked_ottava_pitch_offset(), false);
         if (!resolved) return loia::Unexpected(resolved.error());
         const auto pitch = resolved->pitch;
         for (const auto *other : note->chord()->notes())
@@ -471,22 +496,55 @@ Result<Step> prepare(EditContext &context, const SetDuration &op) {
         if (!item) return loia::Unexpected(item.error());
         if (!(*item)->is_chord_rest()) return invalid("SetDuration changes the length of a chord or of a rest");
         ChordRest *chord_rest = mu::engraving::to_chord_rest(*item);
+        if (chord_rest->is_chord() && mu::engraving::to_chord(chord_rest)->is_grace())
+            return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the duration of a grace chord cannot be changed with SetDuration"});
+        if (chord_rest->is_measure_repeat())
+            return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the duration of a measure repeat cannot be changed"});
         if (auto valid = check_source(*chord_rest); !valid) return valid;
         const auto tick = chord_rest->tick();
+        const auto track = chord_rest->track();
+        auto *measure = chord_rest->measure();
+        const bool was_chord = chord_rest->is_chord();
         const auto span = mu::engraving::actual_ticks(duration, chord_rest->tuplet(), chord_rest->staff()->time_stretch(tick));
-        if (chord_rest->is_rest() && tick + span > chord_rest->measure()->end_tick())
+        if (chord_rest->is_rest() && tick + span > measure->end_tick())
             return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "a rest cannot extend beyond its measure"});
         if (chord_rest->is_full_measure_rest() && duration == chord_rest->ticks()) return {};
         if (duration > chord_rest->ticks()) {
-            if (auto valid =
-                    check_rhythm_span(chord_rest->measure(), chord_rest->track(), tick, duration, chord_rest->tuplet(), chord_rest);
-                !valid)
-                return valid;
+            if (auto valid = check_rhythm_span(measure, track, tick, duration, chord_rest->tuplet(), chord_rest); !valid) return valid;
         }
-        if (duration < chord_rest->ticks() && mu::engraving::to_duration_list(duration, true).empty())
-            return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the duration cannot be notated"});
+        if (duration < chord_rest->ticks()) {
+            if (!is_exact_duration_list(duration) || !is_exact_duration_list((chord_rest->ticks() - duration).reduced()))
+                return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the duration cannot be notated"});
+        }
         Score *score = chord_rest->score();
         score->change_c_rlen(chord_rest, duration);
+        const auto realized = [&](const mu::engraving::Fraction &at_tick) -> ChordRest * {
+            auto *current = score->tick2measure(at_tick);
+            auto *segment = current ? current->find_segment(mu::engraving::SegmentType::CHORD_REST, at_tick) : nullptr;
+            auto *elem = segment ? segment->element(track) : nullptr;
+            return elem && elem->is_chord_rest() ? mu::engraving::to_chord_rest(elem) : nullptr;
+        };
+        auto *piece = realized(tick);
+        if (!piece || piece->is_chord() != was_chord)
+            return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine did not realize the requested duration"});
+        mu::engraving::Fraction remaining = duration;
+        for (;;) {
+            remaining -= piece->ticks();
+            if (remaining.is_zero()) break;
+            if (remaining.numerator64() < 0)
+                return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine did not realize the requested duration"});
+            auto *next = realized(piece->end_tick());
+            if (!next || next->is_chord() != was_chord)
+                return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine did not realize the requested duration"});
+            if (was_chord) {
+                const auto *prev_chord = mu::engraving::to_chord(piece);
+                const auto *next_chord = mu::engraving::to_chord(next);
+                const auto *tie = prev_chord->notes().empty() ? nullptr : prev_chord->notes().front()->tie_for();
+                if (!tie || !tie->end_note() || tie->end_note()->chord() != next_chord)
+                    return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine did not connect the resized chord pieces"});
+            }
+            piece = next;
+        }
         return {};
     };
 }

@@ -267,9 +267,12 @@ Result<Step> prepare(EditContext &context, const SetPickup &op) {
     if (!length || op.duration.num <= 0) return invalid("the pickup duration must be a positive fraction");
     auto target = context.target(op.measure, "measure", Selector::MEASURE);
     if (!target) return loia::Unexpected(target.error());
+    if (target->object && target->object->score() != &context.master())
+        return invalid("changing the measure length requires the master score");
     return [target = *target, length = *length](EditContext &context) -> Result<void> {
         auto bar = measure_of(context, target);
         if (!bar) return loia::Unexpected(bar.error());
+        if ((*bar)->score() != &context.master()) return invalid("changing the measure length requires the master score");
         return resize_measure(**bar, length, true);
     };
 }

@@ -59,6 +59,14 @@ Result<Step> prepare(EditContext &context, const SetProperty &op) {
         if (auto valid = validate_setting((*object)->type_name(), {pid, value}, *object); !valid) return valid;
         if (pid == Pid::TIMESIG_ACTUAL && (*object)->is_measure())
             return resize_measure(*mu::engraving::to_measure(*object), value.value<mu::engraving::Fraction>(), false);
+        if (pid == Pid::TIMESIG && (*object)->is_time_sig()) {
+            const auto *ts = mu::engraving::to_time_sig(*object);
+            const auto requested = value.value<mu::engraving::Fraction>().reduced();
+            if (requested.numerator64() <= 0 || requested.denominator64() <= 0)
+                return invalid("a time signature must be a positive fraction");
+            if (const auto *bar = ts->measure(); bar && requested != bar->timesig().reduced())
+                return invalid("changing the measure meter requires SetTimeSig");
+        }
         // A styled property that is given a value of its own stops following the style.
         const PropertyFlags flags = (*object)->property_flags(pid);
         const auto applied_flags = flags == PropertyFlags::STYLED ? PropertyFlags::UNSTYLED : flags;
