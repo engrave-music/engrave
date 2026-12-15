@@ -115,12 +115,12 @@ class InventoryTest(unittest.TestCase):
         with EngineTree() as tree:
             write(
                 tree.root,
-                "engrave/modules/api.cppm",
+                "engrave/api/modules/api.cppm",
                 "export module engrave;\nexport namespace engrave {\nstruct Engine {\n    int never_called() const;\n};\n}\n",
             )
             write(
                 tree.root,
-                "engrave/src/api/engine.cpp",
+                "engrave/api/api/engine.cpp",
                 "namespace engrave {\nint Engine::never_called() const { return 0; }\n}\n",
             )
             write(tree.root, "engrave/tests/helper.cpp", "int Helper::only_in_tests() const { return 0; }\n")

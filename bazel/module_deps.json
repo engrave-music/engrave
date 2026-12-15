@@ -1,12 +1,13 @@
 {
   "$comment": "Inputs of tools/gen_module_deps.py: providers of modules from other repositories, how #if conditions around imports are decided, and public deps of source-less facades that have no import line to derive them from.",
   "packages": [
-    "",
     "engrave/base",
     "engrave/audio",
     "engrave/score",
     "engrave/render",
-    "engrave/io"
+    "engrave/io",
+    "engrave/api",
+    "engrave/tests"
   ],
   "externals": {
     "loia": "@loia",
@@ -33,7 +34,7 @@
     "ENGRAVE_PLAYBACK_HARNESS": "//bazel:playback_harness_enabled"
   },
   "reexports": {
-    "engrave_audio": [":engrave_api"],
-    "engrave_core": [":engrave_api"]
+    "//engrave/api:engrave_audio": ["//engrave/api:engrave_api"],
+    "//engrave/api:engrave_core": ["//engrave/api:engrave_api"]
   }
 }

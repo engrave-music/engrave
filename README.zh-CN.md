@@ -120,7 +120,7 @@ python tools/install_assets.py <destination_dir> --verify
 
 ## 公共 API
 
-公共 C++23 模块接口位于 `engrave/modules/`（由 `//:engrave` 与 `//:engrave_fs` 导出）：
+公共 C++23 模块接口位于 `engrave/api/modules/`（由 `//:engrave` 与 `//:engrave_fs` 导出）：
 
 - `engrave.cppm`（`export module engrave;`）：汇总模块接口，重导出所有公开分区（`:engine`、`:document`、`:output`、`:audio`、`:edit`、`:ops`、`:query`、`:music`、`:handle`、`:fn`、`:value`、`:describe`、`:export_warning`、`:error`、`:version`）。
 - `engine.cppm`（`engrave:engine`）：`Engine` 运行时生命周期、字体注册、SoundFont 配置，以及文档创建/打开。
@@ -142,7 +142,7 @@ python tools/install_assets.py <destination_dir> --verify
 
 ### 执行模型与生命周期规则
 
-引擎在每个进程内仅在单个专用 owner 线程上访问 DOM，同时支持分离式音频执行与无 DOM 的内部工作线程（见 `engrave/modules/engine.cppm`、`engrave/modules/audio.cppm` 与 [docs/playback.md](docs/playback.md)）：
+引擎在每个进程内仅在单个专用 owner 线程上访问 DOM，同时支持分离式音频执行与无 DOM 的内部工作线程（见 `engrave/api/modules/engine.cppm`、`engrave/api/modules/audio.cppm` 与 [docs/playback.md](docs/playback.md)）：
 
 - **每进程单活跃运行时**：当进程内仍有活跃的 `Engine` 或其派生的 `Document` 时，`Engine::create()` 会校验参数并返回 `ErrorCode::UNSUPPORTED`。`Engine` 销毁后，既有 `Document` 仍可在原 owner 线程上继续使用。当 `Engine` 及其最后一个 `Document` 全部销毁后，进程可重新创建新的 `Engine`。初始化失败同样允许重试。
 - **Owner 线程亲和性**：所有 `Engine` 与 `Document` 调用（包括 `Document::prepare_audio()`）都必须发生在创建引擎的同一线程上；跨线程调用会直接中止进程。

@@ -1,682 +1,118 @@
-load("@loia//bazel:cc_modules.bzl", "cc_module_binary", "cc_module_library", "cc_module_test")
-load(
-    "//bazel:defs.bzl",
-    "ENGINE_COPTS",
-    "ENGINE_LINKOPTS",
-    "PURE_IFACE_COPTS",
-    "WIN_MANIFEST_DEPS",
-    "staged_binary_group",
-    "win_manifest_library",
-)
-load("//bazel:module_deps.bzl", "MODULE_DEPS", "MODULE_IMPL_DEPS", "SRC_IMPORTS")
-
 package(default_visibility = ["//visibility:public"])
 
-exports_files([
-    "version.cmake",
-    "engrave/tests/utf8.manifest",
-])
-
-win_manifest_library(
-    name = "test_utf8_manifest",
-    manifest = "engrave/tests/utf8.manifest",
-)
+exports_files(["version.cmake"])
 
 # ---------------------------------------------------------------------------
-# Layer 0: Runtime shim alias and public API modules
+# Public / host target aliases
 # ---------------------------------------------------------------------------
 
 alias(
     name = "cxxabi_shim",
     actual = "//engrave/base:cxxabi_shim",
-    visibility = ["//visibility:public"],
 )
 
-cc_module_library(
+alias(
     name = "engrave_fs",
-    copts = ENGINE_COPTS,
-    interface = "engrave/modules/fs.cppm",
-    interface_copts = PURE_IFACE_COPTS,
-    module_name = "engrave.fs",
-    two_phase = True,
-    deps = MODULE_DEPS.get("engrave_fs", []) + ["//engrave/base:cxxabi_shim"],
+    actual = "//engrave/api:engrave_fs",
 )
 
-cc_module_library(
+alias(
     name = "engrave_api",
-    copts = ENGINE_COPTS,
-    interface = "engrave/modules/engrave.cppm",
-    interface_copts = PURE_IFACE_COPTS,
-    module_name = "engrave",
-    partitions = {
-        "engrave/modules/value.cppm": "engrave:value",
-        "engrave/modules/fn.cppm": "engrave:fn",
-        "engrave/modules/version.cppm": "engrave:version",
-        "engrave/modules/handle.cppm": "engrave:handle",
-        "engrave/modules/describe.cppm": "engrave:describe",
-        "engrave/modules/export_warning.cppm": "engrave:export_warning",
-        "engrave/modules/query.cppm": "engrave:query",
-        "engrave/modules/ops.cppm": "engrave:ops",
-        "engrave/modules/error.cppm": "engrave:error",
-        "engrave/modules/output.cppm": "engrave:output",
-        "engrave/modules/edit.cppm": "engrave:edit",
-        "engrave/modules/music.cppm": "engrave:music",
-        "engrave/modules/audio.cppm": "engrave:audio",
-        "engrave/modules/document.cppm": "engrave:document",
-        "engrave/modules/engine.cppm": "engrave:engine",
-    },
-    two_phase = True,
-    deps = MODULE_DEPS.get("engrave_api", []) + ["//engrave/base:cxxabi_shim"],
+    actual = "//engrave/api:engrave_api",
 )
 
-# ---------------------------------------------------------------------------
-# Aggregate engraving library
-# ---------------------------------------------------------------------------
-
-cc_module_library(
+alias(
     name = "engraving",
-    deps = [
-        "//engrave/base:muse_draw_impl",
-        "//engrave/base:muse_global_impl",
-        "//engrave/base:muse_mpe_impl",
-        "//engrave/io:engraving_rw_impl",
-        "//engrave/render:engraving_rendering_impl",
-        "//engrave/score:engraving_dom_impl",
-        "//engrave/score:engraving_editing_impl",
-        "//engrave/score:engraving_playback_impl",
-        "//engrave/score:engraving_types_impl",
-    ],
+    actual = "//engrave/api:engraving",
 )
 
-# ---------------------------------------------------------------------------
-# Layer 4: Engine internal & public leak-proof facade targets
-# ---------------------------------------------------------------------------
-
-cc_module_library(
-    name = "engrave_audio_internal_iface",
-    copts = ENGINE_COPTS,
-    interface = "engrave/src/modules/engrave_audio_internal.cppm",
-    interface_copts = PURE_IFACE_COPTS,
-    module_name = "engrave.audio.internal",
-    two_phase = True,
-    visibility = ["//visibility:private"],
-    deps = MODULE_DEPS.get("engrave_audio_internal_iface", []),
-)
-
-cc_module_library(
-    name = "engrave_internal_runtime",
-    copts = ENGINE_COPTS,
-    interface = "engrave/src/modules/engrave_internal_runtime.cppm",
-    interface_copts = PURE_IFACE_COPTS,
-    module_name = "engrave.internal:runtime",
-    two_phase = True,
-    visibility = ["//visibility:private"],
-    deps = MODULE_DEPS.get("engrave_internal_runtime", []),
-)
-
-cc_module_library(
-    name = "engrave_internal_handles",
-    copts = ENGINE_COPTS,
-    interface = "engrave/src/modules/engrave_internal_handles.cppm",
-    interface_copts = PURE_IFACE_COPTS,
-    module_name = "engrave.internal:handles",
-    two_phase = True,
-    visibility = ["//visibility:private"],
-    deps = MODULE_DEPS.get("engrave_internal_handles", []),
-)
-
-cc_module_library(
-    name = "engrave_internal_edit",
-    copts = ENGINE_COPTS,
-    interface = "engrave/src/modules/engrave_internal_edit.cppm",
-    interface_copts = PURE_IFACE_COPTS,
-    module_name = "engrave.internal:edit",
-    two_phase = True,
-    visibility = ["//visibility:private"],
-    deps = MODULE_DEPS.get("engrave_internal_edit", []),
-)
-
-cc_module_library(
-    name = "engrave_internal_state",
-    copts = ENGINE_COPTS,
-    interface = "engrave/src/modules/engrave_internal_state.cppm",
-    interface_copts = PURE_IFACE_COPTS,
-    module_name = "engrave.internal:state",
-    two_phase = True,
-    visibility = ["//visibility:private"],
-    deps = MODULE_DEPS.get("engrave_internal_state", []),
-)
-
-cc_module_library(
-    name = "engrave_internal_iface",
-    copts = ENGINE_COPTS,
-    interface = "engrave/src/modules/engrave_internal.cppm",
-    interface_copts = PURE_IFACE_COPTS,
-    module_name = "engrave.internal",
-    two_phase = True,
-    visibility = ["//visibility:private"],
-    deps = MODULE_DEPS.get("engrave_internal_iface", []),
-)
-
-cc_module_library(
-    name = "engrave_core_internal",
-    srcs = glob(
-        ["engrave/src/**/*.cpp"],
-        exclude = [
-            "engrave/src/audio/engine_audio.cpp",
-            "engrave/src/runtime/engine_context_audio.cpp",
-            "engrave/src/api/audio.cpp",
-            "engrave/src/api/soundfonts.cpp",
-        ],
-    ) + ["engrave/src/api/pid_support.generated.inc"],
-    copts = ENGINE_COPTS,
-    implementation_deps = MODULE_IMPL_DEPS.get("engrave_core_internal", []) + [
-        "@cairo",
-        "@engrave_config//:muse_generated",
-        "@zlib",
-    ],
-    src_imports = SRC_IMPORTS.get("engrave_core_internal", {}),
-    visibility = ["//visibility:private"],
-    deps = [
-        ":engraving",
-        "//engrave/io:iex_guitarpro_impl",
-        "//engrave/io:iex_midi_impl",
-        "//engrave/io:iex_mnx_impl",
-        "//engrave/io:iex_musicxml_impl",
-    ],
-)
-
-cc_module_library(
-    name = "engrave_audio_internal",
-    srcs = [
-        "engrave/src/api/audio.cpp",
-        "engrave/src/api/soundfonts.cpp",
-        "engrave/src/audio/engine_audio.cpp",
-        "engrave/src/runtime/engine_context_audio.cpp",
-    ],
-    copts = ENGINE_COPTS,
-    implementation_deps = MODULE_IMPL_DEPS.get("engrave_audio_internal", []),
-    src_imports = SRC_IMPORTS.get("engrave_audio_internal", {}),
-    visibility = ["//visibility:private"],
-    deps = [
-        ":engrave_core_internal",
-        "//engrave/audio:muse_audio_impl",
-    ],
-)
-
-# Public leak-proof boundary: downstream consumers (example_embedder, engrave-mcp)
-# see ONLY engrave_api + cxxabi_shim (ZERO internal PCMs or headers).
-cc_module_library(
+alias(
     name = "engrave_core",
-    implementation_deps = [":engrave_core_internal"],
-    linkopts = ENGINE_LINKOPTS,
-    deps = MODULE_DEPS.get("engrave_core", []) + ["//engrave/base:cxxabi_shim"],
+    actual = "//engrave/api:engrave_core",
 )
 
-cc_module_library(
+alias(
     name = "engrave_audio",
-    implementation_deps = [":engrave_audio_internal"],
-    linkopts = ENGINE_LINKOPTS,
-    deps = MODULE_DEPS.get("engrave_audio", []) + [":engrave_core"],
+    actual = "//engrave/api:engrave_audio",
 )
 
-cc_module_library(
+alias(
     name = "engrave",
-    deps = [
-        ":engrave_audio",
-        ":engrave_core",
-    ],
+    actual = "//engrave/api:engrave",
 )
 
 # ---------------------------------------------------------------------------
-# Engine test support modules and test / probe binaries
+# Test, gate, and manual probe aliases
 # ---------------------------------------------------------------------------
 
-# Test binaries find the checkout at run time (engrave.test_source, music::test::find_engraving_data_dir):
-# no checkout path is compiled in, so one cached binary serves every worktree.
-
-cc_module_library(
-    name = "engrave_test_env_iface",
-    copts = ENGINE_COPTS,
-    interface = "engrave/tests/modules/test_env.cppm",
-    interface_copts = PURE_IFACE_COPTS,
-    module_name = "engrave.test_env",
-    deps = MODULE_DEPS.get("engrave_test_env_iface", []) + ["//engrave/base:cxxabi_shim"],
+alias(
+    name = "test_utf8_manifest",
+    actual = "//engrave/tests:test_utf8_manifest",
 )
 
-cc_module_library(
-    name = "engrave_test_source_iface",
-    copts = ENGINE_COPTS,
-    interface = "engrave/tests/modules/test_source.cppm",
-    interface_copts = PURE_IFACE_COPTS,
-    module_name = "engrave.test_source",
-    deps = MODULE_DEPS.get("engrave_test_source_iface", []),
-)
-
-cc_module_library(
-    name = "engrave_test_json_iface",
+alias(
+    name = "engine_tests",
     testonly = True,
-    copts = ENGINE_COPTS,
-    interface = "engrave/tests/modules/test_json.cppm",
-    interface_copts = PURE_IFACE_COPTS,
-    module_name = "engrave.test_json",
-    deps = MODULE_DEPS.get("engrave_test_json_iface", []),
-)
-
-cc_module_library(
-    name = "engrave_test_score",
-    testonly = True,
-    srcs = [
-        "engrave/tests/score_excerpts_helpers.cpp",
-        "engrave/tests/score_metadata_json.cpp",
-        "engrave/tests/score_positions_json.cpp",
-        "engrave/tests/score_semantic.cpp",
-    ],
-    copts = ENGINE_COPTS,
-    implementation_deps = MODULE_IMPL_DEPS.get("engrave_test_score", []),
-    interface = "engrave/tests/modules/test_score.cppm",
-    interface_copts = PURE_IFACE_COPTS,
-    module_name = "engrave.test_score",
-    src_imports = SRC_IMPORTS.get("engrave_test_score", {}),
-    two_phase = True,
-    deps = MODULE_DEPS.get("engrave_test_score", []),
-)
-
-cc_module_library(
-    name = "engrave_test_playback_iface",
-    copts = ENGINE_COPTS,
-    interface = "engrave/tests/modules/test_playback.cppm",
-    interface_copts = PURE_IFACE_COPTS,
-    module_name = "engrave.test_playback",
-    deps = MODULE_DEPS.get("engrave_test_playback_iface", []),
-)
-
-cc_module_library(
-    name = "engrave_test_core_iface",
-    testonly = True,
-    copts = ENGINE_COPTS,
-    interface = "engrave/tests/modules/test_core.cppm",
-    interface_copts = PURE_IFACE_COPTS,
-    module_name = "engrave.test_core",
-    two_phase = True,
-    deps = MODULE_DEPS.get("engrave_test_core_iface", []),
-)
-
-cc_module_library(
-    name = "engrave_test_output_iface",
-    copts = ENGINE_COPTS,
-    interface = "engrave/tests/modules/test_output.cppm",
-    interface_copts = PURE_IFACE_COPTS,
-    module_name = "engrave.test_output",
-    deps = MODULE_DEPS.get("engrave_test_output_iface", []),
-)
-
-cc_module_library(
-    name = "engraving_test_utils_iface",
-    copts = ENGINE_COPTS,
-    interface = "engrave/tests/score/utils/test_utils.cppm",
-    interface_copts = PURE_IFACE_COPTS,
-    module_name = "engrave.engraving.test_utils",
-    deps = MODULE_DEPS.get("engraving_test_utils_iface", []),
-)
-
-cc_module_library(
-    name = "mpe_test_utils_iface",
-    copts = ENGINE_COPTS,
-    interface = "engrave/tests/mpe/utils/articulation_utils.cppm",
-    interface_copts = PURE_IFACE_COPTS,
-    module_name = "muse.mpe.test_utils",
-    deps = MODULE_DEPS.get("mpe_test_utils_iface", []),
-)
-
-cc_module_binary(
-    name = "engraving_playback_tests",
-    srcs = [
-        "engrave/tests/gtest_main.cpp",
-        "engrave/tests/score/parts_tests.cpp",
-        "engrave/tests/score/playback/articulationprecedence_tests.cpp",
-        "engrave/tests/score/playback/bendsrenderer_tests.cpp",
-        "engrave/tests/score/playback/flatplaybackscore_tests.cpp",
-        "engrave/tests/score/playback/playbackcontext_tests.cpp",
-        "engrave/tests/score/playback/playbackeventsrendering_tests.cpp",
-        "engrave/tests/score/repeat_tests.cpp",
-        "engrave/tests/score/savehiddenparts_tests.cpp",
-        "engrave/tests/score/text_parsing_tests.cpp",
-        "engrave/tests/score/utils/scorecomp.cpp",
-        "engrave/tests/score/utils/scorerw.cpp",
-        "engrave/tests/score/utils/testutils.cpp",
-        "engrave/tests/test_environment.cpp",
-    ],
-    copts = ENGINE_COPTS,
-    implementation_deps = MODULE_IMPL_DEPS.get("engraving_playback_tests", []),
-    local_defines = ["TEST_HAS_ENGRAVING=1"],
-    src_imports = SRC_IMPORTS.get("engraving_playback_tests", {}),
-    deps = [
-        ":engrave_core_internal",
-        "//engrave/audio:muse_midi_sequencer",
-    ] + WIN_MANIFEST_DEPS,
-)
-
-cc_module_binary(
-    name = "mpe_tests",
-    srcs = [
-        "engrave/tests/gtest_main.cpp",
-        "engrave/tests/mpe/flatmaptest.cpp",
-        "engrave/tests/mpe/multinotearticulationstest.cpp",
-        "engrave/tests/mpe/singlenotearticulationstest.cpp",
-        "engrave/tests/test_environment.cpp",
-    ],
-    copts = ENGINE_COPTS,
-    implementation_deps = MODULE_IMPL_DEPS.get("mpe_tests", []),
-    src_imports = SRC_IMPORTS.get("mpe_tests", {}),
-    deps = [
-        "//engrave/base:muse_global_impl",
-        "//engrave/base:muse_mpe_impl",
-    ] + WIN_MANIFEST_DEPS,
-)
-
-cc_module_binary(
-    name = "archive_test",
-    testonly = True,
-    srcs = ["engrave/tests/archive_test.cpp"],
-    copts = ENGINE_COPTS,
-    implementation_deps = MODULE_IMPL_DEPS.get("archive_test", []),
-    src_imports = SRC_IMPORTS.get("archive_test", {}),
-    deps = ["//engrave/base:muse_global_impl"] + WIN_MANIFEST_DEPS,
+    actual = "//engrave/tests:engine_tests",
 )
 
 [
-    cc_module_binary(
+    alias(
         name = name,
         testonly = True,
-        srcs = ["engrave/tests/%s.cpp" % name],
-        copts = ENGINE_COPTS,
-        implementation_deps = MODULE_IMPL_DEPS.get(name, []),
-        src_imports = SRC_IMPORTS.get(name, {}),
-        deps = [":engrave_core_internal"] + WIN_MANIFEST_DEPS,
+        actual = "//engrave/tests:" + name,
     )
     for name in [
+        "archive_test",
+        "assets_test",
+        "cxxabi_partial_override_test",
+        "engine_audio_probe",
+        "engrave_core_tests",
+        "engrave_output_probe",
+        "engrave_output_test",
         "excerpts_test",
-        "semantic_dump",
         "import_export_probe",
+        "semantic_dump",
         "write470_probe",
     ]
 ]
 
-cc_module_binary(
-    name = "assets_test",
-    testonly = True,
-    srcs = ["engrave/tests/assets_test.cpp"],
-    copts = ENGINE_COPTS,
-    implementation_deps = MODULE_IMPL_DEPS.get("assets_test", []),
-    src_imports = SRC_IMPORTS.get("assets_test", {}),
-    deps = [
-        ":engrave_audio_internal",
-        ":engrave_core_internal",
-        "@freetype",
-    ] + WIN_MANIFEST_DEPS,
-)
+[
+    alias(
+        name = name,
+        actual = "//engrave/tests:" + name,
+    )
+    for name in [
+        "audio_engine_link_check",
+        "engraving_playback_tests",
+        "example_embedder",
+        "mpe_tests",
+    ]
+]
 
-cc_module_binary(
-    name = "engine_audio_probe",
-    testonly = True,
-    srcs = ["engrave/tests/engine_audio_probe.cpp"],
-    copts = ENGINE_COPTS,
-    hdrs = ["engrave/tests/win32_probe.h"],
-    implementation_deps = MODULE_IMPL_DEPS.get("engine_audio_probe", []),
-    src_imports = SRC_IMPORTS.get("engine_audio_probe", {}),
-    deps = [
-        ":engrave_audio_internal",
-        ":engrave_core_internal",
-    ] + WIN_MANIFEST_DEPS,
-)
+[
+    alias(
+        name = name,
+        testonly = True,
+        actual = "//engrave/tests:" + name,
+        tags = ["manual"],
+    )
+    for name in [
+        "playback_counting_probe",
+        "playback_probe",
+    ]
+]
 
-cc_module_binary(
-    name = "engrave_core_tests",
-    testonly = True,
-    srcs = [
-        "engrave/tests/api_test.cpp",
-        "engrave/tests/automation_json_test.cpp",
-        "engrave/tests/core_tests_main.cpp",
-        "engrave/tests/cxxabi_shim_test.cpp",
-        "engrave/tests/describe_test.cpp",
-        "engrave/tests/diagnostics_test.cpp",
-        "engrave/tests/dom_pool_test.cpp",
-        "engrave/tests/effects_test.cpp",
-        "engrave/tests/export_midi_test.cpp",
-        "engrave/tests/flat_interval_index_test.cpp",
-        "engrave/tests/fs_test.cpp",
-        "engrave/tests/gp_import_test.cpp",
-        "engrave/tests/handles_mmr_segment_test.cpp",
-        "engrave/tests/handles_native_save_test.cpp",
-        "engrave/tests/handles_stave_sharing_test.cpp",
-        "engrave/tests/handles_test.cpp",
-        "engrave/tests/handles_test_fixture.cpp",
-        "engrave/tests/io_boundary_test.cpp",
-        "engrave/tests/jianpu_test.cpp",
-        "engrave/tests/midi_timeline_test.cpp",
-        "engrave/tests/mnx_import_test.cpp",
-        "engrave/tests/mnx_model_test.cpp",
-        "engrave/tests/music_api_test.cpp",
-        "engrave/tests/normalize_scope_test.cpp",
-        "engrave/tests/process_state_test.cpp",
-        "engrave/tests/propertyvalue_test.cpp",
-        "engrave/tests/read_breaks_beams_test.cpp",
-        "engrave/tests/read_export470_test.cpp",
-        "engrave/tests/read_geometry_test.cpp",
-        "engrave/tests/read_layoutdatastore_test.cpp",
-        "engrave/tests/read_mmr_query_test.cpp",
-        "engrave/tests/read_musicxml_overrides_test.cpp",
-        "engrave/tests/read_rewrite_test.cpp",
-        "engrave/tests/read_source_test.cpp",
-        "engrave/tests/read_test_fixture.cpp",
-        "engrave/tests/read_utf8_test.cpp",
-        "engrave/tests/score_checkpoint_test.cpp",
-        "engrave/tests/static_tables_test.cpp",
-        "engrave/tests/text_ops_test.cpp",
-    ] + glob(["engrave/tests/harness/**/*.cpp"]),
-    copts = ENGINE_COPTS,
-    implementation_deps = MODULE_IMPL_DEPS.get("engrave_core_tests", []),
-    src_imports = SRC_IMPORTS.get("engrave_core_tests", {}),
-    deps = [
-        ":engrave_core_internal",
-        "//engrave/io:mnx_model",
-        "@cairo",
-        "@zlib",
-    ] + WIN_MANIFEST_DEPS,
-)
-
-cc_module_binary(
-    name = "engrave_output_test",
-    testonly = True,
-    srcs = [
-        "engrave/tests/audio_internal_test.cpp",
-        "engrave/tests/audio_test.cpp",
-        "engrave/tests/output_test.cpp",
-    ],
-    copts = ENGINE_COPTS,
-    implementation_deps = MODULE_IMPL_DEPS.get("engrave_output_test", []),
-    src_imports = SRC_IMPORTS.get("engrave_output_test", {}),
-    deps = [
-        ":engrave_audio_internal",
-        ":engrave_core_internal",
-        "@zlib",
-    ] + WIN_MANIFEST_DEPS,
-)
-
-cc_module_binary(
-    name = "engrave_output_probe",
-    testonly = True,
-    srcs = ["engrave/tests/output_probe.cpp"],
-    copts = ENGINE_COPTS,
-    implementation_deps = MODULE_IMPL_DEPS.get("engrave_output_probe", []),
-    src_imports = SRC_IMPORTS.get("engrave_output_probe", {}),
-    deps = [":engrave"] + WIN_MANIFEST_DEPS,
-)
-
-# Strict public-module leak check: compiles with ONLY public modules in scope.
-cc_module_binary(
-    name = "example_embedder",
-    srcs = ["engrave/tests/example_embedder.cpp"],
-    copts = ENGINE_COPTS,
-    implementation_deps = MODULE_IMPL_DEPS.get("example_embedder", []),
-    src_imports = SRC_IMPORTS.get("example_embedder", {}),
-    deps = [":engrave_core"],
-)
-
-cc_module_test(
-    name = "cxxabi_partial_override_test",
-    srcs = ["engrave/tests/cxxabi_partial_override_test.cpp"],
-    copts = ENGINE_COPTS,
-    implementation_deps = MODULE_IMPL_DEPS.get("cxxabi_partial_override_test", []),
-    src_imports = SRC_IMPORTS.get("cxxabi_partial_override_test", {}),
-    deps = [
-        "//engrave/base:cxxabi_shim",
-        "@loia//:test_main",
-    ] + WIN_MANIFEST_DEPS,
-)
-
-cc_module_binary(
-    name = "audio_engine_link_check",
-    srcs = ["engrave/tests/audio_engine_link_check.cpp"],
-    copts = ENGINE_COPTS,
-    implementation_deps = MODULE_IMPL_DEPS.get("audio_engine_link_check", []),
-    src_imports = SRC_IMPORTS.get("audio_engine_link_check", {}),
-    deps = [
-        "//engrave/audio:muse_audio_impl",
-        "//engrave/base:muse_global_impl",
-        "//engrave/base:muse_mpe_impl",
-    ] + WIN_MANIFEST_DEPS,
-)
-
-# Everything tests/gate.py runs from its staging directory (gate.ENGINE_TEST_BINARIES).
-staged_binary_group(
-    name = "engine_tests",
-    testonly = True,
-    srcs = [
-        ":archive_test",
-        ":assets_test",
-        ":cxxabi_partial_override_test",
-        ":engine_audio_probe",
-        ":engrave_core_tests",
-        ":engrave_output_probe",
-        ":engrave_output_test",
-        ":engraving_playback_tests",
-        ":example_embedder",
-        ":excerpts_test",
-        ":import_export_probe",
-        ":mpe_tests",
-        ":semantic_dump",
-        ":write470_probe",
-    ],
-)
-
-# Opt-in playback harness and allocation probes (manual; build with --//bazel:playback_harness=true where needed).
-cc_module_binary(
-    name = "playback_probe",
-    testonly = True,
-    srcs = ["engrave/tests/playback_probe.cpp"],
-    copts = ENGINE_COPTS,
-    hdrs = ["engrave/tests/win32_probe.h"],
-    implementation_deps = MODULE_IMPL_DEPS.get("playback_probe", []),
-    local_defines = [
-        'ENGRAVE_PLAYBACK_BUILD_MODE="bazel"',
-    ],
-    src_imports = SRC_IMPORTS.get("playback_probe", {}),
-    tags = ["manual"],
-    target_compatible_with = select({
-        "//bazel:playback_harness_enabled": [],
-        "//conditions:default": ["@platforms//:incompatible"],
-    }),
-    deps = [
-        ":engrave_audio_internal",
-        ":engrave_core_internal",
-    ] + WIN_MANIFEST_DEPS,
-)
-
-cc_module_binary(
-    name = "playback_counting_probe",
-    testonly = True,
-    srcs = [
-        "engrave/tests/playback_allocations.cpp",
-        "engrave/tests/playback_probe.cpp",
-    ],
-    copts = ENGINE_COPTS,
-    hdrs = ["engrave/tests/win32_probe.h"],
-    implementation_deps = MODULE_IMPL_DEPS.get("playback_counting_probe", []),
-    local_defines = [
-        "ENGRAVE_PLAYBACK_COUNTING",
-        'ENGRAVE_PLAYBACK_BUILD_MODE="bazel"',
-    ],
-    src_imports = SRC_IMPORTS.get("playback_counting_probe", {}),
-    tags = ["manual"],
-    target_compatible_with = [
-        "@platforms//os:windows",
-    ] + select({
-        "//bazel:playback_harness_enabled": [],
-        "//conditions:default": ["@platforms//:incompatible"],
-    }),
-    deps = [
-        ":engrave_audio_internal",
-        ":engrave_core_internal",
-    ] + WIN_MANIFEST_DEPS,
-)
-
-cc_module_binary(
-    name = "playback_dump_test",
-    srcs = ["engrave/tests/playback_dump_test.cpp"],
-    copts = ENGINE_COPTS,
-    implementation_deps = MODULE_IMPL_DEPS.get("playback_dump_test", []),
-    src_imports = SRC_IMPORTS.get("playback_dump_test", {}),
-    tags = ["manual"],
-    target_compatible_with = select({
-        "//bazel:playback_harness_enabled": [],
-        "//conditions:default": ["@platforms//:incompatible"],
-    }),
-    deps = [":engrave_core_internal"] + WIN_MANIFEST_DEPS,
-)
-
-cc_module_binary(
-    name = "playback_container_probe",
-    srcs = ["engrave/tests/playback_container_probe.cpp"],
-    copts = ENGINE_COPTS,
-    implementation_deps = MODULE_IMPL_DEPS.get("playback_container_probe", []),
-    src_imports = SRC_IMPORTS.get("playback_container_probe", {}),
-    tags = ["manual"],
-    target_compatible_with = select({
-        "//bazel:playback_harness_enabled": [],
-        "//conditions:default": ["@platforms//:incompatible"],
-    }),
-    deps = ["//engrave/base:cxxabi_shim"],
-)
-
-cc_module_binary(
-    name = "score_allocations",
-    srcs = ["engrave/tests/score_allocations.cpp"],
-    copts = ENGINE_COPTS,
-    hdrs = ["engrave/tests/win32_probe.h"],
-    implementation_deps = MODULE_IMPL_DEPS.get("score_allocations", []),
-    src_imports = SRC_IMPORTS.get("score_allocations", {}),
-    tags = ["manual"],
-    target_compatible_with = ["@platforms//os:windows"],
-    deps = [
-        ":engrave_core_internal",
-        "//engrave/base:engine_defines",
-    ] + WIN_MANIFEST_DEPS,
-)
-
-cc_module_binary(
-    name = "score_timing",
-    srcs = ["engrave/tests/score_allocations.cpp"],
-    copts = ENGINE_COPTS,
-    hdrs = ["engrave/tests/win32_probe.h"],
-    implementation_deps = MODULE_IMPL_DEPS.get("score_timing", []),
-    local_defines = ["ENGRAVE_PROBE_NO_HOOKS"],
-    src_imports = SRC_IMPORTS.get("score_timing", {}),
-    tags = ["manual"],
-    target_compatible_with = ["@platforms//os:windows"],
-    deps = [
-        ":engrave_core_internal",
-        "//engrave/base:engine_defines",
-    ] + WIN_MANIFEST_DEPS,
-)
+[
+    alias(
+        name = name,
+        actual = "//engrave/tests:" + name,
+        tags = ["manual"],
+    )
+    for name in [
+        "playback_container_probe",
+        "playback_dump_test",
+        "score_allocations",
+        "score_timing",
+    ]
+]

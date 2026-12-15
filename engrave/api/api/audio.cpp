@@ -1,6 +1,6 @@
 // The audio API: audio_tracks(), prepare_audio() with PreparedAudio::run(),
 // and render_audio(). The tracks and the default mix come from the score code
-// in engrave/src/audio/ (score_audio), the mix and the render from the engine
+// in engrave/api/audio/ (score_audio), the mix and the render from the engine
 // driver there (engine_audio).
 //
 // The driver encodes to a file. PreparedAudio::run writes the caller's file;

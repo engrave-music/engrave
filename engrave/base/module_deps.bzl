@@ -12,7 +12,7 @@ MODULE_DEPS = {
     ],
     "muse_draw_impl": [],
     "muse_global_iface": [
-        "//:engrave_fs",
+        "//engrave/api:engrave_fs",
         "@loia",
         "@loia//:compare",
     ],

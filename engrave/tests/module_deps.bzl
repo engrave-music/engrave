@@ -9,85 +9,16 @@ MODULE_DEPS = {
     "audio_engine_link_check": [],
     "cxxabi_partial_override_test": [],
     "engine_audio_probe": [],
-    "engrave": [],
-    "engrave_api": [
-        "@loia//:compare",
-        "@loia//:containers_seq",
-        "@loia//:core",
-        "@loia//:mem",
-        "@loia//:text",
-    ],
-    "engrave_audio": [
-        ":engrave_api",
-    ],
-    "engrave_audio_internal": [],
-    "engrave_audio_internal_iface": [
-        ":engrave_api",
-        "//engrave/audio:muse_audio_iface",
-        "//engrave/base:muse_global_iface",
-        "//engrave/base:muse_mpe_iface",
-        "//engrave/score:engraving_dom_iface",
-        "//engrave/score:engraving_playback_iface",
-        "//engrave/score:engraving_types_iface",
-        "@loia",
-    ],
-    "engrave_core": [
-        ":engrave_api",
-    ],
-    "engrave_core_internal": [],
     "engrave_core_tests": [],
-    "engrave_fs": [
-        "@loia//:core",
-        "@loia//:sys",
-        "@loia//:text",
-    ],
-    "engrave_internal_edit": [
-        ":engrave_api",
-        "//engrave/score:engraving_dom_iface",
-        "//engrave/score:engraving_types_iface",
-        "@loia",
-    ],
-    "engrave_internal_handles": [
-        ":engrave_api",
-        "//engrave/score:engraving_dom_iface",
-        "//engrave/score:engraving_types_iface",
-        "@loia",
-    ],
-    "engrave_internal_iface": [
-        ":engrave_internal_edit",
-        ":engrave_internal_handles",
-        ":engrave_internal_runtime",
-        ":engrave_internal_state",
-    ],
-    "engrave_internal_runtime": [
-        ":engrave_api",
-        ":engrave_audio_internal_iface",
-        ":engrave_fs",
-        "//engrave/base:muse_draw_iface",
-        "//engrave/base:muse_global_iface",
-        "//engrave/base:muse_mpe_iface",
-        "//engrave/io:iex_musicxml_iface",
-        "//engrave/score:engraving_dom_iface",
-        "//engrave/score:engraving_types_iface",
-        "@loia",
-    ],
-    "engrave_internal_state": [
-        ":engrave_api",
-        ":engrave_audio_internal_iface",
-        ":engrave_internal_runtime",
-        "//engrave/score:engraving_dom_iface",
-        "//engrave/score:engraving_types_iface",
-        "@loia",
-    ],
     "engrave_output_probe": [],
     "engrave_output_test": [],
     "engrave_test_core_iface": [
-        ":engrave_api",
-        ":engrave_fs",
-        ":engrave_internal_iface",
         ":engrave_test_json_iface",
         ":engrave_test_score",
         ":engrave_test_source_iface",
+        "//engrave/api:engrave_api",
+        "//engrave/api:engrave_fs",
+        "//engrave/api:engrave_internal_iface",
         "//engrave/base:muse_draw_iface",
         "//engrave/base:muse_global_iface",
         "//engrave/io:engraving_rw_iface",
@@ -108,8 +39,8 @@ MODULE_DEPS = {
         "@loia",
     ],
     "engrave_test_output_iface": [
-        ":engrave_api",
-        ":engrave_fs",
+        "//engrave/api:engrave_api",
+        "//engrave/api:engrave_fs",
         "@loia",
     ],
     "engrave_test_playback_iface": [
@@ -121,16 +52,15 @@ MODULE_DEPS = {
         "@loia",
     ],
     "engrave_test_score": [
-        ":engrave_api",
         ":engrave_test_json_iface",
+        "//engrave/api:engrave_api",
         "//engrave/score:engraving_dom_iface",
         "@loia",
     ],
     "engrave_test_source_iface": [
-        ":engrave_fs",
+        "//engrave/api:engrave_fs",
         "@loia",
     ],
-    "engraving": [],
     "engraving_playback_tests": [],
     "engraving_test_utils_iface": [
         "//engrave/base:muse_global_iface",
@@ -158,17 +88,17 @@ MODULE_DEPS = {
 
 MODULE_IMPL_DEPS = {
     "archive_test": [
-        ":engrave_fs",
         ":engrave_test_json_iface",
+        "//engrave/api:engrave_fs",
         "//engrave/base:muse_global_iface",
         "@loia",
     ],
     "assets_test": [
-        ":engrave_api",
-        ":engrave_audio_internal_iface",
-        ":engrave_fs",
-        ":engrave_internal_iface",
         ":engrave_test_json_iface",
+        "//engrave/api:engrave_api",
+        "//engrave/api:engrave_audio_internal_iface",
+        "//engrave/api:engrave_fs",
+        "//engrave/api:engrave_internal_iface",
         "//engrave/base:muse_draw_iface",
         "//engrave/base:muse_global_iface",
         "@loia",
@@ -182,62 +112,23 @@ MODULE_IMPL_DEPS = {
         "@loia//:test",
     ],
     "engine_audio_probe": [
-        ":engrave_api",
-        ":engrave_audio_internal_iface",
-        ":engrave_fs",
-        ":engrave_internal_iface",
         ":engrave_test_json_iface",
         ":engrave_test_score",
+        "//engrave/api:engrave_api",
+        "//engrave/api:engrave_audio_internal_iface",
+        "//engrave/api:engrave_fs",
+        "//engrave/api:engrave_internal_iface",
         "//engrave/audio:muse_audio_iface",
         "//engrave/score:engraving_dom_iface",
-        "@loia",
-    ],
-    "engrave": [],
-    "engrave_api": [],
-    "engrave_audio": [],
-    "engrave_audio_internal": [
-        ":engrave_api",
-        ":engrave_audio_internal_iface",
-        ":engrave_fs",
-        ":engrave_internal_iface",
-        "//engrave/audio:muse_audio_iface",
-        "//engrave/base:muse_draw_iface",
-        "//engrave/base:muse_global_iface",
-        "//engrave/base:muse_mpe_iface",
-        "//engrave/score:engraving_dom_iface",
-        "//engrave/score:engraving_playback_iface",
-        "@loia",
-    ],
-    "engrave_audio_internal_iface": [],
-    "engrave_core": [],
-    "engrave_core_internal": [
-        ":engrave_api",
-        ":engrave_audio_internal_iface",
-        ":engrave_fs",
-        ":engrave_internal_iface",
-        "//engrave/base:muse_draw_iface",
-        "//engrave/base:muse_global_iface",
-        "//engrave/base:muse_mpe_iface",
-        "//engrave/io:engraving_rw_iface",
-        "//engrave/io:iex_guitarpro_iface",
-        "//engrave/io:iex_midi_iface",
-        "//engrave/io:iex_mnx_iface",
-        "//engrave/io:iex_musicxml_iface",
-        "//engrave/io:mnx_model_iface",
-        "//engrave/render:engraving_rendering_iface",
-        "//engrave/score:engraving_dom_iface",
-        "//engrave/score:engraving_editing_iface",
-        "//engrave/score:engraving_playback_iface",
-        "//engrave/score:engraving_types_iface",
         "@loia",
     ],
     "engrave_core_tests": [
-        ":engrave_api",
-        ":engrave_fs",
-        ":engrave_internal_iface",
         ":engrave_test_core_iface",
         ":engrave_test_json_iface",
         ":engrave_test_source_iface",
+        "//engrave/api:engrave_api",
+        "//engrave/api:engrave_fs",
+        "//engrave/api:engrave_internal_iface",
         "//engrave/base:muse_draw_iface",
         "//engrave/base:muse_global_iface",
         "//engrave/base:muse_mpe_iface",
@@ -258,27 +149,21 @@ MODULE_IMPL_DEPS = {
         "@loia//:test",
         "@loia//:xml",
     ],
-    "engrave_fs": [],
-    "engrave_internal_edit": [],
-    "engrave_internal_handles": [],
-    "engrave_internal_iface": [],
-    "engrave_internal_runtime": [],
-    "engrave_internal_state": [],
     "engrave_output_probe": [
-        ":engrave_api",
-        ":engrave_fs",
         ":engrave_test_json_iface",
+        "//engrave/api:engrave_api",
+        "//engrave/api:engrave_fs",
         "@loia",
     ],
     "engrave_output_test": [
-        ":engrave_api",
-        ":engrave_audio_internal_iface",
-        ":engrave_fs",
-        ":engrave_internal_iface",
         ":engrave_test_json_iface",
         ":engrave_test_output_iface",
         ":engrave_test_score",
         ":engrave_test_source_iface",
+        "//engrave/api:engrave_api",
+        "//engrave/api:engrave_audio_internal_iface",
+        "//engrave/api:engrave_fs",
+        "//engrave/api:engrave_internal_iface",
         "//engrave/audio:muse_audio_iface",
         "//engrave/base:muse_global_iface",
         "//engrave/base:muse_mpe_iface",
@@ -295,20 +180,19 @@ MODULE_IMPL_DEPS = {
     "engrave_test_output_iface": [],
     "engrave_test_playback_iface": [],
     "engrave_test_score": [
-        ":engrave_audio_internal_iface",
-        ":engrave_internal_iface",
+        "//engrave/api:engrave_audio_internal_iface",
+        "//engrave/api:engrave_internal_iface",
         "//engrave/base:muse_global_iface",
         "//engrave/score:engraving_types_iface",
     ],
     "engrave_test_source_iface": [],
-    "engraving": [],
     "engraving_playback_tests": [
-        ":engrave_api",
-        ":engrave_fs",
-        ":engrave_internal_iface",
         ":engrave_test_env_iface",
         ":engraving_test_utils_iface",
         ":mpe_test_utils_iface",
+        "//engrave/api:engrave_api",
+        "//engrave/api:engrave_fs",
+        "//engrave/api:engrave_internal_iface",
         "//engrave/audio:muse_audio_iface",
         "//engrave/base:muse_global_iface",
         "//engrave/base:muse_mpe_iface",
@@ -324,18 +208,18 @@ MODULE_IMPL_DEPS = {
     ],
     "engraving_test_utils_iface": [],
     "example_embedder": [
-        ":engrave_api",
-        ":engrave_fs",
+        "//engrave/api:engrave_api",
+        "//engrave/api:engrave_fs",
         "@loia//:core",
         "@loia//:sys",
         "@loia//:text",
     ],
     "excerpts_test": [
-        ":engrave_api",
-        ":engrave_fs",
-        ":engrave_internal_iface",
         ":engrave_test_json_iface",
         ":engrave_test_score",
+        "//engrave/api:engrave_api",
+        "//engrave/api:engrave_fs",
+        "//engrave/api:engrave_internal_iface",
         "//engrave/base:muse_global_iface",
         "//engrave/base:muse_mpe_iface",
         "//engrave/io:iex_midi_iface",
@@ -348,17 +232,17 @@ MODULE_IMPL_DEPS = {
         "@loia//:initializer_list",
     ],
     "import_export_probe": [
-        ":engrave_api",
-        ":engrave_fs",
-        ":engrave_internal_iface",
+        "//engrave/api:engrave_api",
+        "//engrave/api:engrave_fs",
+        "//engrave/api:engrave_internal_iface",
         "//engrave/score:engraving_dom_iface",
         "@loia",
     ],
     "mpe_test_utils_iface": [],
     "mpe_tests": [
-        ":engrave_fs",
         ":engrave_test_env_iface",
         ":mpe_test_utils_iface",
+        "//engrave/api:engrave_fs",
         "//engrave/audio:muse_audio_iface",
         "//engrave/base:muse_global_iface",
         "//engrave/base:muse_mpe_iface",
@@ -369,12 +253,12 @@ MODULE_IMPL_DEPS = {
         "@loia",
     ],
     "playback_counting_probe": [
-        ":engrave_api",
-        ":engrave_audio_internal_iface",
-        ":engrave_fs",
-        ":engrave_internal_iface",
         ":engrave_test_playback_iface",
         ":engrave_test_score",
+        "//engrave/api:engrave_api",
+        "//engrave/api:engrave_audio_internal_iface",
+        "//engrave/api:engrave_fs",
+        "//engrave/api:engrave_internal_iface",
         "//engrave/audio:muse_audio_iface",
         "//engrave/base:muse_mpe_iface",
         "//engrave/score:engraving_playback_iface",
@@ -386,46 +270,46 @@ MODULE_IMPL_DEPS = {
         "@loia",
     ],
     "playback_probe": [
-        ":engrave_api",
-        ":engrave_audio_internal_iface",
-        ":engrave_fs",
-        ":engrave_internal_iface",
         ":engrave_test_playback_iface",
         ":engrave_test_score",
+        "//engrave/api:engrave_api",
+        "//engrave/api:engrave_audio_internal_iface",
+        "//engrave/api:engrave_fs",
+        "//engrave/api:engrave_internal_iface",
         "//engrave/audio:muse_audio_iface",
         "//engrave/base:muse_mpe_iface",
         "//engrave/score:engraving_playback_iface",
         "@loia",
     ],
     "score_allocations": [
-        ":engrave_api",
-        ":engrave_fs",
+        "//engrave/api:engrave_api",
+        "//engrave/api:engrave_fs",
         "@loia",
     ],
     "score_timing": [
-        ":engrave_api",
-        ":engrave_fs",
+        "//engrave/api:engrave_api",
+        "//engrave/api:engrave_fs",
         "@loia",
     ],
     "semantic_dump": [
-        ":engrave_fs",
-        ":engrave_internal_iface",
         ":engrave_test_json_iface",
         ":engrave_test_score",
+        "//engrave/api:engrave_fs",
+        "//engrave/api:engrave_internal_iface",
         "//engrave/score:engraving_dom_iface",
         "@loia",
     ],
     "write470_probe": [
-        ":engrave_api",
-        ":engrave_fs",
         ":engrave_test_json_iface",
+        "//engrave/api:engrave_api",
+        "//engrave/api:engrave_fs",
         "@loia",
     ],
 }
 
 SRC_IMPORTS = {
     "archive_test": {
-        "engrave/tests/archive_test.cpp": [
+        "archive_test.cpp": [
             "engrave.fs",
             "engrave.test_json",
             "loia",
@@ -433,7 +317,7 @@ SRC_IMPORTS = {
         ],
     },
     "assets_test": {
-        "engrave/tests/assets_test.cpp": [
+        "assets_test.cpp": [
             "engrave",
             "engrave.audio.internal",
             "engrave.fs",
@@ -445,19 +329,19 @@ SRC_IMPORTS = {
         ],
     },
     "audio_engine_link_check": {
-        "engrave/tests/audio_engine_link_check.cpp": [
+        "audio_engine_link_check.cpp": [
             "loia",
             "muse.audio",
         ],
     },
     "cxxabi_partial_override_test": {
-        "engrave/tests/cxxabi_partial_override_test.cpp": [
+        "cxxabi_partial_override_test.cpp": [
             "loia",
             "loia.test",
         ],
     },
     "engine_audio_probe": {
-        "engrave/tests/engine_audio_probe.cpp": [
+        "engine_audio_probe.cpp": [
             "engrave",
             "engrave.audio.internal",
             "engrave.engraving.dom",
@@ -469,280 +353,8 @@ SRC_IMPORTS = {
             "muse.audio",
         ],
     },
-    "engrave_audio_internal": {
-        "engrave/src/api/audio.cpp": [
-            "engrave",
-            "engrave.audio.internal",
-            "engrave.engraving.dom",
-            "engrave.fs",
-            "engrave.internal",
-            "loia",
-        ],
-        "engrave/src/api/soundfonts.cpp": [
-            "engrave",
-            "engrave.audio.internal",
-            "engrave.fs",
-            "engrave.internal",
-            "loia",
-            "muse.draw",
-        ],
-        "engrave/src/audio/engine_audio.cpp": [
-            "engrave.audio.internal",
-            "engrave.engraving.dom",
-            "engrave.engraving.playback",
-            "engrave.fs",
-            "engrave.internal",
-            "loia",
-            "muse.audio",
-            "muse.global",
-            "muse.mpe",
-        ],
-        "engrave/src/runtime/engine_context_audio.cpp": [
-            "engrave.audio.internal",
-            "engrave.internal",
-            "loia",
-            "muse.draw",
-        ],
-    },
-    "engrave_core_internal": {
-        "engrave/src/api/batch.cpp": [
-            "engrave.engraving.dom",
-            "engrave.engraving.editing",
-            "engrave.internal",
-            "loia",
-        ],
-        "engrave/src/api/common.cpp": [
-            "engrave",
-            "engrave.internal",
-            "loia",
-        ],
-        "engrave/src/api/describe.cpp": [
-            "engrave",
-            "engrave.internal",
-            "loia",
-        ],
-        "engrave/src/api/document.cpp": [
-            "engrave",
-            "engrave.engraving.dom",
-            "engrave.engraving.editing",
-            "engrave.internal",
-            "loia",
-            "muse.global",
-        ],
-        "engrave/src/api/engine.cpp": [
-            "engrave",
-            "engrave.audio.internal",
-            "engrave.engraving.dom",
-            "engrave.engraving.types",
-            "engrave.fs",
-            "engrave.internal",
-            "loia",
-            "muse.draw",
-            "muse.global",
-        ],
-        "engrave/src/api/export_warning.cpp": [
-            "engrave",
-            "loia",
-        ],
-        "engrave/src/api/handle.cpp": [
-            "engrave",
-            "engrave.engraving.dom",
-            "engrave.engraving.types",
-        ],
-        "engrave/src/api/handles.cpp": [
-            "engrave.engraving.dom",
-            "engrave.engraving.editing",
-            "engrave.internal",
-            "loia",
-        ],
-        "engrave/src/api/music_codec.cpp": [
-            "engrave.engraving.dom",
-            "engrave.engraving.editing",
-            "engrave.engraving.types",
-            "engrave.internal",
-            "loia",
-        ],
-        "engrave/src/api/music_read.cpp": [
-            "engrave",
-            "engrave.engraving.dom",
-            "engrave.engraving.types",
-            "engrave.internal",
-            "loia",
-            "muse.global",
-        ],
-        "engrave/src/api/music_write.cpp": [
-            "engrave",
-            "engrave.engraving.dom",
-            "engrave.engraving.types",
-            "engrave.internal",
-            "loia",
-        ],
-        "engrave/src/api/ops/marking.cpp": [
-            "engrave.engraving.dom",
-            "engrave.engraving.editing",
-            "engrave.engraving.types",
-            "engrave.internal",
-            "loia",
-        ],
-        "engrave/src/api/ops/measures.cpp": [
-            "engrave.engraving.dom",
-            "engrave.engraving.editing",
-            "engrave.engraving.types",
-            "engrave.internal",
-            "loia",
-        ],
-        "engrave/src/api/ops/notes.cpp": [
-            "engrave.engraving.dom",
-            "engrave.engraving.editing",
-            "engrave.internal",
-            "loia",
-        ],
-        "engrave/src/api/ops/parts.cpp": [
-            "engrave.engraving.dom",
-            "engrave.engraving.editing",
-            "engrave.internal",
-            "loia",
-            "muse.global",
-        ],
-        "engrave/src/api/ops/property.cpp": [
-            "engrave.engraving.dom",
-            "engrave.internal",
-            "loia",
-            "muse.global",
-        ],
-        "engrave/src/api/ops/spanners.cpp": [
-            "engrave.engraving.dom",
-            "engrave.engraving.types",
-            "engrave.internal",
-            "loia",
-            "muse.global",
-        ],
-        "engrave/src/api/ops/text.cpp": [
-            "engrave.engraving.dom",
-            "engrave.engraving.types",
-            "engrave.internal",
-            "loia",
-            "muse.global",
-        ],
-        "engrave/src/api/output.cpp": [
-            "engrave",
-            "engrave.engraving.dom",
-            "engrave.internal",
-            "loia",
-            "muse.global",
-        ],
-        "engrave/src/api/pid_support.cpp": [
-            "engrave",
-            "engrave.engraving.dom",
-            "engrave.engraving.types",
-            "engrave.internal",
-            "loia",
-        ],
-        "engrave/src/api/read.cpp": [
-            "engrave",
-            "engrave.engraving.dom",
-            "engrave.engraving.types",
-            "engrave.internal",
-            "loia",
-            "muse.global",
-        ],
-        "engrave/src/api/selectors.cpp": [
-            "engrave.engraving.dom",
-            "engrave.engraving.types",
-            "engrave.internal",
-            "loia",
-        ],
-        "engrave/src/api/sniff.cpp": [
-            "engrave.fs",
-            "engrave.internal",
-            "loia",
-            "muse.global",
-        ],
-        "engrave/src/api/state.cpp": [
-            "engrave",
-            "engrave.audio.internal",
-            "engrave.engraving.dom",
-            "engrave.engraving.editing",
-            "engrave.engraving.rendering",
-            "engrave.engraving.types",
-            "engrave.internal",
-            "loia",
-            "muse.global",
-        ],
-        "engrave/src/api/value_codec.cpp": [
-            "engrave.engraving.types",
-            "engrave.internal",
-            "loia",
-            "muse.global",
-        ],
-        "engrave/src/audio/score_audio.cpp": [
-            "engrave.audio.internal",
-            "engrave.engraving.dom",
-            "engrave.engraving.playback",
-            "loia",
-            "muse.global",
-        ],
-        "engrave/src/render/score_render.cpp": [
-            "engrave",
-            "engrave.engraving.dom",
-            "engrave.engraving.rendering",
-            "engrave.internal",
-            "loia",
-            "muse.draw",
-        ],
-        "engrave/src/runtime/engine_context.cpp": [
-            "engrave.engraving.dom",
-            "engrave.engraving.rendering",
-            "engrave.fs",
-            "engrave.iex.musicxml",
-            "engrave.internal",
-            "loia",
-            "muse.draw",
-            "muse.global",
-            "muse.mpe",
-        ],
-        "engrave/src/runtime/runtime_assets.cpp": [
-            "engrave.fs",
-            "engrave.internal",
-            "loia",
-            "muse.draw",
-            "muse.global",
-        ],
-        "engrave/src/runtime/score_io.cpp": [
-            "engrave",
-            "engrave.engraving.dom",
-            "engrave.engraving.editing",
-            "engrave.engraving.rw",
-            "engrave.iex.guitarpro",
-            "engrave.iex.midi",
-            "engrave.iex.mnx",
-            "engrave.iex.musicxml",
-            "engrave.internal",
-            "engrave.mnx.model",
-            "loia",
-            "muse.global",
-        ],
-        "engrave/src/runtime/version.cpp": [
-            "engrave.internal",
-        ],
-        "engrave/src/score/score_excerpts.cpp": [
-            "engrave.engraving.dom",
-            "engrave.internal",
-            "loia",
-        ],
-        "engrave/src/score/score_metadata.cpp": [
-            "engrave.engraving.dom",
-            "engrave.internal",
-            "loia",
-        ],
-        "engrave/src/score/score_positions.cpp": [
-            "engrave.engraving.dom",
-            "engrave.internal",
-            "loia",
-        ],
-    },
     "engrave_core_tests": {
-        "engrave/tests/api_test.cpp": [
+        "api_test.cpp": [
             "engrave",
             "engrave.engraving.dom",
             "engrave.fs",
@@ -753,7 +365,7 @@ SRC_IMPORTS = {
             "muse.draw",
             "muse.global",
         ],
-        "engrave/tests/automation_json_test.cpp": [
+        "automation_json_test.cpp": [
             "engrave.engraving.dom",
             "engrave.engraving.playback",
             "engrave.engraving.rw",
@@ -764,17 +376,17 @@ SRC_IMPORTS = {
             "muse.global",
             "muse.mpe",
         ],
-        "engrave/tests/core_tests_main.cpp": [
+        "core_tests_main.cpp": [
             "engrave.fs",
             "engrave.test_core",
             "loia",
             "loia.test",
         ],
-        "engrave/tests/cxxabi_shim_test.cpp": [
+        "cxxabi_shim_test.cpp": [
             "loia",
             "loia.test",
         ],
-        "engrave/tests/describe_test.cpp": [
+        "describe_test.cpp": [
             "engrave",
             "engrave.engraving.dom",
             "engrave.engraving.types",
@@ -785,14 +397,14 @@ SRC_IMPORTS = {
             "loia.test",
             "muse.draw",
         ],
-        "engrave/tests/diagnostics_test.cpp": [
+        "diagnostics_test.cpp": [
             "engrave.engraving.dom",
             "engrave.fs",
             "loia",
             "loia.test",
             "muse.global",
         ],
-        "engrave/tests/dom_pool_test.cpp": [
+        "dom_pool_test.cpp": [
             "engrave",
             "engrave.engraving.dom",
             "engrave.engraving.rendering",
@@ -801,7 +413,7 @@ SRC_IMPORTS = {
             "loia",
             "loia.test",
         ],
-        "engrave/tests/effects_test.cpp": [
+        "effects_test.cpp": [
             "engrave.engraving.dom",
             "engrave.engraving.rw",
             "engrave.iex.effects",
@@ -811,7 +423,7 @@ SRC_IMPORTS = {
             "muse.draw",
             "muse.global",
         ],
-        "engrave/tests/export_midi_test.cpp": [
+        "export_midi_test.cpp": [
             "engrave",
             "engrave.engraving.dom",
             "engrave.engraving.playback",
@@ -823,18 +435,18 @@ SRC_IMPORTS = {
             "loia.test",
             "muse.global",
         ],
-        "engrave/tests/flat_interval_index_test.cpp": [
+        "flat_interval_index_test.cpp": [
             "engrave.engraving.dom",
             "loia",
             "loia.initializer_list",
             "loia.test",
         ],
-        "engrave/tests/fs_test.cpp": [
+        "fs_test.cpp": [
             "engrave.fs",
             "loia",
             "loia.test",
         ],
-        "engrave/tests/gp_import_test.cpp": [
+        "gp_import_test.cpp": [
             "engrave",
             "engrave.engraving.dom",
             "engrave.engraving.types",
@@ -847,7 +459,7 @@ SRC_IMPORTS = {
             "loia.test",
             "muse.global",
         ],
-        "engrave/tests/handles_mmr_segment_test.cpp": [
+        "handles_mmr_segment_test.cpp": [
             "engrave",
             "engrave.engraving.dom",
             "engrave.engraving.rw",
@@ -857,18 +469,18 @@ SRC_IMPORTS = {
             "loia.test",
             "muse.global",
         ],
-        "engrave/tests/handles_native_save_test.cpp": [
+        "handles_native_save_test.cpp": [
             "engrave.test_core",
             "loia",
             "loia.test",
         ],
-        "engrave/tests/handles_stave_sharing_test.cpp": [
+        "handles_stave_sharing_test.cpp": [
             "engrave.engraving.dom",
             "engrave.test_core",
             "loia",
             "loia.test",
         ],
-        "engrave/tests/handles_test.cpp": [
+        "handles_test.cpp": [
             "engrave",
             "engrave.engraving.dom",
             "engrave.engraving.types",
@@ -880,51 +492,51 @@ SRC_IMPORTS = {
             "muse.draw",
             "muse.global",
         ],
-        "engrave/tests/handles_test_fixture.cpp": [
+        "handles_test_fixture.cpp": [
             "engrave.internal",
             "engrave.test_core",
             "loia",
             "loia.test",
             "muse.global",
         ],
-        "engrave/tests/harness/cases/measures.cpp": [
+        "harness/cases/measures.cpp": [
             "engrave.engraving.dom",
             "engrave.engraving.types",
             "engrave.test_core",
             "loia",
         ],
-        "engrave/tests/harness/cases/notes.cpp": [
+        "harness/cases/notes.cpp": [
             "engrave.engraving.dom",
             "engrave.internal",
             "engrave.test_core",
             "loia",
         ],
-        "engrave/tests/harness/cases/parts.cpp": [
+        "harness/cases/parts.cpp": [
             "engrave.engraving.dom",
             "engrave.internal",
             "engrave.test_core",
             "loia",
         ],
-        "engrave/tests/harness/cases/property.cpp": [
+        "harness/cases/property.cpp": [
             "engrave.engraving.dom",
             "engrave.internal",
             "engrave.test_core",
             "loia",
         ],
-        "engrave/tests/harness/cases/spanners.cpp": [
+        "harness/cases/spanners.cpp": [
             "engrave.engraving.dom",
             "engrave.engraving.types",
             "engrave.internal",
             "engrave.test_core",
             "loia",
         ],
-        "engrave/tests/harness/cases/text.cpp": [
+        "harness/cases/text.cpp": [
             "engrave.engraving.dom",
             "engrave.engraving.types",
             "engrave.test_core",
             "loia",
         ],
-        "engrave/tests/harness/edit_roundtrip_test.cpp": [
+        "harness/edit_roundtrip_test.cpp": [
             "engrave.engraving.dom",
             "engrave.fs",
             "engrave.internal",
@@ -932,7 +544,7 @@ SRC_IMPORTS = {
             "loia",
             "loia.test",
         ],
-        "engrave/tests/harness/harness.cpp": [
+        "harness/harness.cpp": [
             "engrave.engraving.dom",
             "engrave.fs",
             "engrave.internal",
@@ -940,7 +552,7 @@ SRC_IMPORTS = {
             "loia",
             "loia.test",
         ],
-        "engrave/tests/harness/ops_test.cpp": [
+        "harness/ops_test.cpp": [
             "engrave.engraving.dom",
             "engrave.engraving.editing",
             "engrave.fs",
@@ -950,7 +562,7 @@ SRC_IMPORTS = {
             "loia.test",
             "muse.global",
         ],
-        "engrave/tests/harness/standalone_mscx_test.cpp": [
+        "harness/standalone_mscx_test.cpp": [
             "engrave",
             "engrave.engraving.dom",
             "engrave.engraving.types",
@@ -958,13 +570,13 @@ SRC_IMPORTS = {
             "loia",
             "loia.test",
         ],
-        "engrave/tests/io_boundary_test.cpp": [
+        "io_boundary_test.cpp": [
             "engrave.fs",
             "loia",
             "loia.test",
             "muse.global",
         ],
-        "engrave/tests/jianpu_test.cpp": [
+        "jianpu_test.cpp": [
             "engrave.engraving.dom",
             "engrave.engraving.rendering",
             "engrave.engraving.types",
@@ -974,13 +586,13 @@ SRC_IMPORTS = {
             "loia.test",
             "muse.draw",
         ],
-        "engrave/tests/midi_timeline_test.cpp": [
+        "midi_timeline_test.cpp": [
             "engrave.iex.midi",
             "loia",
             "loia.initializer_list",
             "loia.test",
         ],
-        "engrave/tests/mnx_import_test.cpp": [
+        "mnx_import_test.cpp": [
             "engrave",
             "engrave.engraving.dom",
             "engrave.fs",
@@ -992,20 +604,20 @@ SRC_IMPORTS = {
             "loia",
             "loia.test",
         ],
-        "engrave/tests/mnx_model_test.cpp": [
+        "mnx_model_test.cpp": [
             "engrave.fs",
             "engrave.mnx.model",
             "engrave.test_source",
             "loia",
             "loia.test",
         ],
-        "engrave/tests/music_api_test.cpp": [
+        "music_api_test.cpp": [
             "engrave.engraving.dom",
             "engrave.test_core",
             "loia",
             "loia.test",
         ],
-        "engrave/tests/normalize_scope_test.cpp": [
+        "normalize_scope_test.cpp": [
             "engrave.engraving.dom",
             "engrave.engraving.editing",
             "engrave.internal",
@@ -1013,13 +625,13 @@ SRC_IMPORTS = {
             "loia",
             "loia.test",
         ],
-        "engrave/tests/process_state_test.cpp": [
+        "process_state_test.cpp": [
             "engrave.engraving.dom",
             "engrave.test_core",
             "loia",
             "loia.test",
         ],
-        "engrave/tests/propertyvalue_test.cpp": [
+        "propertyvalue_test.cpp": [
             "engrave.engraving.dom",
             "engrave.engraving.rw",
             "engrave.engraving.types",
@@ -1029,12 +641,12 @@ SRC_IMPORTS = {
             "loia.test",
             "muse.global",
         ],
-        "engrave/tests/read_breaks_beams_test.cpp": [
+        "read_breaks_beams_test.cpp": [
             "engrave.test_core",
             "loia",
             "loia.test",
         ],
-        "engrave/tests/read_export470_test.cpp": [
+        "read_export470_test.cpp": [
             "engrave.engraving.dom",
             "engrave.engraving.rw",
             "engrave.test_core",
@@ -1044,14 +656,14 @@ SRC_IMPORTS = {
             "loia.xml",
             "muse.global",
         ],
-        "engrave/tests/read_geometry_test.cpp": [
+        "read_geometry_test.cpp": [
             "engrave.engraving.dom",
             "engrave.internal",
             "engrave.test_core",
             "loia",
             "loia.test",
         ],
-        "engrave/tests/read_layoutdatastore_test.cpp": [
+        "read_layoutdatastore_test.cpp": [
             "engrave.engraving.dom",
             "engrave.engraving.editing",
             "engrave.internal",
@@ -1060,38 +672,38 @@ SRC_IMPORTS = {
             "loia.test",
             "muse.global",
         ],
-        "engrave/tests/read_mmr_query_test.cpp": [
+        "read_mmr_query_test.cpp": [
             "engrave.iex.midi",
             "engrave.test_core",
             "loia",
             "loia.test",
         ],
-        "engrave/tests/read_musicxml_overrides_test.cpp": [
+        "read_musicxml_overrides_test.cpp": [
             "engrave.internal",
             "engrave.test_core",
             "loia",
             "loia.test",
         ],
-        "engrave/tests/read_rewrite_test.cpp": [
+        "read_rewrite_test.cpp": [
             "engrave.engraving.editing",
             "engrave.test_core",
             "loia",
             "loia.test",
         ],
-        "engrave/tests/read_source_test.cpp": [
+        "read_source_test.cpp": [
             "engrave.internal",
             "engrave.test_core",
             "loia",
             "loia.test",
         ],
-        "engrave/tests/read_test_fixture.cpp": [
+        "read_test_fixture.cpp": [
             "engrave.engraving.dom",
             "engrave.internal",
             "engrave.test_core",
             "loia",
             "loia.test",
         ],
-        "engrave/tests/read_utf8_test.cpp": [
+        "read_utf8_test.cpp": [
             "engrave.internal",
             "engrave.test_core",
             "loia",
@@ -1099,7 +711,7 @@ SRC_IMPORTS = {
             "muse.draw",
             "muse.global",
         ],
-        "engrave/tests/score_checkpoint_test.cpp": [
+        "score_checkpoint_test.cpp": [
             "engrave.engraving.dom",
             "engrave.engraving.editing",
             "engrave.engraving.rendering",
@@ -1108,21 +720,21 @@ SRC_IMPORTS = {
             "loia",
             "loia.test",
         ],
-        "engrave/tests/static_tables_test.cpp": [
+        "static_tables_test.cpp": [
             "engrave.engraving.dom",
             "engrave.engraving.types",
             "loia",
             "loia.test",
             "muse.global",
         ],
-        "engrave/tests/text_ops_test.cpp": [
+        "text_ops_test.cpp": [
             "loia",
             "loia.test",
             "muse.global",
         ],
     },
     "engrave_output_probe": {
-        "engrave/tests/output_probe.cpp": [
+        "output_probe.cpp": [
             "engrave",
             "engrave.fs",
             "engrave.test_json",
@@ -1130,7 +742,7 @@ SRC_IMPORTS = {
         ],
     },
     "engrave_output_test": {
-        "engrave/tests/audio_internal_test.cpp": [
+        "audio_internal_test.cpp": [
             "engrave",
             "engrave.audio.internal",
             "engrave.engraving.dom",
@@ -1147,7 +759,7 @@ SRC_IMPORTS = {
             "muse.global",
             "muse.mpe",
         ],
-        "engrave/tests/audio_test.cpp": [
+        "audio_test.cpp": [
             "engrave",
             "engrave.audio.internal",
             "engrave.engraving.dom",
@@ -1161,7 +773,7 @@ SRC_IMPORTS = {
             "loia.test",
             "muse.global",
         ],
-        "engrave/tests/output_test.cpp": [
+        "output_test.cpp": [
             "engrave",
             "engrave.engraving.dom",
             "engrave.internal",
@@ -1174,12 +786,12 @@ SRC_IMPORTS = {
         ],
     },
     "engrave_test_score": {
-        "engrave/tests/score_excerpts_helpers.cpp": [
+        "score_excerpts_helpers.cpp": [
             "engrave.engraving.dom",
             "engrave.test_score",
             "loia",
         ],
-        "engrave/tests/score_metadata_json.cpp": [
+        "score_metadata_json.cpp": [
             "engrave.audio.internal",
             "engrave.engraving.dom",
             "engrave.engraving.types",
@@ -1189,14 +801,14 @@ SRC_IMPORTS = {
             "loia",
             "muse.global",
         ],
-        "engrave/tests/score_positions_json.cpp": [
+        "score_positions_json.cpp": [
             "engrave.engraving.dom",
             "engrave.internal",
             "engrave.test_json",
             "engrave.test_score",
             "loia",
         ],
-        "engrave/tests/score_semantic.cpp": [
+        "score_semantic.cpp": [
             "engrave.engraving.dom",
             "engrave.engraving.types",
             "engrave.test_json",
@@ -1205,12 +817,12 @@ SRC_IMPORTS = {
         ],
     },
     "engraving_playback_tests": {
-        "engrave/tests/gtest_main.cpp": [
+        "gtest_main.cpp": [
             "engrave.test_env",
             "loia",
             "loia.test",
         ],
-        "engrave/tests/score/parts_tests.cpp": [
+        "score/parts_tests.cpp": [
             "engrave.engraving.dom",
             "engrave.engraving.editing",
             "engrave.engraving.test_utils",
@@ -1219,7 +831,7 @@ SRC_IMPORTS = {
             "loia.initializer_list",
             "loia.test",
         ],
-        "engrave/tests/score/playback/articulationprecedence_tests.cpp": [
+        "score/playback/articulationprecedence_tests.cpp": [
             "engrave.engraving.dom",
             "engrave.engraving.editing",
             "engrave.engraving.playback",
@@ -1233,7 +845,7 @@ SRC_IMPORTS = {
             "muse.mpe",
             "muse.mpe.test_utils",
         ],
-        "engrave/tests/score/playback/bendsrenderer_tests.cpp": [
+        "score/playback/bendsrenderer_tests.cpp": [
             "engrave.engraving.dom",
             "engrave.engraving.playback",
             "engrave.engraving.test_utils",
@@ -1244,7 +856,7 @@ SRC_IMPORTS = {
             "muse.mpe",
             "muse.mpe.test_utils",
         ],
-        "engrave/tests/score/playback/flatplaybackscore_tests.cpp": [
+        "score/playback/flatplaybackscore_tests.cpp": [
             "engrave.engraving.dom",
             "engrave.engraving.playback",
             "engrave.engraving.test_utils",
@@ -1256,7 +868,7 @@ SRC_IMPORTS = {
             "muse.global",
             "muse.mpe",
         ],
-        "engrave/tests/score/playback/playbackcontext_tests.cpp": [
+        "score/playback/playbackcontext_tests.cpp": [
             "engrave.engraving.dom",
             "engrave.engraving.playback",
             "engrave.engraving.test_utils",
@@ -1267,7 +879,7 @@ SRC_IMPORTS = {
             "muse.global",
             "muse.mpe",
         ],
-        "engrave/tests/score/playback/playbackeventsrendering_tests.cpp": [
+        "score/playback/playbackeventsrendering_tests.cpp": [
             "engrave.engraving.dom",
             "engrave.engraving.playback",
             "engrave.engraving.test_utils",
@@ -1278,7 +890,7 @@ SRC_IMPORTS = {
             "muse.mpe",
             "muse.mpe.test_utils",
         ],
-        "engrave/tests/score/repeat_tests.cpp": [
+        "score/repeat_tests.cpp": [
             "engrave.engraving.dom",
             "engrave.engraving.test_utils",
             "engrave.engraving.types",
@@ -1286,7 +898,7 @@ SRC_IMPORTS = {
             "loia.test",
             "muse.global",
         ],
-        "engrave/tests/score/savehiddenparts_tests.cpp": [
+        "score/savehiddenparts_tests.cpp": [
             "engrave",
             "engrave.engraving.dom",
             "engrave.engraving.editing",
@@ -1298,7 +910,7 @@ SRC_IMPORTS = {
             "loia.test",
             "muse.global",
         ],
-        "engrave/tests/score/text_parsing_tests.cpp": [
+        "score/text_parsing_tests.cpp": [
             "engrave.engraving.dom",
             "engrave.engraving.test_utils",
             "engrave.engraving.types",
@@ -1308,12 +920,12 @@ SRC_IMPORTS = {
             "loia.test",
             "muse.global",
         ],
-        "engrave/tests/score/utils/scorecomp.cpp": [
+        "score/utils/scorecomp.cpp": [
             "engrave.engraving.test_utils",
             "loia",
             "muse.global",
         ],
-        "engrave/tests/score/utils/scorerw.cpp": [
+        "score/utils/scorerw.cpp": [
             "engrave.engraving.dom",
             "engrave.engraving.rw",
             "engrave.engraving.test_utils",
@@ -1322,13 +934,13 @@ SRC_IMPORTS = {
             "loia",
             "muse.global",
         ],
-        "engrave/tests/score/utils/testutils.cpp": [
+        "score/utils/testutils.cpp": [
             "engrave.engraving.dom",
             "engrave.engraving.test_utils",
             "loia",
             "loia.test",
         ],
-        "engrave/tests/test_environment.cpp": [
+        "test_environment.cpp": [
             "engrave.engraving.dom",
             "engrave.engraving.test_utils",
             "engrave.fs",
@@ -1338,7 +950,7 @@ SRC_IMPORTS = {
         ],
     },
     "example_embedder": {
-        "engrave/tests/example_embedder.cpp": [
+        "example_embedder.cpp": [
             "engrave",
             "engrave.fs",
             "loia.core",
@@ -1347,7 +959,7 @@ SRC_IMPORTS = {
         ],
     },
     "excerpts_test": {
-        "engrave/tests/excerpts_test.cpp": [
+        "excerpts_test.cpp": [
             "engrave",
             "engrave.engraving.dom",
             "engrave.engraving.editing",
@@ -1366,7 +978,7 @@ SRC_IMPORTS = {
         ],
     },
     "import_export_probe": {
-        "engrave/tests/import_export_probe.cpp": [
+        "import_export_probe.cpp": [
             "engrave",
             "engrave.engraving.dom",
             "engrave.fs",
@@ -1375,47 +987,47 @@ SRC_IMPORTS = {
         ],
     },
     "mpe_tests": {
-        "engrave/tests/gtest_main.cpp": [
+        "gtest_main.cpp": [
             "engrave.test_env",
             "loia",
             "loia.test",
         ],
-        "engrave/tests/mpe/flatmaptest.cpp": [
+        "mpe/flatmaptest.cpp": [
             "loia",
             "loia.test",
             "muse.audio",
             "muse.global",
             "muse.mpe",
         ],
-        "engrave/tests/mpe/multinotearticulationstest.cpp": [
+        "mpe/multinotearticulationstest.cpp": [
             "loia",
             "loia.test",
             "muse.mpe",
             "muse.mpe.test_utils",
         ],
-        "engrave/tests/mpe/singlenotearticulationstest.cpp": [
+        "mpe/singlenotearticulationstest.cpp": [
             "loia",
             "loia.test",
             "muse.mpe",
             "muse.mpe.test_utils",
         ],
-        "engrave/tests/test_environment.cpp": [
+        "test_environment.cpp": [
             "engrave.fs",
             "engrave.test_env",
             "loia",
         ],
     },
     "playback_container_probe": {
-        "engrave/tests/playback_container_probe.cpp": [
+        "playback_container_probe.cpp": [
             "loia",
         ],
     },
     "playback_counting_probe": {
-        "engrave/tests/playback_allocations.cpp": [
+        "playback_allocations.cpp": [
             "loia",
             "muse.audio",
         ],
-        "engrave/tests/playback_probe.cpp": [
+        "playback_probe.cpp": [
             "engrave",
             "engrave.audio.internal",
             "engrave.engraving.playback",
@@ -1429,14 +1041,14 @@ SRC_IMPORTS = {
         ],
     },
     "playback_dump_test": {
-        "engrave/tests/playback_dump_test.cpp": [
+        "playback_dump_test.cpp": [
             "engrave.test_playback",
             "loia",
             "muse.mpe",
         ],
     },
     "playback_probe": {
-        "engrave/tests/playback_probe.cpp": [
+        "playback_probe.cpp": [
             "engrave",
             "engrave.audio.internal",
             "engrave.engraving.playback",
@@ -1450,21 +1062,21 @@ SRC_IMPORTS = {
         ],
     },
     "score_allocations": {
-        "engrave/tests/score_allocations.cpp": [
+        "score_allocations.cpp": [
             "engrave",
             "engrave.fs",
             "loia",
         ],
     },
     "score_timing": {
-        "engrave/tests/score_allocations.cpp": [
+        "score_allocations.cpp": [
             "engrave",
             "engrave.fs",
             "loia",
         ],
     },
     "semantic_dump": {
-        "engrave/tests/semantic_dump.cpp": [
+        "semantic_dump.cpp": [
             "engrave.engraving.dom",
             "engrave.fs",
             "engrave.internal",
@@ -1474,7 +1086,7 @@ SRC_IMPORTS = {
         ],
     },
     "write470_probe": {
-        "engrave/tests/write470_probe.cpp": [
+        "write470_probe.cpp": [
             "engrave",
             "engrave.fs",
             "engrave.test_json",

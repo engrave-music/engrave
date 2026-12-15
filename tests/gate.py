@@ -807,7 +807,7 @@ def main():
                     f"legacy public headers still present under {legacy_include_root}: {stale_headers[0]}"
                 )
 
-        public_root = a.engine_source / "engrave/modules"
+        public_root = a.engine_source / "engrave/api/modules"
         modules = sorted(public_root.rglob("*.cppm")) if public_root.is_dir() else []
         if not modules:
             raise RuntimeError(f"no public module interfaces found under {public_root}")

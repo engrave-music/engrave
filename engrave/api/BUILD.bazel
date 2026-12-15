@@ -1,0 +1,216 @@
+load("@loia//bazel:cc_modules.bzl", "cc_module_library")
+load(
+    "//bazel:defs.bzl",
+    "ENGINE_COPTS",
+    "ENGINE_LINKOPTS",
+    "PURE_IFACE_COPTS",
+)
+load(":module_deps.bzl", "MODULE_DEPS", "MODULE_IMPL_DEPS", "SRC_IMPORTS")
+
+package(default_visibility = ["//engrave:__subpackages__", "//:__pkg__"])
+
+# ---------------------------------------------------------------------------
+# Public API modules
+# ---------------------------------------------------------------------------
+
+cc_module_library(
+    name = "engrave_fs",
+    copts = ENGINE_COPTS,
+    interface = "modules/fs.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.fs",
+    two_phase = True,
+    visibility = ["//visibility:public"],
+    deps = MODULE_DEPS.get("engrave_fs", []) + ["//engrave/base:cxxabi_shim"],
+)
+
+cc_module_library(
+    name = "engrave_api",
+    copts = ENGINE_COPTS,
+    interface = "modules/engrave.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave",
+    partitions = {
+        "modules/value.cppm": "engrave:value",
+        "modules/fn.cppm": "engrave:fn",
+        "modules/version.cppm": "engrave:version",
+        "modules/handle.cppm": "engrave:handle",
+        "modules/describe.cppm": "engrave:describe",
+        "modules/export_warning.cppm": "engrave:export_warning",
+        "modules/query.cppm": "engrave:query",
+        "modules/ops.cppm": "engrave:ops",
+        "modules/error.cppm": "engrave:error",
+        "modules/output.cppm": "engrave:output",
+        "modules/edit.cppm": "engrave:edit",
+        "modules/music.cppm": "engrave:music",
+        "modules/audio.cppm": "engrave:audio",
+        "modules/document.cppm": "engrave:document",
+        "modules/engine.cppm": "engrave:engine",
+    },
+    two_phase = True,
+    visibility = ["//visibility:public"],
+    deps = MODULE_DEPS.get("engrave_api", []) + ["//engrave/base:cxxabi_shim"],
+)
+
+# ---------------------------------------------------------------------------
+# Aggregate engraving library
+# ---------------------------------------------------------------------------
+
+cc_module_library(
+    name = "engraving",
+    visibility = ["//visibility:public"],
+    deps = [
+        "//engrave/base:muse_draw_impl",
+        "//engrave/base:muse_global_impl",
+        "//engrave/base:muse_mpe_impl",
+        "//engrave/io:engraving_rw_impl",
+        "//engrave/render:engraving_rendering_impl",
+        "//engrave/score:engraving_dom_impl",
+        "//engrave/score:engraving_editing_impl",
+        "//engrave/score:engraving_playback_impl",
+        "//engrave/score:engraving_types_impl",
+    ],
+)
+
+# ---------------------------------------------------------------------------
+# Engine internal & public leak-proof facade targets
+# ---------------------------------------------------------------------------
+
+cc_module_library(
+    name = "engrave_audio_internal_iface",
+    copts = ENGINE_COPTS,
+    interface = "internal/engrave_audio_internal.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.audio.internal",
+    two_phase = True,
+    visibility = ["//engrave/tests:__pkg__"],
+    deps = MODULE_DEPS.get("engrave_audio_internal_iface", []),
+)
+
+cc_module_library(
+    name = "engrave_internal_runtime",
+    copts = ENGINE_COPTS,
+    interface = "internal/engrave_internal_runtime.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.internal:runtime",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engrave_internal_runtime", []),
+)
+
+cc_module_library(
+    name = "engrave_internal_handles",
+    copts = ENGINE_COPTS,
+    interface = "internal/engrave_internal_handles.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.internal:handles",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engrave_internal_handles", []),
+)
+
+cc_module_library(
+    name = "engrave_internal_edit",
+    copts = ENGINE_COPTS,
+    interface = "internal/engrave_internal_edit.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.internal:edit",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engrave_internal_edit", []),
+)
+
+cc_module_library(
+    name = "engrave_internal_state",
+    copts = ENGINE_COPTS,
+    interface = "internal/engrave_internal_state.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.internal:state",
+    two_phase = True,
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engrave_internal_state", []),
+)
+
+cc_module_library(
+    name = "engrave_internal_iface",
+    copts = ENGINE_COPTS,
+    interface = "internal/engrave_internal.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.internal",
+    two_phase = True,
+    visibility = ["//engrave/tests:__pkg__"],
+    deps = MODULE_DEPS.get("engrave_internal_iface", []),
+)
+
+cc_module_library(
+    name = "engrave_core_internal",
+    srcs = glob(
+        ["**/*.cpp"],
+        exclude = [
+            "audio/engine_audio.cpp",
+            "runtime/engine_context_audio.cpp",
+            "api/audio.cpp",
+            "api/soundfonts.cpp",
+        ],
+    ) + ["api/pid_support.generated.inc"],
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("engrave_core_internal", []) + [
+        "@cairo",
+        "@engrave_config//:muse_generated",
+        "@zlib",
+    ],
+    src_imports = SRC_IMPORTS.get("engrave_core_internal", {}),
+    visibility = ["//engrave/tests:__pkg__"],
+    deps = [
+        ":engraving",
+        "//engrave/io:iex_guitarpro_impl",
+        "//engrave/io:iex_midi_impl",
+        "//engrave/io:iex_mnx_impl",
+        "//engrave/io:iex_musicxml_impl",
+    ],
+)
+
+cc_module_library(
+    name = "engrave_audio_internal",
+    srcs = [
+        "api/audio.cpp",
+        "api/soundfonts.cpp",
+        "audio/engine_audio.cpp",
+        "runtime/engine_context_audio.cpp",
+    ],
+    copts = ENGINE_COPTS,
+    implementation_deps = MODULE_IMPL_DEPS.get("engrave_audio_internal", []),
+    src_imports = SRC_IMPORTS.get("engrave_audio_internal", {}),
+    visibility = ["//engrave/tests:__pkg__"],
+    deps = [
+        ":engrave_core_internal",
+        "//engrave/audio:muse_audio_impl",
+    ],
+)
+
+# Public leak-proof boundary: downstream consumers (example_embedder, engrave-mcp)
+# see ONLY engrave_api + cxxabi_shim (ZERO internal PCMs or headers).
+cc_module_library(
+    name = "engrave_core",
+    implementation_deps = [":engrave_core_internal"],
+    linkopts = ENGINE_LINKOPTS,
+    visibility = ["//visibility:public"],
+    deps = MODULE_DEPS.get("engrave_core", []) + ["//engrave/base:cxxabi_shim"],
+)
+
+cc_module_library(
+    name = "engrave_audio",
+    implementation_deps = [":engrave_audio_internal"],
+    linkopts = ENGINE_LINKOPTS,
+    visibility = ["//visibility:public"],
+    deps = MODULE_DEPS.get("engrave_audio", []) + [":engrave_core"],
+)
+
+cc_module_library(
+    name = "engrave",
+    visibility = ["//visibility:public"],
+    deps = [
+        ":engrave_audio",
+        ":engrave_core",
+    ],
+)

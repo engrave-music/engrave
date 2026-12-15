@@ -129,7 +129,7 @@ Pass `<destination_dir>` to `EngineOptions::resources` when initializing the eng
 
 ## Public API
 
-Public C++23 module interfaces live under `engrave/modules/` (exported by `//:engrave` and `//:engrave_fs`):
+Public C++23 module interfaces live under `engrave/api/modules/` (exported by `//:engrave` and `//:engrave_fs`):
 
 - `engrave.cppm` (`export module engrave;`): Primary public module umbrella re-exporting all `:engine`, `:document`, `:output`, `:audio`, `:edit`, `:ops`, `:query`, `:music`, `:handle`, `:fn`, `:value`, `:describe`, `:export_warning`, `:error`, and `:version` partitions.
 - `engine.cppm` (`engrave:engine`): `Engine` runtime lifecycle, font registration, SoundFont configuration, and document creation/opening.
@@ -151,7 +151,7 @@ Public C++23 module interfaces live under `engrave/modules/` (exported by `//:en
 
 ### Execution Model and Lifecycle Rules
 
-The engine operates on a single dedicated owner thread per process for DOM access, with detached audio execution and internal DOM-free worker threads (see `engrave/modules/engine.cppm`, `engrave/modules/audio.cppm`, and [docs/playback.md](docs/playback.md)):
+The engine operates on a single dedicated owner thread per process for DOM access, with detached audio execution and internal DOM-free worker threads (see `engrave/api/modules/engine.cppm`, `engrave/api/modules/audio.cppm`, and [docs/playback.md](docs/playback.md)):
 
 - **One Active Runtime Per Process**: `Engine::create()` validates options and returns `ErrorCode::UNSUPPORTED` while an Engine or its Documents are active. Documents remain usable on the original thread after their Engine is destroyed. Once the Engine and its last Document are destroyed, the process can create another Engine. Initialization failures also allow retries.
 - **Owner Thread Affiliation**: Every `Engine` and `Document` call (including `Document::prepare_audio()`) must occur on the thread that created the engine; calling from another thread aborts.

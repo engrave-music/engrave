@@ -146,4 +146,4 @@ def win_manifest_deps(manifest_label):
         "//conditions:default": [],
     })
 
-WIN_MANIFEST_DEPS = win_manifest_deps(Label("//:test_utf8_manifest"))
+WIN_MANIFEST_DEPS = win_manifest_deps(Label("//engrave/tests:test_utf8_manifest"))

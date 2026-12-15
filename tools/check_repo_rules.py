@@ -29,7 +29,7 @@ EXCLUDED_DIR_NAMES = frozenset({"thirdparty", "tests", "test"})
 CPP_SOURCE_EXTENSIONS = frozenset({".h", ".hh", ".hpp", ".hxx", ".c", ".cc", ".cpp", ".cxx", ".cppm", ".ixx", ".ccm"})
 CPP_MODULE_INTERFACE_EXTENSIONS = frozenset({".cppm", ".ixx", ".ccm"})
 
-PUBLIC_MODULES_DIR = "engrave/modules"
+PUBLIC_MODULES_DIR = "engrave/api/modules"
 PUBLIC_LOIA_IMPORTS = frozenset({"loia.core", "loia.text", "loia.mem", "loia.containers.seq", "loia.compare"})
 # loia.sys carries the path and filesystem types engrave.fs re-exports; no other public unit needs it.
 PUBLIC_LOIA_IMPORTS_BY_FILE = {"fs.cppm": frozenset({"loia.sys"})}
@@ -342,7 +342,7 @@ def audit_cpp_sources(repo_root: Path, sources: Iterable[Path]) -> list[str]:
 
 
 def audit_public_modules(modules_dir: Path, repo_root: Path) -> list[str]:
-    """Keep engrave/modules/*.cppm free of includes and of imports beyond engrave and the allowed @loia set."""
+    """Keep engrave/api/modules/*.cppm free of includes and of imports beyond engrave and the allowed @loia set."""
     errors: list[str] = []
     if not modules_dir.is_dir():
         return [f"{_rel(modules_dir, repo_root)}: public module directory is missing"]

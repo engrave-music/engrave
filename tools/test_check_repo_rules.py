@@ -25,8 +25,8 @@ class EngineTree:
     def __init__(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
-        write(self.root, "engrave/modules/engrave.cppm", CLEAN_PUBLIC_ROOT)
-        write(self.root, "engrave/modules/fs.cppm", CLEAN_PUBLIC_FS)
+        write(self.root, "engrave/api/modules/engrave.cppm", CLEAN_PUBLIC_ROOT)
+        write(self.root, "engrave/api/modules/fs.cppm", CLEAN_PUBLIC_FS)
         for rel in rules.VIRTUAL_ALLOWLIST:
             write(self.root, rel, "struct Legacy { virtual ~Legacy(); };\n")
         write(self.root, "tests/integration/test_ok.py", "from engrave_testing import paths\n")
@@ -84,7 +84,7 @@ class OwnedSourceTest(unittest.TestCase):
     def test_owned_scope(self) -> None:
         self.assertTrue(rules.is_owned_source("engrave/score/dom/line.cpp"))
         self.assertTrue(rules.is_owned_source("engrave/base/global/modules/io.cppm"))
-        self.assertTrue(rules.is_owned_source("engrave/src/api/audio.cpp"))
+        self.assertTrue(rules.is_owned_source("engrave/api/api/audio.cpp"))
         self.assertFalse(rules.is_owned_source("engrave/io/mnx/thirdparty/music_theory/x.hpp"))
         self.assertFalse(rules.is_owned_source("engrave/tests/api_test.cpp"))
         self.assertFalse(rules.is_owned_source("engrave/tests/score/x_test.cpp"))
@@ -233,7 +233,7 @@ class AntiRegressionRulesTest(unittest.TestCase):
 
     def test_production_code_must_not_import_test_modules(self) -> None:
         with EngineTree() as tree:
-            write(tree.root, "engrave/src/api/a.cpp", "module engrave.internal;\nimport engrave.testing;\n")
+            write(tree.root, "engrave/api/api/a.cpp", "module engrave.internal;\nimport engrave.testing;\n")
             write(tree.root, "engrave/score/dom/b.cpp", "module x;\n  export import engrave.test_json;\n")
             write(tree.root, "engrave/tests/c.cpp", "import engrave.testing;\nimport engrave.test_core;\n")
             write(
@@ -242,8 +242,8 @@ class AntiRegressionRulesTest(unittest.TestCase):
             self.assertEqual(
                 tree.audit(),
                 [
+                    "engrave/api/api/a.cpp:2: production code must not import test-only module 'engrave.testing'",
                     "engrave/score/dom/b.cpp:2: production code must not import test-only module 'engrave.test_json'",
-                    "engrave/src/api/a.cpp:2: production code must not import test-only module 'engrave.testing'",
                 ],
             )
 
@@ -251,8 +251,8 @@ class AntiRegressionRulesTest(unittest.TestCase):
 class PublicModuleTest(unittest.TestCase):
     def audit(self, name: str, text: str) -> list[str]:
         with EngineTree() as tree:
-            write(tree.root, f"engrave/modules/{name}", text)
-            return rules.audit_public_modules(tree.root / "engrave/modules", tree.root)
+            write(tree.root, f"engrave/api/modules/{name}", text)
+            return rules.audit_public_modules(tree.root / "engrave/api/modules", tree.root)
 
     def test_clean_public_units(self) -> None:
         self.assertEqual(self.audit("engrave.cppm", CLEAN_PUBLIC_ROOT), [])

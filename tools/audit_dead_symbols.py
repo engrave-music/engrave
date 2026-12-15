@@ -14,7 +14,7 @@ A method's references are its token count minus the tokens its own declarations 
 account for. Methods named the same on several classes share one count, so a collision can only
 hide a dead method, never report a live one. The inventory skips constructors, destructors and
 operators, anything declared `virtual`, `override` or `final` anywhere (a virtual call site does
-not name the class), methods of classes declared in the public interface (engrave/modules), and
+not name the class), methods of classes declared in the public interface (engrave/api/modules), and
 definitions in test directories.
 
     python tools/audit_dead_symbols.py                         dead candidates in the engine

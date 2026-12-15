@@ -28,7 +28,7 @@ struct TypePids {
     loia::usize count;
 };
 
-#include "engrave/src/api/pid_support.generated.inc"
+#include "engrave/api/api/pid_support.generated.inc"
 
 const TypePids *find_type_row(loia::StrView type) {
     const auto *end = type_pids + sizeof(type_pids) / sizeof(type_pids[0]);

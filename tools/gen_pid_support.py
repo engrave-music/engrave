@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write engrave/src/api/pid_support.generated.inc: the Pids each element type handles.
+"""Write engrave/api/api/pid_support.generated.inc: the Pids each element type handles.
 
 `describe` must say which properties an element type accepts, and the engine has no
 such registry: a type's support comes from the `case Pid::X:` labels of its class's
@@ -462,7 +462,7 @@ def main():
     parser.add_argument("--check", action="store_true", help="fail when the checked-in file is stale")
     args = parser.parse_args()
 
-    target = args.root / "engrave" / "src" / "api" / "pid_support.generated.inc"
+    target = args.root / "engrave" / "api" / "api" / "pid_support.generated.inc"
     text = render(*build(args.root))
     if args.check:
         current = target.read_text(encoding="utf-8") if target.exists() else ""
