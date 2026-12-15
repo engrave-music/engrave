@@ -56,6 +56,51 @@ constexpr bool classified_operation = loia::SameAs<Op, EnterNotes> || loia::Same
                                       loia::SameAs<Op, SetDuration> || loia::SameAs<Op, Remove> || loia::SameAs<Op, AddGraceChord> ||
                                       loia::SameAs<Op, SetProperty> || loia::SameAs<Op, ResetProperty> || loia::SameAs<Op, Add>;
 
+bool is_geometry_operation(const Op &op) noexcept {
+    if (const auto *lock = loia::get_if<LockSystems>(&op)) {
+        return !lock->unlock && lock->mode == LockSystems::Mode::CURRENT_LAYOUT;
+    }
+    return false;
+}
+
+bool is_incremental_allowlisted_op(const Op &op) {
+    if (loia::holds_alternative<SetPitch>(op)) return true;
+    if (const auto *set_prop = loia::get_if<SetProperty>(&op)) {
+        if (loia::holds_alternative<AuthoredTargetRef>(set_prop->target)) return false;
+        const auto pid = pid_of(set_prop->property);
+        if (pid == engrave::score::Pid::END) return false;
+        using engrave::score::Pid;
+        if (engrave::score::property_group(pid) == engrave::score::PropertyGroup::APPEARANCE) {
+            return pid == Pid::COLOR || pid == Pid::Z || pid == Pid::HEAD_GROUP || pid == Pid::HEAD_TYPE || pid == Pid::SMALL ||
+                   pid == Pid::GHOST || pid == Pid::DEAD || pid == Pid::MIRROR_HEAD;
+        }
+        return pid == Pid::HEAD_GROUP || pid == Pid::HEAD_TYPE || pid == Pid::GHOST || pid == Pid::DEAD || pid == Pid::SMALL ||
+               pid == Pid::PLAY || pid == Pid::TUNING || pid == Pid::CENT_OFFSET || pid == Pid::MIRROR_HEAD;
+    }
+    return false;
+}
+
+bool is_structural_changed_object(const EngravingObject &obj) noexcept {
+    using engrave::score::ElementType;
+    switch (obj.type()) {
+        case ElementType::SCORE:
+        case ElementType::PART:
+        case ElementType::STAFF:
+        case ElementType::LAYOUT_BREAK:
+        case ElementType::TIMESIG:
+        case ElementType::KEYSIG:
+        case ElementType::CLEF:
+        case ElementType::BAR_LINE:
+        case ElementType::VBOX:
+        case ElementType::HBOX:
+        case ElementType::TBOX:
+        case ElementType::FBOX:
+        case ElementType::BEAM:
+        case ElementType::TUPLET: return true;
+        default: return obj.is_spanner();
+    }
+}
+
 template <class T>
 Result<T> in_field(Result<T> result, loia::StrView field) {
     if (result) return result;
@@ -672,9 +717,15 @@ Result<loia::Vec<Step>> BatchGuard::prepare_batch(const Batch &batch) {
     context_.created_.resize(batch.ops.size());
     classified_.clear();
     classified_.reserve(batch.ops.size());
-    for (const auto &op : batch.ops)
+    geometry_op_.clear();
+    geometry_op_.reserve(batch.ops.size());
+    incremental_allowlisted_ = !batch.ops.empty();
+    for (const auto &op : batch.ops) {
         classified_.push_back(
             loia::visit([](const auto &value) { return classified_operation<loia::remove_cvref_t<decltype(value)>>; }, op));
+        geometry_op_.push_back(is_geometry_operation(op));
+        incremental_allowlisted_ &= is_incremental_allowlisted_op(op);
+    }
     loia::Vec<Step> steps;
     steps.reserve(batch.ops.size());
     for (loia::usize i = 0; i < batch.ops.size(); ++i) {
@@ -694,6 +745,8 @@ Result<loia::Vec<Step>> BatchGuard::prepare_batch(const Batch &batch) {
 Result<EditResult> BatchGuard::run(loia::Vec<Step> steps) {
     if (auto admitted = admit({}); !admitted) return loia::Unexpected(admitted.error());
     classified_.clear();
+    geometry_op_.clear();
+    incremental_allowlisted_ = false;
     context_.created_.clear();
     context_.created_.resize(steps.size());
     return execute(loia::move(steps), EditMode::Prefix);
@@ -740,7 +793,8 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
 
     session->begin();
     for (loia::usize i = 0; i < steps.size(); ++i) {
-        engrave::score::LayoutReadBarrier barrier;
+        loia::Optional<engrave::score::LayoutReadBarrier> barrier;
+        if (!(i < geometry_op_.size() && geometry_op_[i])) barrier.emplace();
         context_.op_ = i;
         if (!defer_note_entry_ || master.need_update_ticks_and_time_sig_map()) {
             context_.prepare_semantics();
@@ -800,10 +854,30 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
             const bool changed = master.cmd_state().mutation_count != 0;
             const auto start = master.cmd_state().start_tick();
             const auto end = master.cmd_state().end_tick();
+            auto fp_start = start;
+            auto fp_end = end;
+            if (fp_start < engrave::score::Fraction(0, 1) || fp_end < engrave::score::Fraction(0, 1)) {
+                const auto &ch = master.cmd_state().changes;
+                if (ch.tick_from >= 0 && ch.tick_to >= ch.tick_from) {
+                    fp_start = engrave::score::Fraction::from_ticks(ch.tick_from);
+                    fp_end = engrave::score::Fraction::from_ticks(ch.tick_to);
+                }
+            }
+            bool structural = !incremental_allowlisted_ || fp_start < engrave::score::Fraction(0, 1) ||
+                              fp_end < engrave::score::Fraction(0, 1) || fp_end < fp_start;
+            if (!structural) {
+                for (const auto *obj : master.cmd_state().changes.changed_objects) {
+                    if (obj && is_structural_changed_object(*obj)) {
+                        structural = true;
+                        break;
+                    }
+                }
+            }
             if (auto committed = session->commit_prepared(); !committed) {
                 failure = Error{ErrorCode::EDIT_REJECTED, loia::format("the engine refused to commit the batch: {}", committed.error())};
             } else {
                 if (changed || context_.mixes_) ++document.revision;
+                if (changed) document.record_edit_footprint(fp_start, fp_end, structural);
                 if (context_.mixes_) document.mixes = loia::move(*context_.mixes_);
                 if (changed) {
                     auto &selected = context_.scoped_score_ ? *context_.scoped_score_ : static_cast<engrave::score::Score &>(master);

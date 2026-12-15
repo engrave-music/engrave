@@ -8,6 +8,7 @@ export import :describe;
 export import :export_warning;
 export import :query;
 export import :ops;
+export import :layout;
 export import :error;
 export import :output;
 export import :lint;

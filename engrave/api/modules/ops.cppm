@@ -382,4 +382,29 @@ struct SetAudioMix {
 
 using AudioOps = loia::Tuple<SetAudioMix>;
 
+// ---------------------------------------------------------------------------
+// System locking operations
+// ---------------------------------------------------------------------------
+
+struct LockMeasureRange {
+    Ref first;
+    Ref last;
+};
+
+// Locks or unlocks system measure groupings on the selected score.
+// Mode::CURRENT_LAYOUT is an explicit geometry operation (it prepares layout to
+// read the current system breaks). Mode::EXPLICIT with groups and unlock = true
+// never run layout.
+struct LockSystems {
+    loia::Optional<ScoreSel> score;
+    loia::Optional<Ref> first;
+    loia::Optional<Ref> last;
+    enum struct Mode : loia::u8 { CURRENT_LAYOUT, EXPLICIT } mode = Mode::CURRENT_LAYOUT;
+    loia::Vec<LockMeasureRange> groups;
+    bool unlock = false;
+    bool accept_conflicts = false;
+};
+
+using LayoutOps = loia::Tuple<LockSystems>;
+
 } // namespace engrave

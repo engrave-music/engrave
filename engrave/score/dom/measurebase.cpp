@@ -520,6 +520,44 @@ void MeasureBase::change_break(bool v, LayoutBreakType type) {
     }
 }
 
+void MeasureBase::move_break(MeasureBase &to, LayoutBreakType type) {
+    MeasureBase *from = (is_measure() && to_measure(this)->is_mm_rest()) ? to_measure(this)->mm_rest_last() : this;
+    MeasureBase *dest = (to.is_measure() && to_measure(&to)->is_mm_rest()) ? to_measure(&to)->mm_rest_last() : &to;
+    if (!from || !dest || from == dest || from->score() != dest->score()) return;
+
+    LayoutBreak *moving = nullptr;
+    for (auto *item : from->el()) {
+        if (item->is_layout_break() && to_layout_break(item)->layout_break_type() == type) {
+            moving = to_layout_break(item);
+            break;
+        }
+    }
+    if (!moving) return;
+
+    bool dest_has_same = false;
+    loia::Vec<EngravingItem *> conflicts;
+    for (auto *item : dest->el()) {
+        if (!item->is_layout_break()) continue;
+        const auto existing = to_layout_break(item)->layout_break_type();
+        if (existing == type)
+            dest_has_same = true;
+        else if (!breaks_coexist(existing, type))
+            conflicts.push_back(item);
+    }
+    if (dest_has_same) {
+        from->change_break(false, type);
+        return;
+    }
+    for (auto *item : conflicts) score()->remove_element_linked(item, false);
+
+    note_change(from);
+    note_change(dest);
+    note_change(moving);
+    from->remove(moving);
+    moving->set_ownership_parent(dest);
+    dest->add(moving);
+}
+
 void MeasureBase::cleanup_layout_breaks(bool undo) {
     loia::Vec<EngravingItem *> retained;
     loia::Vec<EngravingItem *> to_delete;

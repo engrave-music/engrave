@@ -279,4 +279,117 @@ Result<EditResult> Document::write_phrase(const Phrase &phrase, const EditOption
     return edit(batch, options);
 }
 
+Result<void> Document::capture_layout_baseline(const ScoreSel &selection) {
+    auto &st = *impl_->state;
+    st.engine->check_thread();
+    auto selected = select_score(*st.master, selection);
+    if (!selected) return loia::Unexpected(selected.error());
+    st.ensure_layout(**selected);
+    auto fp = capture_layout_fingerprint(**selected);
+    if (!fp) return loia::Unexpected(loia::move(fp.error()));
+
+    const auto key = selection.excerpt;
+    auto found = loia::find_if(st.layout_baselines.begin(), st.layout_baselines.end(),
+                               [&](const LayoutBaselineSlot &slot) { return slot.excerpt == key; });
+    LayoutBaselineSlot updated;
+    updated.excerpt = key;
+    updated.baseline_revision = st.revision;
+    updated.baseline_font_generation = st.engine->font_generation;
+    updated.baseline = loia::move(*fp);
+    updated.cached_revision = st.revision;
+    updated.cached_font_generation = st.engine->font_generation;
+    if (found == st.layout_baselines.end())
+        st.layout_baselines.push_back(loia::move(updated));
+    else
+        *found = loia::move(updated);
+    return {};
+}
+
+Result<LayoutDrift> Document::layout_drift(const ScoreSel &selection, bool rebase) {
+    auto &st = *impl_->state;
+    st.engine->check_thread();
+    auto selected = select_score(*st.master, selection);
+    if (!selected) return loia::Unexpected(selected.error());
+    auto &score = **selected;
+
+    const auto key = selection.excerpt;
+    auto found = loia::find_if(st.layout_baselines.begin(), st.layout_baselines.end(),
+                               [&](const LayoutBaselineSlot &slot) { return slot.excerpt == key; });
+    if (found == st.layout_baselines.end()) {
+        if (rebase) {
+            if (auto captured = capture_layout_baseline(selection); !captured) return loia::Unexpected(captured.error());
+        }
+        return LayoutDrift{.has_baseline = false, .baseline_revision = 0, .current_revision = st.revision};
+    }
+
+    if (!rebase && found->cached_revision && *found->cached_revision == st.revision &&
+        found->cached_font_generation == st.engine->font_generation && !score.layout_state.dirty) {
+        return LayoutDrift{
+            .has_baseline = true,
+            .baseline_revision = found->baseline_revision,
+            .current_revision = st.revision,
+            .items = found->cached_items,
+        };
+    }
+
+    st.ensure_layout(score);
+    auto current = capture_layout_fingerprint(score);
+    if (!current) return loia::Unexpected(loia::move(current.error()));
+    auto items = diff_layout_fingerprints(found->baseline, *current);
+    const loia::u64 old_baseline_rev = found->baseline_revision;
+
+    if (rebase) {
+        found->baseline = loia::move(*current);
+        found->baseline_revision = st.revision;
+        found->baseline_font_generation = st.engine->font_generation;
+        found->cached_revision = st.revision;
+        found->cached_font_generation = st.engine->font_generation;
+        found->cached_items.clear();
+    } else {
+        found->cached_revision = st.revision;
+        found->cached_font_generation = st.engine->font_generation;
+        found->cached_items = items;
+    }
+    return LayoutDrift{
+        .has_baseline = true,
+        .baseline_revision = old_baseline_rev,
+        .current_revision = st.revision,
+        .items = loia::move(items),
+    };
+}
+
+Result<loia::Vec<LockConflict>> Document::preview_lock_systems(const LockSystems &op) const {
+    const auto &st = *impl_->state;
+    st.engine->check_thread();
+    return api::preview_lock_systems(const_cast<DocumentState &>(st), op);
+}
+
+void Document::set_incremental_layout(bool enabled) {
+    auto &st = *impl_->state;
+    st.engine->check_thread();
+    st.enable_incremental_layout = enabled;
+    if (enabled)
+        st.refresh_incremental_baselines();
+    else
+        st.reset_incremental_states();
+}
+
+bool Document::incremental_layout() const {
+    const auto &st = *impl_->state;
+    st.engine->check_thread();
+    return st.enable_incremental_layout;
+}
+
+Result<LayoutStats> Document::layout_stats(const ScoreSel &selection) const {
+    const auto &st = *impl_->state;
+    st.engine->check_thread();
+    engrave::score::LayoutReadBarrier barrier;
+    auto selected = select_score(*st.master, selection);
+    if (!selected) return loia::Unexpected(selected.error());
+    return LayoutStats{
+        .whole_layout_count = (*selected)->layout_state.whole_count,
+        .range_layout_count = (*selected)->layout_state.range_count,
+    };
+}
+
 } // namespace engrave

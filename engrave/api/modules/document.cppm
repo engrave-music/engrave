@@ -5,6 +5,7 @@ import :edit;
 import :error;
 import :fn;
 import :handle;
+import :layout;
 import :music;
 import :ops;
 import :lint;
@@ -93,6 +94,20 @@ struct Document {
     // laid out is laid out first.
     Result<loia::i32> page_count(const ScoreSel &score = {});
     Result<loia::Vec<PageLayout>> layout(const ScoreSel &score = {});
+
+    // Explicit geometry calls: capture a compact layout fingerprint baseline and
+    // lazily compute layout drift on subsequent geometry requests.
+    Result<void> capture_layout_baseline(const ScoreSel &score = {});
+    Result<LayoutDrift> layout_drift(const ScoreSel &score = {}, bool rebase = false);
+
+    // Previews conflicts that LockSystems would encounter without mutating the score.
+    // Mode::CURRENT_LAYOUT prepares geometry; Mode::EXPLICIT and unlock stay layout-free.
+    Result<loia::Vec<LockConflict>> preview_lock_systems(const LockSystems &op) const;
+
+    // Opt-in incremental range layout (default OFF; falls back conservatively to full layout).
+    void set_incremental_layout(bool enabled);
+    bool incremental_layout() const;
+    Result<LayoutStats> layout_stats(const ScoreSel &score = {}) const;
 
     // Draws pages of the selected score. InvalidArgument for an unknown format, a
     // page range outside the score, a PNG dpi outside 36..1200 or a non-default

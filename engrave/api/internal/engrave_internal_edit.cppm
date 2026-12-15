@@ -160,6 +160,8 @@ struct EditContext {
     // Records an element the running operation created, for OpRef and OpResult.
     void created(engrave::score::EngravingObject *object);
 
+    inline DocumentState *document_state() const noexcept { return const_cast<DocumentState *>(document_); }
+
     Result<void> stage_mix(const SetAudioMix &mix);
 
     inline void warn(loia::String message) { diagnostics_.push_back({Severity::WARNING, loia::move(message)}); }
@@ -244,7 +246,10 @@ Result<Step> prepare(EditContext &context, const Add &op);
 Result<Step> prepare(EditContext &context, const AddMark &op);
 Result<Step> prepare(EditContext &context, const WritePhrase &op);
 Result<Step> prepare(EditContext &context, const SetAudioMix &op);
+Result<Step> prepare(EditContext &context, const LockSystems &op);
+Result<loia::Vec<LockConflict>> preview_lock_systems(DocumentState &document, const LockSystems &op);
 loia::Vec<LintFinding> source_findings(engrave::score::Score &score, int first, int last);
+loia::Vec<LintFinding> geometry_findings(engrave::score::Score &score, int first, int last);
 Result<Step> prepare_add(EditContext &context, Target anchor, loia::StrView type, const Props &props,
                          engrave::score::ArticulationTextType text_type);
 Result<Step> prepare_lyric(EditContext &context, Target anchor, loia::String text, const LyricOptions &options, const Props &props,
@@ -276,6 +281,9 @@ private:
     EditContext context_;
     // Per operation: whether its mutations are classified for scoped normalization.
     loia::Vec<bool> classified_;
+    // Per operation: whether the operation is an explicit geometry op (may run layout).
+    loia::Vec<bool> geometry_op_;
+    bool incremental_allowlisted_ = false;
     bool defer_note_entry_ = false;
 };
 

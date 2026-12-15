@@ -2,6 +2,7 @@ export module engrave:error;
 
 import :export_warning;
 import :handle;
+import :layout;
 import loia.containers.seq;
 import loia.core;
 import loia.text;
@@ -96,6 +97,7 @@ struct Error {
     loia::Optional<loia::String> field;
     loia::Optional<Position> at;
     loia::Optional<IndexRange> range;
+    loia::Vec<LockConflict> lock_conflicts;
 };
 
 template <typename T>

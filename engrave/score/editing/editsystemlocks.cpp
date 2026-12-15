@@ -55,17 +55,21 @@ void EditSystemLocks::add_system_lock(const RangeLock &lock) {
 void EditSystemLocks::remove_system_lock(const RangeLock &lock) { apply_remove_system_lock(lock); }
 
 void EditSystemLocks::update_layout_breaks_on_add_system_lock(const RangeLock &lock) {
-    bool move_section_break = false;
-    bool move_page_break = false;
+    MeasureBase *section_src = nullptr;
+    MeasureBase *page_src = nullptr;
     MeasureBase *page_lock_start_mb_value = nullptr;
     for (MeasureBase *mb = lock.start_mb(); mb && mb->is_before_or_equal(lock.end_mb()); mb = mb->next()) {
         mb->change_break(false, LayoutBreakType::LINE);
         if (mb != lock.end_mb()) {
-            // Move existing page breaks and section breaks to the end of the new range
-            move_section_break |= mb->section_break();
-            move_page_break |= mb->page_break();
-            mb->change_break(false, LayoutBreakType::SECTION);
-            mb->change_break(false, LayoutBreakType::PAGE);
+            // Preserve existing page breaks and section breaks by re-parenting them to the end of the range.
+            if (mb->section_break()) {
+                if (section_src) section_src->change_break(false, LayoutBreakType::SECTION);
+                section_src = mb;
+            }
+            if (mb->page_break()) {
+                if (page_src) page_src->change_break(false, LayoutBreakType::PAGE);
+                page_src = mb;
+            }
         } else {
             // End of system lock
             // System lock and no-break would conflict
@@ -98,11 +102,11 @@ void EditSystemLocks::update_layout_breaks_on_add_system_lock(const RangeLock &l
     if (page_lock_start_mb_value) {
         EditPageLocks::add_page_lock(RangeLock(page_lock_start_mb_value, lock.end_mb()));
     }
-    if (move_section_break) {
-        lock.end_mb()->change_break(true, LayoutBreakType::SECTION);
+    if (section_src) {
+        section_src->move_break(*lock.end_mb(), LayoutBreakType::SECTION);
     }
-    if (move_page_break) {
-        lock.end_mb()->change_break(true, LayoutBreakType::PAGE);
+    if (page_src) {
+        page_src->move_break(*lock.end_mb(), LayoutBreakType::PAGE);
     }
 }
 

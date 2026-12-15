@@ -372,6 +372,7 @@ public:
     void sync_break_flags(bool section_changed = false);
     // Change elements through undo so every intermediate flag state follows el().
     void change_break(bool v, LayoutBreakType type);
+    void move_break(MeasureBase &to, LayoutBreakType type);
 
     inline void change_no_break(bool v) { change_break(v, LayoutBreakType::NOBREAK); }
 

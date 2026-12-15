@@ -251,6 +251,8 @@ cc_module_binary(
     srcs = [
         "api_test.cpp",
         "audio_mix_test.cpp",
+        "layout_differential_test.cpp",
+        "layout_drift_test.cpp",
         "lint_test.cpp",
         "automation_json_test.cpp",
         "core_tests_main.cpp",

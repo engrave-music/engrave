@@ -49,6 +49,7 @@ struct EngineState {
     void drain_soundfonts();
     loia::i32 audio_sample_rate = 44100;
     loia::i32 audio_threads = 0;
+    bool enable_incremental_layout = false;
     loia::u64 font_generation = 0;
     unsigned audio_render_index = 0;
     // Set by prepare_audio and cleared, possibly on another thread, by the
@@ -87,6 +88,106 @@ struct ArchiveExtra {
     loia::Vec<loia::u8> bytes;
     loia::Optional<ElementId> excerpt;
 };
+
+struct LayoutFingerprint {
+    struct MeasureRange {
+        loia::i32 first = -1;
+        loia::i32 last = -1;
+        ElementId first_eid;
+        ElementId last_eid;
+    };
+
+    struct MMRestRange {
+        loia::i32 first = -1;
+        loia::i32 last = -1;
+        loia::i32 count = 0;
+        ElementId first_eid;
+        ElementId last_eid;
+
+        inline bool operator==(const MMRestRange &o) const noexcept { return first == o.first && last == o.last && count == o.count; }
+    };
+
+    struct SpannerEntry {
+        ElementId id;
+        loia::u32 segment_count = 0;
+        loia::i64 start_ticks = 0;
+        loia::i64 end_ticks = 0;
+        loia::Optional<ElementId> start_elem;
+        loia::Optional<ElementId> end_elem;
+        Position start_pos;
+        Position end_pos;
+    };
+
+    struct BeamEntry {
+        loia::Vec<ElementId> members;
+        loia::Optional<ElementId> beam_id;
+        Position start_pos;
+        Position end_pos;
+    };
+
+    struct DirectionEntry {
+        ElementId id;
+        loia::u8 kind = 0; // 0 = stem, 1 = slur, 2 = tuplet
+        bool up = true;
+        Position at;
+    };
+
+    struct OverrideEntry {
+        ElementId owner;
+        engrave::score::AuthoredChildKey key;
+        bool has_carrier = false;
+        Position at;
+    };
+
+    loia::Vec<MeasureRange> systems;
+    loia::Vec<MeasureRange> pages;
+    loia::Vec<MMRestRange> mmrests;
+    loia::Vec<SpannerEntry> spanners;
+    loia::Vec<BeamEntry> beams;
+    loia::Vec<DirectionEntry> directions;
+    loia::Vec<OverrideEntry> overrides;
+    loia::usize estimated_bytes = 0;
+};
+
+struct LayoutBaselineSlot {
+    loia::Optional<ElementId> excerpt;
+    loia::u64 baseline_revision = 0;
+    loia::u64 baseline_font_generation = 0;
+    LayoutFingerprint baseline;
+    loia::Optional<loia::u64> cached_revision;
+    loia::u64 cached_font_generation = 0;
+    loia::Vec<LayoutDriftItem> cached_items;
+};
+
+struct EditFootprint {
+    engrave::score::Fraction start{0, 1};
+    engrave::score::Fraction end{-1, 1};
+    bool structural = true;
+    bool active = false;
+};
+
+struct LayoutRangeSignature {
+    loia::usize measure_count = 0;
+    loia::usize part_count = 0;
+    loia::usize staff_count = 0;
+    loia::usize excerpt_count = 0;
+    loia::u64 style_hash = 0;
+    loia::u64 structure_hash = 0;
+    loia::u64 font_generation = 0;
+    bool valid = false;
+
+    inline bool operator==(const LayoutRangeSignature &) const noexcept = default;
+};
+
+struct ScoreIncrementalState {
+    EditFootprint footprint;
+    LayoutRangeSignature baseline_sig;
+};
+
+inline constexpr loia::usize k_max_layout_baseline_bytes = 16u * 1024u * 1024u;
+
+Result<LayoutFingerprint> capture_layout_fingerprint(engrave::score::Score &score);
+loia::Vec<LayoutDriftItem> diff_layout_fingerprints(const LayoutFingerprint &baseline, const LayoutFingerprint &current);
 
 struct DocumentState {
     loia::Vec<ScoreMix> mixes;
@@ -148,6 +249,12 @@ struct DocumentState {
     loia::Vec<Diagnostic> diagnostics;
     // Source mutation failed after writing; reads remain available.
     bool poisoned = false;
+    bool enable_incremental_layout = false;
+    loia::Vec<LayoutBaselineSlot> layout_baselines;
+    loia::FlatMap<const engrave::score::Score *, ScoreIncrementalState> incremental_states;
+    void record_edit_footprint(engrave::score::Fraction start, engrave::score::Fraction end, bool structural);
+    void refresh_incremental_baselines();
+    void reset_incremental_states();
     void bind_layout_boundary(engrave::score::MasterScore &master, LayoutOutputs &outputs);
 
     inline engrave::score::rendering::score::LayoutDataStore &adopt_layout_output(engrave::score::Score &score) {

@@ -8,25 +8,37 @@ namespace engrave {
 Result<LintReport> Document::lint(const LintOptions &options) const {
     const auto &state = DocAccess::impl(*this);
     state.engine->check_thread();
-    engrave::score::LayoutReadBarrier barrier;
-    auto selected = select_score(*state.master, options.score.value_or(ScoreSel{}));
-    if (!selected) return loia::Unexpected(selected.error());
-    const auto count = static_cast<int>((*selected)->nmeasures());
-    const auto first = options.first_measure.value_or(0);
-    const auto last = options.last_measure.value_or(count - 1);
-    if ((count || options.first_measure || options.last_measure) && (first < 0 || first >= count || last < first || last >= count)) {
-        const bool bad_first = first < 0 || first >= count;
-        return loia::Unexpected(
-            Error{.code = ErrorCode::INVALID_ARGUMENT,
-                  .message = "the measure range is outside the score",
-                  .reason = Reason::INDEX_OUT_OF_RANGE,
-                  .field = loia::String(bad_first ? "first_measure" : "last_measure"),
-                  .range = IndexRange{IndexRange::Kind::MEASURE, bad_first ? first : last, static_cast<loia::usize>(count)}});
-    }
+    Result<engrave::score::Score *> selected = nullptr;
+    int first = 0;
+    int last = -1;
     LintReport report;
-    report.findings = api::source_findings(**selected, first, last);
-    // Geometry checks are deferred. Clipping needs a completed audio render.
-    report.skipped_rules = loia::Vec<LintRule>::of(LintRule::ONE_BAR_SYSTEM, LintRule::DYNAMIC_HAIRPIN_COLLISION, LintRule::AUDIO_CLIPPING);
+    {
+        engrave::score::LayoutReadBarrier barrier;
+        selected = select_score(*state.master, options.score.value_or(ScoreSel{}));
+        if (!selected) return loia::Unexpected(selected.error());
+        const auto count = static_cast<int>((*selected)->nmeasures());
+        first = options.first_measure.value_or(0);
+        last = options.last_measure.value_or(count - 1);
+        if ((count || options.first_measure || options.last_measure) && (first < 0 || first >= count || last < first || last >= count)) {
+            const bool bad_first = first < 0 || first >= count;
+            return loia::Unexpected(
+                Error{.code = ErrorCode::INVALID_ARGUMENT,
+                      .message = "the measure range is outside the score",
+                      .reason = Reason::INDEX_OUT_OF_RANGE,
+                      .field = loia::String(bad_first ? "first_measure" : "last_measure"),
+                      .range = IndexRange{IndexRange::Kind::MEASURE, bad_first ? first : last, static_cast<loia::usize>(count)}});
+        }
+        report.findings = api::source_findings(**selected, first, last);
+    }
+    if (options.geometry) {
+        const_cast<DocumentState &>(state).ensure_layout(**selected);
+        auto geom = api::geometry_findings(**selected, first, last);
+        report.findings.append_range(geom.as_span());
+    } else {
+        // Geometry checks are deferred. Clipping needs a completed audio render.
+        report.skipped_rules =
+            loia::Vec<LintRule>::of(LintRule::ONE_BAR_SYSTEM, LintRule::DYNAMIC_HAIRPIN_COLLISION, LintRule::AUDIO_CLIPPING);
+    }
     return report;
 }
 

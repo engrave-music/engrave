@@ -40,6 +40,7 @@ cc_module_library(
         "modules/query.cppm": "engrave:query",
         "modules/music.cppm": "engrave:music",
         "modules/music_text.cppm": "engrave:music_text",
+        "modules/layout.cppm": "engrave:layout",
         "modules/error.cppm": "engrave:error",
         "modules/output.cppm": "engrave:output",
         "modules/audio.cppm": "engrave:audio",

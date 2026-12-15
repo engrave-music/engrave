@@ -49,7 +49,7 @@ loia::UniqueFn<void() const> &on_png_encoders_joined_for_test() {
 } // namespace api
 
 DocumentState::DocumentState(loia::Arc<EngineState> eng, loia::Box<engrave::score::MasterScore> score) noexcept
-    : engine(loia::move(eng)), master(loia::move(score)) {}
+    : engine(loia::move(eng)), master(loia::move(score)), enable_incremental_layout(engine->enable_incremental_layout) {}
 
 DocumentState::~DocumentState() = default;
 
@@ -111,10 +111,204 @@ void DocumentState::bind_layout_boundary(engrave::score::MasterScore &master, La
     (*master.layout_boundaries)->store = [this](engrave::score::Score &score) -> auto & { return adopt_layout_output(score); };
 }
 
+namespace {
+
+constexpr loia::u64 k_fnv_offset = 14695981039346656037ull;
+constexpr loia::u64 k_fnv_prime = 1099511628211ull;
+
+inline void hash_u64(loia::u64 &h, loia::u64 v) noexcept {
+    h ^= v;
+    h *= k_fnv_prime;
+}
+
+inline void hash_double(loia::u64 &h, double v) noexcept { hash_u64(h, loia::bit_cast<loia::u64>(v)); }
+
+LayoutRangeSignature compute_layout_range_signature(const engrave::score::Score &score, const EngineState &engine) {
+    using namespace engrave::score;
+    LayoutReadBarrier barrier;
+    LayoutRangeSignature sig;
+    sig.measure_count = score.nmeasures();
+    sig.part_count = score.parts().size();
+    sig.staff_count = score.nstaves();
+    sig.excerpt_count = score.master_score() ? score.master_score()->excerpts().size() : 0;
+    sig.font_generation = engine.font_generation;
+
+    loia::u64 sh = k_fnv_offset;
+    const auto &st = score.style();
+    hash_double(sh, st.spatium());
+    hash_double(sh, st.style_d(Sid::PAGE_WIDTH));
+    hash_double(sh, st.style_d(Sid::PAGE_HEIGHT));
+    hash_double(sh, st.style_d(Sid::MEASURE_SPACING));
+    hash_u64(sh, st.style_b(Sid::CREATE_MULTI_MEASURE_RESTS) ? 1u : 0u);
+    hash_u64(sh, st.style_b(Sid::HIDE_EMPTY_STAVES) ? 1u : 0u);
+    hash_u64(sh, st.style_b(Sid::ENABLE_INDENTATION_ON_FIRST_SYSTEM) ? 1u : 0u);
+    hash_u64(sh, st.style_b(Sid::AUTOPLACE_ENABLED) ? 1u : 0u);
+    sig.style_hash = sh;
+
+    loia::u64 th = k_fnv_offset;
+    for (const MeasureBase *mb = score.first(); mb; mb = mb->next()) {
+        hash_u64(th, static_cast<loia::u64>(mb->type()));
+        hash_u64(th, static_cast<loia::u64>(mb->tick().ticks()));
+        hash_u64(th, static_cast<loia::u64>(mb->ticks().ticks()));
+        const loia::u64 flags =
+            (mb->line_break() ? 1u : 0u) | (mb->page_break() ? 2u : 0u) | (mb->section_break() ? 4u : 0u) | (mb->no_break() ? 8u : 0u);
+        hash_u64(th, flags);
+        if (!mb->is_measure()) continue;
+        const Measure *m = to_measure(mb);
+        hash_u64(th, static_cast<loia::u64>(m->timesig().numerator64()));
+        hash_u64(th, static_cast<loia::u64>(m->timesig().denominator64()));
+        hash_u64(th, m->is_irregular() ? 1u : 0u);
+        for (const Segment *seg = m->first(); seg; seg = seg->next()) {
+            const auto stype = seg->segment_type();
+            if (!(stype & (SegmentType::TIME_SIG | SegmentType::KEY_SIG | SegmentType::CLEF | SegmentType::HEADER_CLEF))) continue;
+            hash_u64(th, static_cast<loia::u64>(stype));
+            hash_u64(th, static_cast<loia::u64>(seg->tick().ticks()));
+            for (const EngravingItem *el : seg->elist()) {
+                if (!el) continue;
+                hash_u64(th, static_cast<loia::u64>(el->type()));
+                hash_u64(th, static_cast<loia::u64>(el->track()));
+                if (el->is_time_sig()) {
+                    const auto *ts = to_time_sig(el);
+                    hash_u64(th, static_cast<loia::u64>(ts->sig().numerator64()));
+                    hash_u64(th, static_cast<loia::u64>(ts->sig().denominator64()));
+                } else if (el->is_key_sig()) {
+                    hash_u64(th, static_cast<loia::u64>(static_cast<int>(to_key_sig(el)->concert_key())));
+                } else if (el->is_clef()) {
+                    hash_u64(th, static_cast<loia::u64>(static_cast<int>(to_clef(el)->clef_type())));
+                }
+            }
+        }
+    }
+    for (const auto &lock : score.system_locks()->all_locks()) {
+        hash_u64(th, lock.start_mb() ? static_cast<loia::u64>(lock.start_mb()->tick().ticks()) : 0u);
+        hash_u64(th, lock.end_mb() ? static_cast<loia::u64>(lock.end_mb()->tick().ticks()) : 0u);
+    }
+    for (const auto &lock : score.page_locks()->all_locks()) {
+        hash_u64(th, lock.start_mb() ? static_cast<loia::u64>(lock.start_mb()->tick().ticks()) : 0u);
+        hash_u64(th, lock.end_mb() ? static_cast<loia::u64>(lock.end_mb()->tick().ticks()) : 0u);
+    }
+    if (st.style_b(Sid::CREATE_MULTI_MEASURE_RESTS)) {
+        for (const auto &run : mm_rest_plan(score, st)) {
+            hash_u64(th, run.first ? static_cast<loia::u64>(run.first->tick().ticks()) : 0u);
+            hash_u64(th, run.last ? static_cast<loia::u64>(run.last->tick().ticks()) : 0u);
+            hash_u64(th, static_cast<loia::u64>(run.count));
+        }
+    }
+    sig.structure_hash = th;
+    sig.valid = true;
+    return sig;
+}
+
+bool can_use_range_layout(const engrave::score::Score &score, const ScoreIncrementalState &inc, const EngineState &engine,
+                          engrave::score::Fraction &out_start, engrave::score::Fraction &out_end) {
+    using namespace engrave::score;
+    using engrave::score::Fraction;
+    // Predicate 1: incremental layout enabled, clean prior full layout, non-structural footprint.
+    if (score.layout_state.whole_count == 0 || score.pages().empty() || !score.layout_data_store()) return false;
+    if (!inc.baseline_sig.valid || !inc.footprint.active || inc.footprint.structural) return false;
+    if (inc.footprint.start < Fraction(0, 1) || inc.footprint.end < inc.footprint.start) return false;
+    // If engine internals already invalidated the whole score, fall back conservatively.
+    if (score.layout_state.dirty && (score.layout_state.end < Fraction(0, 1) || score.layout_state.end == Fraction::max())) return false;
+
+    // Predicate 3: measure count, signatures, parts/excerpts, style, breaks, locks, MMRest plan, font gen unchanged.
+    const auto current_sig = compute_layout_range_signature(score, engine);
+    if (current_sig != inc.baseline_sig) return false;
+
+    // Predicate 5 (score-level): no stave sharing.
+    if (score.has_shared_parts()) return false;
+
+    Fraction start = inc.footprint.start;
+    Fraction end = inc.footprint.end;
+    if (score.layout_state.dirty) {
+        if (score.layout_state.start >= Fraction(0, 1)) start = loia::min(start, score.layout_state.start);
+        if (score.layout_state.end >= Fraction(0, 1)) end = loia::max(end, score.layout_state.end);
+    }
+
+    const Measure *m_start = score.tick2measure(start);
+    const Measure *m_end = score.tick2measure(end);
+    if (!m_end && score.last_measure() && end >= score.last_measure()->tick() && end <= score.last_measure()->end_tick()) {
+        m_end = score.last_measure();
+    } else if (m_end && end > start && m_end->tick() == end && m_end->prev_measure()) {
+        m_end = m_end->prev_measure();
+    }
+    if (!m_start || !m_end) return false;
+    const Fraction range_start = m_start->tick();
+    const Fraction range_end = m_end->end_tick();
+    if (range_start < Fraction(0, 1) || range_end < range_start) return false;
+
+    // Predicate 4 & 5 (range-level): no MMRest overlap, no cross-staff notation, no spanner crossing range boundary.
+    const bool check_mmr = score.style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS);
+    for (const Measure *m = m_start; m && m->tick() < range_end; m = m->next_measure()) {
+        if (check_mmr && (m->mm_rest() != nullptr || m->mm_rest_count() != 0)) return false;
+        for (const Segment *seg = m->first(SegmentType::CHORD_REST); seg; seg = seg->next(SegmentType::CHORD_REST)) {
+            for (const EngravingItem *el : seg->elist()) {
+                if (!el || !el->is_chord_rest()) continue;
+                const ChordRest *cr = to_chord_rest(el);
+                if (cr->staff_move() != 0 || cr->stored_staff_move() != 0) return false;
+                if (const Beam *b = cr->beam(); b && b->cross()) return false;
+                if (const Tuplet *t = cr->tuplet(); t && t->cross()) return false;
+                if (!cr->is_chord()) continue;
+                const Chord *chord = to_chord(cr);
+                for (const Note *note : chord->notes()) {
+                    for (const Tie *tie : loia::Array{note->tie_for(), note->tie_back()}) {
+                        if (tie && (tie->tick() < range_start || tie->tick2() > range_end)) return false;
+                    }
+                    for (const Spanner *sp : note->spanner_for()) {
+                        if (sp && (sp->tick() < range_start || sp->tick2() > range_end)) return false;
+                    }
+                    for (const Spanner *sp : note->spanner_back()) {
+                        if (sp && (sp->tick() < range_start || sp->tick2() > range_end)) return false;
+                    }
+                }
+            }
+        }
+    }
+
+    const auto overlapping = score.spanner_map().find_overlapping(range_start.ticks(), range_end.ticks());
+    for (const auto &interval : overlapping) {
+        const Spanner *sp = interval.value;
+        if (!sp) continue;
+        if (sp->tick() < range_start || sp->tick2() > range_end) return false;
+    }
+
+    out_start = range_start;
+    out_end = range_end;
+    return true;
+}
+
+} // namespace
+
+void DocumentState::record_edit_footprint(engrave::score::Fraction start, engrave::score::Fraction end, bool structural) {
+    for (const auto *score : master->score_list()) {
+        auto &inc = incremental_states[score];
+        if (!inc.footprint.active) {
+            inc.footprint = {start, end, structural, true};
+        } else {
+            inc.footprint.structural |= structural;
+            if (!inc.footprint.structural) {
+                inc.footprint.start = loia::min(inc.footprint.start, start);
+                inc.footprint.end = loia::max(inc.footprint.end, end);
+            }
+        }
+    }
+}
+
+void DocumentState::refresh_incremental_baselines() {
+    if (!enable_incremental_layout) return;
+    for (const auto *score : master->score_list()) {
+        auto &inc = incremental_states[score];
+        if (score->layout_state.whole_count > 0 && !score->layout_state.dirty && score->layout_state.revision == revision &&
+            score->layout_state.font_generation == engine->font_generation && !score->pages().empty()) {
+            inc.baseline_sig = compute_layout_range_signature(*score, *engine);
+            inc.footprint = {};
+        }
+    }
+}
+
+void DocumentState::reset_incremental_states() { incremental_states.clear(); }
+
 void DocumentState::ensure_layout(engrave::score::Score &score) {
     adopt_layout_output(score);
-    if (score.layout_state.revision != revision && !score.layout_state.dirty)
-        score.invalidate_layout(engrave::score::Fraction(0, 1), engrave::score::Fraction(-1, 1));
     if (score.layout_state.font_generation != engine->font_generation) {
         // Justified fragments retain font-dependent splits, not only geometry.
         score.scan_elements([](engrave::score::EngravingItem *item) {
@@ -123,13 +317,36 @@ void DocumentState::ensure_layout(engrave::score::Score &score) {
         score.invalidate_layout(engrave::score::Fraction(0, 1), engrave::score::Fraction(-1, 1));
         score.layout_if_dirty();
         score.layout_state.font_generation = engine->font_generation;
+    } else if (score.layout_state.revision != revision) {
+        engrave::score::Fraction range_start{0, 1};
+        engrave::score::Fraction range_end{-1, 1};
+        const auto inc_it = incremental_states.find(&score);
+        if (enable_incremental_layout && inc_it != incremental_states.end() &&
+            can_use_range_layout(score, inc_it->second, *engine, range_start, range_end)) {
+            score.layout_state.dirty = false;
+            score.do_layout_range(range_start, range_end);
+        } else {
+            score.invalidate_layout(engrave::score::Fraction(0, 1), engrave::score::Fraction(-1, 1));
+            score.layout_if_dirty();
+        }
     } else {
         score.layout_if_dirty();
     }
     score.layout_state.revision = revision;
+    if (enable_incremental_layout) {
+        auto &inc = incremental_states[&score];
+        inc.baseline_sig = compute_layout_range_signature(score, *engine);
+        inc.footprint = {};
+    } else if (const auto inc_it = incremental_states.find(&score); inc_it != incremental_states.end()) {
+        inc_it->second.footprint = {};
+    }
 }
 
 void DocumentState::discard_layout_output(engrave::score::Score &score) {
+    if (const auto inc_it = incremental_states.find(&score); inc_it != incremental_states.end()) {
+        inc_it->second.baseline_sig.valid = false;
+        inc_it->second.footprint = {};
+    }
     if (auto *output = score.layout_data_store())
         output->clear();
     else
@@ -242,6 +459,8 @@ Result<void> DocumentState::apply_restored_score(loia::Box<engrave::score::Maste
     mixes = meta.mixes;
     revision = restored_revision;
     poisoned = false;
+    reset_incremental_states();
+    for (auto &slot : layout_baselines) slot.cached_revision.reset();
     return {};
 }
 
@@ -269,10 +488,13 @@ void DocumentState::rollback_score_checkpoint(engrave::score::ScoreCheckpoint ch
     }
     revision = saved_revision;
     poisoned = false;
+    reset_incremental_states();
+    for (auto &slot : layout_baselines) slot.cached_revision.reset();
     score_master.eid_register()->end_id_diff();
     for (auto *score : live_scores) {
         score->layout_state.revision = saved_revision;
         score->layout_state.font_generation = engine->font_generation;
+        score->invalidate_layout(engrave::score::Fraction(0, 1), engrave::score::Fraction(-1, 1));
     }
 }
 

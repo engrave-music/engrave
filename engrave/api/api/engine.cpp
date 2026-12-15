@@ -127,6 +127,7 @@ Result<loia::Box<Engine>> Engine::create(const EngineOptions &options) {
     }
     state->audio_sample_rate = options.audio_sample_rate;
     state->audio_threads = options.audio_threads;
+    state->enable_incremental_layout = options.enable_incremental_layout;
     LOIA_TRY_LET(auto context, engrave::runtime::EngineContext::create(
                                    state->resources.view(), options.cache_dir.empty() ? loia::StrView{} : state->cache_dir.view()));
     state->context = loia::move(context);
