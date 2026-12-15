@@ -633,7 +633,9 @@ def main():
         "--mnx-out=" + str(a.output / "mnx-export"),
     ]
     if a.filter is not None:
-        core_args.append(f"--gtest_filter={a.filter}")
+        core_args.append(f"--filter={a.filter}")
+    if a.fail_fast:
+        core_args.append("--fail-fast")
 
     def build_core_tasks() -> tuple[list[dict], set[str]]:
         if a.filter is not None:
