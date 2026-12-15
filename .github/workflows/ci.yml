@@ -52,12 +52,10 @@ jobs:
           python tools/gen_module_deps.py --check --package-root . --bazel bazelisk \
             --query-arg=--repo_env=ENGRAVE_GIT_REVISION="$(git rev-parse --short=7 HEAD)"
 
-      - name: Asset installer, PID generator, cache pruning, gate staging, and Bazel MCP checks
+      - name: Asset installer, cache pruning, gate staging, and Bazel MCP checks
         run: |
           python tools/test_install_assets.py
           python tests/test_gate.py
-          python tools/test_gen_pid_support.py
-          python tools/gen_pid_support.py --check
           python tools/test_bazel_server_mcp.py
           python tools/test_prune_bazel_cache.py
 

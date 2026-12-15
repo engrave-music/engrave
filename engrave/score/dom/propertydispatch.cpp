@@ -1,3 +1,6 @@
+module;
+#include <loia/macros/assert.h>
+
 module engrave.score.dom:impl_propertydispatch;
 
 import loia;
@@ -240,12 +243,46 @@ EngravingObject *PropertyDispatch::property_delegate(const EngravingObject &obj,
     return Impl::table[static_cast<unsigned char>(obj.type())].property_delegate(obj, id);
 }
 
+#ifndef NDEBUG
+namespace {
+bool declared_for_get(const EngravingObject &obj, Pid id) noexcept {
+    if (element_property_mutation(obj.type(), id).has_value()) return true;
+    // EngravingItem::get_property_impl forwards unhandled Pids up ownership_parent().
+    if (!obj.is_engraving_item()) return false;
+    for (const EngravingObject *p = obj.ownership_parent(); p; p = p->ownership_parent()) {
+        const ElementSpec *pspec = element_spec(p->type());
+        if (!pspec) continue;
+        if (element_property_mutation(p->type(), id).has_value()) return true;
+    }
+    return false;
+}
+} // namespace
+#endif
+
 PropertyValue PropertyDispatch::get_property(const EngravingObject &obj, Pid id) {
-    return Impl::table[static_cast<unsigned char>(obj.type())].get_property(obj, id);
+    PropertyValue value = Impl::table[static_cast<unsigned char>(obj.type())].get_property(obj, id);
+#ifndef NDEBUG
+    if (value.is_valid() && element_spec(obj.type()) != nullptr) {
+        if (!declared_for_get(obj, id)) {
+            loia::eprintln("PropertyDispatch::get_property undeclared: {} / {}", obj.type_name(), property_api_name(id));
+            LOIA_DEBUG_ASSERT(false);
+        }
+    }
+#endif
+    return value;
 }
 
 bool PropertyDispatch::set_property(EngravingObject &obj, Pid id, const PropertyValue &v) {
-    return Impl::table[static_cast<unsigned char>(obj.type())].set_property(obj, id, v);
+    const bool ok = Impl::table[static_cast<unsigned char>(obj.type())].set_property(obj, id, v);
+#ifndef NDEBUG
+    if (ok && element_spec(obj.type()) != nullptr && obj.ownership_parent() == nullptr && obj.type() != ElementType::SCORE) {
+        if (!element_property_mutation(obj.type(), id).has_value()) {
+            loia::eprintln("PropertyDispatch::set_property undeclared: {} / {}", obj.type_name(), property_api_name(id));
+            LOIA_DEBUG_ASSERT(false);
+        }
+    }
+#endif
+    return ok;
 }
 
 PropertyValue PropertyDispatch::property_default(const EngravingObject &obj, Pid id) {

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 module engrave.api.internal;
 
 import loia;
@@ -8,11 +9,30 @@ import engrave.score.editing;
 namespace engrave::api {
 namespace {
 
+using engrave::score::AuthoredChildKey;
+using engrave::score::AuthoredChildRole;
+using engrave::score::AuthoredTarget;
+using engrave::score::ChildOverride;
 using engrave::score::EngravingObject;
+using engrave::score::MasterScore;
+using engrave::score::MeasureDecoration;
+using engrave::score::MeasureDecorationSlot;
+using engrave::score::MutationClass;
 using engrave::score::Pid;
 using engrave::score::PropertyFlags;
+using engrave::score::Score;
+using engrave::score::StaffBracket;
+using engrave::score::SystemDecoration;
+using engrave::score::SystemDecorationSlot;
 
 loia::Unexpected<Error> invalid(loia::String message) { return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::move(message)}); }
+
+loia::Unexpected<Error> reject_mutation(MutationClass mc, Pid pid, loia::StrView target_desc) {
+    if (mc == MutationClass::ENCODED) {
+        return loia::Unexpected(Error{ErrorCode::UNSUPPORTED, loia::format("'{}' of {} is read-only", name_of(pid), target_desc)});
+    }
+    return invalid(loia::format("'{}' of {} is changed by structural operations only", name_of(pid), target_desc));
+}
 
 Result<Pid> property_id(loia::StrView name) {
     const Pid pid = pid_of(name);
@@ -20,14 +40,84 @@ Result<Pid> property_id(loia::StrView name) {
     return pid;
 }
 
-// The element of a step, provided its type lets an edit set the property.
-Result<EngravingObject *> settable_object(const EditContext &context, const Target &target, Pid pid) {
+loia::Optional<AuthoredChildRole> parse_child_role(loia::StrView role) {
+    if (role == "stem") return AuthoredChildRole::STEM;
+    if (role == "hook") return AuthoredChildRole::HOOK;
+    if (role == "stem_slash") return AuthoredChildRole::STEM_SLASH;
+    if (role == "dot") return AuthoredChildRole::DOT;
+    if (role == "paren_left") return AuthoredChildRole::PAREN_LEFT;
+    if (role == "paren_right") return AuthoredChildRole::PAREN_RIGHT;
+    if (role == "tuplet_number") return AuthoredChildRole::TUPLET_NUMBER;
+    if (role == "beam_fragment") return AuthoredChildRole::BEAM_FRAGMENT;
+    if (role == "spanner_segment") return AuthoredChildRole::SPANNER_SEGMENT;
+    if (role == "segment_text") return AuthoredChildRole::SEGMENT_TEXT;
+    if (role == "hold_line") return AuthoredChildRole::HOLD_LINE;
+    if (role == "tapping_slur_above") return AuthoredChildRole::TAPPING_SLUR_ABOVE;
+    if (role == "tapping_slur_below") return AuthoredChildRole::TAPPING_SLUR_BELOW;
+    return loia::nullopt;
+}
+
+struct ResolvedAuthored {
+    Score *score = nullptr;
+    EngravingObject *owner = nullptr;
+    AuthoredTarget target;
+};
+
+Result<ResolvedAuthored> resolve_authored_target(MasterScore &master, const AuthoredTargetRef &ref) {
+    if (ref.ordinal < 0 || ref.subordinal < 0) return invalid("authored target ordinal and subordinal must be nonnegative");
+    const auto resolved = resolve(master, ref.owner);
+    if (!resolved) return loia::Unexpected(resolved.error());
+    EngravingObject *owner = resolved->object;
+    Score *score = owner->score();
+    if (!score) return loia::Unexpected(Error{ErrorCode::STALE_HANDLE, "authored target owner is not in a score"});
+    const auto handle = owner->source_handle();
+    if (const auto child_role = parse_child_role(ref.role)) {
+        const AuthoredChildKey key{*child_role, static_cast<loia::u32>(ref.ordinal), 0, static_cast<loia::u32>(ref.subordinal)};
+        return ResolvedAuthored{score, owner, AuthoredTarget{ChildOverride{handle, key}}};
+    }
+    if (ref.subordinal != 0) return invalid(loia::format("authored target role '{}' does not use subordinal", ref.role));
+    if (ref.role == "measure_number") {
+        return ResolvedAuthored{score, owner,
+                                AuthoredTarget{MeasureDecoration{handle, static_cast<engrave::score::staff_idx_t>(ref.ordinal),
+                                                                 MeasureDecorationSlot::MeasureNumber}}};
+    }
+    if (ref.role == "mmrest_range") {
+        return ResolvedAuthored{score, owner,
+                                AuthoredTarget{MeasureDecoration{handle, static_cast<engrave::score::staff_idx_t>(ref.ordinal),
+                                                                 MeasureDecorationSlot::MMRestRange}}};
+    }
+    if (ref.role == "spacer_up") {
+        return ResolvedAuthored{score, owner,
+                                AuthoredTarget{MeasureDecoration{handle, static_cast<engrave::score::staff_idx_t>(ref.ordinal),
+                                                                 MeasureDecorationSlot::SpacerUp}}};
+    }
+    if (ref.role == "spacer_down") {
+        return ResolvedAuthored{score, owner,
+                                AuthoredTarget{MeasureDecoration{handle, static_cast<engrave::score::staff_idx_t>(ref.ordinal),
+                                                                 MeasureDecorationSlot::SpacerDown}}};
+    }
+    if (ref.role == "staff_bracket") {
+        return ResolvedAuthored{score, owner, AuthoredTarget{StaffBracket{handle, static_cast<loia::u32>(ref.ordinal)}}};
+    }
+    if (ref.role == "system_divider_left") {
+        if (ref.ordinal != 0) return invalid("system_divider_left does not use ordinal");
+        return ResolvedAuthored{score, owner, AuthoredTarget{SystemDecoration{handle, SystemDecorationSlot::DividerLeft}}};
+    }
+    if (ref.role == "system_divider_right") {
+        if (ref.ordinal != 0) return invalid("system_divider_right does not use ordinal");
+        return ResolvedAuthored{score, owner, AuthoredTarget{SystemDecoration{handle, SystemDecorationSlot::DividerRight}}};
+    }
+    return invalid(loia::format("unknown authored target role '{}'", ref.role));
+}
+
+// The element of a step, provided its type lets an edit set (or reset) the property.
+Result<EngravingObject *> settable_object(const EditContext &context, const Target &target, Pid pid, bool allow_encoded = false) {
     auto object = context.object(target);
     if (!object) return object;
     if (pid == Pid::TIMESIG_ACTUAL && (*object)->score() != &context.master())
         return invalid("changing the measure length requires the master score");
-    const loia::Optional<bool> listed = settable((*object)->type_name(), pid);
-    if (!listed.has_value()) {
+    const auto mc = engrave::score::element_property_mutation((*object)->type(), pid);
+    if (!mc.has_value()) {
         auto message = loia::format("a {} has no property '{}'", (*object)->type_name(), name_of(pid));
         if ((*object)->is_chord() && settable("Note", pid).has_value()) {
             Error error{ErrorCode::INVALID_ARGUMENT, message + " (select a Note inside this Chord by index or pitch)"};
@@ -36,18 +126,71 @@ Result<EngravingObject *> settable_object(const EditContext &context, const Targ
         }
         return invalid(loia::move(message));
     }
-    if (!*listed)
-        return invalid(loia::format("'{}' of a {} is changed by structural operations only", name_of(pid), (*object)->type_name()));
+    if (!engrave::score::is_settable(*mc) && !(allow_encoded && *mc == MutationClass::ENCODED))
+        return reject_mutation(*mc, pid, loia::format("a {}", (*object)->type_name()));
     return object;
 }
 
 } // namespace
 
+Result<loia::Vec<PropertyRead>> read_authored_target(MasterScore &master, const AuthoredTargetRef &ref,
+                                                     const loia::Vec<loia::String> &props) {
+    const auto resolved = resolve_authored_target(master, ref);
+    if (!resolved) return loia::Unexpected(resolved.error());
+    loia::Vec<PropertyRead> reads;
+    if (props.empty()) {
+        for (const auto &spec : engrave::score::property_specs()) {
+            if (const auto value = engrave::score::get_authored(*resolved->score, resolved->target, spec.id); value && value->is_valid()) {
+                reads.push_back(PropertyRead{
+                    .name = loia::String(spec.api_name),
+                    .value = to_value(spec.type, *value),
+                    .is_default = false,
+                    .styled = false,
+                });
+            }
+        }
+        loia::sort(reads.begin(), reads.end(), [](const PropertyRead &a, const PropertyRead &b) noexcept { return a.name < b.name; });
+        return reads;
+    }
+    reads.reserve(props.size());
+    for (const loia::String &name : props) {
+        const Pid pid = pid_of(name);
+        if (pid == Pid::END) return loia::Unexpected(Error{ErrorCode::NOT_FOUND, loia::format("no property '{}'", name)});
+        const auto value = engrave::score::get_authored(*resolved->score, resolved->target, pid);
+        const bool present = value.has_value() && value->is_valid();
+        reads.push_back(PropertyRead{
+            .name = loia::String(name_of(pid)),
+            .value = present ? to_value(engrave::score::property_type(pid), *value) : Value{},
+            .is_default = !present,
+            .styled = false,
+        });
+    }
+    return reads;
+}
+
 Result<Step> prepare(EditContext &context, const SetProperty &op) {
-    auto target = context.property_target(op.target);
-    if (!target) return loia::Unexpected(target.error());
     const auto pid = property_id(op.property);
     if (!pid) return loia::Unexpected(pid.error());
+    if (const auto *authored = loia::get_if<AuthoredTargetRef>(&op.target)) {
+        const MutationClass mc = engrave::score::property_spec(*pid).mutation;
+        if (!engrave::score::is_settable(mc)) return reject_mutation(mc, *pid, loia::format("authored target '{}'", authored->role));
+        auto preflight = resolve_authored_target(context.master(), *authored);
+        if (!preflight) return loia::Unexpected(preflight.error());
+        if (auto allowed = context.check_scope(*preflight->owner); !allowed) return loia::Unexpected(allowed.error());
+        auto value = property_value(*pid, op.value);
+        if (!value) return loia::Unexpected(value.error());
+        return [ref = *authored, pid = *pid, value = *value](EditContext &ctx) -> Result<void> {
+            const auto resolved = resolve_authored_target(ctx.master(), ref);
+            if (!resolved) return loia::Unexpected(resolved.error());
+            if (auto allowed = ctx.check_scope(*resolved->owner); !allowed) return loia::Unexpected(allowed.error());
+            if (!engrave::score::set_authored(*resolved->score, resolved->target, pid, value)) {
+                return invalid(loia::format("authored target '{}' does not accept property '{}'", ref.role, name_of(pid)));
+            }
+            return {};
+        };
+    }
+    auto target = context.property_target(op.target);
+    if (!target) return loia::Unexpected(target.error());
     if (target->object) {
         const auto object = settable_object(context, *target, *pid);
         if (!object) return loia::Unexpected(object.error());
@@ -89,16 +232,32 @@ Result<Step> prepare(EditContext &context, const SetProperty &op) {
 }
 
 Result<Step> prepare(EditContext &context, const ResetProperty &op) {
-    auto target = context.property_target(op.target);
-    if (!target) return loia::Unexpected(target.error());
     const auto pid = property_id(op.property);
     if (!pid) return loia::Unexpected(pid.error());
+    if (const auto *authored = loia::get_if<AuthoredTargetRef>(&op.target)) {
+        const MutationClass mc = engrave::score::property_spec(*pid).mutation;
+        if (!engrave::score::is_settable(mc)) return reject_mutation(mc, *pid, loia::format("authored target '{}'", authored->role));
+        auto preflight = resolve_authored_target(context.master(), *authored);
+        if (!preflight) return loia::Unexpected(preflight.error());
+        if (auto allowed = context.check_scope(*preflight->owner); !allowed) return loia::Unexpected(allowed.error());
+        return [ref = *authored, pid = *pid](EditContext &ctx) -> Result<void> {
+            const auto resolved = resolve_authored_target(ctx.master(), ref);
+            if (!resolved) return loia::Unexpected(resolved.error());
+            if (auto allowed = ctx.check_scope(*resolved->owner); !allowed) return loia::Unexpected(allowed.error());
+            if (!engrave::score::reset_authored(*resolved->score, resolved->target, pid)) {
+                return invalid(loia::format("authored target '{}' does not accept property '{}'", ref.role, name_of(pid)));
+            }
+            return {};
+        };
+    }
+    auto target = context.property_target(op.target);
+    if (!target) return loia::Unexpected(target.error());
     if (target->object) {
-        const auto object = settable_object(context, *target, *pid);
+        const auto object = settable_object(context, *target, *pid, true);
         if (!object) return loia::Unexpected(object.error());
     }
     return [target = *target, pid = *pid](EditContext &context) -> Result<void> {
-        const auto object = settable_object(context, target, pid);
+        const auto object = settable_object(context, target, pid, true);
         if (!object) return loia::Unexpected(object.error());
         if (pid == Pid::TIMESIG_ACTUAL && (*object)->is_measure()) {
             auto &bar = *engrave::score::to_measure(*object);

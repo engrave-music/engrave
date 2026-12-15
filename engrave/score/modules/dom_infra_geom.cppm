@@ -352,6 +352,32 @@ struct PropertyDispatch {
 private:
     struct Impl;
 };
+
+struct EnumSpec {
+    PType type = PType::UNDEFINED;
+    loia::Span<const loia::StrView> tokens;
+    bool open = false;
+    loia::Optional<PropertyValue> (*parse)(loia::StrView) = nullptr;
+    loia::String (*print)(const PropertyValue &) = nullptr;
+};
+
+const EnumSpec *enum_spec(PType type) noexcept;
+
+struct ElementPropertySpec {
+    Pid pid = Pid::END;
+    loia::Optional<MutationClass> override_;
+};
+
+struct ElementSpec {
+    ElementType type = ElementType::INVALID;
+    loia::StrView xml_name;
+    loia::Span<const ElementPropertySpec> properties;
+};
+
+loia::Span<const ElementSpec> element_specs() noexcept;
+const ElementSpec *element_spec(ElementType type) noexcept;
+const ElementSpec *element_spec(loia::StrView xml_name) noexcept;
+loia::Optional<MutationClass> element_property_mutation(ElementType type, Pid pid) noexcept;
 } // namespace engrave::score
 
 export namespace engrave::score {

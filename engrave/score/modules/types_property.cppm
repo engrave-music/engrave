@@ -1062,8 +1062,34 @@ enum class PropertyGroup : unsigned char {
     NONE, // Properties that should not be taken into account when propagating
 };
 
+enum struct MutationClass : loia::u8 {
+    INDEPENDENT,
+    STYLE_OVERRIDE,
+    STRUCTURAL,
+    DERIVED,
+    ENCODED,
+};
+
+inline constexpr bool is_settable(MutationClass mc) noexcept {
+    return mc == MutationClass::INDEPENDENT || mc == MutationClass::STYLE_OVERRIDE;
+}
+
+struct PropertySpec {
+    Pid id = Pid::END;
+    PType type = PType::UNDEFINED;
+    PropertyGroup group = PropertyGroup::NONE;
+    bool link = false;
+    MutationClass mutation = MutationClass::INDEPENDENT;
+    loia::StrView xml_name;
+    loia::StrView api_name;
+};
+
 using PropertyIdSet = loia::HashSet<Pid>;
 
+extern const PropertySpec &property_spec(Pid id);
+extern loia::Span<const PropertySpec> property_specs();
+extern loia::StrView property_api_name(Pid id);
+extern Pid property_id_by_api_name(loia::StrView name);
 extern loia::String property_to_string(Pid, const PropertyValue &value, bool mscx);
 extern PType property_type(Pid);
 extern const char *property_name(Pid);

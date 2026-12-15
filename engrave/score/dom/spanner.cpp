@@ -279,17 +279,19 @@ bool Spanner::set_property_impl(Pid property_id, const PropertyValue &v) {
             set_end_element(0); // invalidate
             break;
         case Pid::POSITION_LINKED_TO_MASTER:
+            if (is_position_linked_to_master() == v.to_bool()) break;
             set_position_linked_to_master(v.to_bool());
             if (is_position_linked_to_master()) {
                 reset_segment_overrides(PropertyGroup::POSITION);
-                relink_properties_to_master(PropertyGroup::POSITION);
+                if (!score()->is_master()) relink_properties_to_master(PropertyGroup::POSITION);
             }
             break;
         case Pid::APPEARANCE_LINKED_TO_MASTER:
+            if (is_appearance_linked_to_master() == v.to_bool()) break;
             set_appearance_linked_to_master(v.to_bool());
             if (is_appearance_linked_to_master()) {
                 reset_segment_overrides(PropertyGroup::APPEARANCE);
-                relink_properties_to_master(PropertyGroup::APPEARANCE);
+                if (!score()->is_master()) relink_properties_to_master(PropertyGroup::APPEARANCE);
             }
             break;
         default: return EngravingItem::set_property_impl(property_id, v);

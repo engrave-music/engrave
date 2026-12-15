@@ -781,7 +781,6 @@ MODULE_IMPL_DEPS = {
         ":engraving_types_property",
         "//engrave/base:muse_draw_iface",
         "//engrave/base:muse_global_iface",
-        "//engrave/base:muse_mpe_iface",
         "@loia",
     ],
     "engraving_types_property": [
@@ -922,6 +921,11 @@ SRC_IMPORTS = {
             "engrave.score.types",
             "loia",
         ],
+        "dom/elementspec.cpp": [
+            "engrave.score.dom",
+            "engrave.score.types",
+            "loia",
+        ],
         "dom/engravingitem.cpp": [
             "engrave.base",
             "engrave.draw",
@@ -937,6 +941,11 @@ SRC_IMPORTS = {
             "engrave.draw",
             "engrave.score.dom",
             "engrave.score.editing",
+            "engrave.score.types",
+            "loia",
+        ],
+        "dom/enumspec.cpp": [
+            "engrave.score.dom",
             "engrave.score.types",
             "loia",
         ],
@@ -4373,7 +4382,6 @@ SRC_IMPORTS = {
         "dom/property.cpp": [
             "engrave.base",
             "engrave.draw",
-            "engrave.mpe",
             "engrave.score.dom",
             "engrave.score.types.property",
             "loia",
@@ -4387,6 +4395,10 @@ SRC_IMPORTS = {
         ],
     },
     "engraving_types_property": {
+        "types/propertyspec.cpp": [
+            "engrave.score.types.property",
+            "loia",
+        ],
         "types/propertyvalue.cpp": [
             "engrave.base",
             "engrave.draw",

@@ -8,10 +8,10 @@ import engrave.score.dom;
 
 export namespace engrave::api {
 
-// Property catalogue support (tools/gen_pid_support.py)
+// Property catalogue support (backed by engrave.score ElementSpec / PropertySpec)
 
 // The catalogue's name of a property: its xml name, or its Pid name when the xml
-// name is empty or already claimed by another Pid (see tools/gen_pid_support.py).
+// name is empty or already claimed by another Pid.
 loia::StrView name_of(engrave::score::Pid pid);
 // The inverse; Pid::END for a name the catalogue does not know.
 engrave::score::Pid pid_of(loia::StrView name);
@@ -152,6 +152,7 @@ struct EditContext {
     // While running: the live element. A target is resolved again when an earlier
     // operation changed more than properties, since it may have removed it.
     Result<engrave::score::EngravingObject *> object(const Target &target) const;
+    Result<void> check_scope(const engrave::score::EngravingObject &object) const;
     Result<ScoreSel> style_selection(const loia::Optional<ScoreSel> &selection) const;
     Result<engrave::score::Score *> score(const ScoreSel &selection) const;
 
@@ -179,7 +180,6 @@ private:
 
     Result<Step> prepare_op(const Op &op);
     Result<engrave::score::Measure *> measure_at(MeasureIndex index) const;
-    Result<void> check_scope(const engrave::score::EngravingObject &object) const;
     Result<engrave::score::EngravingObject *> narrowed(const Target &target, engrave::score::EngravingObject *object) const;
 
     engrave::score::MasterScore &master_;
@@ -206,6 +206,8 @@ private:
 
 Result<Step> prepare(EditContext &context, const SetProperty &op);
 Result<Step> prepare(EditContext &context, const ResetProperty &op);
+Result<loia::Vec<PropertyRead>> read_authored_target(engrave::score::MasterScore &master, const AuthoredTargetRef &ref,
+                                                     const loia::Vec<loia::String> &props);
 Result<Step> prepare(EditContext &context, const SetStyle &op);
 Result<Step> prepare(EditContext &context, const EnterNotes &op);
 Result<Step> prepare(EditContext &context, const AddGraceChord &op);

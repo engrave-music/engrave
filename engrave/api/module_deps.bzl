@@ -339,6 +339,7 @@ SRC_IMPORTS = {
         "api/value_codec.cpp": [
             "engrave.api.internal",
             "engrave.base",
+            "engrave.score.dom",
             "engrave.score.types",
             "loia",
         ],

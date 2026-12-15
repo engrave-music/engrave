@@ -553,7 +553,269 @@ struct TConv {
 
     static loia::StrView to_xml(InstrumentNamesFormat v);
     static InstrumentNamesFormat from_xml(loia::StrView str, InstrumentNamesFormat def);
+
+    template <class E>
+    static loia::Optional<E> try_from_xml(loia::StrView tag);
+
+    template <class E>
+    static loia::Span<const loia::StrView> xml_tokens();
 };
+
+template <>
+loia::Optional<ElementType> TConv::try_from_xml<ElementType>(loia::StrView tag);
+template <>
+loia::Optional<AlignH> TConv::try_from_xml<AlignH>(loia::StrView tag);
+template <>
+loia::Optional<AlignV> TConv::try_from_xml<AlignV>(loia::StrView tag);
+template <>
+loia::Optional<Align> TConv::try_from_xml<Align>(loia::StrView tag);
+template <>
+loia::Optional<OrnamentInterval> TConv::try_from_xml<OrnamentInterval>(loia::StrView tag);
+template <>
+loia::Optional<IntervalStep> TConv::try_from_xml<IntervalStep>(loia::StrView tag);
+template <>
+loia::Optional<IntervalType> TConv::try_from_xml<IntervalType>(loia::StrView tag);
+template <>
+loia::Optional<TiePlacement> TConv::try_from_xml<TiePlacement>(loia::StrView tag);
+template <>
+loia::Optional<TieDotsPlacement> TConv::try_from_xml<TieDotsPlacement>(loia::StrView tag);
+template <>
+loia::Optional<TimeSigPlacement> TConv::try_from_xml<TimeSigPlacement>(loia::StrView tag);
+template <>
+loia::Optional<TimeSigStyle> TConv::try_from_xml<TimeSigStyle>(loia::StrView tag);
+template <>
+loia::Optional<TimeSigVSMargin> TConv::try_from_xml<TimeSigVSMargin>(loia::StrView tag);
+template <>
+loia::Optional<NoteSpellingType> TConv::try_from_xml<NoteSpellingType>(loia::StrView tag);
+template <>
+loia::Optional<ChordStylePreset> TConv::try_from_xml<ChordStylePreset>(loia::StrView tag);
+template <>
+loia::Optional<TappingHand> TConv::try_from_xml<TappingHand>(loia::StrView tag);
+template <>
+loia::Optional<LHTappingSymbol> TConv::try_from_xml<LHTappingSymbol>(loia::StrView tag);
+template <>
+loia::Optional<RHTappingSymbol> TConv::try_from_xml<RHTappingSymbol>(loia::StrView tag);
+template <>
+loia::Optional<ParenthesesMode> TConv::try_from_xml<ParenthesesMode>(loia::StrView tag);
+template <>
+loia::Optional<RepeatPlayCountPreset> TConv::try_from_xml<RepeatPlayCountPreset>(loia::StrView tag);
+template <>
+loia::Optional<AutoCustomHide> TConv::try_from_xml<AutoCustomHide>(loia::StrView tag);
+template <>
+loia::Optional<VoiceAssignment> TConv::try_from_xml<VoiceAssignment>(loia::StrView tag);
+template <>
+loia::Optional<AutoOnOff> TConv::try_from_xml<AutoOnOff>(loia::StrView tag);
+template <>
+loia::Optional<CapoParams::TransposeMode> TConv::try_from_xml<CapoParams::TransposeMode>(loia::StrView tag);
+template <>
+loia::Optional<PartialSpannerDirection> TConv::try_from_xml<PartialSpannerDirection>(loia::StrView tag);
+template <>
+loia::Optional<SymId> TConv::try_from_xml<SymId>(loia::StrView tag);
+template <>
+loia::Optional<Orientation> TConv::try_from_xml<Orientation>(loia::StrView tag);
+template <>
+loia::Optional<SharedLabelOrientation> TConv::try_from_xml<SharedLabelOrientation>(loia::StrView tag);
+template <>
+loia::Optional<NoteHeadType> TConv::try_from_xml<NoteHeadType>(loia::StrView tag);
+template <>
+loia::Optional<NoteHeadScheme> TConv::try_from_xml<NoteHeadScheme>(loia::StrView tag);
+template <>
+loia::Optional<InstrumentLabelVisibility> TConv::try_from_xml<InstrumentLabelVisibility>(loia::StrView tag);
+template <>
+loia::Optional<NoteHeadGroup> TConv::try_from_xml<NoteHeadGroup>(loia::StrView tag);
+template <>
+loia::Optional<ClefType> TConv::try_from_xml<ClefType>(loia::StrView tag);
+template <>
+loia::Optional<DynamicType> TConv::try_from_xml<DynamicType>(loia::StrView tag);
+template <>
+loia::Optional<DynamicSpeed> TConv::try_from_xml<DynamicSpeed>(loia::StrView tag);
+template <>
+loia::Optional<HookType> TConv::try_from_xml<HookType>(loia::StrView tag);
+template <>
+loia::Optional<LineType> TConv::try_from_xml<LineType>(loia::StrView tag);
+template <>
+loia::Optional<KeyMode> TConv::try_from_xml<KeyMode>(loia::StrView tag);
+template <>
+loia::Optional<JianpuNumbering> TConv::try_from_xml<JianpuNumbering>(loia::StrView tag);
+template <>
+loia::Optional<Key> TConv::try_from_xml<Key>(loia::StrView tag);
+template <>
+loia::Optional<TextStyleType> TConv::try_from_xml<TextStyleType>(loia::StrView tag);
+template <>
+loia::Optional<ChangeMethod> TConv::try_from_xml<ChangeMethod>(loia::StrView tag);
+template <>
+loia::Optional<AccidentalRole> TConv::try_from_xml<AccidentalRole>(loia::StrView tag);
+template <>
+loia::Optional<GuitarBendType> TConv::try_from_xml<GuitarBendType>(loia::StrView tag);
+template <>
+loia::Optional<NoteCaseType> TConv::try_from_xml<NoteCaseType>(loia::StrView tag);
+template <>
+loia::Optional<DurationType> TConv::try_from_xml<DurationType>(loia::StrView tag);
+template <>
+loia::Optional<PlayingTechniqueType> TConv::try_from_xml<PlayingTechniqueType>(loia::StrView tag);
+template <>
+loia::Optional<GradualTempoChangeType> TConv::try_from_xml<GradualTempoChangeType>(loia::StrView tag);
+template <>
+loia::Optional<OrnamentStyle> TConv::try_from_xml<OrnamentStyle>(loia::StrView tag);
+template <>
+loia::Optional<PlacementV> TConv::try_from_xml<PlacementV>(loia::StrView tag);
+template <>
+loia::Optional<PlacementH> TConv::try_from_xml<PlacementH>(loia::StrView tag);
+template <>
+loia::Optional<TextPlace> TConv::try_from_xml<TextPlace>(loia::StrView tag);
+template <>
+loia::Optional<DirectionV> TConv::try_from_xml<DirectionV>(loia::StrView tag);
+template <>
+loia::Optional<DirectionH> TConv::try_from_xml<DirectionH>(loia::StrView tag);
+template <>
+loia::Optional<LayoutBreakType> TConv::try_from_xml<LayoutBreakType>(loia::StrView tag);
+template <>
+loia::Optional<VeloType> TConv::try_from_xml<VeloType>(loia::StrView tag);
+template <>
+loia::Optional<BeamMode> TConv::try_from_xml<BeamMode>(loia::StrView tag);
+template <>
+loia::Optional<GlissandoStyle> TConv::try_from_xml<GlissandoStyle>(loia::StrView tag);
+template <>
+loia::Optional<BarLineType> TConv::try_from_xml<BarLineType>(loia::StrView tag);
+template <>
+loia::Optional<TremoloType> TConv::try_from_xml<TremoloType>(loia::StrView tag);
+template <>
+loia::Optional<TremoloBarType> TConv::try_from_xml<TremoloBarType>(loia::StrView tag);
+template <>
+loia::Optional<BracketType> TConv::try_from_xml<BracketType>(loia::StrView tag);
+template <>
+loia::Optional<ArpeggioType> TConv::try_from_xml<ArpeggioType>(loia::StrView tag);
+template <>
+loia::Optional<ChordLineType> TConv::try_from_xml<ChordLineType>(loia::StrView tag);
+template <>
+loia::Optional<GlissandoType> TConv::try_from_xml<GlissandoType>(loia::StrView tag);
+template <>
+loia::Optional<MarkerType> TConv::try_from_xml<MarkerType>(loia::StrView tag);
+template <>
+loia::Optional<StaffGroup> TConv::try_from_xml<StaffGroup>(loia::StrView tag);
+template <>
+loia::Optional<StaffTypes> TConv::try_from_xml<StaffTypes>(loia::StrView tag);
+template <>
+loia::Optional<TrillType> TConv::try_from_xml<TrillType>(loia::StrView tag);
+template <>
+loia::Optional<VibratoType> TConv::try_from_xml<VibratoType>(loia::StrView tag);
+template <>
+loia::Optional<ArticulationTextType> TConv::try_from_xml<ArticulationTextType>(loia::StrView tag);
+template <>
+loia::Optional<LyricsSyllabic> TConv::try_from_xml<LyricsSyllabic>(loia::StrView tag);
+template <>
+loia::Optional<LyricsDashSystemStart> TConv::try_from_xml<LyricsDashSystemStart>(loia::StrView tag);
+template <>
+loia::Optional<MeasureNumberPlacement> TConv::try_from_xml<MeasureNumberPlacement>(loia::StrView tag);
+template <>
+loia::Optional<InstrumentNamesAlign> TConv::try_from_xml<InstrumentNamesAlign>(loia::StrView tag);
+template <>
+loia::Optional<InstrumentNamesFormat> TConv::try_from_xml<InstrumentNamesFormat>(loia::StrView tag);
+
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<AlignH>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<AutoCustomHide>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<AutoOnOff>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<BarLineType>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<BeamMode>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<CapoParams::TransposeMode>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<ChangeMethod>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<ChordStylePreset>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<ClefType>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<DirectionH>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<DirectionV>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<DynamicSpeed>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<DynamicType>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<GlissandoStyle>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<GlissandoType>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<GradualTempoChangeType>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<InstrumentLabelVisibility>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<InstrumentNamesAlign>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<InstrumentNamesFormat>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<JianpuNumbering>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<Key>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<KeyMode>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<LayoutBreakType>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<LHTappingSymbol>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<LineType>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<LyricsDashSystemStart>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<MarkerType>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<MeasureNumberPlacement>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<NoteHeadGroup>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<NoteHeadScheme>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<NoteHeadType>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<NoteSpellingType>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<Orientation>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<OrnamentStyle>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<ParenthesesMode>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<PartialSpannerDirection>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<PlacementH>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<PlacementV>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<PlayingTechniqueType>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<RepeatPlayCountPreset>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<RHTappingSymbol>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<SharedLabelOrientation>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<TextPlace>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<TextStyleType>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<TieDotsPlacement>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<TiePlacement>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<TimeSigPlacement>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<TimeSigStyle>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<TimeSigVSMargin>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<VeloType>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<VibratoType>();
+template <>
+loia::Span<const loia::StrView> TConv::xml_tokens<VoiceAssignment>();
 } // namespace engrave::score
 
 export namespace engrave::score {

@@ -1,5 +1,5 @@
 // The read API: outline(), query() and get().  They answer from the live document
-// through the handle walk (handles.h), the property catalogue (pid_support.h) and
+// through the handle walk, the property catalogue and the value codec.
 // the value codec, and take the music the engine itself derives - the metadata, the
 // staves, the measures, the signatures - from the score code in
 // engrave/api/score/, so that a read says what the host's own tools said.
@@ -880,6 +880,9 @@ Result<QueryResult> Document::query(const Query &request) {
 Result<loia::Vec<PropertyRead>> Document::get(const Ref &target, const loia::Vec<loia::String> &props) {
     DocAccess::impl(*this).engine->check_thread();
     MasterScore &master = *DocAccess::impl(*this).master;
+    if (const auto *authored = loia::get_if<AuthoredTargetRef>(&target)) {
+        return api::read_authored_target(master, *authored, props);
+    }
     if (const auto *address = loia::get_if<Address>(&target)) {
         if (const auto *spanner_seg = loia::get_if<SpannerSegmentAddress>(address)) {
             const auto spanner = resolve(master, spanner_seg->spanner);

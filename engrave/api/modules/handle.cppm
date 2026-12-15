@@ -122,7 +122,17 @@ struct ElementAt {
     loia::Optional<loia::i32> index;
 };
 
-using Ref = loia::Variant<ElementId, Address, OpRef, MeasureIndex, StaffIndex, RelativePosition, PartIndex, ElementAt>;
+// An authored sub-element or decoration owned by a source element (e.g. a chord's
+// stem/hook/dot, a tuplet's number, a spanner's segment, a measure's number/spacer,
+// or a staff's bracket). Read and edited without requiring a layout pass.
+struct AuthoredTargetRef {
+    ElementId owner;
+    loia::String role;
+    loia::i32 ordinal = 0;
+    loia::i32 subordinal = 0;
+};
+
+using Ref = loia::Variant<ElementId, Address, OpRef, MeasureIndex, StaffIndex, RelativePosition, PartIndex, ElementAt, AuthoredTargetRef>;
 using EditAddress = loia::Variant<Address, RelativePosition>;
 using EntryAddress = loia::Variant<SegmentAddress, RelativePosition>;
 

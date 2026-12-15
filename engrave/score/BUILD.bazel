@@ -78,7 +78,10 @@ cc_module_library(
 
 cc_module_library(
     name = "engraving_types_property",
-    srcs = ["types/propertyvalue.cpp"],
+    srcs = [
+        "types/propertyspec.cpp",
+        "types/propertyvalue.cpp",
+    ],
     copts = ENGINE_COPTS,
     implementation_deps = MODULE_IMPL_DEPS.get("engraving_types_property", []),
     interface = "modules/types_property.cppm",
@@ -586,8 +589,10 @@ cc_module_library(
         "dom/drumset.cpp",
         "dom/durationelement.cpp",
         "dom/dynamic.cpp",
+        "dom/elementspec.cpp",
         "dom/engravingitem.cpp",
         "dom/engravingobject.cpp",
+        "dom/enumspec.cpp",
         "dom/excerpt.cpp",
         "dom/factory.cpp",
         "dom/figuredbass.cpp",

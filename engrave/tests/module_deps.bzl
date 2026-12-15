@@ -455,6 +455,18 @@ SRC_IMPORTS = {
             "loia",
             "loia.test",
         ],
+        "element_spec_test.cpp": [
+            "engrave",
+            "engrave.api.internal",
+            "engrave.base",
+            "engrave.fs",
+            "engrave.score.dom",
+            "engrave.score.editing",
+            "engrave.score.types",
+            "engrave.test_core",
+            "loia",
+            "loia.test",
+        ],
         "export_midi_test.cpp": [
             "engrave",
             "engrave.api.internal",

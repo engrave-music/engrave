@@ -154,7 +154,7 @@ cc_module_library(
             "api/audio.cpp",
             "api/soundfonts.cpp",
         ],
-    ) + ["api/pid_support.generated.inc"],
+    ),
     copts = ENGINE_COPTS,
     implementation_deps = MODULE_IMPL_DEPS.get("engrave_core_internal", []) + [
         "@cairo",

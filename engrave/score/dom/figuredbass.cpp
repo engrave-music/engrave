@@ -377,57 +377,37 @@ PropertyValue FiguredBassItem::get_property_impl(Pid property_id) const {
 }
 
 bool FiguredBassItem::set_property_impl(Pid property_id, const PropertyValue &v) {
-    int val = v.to_int();
     switch (property_id) {
-        case Pid::FBPREFIX:
-            if (val < int(Modifier::NONE) || val >= int(Modifier::NUMOF)) {
-                return false;
-            }
-            prefix_ = (Modifier) val;
+        case Pid::FBPREFIX: {
+            const int val = v.to_int();
+            if (val < int(Modifier::NONE) || val >= int(Modifier::NUMOF)) return false;
+            prefix_ = static_cast<Modifier>(val);
             break;
-        case Pid::FBDIGIT:
-            if (val < 1 || val > 9) {
-                return false;
-            }
+        }
+        case Pid::FBDIGIT: {
+            const int val = v.to_int();
+            if (val < 1 || val > 9) return false;
             digit_ = val;
             break;
-        case Pid::FBSUFFIX:
-            if (val < int(Modifier::NONE) || val >= int(Modifier::NUMOF)) {
-                return false;
-            }
-            suffix_ = (Modifier) val;
+        }
+        case Pid::FBSUFFIX: {
+            const int val = v.to_int();
+            if (val < int(Modifier::NONE) || val >= int(Modifier::NUMOF)) return false;
+            suffix_ = static_cast<Modifier>(val);
             break;
-        case Pid::FBCONTINUATIONLINE: cont_line_ = (ContLine) val; break;
+        }
+        case Pid::FBCONTINUATIONLINE: cont_line_ = static_cast<ContLine>(v.to_int()); break;
         case Pid::FBPARENTHESIS1:
-            if (val < int(Parenthesis::NONE) || val >= int(Parenthesis::NUMOF)) {
-                return false;
-            }
-            parenth_[0] = (Parenthesis) val;
-            break;
         case Pid::FBPARENTHESIS2:
-            if (val < int(Parenthesis::NONE) || val >= int(Parenthesis::NUMOF)) {
-                return false;
-            }
-            parenth_[1] = (Parenthesis) val;
-            break;
         case Pid::FBPARENTHESIS3:
-            if (val < int(Parenthesis::NONE) || val >= int(Parenthesis::NUMOF)) {
-                return false;
-            }
-            parenth_[2] = (Parenthesis) val;
-            break;
         case Pid::FBPARENTHESIS4:
-            if (val < int(Parenthesis::NONE) || val >= int(Parenthesis::NUMOF)) {
-                return false;
-            }
-            parenth_[3] = (Parenthesis) val;
+        case Pid::FBPARENTHESIS5: {
+            const int val = v.to_int();
+            if (val < int(Parenthesis::NONE) || val >= int(Parenthesis::NUMOF)) return false;
+            const loia::usize idx = static_cast<loia::usize>(static_cast<int>(property_id) - static_cast<int>(Pid::FBPARENTHESIS1));
+            parenth_[idx] = static_cast<Parenthesis>(val);
             break;
-        case Pid::FBPARENTHESIS5:
-            if (val < int(Parenthesis::NONE) || val >= int(Parenthesis::NUMOF)) {
-                return false;
-            }
-            parenth_[4] = (Parenthesis) val;
-            break;
+        }
         default: return EngravingItem::set_property_impl(property_id, v);
     }
     trigger_layout();

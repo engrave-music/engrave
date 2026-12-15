@@ -271,6 +271,9 @@ Result<Target> EditContext::target(const Ref &ref, loia::StrView field, Selector
             if (auto allowed = check_scope(**measure); !allowed) return loia::Unexpected(allowed.error());
             return Target{*segment, field};
         }
+        if (loia::holds_alternative<AuthoredTargetRef>(ref)) {
+            return fail(ErrorCode::INVALID_ARGUMENT, "an authored target reference is only accepted for property reads and edits");
+        }
         const auto id = loia::get<ElementId>(ref);
         const auto found = resolve(master_, id);
         if (!found) return loia::Unexpected(found.error());
