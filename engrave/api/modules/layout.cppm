@@ -26,7 +26,6 @@ struct LayoutDriftItem {
 };
 
 struct LayoutDrift {
-    bool has_baseline = false;
     loia::u64 baseline_revision = 0;
     loia::u64 current_revision = 0;
     loia::Vec<LayoutDriftItem> items;

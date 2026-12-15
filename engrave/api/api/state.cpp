@@ -300,9 +300,7 @@ void DocumentState::refresh_incremental_baselines() {
     if (!enable_incremental_layout) return;
     for (const auto *score : master->score_list()) {
         auto &inc = incremental_states[score];
-        if (score->layout_data_store()->layout_state.whole_count > 0 && !score->layout_data_store()->layout_state.dirty &&
-            score->layout_data_store()->layout_state.revision == geometry_generation &&
-            score->layout_data_store()->layout_state.font_generation == engine->font_generation && !score->pages().empty()) {
+        if (has_current_layout(*score) && score->layout_data_store()->layout_state.whole_count > 0 && !score->pages().empty()) {
             inc.baseline_sig = compute_layout_range_signature(*score, *engine);
             inc.footprint = {};
         }
@@ -429,10 +427,11 @@ Result<DocumentState::Snapshot> DocumentState::capture_snapshot(loia::Optional<l
     return snapshot;
 }
 
-Result<void> DocumentState::apply_restored_score(loia::Box<engrave::score::MasterScore> restored, const SnapshotMeta &meta,
-                                                 bool advance_revision) {
-    LayoutOutputs restored_outputs;
-    auto &score_master = *restored;
+Result<loia::Box<engrave::score::MasterScore>> DocumentState::load_snapshot(const Snapshot &snapshot) const {
+    auto restored = engrave::runtime::load_native_score(**engine->context, snapshot.bytes, "mscz", true);
+    if (!restored) return loia::Unexpected(Error{ErrorCode::IO, loia::format("cannot restore the snapshot: {}", restored.error().message)});
+    auto &score_master = **restored;
+    const auto &meta = snapshot.meta;
     const auto scores = score_master.score_list();
     if (scores.size() != meta.versions.size())
         return loia::Unexpected(Error{ErrorCode::IO, "the restored snapshot has a different number of linked scores"});
@@ -450,6 +449,31 @@ Result<void> DocumentState::apply_restored_score(loia::Box<engrave::score::Maste
     score_master.restore_runtime_tempo_state(meta.runtime_tempo);
     score_master.restore_source_revisions(meta.source_revision, meta.saved_revision);
     assign_missing_ids(score_master);
+    return loia::move(*restored);
+}
+
+Result<LayoutFingerprint> DocumentState::snapshot_layout(const Snapshot &snapshot, const ScoreSel &selection) const {
+    auto restored = load_snapshot(snapshot);
+    if (!restored) return loia::Unexpected(loia::move(restored.error()));
+    // Keep every layout callback and store local, including those for linked scores.
+    DocumentState scratch(engine, loia::move(*restored));
+    scratch.bind_layout_boundary(*scratch.master, scratch.layout_outputs);
+    const auto &master_score = *scratch.master;
+    auto selected = select_score(master_score, selection);
+    if (!selected) return loia::Unexpected(selected.error());
+    scratch.ensure_layout(**selected);
+    return capture_layout_fingerprint(**selected);
+}
+
+Result<void> DocumentState::restore_snapshot(const Snapshot &snapshot, bool advance_revision) {
+    if (advance_revision && revision == loia::max_value<loia::u64>())
+        return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "document revision exhausted"});
+    LayoutOutputs restored_outputs;
+    auto restored = load_snapshot(snapshot);
+    if (!restored) return loia::Unexpected(loia::move(restored.error()));
+    auto &score_master = **restored;
+    const auto &meta = snapshot.meta;
+    const auto scores = score_master.score_list();
     bind_layout_boundary(score_master, restored_outputs);
     ++geometry_generation;
     ++mix_generation;
@@ -460,22 +484,13 @@ Result<void> DocumentState::apply_restored_score(loia::Box<engrave::score::Maste
         score->invalidate_layout(engrave::score::Fraction(0, 1), engrave::score::Fraction(-1, 1));
     }
     // The old master needs its layout stores throughout DOM teardown.
-    master = loia::move(restored);
+    master = loia::move(*restored);
     layout_outputs.swap(restored_outputs);
     mixes = meta.mixes;
     revision = restored_revision;
     poisoned = false;
     reset_incremental_states();
-    for (auto &slot : layout_baselines) slot.cached_geometry_generation.reset();
     return {};
-}
-
-Result<void> DocumentState::restore_snapshot(const Snapshot &snapshot, bool advance_revision) {
-    if (advance_revision && revision == loia::max_value<loia::u64>())
-        return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "document revision exhausted"});
-    auto restored = engrave::runtime::load_native_score(**engine->context, snapshot.bytes, "mscz", true);
-    if (!restored) return loia::Unexpected(Error{ErrorCode::IO, loia::format("cannot restore the snapshot: {}", restored.error().message)});
-    return apply_restored_score(loia::move(*restored), snapshot.meta, advance_revision);
 }
 
 void DocumentState::rollback_score_checkpoint(engrave::score::ScoreCheckpoint checkpoint, loia::u64 saved_revision) {
@@ -495,7 +510,6 @@ void DocumentState::rollback_score_checkpoint(engrave::score::ScoreCheckpoint ch
     revision = saved_revision;
     poisoned = false;
     reset_incremental_states();
-    for (auto &slot : layout_baselines) slot.cached_geometry_generation.reset();
     score_master.eid_register()->end_id_diff();
     for (auto *score : live_scores) {
         score->layout_data_store()->layout_state.revision = geometry_generation;

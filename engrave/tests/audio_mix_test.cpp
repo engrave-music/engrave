@@ -143,7 +143,7 @@ TEST("AudioMix/CommitAndAtomicRollbackReuseLayout") {
     auto doc = blank_pair();
     REQUIRE(doc);
     REQUIRE((*doc)->layout());
-    REQUIRE((*doc)->capture_layout_baseline());
+    REQUIRE((*doc)->checkpoint("before-mix"));
     const auto revision = (*doc)->revision();
     const auto &master = read_test::master_of(**doc);
     const auto source = master.source_revision();
@@ -165,8 +165,9 @@ TEST("AudioMix/CommitAndAtomicRollbackReuseLayout") {
     CHECK(master.first_measure() == bar);
     CHECK(master.source_revision() == source);
     REQUIRE((*doc)->layout());
-    auto drift = (*doc)->layout_drift();
+    auto drift = (*doc)->layout_drift("before-mix");
     REQUIRE(drift);
+    CHECK(drift->baseline_revision == revision);
     CHECK(drift->current_revision == revision + 1);
     CHECK(drift->items.empty());
     const auto after = *(*doc)->layout_stats();

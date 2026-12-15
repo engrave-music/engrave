@@ -229,14 +229,14 @@ bool can_defer_note_entry(const MasterScore &master, const Batch &batch) {
     return true;
 }
 
-Result<Target> EditContext::property_target(const Ref &ref) const {
+Result<Target> TargetContext::property_target(const Ref &ref) const {
     if (loia::holds_alternative<MeasureIndex>(ref)) return target(ref, "target", Selector::MEASURE);
     if (loia::holds_alternative<StaffIndex>(ref)) return target(ref, "target", Selector::STAFF);
     if (loia::holds_alternative<PartIndex>(ref)) return target(ref, "target", Selector::PART);
     return target(ref, "target", Selector::ELEMENT);
 }
 
-Result<Target> EditContext::target(const Ref &ref, loia::StrView field, Selector selector) const {
+Result<Target> TargetContext::target(const Ref &ref, loia::StrView field, Selector selector) const {
     const auto prepare = [&]() -> Result<Target> {
         if (const auto *made = loia::get_if<OpRef>(&ref)) {
             if (made->op >= op_) {
@@ -296,7 +296,7 @@ Result<Target> EditContext::target(const Ref &ref, loia::StrView field, Selector
             const auto *segment = loia::get_if<SegmentAddress>(address);
             if (!segment) {
                 if (const auto *spanner_segment = loia::get_if<SpannerSegmentAddress>(address)) {
-                    const auto spanner = resolve(master_, spanner_segment->spanner);
+                    const auto spanner = resolve(source_, spanner_segment->spanner);
                     if (!spanner) return loia::Unexpected(spanner.error());
                     if (!spanner->object->is_spanner())
                         return fail(ErrorCode::INVALID_ARGUMENT, "a spanner segment address names a spanner");
@@ -305,7 +305,7 @@ Result<Target> EditContext::target(const Ref &ref, loia::StrView field, Selector
                             engrave::score::spanner_segment_bound(*engrave::score::to_spanner(spanner->object)))
                         return fail(ErrorCode::STALE_HANDLE, "the requested segment is outside the spanner");
                 } else {
-                    const auto found = resolve(master_, *address);
+                    const auto found = resolve(source_, *address);
                     if (!found) return loia::Unexpected(found.error());
                 }
                 return fail(ErrorCode::INVALID_ARGUMENT, "layout builds this element; it cannot be edited");
@@ -315,7 +315,7 @@ Result<Target> EditContext::target(const Ref &ref, loia::StrView field, Selector
             if (segment->voice < 0) return fail(ErrorCode::INVALID_ARGUMENT, "the voice index must be nonnegative");
             if (static_cast<loia::usize>(segment->voice) >= engrave::score::voices)
                 return past_end(PositionError::Kind::VOICE, segment->voice, engrave::score::voices, ErrorCode::INVALID_ARGUMENT);
-            const auto measure = segment_measure(master_, *segment);
+            const auto measure = segment_measure(source_, *segment);
             if (!measure) return loia::Unexpected(measure.error());
             if (auto allowed = check_scope(**measure); !allowed) return loia::Unexpected(allowed.error());
             return Target{*segment, field};
@@ -324,15 +324,15 @@ Result<Target> EditContext::target(const Ref &ref, loia::StrView field, Selector
             return fail(ErrorCode::INVALID_ARGUMENT, "an authored target reference is only accepted for property reads and edits");
         }
         const auto id = loia::get<ElementId>(ref);
-        const auto found = resolve(master_, id);
+        const auto found = resolve(source_, id);
         if (!found) return loia::Unexpected(found.error());
         if (auto allowed = check_scope(*found->object); !allowed) return loia::Unexpected(allowed.error());
-        return Target{id, field, found->object, epoch_, master_.eid_register()->handle_of(found->object)};
+        return Target{id, field, found->object, epoch_, source_.eid_register()->handle_of(found->object)};
     };
     return in_field(prepare(), field);
 }
 
-Result<Target> EditContext::position_target(const EditAddress &at, bool chord_rest_only) const {
+Result<Target> TargetContext::position_target(const EditAddress &at, bool chord_rest_only) const {
     if (const auto *relative = loia::get_if<RelativePosition>(&at)) return target(*relative, "at", Selector::POSITION);
     const auto &address = loia::get<Address>(at);
     const auto *segment = loia::get_if<SegmentAddress>(&address);
@@ -342,11 +342,11 @@ Result<Target> EditContext::position_target(const EditAddress &at, bool chord_re
     return target(address, "at");
 }
 
-Result<Target> EditContext::position_target(const EntryAddress &at) const {
+Result<Target> TargetContext::position_target(const EntryAddress &at) const {
     return loia::visit([this](const auto &value) { return position_target(EditAddress{value}, true); }, at);
 }
 
-Result<Target> EditContext::target(const MarkAnchor &anchor, loia::StrView field, Selector selector) const {
+Result<Target> TargetContext::target(const MarkAnchor &anchor, loia::StrView field, Selector selector) const {
     Result<Target> made = Target{};
     if (anchor.grace && anchor.grace->chord) {
         made = target(Ref{*anchor.grace->chord}, field, selector);
@@ -366,7 +366,7 @@ Result<Target> EditContext::target(const MarkAnchor &anchor, loia::StrView field
     return made;
 }
 
-Result<EngravingObject *> EditContext::narrowed(const Target &target, EngravingObject *object) const {
+Result<EngravingObject *> TargetContext::narrowed(const Target &target, EngravingObject *object) const {
     if (!target.grace || !object) return object;
     if (!object->is_chord()) return fail(ErrorCode::EDIT_REJECTED, "a grace attachment requires a principal chord");
     const auto *chord = engrave::score::to_chord(object);
@@ -376,24 +376,24 @@ Result<EngravingObject *> EditContext::narrowed(const Target &target, EngravingO
     return fail(ErrorCode::EDIT_REJECTED, "the requested grace chord is missing on that side");
 }
 
-Result<void> EditContext::check_scope(const EngravingObject &object) const {
+Result<void> TargetContext::check_scope(const EngravingObject &object) const {
     if (scoped_score_ && object.score() != scoped_score_)
         return fail(ErrorCode::INVALID_ARGUMENT, "the operand belongs to a different score than the batch scope");
     return {};
 }
 
-Result<engrave::score::Measure *> EditContext::measure_at(MeasureIndex index, engrave::score::Score *ordinal_score) const {
-    auto &score = ordinal_score ? *ordinal_score : scoped_score_ ? *scoped_score_ : master_;
+Result<engrave::score::Measure *> TargetContext::measure_at(MeasureIndex index, engrave::score::Score *ordinal_score) const {
+    const auto &score = target_score(ordinal_score);
     auto *measure = score.first_measure();
     for (loia::i32 i = 0; measure && i < index.index; ++i) measure = measure->next_measure();
     if (measure) return measure;
     return past_end(PositionError::Kind::MEASURE, index.index, score.nmeasures(), ErrorCode::EDIT_REJECTED);
 }
 
-Result<Position> EditContext::position(const Target &target) const {
+Result<Position> TargetContext::position(const Target &target) const {
     const auto locate = [&]() -> Result<Position> {
         if (const auto *address = loia::get_if<SegmentAddress>(&target.ref)) {
-            const auto measure = segment_measure(master_, *address);
+            const auto measure = segment_measure(source_, *address);
             if (!measure) return loia::Unexpected(measure.error());
             if (auto allowed = check_scope(**measure); !allowed) return loia::Unexpected(allowed.error());
             if ((*measure)->score()->read_only() || id_class(**measure) == IdClass::LAYOUT)
@@ -407,7 +407,7 @@ Result<Position> EditContext::position(const Target &target) const {
         Result<engrave::score::Measure *> measure = nullptr;
         if (const auto *named = loia::get_if<MeasurePosition>(&target.ref)) {
             relative = {{}, named->staff, named->voice, named->offset};
-            const auto found = resolve(master_, named->measure);
+            const auto found = resolve(source_, named->measure);
             if (!found) return loia::Unexpected(found.error());
             if (!found->object->is_measure()) return fail(ErrorCode::INVALID_ARGUMENT, "the position must name a measure");
             if (auto allowed = check_scope(*found->object); !allowed) return loia::Unexpected(allowed.error());
@@ -452,7 +452,7 @@ Result<Position> EditContext::position(const Target &target) const {
     return result;
 }
 
-Result<engrave::score::Segment *> EditContext::segment(const Position &position, const Target &target, bool allow_missing) const {
+Result<engrave::score::Segment *> TargetContext::segment(const Position &position, const Target &target, bool allow_missing) const {
     const auto locate = [&]() -> Result<engrave::score::Segment *> {
         const bool relative = !loia::holds_alternative<SegmentAddress>(target.ref);
         bool ambiguous = false;
@@ -472,7 +472,7 @@ Result<engrave::score::Segment *> EditContext::segment(const Position &position,
     return in_field(locate(), target.field);
 }
 
-Result<SegmentTrack> EditContext::segment_track(const Target &target) const {
+Result<SegmentTrack> TargetContext::segment_track(const Target &target) const {
     const auto at = position(target);
     if (!at) return loia::Unexpected(at.error());
     const auto found = segment(*at, target);
@@ -480,7 +480,7 @@ Result<SegmentTrack> EditContext::segment_track(const Target &target) const {
     return SegmentTrack{*found, engrave::score::staff2track(at->address.staff, at->address.voice)};
 }
 
-Result<engrave::score::ChordRest *> EditContext::chord_rest_at(const Target &target) const {
+Result<engrave::score::ChordRest *> TargetContext::chord_rest_at(const Target &target) const {
     EngravingObject *item = nullptr;
     if (target.is_position()) {
         const auto at = segment_track(target);
@@ -501,7 +501,7 @@ Result<engrave::score::ChordRest *> EditContext::chord_rest_at(const Target &tar
     return fail(code, loia::format("{}: a chord or rest is required at the requested position", target.field));
 }
 
-Result<EngravingObject *> EditContext::object(const Target &target, engrave::score::Score *ordinal_score) const {
+Result<EngravingObject *> TargetContext::object(const Target &target, engrave::score::Score *ordinal_score) const {
     if (target.is_position()) {
         const auto found = segment_track(target);
         if (!found) return loia::Unexpected(found.error());
@@ -509,7 +509,7 @@ Result<EngravingObject *> EditContext::object(const Target &target, engrave::sco
     }
     const auto locate = [&]() -> Result<EngravingObject *> {
         if (const auto *part = loia::get_if<PartIndex>(&target.ref)) {
-            const auto &parts = (ordinal_score ? *ordinal_score : scoped_score_ ? *scoped_score_ : master_).parts();
+            const auto &parts = target_score(ordinal_score).parts();
             if (static_cast<loia::usize>(part->index) >= parts.size())
                 return fail(ErrorCode::EDIT_REJECTED, "part index outside the score");
             return parts[part->index];
@@ -525,27 +525,27 @@ Result<EngravingObject *> EditContext::object(const Target &target, engrave::sco
             return *found;
         }
         if (const auto *staff = loia::get_if<StaffIndex>(&target.ref)) {
-            auto &score = scoped_score_ ? *scoped_score_ : master_;
+            const auto &score = target_score();
             if (static_cast<loia::usize>(staff->index) >= score.nstaves())
                 return past_end(PositionError::Kind::STAFF, staff->index, score.nstaves(), ErrorCode::EDIT_REJECTED);
-            return score.staff(staff->index);
+            return score.staves()[staff->index];
         }
         if (const auto *made = loia::get_if<OpRef>(&target.ref)) {
             const auto &list = created_[made->op];
             if (made->item >= list.size()) {
                 return fail(ErrorCode::INVALID_ARGUMENT, "the earlier operation did not create the requested element");
             }
-            EngravingObject *object = master_.eid_register()->live_item(list[made->item]);
+            EngravingObject *object = source_.eid_register()->live_item(list[made->item]);
             if (!object) {
                 return fail(ErrorCode::STALE_HANDLE, "the element created by the earlier operation is no longer part of the score");
             }
             return object;
         }
         if (target.epoch == epoch_) {
-            if (auto *object = master_.eid_register()->live_item(target.handle)) return object;
+            if (auto *object = source_.eid_register()->live_item(target.handle)) return object;
             return fail(ErrorCode::STALE_HANDLE, "the prepared source element is no longer live");
         }
-        const auto again = resolve(master_, loia::get<ElementId>(target.ref));
+        const auto again = resolve(source_, loia::get<ElementId>(target.ref));
         if (!again) return loia::Unexpected(again.error());
         return again->object;
     };
@@ -563,19 +563,23 @@ Result<EngravingObject *> EditContext::object(const Target &target, engrave::sco
     return in_field(loia::move(found), target.field);
 }
 
-Result<ScoreSel> EditContext::style_selection(const loia::Optional<ScoreSel> &selection) const {
+Result<ScoreSel> TargetContext::style_selection(const loia::Optional<ScoreSel> &selection) const {
     if (scope_ && selection && selection->excerpt != scope_->excerpt)
         return fail(ErrorCode::INVALID_ARGUMENT, "score: the style selection conflicts with the batch scope");
     return selection ? *selection : scope_.value_or(ScoreSel{});
 }
 
-Result<engrave::score::Score *> EditContext::score(const ScoreSel &selection) const {
-    auto selected = select_score(master_, selection);
+static auto checked_score(auto &master, const ScoreSel &selection) -> decltype(select_score(master, selection)) {
+    auto selected = select_score(master, selection);
     if (!selected) return selected;
     if (selection.excerpt && (*selected)->is_master()) return fail(ErrorCode::INVALID_ARGUMENT, "the selection must identify an excerpt");
     if ((*selected)->read_only()) return fail(ErrorCode::INVALID_ARGUMENT, "the selected score is read-only");
     return selected;
 }
+
+Result<const engrave::score::Score *> TargetContext::score(const ScoreSel &selection) const { return checked_score(source_, selection); }
+
+Result<engrave::score::Score *> EditContext::score(const ScoreSel &selection) const { return checked_score(master_, selection); }
 
 void EditContext::created(EngravingObject *object) {
     created_[op_].push_back(object ? master_.eid_register()->enroll(*object) : engrave::score::SourceHandle{});

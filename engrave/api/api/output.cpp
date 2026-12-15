@@ -207,17 +207,20 @@ loia::Optional<Result<RenderOutput>> render_png_pages(engrave::runtime::EngineCo
 } // namespace
 
 Result<loia::i32> Document::page_count(const ScoreSel &selection) {
-    DocAccess::impl(*this).engine->check_thread();
-    const Result<engrave::score::Score *> selected = select_score(*DocAccess::impl(*this).master, selection);
+    auto &document = DocAccess::impl(*this);
+    document.engine->check_thread();
+    const auto &master = *document.master;
+    const auto selected = select_score(master, selection);
     if (!selected) return loia::Unexpected(selected.error());
-    DocAccess::impl(*this).ensure_layout(**selected);
+    document.ensure_layout(**selected);
     return static_cast<loia::i32>((*selected)->npages());
 }
 
 Result<loia::Vec<PageLayout>> Document::layout(const ScoreSel &selection) {
     auto &document = DocAccess::impl(*this);
     document.engine->check_thread();
-    LOIA_TRY_LET(auto *score, select_score(*document.master, selection));
+    const auto &master = *document.master;
+    LOIA_TRY_LET(const auto *score, select_score(master, selection));
     document.ensure_layout(*score);
     loia::Vec<PageLayout> pages;
     loia::i32 next_measure = 0;

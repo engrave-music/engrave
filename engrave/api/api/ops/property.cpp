@@ -68,7 +68,7 @@ struct ResolvedAuthored {
     AuthoredTarget target;
 };
 
-Result<ResolvedAuthored> resolve_authored_target(MasterScore &master, const AuthoredTargetRef &ref) {
+Result<ResolvedAuthored> resolve_authored_target(const MasterScore &master, const AuthoredTargetRef &ref) {
     if (ref.ordinal < 0 || ref.subordinal < 0) return invalid("authored target ordinal and subordinal must be nonnegative");
     const auto resolved = resolve(master, ref.owner);
     if (!resolved) return loia::Unexpected(resolved.error());
@@ -139,7 +139,7 @@ Result<EngravingObject *> settable_object(const EditContext &context, const Targ
 
 } // namespace
 
-Result<loia::Vec<PropertyRead>> read_authored_target(MasterScore &master, const AuthoredTargetRef &ref,
+Result<loia::Vec<PropertyRead>> read_authored_target(const MasterScore &master, const AuthoredTargetRef &ref,
                                                      const loia::Vec<loia::String> &props) {
     const auto resolved = resolve_authored_target(master, ref);
     if (!resolved) return loia::Unexpected(resolved.error());

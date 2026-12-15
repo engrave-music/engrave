@@ -62,6 +62,17 @@ Result<void> Document::checkpoint(loia::StrView name, loia::Optional<loia::FnRef
     if (!captured) return loia::Unexpected(captured.error());
     const auto byte_count = captured->byte_count;
     DocumentState::Checkpoint saved{.name = loia::String(name), .snapshot = loia::move(*captured), .byte_count = byte_count};
+    for (const auto *score : st.master->score_list()) {
+        if (!st.has_current_layout(*score)) continue;
+        if (cancelled && (*cancelled)()) return fail(ErrorCode::CANCELLED, "snapshot capture cancelled");
+        auto fingerprint = capture_layout_fingerprint(*score);
+        if (!fingerprint) return loia::Unexpected(loia::move(fingerprint.error()));
+        // estimated_bytes already includes the fingerprint object itself.
+        const auto bytes = sizeof(CheckpointLayout) - sizeof(LayoutFingerprint) + fingerprint->estimated_bytes;
+        if (bytes > available - saved.byte_count) return fail(ErrorCode::RESOURCE_LIMIT, "checkpoint byte limit exceeded");
+        saved.byte_count += bytes;
+        saved.layouts.push_back({selection_of(*score).excerpt, st.engine->font_generation, loia::move(*fingerprint)});
+    }
     auto found =
         loia::find_if(st.checkpoints.begin(), st.checkpoints.end(), [name](const DocumentState::Checkpoint &c) { return c.name == name; });
     if (found == st.checkpoints.end())
@@ -244,7 +255,7 @@ Result<DocumentMix> Document::audio_mix(const ScoreSel &selection) const {
     return state.mix_for(selection, state.mixes.as_span());
 }
 
-Result<AudioTracks> Document::audio_tracks(const ScoreSel &selection) {
+Result<AudioTracks> Document::audio_tracks(const ScoreSel &selection) const {
     auto mix = audio_mix(selection);
     if (!mix) return loia::Unexpected(mix.error());
     auto selected = select_score(*DocAccess::impl(*this).master, selection);
@@ -280,89 +291,41 @@ Result<EditResult> Document::write_phrase(const Phrase &phrase, const EditOption
     return edit(batch, options);
 }
 
-Result<void> Document::capture_layout_baseline(const ScoreSel &selection) {
+Result<LayoutDrift> Document::layout_drift(loia::StrView checkpoint_name, const ScoreSel &selection) {
     auto &st = *impl_->state;
     st.engine->check_thread();
-    auto selected = select_score(*st.master, selection);
+    const auto &checkpoints = st.checkpoints;
+    const auto checkpoint =
+        loia::find_if(checkpoints.begin(), checkpoints.end(), [&](const auto &entry) { return entry.name == checkpoint_name; });
+    if (checkpoint == checkpoints.end()) return fail(ErrorCode::NOT_FOUND, "checkpoint not found");
+    const auto &master = *st.master;
+    auto selected = select_score(master, selection);
     if (!selected) return loia::Unexpected(selected.error());
-    st.ensure_layout(**selected);
-    auto fp = capture_layout_fingerprint(**selected);
-    if (!fp) return loia::Unexpected(loia::move(fp.error()));
 
-    const auto key = selection.excerpt;
-    auto found = loia::find_if(st.layout_baselines.begin(), st.layout_baselines.end(),
-                               [&](const LayoutBaselineSlot &slot) { return slot.excerpt == key; });
-    LayoutBaselineSlot updated;
-    updated.excerpt = key;
-    updated.baseline_revision = st.revision;
-    updated.baseline_font_generation = st.engine->font_generation;
-    updated.baseline = loia::move(*fp);
-    updated.cached_geometry_generation = st.geometry_generation;
-    updated.cached_font_generation = st.engine->font_generation;
-    if (found == st.layout_baselines.end())
-        st.layout_baselines.push_back(loia::move(updated));
-    else
-        *found = loia::move(updated);
-    return {};
-}
-
-Result<LayoutDrift> Document::layout_drift(const ScoreSel &selection, bool rebase) {
-    auto &st = *impl_->state;
-    st.engine->check_thread();
-    auto selected = select_score(*st.master, selection);
-    if (!selected) return loia::Unexpected(selected.error());
-    auto &score = **selected;
-
-    const auto key = selection.excerpt;
-    auto found = loia::find_if(st.layout_baselines.begin(), st.layout_baselines.end(),
-                               [&](const LayoutBaselineSlot &slot) { return slot.excerpt == key; });
-    if (found == st.layout_baselines.end()) {
-        if (rebase) {
-            if (auto captured = capture_layout_baseline(selection); !captured) return loia::Unexpected(captured.error());
-        }
-        return LayoutDrift{.has_baseline = false, .baseline_revision = 0, .current_revision = st.revision};
-    }
-
-    if (!rebase && found->cached_geometry_generation && *found->cached_geometry_generation == st.geometry_generation &&
-        found->cached_font_generation == st.engine->font_generation && !score.layout_data_store()->layout_state.dirty) {
-        return LayoutDrift{
-            .has_baseline = true,
-            .baseline_revision = found->baseline_revision,
-            .current_revision = st.revision,
-            .items = found->cached_items,
-        };
-    }
-
-    st.ensure_layout(score);
-    auto current = capture_layout_fingerprint(score);
-    if (!current) return loia::Unexpected(loia::move(current.error()));
-    auto items = diff_layout_fingerprints(found->baseline, *current);
-    const loia::u64 old_baseline_rev = found->baseline_revision;
-
-    if (rebase) {
-        found->baseline = loia::move(*current);
-        found->baseline_revision = st.revision;
-        found->baseline_font_generation = st.engine->font_generation;
-        found->cached_geometry_generation = st.geometry_generation;
-        found->cached_font_generation = st.engine->font_generation;
-        found->cached_items.clear();
-    } else {
-        found->cached_geometry_generation = st.geometry_generation;
-        found->cached_font_generation = st.engine->font_generation;
-        found->cached_items = items;
-    }
-    return LayoutDrift{
-        .has_baseline = true,
-        .baseline_revision = old_baseline_rev,
-        .current_revision = st.revision,
-        .items = loia::move(items),
+    const auto &layouts = checkpoint->layouts;
+    const auto saved = loia::find_if(layouts.begin(), layouts.end(), [&](const CheckpointLayout &entry) {
+        return entry.excerpt == selection.excerpt && entry.font_generation == st.engine->font_generation;
+    });
+    const auto compare = [&](const LayoutFingerprint &baseline) -> Result<LayoutDrift> {
+        st.ensure_layout(**selected);
+        auto current = capture_layout_fingerprint(**selected);
+        if (!current) return loia::Unexpected(loia::move(current.error()));
+        return LayoutDrift{.baseline_revision = checkpoint->snapshot.meta.revision,
+                           .current_revision = st.revision,
+                           .items = diff_layout_fingerprints(baseline, *current)};
     };
+    if (saved != layouts.end()) return compare(saved->fingerprint);
+    auto baseline = st.snapshot_layout(checkpoint->snapshot, selection);
+    if (!baseline) return loia::Unexpected(loia::move(baseline.error()));
+    return compare(*baseline);
 }
 
 Result<loia::Vec<LockConflict>> Document::preview_lock_systems(const LockSystems &op) {
-    auto &st = *impl_->state;
-    st.engine->check_thread();
-    return api::preview_lock_systems(st, op);
+    return api::preview_lock_systems(DocumentRead{*impl_->state}, op);
+}
+
+Result<loia::Vec<LockConflict>> Document::preview_lock_systems(const LockSystems &op) const {
+    return api::preview_lock_systems(DocumentRead{*impl_->state}, op);
 }
 
 void Document::set_incremental_layout(bool enabled) {

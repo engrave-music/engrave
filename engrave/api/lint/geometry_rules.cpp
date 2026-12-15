@@ -32,7 +32,7 @@ bool boxes_overlap(const RectF &a, const RectF &b, double eps) noexcept {
 
 } // namespace
 
-loia::Vec<LintFinding> geometry_findings(Score &score, int first, int last) {
+loia::Vec<LintFinding> geometry_findings(const Score &score, int first, int last) {
     loia::Vec<LintFinding> result;
     auto *store = score.layout_data_store();
     if (!store) return result;

@@ -4,6 +4,7 @@
 import loia;
 import loia.test;
 import engrave;
+import engrave.api.internal;
 import engrave.score.types;
 import engrave.score.dom;
 import engrave.score.editing;
@@ -15,7 +16,7 @@ using namespace music_api_test;
 
 namespace {
 
-loia::u64 total_layouts(Document &doc, const ScoreSel &sel = {}) {
+loia::u64 total_layouts(const Document &doc, const ScoreSel &sel = {}) {
     auto stats = doc.layout_stats(sel);
     CHECK(stats);
     if (!stats) return 0;
@@ -26,16 +27,159 @@ bool has_drift(const LayoutDrift &drift, DriftKind kind) {
     return any_of_in(drift.items, [kind](const LayoutDriftItem &item) { return item.kind == kind; });
 }
 
+void check_cold_drift(Document &doc, const LayoutDrift &warm) {
+    const auto layouts = total_layouts(doc);
+    const auto cold = doc.layout_drift("cold");
+    REQUIRE(cold);
+    CHECK(total_layouts(doc) == layouts);
+    CHECK(cold->baseline_revision == warm.baseline_revision);
+    CHECK(cold->current_revision == warm.current_revision);
+    REQUIRE(cold->items.size() == warm.items.size());
+    for (loia::usize i = 0; i < warm.items.size(); ++i) {
+        const auto &a = cold->items[i];
+        const auto &b = warm.items[i];
+        CHECK(a.kind == b.kind);
+        CHECK(a.at == b.at);
+        CHECK(a.end == b.end);
+        CHECK(a.element == b.element);
+        CHECK(a.detail == b.detail);
+    }
+}
+
 bool has_conflict(const loia::Vec<LockConflict> &conflicts, LockConflictKind kind) {
     return any_of_in(conflicts, [kind](const LockConflict &c) { return c.kind == kind; });
 }
 
 } // namespace
 
+TEST("LayoutDrift/ColdCheckpointIsIsolatedAndRepeatable") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    const Document &source = **doc;
+    const auto &state = DocAccess::impl(source);
+    const auto *master = state.master.get();
+    const auto *output = master->layout_data_store();
+    const auto revision = source.revision();
+    const auto ids = source.measure_ids();
+    REQUIRE((ids && ids->size() == 2u));
+    REQUIRE(source.outline());
+    REQUIRE(source.query({}));
+    REQUIRE(source.get(MeasureIndex{0}));
+    REQUIRE(source.read_music({}));
+    REQUIRE(source.audio_mix());
+    REQUIRE(source.audio_tracks());
+    REQUIRE(source.lint());
+    REQUIRE(source.preview_lock_systems({.unlock = true}));
+    CHECK(!source.query({.layout_boxes = true}));
+    CHECK(!source.get(Address{PageAddress{}}));
+    CHECK(!source.lint({.geometry = true}));
+    CHECK(!source.preview_lock_systems({}));
+    REQUIRE((*doc)->checkpoint("cold"));
+    const auto bytes = state.checkpoints.front().snapshot.bytes;
+    CHECK(state.checkpoints.front().layouts.empty());
+    CHECK(total_layouts(source) == 0u);
+    REQUIRE(!refused((*doc)->edit(make_batch(SetLayoutBreak{MeasureIndex{0}, "line", true}))));
+    const auto edited_revision = source.revision();
+    const auto source_revision = master->source_revision();
+    CHECK(total_layouts(source) == 0u);
+
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        auto drift = (*doc)->layout_drift("cold");
+        REQUIRE(drift);
+        CHECK(drift->baseline_revision == revision);
+        CHECK(drift->current_revision == edited_revision);
+        REQUIRE(drift->items.size() == 2u);
+        for (loia::usize i = 0; i < 2; ++i) {
+            const auto &item = drift->items[i];
+            CHECK(item.kind == DriftKind::SYSTEM_BOUNDARY_MOVED);
+            CHECK(item.at.measure == (*ids)[i]);
+            REQUIRE(item.end);
+            CHECK(item.end->measure == (*ids)[i]);
+        }
+        CHECK(total_layouts(source) == 1u);
+        REQUIRE(state.master.get() == master);
+        CHECK(master->source_revision() == source_revision);
+        CHECK(source.revision() == edited_revision);
+        CHECK(master->layout_data_store() == output);
+        CHECK(state.layout_outputs.size() == 1u);
+        CHECK(state.checkpoints.front().snapshot.bytes == bytes);
+        CHECK(state.checkpoints.front().layouts.empty());
+    }
+    REQUIRE((*doc)->restore_checkpoint("cold"));
+    const auto restored = (*doc)->layout_drift("cold");
+    REQUIRE(restored);
+    CHECK(restored->items.empty());
+}
+
+TEST("LayoutDrift/CheckpointBudgetAndFontGeneration") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    auto &state = DocAccess::impl(**doc);
+    REQUIRE((*doc)->checkpoint("saved"));
+    const auto cold_bytes = state.checkpoints.front().byte_count;
+    REQUIRE((*doc)->layout());
+    state.checkpoint_byte_limit = cold_bytes;
+    auto rejected = (*doc)->checkpoint("saved");
+    REQUIRE(!rejected);
+    CHECK(rejected.error().code == ErrorCode::RESOURCE_LIMIT);
+    CHECK(state.checkpoints.front().layouts.empty());
+    CHECK(state.checkpoints.front().byte_count == cold_bytes);
+    state.checkpoint_byte_limit += 4096;
+    REQUIRE((*doc)->checkpoint("saved"));
+    const auto &entry = state.checkpoints.front();
+    REQUIRE(entry.layouts.size() == 1u);
+    const auto &saved = entry.layouts.front();
+    CHECK(entry.byte_count >= entry.snapshot.byte_count + saved.fingerprint.estimated_bytes);
+    CHECK(saved.font_generation == state.engine->font_generation);
+
+    // Simulate a font reload. Neither the old fingerprint nor its generation is rewritten.
+    const auto original_generation = state.engine->font_generation;
+    ++state.engine->font_generation;
+    const auto drift = (*doc)->layout_drift("saved");
+    state.engine->font_generation = original_generation;
+    REQUIRE(drift);
+    CHECK(drift->items.empty());
+    CHECK(saved.font_generation == original_generation);
+    CHECK(total_layouts(**doc) == 2u);
+}
+
+TEST("LayoutDrift/ExcerptAndMasterAreIndependent") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    const auto part = (*doc)->outline()->parts.front().id;
+    REQUIRE(!refused((*doc)->edit(make_batch(GenerateExcerpts{loia::Vec<Ref>::of(Ref{part})}))));
+    const ScoreSel excerpt{(*doc)->outline()->excerpts.front().id};
+    REQUIRE((*doc)->layout(excerpt));
+    REQUIRE((*doc)->checkpoint("part"));
+    const auto &state = DocAccess::impl(**doc);
+    REQUIRE(state.checkpoints.front().layouts.size() == 1u);
+    CHECK(state.checkpoints.front().layouts.front().excerpt == excerpt.excerpt);
+    CHECK(total_layouts(**doc) == 0u);
+    CHECK(total_layouts(**doc, excerpt) == 1u);
+    const auto warm = (*doc)->layout_drift("part", excerpt);
+    REQUIRE(warm);
+    CHECK(warm->items.empty());
+    const auto cold = (*doc)->layout_drift("part");
+    REQUIRE(cold);
+    CHECK(cold->items.empty());
+    CHECK(total_layouts(**doc) == 1u);
+    CHECK(total_layouts(**doc, excerpt) == 1u);
+
+    REQUIRE(!refused((*doc)->edit(make_batch(single(0, 60)))));
+    REQUIRE((*doc)->checkpoint("dirty"));
+    CHECK(state.checkpoints.back().layouts.empty());
+    CHECK(total_layouts(**doc, excerpt) == 1u);
+    const auto dirty = (*doc)->layout_drift("dirty", excerpt);
+    REQUIRE(dirty);
+    CHECK(dirty->items.empty());
+    CHECK(total_layouts(**doc, excerpt) == 2u);
+    CHECK(total_layouts(**doc) == 1u);
+}
+
 TEST("LayoutDrift/AllSevenDriftKindsAndZeroLayoutOnEdit") {
     using namespace engrave::score;
 
-    // 1. SYSTEM_BOUNDARY_MOVED & PAGE_BOUNDARY_MOVED + zero-layout-on-edit + caching + rebase
+    // 1. SYSTEM_BOUNDARY_MOVED & PAGE_BOUNDARY_MOVED + zero-layout-on-edit + geometry reuse + rebase
     {
         auto doc = open_fixture(piano_score_xml(R"(
 <Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
@@ -45,20 +189,20 @@ TEST("LayoutDrift/AllSevenDriftKindsAndZeroLayoutOnEdit") {
 <Measure><voice><Chord><durationType>whole</durationType><Note><pitch>65</pitch><tpc>13</tpc></Note></Chord></voice></Measure>)"));
         REQUIRE(doc);
 
-        // Before baseline: has_baseline == false, zero layouts.
-        auto empty_drift = (*doc)->layout_drift();
-        REQUIRE(empty_drift);
-        CHECK(!empty_drift->has_baseline);
+        auto missing = (*doc)->layout_drift("nonexistent");
+        REQUIRE(!missing);
+        CHECK(missing.error().code == ErrorCode::NOT_FOUND);
         CHECK(total_layouts(**doc) == 0u);
 
-        REQUIRE((*doc)->capture_layout_baseline());
+        REQUIRE((*doc)->layout());
         const auto after_baseline = total_layouts(**doc);
-        CHECK(after_baseline == 1u);
+        const auto revision = (*doc)->revision();
+        REQUIRE((*doc)->checkpoint("before"));
+        CHECK(total_layouts(**doc) == after_baseline);
+        REQUIRE(DocAccess::impl(**doc).checkpoints.front().layouts.size() == 1u);
 
-        // Unchanged score: cached drift is empty and does not trigger relayout.
-        auto clean = (*doc)->layout_drift();
+        auto clean = (*doc)->layout_drift("before");
         REQUIRE(clean);
-        CHECK(clean->has_baseline);
         CHECK(clean->items.empty());
         CHECK(total_layouts(**doc) == after_baseline);
 
@@ -67,26 +211,25 @@ TEST("LayoutDrift/AllSevenDriftKindsAndZeroLayoutOnEdit") {
         REQUIRE(!refused(edit1));
         CHECK(total_layouts(**doc) == after_baseline);
 
-        auto drift1 = (*doc)->layout_drift();
+        auto drift1 = (*doc)->layout_drift("before");
         REQUIRE(drift1);
-        CHECK(drift1->has_baseline);
+        CHECK(drift1->baseline_revision == revision);
+        CHECK(drift1->current_revision == (*doc)->revision());
         CHECK(has_drift(*drift1, DriftKind::SYSTEM_BOUNDARY_MOVED));
         const auto after_drift1 = total_layouts(**doc);
         CHECK(after_drift1 == after_baseline + 1u);
 
-        // Second drift call at same revision hits cache (no extra layout).
-        auto cached = (*doc)->layout_drift();
+        // A second comparison reuses current geometry.
+        auto cached = (*doc)->layout_drift("before");
         REQUIRE(cached);
         CHECK(cached->items.size() == drift1->items.size());
         CHECK(total_layouts(**doc) == after_drift1);
 
-        // Rebase clears drift on subsequent query.
-        auto rebased = (*doc)->layout_drift({}, /*rebase=*/true);
-        REQUIRE(rebased);
-        CHECK(has_drift(*rebased, DriftKind::SYSTEM_BOUNDARY_MOVED));
-        auto after_rebase = (*doc)->layout_drift();
+        // Only an explicit replacement advances the baseline.
+        REQUIRE((*doc)->checkpoint("before"));
+        CHECK(total_layouts(**doc) == after_drift1);
+        auto after_rebase = (*doc)->layout_drift("before");
         REQUIRE(after_rebase);
-        CHECK(after_rebase->has_baseline);
         CHECK(after_rebase->baseline_revision == (*doc)->revision());
         CHECK(after_rebase->items.empty());
 
@@ -96,7 +239,7 @@ TEST("LayoutDrift/AllSevenDriftKindsAndZeroLayoutOnEdit") {
         REQUIRE(!refused(edit2));
         CHECK(total_layouts(**doc) == before_page_edit);
 
-        auto drift2 = (*doc)->layout_drift();
+        auto drift2 = (*doc)->layout_drift("before");
         REQUIRE(drift2);
         CHECK(has_drift(*drift2, DriftKind::PAGE_BOUNDARY_MOVED));
     }
@@ -114,9 +257,10 @@ TEST("LayoutDrift/AllSevenDriftKindsAndZeroLayoutOnEdit") {
         auto add_hp = (*doc)->edit(make_batch(AddSpanner{"HairPin", onset(0, 0), onset(2, 0), {}}));
         REQUIRE(!refused(add_hp));
         REQUIRE(!master.spanner_list().empty());
-        const auto hp_id = from_engine(master.spanner_list().front()->eid());
 
-        REQUIRE((*doc)->capture_layout_baseline());
+        REQUIRE((*doc)->checkpoint("cold"));
+        REQUIRE((*doc)->layout());
+        REQUIRE((*doc)->checkpoint("before"));
         const auto layouts_before = total_layouts(**doc);
 
         // Shift the hairpin's musical span while keeping segment count == 1 (insert a measure before bar 0).
@@ -124,22 +268,25 @@ TEST("LayoutDrift/AllSevenDriftKindsAndZeroLayoutOnEdit") {
         REQUIRE(!refused(shifted));
         CHECK(total_layouts(**doc) == layouts_before);
 
-        auto drift = (*doc)->layout_drift({}, /*rebase=*/true);
+        auto drift = (*doc)->layout_drift("before");
         REQUIRE(drift);
+        check_cold_drift(**doc, *drift);
         CHECK(has_drift(*drift, DriftKind::SPANNER_SPAN_SHIFTED));
 
         // Now add a hairpin across bars 1..2 (to bar 2's end) and split it across systems with a line break.
         auto added = (*doc)->edit(make_batch(AddSpannerToBarEnd{"HairPin", onset(0, 1), MeasureEnd{MeasureIndex{2}}, {}}));
         REQUIRE(!refused(added));
-        REQUIRE((*doc)->capture_layout_baseline());
+        REQUIRE((*doc)->checkpoint("cold"));
+        REQUIRE((*doc)->layout());
+        REQUIRE((*doc)->checkpoint("before"));
         const auto before_split = total_layouts(**doc);
         auto split = (*doc)->edit(make_batch(SetLayoutBreak{MeasureIndex{1}, "line", true}));
         REQUIRE(!refused(split));
         CHECK(total_layouts(**doc) == before_split);
-        auto split_drift = (*doc)->layout_drift();
+        auto split_drift = (*doc)->layout_drift("before");
         REQUIRE(split_drift);
+        check_cold_drift(**doc, *split_drift);
         CHECK(has_drift(*split_drift, DriftKind::SPANNER_SPAN_SHIFTED));
-        (void) hp_id;
     }
 
     // 3. BEAM_SPAN_SHIFTED & DIRECTION_FLIPPED (stem, slur, tuplet)
@@ -171,7 +318,9 @@ TEST("LayoutDrift/AllSevenDriftKindsAndZeroLayoutOnEdit") {
         REQUIRE(!master.spanner_list().empty());
         const auto slur_id = from_engine(master.spanner_list().front()->eid());
 
-        REQUIRE((*doc)->capture_layout_baseline());
+        REQUIRE((*doc)->checkpoint("cold"));
+        REQUIRE((*doc)->layout());
+        REQUIRE((*doc)->checkpoint("before"));
         const auto layouts_before = total_layouts(**doc);
 
         // Break the beam on c1 and flip c2's stem direction (C4 -> C6) and slur direction.
@@ -181,8 +330,9 @@ TEST("LayoutDrift/AllSevenDriftKindsAndZeroLayoutOnEdit") {
         REQUIRE(!refused(edited));
         CHECK(total_layouts(**doc) == layouts_before);
 
-        auto drift = (*doc)->layout_drift();
+        auto drift = (*doc)->layout_drift("before");
         REQUIRE(drift);
+        check_cold_drift(**doc, *drift);
         CHECK(has_drift(*drift, DriftKind::BEAM_SPAN_SHIFTED));
         CHECK(has_drift(*drift, DriftKind::DIRECTION_FLIPPED));
     }
@@ -208,7 +358,9 @@ TEST("LayoutDrift/AllSevenDriftKindsAndZeroLayoutOnEdit") {
         auto set_ov = (*doc)->edit(make_batch(SetProperty{seg1_target, "color", engrave::Color{200, 10, 10, 255}}));
         REQUIRE(!refused(set_ov));
 
-        REQUIRE((*doc)->capture_layout_baseline());
+        REQUIRE((*doc)->checkpoint("cold"));
+        REQUIRE((*doc)->layout());
+        REQUIRE((*doc)->checkpoint("before"));
         REQUIRE(hp->nsegments() == 2u);
         const auto layouts_before = total_layouts(**doc);
 
@@ -217,8 +369,9 @@ TEST("LayoutDrift/AllSevenDriftKindsAndZeroLayoutOnEdit") {
         REQUIRE(!refused(collapse));
         CHECK(total_layouts(**doc) == layouts_before);
 
-        auto drift = (*doc)->layout_drift();
+        auto drift = (*doc)->layout_drift("before");
         REQUIRE(drift);
+        check_cold_drift(**doc, *drift);
         CHECK(hp->nsegments() == 1u);
         CHECK(has_drift(*drift, DriftKind::OVERRIDE_DORMANT));
     }
@@ -235,15 +388,18 @@ TEST("LayoutDrift/AllSevenDriftKindsAndZeroLayoutOnEdit") {
 <Measure><voice><Rest><durationType>measure</durationType><duration>1/1</duration></Rest></voice></Measure>
 </Staff></Score></museScore>)");
         REQUIRE(doc);
-        REQUIRE((*doc)->capture_layout_baseline());
+        REQUIRE((*doc)->checkpoint("cold"));
+        REQUIRE((*doc)->layout());
+        REQUIRE((*doc)->checkpoint("before"));
         const auto layouts_before = total_layouts(**doc);
 
         auto enter = (*doc)->edit(make_batch(single(0, 60, 1)));
         REQUIRE(!refused(enter));
         CHECK(total_layouts(**doc) == layouts_before);
 
-        auto drift = (*doc)->layout_drift();
+        auto drift = (*doc)->layout_drift("before");
         REQUIRE(drift);
+        check_cold_drift(**doc, *drift);
         CHECK(has_drift(*drift, DriftKind::MMREST_REGROUPED));
     }
 }
@@ -474,7 +630,8 @@ TEST("LayoutDrift/GeometryLintRules") {
     CHECK(total_layouts(**doc) == 0u);
 
     // With geometry = false: ZERO layout, both geometry rules skipped.
-    auto source_only = (*doc)->lint({.geometry = false});
+    const Document &source = **doc;
+    auto source_only = source.lint({.geometry = false});
     REQUIRE(source_only);
     CHECK(total_layouts(**doc) == 0u);
     CHECK(any_of_in(source_only->skipped_rules, [](auto r) { return r == LintRule::ONE_BAR_SYSTEM; }));

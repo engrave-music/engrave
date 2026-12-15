@@ -44,14 +44,19 @@ void assign_missing_ids(engrave::score::MasterScore &score);
 // separates a replacement from a removal.
 using Placement = engrave::score::IdPlacement;
 
-struct LiveId {
+template <typename Object>
+struct LiveIdEntry {
     ElementId id;
-    engrave::score::EngravingObject *object = nullptr;
+    Object *object = nullptr;
     Placement placement;
 };
 
+using LiveId = LiveIdEntry<engrave::score::EngravingObject>;
+using ConstLiveId = LiveIdEntry<const engrave::score::EngravingObject>;
+
 // The objects of the document that carry an id of their own, sorted by id.
 loia::Vec<LiveId> live_ids(engrave::score::MasterScore &score);
+loia::Vec<ConstLiveId> live_ids(const engrave::score::MasterScore &score);
 // Every object of the document, in one stable order: per score (master first, then
 // the excerpts) the score, its parts, its staves, then the elements. Layout objects
 // and segments are included; each object appears once.
@@ -93,13 +98,13 @@ struct ResolvedSpannerSegment {
 // and voice select the element inside it. ID lookup checks the document's handle
 // table; it does not enumerate or repair source objects.
 const engrave::score::EngravingObject *find_published_item(const engrave::score::MasterScore &score, const ElementId &id);
-Result<Resolved> resolve(engrave::score::MasterScore &score, const ElementId &id);
-Result<Resolved> resolve(engrave::score::MasterScore &score, const Address &address);
-Result<ResolvedSpannerSegment> resolve_spanner_segment(engrave::score::MasterScore &score, const SpannerSegmentAddress &address);
+Result<Resolved> resolve(const engrave::score::MasterScore &score, const ElementId &id);
+Result<Resolved> resolve(const engrave::score::MasterScore &score, const Address &address);
+Result<ResolvedSpannerSegment> resolve_spanner_segment(const engrave::score::MasterScore &score, const SpannerSegmentAddress &address);
 
 loia::Optional<engrave::score::Fraction> to_reduced_engine_fraction(Fraction value);
 Result<void> validate_segment_address(const SegmentAddress &address);
-Result<engrave::score::Measure *> segment_measure(engrave::score::MasterScore &master, const SegmentAddress &address);
+Result<engrave::score::Measure *> segment_measure(const engrave::score::MasterScore &master, const SegmentAddress &address);
 engrave::score::Segment *find_segment(engrave::score::Measure &measure, const SegmentAddress &address, bool *ambiguous = nullptr);
 Error missing_segment(const SegmentAddress &address);
 

@@ -132,10 +132,9 @@ struct Step;
 
 bool can_defer_note_entry(const engrave::score::MasterScore &master, const Batch &batch);
 
-struct EditContext {
-    inline explicit EditContext(engrave::score::MasterScore &master) : master_(master) {}
-
-    inline engrave::score::MasterScore &master() const { return master_; }
+// Source selectors are shared by property reads, lock previews and edits.
+struct TargetContext {
+    inline explicit TargetContext(const engrave::score::MasterScore &master) : source_(master) {}
 
     // The operation being prepared or run.
     inline loia::usize op() const { return op_; }
@@ -155,6 +154,33 @@ struct EditContext {
     Result<engrave::score::EngravingObject *> object(const Target &target, engrave::score::Score *ordinal_score = nullptr) const;
     Result<void> check_scope(const engrave::score::EngravingObject &object) const;
     Result<ScoreSel> style_selection(const loia::Optional<ScoreSel> &selection) const;
+    Result<const engrave::score::Score *> score(const ScoreSel &selection) const;
+
+private:
+    inline const engrave::score::Score &target_score(const engrave::score::Score *ordinal_score = nullptr) const {
+        if (ordinal_score) return *ordinal_score;
+        if (scoped_score_) return *scoped_score_;
+        return source_;
+    }
+
+    Result<engrave::score::Measure *> measure_at(MeasureIndex index, engrave::score::Score *ordinal_score = nullptr) const;
+    Result<engrave::score::EngravingObject *> narrowed(const Target &target, engrave::score::EngravingObject *object) const;
+    const engrave::score::MasterScore &source_;
+
+protected:
+    friend struct BatchGuard;
+    loia::Optional<ScoreSel> scope_;
+    engrave::score::Score *scoped_score_ = nullptr;
+    loia::usize op_ = 0;
+    loia::usize epoch_ = 0; // advanced by every operation that changed more than properties
+    loia::Vec<loia::Vec<engrave::score::SourceHandle>> created_;
+};
+
+struct EditContext : TargetContext {
+    inline explicit EditContext(engrave::score::MasterScore &master) : TargetContext(master), master_(master) {}
+
+    inline engrave::score::MasterScore &master() const { return master_; }
+
     Result<engrave::score::Score *> score(const ScoreSel &selection) const;
 
     // Records an element the running operation created, for OpRef and OpResult.
@@ -184,17 +210,9 @@ private:
     friend struct BatchGuard;
 
     Result<Step> prepare_op(const Op &op);
-    Result<engrave::score::Measure *> measure_at(MeasureIndex index, engrave::score::Score *ordinal_score = nullptr) const;
-    Result<engrave::score::EngravingObject *> narrowed(const Target &target, engrave::score::EngravingObject *object) const;
-
     DocumentState *document_ = nullptr;
     loia::Optional<loia::Vec<ScoreMix>> mixes_;
     engrave::score::MasterScore &master_;
-    loia::Optional<ScoreSel> scope_;
-    engrave::score::Score *scoped_score_ = nullptr;
-    loia::usize op_ = 0;
-    loia::usize epoch_ = 0; // advanced by every operation that changed more than properties
-    loia::Vec<loia::Vec<engrave::score::SourceHandle>> created_;
     loia::Vec<engrave::score::SourceHandle> repitched_;
     loia::Vec<Diagnostic> diagnostics_;
 };
@@ -213,7 +231,7 @@ private:
 
 Result<Step> prepare(EditContext &context, const SetProperty &op);
 Result<Step> prepare(EditContext &context, const ResetProperty &op);
-Result<loia::Vec<PropertyRead>> read_authored_target(engrave::score::MasterScore &master, const AuthoredTargetRef &ref,
+Result<loia::Vec<PropertyRead>> read_authored_target(const engrave::score::MasterScore &master, const AuthoredTargetRef &ref,
                                                      const loia::Vec<loia::String> &props);
 Result<Step> prepare(EditContext &context, const SetStyle &op);
 Result<Step> prepare(EditContext &context, const EnterNotes &op);
@@ -249,9 +267,9 @@ Result<Step> prepare(EditContext &context, const AddMark &op);
 Result<Step> prepare(EditContext &context, const WritePhrase &op);
 Result<Step> prepare(EditContext &context, const SetAudioMix &op);
 Result<Step> prepare(EditContext &context, const LockSystems &op);
-Result<loia::Vec<LockConflict>> preview_lock_systems(DocumentState &document, const LockSystems &op);
-loia::Vec<LintFinding> source_findings(engrave::score::Score &score, int first, int last);
-loia::Vec<LintFinding> geometry_findings(engrave::score::Score &score, int first, int last);
+Result<loia::Vec<LockConflict>> preview_lock_systems(DocumentRead document, const LockSystems &op);
+loia::Vec<LintFinding> source_findings(const engrave::score::Score &score, int first, int last);
+loia::Vec<LintFinding> geometry_findings(const engrave::score::Score &score, int first, int last);
 Result<Step> prepare_add(EditContext &context, Target anchor, loia::StrView type, const Props &props,
                          engrave::score::ArticulationTextType text_type);
 Result<Step> prepare_lyric(EditContext &context, Target anchor, loia::String text, const LyricOptions &options, const Props &props,

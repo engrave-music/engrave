@@ -6,7 +6,7 @@ import engrave.score.dom;
 import engrave.score.types;
 
 namespace engrave::api {
-loia::Vec<LintFinding> source_findings(engrave::score::Score &score, int first, int last) {
+loia::Vec<LintFinding> source_findings(const engrave::score::Score &score, int first, int last) {
     engrave::score::LayoutReadBarrier barrier;
     loia::Vec<LintFinding> result;
     int index = 0;

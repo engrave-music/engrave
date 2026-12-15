@@ -364,7 +364,7 @@ Result<loia::Vec<Pid>> named_pids(const loia::Vec<loia::String> &names) {
 
 bool has_property(const loia::Vec<Pid> &pids, Pid pid) { return loia::find(pids.begin(), pids.end(), pid) != pids.end(); }
 
-int score_index(MasterScore &master, const Score *score) {
+int score_index(const MasterScore &master, const Score *score) {
     int index = 0;
     for (const Score *candidate : master.score_list()) {
         if (candidate == score) return index;
@@ -379,7 +379,7 @@ struct MeasureLookup {
     loia::Vec<Measure *> measures;
     loia::Vec<Fraction> ticks;
 
-    explicit MeasureLookup(Score &score) {
+    explicit MeasureLookup(const Score &score) {
         for (Measure *measure = score.first_measure(); measure; measure = measure->next_measure()) {
             measures.push_back(measure);
             ticks.push_back(fraction_of(measure->tick()));
@@ -467,7 +467,7 @@ loia::Optional<ElementId> parent_of(const EngravingObject &object) {
 }
 
 // The ids of an element's link group, master first.  Empty when it has no links.
-loia::Vec<ElementId> links_of(const EngravingObject &object, MasterScore &master) {
+loia::Vec<ElementId> links_of(const EngravingObject &object, const MasterScore &master) {
     loia::Vec<ElementId> links;
     if (!object.has_links()) return links;
     loia::Vec<loia::Pair<int, ElementId>> ordered;
@@ -484,7 +484,7 @@ loia::Vec<ElementId> links_of(const EngravingObject &object, MasterScore &master
 loia::Optional<LayoutBox> box_of(const EngravingItem &source, const Score &score) {
     const EngravingItem *copy = score.layout_copy(source);
     const EngravingItem &item = copy ? *copy : source;
-    const MeasureBase *base = const_cast<EngravingItem &>(item).find_measure_base();
+    const MeasureBase *base = item.find_measure_base();
     const Page *page = base ? base->page() : nullptr;
     if (!page) return loia::nullopt;
     const engrave::score::page_idx_t index = score.page_idx(page);
@@ -510,7 +510,7 @@ loia::i32 part_index(const Score &score, const Part *part) {
     return found == parts.end() ? -1 : static_cast<loia::i32>(found - parts.begin());
 }
 
-void fill_parts(Outline &outline, Score &score) {
+void fill_parts(Outline &outline, const Score &score) {
     for (Part *part : score.parts()) {
         PartInfo info;
         if (part->eid().is_valid()) info.id = from_engine(part->eid());
@@ -533,7 +533,7 @@ void fill_parts(Outline &outline, Score &score) {
     }
 }
 
-void fill_measures(Outline &outline, Score &score) {
+void fill_measures(Outline &outline, const Score &score) {
     for (Measure *measure = score.first_measure(); measure; measure = measure->next_measure()) {
         MeasureInfo info;
         if (measure->eid().is_valid()) info.id = from_engine(measure->eid());
@@ -546,7 +546,7 @@ void fill_measures(Outline &outline, Score &score) {
 
 // The time signatures, key signatures and tempo markings of a score, in the order a
 // score shows them: by tick, then staff, then type.
-void fill_signatures(Outline &outline, Score &score) {
+void fill_signatures(Outline &outline, const Score &score) {
     for (Measure *measure = score.first_measure(); measure; measure = measure->next_measure()) {
         for (Segment *segment = measure->first(); segment; segment = segment->next()) {
             if (segment->is_time_sig_type() || segment->is_key_sig_type()) {
@@ -596,20 +596,19 @@ void fill_signatures(Outline &outline, Score &score) {
     });
 }
 
-loia::Optional<loia::i32> current_pages(const Score &score, loia::u64 revision, loia::u64 font_generation) {
-    const auto &state = score.layout_data_store()->layout_state;
-    if (state.dirty || state.revision != revision || state.font_generation != font_generation) return loia::nullopt;
+loia::Optional<loia::i32> current_pages(const Score &score, const DocumentState &document) {
+    if (!document.has_current_layout(score)) return loia::nullopt;
     return static_cast<loia::i32>(score.npages());
 }
 
-void fill_excerpts(Outline &outline, MasterScore &master, loia::u64 revision, loia::u64 font_generation) {
-    for (const engrave::score::Excerpt *excerpt : master.excerpts()) {
+void fill_excerpts(Outline &outline, const DocumentState &document) {
+    for (const engrave::score::Excerpt *excerpt : document.master->excerpts()) {
         const Score *score = excerpt ? excerpt->excerpt_score() : nullptr;
         if (!score) continue;
         ExcerptInfo info;
         if (score->eid().is_valid()) info.id = from_engine(score->eid());
         info.name = plain_text(excerpt->name());
-        info.pages = current_pages(*score, revision, font_generation);
+        info.pages = current_pages(*score, document);
         outline.excerpts.push_back(loia::move(info));
     }
 }
@@ -621,7 +620,7 @@ struct MeasureWindow {
     bool given = false;
 };
 
-Result<MeasureWindow> measure_window(const Query &request, Score &score, MasterScore &master) {
+Result<MeasureWindow> measure_window(const Query &request, const Score &score, const MasterScore &master) {
     const loia::usize count = score.nmeasures();
     const auto last_index = static_cast<loia::i64>(count);
     MeasureWindow window;
@@ -706,12 +705,12 @@ struct Order {
 
 } // namespace
 
-Result<Outline> Document::outline(const ScoreSel &selection) {
+Result<Outline> Document::outline(const ScoreSel &selection) const {
     DocAccess::impl(*this).engine->check_thread();
-    MasterScore &master = *DocAccess::impl(*this).master;
-    const Result<Score *> selected = select_score(master, selection);
+    const MasterScore &master = *DocAccess::impl(*this).master;
+    const auto selected = select_score(master, selection);
     if (!selected) return loia::Unexpected(selected.error());
-    Score &score = **selected;
+    const Score &score = **selected;
 
     Outline outline;
     // The engine's own metadata derivation (title recognition, the tempo and time
@@ -725,7 +724,7 @@ Result<Outline> Document::outline(const ScoreSel &selection) {
     outline.timesig = loia::move(summary.timesig);
     outline.mscore_version = loia::move(summary.mscore_version);
     outline.file_version = summary.file_version;
-    outline.pages = current_pages(score, DocAccess::impl(*this).geometry_generation, DocAccess::impl(*this).engine->font_generation);
+    outline.pages = current_pages(score, DocAccess::impl(*this));
     outline.measure_count = summary.measures;
     outline.key = summary.keysig;
     outline.duration = summary.duration;
@@ -733,14 +732,14 @@ Result<Outline> Document::outline(const ScoreSel &selection) {
     fill_parts(outline, score);
     fill_measures(outline, score);
     fill_signatures(outline, score);
-    fill_excerpts(outline, master, DocAccess::impl(*this).geometry_generation, DocAccess::impl(*this).engine->font_generation);
+    fill_excerpts(outline, DocAccess::impl(*this));
     return outline;
 }
 
-Result<loia::Vec<ElementId>> Document::measure_ids(const ScoreSel &selection) {
+Result<loia::Vec<ElementId>> Document::measure_ids(const ScoreSel &selection) const {
     DocAccess::impl(*this).engine->check_thread();
-    MasterScore &master = *DocAccess::impl(*this).master;
-    const Result<Score *> selected = select_score(master, selection);
+    const MasterScore &master = *DocAccess::impl(*this).master;
+    const auto selected = select_score(master, selection);
     if (!selected) return loia::Unexpected(selected.error());
     loia::Vec<ElementId> ids;
     for (Measure *measure = (*selected)->first_measure(); measure; measure = measure->next_measure())
@@ -748,12 +747,11 @@ Result<loia::Vec<ElementId>> Document::measure_ids(const ScoreSel &selection) {
     return ids;
 }
 
-Result<QueryResult> Document::query(const Query &request) {
-    DocAccess::impl(*this).engine->check_thread();
-    MasterScore &master = *DocAccess::impl(*this).master;
-    const Result<Score *> selected = select_score(master, request.score);
+static Result<QueryResult> read_query(DocumentRead document, const Query &request) {
+    const MasterScore &master = document.master;
+    const auto selected = select_score(master, request.score);
     if (!selected) return loia::Unexpected(selected.error());
-    Score &score = **selected;
+    const Score &score = **selected;
 
     if (request.limit == 0) return fail(ErrorCode::INVALID_ARGUMENT, "a query limit is at least 1");
     if (request.limit > max_query_results) {
@@ -808,7 +806,7 @@ Result<QueryResult> Document::query(const Query &request) {
     // not have is left out rather than read.
     loia::HashMap<loia::StrView, loia::Vec<Pid>> type_props;
 
-    const auto matches = [&](const LiveId &entry) -> loia::Optional<Where> {
+    const auto matches = [&](const ConstLiveId &entry) -> loia::Optional<Where> {
         const EngravingObject &object = *entry.object;
         if (entry.placement.score != index) return loia::nullopt;
         const loia::StrView type = object.type_name();
@@ -830,15 +828,15 @@ Result<QueryResult> Document::query(const Query &request) {
     // (parent, links, layout box and properties).
     struct Row {
         Order order;
-        EngravingObject *object;
+        const EngravingObject *object;
         Where where;
     };
 
     loia::Vec<Row> rows;
-    for (const LiveId &entry : live_ids(master)) {
+    for (const ConstLiveId &entry : live_ids(master)) {
         auto matched = matches(entry);
         if (!matched) continue;
-        EngravingObject &object = *entry.object;
+        const EngravingObject &object = *entry.object;
         const auto [staff, voice] = staff_and_voice(object);
         Order order{index, matched->measure_index, matched->tick, staff, voice, object.type_name(), entry.id};
         rows.push_back(Row{loia::move(order), &object, loia::move(*matched)});
@@ -857,11 +855,13 @@ Result<QueryResult> Document::query(const Query &request) {
     QueryResult result;
     result.total = rows.size();
     const loia::usize end = loia::min(rows.size(), request.cursor + request.limit);
-    if (request.layout_boxes) DocAccess::impl(*this).ensure_layout(score);
+    if (request.layout_boxes) {
+        if (auto laid_out = document.ensure_layout(score); !laid_out) return loia::Unexpected(laid_out.error());
+    }
     result.elements.reserve(end - request.cursor);
     for (loia::usize i = request.cursor; i < end; ++i) {
         Row &row = rows[i];
-        EngravingObject &object = *row.object;
+        const EngravingObject &object = *row.object;
         const loia::StrView type = object.type_name();
 
         ElementInfo info;
@@ -894,9 +894,8 @@ Result<QueryResult> Document::query(const Query &request) {
     return result;
 }
 
-Result<loia::Vec<PropertyRead>> Document::get(const Ref &target, const loia::Vec<loia::String> &props) {
-    DocAccess::impl(*this).engine->check_thread();
-    MasterScore &master = *DocAccess::impl(*this).master;
+static Result<loia::Vec<PropertyRead>> read_get(DocumentRead document, const Ref &target, const loia::Vec<loia::String> &props) {
+    const MasterScore &master = document.master;
     if (const auto *authored = loia::get_if<AuthoredTargetRef>(&target)) {
         return api::read_authored_target(master, *authored, props);
     }
@@ -905,7 +904,7 @@ Result<loia::Vec<PropertyRead>> Document::get(const Ref &target, const loia::Vec
             const auto spanner = resolve(master, spanner_seg->spanner);
             if (!spanner) return loia::Unexpected(spanner.error());
             if (!spanner->object->is_spanner()) return fail(ErrorCode::INVALID_ARGUMENT, "a spanner segment address names a spanner");
-            DocAccess::impl(*this).ensure_layout(*spanner->object->score());
+            if (auto laid_out = document.ensure_layout(*spanner->object->score()); !laid_out) return loia::Unexpected(laid_out.error());
             const Result<ResolvedSpannerSegment> resolved = resolve_spanner_segment(master, *spanner_seg);
             if (!resolved) return loia::Unexpected(resolved.error());
             const loia::StrView type_name = engrave::score::TConv::to_xml(resolved->segment_type);
@@ -940,7 +939,7 @@ Result<loia::Vec<PropertyRead>> Document::get(const Ref &target, const loia::Vec
                                 if constexpr (loia::SameAs<A, PageAddress> || loia::SameAs<A, SystemAddress>) {
                                     const auto selected = select_score(master, address.score);
                                     if (!selected) return fail(ErrorCode::STALE_HANDLE, selected.error().message);
-                                    DocAccess::impl(*this).ensure_layout(**selected);
+                                    return document.ensure_layout(**selected);
                                 }
                                 return {};
                             },
@@ -951,7 +950,7 @@ Result<loia::Vec<PropertyRead>> Document::get(const Ref &target, const loia::Vec
                         return resolve(master, value);
                     } else if constexpr (loia::SameAs<T, ElementAt> || loia::SameAs<T, PartIndex> || loia::SameAs<T, MeasureIndex> ||
                                          loia::SameAs<T, StaffIndex>) {
-                        api::EditContext context(master);
+                        api::TargetContext context(master);
                         auto prepared = context.property_target(target);
                         if (!prepared) return loia::Unexpected(prepared.error());
                         auto found = context.object(*prepared);
@@ -979,6 +978,18 @@ Result<loia::Vec<PropertyRead>> Document::get(const Ref &target, const loia::Vec
     reads.reserve(named->size());
     for (const Pid pid : *named) reads.push_back(read_property(*resolved->object, pid));
     return reads;
+}
+
+Result<QueryResult> Document::query(const Query &request) const { return read_query(DocumentRead{DocAccess::impl(*this)}, request); }
+
+Result<QueryResult> Document::query(const Query &request) { return read_query(DocumentRead{DocAccess::impl(*this)}, request); }
+
+Result<loia::Vec<PropertyRead>> Document::get(const Ref &target, const loia::Vec<loia::String> &props) const {
+    return read_get(DocumentRead{DocAccess::impl(*this)}, target, props);
+}
+
+Result<loia::Vec<PropertyRead>> Document::get(const Ref &target, const loia::Vec<loia::String> &props) {
+    return read_get(DocumentRead{DocAccess::impl(*this)}, target, props);
 }
 
 } // namespace engrave

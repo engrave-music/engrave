@@ -41,7 +41,7 @@ engrave::Position position_of(const MeasureBase *mb, const loia::HashMap<const M
     return pos;
 }
 
-Result<Measure *> resolve_measure_ref(const EditContext &context, const Target &target, Score &expected_score) {
+Result<Measure *> resolve_measure_ref(const TargetContext &context, const Target &target, const Score &expected_score) {
     if (const auto *mi = loia::get_if<MeasureIndex>(&target.ref)) {
         Measure *m = expected_score.first_measure();
         for (loia::i32 i = 0; m && i < mi->index; ++i) m = m->next_measure();
@@ -60,8 +60,8 @@ Result<Measure *> resolve_measure_ref(const EditContext &context, const Target &
     return m;
 }
 
-Result<loia::Pair<Measure *, Measure *>> resolve_bounds(Score &score, const EditContext &context, const loia::Optional<Target> &first,
-                                                        const loia::Optional<Target> &last) {
+Result<loia::Pair<Measure *, Measure *>> resolve_bounds(const Score &score, const TargetContext &context,
+                                                        const loia::Optional<Target> &first, const loia::Optional<Target> &last) {
     Measure *first_m = score.first_measure();
     Measure *last_m = score.last_measure();
     if (!first_m || !last_m) return loia::Pair<Measure *, Measure *>{nullptr, nullptr};
@@ -79,7 +79,7 @@ Result<loia::Pair<Measure *, Measure *>> resolve_bounds(Score &score, const Edit
     return loia::Pair<Measure *, Measure *>{first_m, last_m};
 }
 
-loia::Vec<loia::Pair<Measure *, Measure *>> current_layout_groups(Score &score, Measure *first_m, Measure *last_m) {
+loia::Vec<loia::Pair<Measure *, Measure *>> current_layout_groups(const Score &score, Measure *first_m, Measure *last_m) {
     loia::Vec<loia::Pair<Measure *, Measure *>> groups;
     if (!first_m || !last_m) return groups;
     for (const auto *page : score.pages()) {
@@ -172,7 +172,7 @@ struct PreparedLockGroups {
     bool accept_conflicts = false;
 };
 
-Result<PreparedLockGroups> prepare_lock_request(const EditContext &context, const LockSystems &op) {
+Result<PreparedLockGroups> prepare_lock_request(const TargetContext &context, const LockSystems &op) {
     auto selection = context.style_selection(op.score);
     if (!selection) return loia::Unexpected(selection.error());
     auto selected = context.score(*selection);
@@ -229,8 +229,8 @@ Result<PreparedLockGroups> prepare_lock_request(const EditContext &context, cons
     return prepared;
 }
 
-Result<loia::Vec<loia::Pair<Measure *, Measure *>>> resolve_lock_groups(DocumentState &document, Score &score, const EditContext &context,
-                                                                        const PreparedLockGroups &prepared) {
+Result<loia::Vec<loia::Pair<Measure *, Measure *>>> resolve_lock_groups(DocumentRead document, const Score &score,
+                                                                        const TargetContext &context, const PreparedLockGroups &prepared) {
     if (prepared.mode == LockSystems::Mode::EXPLICIT) {
         engrave::score::LayoutReadBarrier barrier;
         loia::Vec<loia::Pair<Measure *, Measure *>> groups;
@@ -255,19 +255,19 @@ Result<loia::Vec<loia::Pair<Measure *, Measure *>>> resolve_lock_groups(Document
     // CURRENT_LAYOUT: explicit geometry operation — ensure layout before reading systems.
     auto bounds = resolve_bounds(score, context, prepared.first, prepared.last);
     if (!bounds) return loia::Unexpected(bounds.error());
-    document.ensure_layout(score);
+    if (auto laid_out = document.ensure_layout(score); !laid_out) return loia::Unexpected(laid_out.error());
     return current_layout_groups(score, bounds->first, bounds->second);
 }
 
 } // namespace
 
-Result<loia::Vec<LockConflict>> preview_lock_systems(DocumentState &document, const LockSystems &op) {
-    EditContext context(*document.master);
+Result<loia::Vec<LockConflict>> preview_lock_systems(DocumentRead document, const LockSystems &op) {
+    TargetContext context(document.master);
     auto prepared = prepare_lock_request(context, op);
     if (!prepared) return loia::Unexpected(prepared.error());
     auto selected = context.score(prepared->selection);
     if (!selected) return loia::Unexpected(selected.error());
-    Score &score = **selected;
+    const Score &score = **selected;
 
     if (prepared->unlock) {
         engrave::score::LayoutReadBarrier barrier;
@@ -307,7 +307,7 @@ Result<Step> prepare(EditContext &context, const LockSystems &op) {
 
         auto *doc = ctx.document_state();
         if (!doc) return invalid("missing document state for system locking");
-        auto groups = resolve_lock_groups(*doc, score, ctx, prepared);
+        auto groups = resolve_lock_groups(DocumentRead{*doc}, score, ctx, prepared);
         if (!groups) return loia::Unexpected(groups.error());
 
         engrave::score::LayoutReadBarrier barrier;

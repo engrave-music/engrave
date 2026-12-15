@@ -657,6 +657,7 @@ SRC_IMPORTS = {
         ],
         "layout_drift_test.cpp": [
             "engrave",
+            "engrave.api.internal",
             "engrave.score.dom",
             "engrave.score.editing",
             "engrave.score.types",

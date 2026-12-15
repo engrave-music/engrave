@@ -149,14 +149,10 @@ struct LayoutFingerprint {
     loia::usize estimated_bytes = 0;
 };
 
-struct LayoutBaselineSlot {
+struct CheckpointLayout {
     loia::Optional<ElementId> excerpt;
-    loia::u64 baseline_revision = 0;
-    loia::u64 baseline_font_generation = 0;
-    LayoutFingerprint baseline;
-    loia::Optional<loia::u64> cached_geometry_generation;
-    loia::u64 cached_font_generation = 0;
-    loia::Vec<LayoutDriftItem> cached_items;
+    loia::u64 font_generation = 0;
+    LayoutFingerprint fingerprint;
 };
 
 struct EditFootprint {
@@ -186,7 +182,7 @@ struct ScoreIncrementalState {
 
 inline constexpr loia::usize k_max_layout_baseline_bytes = 16u * 1024u * 1024u;
 
-Result<LayoutFingerprint> capture_layout_fingerprint(engrave::score::Score &score);
+Result<LayoutFingerprint> capture_layout_fingerprint(const engrave::score::Score &score);
 loia::Vec<LayoutDriftItem> diff_layout_fingerprints(const LayoutFingerprint &baseline, const LayoutFingerprint &current);
 
 struct DocumentState {
@@ -222,6 +218,7 @@ struct DocumentState {
     struct Checkpoint {
         loia::String name;
         Snapshot snapshot;
+        loia::Vec<CheckpointLayout> layouts;
         loia::usize byte_count = 0;
     };
 
@@ -229,7 +226,8 @@ struct DocumentState {
                                       loia::usize byte_limit = 128 * 1024 * 1024, loia::Optional<loia::usize> checkpoint_name_size = {});
     Result<void> restore_snapshot(const Snapshot &snapshot, bool advance_revision);
     void rollback_score_checkpoint(engrave::score::ScoreCheckpoint checkpoint, loia::u64 saved_revision);
-    Result<void> apply_restored_score(loia::Box<engrave::score::MasterScore> restored, const SnapshotMeta &meta, bool advance_revision);
+    Result<loia::Box<engrave::score::MasterScore>> load_snapshot(const Snapshot &snapshot) const;
+    Result<LayoutFingerprint> snapshot_layout(const Snapshot &snapshot, const ScoreSel &selection) const;
 
     explicit DocumentState(loia::Arc<EngineState> eng, loia::Box<engrave::score::MasterScore> score) noexcept;
 
@@ -252,7 +250,6 @@ struct DocumentState {
     // Source mutation failed after writing; reads remain available.
     bool poisoned = false;
     bool enable_incremental_layout = false;
-    loia::Vec<LayoutBaselineSlot> layout_baselines;
     loia::FlatMap<const engrave::score::Score *, ScoreIncrementalState> incremental_states;
     void record_edit_footprint(engrave::score::Fraction start, engrave::score::Fraction end, bool structural);
     void refresh_incremental_baselines();
@@ -266,12 +263,38 @@ struct DocumentState {
     static engrave::score::rendering::score::LayoutDataStore &adopt_layout_output(engrave::score::Score &score, LayoutOutputs &outputs);
     void ensure_layout(const engrave::score::Score &score, engrave::score::rendering::score::LayoutDataStore &store);
 
+    inline bool has_current_layout(const engrave::score::Score &score) const {
+        const auto *store = score.layout_data_store();
+        if (!store) return false;
+        const auto &layout = store->layout_state;
+        return !layout.dirty && layout.revision == geometry_generation && layout.font_generation == engine->font_generation;
+    }
+
     inline void ensure_layout(const engrave::score::Score &score) { score.ensure_layout(); }
 
     void discard_layout_output(engrave::score::Score &score);
 
     static loia::Box<Document> make(const loia::Arc<EngineState> &engine, loia::Box<engrave::score::MasterScore> master,
                                     engrave::runtime::ScoreAudioMixDefaults audio_defaults, loia::Vec<Diagnostic> diagnostics);
+};
+
+// Mixed read APIs always inspect a const score. Only a non-const document
+// supplies the layout boundary for requests that also need geometry.
+struct DocumentRead {
+    const engrave::score::MasterScore &master;
+
+    inline explicit DocumentRead(const DocumentState &state) : master(*state.master) { state.engine->check_thread(); }
+
+    inline explicit DocumentRead(DocumentState &state) : master(*state.master), geometry_(&state) { state.engine->check_thread(); }
+
+    inline Result<void> ensure_layout(const engrave::score::Score &score) const {
+        if (!geometry_) return fail(ErrorCode::INVALID_ARGUMENT, "geometry requests require a non-const document");
+        geometry_->ensure_layout(score);
+        return {};
+    }
+
+private:
+    DocumentState *geometry_ = nullptr;
 };
 
 // Internal access for engine integration and tests.

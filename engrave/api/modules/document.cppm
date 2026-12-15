@@ -95,13 +95,15 @@ struct Document {
     Result<loia::i32> page_count(const ScoreSel &score = {});
     Result<loia::Vec<PageLayout>> layout(const ScoreSel &score = {});
 
-    // Explicit geometry calls: capture a compact layout fingerprint baseline and
-    // lazily compute layout drift on subsequent geometry requests.
-    Result<void> capture_layout_baseline(const ScoreSel &score = {});
-    Result<LayoutDrift> layout_drift(const ScoreSel &score = {}, bool rebase = false);
+    // Compare current geometry with a named checkpoint. Missing checkpoints
+    // return NOT_FOUND. Checkpoint the same name again to rebase.
+    Result<LayoutDrift> layout_drift(loia::StrView checkpoint_name, const ScoreSel &score = {});
 
+    // Const overloads of preview_lock_systems, lint, query and get accept source-only
+    // requests. Requests that prepare geometry require a non-const Document.
     // Previews conflicts that LockSystems would encounter without mutating the score.
     // Mode::CURRENT_LAYOUT prepares geometry; Mode::EXPLICIT and unlock stay layout-free.
+    Result<loia::Vec<LockConflict>> preview_lock_systems(const LockSystems &op) const;
     Result<loia::Vec<LockConflict>> preview_lock_systems(const LockSystems &op);
 
     // Opt-in incremental range layout (default OFF; falls back conservatively to full layout).
@@ -117,9 +119,10 @@ struct Document {
 
     // The score's playback tracks and the document's default mix, in the same
     // order a render uses.
-    Result<AudioTracks> audio_tracks(const ScoreSel &score = {});
+    Result<AudioTracks> audio_tracks(const ScoreSel &score = {}) const;
     Result<DocumentMix> audio_mix(const ScoreSel &score = {}) const;
     Result<EditResult> set_audio_mix(const SetAudioMix &mix, const EditOptions &options = {});
+    Result<LintReport> lint(const LintOptions &options = {}) const;
     Result<LintReport> lint(const LintOptions &options = {});
 
     // Renders the selected score's audio and hands the encoded stream to the sink
@@ -148,12 +151,12 @@ struct Document {
     // NotFound when nothing has the excerpt id,
     // StaleHandle when the score it names is gone, InvalidArgument when it names
     // something other than a score.
-    Result<Outline> outline(const ScoreSel &score = {});
+    Result<Outline> outline(const ScoreSel &score = {}) const;
 
     // The ids of the score's measures in score order, the same as outline().measures
     // reports them, without the metadata, parts, signatures or layout. Selection
     // errors are the same as outline().
-    Result<loia::Vec<ElementId>> measure_ids(const ScoreSel &score = {});
+    Result<loia::Vec<ElementId>> measure_ids(const ScoreSel &score = {}) const;
 
     // Read source notation in measure order without preparing layout. A window
     // that exceeds the capture budget returns ResourceLimit.
@@ -171,6 +174,7 @@ struct Document {
     // denominator, a reversed tick range, a cursor
     // past the end, a limit of 0), ResourceLimit when more elements match than one query
     // may report.
+    Result<QueryResult> query(const Query &request) const;
     Result<QueryResult> query(const Query &request);
 
     // Only PageAddress, SystemAddress and SpannerSegmentAddress prepare geometry.
@@ -179,6 +183,7 @@ struct Document {
     // lists for its type. NotFound for a property name the catalogue does not know
     // and for a reference nothing answers; InvalidArgument for a property the
     // element's type does not have, and for an OpRef, which only a batch can use.
+    Result<loia::Vec<PropertyRead>> get(const Ref &target, const loia::Vec<loia::String> &props = {}) const;
     Result<loia::Vec<PropertyRead>> get(const Ref &target, const loia::Vec<loia::String> &props = {});
 
     // Validate independent inputs before writing, then apply operations in order.
@@ -188,7 +193,7 @@ struct Document {
     Result<EditResult> edit(const Batch &batch, const EditOptions &options = {});
     Result<EditResult> edit(const Batch &batch, loia::Optional<loia::u64> expected_revision);
 
-    // Named in-memory native snapshots share a 64 MiB budget. Replacing a name
+    // Named native snapshots and any already-current layout fingerprints share a 64 MiB budget. Replacing a name
     // never evicts another checkpoint; ResourceLimit leaves existing snapshots intact.
     // The capture callback runs on the document's thread and must not reenter the engine.
     // Capture and restore do not lay out. Restore preserves public element ids,

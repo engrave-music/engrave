@@ -5,16 +5,14 @@ import engrave.score.dom;
 import engrave.api.internal;
 
 namespace engrave {
-Result<LintReport> Document::lint(const LintOptions &options) {
-    auto &state = DocAccess::impl(*this);
-    state.engine->check_thread();
-    Result<engrave::score::Score *> selected = nullptr;
+static Result<LintReport> lint_score(DocumentRead document, const LintOptions &options) {
+    Result<const engrave::score::Score *> selected = nullptr;
     int first = 0;
     int last = -1;
     LintReport report;
     {
         engrave::score::LayoutReadBarrier barrier;
-        selected = select_score(*state.master, options.score.value_or(ScoreSel{}));
+        selected = select_score(document.master, options.score.value_or(ScoreSel{}));
         if (!selected) return loia::Unexpected(selected.error());
         const auto count = static_cast<int>((*selected)->nmeasures());
         first = options.first_measure.value_or(0);
@@ -31,7 +29,7 @@ Result<LintReport> Document::lint(const LintOptions &options) {
         report.findings = api::source_findings(**selected, first, last);
     }
     if (options.geometry) {
-        state.ensure_layout(**selected);
+        if (auto laid_out = document.ensure_layout(**selected); !laid_out) return loia::Unexpected(laid_out.error());
         auto geom = api::geometry_findings(**selected, first, last);
         report.findings.append_range(geom.as_span());
     } else {
@@ -41,6 +39,10 @@ Result<LintReport> Document::lint(const LintOptions &options) {
     }
     return report;
 }
+
+Result<LintReport> Document::lint(const LintOptions &options) const { return lint_score(DocumentRead{DocAccess::impl(*this)}, options); }
+
+Result<LintReport> Document::lint(const LintOptions &options) { return lint_score(DocumentRead{DocAccess::impl(*this)}, options); }
 
 loia::Optional<ExportWarning> AudioRenderResult::clipping_warning() const {
     if (!clipped_samples) return loia::nullopt;

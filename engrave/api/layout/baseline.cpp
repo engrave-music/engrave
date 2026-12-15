@@ -112,7 +112,7 @@ bool has_rendered_carrier(const EngravingItem &owner, AuthoredChildKey key) {
 
 } // namespace
 
-Result<LayoutFingerprint> capture_layout_fingerprint(Score &score) {
+Result<LayoutFingerprint> capture_layout_fingerprint(const Score &score) {
     LayoutFingerprint fp;
     const auto charge = [&](loia::usize bytes) -> bool {
         if (bytes > k_max_layout_baseline_bytes || fp.estimated_bytes > k_max_layout_baseline_bytes - bytes) return false;
