@@ -139,7 +139,7 @@ void Box::copy_values(Box *origin) {
     box_height_ = origin->box_height();
     box_width_ = origin->box_width();
 
-    double factor = mag_s() / origin->mag_s();
+    const double factor = style().spatium() / origin->style().spatium();
     bottom_gap_ = origin->bottom_gap() * factor;
     top_gap_ = origin->top_gap() * factor;
     bottom_margin_ = origin->bottom_margin() * factor;

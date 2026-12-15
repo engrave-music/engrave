@@ -2391,7 +2391,6 @@
               <tpc>17</tpc>
               <fret>2</fret>
               <string>2</string>
-              <ghost>1</ghost>
               </Note>
             </Chord>
           <Chord>
@@ -2449,7 +2448,6 @@
               <tpc>13</tpc>
               <fret>3</fret>
               <string>3</string>
-              <ghost>1</ghost>
               </Note>
             </Chord>
           <Chord>

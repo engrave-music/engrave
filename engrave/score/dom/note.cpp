@@ -1489,7 +1489,7 @@ void Note::set_visible_impl(bool v) {
 
 bool Note::is_exact_unison(Note *other) { return other->pitch() == pitch_ && other->tpc() == tpc(); }
 
-void Note::setup_after_read(const Fraction &ctx_tick, bool paste_mode) {
+void Note::setup_after_read(const Fraction &ctx_tick, bool paste_mode, bool legacy_heads) {
     // ensure sane values:
     pitch_ = loia::clamp(pitch_, 0, 127);
 
@@ -1555,7 +1555,7 @@ void Note::setup_after_read(const Fraction &ctx_tick, bool paste_mode) {
         }
     }
 
-    if (staff() && staff()->is_drum_staff(ctx_tick) && !fixed() && head_group_ != NoteHeadGroup::HEAD_INVALID) {
+    if (legacy_heads && staff() && staff()->is_drum_staff(ctx_tick) && !fixed() && head_group_ != NoteHeadGroup::HEAD_INVALID) {
         const Part *p = origin_part();
         const Instrument *inst = p ? p->instrument(ctx_tick) : nullptr;
         const Drumset *ds = inst ? inst->drumset() : nullptr;

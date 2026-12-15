@@ -99,6 +99,6 @@ static void reset_child_positions(Score &score) {
 }
 
 void Reset::reset_all_positions(Score *score) {
-    score->scan_elements(reset_element_position);
+    score->scan_source_items(reset_element_position);
     reset_child_positions(*score);
 }

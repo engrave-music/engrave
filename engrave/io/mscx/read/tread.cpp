@@ -716,10 +716,18 @@ void TRead::read(TempoText *t, XmlReader &e, ReadContext &ctx) {
     /// This property was written in the wrong order from 4.6.0-4.6.2
     /// It was written before the text style and was reset on initialising the text style
     loia::Optional<double> symbol_size;
+    loia::Optional<TDuration> beat;
 
     while (e.read_next_start_element()) {
         const loia::StrView tag(e.name());
         if (read_property(t, tag, e, ctx, Pid::PLAY)) {
+        } else if (tag == "beatUnit") {
+            const int dots = e.int_attribute("dots", 0);
+            TDuration unit(TConv::from_xml(e.read_ascii_text(), DurationType::V_INVALID));
+            if (unit.is_valid() && !unit.is_zero() && !unit.is_measure() && dots >= 0 && dots <= max_dots) {
+                unit.set_dots(dots);
+                beat = unit;
+            }
         } else if (tag == "tempo") {
             t->set_tempo(TConv::from_xml(e.read_ascii_text(), Constants::default_tempo));
         } else if (tag == "followText") {
@@ -741,6 +749,7 @@ void TRead::read(TempoText *t, XmlReader &e, ReadContext &ctx) {
             e.unknown();
         }
     }
+    if (beat) t->set_authored_beat(*beat);
     // check sanity
     if (t->xml_text().empty()) {
         t->set_xml_text(engrave::base::text_ops::arg("<sym>metNoteQuarterUp</sym> = %1", int(loia::lrint(t->tempo().to_bpm().val))));
@@ -3226,7 +3235,7 @@ void TRead::read(Note *n, XmlReader &e, ReadContext &ctx) {
         }
     }
 
-    n->setup_after_read(ctx.tick(), ctx.paste_mode());
+    n->setup_after_read(ctx.tick(), ctx.paste_mode(), ctx.msc_version() < 500);
 }
 
 bool TRead::read_properties(Note *n, XmlReader &e, ReadContext &ctx) {

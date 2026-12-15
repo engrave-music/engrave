@@ -291,6 +291,9 @@ public:
     static bool is_alive(const Score *score);
 
     void scan_elements_impl(loia::FnRef<void(EngravingItem *)> func);
+    void scan_source_items(loia::FnRef<void(EngravingItem *)> func);
+
+    bool source_anchors_only() const { return normalize_state.running || LayoutReadBarrier::active(); }
 
     inline DummyParent *dummy() const { return resolve(dummy_); }
 

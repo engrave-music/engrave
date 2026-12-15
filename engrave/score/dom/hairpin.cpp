@@ -184,7 +184,8 @@ TextBase *Hairpin::find_end_dynamic_or_expression(PlacementV placement_value, bo
             if (require_playable && (!item->is_dynamic() || !to_dynamic(item)->play_dynamic())) {
                 return;
             }
-            bool ends_match = item->track() == track() && item->placement() == placement_value &&
+            const auto placement = require_playable ? item->directed_placement() : item->placement();
+            bool ends_match = item->track() == track() && placement == placement_value &&
                               item->get_property(Pid::VOICE_ASSIGNMENT) == get_property(Pid::VOICE_ASSIGNMENT);
             if (ends_match) {
                 dynamics_and_expr.push_back(to_text_base(item));

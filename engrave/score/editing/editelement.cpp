@@ -668,26 +668,7 @@ engrave::Result<void> Score::delete_item(EngravingItem *el) {
 
         case ElementType::MEASURE_NUMBER: {
             Measure *mea = to_measure(el->ownership_parent());
-            switch (mea->measure_number_mode()) {
-                // If the user tries to remove an automatically generated measure number,
-                // we should force the measure not to show any measure number
-                case MeasureNumberMode::AUTO:
-                    mea->change_property(Pid::MEASURE_NUMBER_MODE, static_cast<int>(MeasureNumberMode::HIDE));
-                    break;
-
-                // If the user tries to remove a measure number that he added manually,
-                // then we should set the MeasureNumberMode to AUTO only if will not show if set to auto.
-                // If after setting the MeasureNumberMode to AUTO, the measure number still shows,
-                // We need to force the measure to hide its measure number.
-                case MeasureNumberMode::SHOW:
-                    if (mea->show_measure_number_in_auto_mode()) {
-                        mea->change_property(Pid::MEASURE_NUMBER_MODE, static_cast<int>(MeasureNumberMode::HIDE));
-                    } else {
-                        mea->change_property(Pid::MEASURE_NUMBER_MODE, static_cast<int>(MeasureNumberMode::AUTO));
-                    }
-                    break;
-                case MeasureNumberMode::HIDE: break;
-            }
+            mea->change_property(Pid::MEASURE_NUMBER_MODE, static_cast<int>(MeasureNumberMode::HIDE));
         } break;
 
         case ElementType::TEXT:

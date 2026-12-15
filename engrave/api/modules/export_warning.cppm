@@ -11,6 +11,7 @@ inline constexpr char mask_style_dropped[] = "B470_MASK_STYLE_DROPPED";
 inline constexpr char lyrics_stacking_style_dropped[] = "B470_LYRICS_STACKING_STYLE_DROPPED";
 inline constexpr char shared_part[] = "B470_SHARED_PART_DROPPED";
 inline constexpr char stave_sharing_label[] = "B470_STAVE_SHARING_LABEL_DROPPED";
+inline constexpr char tempo_beat_unit[] = "B470_TEMPO_BEAT_UNIT_DROPPED";
 inline constexpr char mmrest_decoration[] = "B470_MMREST_DECORATION_DROPPED";
 inline constexpr char page_lock[] = "B470_PAGE_LOCK_DROPPED";
 inline constexpr char group_bracket[] = "B470_GROUP_BRACKET_DROPPED";

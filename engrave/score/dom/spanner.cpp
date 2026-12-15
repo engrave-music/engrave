@@ -341,11 +341,11 @@ void Spanner::do_compute_start_element() {
                 set_start_element(start_seg);
             } else {
                 EngravingItem *start_el =
-                    score()->normalize_state.running ? start_seg->element(track()) : start_seg->effective_element(track());
+                    score()->source_anchors_only() ? start_seg->element(track()) : start_seg->effective_element(track());
                 if (start_el) {
                     set_start_element(start_el);
                 } else {
-                    if (score()->normalize_state.running)
+                    if (score()->source_anchors_only())
                         set_start_element(start_seg->first_element(track2staff(track())));
                     else
                         for (auto voice = track_zero_voice(track()); voice < track_zero_voice(track()) + voices; ++voice) {
@@ -409,11 +409,11 @@ void Spanner::do_compute_end_element_impl() {
             } else {
                 track_idx_t track_idx = effective_track2();
                 EngravingItem *end_el =
-                    score()->normalize_state.running ? end_seg->element(track_idx) : end_seg->effective_element(track_idx);
+                    score()->source_anchors_only() ? end_seg->element(track_idx) : end_seg->effective_element(track_idx);
                 if (end_el) {
                     set_end_element_impl(end_el);
                 } else {
-                    if (score()->normalize_state.running)
+                    if (score()->source_anchors_only())
                         set_end_element_impl(end_seg->first_element(track2staff(track_idx)));
                     else
                         for (auto voice = track_zero_voice(track_idx); voice < track_zero_voice(track_idx) + voices; ++voice) {
@@ -620,7 +620,7 @@ ChordRest *Spanner::find_start_cr() const {
 ChordRest *Spanner::find_end_cr() const {
     LOIA_DEBUG_ASSERT(anchor() == Anchor::SEGMENT || anchor() == Anchor::CHORDREST);
     Segment *s = is_layout_copy() ? score()->find_rendered_segment(tick2(), false, SegmentType::CHORD_REST, true) :
-                                    score()->tick2segment(tick2(), false, SegmentType::CHORD_REST, !score()->normalize_state.running);
+                                    score()->tick2segment(tick2(), false, SegmentType::CHORD_REST, !score()->source_anchors_only());
     const track_idx_t tr2 = effective_track2();
     ChordRest *end_cr = s ? to_chord_rest(is_layout_copy() ? s->effective_element(tr2) : s->element(tr2)) : nullptr;
     return end_cr;
@@ -630,7 +630,7 @@ Segment *Spanner::start_segment() const {
     LOIA_DEBUG_ASSERT(score() != nullptr);
 
     // Normalization resolves real source anchors without preparing their geometry.
-    const bool source_only = score()->normalize_state.running;
+    const bool source_only = score()->source_anchors_only();
     bool mm_rest = !source_only && style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS);
     Fraction start_tick = tick();
     track_idx_t track_idx = track();
@@ -669,7 +669,7 @@ Segment *Spanner::end_segment() const {
     LOIA_DEBUG_ASSERT(score() != nullptr);
 
     // Normalization resolves real source anchors without preparing their geometry.
-    const bool source_only = score()->normalize_state.running;
+    const bool source_only = score()->source_anchors_only();
     bool mm_rest = !source_only && style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS);
     Fraction end_tick = tick2();
     track_idx_t track_idx = effective_track2();

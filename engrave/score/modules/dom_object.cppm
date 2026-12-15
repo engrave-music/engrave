@@ -42,6 +42,7 @@ export namespace engrave::score {
 struct LayoutReadBarrier {
     LayoutReadBarrier();
     ~LayoutReadBarrier();
+    static bool active() noexcept;
     LayoutReadBarrier(const LayoutReadBarrier &) = delete;
     LayoutReadBarrier &operator=(const LayoutReadBarrier &) = delete;
 };

@@ -102,6 +102,18 @@ TEST("TextOps/RichTextValidation") {
     CHECK(rich_to_plain("&amp;lt;") == "&lt;");
 }
 
+TEST("TextOps/OutOfRangeTempo") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    auto *seg = master_of(**doc).first_measure()->first(engrave::score::SegmentType::CHORD_REST);
+    DeletePtr<engrave::score::TempoText> tempo(engrave::score::Factory::create_tempo_text(seg));
+    for (double bpm : {1e20, 1e-20, 1000.0}) {
+        CHECK(refused((*doc)->edit(make_batch(SetTempo{.at = onset(0).at, .bpm = bpm}))));
+        CHECK(!tempo->set_tempo_mark({.rate_bpm = bpm}));
+    }
+    CHECK(tempo->xml_text().empty());
+}
+
 TEST("TextOps/StructuredTempoRoundTripAndWarning") {
     using namespace engrave::score;
     auto doc = blank_pair();
@@ -163,6 +175,20 @@ TEST("TextOps/StructuredTempoRoundTripAndWarning") {
     REQUIRE(sig->beat_unit.has_value());
     CHECK((*sig->beat_unit == engrave::Fraction{3, 8}));
 
+    auto reopened = handles_test::reopen(**doc);
+    REQUIRE(reopened);
+    const auto after = (*reopened)->outline();
+    REQUIRE(after);
+    const auto restored = find_member(after->signatures, loia::String("Tempo"), &SignatureInfo::type);
+    REQUIRE(restored != after->signatures.end());
+    CHECK(restored->beat_unit == sig->beat_unit);
+    CHECK(restored->text == sig->text);
+    auto legacy = (*doc)->export_score_with_warnings({.format = Format::MSCX, .native_version = "4.70"});
+    REQUIRE(legacy);
+    CHECK(!handles_test::text_of(legacy->bytes).contains("<beatUnit"));
+    CHECK(loia::any_of(legacy->warnings.begin(), legacy->warnings.end(),
+                       [](const auto &w) { return w.code == export_warning_code::tempo_beat_unit; }));
+
     // Unparseable follow_text edit preserves the existing rate and emits a warning diagnostic.
     const auto tempo_id = *set_res->ops.front().created.front();
     const auto warn_res = (*doc)->edit(
@@ -203,8 +229,15 @@ TEST("TextOps/PercussionHeadInheritanceAndOverride") {
     CHECK(!inherited_note->has_authored_head_group());
     CHECK(inherited_note->head_group() == NoteHeadGroup::HEAD_CROSS);
 
-    // Explicitly override the second note to HEAD_DIAMOND.
     const auto ov_id = *entered->ops[1].created[1];
+    REQUIRE(!refused((*doc)->edit(make_batch(SetProperty{ov_id, "head", Enum{"normal"}}))));
+    auto normal = handles_test::reopen(**doc);
+    REQUIRE(normal);
+    auto *hat = to_chord(master_of(**normal).find_cr(engrave::score::Fraction(1, 4), 0))->find_note(42);
+    REQUIRE(hat);
+    CHECK(hat->authored_head_group() == NoteHeadGroup::HEAD_NORMAL);
+
+    // Explicitly override the second note to HEAD_DIAMOND.
     REQUIRE(!refused((*doc)->edit(make_batch(SetProperty{ov_id, "head", Enum{"diamond"}}))));
     CHECK(!inherited_note->has_authored_head_group());
     CHECK(override_note->has_authored_head_group());
@@ -263,6 +296,17 @@ TEST("TextOps/GlissandoHarpAndExcerptStyle") {
     CHECK(gliss->authored_glissando_style() == GlissandoStyle::WHITE_KEYS);
     CHECK(gliss->glissando_style() == GlissandoStyle::DIATONIC);
 
+    auto reopened = handles_test::reopen(**doc);
+    REQUIRE(reopened);
+    auto *start = to_chord(master_of(**reopened).find_cr(engrave::score::Fraction(0, 1), 0))->notes().front();
+    REQUIRE(!start->spanner_for().empty());
+    auto *saved = to_glissando(start->spanner_for().front());
+    CHECK(saved->authored_glissando_style() == GlissandoStyle::WHITE_KEYS);
+    CHECK(saved->glissando_style() == GlissandoStyle::DIATONIC);
+    REQUIRE(!refused((*doc)->edit(make_batch(SetProperty{gliss_id, "glissandoStyle", Enum{"diatonic"}}))));
+    CHECK(gliss->authored_glissando_style() == GlissandoStyle::DIATONIC);
+    REQUIRE(!refused((*doc)->edit(make_batch(SetProperty{gliss_id, "glissandoStyle", Enum{"whitekeys"}}))));
+
     // Switching the part's instrument from harp to piano restores the preserved authored WHITE_KEYS style.
     score.parts().front()->instrument(engrave::score::Fraction(0, 1))->set_id("piano");
     CHECK(!gliss->is_harp_gliss());
@@ -296,6 +340,24 @@ TEST("TextOps/GlissandoHarpAndExcerptStyle") {
     delete incoming;
 }
 
+TEST("TextOps/PreBendGhostIsDisplayOnly") {
+    using namespace engrave::score;
+    auto doc = handles_test::open_text(R"(<museScore version="5.00"><Score><Division>480</Division>
+<Part><Staff id="1"/><Instrument id="guitar-acoustic"/></Part><Staff id="1"><Measure><voice>
+<Chord><durationType>half</durationType><Note><eid>N_N</eid><pitch>64</pitch><tpc>18</tpc></Note></Chord>
+<Chord><durationType>half</durationType><Note><eid>O_O</eid><GuitarBend><track>0</track><track2>0</track2>
+<startElement>N_N</startElement><endElement>O_O</endElement><guitarBendType>pre-bend</guitarBendType></GuitarBend>
+<pitch>66</pitch><tpc>20</tpc></Note></Chord></voice></Measure></Staff></Score></museScore>)");
+    REQUIRE(doc);
+    auto copy = handles_test::reopen(**doc);
+    REQUIRE(copy);
+    for (auto *document : {doc->get(), copy->get()}) {
+        auto *note = to_chord(master_of(*document).find_cr(engrave::score::Fraction(0, 1), 0))->notes().front();
+        CHECK(note->derived_bend_ghost());
+        CHECK(note->attack() == engrave::base::mpe::NoteAttack::NORMAL);
+    }
+}
+
 TEST("TextOps/DeadAndGhostProvenance") {
     using namespace engrave::score;
     auto doc = blank_pair();
@@ -320,6 +382,15 @@ TEST("TextOps/DeadAndGhostProvenance") {
     // Display head is cross while authored head remains diamond.
     CHECK(note->display_head_group() == NoteHeadGroup::HEAD_CROSS);
     CHECK(note->head_group() == NoteHeadGroup::HEAD_DIAMOND);
+
+    auto reopened = handles_test::reopen(**doc);
+    REQUIRE(reopened);
+    auto *saved = to_chord(master_of(**reopened).find_cr(engrave::score::Fraction(0, 1), 0))->notes().front();
+    CHECK(saved->dead_note());
+    CHECK(saved->authored_head_group() == NoteHeadGroup::HEAD_DIAMOND);
+    auto legacy = (*doc)->export_score({.format = Format::MSCX, .native_version = "4.70"});
+    REQUIRE(legacy);
+    CHECK(handles_test::text_of(*legacy).contains("<head>cross</head>"));
 
     REQUIRE(!refused((*doc)->edit(make_batch(SetProperty{note_id, "dead", false}))));
     CHECK(!note->dead_note());

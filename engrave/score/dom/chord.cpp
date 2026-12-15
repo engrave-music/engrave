@@ -1779,19 +1779,10 @@ void Chord::request_show_stem_slash(bool show) {
     if (note_type_ == NoteType::NORMAL) {
         return;
     }
-    // A prior operation in the batch can invalidate the retained rendered group.
-    auto *group = beam();
-    if (!group && has_layout_data()) group = ldata()->rendered_beam.value_or(nullptr);
-    if (group) {
-        const auto members = static_cast<const Beam *>(group)->rendered_elements();
-        for (ChordRest *chord_rest : members) {
-            if (chord_rest->is_chord()) {
-                Chord *chord = to_chord(chord_rest);
-                chord->set_show_stem_slash(show);
-            }
-        }
-    } else {
-        set_show_stem_slash(show);
+    set_show_stem_slash(show);
+    if (!ownership_parent() || !ownership_parent()->is_chord()) return;
+    for (auto *peer : compute_beam_group(*this)) {
+        if (peer != this && peer->is_chord()) to_chord(peer)->set_show_stem_slash(show);
     }
 }
 

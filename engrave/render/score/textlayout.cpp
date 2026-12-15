@@ -53,7 +53,11 @@ void TextLayout::layout_base_text_base(TextBase *item, LayoutContext &) { layout
 
 void TextLayout::layout_base_text_base1(const TextBase *item, TextBase::LayoutData *ldata) {
 
-    if (item->is_capo() && (to_capo(item)->should_automatically_generate_text() || item->empty()) && item->origin_part() && item->staff()) {
+    if (item->is_measure_number() && item->ownership_parent() && item->ownership_parent()->is_measure()) {
+        const auto display = engrave::base::text_ops::number(to_measure(item->ownership_parent())->measure_number() + 1);
+        item->create_blocks(ldata, false, &display);
+    } else if (item->is_capo() && (to_capo(item)->should_automatically_generate_text() || item->empty()) && item->origin_part() &&
+               item->staff()) {
         const auto *strings = item->origin_part()->string_data(item->tick(), item->staff()->idx());
         const loia::String display = strings ? to_capo(item)->generate_text(strings->strings()) : item->xml_text();
         item->create_blocks(ldata, false, &display);

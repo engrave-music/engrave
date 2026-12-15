@@ -293,7 +293,10 @@ void mutate_remove_element(EngravingItem *item) {
     master->mutation_session()->retire_source(*item, master->eid_register()->enroll(*item));
     prepare_element_removal(*item);
 
+    auto *beam = item->is_chord_rest() ? to_chord_rest(item)->authored_beam() : nullptr;
     apply_element_remove(*item);
+    // A rhythm successor can reclaim this anchor before detached objects are flushed.
+    if (beam && beam->empty()) master->mutation_session()->retire_source(*beam, master->eid_register()->enroll(*beam));
 }
 
 void mutate_replace_element(EngravingItem *before, EngravingItem *after) {

@@ -205,38 +205,24 @@ void engrave::score::remove_measure_chain(MeasureBase *fm, MeasureBase *lm, bool
         old_segments = score->repeat_segment_info_list(/*expandRepeats*/ true);
     }
 
-    if (fm->is_measure() && lm->is_measure()) {
-        // remove beams from chordrests in affected area, they will be rebuilt later but we need
-        // to avoid situations where notes from deleted measures remain in beams
-        // when undoing, we need to check the previous measure as well as there could be notes in there
-        // that need to have their beams recalculated (esp. when adding time signature)
-        MeasureBase *prev = fm->prev();
-        Segment *first = to_measure(prev && prev->is_measure() ? prev : fm)->first();
-        for (Segment *s = first; s && s != to_measure(lm)->last(); s = s->next1()) {
-            if (!s) {
-                break;
-            }
-            if (!s->is_chord_rest_type()) {
-                continue;
-            }
-
-            for (track_idx_t track = 0; track < score->ntracks(); ++track) {
-                EngravingItem *e = s->element(track);
-                if (e && e->is_chord_rest()) {
-                    to_chord_rest(e)->remove_delete_beam(false);
-                }
+    // A rendered beam can cross the cut. Only the removed measures lose source anchors.
+    const auto detach_beams = [](Measure *measure, bool removed) {
+        for (auto *s = measure->first(SegmentType::CHORD_REST); s; s = s->next(SegmentType::CHORD_REST)) {
+            for (auto *item : s->elist()) {
+                if (!item || !item->is_chord_rest()) continue;
+                auto *cr = to_chord_rest(item);
+                cr->detach_rendered_beam();
+                if (removed && cr->authored_beam()) cr->remove_delete_beam(false);
             }
         }
-    }
-
+    };
+    if (fm->is_measure() && fm->prev_measure()) detach_beams(fm->prev_measure(), false);
     for (MeasureBase *mb = lm;; mb = mb->prev()) {
-        System *system = mb->system();
-        if (system) {
-            system->remove_measure(mb);
+        if (mb->is_measure()) detach_beams(to_measure(mb), true);
+        if (mb->has_layout_data()) {
+            if (auto *system = mb->mutldata()->system) system->remove_measure(mb);
         }
-        if (mb == fm) {
-            break;
-        }
+        if (mb == fm) break;
     }
 
     // move subsequent StaffTypeChanges

@@ -139,9 +139,7 @@ loia::Vec<Lyrics *> ChordRest::take_lyrics() {
 
 ChordRest::~ChordRest() {
     Beam *authored = resolve(beam_);
-    if (has_layout_data()) {
-        if (auto *b = ldata()->rendered_beam.value_or(authored)) b->remove_rendered(this);
-    }
+    detach_rendered_beam();
     delete_all_lyrics();
     delete_all_els();
 
@@ -149,6 +147,11 @@ ChordRest::~ChordRest() {
         authored->remove_element_id(dom_handle<ChordRest>());
     }
     beam_ = {};
+}
+
+void ChordRest::detach_rendered_beam() {
+    if (!has_layout_data()) return;
+    if (auto *beam = mutldata()->rendered_beam.value_or(authored_beam())) beam->remove_rendered(this);
 }
 
 Beam *ChordRest::beam() const {
@@ -419,10 +422,11 @@ void ChordRest::process_siblings(loia::FnRef<void(EngravingItem *)> func) {
 }
 
 void ChordRest::scan_elements_impl(loia::FnRef<void(EngravingItem *)> func) {
-    auto *b = beam();
+    const bool source_only = LayoutReadBarrier::active();
+    auto *b = source_only ? authored_beam() : beam();
     const Beam *view = b;
     if (view) {
-        const auto members = view->rendered_elements();
+        const auto members = source_only ? view->elements() : view->rendered_elements();
         if (!members.empty() && members.front() == this) {
             b->scan_elements(func);
         }
@@ -587,7 +591,7 @@ bool ChordRest::has_following_jump_item() const {
         return false;
     }
 
-    loia::Vec<Measure *> following_repeat_measures = find_following_repeat_measures(measure);
+    loia::Vec<Measure *> following_repeat_measures = find_following_repeat_measures(measure, false);
 
     return !following_repeat_measures.empty();
 }

@@ -489,8 +489,6 @@ void MeasureLayout::layout_play_count_text(Measure *m, LayoutContext &ctx) {
 void MeasureLayout::layout_measure_number(Measure *m, LayoutContext &ctx) {
     MeasureNumberPlacement placement_mode = ctx.conf().style_v(Sid::MEASURE_NUMBER_PLACEMENT_MODE).value<MeasureNumberPlacement>();
 
-    loia::String string_num = engrave::base::text_ops::number(m->measure_number() + 1);
-
     Score *score = m->score();
 
     const loia::Vec<MStaff> &measure_staves = m->mstaves();
@@ -509,7 +507,6 @@ void MeasureLayout::layout_measure_number(Measure *m, LayoutContext &ctx) {
                 m->add(measure_number);
             }
 
-            measure_number->set_xml_text(string_num);
             measure_number->set_system_flag(placement_mode != MeasureNumberPlacement::ON_ALL_STAVES);
             TLayout::layout_measure_number(measure_number, measure_number->mutldata(), ctx);
         }

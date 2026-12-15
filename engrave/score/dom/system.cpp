@@ -144,7 +144,7 @@ System::~System() {
     }
     segment_refs_.clear();
     for (MeasureBase *mb : measures()) {
-        if (mb->system() == this) {
+        if (mb->has_layout_data() && mb->mutldata()->system == this) {
             mb->set_system(nullptr);
         }
     }
@@ -287,7 +287,7 @@ void System::append_measure(MeasureBase *mb) {
 
 void System::remove_measure(MeasureBase *mb) {
     ml_.erase_if([mb](MeasureBase *item) noexcept { return item == mb; });
-    if (mb->system() == this) {
+    if (mb->has_layout_data() && mb->mutldata()->system == this) {
         mb->set_system(nullptr);
     }
 }

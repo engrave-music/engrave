@@ -459,8 +459,22 @@ bool Score::check_has_measures() const {
     return true;
 }
 
+// Style and edit operations must reach hidden source items even before first layout.
+void Score::scan_source_items(loia::FnRef<void(EngravingItem *)> func) {
+    loia::HashSet<EngravingItem *> seen;
+    const auto visit = [&](auto &&self, EngravingItem *item) -> void {
+        if (!item || !seen.insert(item).second) return;
+        func(item);
+        if (item->is_chord_rest()) self(self, to_chord_rest(item)->authored_beam());
+        if (item->is_note()) for_each_note_owned_spanner(*to_note(item), [&](Spanner &span) { self(self, &span); });
+        for_each_owned_item_child(*item, [&](EngravingItem *child) { self(self, child); });
+    };
+    for (auto *base = first(); base; base = base->next()) visit(visit, base);
+    for (auto *span : spanner_list()) visit(visit, span);
+}
+
 void Score::spatium_changed(double old_value, double new_value) {
-    scan_elements([&](EngravingItem *e) { e->spatium_changed(old_value, new_value); });
+    scan_source_items([&](EngravingItem *e) { e->spatium_changed(old_value, new_value); });
     for (Staff *staff : staves()) {
         staff->spatium_changed(old_value, new_value);
     }
@@ -468,25 +482,14 @@ void Score::spatium_changed(double old_value, double new_value) {
     update_padding_tables();
 }
 
-static void update_style(EngravingItem *e) {
-    bool v = e->generated();
-    e->style_changed();
-    e->set_generated(v);
-    // Spanner::scan_elements does not visit note-owned lines. Refresh every
-    // note-owned line once (at its start note, or its end note if start is absent).
-    if (e->is_note()) {
-        for_each_note_owned_spanner(*to_note(e), [](Spanner &span) {
-            const bool span_gen = span.generated();
-            span.style_changed();
-            span.set_generated(span_gen);
-        });
-    }
-}
-
 //    must be called after every style change
 
 void Score::style_changed_impl() {
-    scan_elements(update_style);
+    scan_source_items([](EngravingItem *item) {
+        const bool generated = item->generated();
+        item->style_changed();
+        item->set_generated(generated);
+    });
     for (Staff *staff : staves()) {
         for (int tick = 0; tick != -1; tick = staff->staff_type_range(Fraction::from_ticks(tick + 1)).second) {
             StaffType *st = staff->staff_type(Fraction::from_ticks(tick));
@@ -649,7 +652,7 @@ void Score::remove_element(EngravingItem *element) {
         MeasureBase *mb = to_measure_base(element);
         measures()->remove(mb);
 
-        System *system = mb->system();
+        System *system = mb->has_layout_data() ? mb->mutldata()->system : nullptr;
         if (!system) {
 #ifndef NDEBUG
             // vertical boxes are not shown in continuous view so no system
@@ -744,9 +747,7 @@ void Score::remove_element(EngravingItem *element) {
         case ElementType::REST:
         case ElementType::MMREST: {
             ChordRest *cr = to_chord_rest(element);
-            if (cr->has_layout_data()) {
-                if (auto *beam = cr->ldata()->rendered_beam.value_or(cr->authored_beam())) beam->remove_rendered(cr);
-            }
+            cr->detach_rendered_beam();
             if (cr->authored_beam()) cr->authored_beam()->remove(cr);
             for (Lyrics *lyr : cr->lyrics()) {
                 lyr->remove_from_score();
@@ -1839,7 +1840,7 @@ ChordRest *Score::find_chord_rest_ending_before_tick_in_staff_and_voice(const Fr
 ChordRest *Score::find_chord_rest_ending_before_tick_in_staff_and_voice(const Fraction &tick, staff_idx_t staff_idx, bool force_voice,
                                                                         voice_idx_t voice) const {
     Fraction ptick = tick - Fraction::eps();
-    Measure *m = normalize_state.running ? tick2measure(ptick) : tick2measure_mm(ptick);
+    Measure *m = source_anchors_only() ? tick2measure(ptick) : tick2measure_mm(ptick);
     if (!m) {
         LOGD("findCRinStaff: no measure for tick %d", ptick.ticks());
         return nullptr;
@@ -1879,7 +1880,7 @@ ChordRest *Score::find_chord_rest_ending_before_tick_in_staff_and_voice(const Fr
 }
 
 ChordRest *Score::find_chord_rest_ending_before_tick_in_track(const Fraction &tick, track_idx_t track_idx) const {
-    Measure *m = normalize_state.running ? tick2measure(tick - Fraction::eps()) : tick2measure_mm(tick - Fraction::eps());
+    Measure *m = source_anchors_only() ? tick2measure(tick - Fraction::eps()) : tick2measure_mm(tick - Fraction::eps());
     if (!m) {
         LOGD("findCRinStaff: no measure for tick %d", tick.ticks());
         return nullptr;

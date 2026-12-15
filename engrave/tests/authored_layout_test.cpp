@@ -127,6 +127,22 @@ TEST("AuthoredLayout/LegacyDecoration") {
     CHECK(source_native(score) == xml);
 }
 
+TEST("AuthoredLayout/RemoveDecorationChild") {
+    auto doc = open_text(decorated);
+    REQUIRE(doc);
+    auto &score = master_of(**doc);
+    const auto &record = score.first_measure()->mstaves()[0].decorations.front();
+    REQUIRE(record.children.size() == 1u);
+    auto *symbol = score.resolve(record.children.front());
+    const auto id = engine_id(*symbol);
+    const auto handle = symbol->source_handle();
+    const auto result = (*doc)->edit(engrave::harness::make_batch(engrave::Remove{id}));
+    REQUIRE((result && !result->rejection));
+    CHECK(record.children.empty());
+    CHECK(!score.eid_register()->item_from_handle(handle));
+    CHECK(!source_native(score).contains("<Symbol>"));
+}
+
 TEST("AuthoredLayout/DecorationRollback") {
     auto doc = open_text(decorated);
     REQUIRE(doc);
@@ -170,6 +186,38 @@ TEST("AuthoredLayout/BracketAndLabelIdentity") {
     REQUIRE(engrave::resolve(score, bracket_id));
     REQUIRE(engrave::resolve(score, label_id));
     CHECK(score.brackets(0)[0]->color() == Color(15, 45, 75));
+}
+
+TEST("AuthoredLayout/VisibleMeasureNumber") {
+    auto doc = open_text(notes);
+    REQUIRE(doc);
+    auto &score = master_of(**doc);
+    REQUIRE((*doc)->edit(engrave::harness::make_batch(engrave::SetLayoutBreak{engrave::MeasureIndex{0}, "line", true})));
+    auto *measure = score.first_measure()->next_measure();
+    measure->set_measure_number_mode(MeasureNumberMode::SHOW);
+    REQUIRE(set_authored(score, MeasureDecoration{measure->source_handle(), 0, MeasureDecorationSlot::MeasureNumber}, Pid::COLOR,
+                         Color(15, 45, 75)));
+    auto *number = measure->mstaves()[0].measure_number();
+    REQUIRE(number);
+    const auto text = number->xml_text();
+    const auto cold = source_native(score);
+    REQUIRE((*doc)->render({.format = engrave::RenderFormat::SVG}));
+    CHECK(number->xml_text() == text);
+    CHECK(!number->ldata()->blocks.empty());
+    CHECK((source_native(score) == cold));
+
+    // The persisted label must be removable even before its system exists.
+    for (bool warm : {false, true}) {
+        auto saved = open_text(cold);
+        REQUIRE(saved);
+        if (warm) REQUIRE((*saved)->render({.format = engrave::RenderFormat::SVG}));
+        auto *bar = master_of(**saved).first_measure()->next_measure();
+        REQUIRE(bar->measure_number_mode() == MeasureNumberMode::SHOW);
+        CHECK(bar->show_measure_number_in_auto_mode() == warm);
+        auto result = (*saved)->edit(engrave::harness::make_batch(engrave::Remove{engine_id(*number)}));
+        REQUIRE((result && !result->rejection));
+        CHECK(bar->measure_number_mode() == MeasureNumberMode::HIDE);
+    }
 }
 
 TEST("AuthoredLayout/LockBoundaries") {
@@ -226,6 +274,40 @@ TEST("AuthoredLayout/BoundsAndBeamPromotion") {
     CHECK(beam->beam_pos() == pos);
     expect_no_layout(score);
     expect_no_layout(loaded);
+}
+
+TEST("AuthoredLayout/BeamAnchorSurvivesAdjacentDeletionAndReplacement") {
+    auto doc = open_text(notes);
+    REQUIRE(doc);
+    auto &score = master_of(**doc);
+    auto first = [&] { return to_chord(score.first_measure()->first(SegmentType::CHORD_REST)->element(0)); };
+    const PairF pos(-1.25, -2.5);
+    REQUIRE(set_authored(score, ChildOverride{first()->source_handle(), {AuthoredChildRole::BEAM_FRAGMENT}}, Pid::BEAM_POS, pos));
+    const auto handle = first()->authored_beam()->source_handle();
+    REQUIRE((*doc)->render({.format = engrave::RenderFormat::SVG}));
+    const auto second = engrave::MeasureIndex{1};
+    const auto erased = (*doc)->edit(engrave::harness::make_batch(engrave::RemoveMeasures{second, second}));
+    REQUIRE((erased && !erased->rejection));
+    REQUIRE(first()->authored_beam());
+    CHECK(first()->authored_beam()->source_handle() == handle);
+    const auto replace = [&](int denominator) {
+        return (*doc)->edit(
+            engrave::harness::make_batch(engrave::EnterNotes{engrave::RelativePosition{engrave::MeasureIndex{0}, 0, 0, {0, 1}},
+                                                             {1, denominator},
+                                                             loia::Vec<engrave::Pitch>::of(engrave::Pitch{65})}));
+    };
+    const auto kept = replace(8);
+    REQUIRE((kept && !kept->rejection));
+    CHECK(kept->dropped_overrides.empty());
+    REQUIRE(first()->authored_beam());
+    CHECK(first()->authored_beam()->source_handle() == handle);
+    CHECK(first()->authored_beam()->beam_pos() == pos);
+    CHECK(source_native(score).contains("<Fragment"));
+    const auto dropped = replace(4);
+    REQUIRE((dropped && !dropped->rejection));
+    REQUIRE(dropped->dropped_overrides.size() == 1u);
+    CHECK(dropped->dropped_overrides.front().property == loia::i32(Pid::BEAM_POS));
+    CHECK(!score.eid_register()->item_from_handle(handle));
 }
 
 TEST("AuthoredLayout/SpannerBounds") {

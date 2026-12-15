@@ -330,7 +330,7 @@ PropertyValue Glissando::get_property_impl(Pid property_id) const {
         case Pid::GLISS_TYPE: return glissando_type();
         case Pid::GLISS_TEXT: return text();
         case Pid::GLISS_SHOW_TEXT: return show_text();
-        case Pid::GLISS_STYLE: return glissando_style();
+        case Pid::GLISS_STYLE: return authored_glissando_style();
         case Pid::GLISS_SHIFT: return glissando_shift();
         case Pid::GLISS_EASEIN: return ease_in();
         case Pid::GLISS_EASEOUT: return ease_out();
@@ -351,11 +351,7 @@ bool Glissando::set_property_impl(Pid property_id, const PropertyValue &v) {
         case Pid::GLISS_TYPE: set_glissando_type(v.value<GlissandoType>()); break;
         case Pid::GLISS_TEXT: set_text(v.value<loia::String>()); break;
         case Pid::GLISS_SHOW_TEXT: set_show_text(v.to_bool()); break;
-        case Pid::GLISS_STYLE:
-            // Normalize instrument constraints after source inputs are complete,
-            // including restoration of a rejected transaction.
-            set_glissando_style(v.value<GlissandoStyle>());
-            break;
+        case Pid::GLISS_STYLE: set_glissando_style(v.value<GlissandoStyle>()); break;
         case Pid::GLISS_SHIFT: set_glissando_shift(v.to_bool()); break;
         case Pid::GLISS_EASEIN: set_ease_in(v.to_int()); break;
         case Pid::GLISS_EASEOUT: set_ease_out(v.to_int()); break;

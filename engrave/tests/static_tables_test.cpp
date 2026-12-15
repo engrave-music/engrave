@@ -201,6 +201,7 @@ TEST("StaticTables/Write470DispositionTableExhaustivenessAndConsistency") {
     CHECK(feature_470(Feature470Id::LYRICS_STACKING_ORDER_STYLE).code == codes::lyrics_stacking_style_dropped);
     CHECK(feature_470(Feature470Id::SHARED_PART).code == codes::shared_part);
     CHECK(feature_470(Feature470Id::STAVE_SHARING_LABEL).code == codes::stave_sharing_label);
+    CHECK(feature_470(Feature470Id::TEMPO_BEAT_UNIT).code == codes::tempo_beat_unit);
     CHECK(feature_470(Feature470Id::MMREST_DECORATION).code == codes::mmrest_decoration);
     CHECK(feature_470(Feature470Id::PAGE_LOCK).code == codes::page_lock);
     CHECK(feature_470(Feature470Id::GROUP_BRACKET).code == codes::group_bracket);
@@ -237,7 +238,7 @@ TEST("StaticTables/Write470DispositionTableExhaustivenessAndConsistency") {
         CHECK(matched, "docs/write470.md row ({}, {}) missing from write470table.cpp", code, msg);
         ++doc_rows;
     }
-    CHECK(doc_rows == 12u);
+    CHECK(doc_rows == 13u);
     for (const auto &f : features) {
         if (f.code.empty()) continue;
         CHECK(doc_text.contains(f.code), "table code {} missing from docs/write470.md", f.code);

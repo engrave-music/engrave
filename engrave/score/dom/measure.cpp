@@ -931,10 +931,10 @@ void Measure::add_impl(EngravingItem *e) {
             //
             // update measure flags
             //
-            if (seg->header()) {
+            if (seg->has_layout_data() && seg->mutldata()->header) {
                 seg->measure()->set_header(true);
             }
-            if (seg->trailer()) {
+            if (seg->has_layout_data() && seg->mutldata()->trailer) {
                 seg->measure()->set_trailer(true);
             }
         } break;
@@ -1029,13 +1029,26 @@ void Measure::remove_impl(EngravingItem *e) {
             //
             // update measure flags
             //
-            if (s->header()) {
+            if (s->has_layout_data() && s->mutldata()->header) {
                 s->measure()->check_header();
             }
-            if (s->trailer()) {
+            if (s->has_layout_data() && s->mutldata()->trailer) {
                 s->measure()->check_trailer();
             }
         } break;
+
+        case ElementType::SYMBOL:
+        case ElementType::IMAGE:
+            for (auto &row : mstaves_) {
+                for (auto &record : row.decorations) {
+                    if (!engrave::base::remove(record.children, EngravingObject::dom_handle(e))) continue;
+                    source_child_removed(*this, e);
+                    e->removed();
+                    return;
+                }
+            }
+            MeasureBase::remove_impl(e);
+            return;
 
         case ElementType::MEASURE_NUMBER: mstaves_[e->staff_idx()].set_measure_number(nullptr); break;
 

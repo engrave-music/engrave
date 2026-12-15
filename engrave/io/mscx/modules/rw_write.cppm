@@ -45,6 +45,7 @@ export extern "C++" {
         PAGE_LOCK,
         GROUP_BRACKET,
         MMREST_DECORATION,
+        TEMPO_BEAT_UNIT,
         INSTRUMENT_GROUP_NAME,
 
         // CONVERT (defined downgrade / legacy serialization)
@@ -52,6 +53,7 @@ export extern "C++" {
         LEGACY_BRACKET_ATTRIBUTES,
         LEGACY_SPANNER_CONNECTORS,
         LEGACY_NOTE_PAREN_GROUP,
+        LEGACY_NOTE_DISPLAY,
         LEGACY_HARMONY_CASE,
         LEGACY_GUITAR_BEND_TYPE,
         LEGACY_BEAM_FRAGMENT,

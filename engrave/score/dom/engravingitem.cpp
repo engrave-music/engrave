@@ -55,6 +55,8 @@ LayoutReadBarrier::LayoutReadBarrier() { ++layout_read_barriers; }
 
 LayoutReadBarrier::~LayoutReadBarrier() { --layout_read_barriers; }
 
+bool LayoutReadBarrier::active() noexcept { return layout_read_barriers != 0; }
+
 static_assert(!__is_polymorphic(EngravingItem));
 static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) == 136, "EngravingItem size must not grow");
 
@@ -328,7 +330,7 @@ EngravingItem::~EngravingItem() {
     // both objects are still alive, including deletion between layout runs.
     if (layout_data_) {
         layout_data_->disconnect_snapped_items();
-        if (auto *shared = shared_item()) disconnect_shared_item(shared, this);
+        if (auto *shared = layout_data_->sharing_links.shared_item) disconnect_shared_item(shared, this);
         disconnect_all_origin_items(this);
     }
     Score::on_element_destruction(this);
@@ -1212,32 +1214,27 @@ void EngravingItem::connect_shared_item(EngravingItem *shared_item, EngravingIte
 }
 
 void EngravingItem::disconnect_shared_item(EngravingItem *shared_item, EngravingItem *origin_item) {
-    IF_ASSERT_FAILED(origin_item->shared_item() == shared_item) { return; }
+    IF_ASSERT_FAILED(origin_item->has_layout_data() && origin_item->mut_sharing_links().shared_item == shared_item) { return; }
     origin_item->mut_sharing_links().shared_item = nullptr;
     DO_ASSERT(engrave::base::remove(shared_item->mut_sharing_links().origin_items, origin_item));
 }
 
 void EngravingItem::disconnect_all_origin_items(EngravingItem *shared_item) {
-    if (shared_item->origin_items().empty()) return;
-    for (auto *origin : shared_item->mut_sharing_links().origin_items) origin->mut_sharing_links().shared_item = nullptr;
-    shared_item->mut_sharing_links().origin_items.clear();
+    if (!shared_item->has_layout_data()) return;
+    auto &origins = shared_item->mut_sharing_links().origin_items;
+    for (auto *origin : origins) origin->mut_sharing_links().shared_item = nullptr;
+    origins.clear();
 }
 
 void EngravingItem::disconnect_shared_tree(EngravingItem *item) {
-    auto disconnect = [](EngravingItem *item) {
-        if (EngravingItem *shared_item = item->shared_item()) {
-            disconnect_shared_item(shared_item, item);
-        }
-
+    // Display scans depend on system visibility and skip hidden staves.
+    if (item->has_layout_data()) {
+        if (auto *shared = item->mut_sharing_links().shared_item) disconnect_shared_item(shared, item);
         disconnect_all_origin_items(item);
-    };
-
-    if (item->is_spanner()) {
-        disconnect(item);
-        return;
     }
-
-    item->scan_elements(disconnect);
+    for_each_owned_item_child(*item, [](EngravingItem *child) {
+        if (child) disconnect_shared_tree(child);
+    });
 }
 
 bool EngravingItem::is_before(const EngravingItem *item) const {
@@ -1721,6 +1718,8 @@ const EngravingItem *EngravingItem::find_ancestor(ElementType t) const {
 Measure *EngravingItem::find_measure() {
     if (is_measure()) {
         return to_measure(this);
+    } else if (is_measure_base()) {
+        return nullptr; // A frame has no enclosing measure.
     } else if (EngravingItem *p = layout_parent()) {
         return p->find_measure();
     } else {

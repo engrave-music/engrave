@@ -1176,12 +1176,6 @@ bool Staff::set_property_impl(Pid id, const PropertyValue &v) {
                 if (s && s->element(track)) {
                     bl_list.push_back(s->element(track));
                 }
-                if (Measure *mm = m->mm_rest()) {
-                    Segment *ss = mm->get_segment_r(SegmentType::END_BAR_LINE, mm->ticks());
-                    if (ss && ss->element(track)) {
-                        bl_list.push_back(ss->element(track));
-                    }
-                }
             }
             for (EngravingItem *e : bl_list) {
                 if (e && e->is_bar_line() && !e->generated()) {

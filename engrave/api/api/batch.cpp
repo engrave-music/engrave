@@ -584,6 +584,7 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
 
     session->begin();
     for (loia::usize i = 0; i < steps.size(); ++i) {
+        engrave::score::LayoutReadBarrier barrier;
         context_.op_ = i;
         if (!defer_note_entry_ || master.need_update_ticks_and_time_sig_map()) {
             context_.prepare_semantics();

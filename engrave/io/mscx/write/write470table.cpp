@@ -64,6 +64,8 @@ consteval loia::Array<Feature470, static_cast<loia::usize>(Feature470Id::COUNT)>
     set(Feature470Id::PAGE_LOCK, Disposition470::OMIT_WITH_WARNING, "B470_PAGE_LOCK_DROPPED", "Page lock was removed.", "page_lock");
     set(Feature470Id::MMREST_DECORATION, Disposition470::OMIT_WITH_WARNING, "B470_MMREST_DECORATION_DROPPED",
         "Multi-measure rest decoration was removed.", "measure");
+    set(Feature470Id::TEMPO_BEAT_UNIT, Disposition470::OMIT_WITH_WARNING, "B470_TEMPO_BEAT_UNIT_DROPPED",
+        "Explicit tempo beat unit was omitted. Tempo and display text were retained.", "tempo");
     set(Feature470Id::GROUP_BRACKET, Disposition470::OMIT_WITH_WARNING, "B470_GROUP_BRACKET_DROPPED", "Group bracket was removed.",
         "group_bracket");
     set(Feature470Id::INSTRUMENT_GROUP_NAME, Disposition470::OMIT_WITH_WARNING, "B470_INSTRUMENT_GROUP_NAME_DROPPED",
@@ -73,6 +75,7 @@ consteval loia::Array<Feature470, static_cast<loia::usize>(Feature470Id::COUNT)>
     set(Feature470Id::LEGACY_INSTRUMENT_NAMES, Disposition470::CONVERT, {}, {}, {});
     set(Feature470Id::LEGACY_BRACKET_ATTRIBUTES, Disposition470::CONVERT, {}, {}, {});
     set(Feature470Id::LEGACY_SPANNER_CONNECTORS, Disposition470::CONVERT, {}, {}, {});
+    set(Feature470Id::LEGACY_NOTE_DISPLAY, Disposition470::CONVERT, {}, {}, {});
     set(Feature470Id::LEGACY_NOTE_PAREN_GROUP, Disposition470::CONVERT, {}, {}, {});
     set(Feature470Id::LEGACY_HARMONY_CASE, Disposition470::CONVERT, {}, {}, {});
     set(Feature470Id::LEGACY_GUITAR_BEND_TYPE, Disposition470::CONVERT, {}, {}, {});

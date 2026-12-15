@@ -810,6 +810,11 @@ struct ScorePlanner {
         if (stopped() || !item || item->is_layout_copy() || !visited.insert(item).second) return;
         if (!poll() || !charge(sizeof(EngravingItem *) * 4)) return;
         if (item->is_harmony() && to_harmony(item)->chords().empty()) return;
+        if (item->is_tempo_text()) {
+            const auto *tempo = to_tempo_text(item);
+            if (tempo->authored_beat() && *tempo->authored_beat() != tempo->display_beat())
+                apply_feature(*item, Feature470Id::TEMPO_BEAT_UNIT);
+        }
         const auto &type_entry = element_type_470(item->type());
         if (type_entry.disposition == Disposition470::OMIT_WITH_WARNING) {
             apply_feature(*item, type_entry.feature);

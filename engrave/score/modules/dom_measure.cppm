@@ -87,6 +87,8 @@ public:
 
     inline void clear_beamlet() { set_beamlet(loia::nullopt); }
 
+    void detach_rendered_beam();
+
     const BeamSegment *beamlet() const;
 
     Beam *beam() const;

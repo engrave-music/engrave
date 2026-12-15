@@ -714,9 +714,9 @@ LayoutBreak *MeasureBase::section_break_element() const {
 // Detached measures remain alive until batch cleanup. Their display overlays are no
 // longer geometry for source items that survived elsewhere in the score.
 static void clear_measure_layout_copies(MeasureBase *base) {
-    if (base->is_measure()) {
+    if (base->is_measure() && base->has_layout_data()) {
         auto *measure = to_measure(base);
-        if (auto *display = measure->mm_rest()) measure->score()->clear_layout_copies(*display);
+        if (auto *display = measure->mutldata()->mm_rest) measure->score()->clear_layout_copies(*display);
     }
 }
 

@@ -5,10 +5,10 @@
    "fixture": "bend.gp",
    "kind": "different",
    "output": "score.mscx",
-   "reason": "Current MSCZ inner MSCX representation, preserved from the reviewed primary index; native save omits layout-generated note parenthesis groups (core3 S5b #15)",
+   "reason": "Current MSCZ inner MSCX representation, preserved from the reviewed primary index; native save omits layout-generated note parenthesis groups (core3 S5b #15). 5.00 omits display-only ghosts on pre-bend start notes e44 and e53, retaining both bend spanners and normal playback attacks.",
    "sha256": {
-    "linux": "9a0e824647b267ca8d9e796c52ab9a4efcde1a3c39b42fb53eee59f4db4efd4c",
-    "windows": "9a0e824647b267ca8d9e796c52ab9a4efcde1a3c39b42fb53eee59f4db4efd4c"
+    "linux": "b4cfec46dbeb9229cb05cab2b4e0b4aa19d3fc54f8d906e28f82bd4127f0450b",
+    "windows": "b4cfec46dbeb9229cb05cab2b4e0b4aa19d3fc54f8d906e28f82bd4127f0450b"
    },
    "step": "archive MSCX"
   },
@@ -269,10 +269,10 @@
    "fixture": "percussionKit.mnx",
    "kind": "different",
    "output": "score.mscx",
-   "reason": "Current MSCZ inner MSCX representation, preserved from the reviewed primary index",
+   "reason": "Current MSCZ inner MSCX representation, preserved from the reviewed primary index. 5.00 inherits five cross heads (42, 49, 51, 42, 49) and one xcircle head (46) from the persisted drum kit.",
    "sha256": {
-    "linux": "01d94c73b148f231350f5421279172c78cb42bb30f5358ad7b8d82fdb58364d7",
-    "windows": "01d94c73b148f231350f5421279172c78cb42bb30f5358ad7b8d82fdb58364d7"
+    "linux": "66ab2228dd88d8eac41ba3a9236c3af2f6ed06fe81b02600ec05954b30739a96",
+    "windows": "66ab2228dd88d8eac41ba3a9236c3af2f6ed06fe81b02600ec05954b30739a96"
    },
    "step": "archive MSCX"
   },

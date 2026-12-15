@@ -1732,7 +1732,7 @@ public:
     void disconnect_tied_notes();
     void connect_tied_notes();
 
-    void setup_after_read(const Fraction &tick, bool paste_mode);
+    void setup_after_read(const Fraction &tick, bool paste_mode, bool legacy_heads);
 
     inline bool hidden() const { return hidden_; }
 

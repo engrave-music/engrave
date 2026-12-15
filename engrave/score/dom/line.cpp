@@ -204,9 +204,9 @@ const LineSegmentDataBase *SLine::value_line_segment_at(loia::usize idx) const {
         this, [idx](const auto &segs) -> const LineSegmentDataBase * { return idx < segs.size() ? &segs[idx] : nullptr; });
 }
 
-loia::usize SLine::raw_value_line_segment_count() const {
+loia::usize SLine::raw_value_line_segment_count() {
     if (!has_layout_data()) return 0;
-    return visit_raw_value_line_segments_const(this, [](const auto &segs) { return segs.size(); });
+    return visit_value_line_segments(this, [](const auto &segs) { return segs.size(); });
 }
 
 LineSegmentDataBase *SLine::raw_value_line_segment_at(loia::usize idx) {

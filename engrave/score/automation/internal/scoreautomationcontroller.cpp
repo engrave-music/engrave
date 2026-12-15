@@ -128,7 +128,7 @@ static DynamicType find_end_dynamic_type(const Hairpin *hairpin) {
         return text_type;
     }
 
-    const TextBase *item = hairpin->find_end_dynamic_or_expression(hairpin->placement(), false, true);
+    const TextBase *item = hairpin->find_end_dynamic_or_expression(hairpin->directed_placement(), false, true);
     return item ? to_dynamic(item)->dynamic_type() : DynamicType::OTHER;
 }
 
@@ -1061,7 +1061,7 @@ void ScoreAutomationController::add_fermata_stretch_points(const Fermata *fermat
     set_tempo_point(tick, tick_offset, before / stretch, ctx, item_id);
 
     const Segment *next_active_segment = segment->next1();
-    while (next_active_segment && !next_active_segment->is_active()) {
+    while (next_active_segment && (next_active_segment->is_time_tick_type() || !next_active_segment->visible())) {
         next_active_segment = next_active_segment->next1();
     }
 

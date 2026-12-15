@@ -248,7 +248,7 @@ void LayoutDataStore::erase(EngravingItem &item) {
         // The base destructor has already unlinked placement before erasing here.
         if (auto *system = data->system) system->remove_measure(to_measure_base(&item));
     }
-    if (auto *shared = item.shared_item()) EngravingItem::disconnect_shared_item(shared, &item);
+    if (auto *shared = item.layout_data_->sharing_links.shared_item) EngravingItem::disconnect_shared_item(shared, &item);
     EngravingItem::disconnect_all_origin_items(&item);
 
     LayoutDataTypes::dispatch(item.type(), [&]<typename Data>() {
@@ -338,9 +338,9 @@ void LayoutDataStore::clear_spanner_segment_skylines(const Spanner &spanner) {
     auto &sp = const_cast<Spanner &>(spanner);
     if (sp.has_layout_data()) {
         if (sp.is_slur_tie()) {
-            for (const auto &seg : static_cast<const SlurTie &>(sp).ldata()->slur_segments) add_system(seg.system);
+            for (const auto &seg : static_cast<SlurTie &>(sp).mutldata()->slur_segments) add_system(seg.system);
         } else if (sp.is_s_line() || sp.is_lyrics_line()) {
-            const auto &line = static_cast<const SLine &>(sp);
+            auto &line = static_cast<SLine &>(sp);
             const loia::usize n = line.raw_value_line_segment_count();
             for (loia::usize i = 0; i < n; ++i) {
                 if (const auto *seg = line.raw_value_line_segment_at(i)) add_system(seg->system);
@@ -352,7 +352,7 @@ void LayoutDataStore::clear_spanner_segment_skylines(const Spanner &spanner) {
                 }
             }
             if (sp.is_guitar_bend()) {
-                for (const auto &hseg : static_cast<const GuitarBend &>(sp).ldata()->hold_segments) add_system(hseg.system);
+                for (const auto &hseg : static_cast<GuitarBend &>(sp).mutldata()->hold_segments) add_system(hseg.system);
             }
         }
     }
@@ -513,16 +513,20 @@ void LayoutDataStore::retire_measure_borrowers(Measure &measure) {
     clear_output_anchors(*score_, &measure);
     if (!all_shapes_cleared_ && retired_measures_.insert(&measure).second) {
         for (Segment *seg = measure.first(); seg; seg = seg->next()) seg->clear_shapes();
-        if (find(measure)) {
-            for (auto *seg : measure.ldata()->segments) {
+        const auto *data = static_cast<const Measure::LayoutData *>(find(measure));
+        if (data) {
+            for (auto *seg : data->segments) {
                 if (seg) seg->clear_shapes();
             }
         }
-        if (auto *system = measure.system()) {
+        if (auto *system = data ? data->system : nullptr) {
             for (auto *staff : system->staves()) staff->skyline().clear();
             records_->pool<Segment::LayoutData>().for_each_live([&](EngravingItem &owner, Segment::LayoutData &) {
                 auto *segment = to_segment(&owner);
-                if (segment->measure() && segment->measure()->system() == system) segment->clear_shapes();
+                if (const auto *m = segment->measure()) {
+                    const auto *other = static_cast<const Measure::LayoutData *>(find(*m));
+                    if (other && other->system == system) segment->clear_shapes();
+                }
             });
         }
         records_->for_each_live([&](EngravingItem &owner, ItemLayoutData &data) {
@@ -533,7 +537,8 @@ void LayoutDataStore::retire_measure_borrowers(Measure &measure) {
     retire_shared_auxiliary_output();
     // An edit can delete a source node together with its generated children
     // before the next pass. Rebuild every system whose borrowed views we cleared.
-    if (auto *system = measure.system()) {
+    if (const auto *data = static_cast<const Measure::LayoutData *>(find(measure)); data && data->system) {
+        auto *system = data->system;
         if (auto *first = system->first_measure()) {
             auto *last = system->last_measure();
             score_->invalidate_layout(first->tick(), last ? last->end_tick() : first->end_tick());
@@ -632,8 +637,7 @@ void LayoutDataStore::discard_score_output() {
             for (Segment *seg = measure.first(); seg; seg = seg->next()) {
                 if (!find(*seg)) seg->clear_shapes();
             }
-            if (find(measure)) {
-                const auto *meas_data = measure.ldata();
+            if (const auto *meas_data = static_cast<const Measure::LayoutData *>(find(measure))) {
                 if (meas_data->mm_rest) self(self, *meas_data->mm_rest);
                 for (auto *seg : meas_data->segments) {
                     if (seg && !find(*seg)) seg->clear_shapes();

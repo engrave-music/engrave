@@ -877,7 +877,7 @@ void TWrite::write_system_lock(const RangeLock *system_lock, XmlWriter &xml) {
 
 void TWrite::write_styled_properties(const EngravingItem *item, XmlWriter &xml) {
     for (const StyledProperty &spp : *item->styled_properties()) {
-        write_property(item, xml, spp.pid, item->is_fingering() && spp.pid == Pid::PLACEMENT);
+        write_property(item, xml, spp.pid, (item->is_fingering() && spp.pid == Pid::PLACEMENT) || spp.pid == Pid::GLISS_STYLE);
     }
 }
 
@@ -2530,9 +2530,13 @@ void TWrite::write(const Note *item, XmlWriter &xml, WriteContext &ctx) {
                               Pid::HEAD_SCHEME, Pid::HEAD_GROUP, Pid::USER_VELOCITY, Pid::PLAY, Pid::TUNING, Pid::FRET, Pid::STRING,
                               Pid::GHOST, Pid::DEAD, Pid::HEAD_TYPE, Pid::FIXED, Pid::FIXED_LINE}) {
         if (id == Pid::HEAD_GROUP) {
-            xml.tag_property(Pid::HEAD_GROUP, item->display_head_group(), NoteHeadGroup::HEAD_NORMAL);
+            if (ctx.converts(Feature470Id::LEGACY_NOTE_DISPLAY))
+                xml.tag_property(Pid::HEAD_GROUP, item->display_head_group(), NoteHeadGroup::HEAD_NORMAL);
+            else if (const auto head = item->authored_head_group())
+                xml.tag_property(Pid::HEAD_GROUP, *head);
         } else if (id == Pid::GHOST) {
-            xml.tag_property(Pid::GHOST, item->ghost() || item->derived_bend_ghost(), false);
+            xml.tag_property(Pid::GHOST, item->ghost() || (ctx.converts(Feature470Id::LEGACY_NOTE_DISPLAY) && item->derived_bend_ghost()),
+                             false);
         } else {
             write_property(item, xml, id);
         }
@@ -3253,6 +3257,8 @@ void TWrite::write(const TempoText *item, XmlWriter &xml, WriteContext &ctx) {
     xml.start_element(item);
     write_property(item, xml, Pid::PLAY);
     xml.tag("tempo", TConv::to_xml(item->tempo(), Constants::tempo_precision));
+    if (const auto &beat = item->authored_beat(); beat && !ctx.omits(Feature470Id::TEMPO_BEAT_UNIT))
+        xml.tag("beatUnit", {{"dots", beat->dots()}}, TConv::to_xml(beat->type()));
     if (item->follow_text()) {
         xml.tag("followText", item->follow_text());
     }

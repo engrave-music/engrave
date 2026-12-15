@@ -2258,7 +2258,6 @@
               <eid>e11</eid>
               <pitch>42</pitch>
               <tpc>20</tpc>
-              <head>cross</head>
               </Note>
             </Chord>
           <Chord>
@@ -2273,7 +2272,6 @@
               <eid>e14</eid>
               <pitch>46</pitch>
               <tpc>12</tpc>
-              <head>xcircle</head>
               </Note>
             </Chord>
           <Chord>
@@ -2293,13 +2291,11 @@
               <eid>e18</eid>
               <pitch>49</pitch>
               <tpc>21</tpc>
-              <head>cross</head>
               </Note>
             <Note>
               <eid>e19</eid>
               <pitch>51</pitch>
               <tpc>11</tpc>
-              <head>cross</head>
               </Note>
             </Chord>
           </voice>
@@ -2329,7 +2325,6 @@
               <eid>e25</eid>
               <pitch>42</pitch>
               <tpc>20</tpc>
-              <head>cross</head>
               </Note>
             </Chord>
           <Chord>
@@ -2348,7 +2343,6 @@
               <eid>e29</eid>
               <pitch>49</pitch>
               <tpc>21</tpc>
-              <head>cross</head>
               </Note>
             </Chord>
           </voice>

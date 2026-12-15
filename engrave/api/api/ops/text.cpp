@@ -228,7 +228,7 @@ Result<Step> prepare(EditContext &context, const SetTempo &op) {
         if (beat_dur.dots() != 0) return invalid("tempo beat_unit cannot combine a dotted fraction with dots");
         beat_dur.set_dots(op.dots);
     }
-    if (op.bpm && (!loia::is_finite(*op.bpm) || *op.bpm <= 0.0)) return invalid("tempo bpm must be positive");
+    if (op.bpm && !engrave::score::TempoText::valid_bpm(*op.bpm, beat_dur)) return invalid("tempo bpm is out of range for the beat unit");
     if (!op.bpm && (!op.text || op.text->empty())) return invalid("SetTempo requires bpm or nonempty text");
     if (op.text && op.text->empty()) return invalid("tempo text must be nonempty when provided");
     if (op.text && op.rich && !engrave::base::is_valid_xml_fragment(op.text->view()))
@@ -249,6 +249,7 @@ Result<Step> prepare(EditContext &context, const SetTempo &op) {
         if (!bpm && text && !rich) {
             tempo->set_follow_text(follow_text);
             tempo->set_plain_text(engrave::score::PlainText{text->view()});
+            if (!follow_text) tempo->set_authored_beat(beat_dur);
         } else {
             engrave::score::TempoMark mark{
                 .beat_unit = beat_dur.type(),

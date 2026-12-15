@@ -511,6 +511,74 @@ TEST("NormalizationSplit/MidBatchLyricMelismaAndHyphenSurviveUntilTargetChordCre
     }
 }
 
+TEST("RhythmPlan/ReplaceGracesAcrossBarline") {
+    auto doc = blank_bars();
+    const auto second = engrave::RelativePosition{engrave::MeasureIndex{1}, 0, 0, {0, 1}};
+    auto setup = doc->edit(
+        make_batch(engrave::EnterNotes{second, {1, 4}, loia::Vec<engrave::Pitch>::of(engrave::Pitch{60})},
+                   engrave::AddGraceChord{
+                       engrave::ElementAt{.at = second},
+                       engrave::GraceEntry{engrave::GraceKind::Acciaccatura, {1, 8}, loia::Vec<engrave::Pitch>::of(engrave::Pitch{62})}}));
+    REQUIRE((setup && !setup->rejection));
+    auto &score = master_of(*doc);
+    REQUIRE(!chord_at(score, {1, 1})->grace_notes().empty());
+    auto result = doc->edit(make_batch(engrave::EnterNotes{.at = engrave::RelativePosition{engrave::MeasureIndex{0}, 0, 0, {3, 4}},
+                                                           .duration = {1, 2},
+                                                           .pitches = loia::Vec<engrave::Pitch>::of(engrave::Pitch{65}),
+                                                           .replace_graces = true}));
+    REQUIRE((result && !result->rejection));
+    auto *continuation = chord_at(score, {1, 1});
+    REQUIRE(continuation);
+    CHECK(continuation->up_note()->tie_back());
+    CHECK(continuation->grace_notes().empty());
+}
+
+TEST("RhythmPlan/InteriorRestSplitReportsDot") {
+    auto doc = open_xml(piano_xml("<Measure><voice><Rest><dots>1</dots><durationType>half</durationType></Rest>"
+                                  "<Rest><durationType>quarter</durationType></Rest></voice></Measure>"));
+    REQUIRE(doc);
+    auto &score = master_of(**doc);
+    auto *rest = score.find_cr({0, 1}, 0);
+    REQUIRE(set_authored(score, ChildOverride{rest->source_handle(), {AuthoredChildRole::DOT}}, Pid::VISIBLE, false));
+    const auto id = handles_test::engine_id(*rest);
+    auto result = (*doc)->edit(make_batch(engrave::EnterNotes{
+        engrave::RelativePosition{engrave::MeasureIndex{0}, 0, 0, {1, 4}}, {1, 4}, loia::Vec<engrave::Pitch>::of(engrave::Pitch{65})}));
+    REQUIRE((result && !result->rejection));
+    REQUIRE(result->dropped_overrides.size() == 1u);
+    const auto &drop = result->dropped_overrides.front();
+    CHECK(drop.owner == id);
+    CHECK(drop.role == loia::u32(AuthoredChildRole::DOT));
+    CHECK(drop.property == loia::i32(Pid::VISIBLE));
+}
+
+TEST("RhythmPlan/LinkedOverridesFollowEachSuccessor") {
+    auto doc = blank_bars();
+    const auto enter = [](int pitch) {
+        return engrave::EnterNotes{engrave::RelativePosition{engrave::MeasureIndex{0}, 0, 0, {0, 1}},
+                                   {1, 4},
+                                   loia::Vec<engrave::Pitch>::of(engrave::Pitch{pitch})};
+    };
+    const auto setup = doc->edit(make_batch(enter(60), engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(engrave::PartIndex{0})}));
+    REQUIRE((setup && !setup->rejection));
+    auto &score = master_of(*doc);
+    REQUIRE(!score.excerpts().empty());
+    auto &part = *score.excerpts().front()->excerpt_score();
+    const AuthoredChildKey stem{AuthoredChildRole::STEM};
+    REQUIRE(set_authored(score, ChildOverride{chord_at(score, {0, 1})->source_handle(), stem}, Pid::VISIBLE, false));
+    REQUIRE(set_authored(part, ChildOverride{chord_at(part, {0, 1})->source_handle(), stem}, Pid::COLOR, Color(17, 30, 45)));
+    auto result = doc->edit(make_batch(enter(64)));
+    REQUIRE((result && !result->rejection));
+    auto *master_chord = chord_at(score, {0, 1});
+    auto *part_chord = chord_at(part, {0, 1});
+    REQUIRE((master_chord && part_chord));
+    CHECK(master_chord->authored_overrides.find(stem, Pid::VISIBLE));
+    CHECK(!master_chord->authored_overrides.find(stem, Pid::COLOR));
+    CHECK(part_chord->authored_overrides.find(stem, Pid::VISIBLE));
+    const auto *color = part_chord->authored_overrides.find(stem, Pid::COLOR);
+    REQUIRE(color);
+    CHECK(color->value.value<Color>() == Color(17, 30, 45));
+}
+
 TEST("RhythmPlan/AttachmentPoliciesOnAuthoredRest") {
     const auto make_lyric_rest_doc = []() -> loia::Box<engrave::Document> {
         auto doc = open_xml(piano_xml("<Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>"

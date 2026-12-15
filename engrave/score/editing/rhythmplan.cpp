@@ -341,10 +341,6 @@ engrave::Result<RhythmApplied> apply_resize(const RhythmPlan &plan) {
     const track_idx_t track = plan.track;
     const bool was_chord = source->is_chord();
 
-    if (plan.graces == GracePolicy::REPLACE && was_chord) {
-        for (auto *grace : to_chord(source)->grace_notes().to_vec()) score->remove_element_linked(grace);
-    }
-
     score->change_c_rlen(source, plan.duration.value);
 
     const auto realized = [&](const Fraction &at_tick) -> ChordRest * {
@@ -356,7 +352,6 @@ engrave::Result<RhythmApplied> apply_resize(const RhythmPlan &plan) {
     auto *piece = realized(plan.tick);
     if (!piece || piece->is_chord() != was_chord) return rejected("the engine did not realize the requested duration");
 
-    if (piece != source) score->master_score()->mutation_session()->carry(*source, *piece);
     Fraction remaining = plan.duration.value;
     for (;;) {
         applied.chord_rests.push_back(piece);
@@ -381,7 +376,22 @@ engrave::Result<RhythmApplied> apply_resize(const RhythmPlan &plan) {
     return applied;
 }
 
-engrave::Result<RhythmApplied> apply_enter(const RhythmPlan &plan) {
+// Removal severs beam membership before new linked owners exist. DetachedStore
+// keeps the old owners alive until commit, including excerpt-local overrides.
+struct Predecessor {
+    ChordRest *item;
+    Beam *beam;
+    Fraction tick;
+};
+
+void remember_linked(loia::SmallVec<Predecessor, 4> &before, ChordRest &item) {
+    for (auto *link : item.link_list()) {
+        auto *cr = to_chord_rest(link);
+        before.push_back({cr, cr->authored_beam(), cr->tick()});
+    }
+}
+
+engrave::Result<RhythmApplied> apply_enter(const RhythmPlan &plan, loia::SmallVec<Predecessor, 4> &before) {
     RhythmApplied applied;
     applied.warnings = plan.warnings;
     Score *score = plan.score;
@@ -397,16 +407,11 @@ engrave::Result<RhythmApplied> apply_enter(const RhythmPlan &plan) {
         auto split = EditRests::split_at(*plan.measure, plan.tick, track, plan.covering_rest, plan.tuplet);
         if (!split) return loia::Unexpected(loia::move(split.error()));
         start = split->start_segment;
+        if (plan.covering_rest) remember_linked(before, *split->right.front());
     }
 
-    auto *old = start->element(track);
-    if (old) {
-        if (plan.graces == GracePolicy::REPLACE && old->is_chord()) {
-            for (auto *grace : to_chord(old)->grace_notes().to_vec()) score->remove_element_linked(grace);
-        }
-        if (plan.attachments == AttachmentPolicy::DROP_REPORTED && old->is_rest()) {
-            for (auto *lyric : to_rest(old)->lyrics().to_vec()) score->remove_element_linked(lyric);
-        }
+    if (auto *old = start->element(track); old && old->is_rest() && plan.attachments == AttachmentPolicy::DROP_REPORTED) {
+        for (auto *lyric : to_rest(old)->lyrics().to_vec()) score->remove_element_linked(lyric);
     }
 
     auto mapped_value = [](NoteVal value) { return value; };
@@ -457,12 +462,7 @@ engrave::Result<RhythmApplied> apply_enter(const RhythmPlan &plan) {
             if (plan.kit) update_percussion_notes(chord, plan.kit);
         }
         if (last == piece || (!previous.empty() && last == previous.front())) {
-            if (remaining.is_zero()) {
-                if (old && old != applied.chord_rests.front())
-                    score->master_score()->mutation_session()->carry(*old, *applied.chord_rests.front());
-                LOIA_DEBUG_ASSERT(remaining.is_zero());
-                return applied;
-            }
+            if (remaining.is_zero()) return applied;
             break;
         }
         if (remaining <= Fraction(0, 1)) break;
@@ -520,11 +520,43 @@ engrave::Result<RhythmPlan> plan_rhythm(const RhythmRequest &request) {
 engrave::Result<RhythmApplied> apply_rhythm(const RhythmPlan &plan, MutationSession &session) {
     if (!session.is_active()) return rejected("apply_rhythm requires an active MutationSession");
     if (!plan.score) return invalid_arg("a rhythm plan requires a score");
-    switch (plan.kind) {
-        case RhythmRequest::Kind::ENTER: return apply_enter(plan);
-        case RhythmRequest::Kind::RESIZE: return apply_resize(plan);
+
+    loia::SmallVec<Predecessor, 4> before;
+    for (const auto &slice : plan.slices) {
+        for (auto *seg = slice.measure->first(SegmentType::CHORD_REST); seg && seg->tick() < slice.stop;
+             seg = seg->next(SegmentType::CHORD_REST)) {
+            if (seg->tick() < slice.start) continue;
+            auto *item = seg->element(plan.track);
+            if (!item || !item->is_chord_rest()) continue;
+            remember_linked(before, *to_chord_rest(item));
+            if (plan.graces == GracePolicy::REPLACE && item->is_chord()) {
+                for (auto *grace : to_chord(item)->grace_notes().to_vec()) plan.score->remove_element_linked(grace);
+            }
+        }
     }
-    return invalid_arg("unknown rhythm plan kind");
+
+    auto applied = plan.kind == RhythmRequest::Kind::ENTER ? apply_enter(plan, before) : apply_resize(plan);
+    if (!applied) return applied;
+    loia::Vec<Beam *> unclaimed;
+    for (const auto &[old, beam, tick] : before) {
+        auto *measure = old->score()->tick2measure(tick);
+        auto *seg = measure ? measure->find_segment(SegmentType::CHORD_REST, tick) : nullptr;
+        auto *next = seg ? to_chord_rest(seg->element(old->track())) : nullptr;
+        if (old == next) continue;
+        if (next) session.carry(*old, *next);
+        if (!beam) continue;
+        if (next && !next->authored_beam() && !compute_beam_group(*next).empty()) {
+            beam->add(next);
+        } else if (beam->empty() && loia::find(unclaimed.begin(), unclaimed.end(), beam) == unclaimed.end()) {
+            unclaimed.push_back(beam);
+        }
+    }
+    for (auto *beam : unclaimed) {
+        if (!beam->empty()) continue;
+        for (const auto &entry : beam->authored_overrides.entries)
+            session.dropped_overrides.push_back({beam->eid(), entry.child, entry.pid});
+    }
+    return applied;
 }
 
 } // namespace engrave::score

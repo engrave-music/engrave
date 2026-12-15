@@ -368,9 +368,6 @@ void TrackList::read(const Segment *fs, const Segment *es) {
 
     const Segment *s;
     for (s = fs; s && (s != es); s = s->next1()) {
-        if (!s->enabled()) {
-            continue;
-        }
         EngravingItem *e = s->element(track_);
         if (!e || e->generated()) {
             for (EngravingItem *ee : s->annotations()) {
@@ -945,7 +942,7 @@ void ScoreRange::backup_note_spanners(const Fraction &stick, const Fraction &eti
             const track_idx_t e_track = s_track + ::engrave::score::voices;
             for (const Segment *seg = fm ? fm->first(SegmentType::CHORD_REST) : nullptr; seg && seg->tick() < etick;
                  seg = seg->next1(SegmentType::CHORD_REST)) {
-                if (!seg->enabled() || seg->tick() < stick) {
+                if (seg->tick() < stick) {
                     continue;
                 }
                 for (track_idx_t track = s_track; track < e_track; ++track) {

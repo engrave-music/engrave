@@ -537,6 +537,12 @@ public:
 
     TDuration duration() const;
 
+    inline const loia::Optional<TDuration> &authored_beat() const { return beat_duration_; }
+
+    inline void set_authored_beat(TDuration beat) { beat_duration_ = beat; }
+
+    TDuration display_beat() const;
+    static bool valid_bpm(double bpm, TDuration beat);
     static int find_tempo_duration(loia::StrView text, int &len, TDuration &dur);
     static loia::String duration2tempo_text_string(const TDuration dur);
 

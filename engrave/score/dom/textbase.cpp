@@ -1019,8 +1019,11 @@ loia::String TextBase::gen_text(const LayoutData *ldata, bool source_only) const
     return text;
 }
 
+// The rendered blocks of these items can contain generated display text.
+static bool has_display_text(const TextBase &item) { return item.is_capo() || item.is_measure_number(); }
+
 void TextBase::gen_text() {
-    if (is_capo()) return;
+    if (has_display_text(*this)) return;
     text_ = gen_text(ldata());
     text_invalid_ = false;
 }
@@ -1178,23 +1181,13 @@ void TextBase::check_custom_formatting(const loia::String &s) {
 loia::Vec<TextFragment> TextBase::fragment_list() const {
     loia::Vec<TextFragment> res;
 
-    const TextBase *text = this;
-    OwnedPtr<TextBase> tmp_text;
     LayoutData source;
-    const LayoutData *ldata = this->ldata();
-    if (is_capo()) {
-        create_blocks(&source, true);
-        ldata = &source;
-    } else if (!ldata || ldata->layout_invalid) {
-        // Create temporary text object to avoid side effects
-        // of createLayout() call.
-        tmp_text.reset(to_text_base(this->clone()));
-        tmp_text->create_blocks();
-        text = tmp_text.get();
+    const LayoutData *data = (has_display_text(*this) || LayoutReadBarrier::active()) ? nullptr : ldata();
+    if (!data || data->layout_invalid) {
+        create_blocks(&source, has_display_text(*this));
+        data = &source;
     }
-
-    const LayoutData *tmlldata = is_capo() ? &source : text->ldata();
-    for (const TextBlock &block : tmlldata->blocks) {
+    for (const TextBlock &block : data->blocks) {
         for (const TextFragment &f : block.fragments()) {
             /* TODO TBD
             if (f.text.empty())                     // skip empty fragments, not to
@@ -1215,23 +1208,13 @@ loia::Vec<TextFragment> TextBase::fragment_list() const {
 loia::String TextBase::plain_text() const {
     loia::String s;
 
-    const TextBase *text = this;
-    OwnedPtr<TextBase> tmp_text;
     LayoutData source;
-    const LayoutData *ldata = this->ldata();
-    if (is_capo()) {
-        create_blocks(&source, true);
-        ldata = &source;
-    } else if (!ldata || ldata->layout_invalid) {
-        // Create temporary text object to avoid side effects
-        // of createLayout() call.
-        tmp_text.reset(to_text_base(this->clone()));
-        tmp_text->create_blocks();
-        text = tmp_text.get();
+    const LayoutData *data = (has_display_text(*this) || LayoutReadBarrier::active()) ? nullptr : ldata();
+    if (!data || data->layout_invalid) {
+        create_blocks(&source, has_display_text(*this));
+        data = &source;
     }
-
-    const LayoutData *tmlldata = is_capo() ? &source : text->ldata();
-    for (const TextBlock &block : tmlldata->blocks) {
+    for (const TextBlock &block : data->blocks) {
         for (const TextFragment &f : block.fragments()) {
             s += f.text;
         }
@@ -1250,7 +1233,7 @@ loia::String TextBase::xml_text() const {
 }
 
 const loia::String &TextBase::xml_text(loia::String &generated) const {
-    if (is_capo() || !text_invalid_ || !has_layout_data()) {
+    if (has_display_text(*this) || !text_invalid_ || !has_layout_data()) {
         return text_;
     }
 
@@ -1342,7 +1325,7 @@ PropertyValue TextBase::get_property_impl(Pid property_id) const {
 }
 
 bool TextBase::set_property_impl(Pid pid, const PropertyValue &v) {
-    if (text_invalid_ && has_layout_data() && ldata()->is_valid()) {
+    if (!has_display_text(*this) && text_invalid_ && has_layout_data() && ldata()->is_valid()) {
         gen_text();
     }
 
@@ -1754,6 +1737,8 @@ void TextBase::change_property_impl(Pid id, const PropertyValue &v, PropertyFlag
         }
     }
 
+    // Shared display items are rebuilt from the changed source at layout.
+    if (LayoutReadBarrier::active()) return;
     for (EngravingItem *origin_item : origin_items()) {
         // This is a shared item: propagate to all origin items
         mutate_text_format(*to_text_base(origin_item), id, v, ps);

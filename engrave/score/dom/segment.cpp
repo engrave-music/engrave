@@ -378,9 +378,7 @@ void Segment::remove_element(track_idx_t track) {
     EngravingItem *el = element(track);
     if (el && el->is_chord_rest()) {
         ChordRest *cr = (ChordRest *) el;
-        if (cr->has_layout_data()) {
-            if (auto *rendered = cr->ldata()->rendered_beam.value_or(cr->authored_beam())) rendered->remove_rendered(cr);
-        }
+        cr->detach_rendered_beam();
         Beam *beam = cr->authored_beam();
         if (beam) {
             beam->remove(cr);
@@ -1110,7 +1108,7 @@ void Segment::add_impl(EngravingItem *el) {
 }
 
 void Segment::remove_impl(EngravingItem *el) {
-    if (owns_generated(el)) {
+    if (el->is_layout_owned() && owns_generated(el)) {
         remove_generated(el);
         return;
     }

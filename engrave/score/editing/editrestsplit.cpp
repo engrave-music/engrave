@@ -62,8 +62,7 @@ engrave::Result<SplitRests> EditRests::split_at(Measure &measure, const Fraction
         return loia::Unexpected(
             engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "the entry position does not split into notated rests"});
     // make_gap visits only the chord/rests at and after its start.
-    const auto visible = covering ? covering->get_property(Pid::VISIBLE) : PropertyValue{};
-    const auto color = covering ? covering->get_property(Pid::COLOR) : PropertyValue{};
+    const auto originals = covering ? covering->link_list() : SmallLinkList{};
     if (covering) score->remove_element_linked(covering);
     auto left = score->set_rests(begin, track, *leading, true, tuplet);
     if (left.empty())
@@ -74,11 +73,18 @@ engrave::Result<SplitRests> EditRests::split_at(Measure &measure, const Fraction
     // Empty secondary voices normally start with implicit gaps. This split
     // authors the leading silence so normalization retains it as a rest.
     for (auto *rest : left) rest->set_gap(false);
-    if (covering) {
+    // The leading rest at the original onset inherits compatible dot overrides.
+    // Appearance applies to every piece, independently on each linked staff.
+    for (auto *owner : originals) {
+        auto *original = to_rest(owner);
         for (const auto *side : loia::Array{&left, &right}) {
             for (auto *rest : *side) {
-                rest->change_property(Pid::VISIBLE, visible);
-                rest->change_property(Pid::COLOR, color);
+                auto *piece = original == covering ? rest : rest->find_linked_in_staff(original->staff());
+                if (!piece) continue;
+                if (rest == left.front())
+                    score->master_score()->mutation_session()->carry(*original, *to_rest(piece));
+                else
+                    for (auto pid : loia::Array{Pid::VISIBLE, Pid::COLOR}) piece->set_property(pid, original->get_property(pid));
             }
         }
     }

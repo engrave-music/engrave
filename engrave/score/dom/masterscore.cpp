@@ -518,7 +518,6 @@ engrave::Result<MeasureBase *> MasterScore::insert_measure(MeasureBase *before_m
         //
         // remove clefs, barlines, time and key signatures
         //
-        bool header_key_sig = false;
         if (measure_insert) {
             // if inserting before first measure, always preserve clefs and signatures
             // at the begining of the score (move them back)
@@ -526,7 +525,7 @@ engrave::Result<MeasureBase *> MasterScore::insert_measure(MeasureBase *before_m
 
             if (pm && !options.move_signatures_clef && !is_beginning) {
                 Segment *ps = pm->find_segment(SegmentType::CLEF, tick);
-                if (ps && ps->enabled()) {
+                if (ps) {
                     for (loia::usize staff_idx = 0; staff_idx < score->nstaves(); ++staff_idx) {
                         EngravingItem *pc = ps->element(staff_idx * ::engrave::score::voices);
                         if (pc) {
@@ -545,9 +544,6 @@ engrave::Result<MeasureBase *> MasterScore::insert_measure(MeasureBase *before_m
                 for (loia::usize staff_idx = 0; staff_idx < score->nstaves(); ++staff_idx) {
                     for (Segment *s = measure_insert->first(), *next = nullptr; s && s->rtick().is_zero(); s = next) {
                         next = s->next();
-                        if (!s->enabled()) {
-                            continue;
-                        }
                         EngravingItem *e = s->element(staff_idx * ::engrave::score::voices);
                         bool special_case = false;
                         bool init_clef = false;
@@ -599,9 +595,6 @@ engrave::Result<MeasureBase *> MasterScore::insert_measure(MeasureBase *before_m
                             } else {
                                 ee = e;
                             }
-                            if (s->header()) {
-                                header_key_sig = true;
-                            }
                         } else if (e->is_time_sig()) {
                             TimeSig *ts = to_time_sig(e);
                             time_sig_list.push_back(ts);
@@ -640,7 +633,7 @@ engrave::Result<MeasureBase *> MasterScore::insert_measure(MeasureBase *before_m
 
         if (pm && !options.move_signatures_clef && !options.ignore_bar_lines) {
             Segment *pbs = pm->find_segment(SegmentType::END_BAR_LINE, tick);
-            if (pbs && pbs->enabled()) {
+            if (pbs) {
                 for (loia::usize staff_idx = 0; staff_idx < score->nstaves(); ++staff_idx) {
                     EngravingItem *pb = pbs->element(staff_idx * ::engrave::score::voices);
                     if (pb && !pb->generated()) {
@@ -670,7 +663,7 @@ engrave::Result<MeasureBase *> MasterScore::insert_measure(MeasureBase *before_m
         for (KeySig *ks : key_sig_list) {
             KeySig *nks = Factory::copy_key_sig(*ks);
             Segment *s = new_measure->ensure_segment_r(SegmentType::KEY_SIG, Fraction(0, 1));
-            if (header_key_sig || new_measure->tick().is_zero()) {
+            if (new_measure->tick().is_zero()) {
                 s->set_header(true);
             }
             nks->set_ownership_parent(s);
