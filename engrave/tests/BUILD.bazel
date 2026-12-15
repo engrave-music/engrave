@@ -99,6 +99,17 @@ cc_module_library(
 )
 
 cc_module_library(
+    name = "engrave_test_music_api_iface",
+    testonly = True,
+    copts = ENGINE_COPTS,
+    interface = "modules/test_music_api.cppm",
+    interface_copts = PURE_IFACE_COPTS,
+    module_name = "engrave.test_music_api",
+    visibility = ["//visibility:private"],
+    deps = MODULE_DEPS.get("engrave_test_music_api_iface", []),
+)
+
+cc_module_library(
     name = "engrave_test_output_iface",
     copts = ENGINE_COPTS,
     interface = "modules/test_output.cppm",
@@ -261,7 +272,10 @@ cc_module_binary(
         "midi_timeline_test.cpp",
         "mnx_import_test.cpp",
         "mnx_model_test.cpp",
-        "music_api_test.cpp",
+        "music_api_markings_test.cpp",
+        "music_api_notes_test.cpp",
+        "music_api_read_test.cpp",
+        "music_api_spanners_test.cpp",
         "normalize_scope_test.cpp",
         "process_state_test.cpp",
         "propertyvalue_test.cpp",

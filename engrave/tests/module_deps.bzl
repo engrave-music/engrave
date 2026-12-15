@@ -38,6 +38,13 @@ MODULE_DEPS = {
     "engrave_test_json_iface": [
         "@loia",
     ],
+    "engrave_test_music_api_iface": [
+        ":engrave_test_core_iface",
+        "//engrave/api:engrave_api",
+        "//engrave/score:engraving_dom_iface",
+        "@loia",
+        "@loia//:test",
+    ],
     "engrave_test_output_iface": [
         "//engrave/api:engrave_api",
         "//engrave/api:engrave_fs",
@@ -125,6 +132,7 @@ MODULE_IMPL_DEPS = {
     "engrave_core_tests": [
         ":engrave_test_core_iface",
         ":engrave_test_json_iface",
+        ":engrave_test_music_api_iface",
         ":engrave_test_source_iface",
         "//engrave/api:engrave_api",
         "//engrave/api:engrave_fs",
@@ -177,6 +185,7 @@ MODULE_IMPL_DEPS = {
     "engrave_test_core_iface": [],
     "engrave_test_env_iface": [],
     "engrave_test_json_iface": [],
+    "engrave_test_music_api_iface": [],
     "engrave_test_output_iface": [],
     "engrave_test_playback_iface": [],
     "engrave_test_score": [
@@ -621,9 +630,31 @@ SRC_IMPORTS = {
             "loia",
             "loia.test",
         ],
-        "music_api_test.cpp": [
+        "music_api_markings_test.cpp": [
             "engrave.score.dom",
             "engrave.test_core",
+            "engrave.test_music_api",
+            "loia",
+            "loia.test",
+        ],
+        "music_api_notes_test.cpp": [
+            "engrave.score.dom",
+            "engrave.test_core",
+            "engrave.test_music_api",
+            "loia",
+            "loia.test",
+        ],
+        "music_api_read_test.cpp": [
+            "engrave.score.dom",
+            "engrave.test_core",
+            "engrave.test_music_api",
+            "loia",
+            "loia.test",
+        ],
+        "music_api_spanners_test.cpp": [
+            "engrave.score.dom",
+            "engrave.test_core",
+            "engrave.test_music_api",
             "loia",
             "loia.test",
         ],
