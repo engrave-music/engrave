@@ -567,17 +567,6 @@ void BeamLayout::break_cross_measure_beams(Measure *measure, LayoutContext &ctx)
 
 #define beamModeMid(a) (a == BeamMode::MID || a == BeamMode::BEGIN16 || a == BeamMode::BEGIN32)
 
-// A Jianpu diminution beam underlines a single note too, so on a Jianpu staff a
-// beamable chord or rest starts its beam at once instead of waiting for a partner.
-static BeamGroupStep layout_beam_group_step(ChordRest *pending, bool active, ChordRest *cr, BeamMode mode, bool grace) {
-    BeamGroupStep step = beam_group_step(pending, active, cr, mode, grace);
-    if (step.pending == cr && cr->on_jianpu_staff()) {
-        step.first = cr;
-        step.pending = nullptr;
-    }
-    return step;
-}
-
 void BeamLayout::beam_grace_notes(LayoutContext &ctx, Chord *main_note, bool after) {
     ChordRest *a1 = 0; // start of (potential) beam
     Beam *beam = 0;    // current beam
@@ -586,7 +575,7 @@ void BeamLayout::beam_grace_notes(LayoutContext &ctx, Chord *main_note, bool aft
 
     for (ChordRest *cr : grace_notes) {
         bm = Groups::grace_beam_mode(cr);
-        const auto step = layout_beam_group_step(a1, beam != nullptr, cr, bm, true);
+        const auto step = beam_group_step(a1, beam != nullptr, cr, bm, true);
         if (step.finish_before) {
             beam->set_is_grace(true);
             layout1(beam, ctx);
@@ -730,14 +719,9 @@ void BeamLayout::create_beams(LayoutContext &ctx, Measure *measure) {
             }
 
             bm = Groups::actual_beam_mode(cr, prev, &beat_subdivision);
-            if (cr->is_rest() && bm == BeamMode::NONE && cr->on_jianpu_staff()) {
-                // A Jianpu rest takes part in diminution beams.
-                bm = BeamMode::AUTO;
-            }
-
             prev = cr;
 
-            const auto step = layout_beam_group_step(a1, beam != nullptr, cr, bm, false);
+            const auto step = beam_group_step(a1, beam != nullptr, cr, bm, false);
             bool remove_pending = true;
             if (step.finish_before) {
                 layout1(beam, ctx);

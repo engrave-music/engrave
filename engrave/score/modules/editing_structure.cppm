@@ -100,6 +100,17 @@ private:
     static void disconnect_shared_part(SharedPart *shared_part, Part *origin_part);
 };
 
+struct MMRestRun {
+    Measure *first;
+    Measure *last = nullptr;
+    int count = 0;
+    Fraction duration{};
+};
+
+bool mm_rest_annotation(ElementType type);
+MMRestRun mm_rest_run(const Score &, const MStyle &, Measure *);
+loia::Vec<MMRestRun> mm_rest_plan(const Score &, const MStyle &);
+
 struct EditPageLocks {
     static void add_page_lock(const RangeLock &lock);
     static void remove_page_lock(const RangeLock &lock);
@@ -107,7 +118,7 @@ struct EditPageLocks {
     static void remove_layout_breaks_on_add_page_lock(const RangeLock &lock);
 
     static void remove_page_locks_on_remove_measures(Score *score, const MeasureBase *m1, const MeasureBase *m2);
-    static void remove_page_locks_containing_mm_rests(Score *score);
+    static void remove_page_locks_containing_mm_rests(Score *score, loia::Span<const MMRestRun> runs);
 };
 
 struct EditSystemLocks {
@@ -116,7 +127,7 @@ struct EditSystemLocks {
 
     static void update_layout_breaks_on_add_system_lock(const RangeLock &lock);
     static void remove_system_locks_on_remove_measures(Score *score, const MeasureBase *m1, const MeasureBase *m2);
-    static void remove_system_locks_containing_mm_rests(Score *score);
+    static void remove_system_locks_containing_mm_rests(Score *score, loia::Span<const MMRestRun> runs);
 };
 
 } // namespace engrave::score

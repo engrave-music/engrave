@@ -3194,6 +3194,7 @@ void TRead::read(MMRest *r, XmlReader &e, ReadContext &ctx) {
             // Old property, deprecated in 4.5
             r->set_number_offset(Spatium(e.read_double()) - ctx.style().style_s(Sid::MM_REST_NUMBER_POS));
         } else if (TRead::read_property(r, tag, e, ctx, Pid::MMREST_NUMBER_OFFSET)) {
+            r->authored_overrides.set({{}, Pid::MMREST_NUMBER_OFFSET, r->number_offset()});
         } else if (TRead::read_styled_property(r, tag, e, ctx)) {
         } else if (read_properties(r, e, ctx)) {
         } else {
@@ -3206,6 +3207,7 @@ bool TRead::read_properties(MMRest *r, XmlReader &xml, ReadContext &ctx) {
     const loia::StrView tag(xml.name());
     if (tag == "mmRestNumberVisible") {
         r->set_property(Pid::MMREST_NUMBER_VISIBLE, xml.read_bool());
+        r->authored_overrides.set({{}, Pid::MMREST_NUMBER_VISIBLE, r->get_property(Pid::MMREST_NUMBER_VISIBLE)});
     } else if (TRead::read_properties(to_rest(r), xml, ctx)) {
     } else {
         return false;
@@ -4152,6 +4154,9 @@ void TRead::read(BracketItem *b, XmlReader &xml, ReadContext &ctx) {
         const loia::StrView tag = xml.name();
         if (tag == "type") {
             b->set_bracket_type(TConv::from_xml(xml.read_ascii_text(), BracketType::NORMAL));
+        } else if (tag == "eid") {
+            read_item_eid(b, xml, ctx);
+        } else if (read_property(b, tag, xml, ctx, Pid::COLOR)) {
         } else if (read_property(b, tag, xml, ctx, Pid::BRACKET_SPAN)) {
         } else if (tag == "level") {
             b->set_column(xml.read_int());

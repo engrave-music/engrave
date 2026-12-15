@@ -1018,6 +1018,22 @@ enum class MeasureNumberMode : char {
 
 ///   Per staff values of measure.
 
+// Stored on the first real measure. Ordinal zero with role NONE is the
+// rest itself. Dot carriers use the same keys and units as ordinary rests.
+struct MMRestDecoration {
+    MeasureId last{};
+    AuthoredOverrideTable authored;
+    loia::Vec<ItemId> children;
+    loia::Optional<Spatium> up;
+    loia::Optional<Spatium> down;
+    bool fixed = false;
+
+    inline bool empty() const { return authored.entries.empty() && authored.carriers.empty() && children.empty() && !up && !down; }
+
+    void capture(Measure &first, MMRest &rest);
+    void apply(MMRest &rest) const;
+};
+
 struct MStaff {
     inline explicit MStaff(Score *score = nullptr) noexcept : score_(score) {}
 
@@ -1027,6 +1043,9 @@ struct MStaff {
     MStaff(MStaff &&other) noexcept;
     MStaff &operator=(MStaff &&other) noexcept;
 
+    loia::Vec<MMRestDecoration> decorations;
+    MMRestDecoration *decoration(MeasureId last);
+
     inline Score *score() const noexcept { return score_; }
 
     inline void sync_score(Score *score) noexcept { score_ = score; }
@@ -1034,6 +1053,7 @@ struct MStaff {
     inline void clear_handles_for_rollback() noexcept {
         score_ = nullptr;
         measure_number_ = {};
+        decorations.clear();
         mm_range_text_ = {};
         vspacer_up_ = {};
         vspacer_down_ = {};

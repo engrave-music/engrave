@@ -78,6 +78,8 @@ void MeasureWrite::write_measure(const Measure *measure, XmlWriter &xml, WriteCo
         TWrite::write(mstaff.mm_range_text(), xml, ctx);
     }
 
+    if (!ctx.omits(Feature470Id::MMREST_DECORATION))
+        for (const auto &record : mstaff.decorations) TWrite::write_decoration(*measure, record, xml, ctx);
     if (mstaff.vspacer_up()) {
         xml.tag("vspacerUp", mstaff.vspacer_up()->gap().val());
     }

@@ -24,9 +24,7 @@ loia::Optional<Fraction> reduce_engine_fraction(loia::i64 num, loia::i64 den) {
 bool EditRests::has_authored_attachments(const Rest &target) {
     for (const auto *link : target.link_list()) {
         const auto *rest = to_rest(link);
-        if (!rest->lyrics().empty() || !rest->el().empty() || rest->dead_slapped() || rest->authored_beam() ||
-            !rest->authored_overrides.entries.empty())
-            return true;
+        if (!rest->lyrics().empty() || !rest->el().empty() || rest->dead_slapped() || rest->authored_beam()) return true;
     }
     return false;
 }

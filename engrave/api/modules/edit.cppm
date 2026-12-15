@@ -43,6 +43,15 @@ struct BatchRejection {
     Error error;
 };
 
+struct DroppedOverride {
+    ElementId owner;
+    loia::u32 role;
+    loia::u32 ordinal;
+    loia::u32 direction;
+    loia::u32 subordinal;
+    loia::i32 property;
+};
+
 struct EditResult {
     loia::usize applied = 0;
     loia::Optional<BatchRejection> rejection;
@@ -55,6 +64,7 @@ struct EditResult {
     loia::Vec<ElementId> replaced;
     // Warnings the engine gave while it ran the batch.
     loia::Vec<Diagnostic> diagnostics;
+    loia::Vec<DroppedOverride> dropped_overrides;
 };
 
 } // namespace engrave

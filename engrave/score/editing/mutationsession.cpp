@@ -39,20 +39,38 @@ loia::Vec<EngravingObject *> compound_objects(EngravingObject *object) {
     return objects;
 }
 
+bool MutationSession::mutate_authored(EngravingItem &owner, AuthoredChildKey key, Pid pid, const PropertyValue &value, PropertyFlags flags,
+                                      bool reset) {
+    LayoutReadBarrier barrier;
+    if (!valid_child_key(owner, key) || owner.is_layout_owned() || owner.master_score() != master_score_) return false;
+    const auto apply = [&](EngravingItem &item) {
+        const bool applied = reset ? reset_child_override(item, key, pid) : set_child_override(item, key, pid, value, flags);
+        if (applied && note_change(&item)) master_score_->cmd_state().changes.changed_property_id_set.insert(pid);
+        return applied;
+    };
+    if (!apply(owner)) return false;
+    const auto link_pid = property_group(pid) == PropertyGroup::POSITION ? Pid::POSITION_LINKED_TO_MASTER :
+                          property_group(pid) == PropertyGroup::TEXT     ? Pid::TEXT_LINKED_TO_MASTER :
+                                                                           Pid::APPEARANCE_LINKED_TO_MASTER;
+    for (auto *object : owner.link_list_for_property_propagation()) {
+        if (object == &owner || object->type() != owner.type()) continue;
+        auto *linked = to_engraving_item(object);
+        const auto propagation = owner.property_propagation(linked, pid);
+        if (propagation == PropertyPropagation::UNLINK && pid != link_pid && key.role != AuthoredChildRole::BEAM_FRAGMENT) {
+            set_child_override(owner, key, link_pid, false, PropertyFlags::NOSTYLE);
+        }
+        if (propagation != PropertyPropagation::PROPAGATE || !valid_child_key(*linked, key)) continue;
+        const auto *link = authored_override_table(linked)->find(key, link_pid);
+        if (!link || link->value.to_bool()) apply(*linked);
+    }
+    return true;
+}
+
 void apply_property(EngravingObject &object, Pid id, const PropertyValue &value, PropertyFlags flags, bool reset_path) {
-    if (reset_path && id == Pid::BEAM_POS && (object.is_beam() || object.type() == ElementType::TREMOLO_TWOCHORD)) {
-        auto &owner = static_cast<EngravingItem &>(object);
-        const auto direction =
-            object.is_beam() ? static_cast<Beam &>(object).direction_idx() : static_cast<TremoloTwoChord &>(object).direction_idx();
-        loia::u32 ordinal = 0;
-        for (const auto &entry : authored_override_table(&owner)->entries)
-            if (entry.child.role == AuthoredChildRole::BEAM_FRAGMENT && entry.child.direction == direction && entry.pid == id)
-                ordinal = loia::max(ordinal, entry.child.ordinal);
-        reset_child_override(owner, {AuthoredChildRole::BEAM_FRAGMENT, ordinal, loia::u8(direction)}, id);
-    } else if (reset_path && id == Pid::PATH &&
-               (object.is_chord_line() && (loia::find(ChordLine::appearance_properties.begin(), ChordLine::appearance_properties.end(),
-                                                      id) != ChordLine::appearance_properties.end() ||
-                                           id == Pid::APPEARANCE_LINKED_TO_MASTER)))
+    if (reset_path && id == Pid::PATH &&
+        (object.is_chord_line() && (loia::find(ChordLine::appearance_properties.begin(), ChordLine::appearance_properties.end(), id) !=
+                                        ChordLine::appearance_properties.end() ||
+                                    id == Pid::APPEARANCE_LINKED_TO_MASTER)))
         object.reset_property(id);
     else
         object.set_property(id, value);
@@ -105,9 +123,25 @@ void apply_staff_tracks(Measure &measure, staff_idx_t first, staff_idx_t last, b
 }
 
 void mutate_property(EngravingObject *object, Pid id, const PropertyValue &value, PropertyFlags flags, bool reset_path) {
+    if (id == Pid::BEAM_POS && (object->is_beam() || object->type() == ElementType::TREMOLO_TWOCHORD)) {
+        auto &owner = static_cast<EngravingItem &>(*object);
+        const auto direction =
+            object->is_beam() ? static_cast<Beam &>(*object).direction_idx() : static_cast<TremoloTwoChord &>(*object).direction_idx();
+        loia::u32 ordinal = 0;
+        for (const auto &entry : authored_override_table(&owner)->entries)
+            if (entry.child.role == AuthoredChildRole::BEAM_FRAGMENT && entry.child.direction == direction && entry.pid == id)
+                ordinal = loia::max(ordinal, entry.child.ordinal);
+        owner.master_score()->mutation_session()->mutate_authored(owner, {AuthoredChildRole::BEAM_FRAGMENT, ordinal, loia::u8(direction)},
+                                                                  id, value, flags, reset_path);
+        object->set_property_flags(id, flags);
+        return;
+    }
     if (note_change(object)) object->master_score()->cmd_state().changes.changed_property_id_set.insert(id);
 
+    auto *cr = id == Pid::DURATION_TYPE_WITH_DOTS && object->is_chord_rest() ? to_chord_rest(object) : nullptr;
+    const int old_dots = cr ? cr->actual_dots() : 0;
     apply_property(*object, id, value, flags, reset_path);
+    if (cr && cr->actual_dots() < old_dots) cr->master_score()->mutation_session()->carry(*cr, *cr);
 }
 
 void mutate_style_values(Score &score, loia::Span<const StyleValue> values) {
@@ -266,6 +300,7 @@ void mutate_replace_element(EngravingItem *before, EngravingItem *after) {
     note_change(before);
     note_change(after);
     auto *master = before->master_score();
+    master->mutation_session()->carry(*before, *after);
     master->mutation_session()->retire_source(*before, master->eid_register()->enroll(*before));
 
     apply_element_replace(*before, *after);
@@ -425,6 +460,7 @@ void MutationSession::begin() {
     if (active_) return;
     cleanup_detached();
     master_score_->cmd_state().reset();
+    dropped_overrides.clear();
     preexisting_violations_.clear();
     for (auto &violation : verify_structure(*master_score_)) preexisting_violations_.insert(loia::move(violation.key));
     active_ = true;

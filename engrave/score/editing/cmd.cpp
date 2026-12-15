@@ -146,7 +146,7 @@ void MasterScore::update(bool reset_cmd_state, NormalizeMode mode) {
     if (cmd_state_.layout_range()) invalidate_layouts(cmd_state_.start_tick(), cmd_state_.end_tick());
 
     if (need_update_ticks_and_time_sig_map()) {
-        update_ticks_and_time_sig_map();
+        update_ticks_and_time_sig_map(false);
     }
 
     if (reset_cmd_state) {
@@ -257,7 +257,6 @@ Note *Score::set_grace_note(Chord *ch, int pitch, NoteType type, const TDuration
     chord->set_note_type(type);
     chord->set_grace_index(index);
     chord->set_show_stem_slash_in_advance();
-    chord->mutldata()->set_mag(ch->staff()->staff_mag(chord->tick()) * style().style_d(Sid::GRACE_NOTE_MAG));
 
     add_element_linked(chord);
     return note;

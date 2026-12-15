@@ -134,6 +134,7 @@ TEST("Read/SpannerSegmentAddressReadsAndRejectsEdits") {
             {loia::Vec<engrave::Op>::of(engrave::SetProperty{engrave::Address{engrave::SpannerSegmentAddress{id, 99}}, "visible", false})});
         REQUIRE(!edit_oob_cold);
         CHECK(edit_oob_cold.error().code == engrave::ErrorCode::STALE_HANDLE);
+        CHECK(master.layout_state.whole_count + master.layout_state.range_count == 0u);
     }
 
     {

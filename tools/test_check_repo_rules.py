@@ -94,6 +94,12 @@ class OwnedSourceTest(unittest.TestCase):
 
 
 class CppRulesTest(unittest.TestCase):
+    def test_source_layout_boundary(self) -> None:
+        with EngineTree() as tree:
+            for path in ("io/mscx/write", "score/editing"):
+                write(tree.root, f"engrave/{path}/bad.cpp", "a.ldata(); b->mm_rest (); ensure_layout(); is_mm_rest(); // ldata()")
+            self.assertEqual(sum("computed layout read" in error for error in tree.audit()), 6)
+
     def test_clean_tree_passes(self) -> None:
         with EngineTree() as tree:
             write(

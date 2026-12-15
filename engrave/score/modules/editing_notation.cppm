@@ -10,6 +10,17 @@ import :session;
 
 export namespace engrave::score {
 
+loia::Optional<PropertyValue> get_authored(Score &, const AuthoredTarget &, Pid);
+bool set_authored(Score &, const AuthoredTarget &, Pid, const PropertyValue &, PropertyFlags = PropertyFlags::NOSTYLE);
+bool reset_authored(Score &, const AuthoredTarget &, Pid);
+loia::Vec<AuthoredTarget> enumerate_authored(Score &);
+loia::Optional<AuthoredTarget> rendered_target(Score &, SourceHandle owner, AuthoredChildKey key, loia::u64 revision,
+                                               loia::u64 layout_generation);
+
+struct EditBeam {
+    static Beam *promote_group(ChordRest &member);
+};
+
 struct EditCapo {
     static void update_notation_for_capo_change(const CapoParams &old_params, const CapoParams &new_params, const Staff *staff,
                                                 int start_tick, int end_tick);

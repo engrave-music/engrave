@@ -49,6 +49,12 @@ using namespace engrave::score;
 using namespace engrave::score::rendering::score;
 
 namespace engrave::score {
+static thread_local unsigned layout_read_barriers = 0;
+
+LayoutReadBarrier::LayoutReadBarrier() { ++layout_read_barriers; }
+
+LayoutReadBarrier::~LayoutReadBarrier() { --layout_read_barriers; }
+
 static_assert(!__is_polymorphic(EngravingItem));
 static_assert(sizeof(void *) != 8 || sizeof(EngravingItem) == 136, "EngravingItem size must not grow");
 
@@ -2049,6 +2055,7 @@ bool EngravingItem::is_layout_data_current() const {
 }
 
 const EngravingItem::LayoutData *EngravingItem::ldata() const {
+    LOIA_DEBUG_ASSERT(layout_read_barriers == 0 && "computed layout accessed from source editing or native export");
     return layout_data_ ? layout_data_ : &rendering::score::empty_layout_data(type());
 }
 

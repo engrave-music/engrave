@@ -1250,7 +1250,7 @@ loia::String TextBase::xml_text() const {
 }
 
 const loia::String &TextBase::xml_text(loia::String &generated) const {
-    if (is_capo() || !text_invalid_) {
+    if (is_capo() || !text_invalid_ || !has_layout_data()) {
         return text_;
     }
 
@@ -1342,7 +1342,7 @@ PropertyValue TextBase::get_property_impl(Pid property_id) const {
 }
 
 bool TextBase::set_property_impl(Pid pid, const PropertyValue &v) {
-    if (text_invalid_ && ldata() && ldata()->is_valid()) {
+    if (text_invalid_ && has_layout_data() && ldata()->is_valid()) {
         gen_text();
     }
 

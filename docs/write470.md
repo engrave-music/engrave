@@ -20,6 +20,7 @@ Bounded backward-compatibility writer (`ExportOptions::native_version = "4.70"` 
 | `B470_MASK_STYLE_DROPPED` | Score style maskSlurs was omitted. 4.70 draws without masking. | `"score"`, `<score-EID>` |
 | `B470_MASK_STYLE_DROPPED` | Score style maskTies was omitted. 4.70 draws without masking. | `"score"`, `<score-EID>` |
 | `B470_LYRICS_STACKING_STYLE_DROPPED` | Score style lyricsStackingOrder was omitted. 4.70 places lyrics after pedals. | `"score"`, `<score-EID>` |
+| `B470_MMREST_DECORATION_DROPPED` | Multi-measure rest decoration was removed. | `"measure"`, `<first-measure-EID>` |
 | `B470_PAGE_LOCK_DROPPED` | Page lock was removed. | `"page_lock"`, `"<start-measure-EID>..<end-measure-EID>"` |
 | `B470_GROUP_BRACKET_DROPPED` | Group bracket was removed. | `"group_bracket"`, `"<start-staff-EID>:<zero-based-column>"` |
 | `B470_INSTRUMENT_GROUP_NAME_DROPPED` | Instrument group-name override was removed. | `"part"`, `<part-EID>` (once per part) |

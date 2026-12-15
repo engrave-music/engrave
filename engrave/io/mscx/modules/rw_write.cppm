@@ -44,6 +44,7 @@ export extern "C++" {
         LYRICS_STACKING_ORDER_STYLE,
         PAGE_LOCK,
         GROUP_BRACKET,
+        MMREST_DECORATION,
         INSTRUMENT_GROUP_NAME,
 
         // CONVERT (defined downgrade / legacy serialization)
@@ -451,6 +452,7 @@ struct TWrite {
     static void write(const MeasureNumber *item, XmlWriter &xml, WriteContext &ctx);
     static void write(const MeasureRepeat *item, XmlWriter &xml, WriteContext &ctx);
     static void write(const MidiArticulation *item, XmlWriter &xml);
+    static void write_decoration(const Measure &, const MMRestDecoration &, XmlWriter &, WriteContext &);
     static void write(const MMRest *item, XmlWriter &xml, WriteContext &ctx);
     static void write(const MMRestRange *item, XmlWriter &xml, WriteContext &ctx);
 

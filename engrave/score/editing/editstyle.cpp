@@ -54,6 +54,12 @@ static void change_chord_style(Score *score) {
     score->chord_list()->set_custom_chord_list(style.style_v(Sid::CHORD_STYLE).value<ChordStylePreset>() == ChordStylePreset::CUSTOM);
 }
 
+static void remove_mm_rest_locks(Score *score) {
+    const auto runs = mm_rest_plan(*score, score->style());
+    EditSystemLocks::remove_system_locks_containing_mm_rests(score, runs);
+    EditPageLocks::remove_page_locks_containing_mm_rests(score, runs);
+}
+
 extern "C++" {
 void engrave::score::apply_style_replacement(Score &owner, const MStyle &style, bool overlap) {
     auto *score = &owner;
@@ -66,6 +72,8 @@ void engrave::score::apply_style_replacement(Score &owner, const MStyle &style, 
         score->set_engraving_font(score->engraving_fonts()->font_by_name(style.style_st(Sid::MUSICAL_SYMBOL_FONT).view()));
     }
 
+    if (score->style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS) && !style.style_b(Sid::CREATE_MULTI_MEASURE_RESTS))
+        remove_mm_rest_locks(score);
     score->set_style(style, overlap);
     change_chord_style(score);
     if (before_spatium != style.spatium()) {
@@ -94,6 +102,7 @@ bool engrave::score::style_value_refreshes_chords(Sid id) {
 } // extern "C++"
 
 static void change_style_value(Score *score, Sid idx, const PropertyValue &old_value, const PropertyValue &new_value) {
+    if (idx == Sid::CREATE_MULTI_MEASURE_RESTS && old_value.to_bool() && !new_value.to_bool()) remove_mm_rest_locks(score);
     score->style().set(idx, new_value);
     if (style_value_refreshes_chords(idx)) {
         change_chord_style(score);
@@ -102,12 +111,6 @@ static void change_style_value(Score *score, Sid idx, const PropertyValue &old_v
     switch (idx) {
         case Sid::SPATIUM: score->spatium_changed(old_value.to_double(), new_value.to_double()); break;
         case Sid::DEFAULTS_VERSION: score->style().set_default_style_version(new_value.to_int()); break;
-        case Sid::CREATE_MULTI_MEASURE_RESTS:
-            if (old_value.to_bool() == true && new_value.to_bool() == false) {
-                EditSystemLocks::remove_system_locks_containing_mm_rests(score);
-                EditPageLocks::remove_page_locks_containing_mm_rests(score);
-            }
-            break;
         default: break;
     }
 }

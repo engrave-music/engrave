@@ -101,6 +101,15 @@ struct ReadContext {
 
     loia::BTreeMap<Measure *, OwnedPtr<Measure>> legacy_mmrests;
 
+    struct PendingDecoration {
+        Measure *first;
+        staff_idx_t staff;
+        loia::usize index;
+        EID last;
+    };
+
+    loia::Vec<PendingDecoration> pending_decorations;
+
     inline Fraction time_sig_for_next_measure() { return time_sig_for_next_measure_; }
 
     inline void set_time_sig_for_next_measure(Fraction time_sig) { time_sig_for_next_measure_ = time_sig; }

@@ -96,7 +96,7 @@ void engrave::score::insert_measure_chain(Score *score, MeasureBase *before, loi
     score->measures()->insert_before(before, chain);
 
     if (fm->is_measure()) {
-        score->update_ticks_and_time_sig_map();
+        score->update_ticks_and_time_sig_map(false);
         score->insert_time(fm->tick(), lm->end_tick() - fm->tick(), old_segments);
 
         for (MeasureBase *mb : chain) {
@@ -281,7 +281,7 @@ void engrave::score::remove_measure_chain(MeasureBase *fm, MeasureBase *lm, bool
     score->measures()->remove(fm, lm);
 
     if (fm->is_measure()) {
-        score->update_ticks_and_time_sig_map();
+        score->update_ticks_and_time_sig_map(false);
         score->invalidate_repeat_list();
 
         // check if there is a clef at the end of last measure

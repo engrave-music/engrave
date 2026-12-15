@@ -104,7 +104,7 @@ engrave::Result<void> EditMeasure::resize(Measure &measure, Fraction length, boo
     for (auto *cr : full_rests) cr->change_property(Pid::DURATION, cr->measure()->stretched_len(cr->staff()));
     for (auto *bar : measures) {
         auto *score = bar->score();
-        score->update_ticks_and_time_sig_map();
+        score->update_ticks_and_time_sig_map(false);
         if (!delta.is_zero()) mutate_insert_time(*score, change_at, delta);
     }
     for (const auto &[bar, track, duration] : extensions) {

@@ -52,7 +52,7 @@ void read_child_property(EngravingItem &carrier, Pid pid, const PropertyValue &v
     if (pid == Pid::SIZE_SPATIUM_DEPENDENT)
         for (const auto &entry : table.entries)
             if (entry.child == key && property_type(entry.pid) == PType::POINT) points.push_back(entry);
-    set_child_override(*owner, key, pid, value, flags);
+    load_child_override(*owner, key, pid, value, flags);
     for (const auto &entry : points) table.set(entry);
 }
 
@@ -108,7 +108,7 @@ inline void record_authored_child_property(AuthoredChildReadState &state, Pid pi
     if (pid == Pid::SIZE_SPATIUM_DEPENDENT)
         for (const auto &entry : table->entries)
             if (entry.child == state.key && property_type(entry.pid) == PType::POINT) points.push_back(entry);
-    set_child_override(*state.owner, state.key, pid, value, flags);
+    load_child_override(*state.owner, state.key, pid, value, flags);
     for (const auto &entry : points) table->set(entry);
 }
 

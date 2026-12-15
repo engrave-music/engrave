@@ -121,6 +121,7 @@ bool Writer::write_score_470(Score *score, engrave::base::io::IODevice *device, 
 void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx) { write(score, xml, ctx, ctx.inline_style()); }
 
 void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx, bool inline_chord_list) {
+    LayoutReadBarrier barrier;
     if (ctx.transaction_snapshot()) {
         xml.set_indent(false);
         xml.set_round_trip_doubles(true);

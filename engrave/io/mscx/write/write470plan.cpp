@@ -787,12 +787,7 @@ struct ScorePlanner {
     void line_segments(const Spanner &sp, AuthoredChildRole role) {
         const auto *table = authored_override_table(&sp);
         if (!table) return;
-        loia::usize seg_count = 0;
-        if (role == AuthoredChildRole::HOLD_LINE && sp.is_guitar_bend()) {
-            seg_count = to_guitar_bend(&sp)->hold_segments().size();
-        } else if (!sp.is_slur_tie()) {
-            seg_count = static_cast<const SLine *>(&sp)->value_line_segment_count();
-        }
+        const auto seg_count = spanner_segment_bound(sp);
         const auto detail = [&] { return loia::format("{}/Segment overrides", sp.type_name()); };
         loia::usize next = 0;
         for (const auto &carrier : table->carriers) {
@@ -803,25 +798,9 @@ struct ScorePlanner {
                 reject(sp, Feature470Id::UNSUPPORTED_SPANNER_SEGMENT_OVERRIDE, detail());
                 return;
             }
-            if (key.ordinal > next) {
-                if (seg_count > 0) {
-                    if (key.ordinal >= seg_count) {
-                        reject(sp, Feature470Id::UNSUPPORTED_SPANNER_SEGMENT_OVERRIDE, detail());
-                        return;
-                    }
-                } else {
-                    if (key.ordinal >= measures.size()) {
-                        reject(sp, Feature470Id::UNSUPPORTED_SPANNER_SEGMENT_OVERRIDE, detail());
-                        return;
-                    }
-                    if (auto *subtype = table->find(key, Pid::SUBTYPE)) {
-                        auto value = static_cast<SpannerSegmentType>(subtype->value.to_int());
-                        if (value != SpannerSegmentType::MIDDLE && value != SpannerSegmentType::END) {
-                            reject(sp, Feature470Id::UNSUPPORTED_SPANNER_SEGMENT_OVERRIDE, detail());
-                            return;
-                        }
-                    }
-                }
+            if (key.ordinal > next && key.ordinal >= seg_count) {
+                reject(sp, Feature470Id::UNSUPPORTED_SPANNER_SEGMENT_OVERRIDE, detail());
+                return;
             }
             next = static_cast<loia::usize>(key.ordinal) + 1;
         }
@@ -1043,6 +1022,10 @@ struct ScorePlanner {
                     if (!item->generated() && (item->staff_idx() == staff || (!staff && item->system_flag()))) inspect(item);
                 }
                 const auto &row = measure->mstaves()[staff];
+                for (const auto &record : row.decorations) {
+                    if (record.empty() || !score.resolve(record.last)) continue;
+                    apply_feature(*measure, Feature470Id::MMREST_DECORATION);
+                }
                 if (auto *n = row.measure_number(); n && !n->generated()) inspect(n);
                 if (auto *r = row.mm_range_text(); r && !r->generated()) inspect(r);
                 for (track_idx_t track = staff * voices; track < (staff + 1) * voices; ++track) {
@@ -1287,6 +1270,7 @@ void page_locks(const Score &score, LossySink &sink) {
 }
 
 Write470Plan invalid_plan(loia::String message) {
+    LayoutReadBarrier barrier;
     Write470Plan result;
     result.refusal = Write470Refusal{ErrorCode::INVALID_ARGUMENT, loia::move(message)};
     return result;

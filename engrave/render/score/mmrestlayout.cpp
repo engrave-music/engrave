@@ -37,53 +37,6 @@ import :system;
 using namespace engrave::score;
 using namespace engrave::score::rendering::score;
 
-static const auto break_types = [] {
-    constexpr ElementType entries[] = {
-        ElementType::TEMPO_TEXT,
-        ElementType::REHEARSAL_MARK,
-        ElementType::HARMONY,
-        ElementType::STAFF_TEXT,
-        ElementType::EXPRESSION,
-        ElementType::DYNAMIC,
-        ElementType::SYSTEM_TEXT,
-        ElementType::TRIPLET_FEEL,
-        ElementType::PLAYTECH_ANNOTATION,
-        ElementType::CAPO,
-        ElementType::INSTRUMENT_CHANGE,
-        ElementType::STRING_TUNINGS,
-        ElementType::SYMBOL,
-        ElementType::FRET_DIAGRAM,
-        ElementType::HARP_DIAGRAM,
-        ElementType::PLAY_COUNT_TEXT,
-        ElementType::FERMATA,
-    };
-    return loia::HashSet<ElementType>::from_span(entries);
-}();
-
-static const auto always_break_types = [] {
-    constexpr ElementType entries[] = {ElementType::TEMPO_TEXT, ElementType::REHEARSAL_MARK};
-    return loia::HashSet<ElementType>::from_span(entries);
-}();
-
-static const auto conditional_break_types = [] {
-    constexpr ElementType entries[] = {
-        ElementType::HARMONY,
-        ElementType::STAFF_TEXT,
-        ElementType::EXPRESSION,
-        ElementType::DYNAMIC,
-        ElementType::SYSTEM_TEXT,
-        ElementType::TRIPLET_FEEL,
-        ElementType::PLAYTECH_ANNOTATION,
-        ElementType::CAPO,
-        ElementType::INSTRUMENT_CHANGE,
-        ElementType::STRING_TUNINGS,
-        ElementType::SYMBOL,
-        ElementType::FRET_DIAGRAM,
-        ElementType::HARP_DIAGRAM,
-    };
-    return loia::HashSet<ElementType>::from_span(entries);
-}();
-
 // MMR measures are display overlays. Authored items stay on real measures;
 // visible overlays own copies with no source identity or semantic registration.
 static EngravingItem *display_copy(const EngravingItem &source, EngravingItem &parent) {
@@ -148,6 +101,10 @@ void MMRestLayout::create_mm_rest(LayoutContext &ctx, Measure *first_measure, Me
 
     // mmrMeasure coexists with n undisplayed measures of rests
     Measure *mmr_measure = first_measure->mm_rest();
+    if (mmr_measure && mmr_measure->mstaves().size() != first_measure->mstaves().size()) {
+        apply_change_mmrest(first_measure, nullptr);
+        mmr_measure = nullptr;
+    }
     if (mmr_measure) {
         reuse_existing_mm_rest(ctx, mmr_measure, len);
     } else {
@@ -205,18 +162,43 @@ void MMRestLayout::populate_display_copies(Measure *first_measure, Measure *last
     mmr_measure->set_no_break(last_measure->no_break());
 
     for (staff_idx_t staff = 0; staff < first_measure->mstaves().size(); ++staff) {
-        const auto &source = first_measure->mstaves()[staff];
+        auto &source = first_measure->mstaves()[staff];
         auto &target = mmr_measure->mstaves()[staff];
-        if (auto *number = source.measure_number(); number && !number->generated()) {
-            delete target.measure_number();
-            target.set_measure_number(nullptr);
-            mmr_measure->add(display_copy(*number, *mmr_measure));
+        const auto *record = source.decoration(EngravingObject::dom_handle(last_measure));
+        auto *slot = mmr_measure->first(SegmentType::CHORD_REST)->effective_element(staff2track(staff));
+        if (slot && slot->is_mm_rest()) {
+            auto *rest = to_mm_rest(slot);
+            for (auto *child : rest->el().to_vec()) {
+                rest->remove(child);
+                delete child;
+            }
+            static const MMRestDecoration defaults;
+            (record ? *record : defaults).apply(*rest);
+            if (record)
+                for (auto id : record->children) rest->add(display_copy(*first_measure->score()->resolve(id), *rest));
         }
-        if (auto *range = source.mm_range_text(); range && !range->generated()) {
-            delete target.mm_range_text();
-            target.set_mm_range_text(nullptr);
-            mmr_measure->add(display_copy(*range, *mmr_measure));
+        delete target.vspacer_up();
+        delete target.vspacer_down();
+        target.set_vspacer_up(nullptr);
+        target.set_vspacer_down(nullptr);
+        if (record) {
+            auto add_spacer = [&](SpacerType type, Spatium gap) {
+                ScopedLayoutAllocation allocation(ctx.mut_dom().score());
+                auto *spacer = Factory::create_spacer(mmr_measure);
+                spacer->set_track(staff2track(staff));
+                spacer->set_spacer_type(type);
+                spacer->set_gap(gap);
+                mmr_measure->add(spacer);
+            };
+            if (record->up) add_spacer(SpacerType::UP, *record->up);
+            if (record->down) add_spacer(record->fixed ? SpacerType::FIXED : SpacerType::DOWN, *record->down);
         }
+        delete target.measure_number();
+        target.set_measure_number(nullptr);
+        if (auto *number = source.measure_number(); number && !number->generated()) mmr_measure->add(display_copy(*number, *mmr_measure));
+        delete target.mm_range_text();
+        target.set_mm_range_text(nullptr);
+        if (auto *range = source.mm_range_text(); range && !range->generated()) mmr_measure->add(display_copy(*range, *mmr_measure));
     }
     for (const auto type : loia::Array{SegmentType::HEADER_CLEF, SegmentType::CLEF})
         copy_elements(first_measure->find_segment_r(type, Fraction(0, 1)), mmr_measure, Fraction(0, 1), ctx, false);
@@ -290,7 +272,7 @@ void MMRestLayout::populate_display_copies(Measure *first_measure, Measure *last
 void MMRestLayout::copy_annotations(const Segment *source, Segment *display, const LayoutContext &ctx, bool check_visibility) {
     if (!source || !display) return;
     for (const EngravingItem *item : source->rendered_annotations()) {
-        if (!engrave::base::contains(::break_types, item->type())) continue;
+        if (!mm_rest_annotation(item->type())) continue;
         if (const auto *existing = display->score()->layout_copy(*item); existing && existing->ownership_parent() == display) continue;
         if (check_visibility && (!item->visible() || !ctx.dom().staff(item->staff_idx())->layout_show())) continue;
         display->add_layout_annotation(display_copy(*item, *display));
@@ -319,289 +301,6 @@ Segment *MMRestLayout::copy_elements(const Segment *source, Measure *measure, co
     return display;
 }
 
-// MMRs are chosen before stave sharing can expose music on the shared or origin staves.
-static bool staff_contributes_to_mm_rest(const Staff *staff) {
-    const auto *shared = staff->part()->shared_part();
-    return staff->layout_show() || (shared && shared->layout_show() && shared->layout_visible_staves_count() > 0);
-}
-
-bool MMRestLayout::valid_mm_rest_measure(const LayoutContext &ctx, const Measure *m) {
-    if (m->exclude_from_numbering()) {
-        return false;
-    }
-
-    const loia::usize nstaves = ctx.dom().nstaves();
-    for (staff_idx_t staff_idx = 0; staff_idx < nstaves; ++staff_idx) {
-        if (staff_contributes_to_mm_rest(ctx.dom().staff(staff_idx)) && m->is_measure_repeat_group(staff_idx)) {
-            return false;
-        }
-    }
-
-    int n = 0;
-    for (const Segment *s = m->first(); s; s = s->next()) {
-        for (const EngravingItem *e : s->rendered_annotations()) {
-            if (e->staff_idx() >= nstaves || !staff_contributes_to_mm_rest(e->staff()) || !e->visible()) {
-                continue;
-            }
-            if (engrave::base::contains(::break_types, e->type()) && !s->rtick().is_zero()) {
-                // play count text and fermatas are permitted at the end of a measure
-                if (!e->is_play_count_text() && !e->is_fermata()) {
-                    return false;
-                }
-            }
-        }
-        loia::usize tracks = ctx.dom().ntracks();
-        if (!s->is_chord_rest_type()) {
-            continue;
-        }
-        bool rest_found = false;
-        for (track_idx_t track = 0; track < tracks; ++track) {
-            if ((track % ::engrave::score::voices) == 0 && !staff_contributes_to_mm_rest(ctx.dom().staff(track2staff(track)))) {
-                track += ::engrave::score::voices - 1;
-                continue;
-            }
-            if (!s->element(track)) {
-                continue;
-            }
-            if (!s->element(track)->is_rest()) {
-                return false;
-            } else {
-                bool is_non_empty_irregular = m->is_irregular() && !to_rest(s->element(track))->is_full_measure_rest();
-                if (is_non_empty_irregular) {
-                    return false;
-                }
-            }
-            rest_found = true;
-        }
-        for (const EngravingItem *e : s->rendered_annotations()) {
-            if (e->is_fermata()) {
-                return false;
-            }
-        }
-        if (rest_found) {
-            ++n;
-        }
-        // measure is not empty if there is more than one rest
-        if (n > 1) {
-            return false;
-        }
-    }
-    return true;
-}
-
-bool MMRestLayout::break_mmr_for_element(Measure *measure, Measure *prev_measure, const LayoutContext &ctx) {
-    auto break_for_annotation = [&](EngravingItem *e) {
-        if (engrave::base::contains(::always_break_types, e->type())) {
-            return true;
-        }
-        bool break_for_element = e->system_flag() || (e->staff_idx() < ctx.dom().nstaves() && staff_contributes_to_mm_rest(e->staff()));
-        if (engrave::base::contains(::conditional_break_types, e->type()) && break_for_element) {
-            return true;
-        }
-        return false;
-    };
-
-    // break for marker in this measure
-    for (EngravingItem *e : measure->el()) {
-        if (e->is_marker()) {
-            Marker *mark = to_marker(e);
-            if (!(mark->align() == AlignH::RIGHT)) {
-                return true;
-            }
-        }
-    }
-
-    for (Segment *s = measure->first(); s; s = s->next()) {
-        for (EngravingItem *e : s->rendered_annotations()) {
-            if (!e->visible()) {
-                continue;
-            }
-            if (break_for_annotation(e)) {
-                return true;
-            }
-        }
-        for (loia::usize staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
-            if (!staff_contributes_to_mm_rest(ctx.dom().staff(staff_idx))) {
-                continue;
-            }
-            EngravingItem *e = s->element(staff_idx * ::engrave::score::voices);
-            if (!e || e->generated()) {
-                continue;
-            }
-            if (s->is_start_repeat_bar_line_type()) {
-                return true;
-            }
-            if (s->is_type(SegmentType::KEY_SIG | SegmentType::TIME_SIG) && measure->tick().is_not_zero()) {
-                return true;
-            }
-            if (s->is_clef_type()) {
-                if (s->tick() != measure->end_tick() && measure->tick().is_not_zero()) {
-                    return true;
-                }
-            }
-        }
-    }
-
-    if (!prev_measure) {
-        return false;
-    }
-
-    // break for marker & jump in previous measure
-    for (EngravingItem *e : prev_measure->el()) {
-        if (e->is_jump()) {
-            return true;
-        } else if (e->is_marker()) {
-            Marker *mark = to_marker(e);
-            if (mark->align() == AlignH::RIGHT) {
-                return true;
-            }
-        }
-    }
-
-    // Break for breaths and annotations found mid-way into the previous measure
-    for (Segment *s = prev_measure->first(); s; s = s->next()) {
-        for (loia::usize staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
-            if (!staff_contributes_to_mm_rest(ctx.dom().staff(staff_idx))) {
-                continue;
-            }
-            EngravingItem *e = s->element(staff_idx * ::engrave::score::voices);
-            if (!e || e->generated()) {
-                continue;
-            }
-            if (s->is_breath_type()) {
-                return true;
-            }
-        }
-
-        for (EngravingItem *e : s->rendered_annotations()) {
-            if (!e->visible()) {
-                continue;
-            }
-            if (e->rtick() == Fraction(0, 1)) {
-                continue;
-            }
-            if (break_for_annotation(e) || e->is_fermata()) {
-                return true;
-            }
-        }
-    }
-
-    // Break for non-normal end barline in previous measure
-    Segment *end_bar_seg = prev_measure->find_segment_r(SegmentType::END_BAR_LINE, prev_measure->ticks());
-    if (end_bar_seg) {
-        for (loia::usize staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
-            BarLine *bl = to_bar_line(end_bar_seg->element(staff_idx * ::engrave::score::voices));
-            if (!bl) {
-                continue;
-            }
-            BarLineType t = bl->display_bar_line_type();
-            if (t != BarLineType::NORMAL && t != BarLineType::BROKEN && t != BarLineType::DOTTED && !bl->generated()) {
-                return true;
-            } else {
-                break;
-            }
-        }
-    }
-
-    // Break for courtesy clefs/sigs at the end of the previous measure,
-    // only if the element is on a visible staff
-    auto has_visible_element = [&ctx](Segment *seg) -> bool {
-        for (loia::usize staff_idx = 0; staff_idx < ctx.dom().nstaves(); ++staff_idx) {
-            if (!staff_contributes_to_mm_rest(ctx.dom().staff(staff_idx))) {
-                continue;
-            }
-            EngravingItem *e = seg->element(staff_idx * ::engrave::score::voices);
-            if (e && !e->generated()) {
-                return true;
-            }
-        }
-        return false;
-    };
-
-    if (Segment *clef_seg = prev_measure->find_segment(SegmentType::CLEF, measure->tick())) {
-        if (has_visible_element(clef_seg)) {
-            return true;
-        }
-    }
-    if (Segment *ts_seg = prev_measure->find_segment(SegmentType::TIME_SIG_TYPES, measure->tick())) {
-        if (has_visible_element(ts_seg)) {
-            return true;
-        }
-    }
-    if (Segment *ks_seg = prev_measure->find_segment(SegmentType::KEY_SIG_TYPES, measure->tick())) {
-        if (has_visible_element(ks_seg)) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-//---------------------------------------------------------
-//  breakMultiMeasureRest
-//    return true if this measure should start a new
-//    multi measure rest
-//---------------------------------------------------------
-
-bool MMRestLayout::break_multi_measure_rest(const LayoutContext &ctx, Measure *m) {
-    if (m->break_multi_measure_rest()) {
-        return true;
-    }
-
-    if (m->repeat_start() || (m->prev_measure() && m->prev_measure()->repeat_end()) || (m->is_irregular()) ||
-        (m->prev_measure() && m->prev_measure()->is_irregular()) || (m->prev_measure() && (m->prev_measure()->section_break()))) {
-        return true;
-    }
-
-    static const auto break_spanner_types = [] {
-        constexpr ElementType entries[] = {
-            ElementType::VOLTA,
-            ElementType::GRADUAL_TEMPO_CHANGE,
-            ElementType::TEXTLINE,
-        };
-        return loia::FlatSet<ElementType>::from_span(entries);
-    }();
-    // Break for spanners/textLines in this measure
-    auto sl = ctx.dom().spanner_map().find_overlapping(m->tick().ticks(), m->end_tick().ticks());
-    for (auto i : sl) {
-        Spanner *s = i.value;
-        if (!s->visible()) {
-            continue;
-        }
-        Fraction spanner_start = s->tick();
-        Fraction spanner_end = s->tick2();
-        Fraction measure_start = m->tick();
-        Fraction measure_end = m->end_tick();
-        bool spanner_starts_inside = spanner_start >= measure_start && spanner_start < measure_end;
-        bool spanner_ends_inside = spanner_end >= measure_start && spanner_end < measure_end;
-        if (engrave::base::contains(break_spanner_types, s->type()) && (spanner_starts_inside || spanner_ends_inside)) {
-            return true;
-        }
-    }
-    // Break for spanners/textLines starting or ending mid-way inside the *previous* measure
-    Measure *prev_meas = m->prev_measure();
-    if (prev_meas) {
-        auto prev_meas_spanners = ctx.dom().spanner_map().find_overlapping(prev_meas->tick().ticks(), prev_meas->end_tick().ticks());
-        for (auto i : prev_meas_spanners) {
-            Spanner *s = i.value;
-            if (!s->visible()) {
-                continue;
-            }
-            Fraction spanner_start = s->tick();
-            Fraction spanner_end = s->tick2();
-            Fraction measure_start = prev_meas->tick();
-            Fraction measure_end = prev_meas->end_tick();
-            bool spanner_starts_inside = spanner_start > measure_start && spanner_start < measure_end;
-            bool spanner_ends_inside = spanner_end > measure_start && spanner_end < measure_end;
-            if (engrave::base::contains(break_spanner_types, s->type()) && (spanner_starts_inside || spanner_ends_inside)) {
-                return true;
-            }
-        }
-    }
-
-    return break_mmr_for_element(m, prev_meas, ctx);
-}
-
 void MMRestLayout::create_multi_measure_rests_if_need(Measure *first_measure, LayoutContext &ctx) {
     LAYOUT_CALL() << LAYOUT_ITEM_INFO(first_measure);
 
@@ -612,32 +311,13 @@ void MMRestLayout::create_multi_measure_rests_if_need(Measure *first_measure, La
     int mn = ctx.state().measure_number();
 
     if (ctx.conf().style_b(Sid::CREATE_MULTI_MEASURE_RESTS)) {
-        Measure *measure_to_be_checked = first_measure;
-        Measure *last_measure = measure_to_be_checked;
-        int n = 0;
-        Fraction len;
-
-        while (valid_mm_rest_measure(ctx, measure_to_be_checked)) {
-            if (n && break_multi_measure_rest(ctx, measure_to_be_checked)) {
-                break;
+        const auto run = mm_rest_run(*first_measure->score(), first_measure->style(), first_measure);
+        if (auto *last_measure = run.last) {
+            for (auto *m = first_measure; m != last_measure;) {
+                m = m->next_measure();
+                ctx.mut_state().set_measure_number(MeasureLayout::adjust_measure_number(m, ctx.state().measure_number()));
             }
-            if (measure_to_be_checked != first_measure) {
-                int measure_number = MeasureLayout::adjust_measure_number(measure_to_be_checked, ctx.state().measure_number());
-                ctx.mut_state().set_measure_number(measure_number);
-            }
-            ++n;
-            len += measure_to_be_checked->ticks();
-            last_measure = measure_to_be_checked;
-            MeasureBase *next_measure_base =
-                ctx.conf().is_show_v_box() ? measure_to_be_checked->next() : measure_to_be_checked->next_measure();
-            if (!(next_measure_base && next_measure_base->is_measure())) {
-                break;
-            }
-            measure_to_be_checked = to_measure(next_measure_base);
-        }
-
-        if (n >= ctx.conf().style_i(Sid::MIN_EMPTY_MEASURES)) {
-            create_mm_rest(ctx, first_measure, last_measure, len);
+            create_mm_rest(ctx, first_measure, last_measure, run.duration);
             ctx.mut_state().set_cur_measure(first_measure->mm_rest());
             ctx.mut_state().set_next_measure(ctx.conf().is_show_v_box() ? last_measure->next() : last_measure->next_measure());
         } else {

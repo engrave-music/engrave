@@ -668,14 +668,6 @@ engrave::Result<void> EditTimeSig::remove_time_sig(Score *score, TimeSig *ts) {
     if (rs) {
         r_score->remove_element_linked(rs);
     }
-    // Measure can contain mmRest that can have its own timesig. We need to delete it too
-    if (rm->mm_rest()) {
-        Segment *mm_rest_timesig = rm->mm_rest()->find_segment(SegmentType::TIME_SIG, s->tick());
-        if (mm_rest_timesig) {
-            r_score->remove_element_linked(mm_rest_timesig);
-        }
-    }
-
     if (auto rewritten = rewrite_measures(r_score, rm, ns, engrave::base::nidx); !rewritten) {
         return rewritten;
     }

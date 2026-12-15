@@ -1,0 +1,334 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#include <loia/macros/test.h>
+
+import loia;
+import loia.test;
+import engrave.base;
+import engrave;
+import engrave.score.types;
+import engrave.score.dom;
+import engrave.score.editing;
+import engrave.io.mscx;
+import engrave.test_core;
+
+using namespace handles_test;
+
+namespace {
+using namespace engrave::score;
+
+constexpr auto decorated = R"(<museScore version="4.70"><Score><Division>480</Division>
+<Style><createMultiMeasureRests>1</createMultiMeasureRests></Style>
+<Part><Staff id="1"/><Instrument><trackName>Piano</trackName></Instrument></Part>
+<Staff id="1"><Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>
+<Measure><multiMeasureRest>2</multiMeasureRest><vspacerFixed>5.5</vspacerFixed>
+<voice><Rest><durationType>measure</durationType><duration>2/1</duration>
+<mmRestNumberOffset>1.5</mmRestNumberOffset><mmRestNumberVisible>0</mmRestNumberVisible>
+<color r="34" g="56" b="78" a="255"/><Symbol><name>accidentalSharp</name></Symbol>
+<NoteDot><visible>0</visible></NoteDot></Rest></voice></Measure>
+<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure></Staff></Score></museScore>)";
+
+constexpr auto notes = R"(<museScore version="5.00"><Score><Division>480</Division>
+<Part><Staff id="1"/><Instrument><trackName>Piano</trackName></Instrument></Part>
+<Staff id="1"><Measure><voice>
+<Chord><durationType>eighth</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+<Chord><durationType>eighth</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
+<Rest><dots>1</dots><durationType>half</durationType></Rest></voice></Measure>
+<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>
+<Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure></Staff></Score></museScore>)";
+
+void toggle(engrave::Document &doc, bool enabled) {
+    const auto result = doc.edit(engrave::harness::make_batch(engrave::SetStyle{{}, "createMultiMeasureRests", enabled}));
+    REQUIRE(result, "{}", result.error().message.c_str());
+    REQUIRE(!result->rejection);
+}
+
+void check_exports(engrave::Document &doc) {
+    auto &score = master_of(doc);
+    auto capture = [](engrave::Document &source) {
+        loia::Vec<loia::String> data;
+        for (auto *version : {"5.00", "4.70"}) {
+            auto out = source.export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = version});
+            CHECK(out, "{}", out.error().message.c_str());
+            if (!out) continue;
+            data.push_back(text_of(out->bytes));
+            for (const auto &warning : out->warnings)
+                data.push_back(loia::format("{} {} {} {}", warning.code, warning.message, warning.object->kind, warning.object->id));
+        }
+        return data;
+    };
+    const auto cold = capture(doc);
+    REQUIRE(!cold.empty());
+    expect_no_layout(score);
+    REQUIRE(doc.render({.format = engrave::RenderFormat::SVG}));
+    CHECK(cold == capture(doc));
+    score.layout_data_store()->clear();
+    CHECK(cold == capture(doc));
+    auto copy = open_text(cold.front());
+    REQUIRE(copy);
+    CHECK(cold == capture(**copy));
+    expect_no_layout(master_of(**copy));
+}
+
+TEST("AuthoredLayout/NativeParity") {
+    for (const auto *name : {"golden/pedal.mscx", "mmr-boundary.mscx", "native-save-overrides.mscx"}) {
+        INFO("{}", name);
+        auto doc = open_path(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs", name));
+        REQUIRE(doc);
+        check_exports(**doc);
+    }
+}
+
+TEST("AuthoredLayout/LegacyDecoration") {
+    auto doc = open_text(decorated);
+    REQUIRE(doc);
+    auto &master = master_of(**doc);
+    const auto xml = source_native(master);
+    CHECK(xml.contains("<MMRestDecoration last="));
+    CHECK(xml.contains("<NoteDot>"));
+    CHECK(xml.contains("<Symbol>"));
+    auto legacy = (*doc)->export_score_with_warnings({.format = engrave::Format::MSCX, .native_version = "4.70"});
+    REQUIRE(legacy);
+    REQUIRE(!legacy->warnings.empty());
+    CHECK(legacy->warnings.front().code == engrave::export_warning_code::mmrest_decoration);
+    REQUIRE(legacy->warnings.front().object);
+    CHECK(legacy->warnings.front().object->id == master.first_measure()->eid().to_string());
+    expect_no_layout(master);
+    auto copy = open_text(xml);
+    REQUIRE(copy);
+    auto &score = master_of(**copy);
+    auto *first = score.first_measure();
+    const AuthoredTarget target =
+        MMRestDecorationTarget{first->source_handle(), first->next_measure()->source_handle(), 0, MMRestDecorationSlot::Rest};
+    REQUIRE(get_authored(score, target, Pid::MMREST_NUMBER_OFFSET));
+    CHECK(get_authored(score, target, Pid::MMREST_NUMBER_OFFSET)->value<Spatium>().val() == 1.5);
+    const auto *dot = first->mstaves()[0].decorations.front().authored.find({AuthoredChildRole::DOT}, Pid::VISIBLE);
+    REQUIRE(dot);
+    CHECK(!dot->value.to_bool());
+    CHECK(source_native(score) == xml);
+    toggle(**copy, false);
+    CHECK(!enumerate_authored(score).empty());
+    CHECK(source_native(score).contains("<MMRestDecoration last="));
+    expect_no_layout(score);
+    REQUIRE((*copy)->render({.format = engrave::RenderFormat::SVG}));
+    CHECK(!first->mm_rest());
+    toggle(**copy, true);
+    REQUIRE((*copy)->render({.format = engrave::RenderFormat::SVG}));
+    auto *display = first->mm_rest();
+    REQUIRE(display);
+    auto *rest = to_mm_rest(display->first(SegmentType::CHORD_REST)->effective_element(0));
+    REQUIRE(rest);
+    CHECK(rest->number_offset().val() == 1.5);
+    CHECK(!rest->get_property(Pid::MMREST_NUMBER_VISIBLE).to_bool());
+    CHECK(rest->color() == Color(34, 56, 78));
+    CHECK(rest->el().size() == 1u);
+    REQUIRE(display->vspacer_down(0));
+    CHECK(display->vspacer_down(0)->spacer_type() == SpacerType::FIXED);
+    CHECK(display->vspacer_down(0)->gap().val() == 5.5);
+    CHECK(source_native(score) == xml);
+}
+
+TEST("AuthoredLayout/DecorationRollback") {
+    auto doc = open_text(decorated);
+    REQUIRE(doc);
+    auto &score = master_of(**doc);
+    const auto xml = source_native(score);
+    const auto revision = score.source_revision();
+    const auto first = score.first_measure()->source_handle();
+    const auto last = score.first_measure()->next_measure()->source_handle();
+    const AuthoredTarget target = MMRestDecorationTarget{first, last, 0, MMRestDecorationSlot::Rest};
+    auto checkpoint = ScoreCheckpoint::capture(score);
+    score.mutation_session()->begin();
+    REQUIRE(reset_authored(score, target, Pid::MMREST_NUMBER_OFFSET));
+    CHECK(!get_authored(score, target, Pid::MMREST_NUMBER_OFFSET));
+    REQUIRE(set_authored(score, target, Pid::COLOR, Color(1, 2, 3)));
+    loia::move(checkpoint).rollback(score);
+    score.mutation_session()->end_for_rollback();
+    CHECK(score.source_revision() == revision);
+    CHECK(source_native(score) == xml);
+    expect_no_layout(score);
+}
+
+TEST("AuthoredLayout/BracketAndLabelIdentity") {
+    auto doc = open_path(engrave::fs::join(engrave::test::source_root(), "engrave/tests/data/write470/brackets.mscx"));
+    REQUIRE(doc);
+    auto &master = master_of(**doc);
+    auto *measure = master.first_measure();
+    auto *bracket = master.brackets(0)[0];
+    const AuthoredTarget target = StaffBracket{master.staff(0)->source_handle(), 0};
+    REQUIRE(set_authored(master, target, Pid::COLOR, Color(15, 45, 75)));
+    REQUIRE(set_authored(master, MeasureDecoration{measure->source_handle(), 0, MeasureDecorationSlot::MeasureNumber}, Pid::COLOR,
+                         Color(10, 20, 30)));
+    auto *number = measure->mstaves()[0].measure_number();
+    REQUIRE(number);
+    const auto bracket_id = engine_id(*bracket);
+    const auto label_id = engine_id(*number);
+    auto copy = reopen(**doc);
+    REQUIRE(copy);
+    auto &score = master_of(**copy);
+    expect_no_layout(score);
+    REQUIRE((*copy)->render({.format = engrave::RenderFormat::SVG}));
+    REQUIRE(engrave::resolve(score, bracket_id));
+    REQUIRE(engrave::resolve(score, label_id));
+    CHECK(score.brackets(0)[0]->color() == Color(15, 45, 75));
+}
+
+TEST("AuthoredLayout/LockBoundaries") {
+    for (bool warm : {false, true}) {
+        auto doc = open_text(notes);
+        REQUIRE(doc);
+        auto &score = master_of(**doc);
+        toggle(**doc, true);
+        auto *first = score.first_measure();
+        auto *second = first->next_measure();
+        for (const auto &lock : loia::Array{RangeLock(first, first), RangeLock(second, second->next_measure())}) {
+            score.add_system_lock(lock);
+            score.add_page_lock(lock);
+        }
+        if (warm) REQUIRE((*doc)->render({.format = engrave::RenderFormat::SVG}));
+        toggle(**doc, false);
+        for (auto *locks : loia::Array{score.system_locks(), score.page_locks()}) {
+            REQUIRE(locks->all_locks().size() == 1u);
+            CHECK(locks->all_locks().front().start_mb() == first);
+        }
+        if (!warm) expect_no_layout(score);
+    }
+}
+
+TEST("AuthoredLayout/BoundsAndBeamPromotion") {
+    auto doc = open_text(notes);
+    REQUIRE(doc);
+    auto &score = master_of(**doc);
+    auto *segment = score.first_measure()->first(SegmentType::CHORD_REST);
+    auto *first = to_chord(segment->element(0));
+    auto *second = to_chord(segment->next(SegmentType::CHORD_REST)->element(0));
+    const auto revision = score.source_revision();
+    CHECK(!set_authored(score, ChildOverride{first->source_handle(), {AuthoredChildRole::STEM}}, Pid::PITCH, 62));
+    CHECK(!set_authored(score, ChildOverride{first->notes().front()->source_handle(), {AuthoredChildRole::DOT}}, Pid::VISIBLE, false));
+    const PairF pos(-1.25, -2.5);
+    CHECK(!set_authored(score, ChildOverride{second->source_handle(), {AuthoredChildRole::BEAM_FRAGMENT, 1}}, Pid::BEAM_POS, pos));
+    CHECK(score.source_revision() == revision);
+    CHECK(!first->authored_beam());
+    CHECK(!set_authored(score, ChildOverride{first->source_handle(), {AuthoredChildRole::STEM}}, Pid::VISIBLE, 42));
+    const AuthoredTarget target = ChildOverride{second->source_handle(), {AuthoredChildRole::BEAM_FRAGMENT}};
+    REQUIRE(set_authored(score, target, Pid::BEAM_POS, pos));
+    CHECK(score.source_revision() == revision + 1);
+    REQUIRE(first->authored_beam());
+    CHECK(!second->authored_beam());
+    CHECK(first->authored_beam()->elements().size() == 1u);
+    CHECK(first->authored_beam()->source_elements().size() == 2u);
+    REQUIRE(get_authored(score, target, Pid::BEAM_POS));
+    CHECK(get_authored(score, target, Pid::BEAM_POS)->value<PairF>() == pos);
+    auto copy = reopen(**doc);
+    REQUIRE(copy);
+    auto &loaded = master_of(**copy);
+    auto *beam = to_chord(loaded.first_measure()->first(SegmentType::CHORD_REST)->element(0))->authored_beam();
+    REQUIRE(beam);
+    CHECK(beam->beam_pos() == pos);
+    expect_no_layout(score);
+    expect_no_layout(loaded);
+}
+
+TEST("AuthoredLayout/SpannerBounds") {
+    auto doc = open_path(engrave::fs::join(engrave::test::source_root(), "tests/data/inputs/native-save-overrides.mscx"));
+    REQUIRE(doc);
+    auto &score = master_of(**doc);
+    GuitarBend *bend = nullptr;
+    for (auto *obj : engrave::document_objects(score))
+        if (obj->is_guitar_bend()) {
+            bend = to_guitar_bend(obj);
+            break;
+        }
+    REQUIRE(bend);
+    const auto bound = loia::u32(spanner_segment_bound(*bend));
+    for (auto role : loia::Array{AuthoredChildRole::SPANNER_SEGMENT, AuthoredChildRole::SEGMENT_TEXT}) {
+        CHECK(valid_child_key(*bend, {role, bound - 1}));
+        CHECK(!set_authored(score, ChildOverride{bend->source_handle(), {role, bound}}, Pid::VISIBLE, false));
+    }
+    expect_no_layout(score);
+}
+
+TEST("AuthoredLayout/RenderedAddressGeneration") {
+    auto doc = open_text(notes);
+    REQUIRE(doc);
+    auto &score = master_of(**doc);
+    auto *first = to_chord(score.first_measure()->first(SegmentType::CHORD_REST)->element(0));
+    const auto revision = score.source_revision();
+    const auto owner = first->source_handle();
+    const AuthoredChildKey key{AuthoredChildRole::BEAM_FRAGMENT};
+    CHECK(!rendered_target(score, owner, key, revision, 0));
+    REQUIRE((*doc)->render({.format = engrave::RenderFormat::SVG}));
+    const auto generation = score.layout_state.whole_count + score.layout_state.range_count;
+    CHECK(!rendered_target(score, owner, key, revision + 1, generation));
+    CHECK(!rendered_target(score, owner, key, revision, generation - 1));
+    const auto target = rendered_target(score, owner, key, revision, generation);
+    REQUIRE(target);
+    REQUIRE(set_authored(score, *target, Pid::BEAM_POS, PairF(-1.25, -2.5)));
+    CHECK(!rendered_target(score, owner, key, revision, generation));
+    REQUIRE(first->authored_beam());
+    CHECK(score.layout_state.whole_count + score.layout_state.range_count == generation);
+    CHECK(source_native(score).contains("<Fragment"));
+}
+
+TEST("AuthoredLayout/Successors") {
+    auto doc = open_text(notes);
+    REQUIRE(doc);
+    auto &score = master_of(**doc);
+    auto *measure = score.first_measure();
+    auto *first = measure->first(SegmentType::CHORD_REST);
+    auto *rest = to_rest(first->next(SegmentType::CHORD_REST)->next(SegmentType::CHORD_REST)->element(0));
+    const AuthoredChildKey dot{AuthoredChildRole::DOT};
+    REQUIRE(set_authored(score, ChildOverride{rest->source_handle(), dot}, Pid::VISIBLE, false));
+    OwnedPtr<Rest> copy(Factory::copy_rest(*rest));
+    CHECK(carry_overrides(*rest, *copy).empty());
+    CHECK(copy->authored_overrides.find(dot, Pid::VISIBLE));
+    rest->set_color(Color(15, 45, 75));
+    const auto at = engrave::RelativePosition{engrave::MeasureIndex{0}, 0, 0, {1, 4}};
+    auto enter = [&](int pitch) {
+        return (*doc)->edit(
+            engrave::harness::make_batch(engrave::EnterNotes{at, {3, 4}, loia::Vec<engrave::Pitch>::of(engrave::Pitch{pitch})}));
+    };
+    auto result = enter(64);
+    REQUIRE(result);
+    REQUIRE(!result->rejection);
+    REQUIRE(result->dropped_overrides.size() == 1u);
+    auto *chord = to_chord(measure->find_segment(SegmentType::CHORD_REST, Fraction(1, 4))->element(0));
+    REQUIRE(chord);
+    CHECK(chord->color() == Color(15, 45, 75));
+    const AuthoredChildKey stem{AuthoredChildRole::STEM};
+    REQUIRE(set_authored(score, ChildOverride{chord->source_handle(), stem}, Pid::VISIBLE, false));
+    REQUIRE(set_authored(score, ChildOverride{chord->notes().front()->source_handle(), dot}, Pid::VISIBLE, false));
+    auto next = enter(65);
+    REQUIRE(next);
+    REQUIRE(!next->rejection);
+    CHECK(next->dropped_overrides.empty());
+    auto *successor = to_chord(measure->find_segment(SegmentType::CHORD_REST, Fraction(1, 4))->element(0));
+    REQUIRE(successor);
+    CHECK(successor->authored_overrides.find(stem, Pid::VISIBLE));
+    CHECK(successor->notes().front()->authored_overrides.find(dot, Pid::VISIBLE));
+    expect_no_layout(score);
+}
+
+TEST("AuthoredLayout/CarryAndReport") {
+    auto doc = open_text(notes);
+    REQUIRE(doc);
+    auto &score = master_of(**doc);
+    auto *first = score.first_measure()->first(SegmentType::CHORD_REST);
+    auto *chord = to_chord(first->element(0));
+    auto *rest = to_rest(first->next(SegmentType::CHORD_REST)->next(SegmentType::CHORD_REST)->element(0));
+    REQUIRE(set_authored(score, ChildOverride{rest->source_handle(), {AuthoredChildRole::DOT}}, Pid::VISIBLE, false));
+    auto resized = (*doc)->edit(engrave::harness::make_batch(engrave::SetDuration{engine_id(*rest), {1, 2}}));
+    REQUIRE(resized);
+    REQUIRE(!resized->rejection);
+    REQUIRE(resized->dropped_overrides.size() == 1u);
+    CHECK(!resized->diagnostics.empty());
+    REQUIRE(set_authored(score, ChildOverride{chord->source_handle(), {AuthoredChildRole::STEM}}, Pid::VISIBLE, false));
+    chord->set_color(Color(15, 45, 75));
+    auto removed = (*doc)->edit(engrave::harness::make_batch(engrave::Remove{engine_id(*chord)}));
+    REQUIRE(removed);
+    REQUIRE(!removed->rejection);
+    REQUIRE(removed->dropped_overrides.size() == 1u);
+    CHECK(first->element(0)->is_rest());
+    CHECK(first->element(0)->color() == Color(15, 45, 75));
+    expect_no_layout(score);
+}
+} // namespace

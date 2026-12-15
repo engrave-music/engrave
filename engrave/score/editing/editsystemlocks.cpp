@@ -58,7 +58,7 @@ void EditSystemLocks::update_layout_breaks_on_add_system_lock(const RangeLock &l
     bool move_section_break = false;
     bool move_page_break = false;
     MeasureBase *page_lock_start_mb_value = nullptr;
-    for (MeasureBase *mb = lock.start_mb(); mb && mb->is_before_or_equal(lock.end_mb()); mb = mb->next_mm()) {
+    for (MeasureBase *mb = lock.start_mb(); mb && mb->is_before_or_equal(lock.end_mb()); mb = mb->next()) {
         mb->change_break(false, LayoutBreakType::LINE);
         if (mb != lock.end_mb()) {
             // Move existing page breaks and section breaks to the end of the new range
@@ -130,17 +130,8 @@ void EditSystemLocks::remove_system_locks_on_remove_measures(Score *score, const
     }
 }
 
-void EditSystemLocks::remove_system_locks_containing_mm_rests(Score *score) {
-    loia::Vec<RangeLock> all_locks = score->system_locks()->all_locks();
-    for (const RangeLock &lock : all_locks) {
-        for (MeasureBase *mb = lock.start_mb(); mb; mb = mb->next()) {
-            if (mb->is_measure() && to_measure(mb)->mm_rest()) {
-                remove_system_lock(lock);
-                break;
-            }
-            if (mb->is_after(lock.end_mb())) {
-                break;
-            }
-        }
+void EditSystemLocks::remove_system_locks_containing_mm_rests(Score *score, loia::Span<const MMRestRun> runs) {
+    for (const RangeLock &lock : score->system_locks()->all_locks()) {
+        if (loia::any_of(runs.begin(), runs.end(), [&](const auto &run) { return lock.contains(run.first); })) remove_system_lock(lock);
     }
 }

@@ -283,7 +283,11 @@ struct BeamGroupStep {
 
 // Source-only transitions shared by rendering and authored-beam edits. END closes
 // an established beam, but does not close the initial pair or a pending rest.
+loia::Vec<ChordRest *> compute_beam_group(ChordRest &anchor);
+loia::usize beam_fragment_bound(loia::Span<ChordRest *const> members);
+
 inline BeamGroupStep beam_group_step(ChordRest *pending, bool active, ChordRest *cr, BeamMode mode, bool grace) {
+    if (cr->is_rest() && mode == BeamMode::NONE && cr->on_jianpu_staff()) mode = BeamMode::AUTO;
     BeamGroupStep step;
     step.pending = pending;
     const bool beamable = grace || cr->is_rest() || cr->duration_type().type() > DurationType::V_QUARTER;
@@ -316,6 +320,11 @@ inline BeamGroupStep beam_group_step(ChordRest *pending, bool active, ChordRest 
             step.pending = nullptr;
             step.append = true;
         }
+    }
+    // A Jianpu diminution beam also underlines an isolated note or rest.
+    if (step.pending == cr && cr->on_jianpu_staff()) {
+        step.first = cr;
+        step.pending = nullptr;
     }
     return step;
 }

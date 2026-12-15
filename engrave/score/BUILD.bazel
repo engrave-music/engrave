@@ -704,6 +704,8 @@ cc_module_library(
     name = "engraving_editing_impl",
     srcs = [
         "editing/addremoveelement.cpp",
+        "editing/authoredcarry.cpp",
+        "editing/authoredtarget.cpp",
         "editing/editcapo.cpp",
         "editing/editchord.cpp",
         "editing/editclef.cpp",
@@ -729,6 +731,7 @@ cc_module_library(
         "editing/edittremolo.cpp",
         "editing/editvisibility.cpp",
         "editing/inserttime.cpp",
+        "editing/mmrestplan.cpp",
         "editing/mutationsession.cpp",
         "editing/navigation.cpp",
         "editing/noteinput.cpp",

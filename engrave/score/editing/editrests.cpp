@@ -120,7 +120,6 @@ ChordRest *Score::add_clone(ChordRest *cr, const Fraction &tick, const TDuration
     } else {
         newcr = to_chord_rest(cr->clone());
     }
-    newcr->mutldata()->set_pos_x(0.0);
     newcr->set_duration_type(d);
     newcr->set_ticks(d.is_measure() ? cr->measure()->stretched_len(cr->staff()) : d.fraction());
     newcr->set_tuplet(cr->tuplet());

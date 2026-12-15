@@ -62,6 +62,8 @@ consteval loia::Array<Feature470, static_cast<loia::usize>(Feature470Id::COUNT)>
     set(Feature470Id::LYRICS_STACKING_ORDER_STYLE, Disposition470::OMIT_WITH_WARNING, "B470_LYRICS_STACKING_STYLE_DROPPED",
         "Score style lyricsStackingOrder was omitted. 4.70 places lyrics after pedals.", "score");
     set(Feature470Id::PAGE_LOCK, Disposition470::OMIT_WITH_WARNING, "B470_PAGE_LOCK_DROPPED", "Page lock was removed.", "page_lock");
+    set(Feature470Id::MMREST_DECORATION, Disposition470::OMIT_WITH_WARNING, "B470_MMREST_DECORATION_DROPPED",
+        "Multi-measure rest decoration was removed.", "measure");
     set(Feature470Id::GROUP_BRACKET, Disposition470::OMIT_WITH_WARNING, "B470_GROUP_BRACKET_DROPPED", "Group bracket was removed.",
         "group_bracket");
     set(Feature470Id::INSTRUMENT_GROUP_NAME, Disposition470::OMIT_WITH_WARNING, "B470_INSTRUMENT_GROUP_NAME_DROPPED",

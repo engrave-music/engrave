@@ -79,6 +79,10 @@ void visit_measure_base(MeasureBase *mb, const Function &visit) {
 
     for (EngravingItem *item : measure->el()) visit_tree(item);
     for (const auto &staff : measure->mstaves()) {
+        visit(staff.measure_number());
+        visit(staff.mm_range_text());
+        for (const auto &record : staff.decorations)
+            for (auto id : record.children) visit_tree(measure->score()->resolve(id));
         if (auto *spacer = staff.vspacer_up()) visit_tree(spacer);
         if (auto *spacer = staff.vspacer_down()) visit_tree(spacer);
     }
@@ -99,7 +103,10 @@ void for_each_object(MasterScore &master, const Function &func) {
     for (Score *score : master.score_list()) {
         visit(score);
         for (Part *part : score->parts()) visit(part);
-        for (Staff *staff : score->staves()) visit(staff);
+        for (Staff *staff : score->staves()) {
+            visit(staff);
+            for (auto *bracket : score->brackets(staff->idx())) visit(bracket);
+        }
         for (auto entry : score->spanner()) visit(entry.second);
         for (auto *mb = score->first(); mb; mb = mb->next()) visit_measure_base(mb, visit);
     }
@@ -180,12 +187,16 @@ Result<Resolved> resolve_at(const Items &items, loia::i32 index, loia::StrView w
 IdClass id_class(const EngravingObject &object) {
     if (object.is_engraving_item() && static_cast<const EngravingItem &>(object).is_layout_copy()) return IdClass::LAYOUT;
     switch (object.type()) {
+        case ElementType::BRACKET_ITEM: return IdClass::PERSISTED;
+        case ElementType::MMREST_RANGE:
+        case ElementType::MEASURE_NUMBER:
+            return static_cast<const EngravingItem &>(object).generated() ? IdClass::LAYOUT : IdClass::PERSISTED;
         case ElementType::SEGMENT: {
             const auto &segment = static_cast<const Segment &>(object);
             const auto *parent = segment.ownership_parent();
             if (parent && parent->is_measure()) {
                 const auto *measure = engrave::score::to_measure(parent);
-                if (measure->is_mm_rest() || measure->owns_output_segment(&segment)) return IdClass::LAYOUT;
+                if (measure->is_mm_rest() || segment.is_layout_owned()) return IdClass::LAYOUT;
             }
             return IdClass::ADDRESS;
         }
@@ -194,10 +205,7 @@ IdClass id_class(const EngravingObject &object) {
         // pass.  RootItem and DummyParent belong to the score itself.
         case ElementType::SYSTEM:
         case ElementType::PAGE:
-        case ElementType::BRACKET_ITEM:
         case ElementType::INSTRUMENT_NAME:
-        case ElementType::MMREST_RANGE:
-        case ElementType::MEASURE_NUMBER:
         case ElementType::FIGURED_BASS_ITEM:
         case ElementType::PARENTHESIS:
         case ElementType::ROOT_ITEM:
@@ -250,6 +258,8 @@ static void initialize_membership(MasterScore &master) {
         for (Part *part : score->parts()) engrave::score::source_child_added(*score, part);
         for (Staff *staff : score->staves())
             if (staff->part()) engrave::score::source_child_added(*staff->part(), staff);
+        for (loia::usize i = 0; i < score->nstaves(); ++i)
+            for (auto *bracket : score->brackets(i)) engrave::score::source_child_added(*score, bracket);
         for (auto entry : score->spanner()) engrave::score::source_child_added(*score, entry.second);
         for (auto *base = score->first(); base; base = base->next()) engrave::score::source_child_added(*score, base);
     }
@@ -262,16 +272,6 @@ static void identify_trill_ornament(EngravingObject &object) {
     if (!object.is_trill()) return;
     auto *ornament = engrave::score::to_trill(&object)->ornament();
     if (ornament && !ornament->eid().is_valid()) ornament->assign_new_eid();
-}
-
-static void identify_measure_text(Measure &measure) {
-    for (const auto &staff : measure.mstaves()) {
-        const auto identify = [](EngravingItem *text) {
-            if (text && !text->generated() && !text->eid().is_valid()) text->assign_new_eid();
-        };
-        identify(staff.measure_number());
-        identify(staff.mm_range_text());
-    }
 }
 
 // Use the same source order as the bootstrap walk. Pool slot order differs from
@@ -304,7 +304,7 @@ static void assign_touched_ids(MasterScore &master) {
         if (object->is_trill()) trills.push_back(object);
         if (!object->is_measure() && (registry.published(handle) || !takes_id(*object))) continue;
         auto &work = pending[object->score()];
-        if (!object->is_engraving_item() || object->is_staff()) {
+        if (!object->is_engraving_item() || object->is_staff() || object->is_bracket_item()) {
             work.score_roots = true;
             continue;
         }
@@ -341,7 +341,10 @@ static void assign_touched_ids(MasterScore &master) {
         if (work.score_roots) {
             identify(score);
             for (auto *part : score->parts()) identify(part);
-            for (auto *staff : score->staves()) identify(staff);
+            for (auto *staff : score->staves()) {
+                identify(staff);
+                for (auto *bracket : score->brackets(staff->idx())) identify(bracket);
+            }
         }
         const auto spanners = score->spanner();
         for (const auto &[tick, single] : work.spanners) {
@@ -353,13 +356,6 @@ static void assign_touched_ids(MasterScore &master) {
             }
         }
         for (auto entry : work.bases) visit_measure_base(entry.second, identify);
-    }
-    // Native measure labels have EIDs but are outside the public source registry.
-    for (Score *score : scores) {
-        const auto found = pending.find(score);
-        if (found != pending.end())
-            for (auto entry : found->second.bases)
-                if (entry.second->is_measure()) identify_measure_text(*engrave::score::to_measure(entry.second));
     }
 }
 
@@ -378,8 +374,6 @@ void assign_missing_ids(MasterScore &master) {
             master.eid_register()->publish(object);
         }
     });
-    for (Score *score : master.score_list())
-        for (Measure *measure = score->first_measure(); measure; measure = measure->next_measure()) identify_measure_text(*measure);
     // An id whose element is no longer part of the document must go as well: a read can
     // replace what it built (an excerpt score's first pass, a tie whose other end is
     // missing), and such an entry would answer for an element no caller can address.

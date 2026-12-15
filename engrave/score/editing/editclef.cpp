@@ -177,17 +177,6 @@ void EditClef::change_clef(Score *score, Staff *ostaff, EngravingItem *e, ClefTy
             if (o_clef && !(o_clef->generated())) {
                 apply_change_clef_type(o_clef, cp, tp);
             }
-            // change the clef in the mmRest if any
-            if (measure->has_mm_rest()) {
-                Measure *mm_measure = measure->mm_rest();
-                Segment *mm_dest_seg = mm_measure->find_segment(SegmentType::CLEF, tick);
-                if (mm_dest_seg) {
-                    Clef *mm_clef = to_clef(mm_dest_seg->element(clef->track()));
-                    if (mm_clef) {
-                        apply_change_clef_type(mm_clef, cp, tp);
-                    }
-                }
-            }
         } else {
             if (gclef) {
                 clef = to_clef(gclef->linked_clone());

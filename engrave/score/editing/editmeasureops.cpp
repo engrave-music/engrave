@@ -370,7 +370,7 @@ engrave::Result<void> Score::change_bar_line_type(BarLine *bl, BarLineType bar_t
             return {};
         }
 
-        m = m->prev_measure_mm();
+        m = m->prev_measure();
         if (!m) {
             return {};
         }

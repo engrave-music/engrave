@@ -434,6 +434,7 @@ engrave::Result<void> Score::delete_item(EngravingItem *el) {
                 rest->set_ticks(chord->ticks());
                 rest->set_track(el->track());
 
+                master_score()->mutation_session()->carry(*chord, *rest);
                 add_cr(rest, segment->measure(), segment->tick());
 
                 Tuplet *tuplet = chord->tuplet();

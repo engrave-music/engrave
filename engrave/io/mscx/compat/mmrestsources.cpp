@@ -20,6 +20,17 @@ void restore_mm_rest_sources(Measure &source, Measure &legacy) {
     for (int i = 1; i < display->mm_rest_count() && last->next_measure(); ++i) last = last->next_measure();
     for (staff_idx_t staff = 0; staff < display->mstaves().size(); ++staff) {
         auto &row = display->mstaves()[staff];
+        MMRestDecoration record{.last = EngravingObject::dom_handle(last)};
+        if (auto *segment = display->first(SegmentType::CHORD_REST)) {
+            auto *item = segment->element(staff2track(staff));
+            if (item && item->is_mm_rest()) record.capture(*first, *to_mm_rest(item));
+        }
+        if (auto *up = row.vspacer_up()) record.up = up->gap();
+        if (auto *down = row.vspacer_down()) {
+            record.down = down->gap();
+            record.fixed = down->spacer_type() == SpacerType::FIXED;
+        }
+        if (!record.empty()) first->mstaves()[staff].decorations.push_back(loia::move(record));
         if (auto *number = row.measure_number(); number && !number->generated() && !first->mstaves()[staff].measure_number()) {
             display->remove(number);
             first->add(number);

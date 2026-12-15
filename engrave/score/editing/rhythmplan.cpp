@@ -356,6 +356,7 @@ engrave::Result<RhythmApplied> apply_resize(const RhythmPlan &plan) {
     auto *piece = realized(plan.tick);
     if (!piece || piece->is_chord() != was_chord) return rejected("the engine did not realize the requested duration");
 
+    if (piece != source) score->master_score()->mutation_session()->carry(*source, *piece);
     Fraction remaining = plan.duration.value;
     for (;;) {
         applied.chord_rests.push_back(piece);
@@ -398,7 +399,8 @@ engrave::Result<RhythmApplied> apply_enter(const RhythmPlan &plan) {
         start = split->start_segment;
     }
 
-    if (auto *old = start->element(track)) {
+    auto *old = start->element(track);
+    if (old) {
         if (plan.graces == GracePolicy::REPLACE && old->is_chord()) {
             for (auto *grace : to_chord(old)->grace_notes().to_vec()) score->remove_element_linked(grace);
         }
@@ -456,6 +458,8 @@ engrave::Result<RhythmApplied> apply_enter(const RhythmPlan &plan) {
         }
         if (last == piece || (!previous.empty() && last == previous.front())) {
             if (remaining.is_zero()) {
+                if (old && old != applied.chord_rests.front())
+                    score->master_score()->mutation_session()->carry(*old, *applied.chord_rests.front());
                 LOIA_DEBUG_ASSERT(remaining.is_zero());
                 return applied;
             }

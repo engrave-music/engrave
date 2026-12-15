@@ -3729,6 +3729,20 @@ SRC_IMPORTS = {
             "engrave.score.types",
             "loia",
         ],
+        "editing/authoredcarry.cpp": [
+            "engrave.base",
+            "engrave.score.dom",
+            "engrave.score.editing",
+            "engrave.score.types",
+            "loia",
+        ],
+        "editing/authoredtarget.cpp": [
+            "engrave.base",
+            "engrave.score.dom",
+            "engrave.score.editing",
+            "engrave.score.types",
+            "loia",
+        ],
         "editing/editcapo.cpp": [
             "engrave.base",
             "engrave.draw",
@@ -3923,6 +3937,13 @@ SRC_IMPORTS = {
         "editing/inserttime.cpp": [
             "engrave.base",
             "engrave.draw",
+            "engrave.score.dom",
+            "engrave.score.editing",
+            "engrave.score.types",
+            "loia",
+        ],
+        "editing/mmrestplan.cpp": [
+            "engrave.base",
             "engrave.score.dom",
             "engrave.score.editing",
             "engrave.score.types",

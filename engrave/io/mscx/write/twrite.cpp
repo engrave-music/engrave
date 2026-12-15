@@ -307,8 +307,9 @@ double source_spatium(const EngravingItem &item) {
     return staff->spatium(at->tick());
 }
 
-void write_authored_property(const EngravingItem *owner, AuthoredChildKey child, XmlWriter &xml, const WriteContext &ctx, Pid pid) {
-    const auto *table = authored_override_table(owner);
+void write_authored_property(const EngravingItem *owner, AuthoredChildKey child, XmlWriter &xml, const WriteContext &ctx, Pid pid,
+                             const AuthoredOverrideTable *table = nullptr) {
+    if (!table) table = authored_override_table(owner);
     const auto *entry = table ? table->find(child, pid) : nullptr;
     if (!entry || entry->flags == PropertyFlags::STYLED || !entry->value.is_valid()) return;
     if (ctx.converts(Feature470Id::LEGACY_NEUTRAL_MASK_OMIT) && pid == Pid::MASK_SLURTIE &&
@@ -367,8 +368,7 @@ bool common_authored_property(Pid pid) {
     }
 }
 
-void write_authored_unit(const EngravingItem *owner, AuthoredChildKey child, XmlWriter &xml) {
-    const auto &table = *authored_override_table(owner);
+void write_authored_unit(const AuthoredOverrideTable &table, AuthoredChildKey child, XmlWriter &xml) {
     if (child.role == AuthoredChildRole::SEGMENT_TEXT && !table.find(child, Pid::SIZE_SPATIUM_DEPENDENT)) return;
     for (const auto &entry : table.entries) {
         if (entry.child == child && property_type(entry.pid) == PType::POINT && entry.unit == AuthoredOverrideUnit::MILLIMETRE) {
@@ -430,7 +430,7 @@ void write_authored_common(const EngravingItem *owner, AuthoredChildKey child, X
         const auto track = carrier->track == engrave::base::nidx ? owner->track() : carrier->track;
         if (track != ctx.cur_track() && track != engrave::base::nidx) xml.tag("track", static_cast<int>(track) + ctx.track_diff());
     }
-    write_authored_unit(owner, child, xml);
+    write_authored_unit(table, child, xml);
     for (auto pid : loia::Array{Pid::COLOR, Pid::VISIBLE, Pid::Z, Pid::OFFSET, Pid::PLACEMENT, Pid::POSITION_LINKED_TO_MASTER,
                                 Pid::APPEARANCE_LINKED_TO_MASTER})
         if (pid != Pid::OFFSET || child.role != AuthoredChildRole::SPANNER_SEGMENT ||
@@ -600,19 +600,21 @@ void write_authored_segment_text(const EngravingItem *owner, const AuthoredOverr
 void write_authored_segments(const EngravingItem *owner, bool slur, XmlWriter &xml, WriteContext &ctx,
                              AuthoredChildRole role = AuthoredChildRole::SPANNER_SEGMENT) {
     const auto &table = *authored_override_table(owner);
+    loia::u32 highest = 0;
+    for (const auto &carrier : table.carriers)
+        if (carrier.child.role == role && (!nested_spanner_role(role) || carrier.child.subordinal == 1))
+            highest = loia::max(highest, carrier.child.ordinal);
+    auto segment_subtype = [&](loia::u32 ordinal) {
+        const AuthoredChildKey key{role, ordinal, 0, nested_spanner_role(role) ? 1u : 0u};
+        if (const auto *entry = table.find(key, Pid::SUBTYPE)) return SpannerSegmentType(entry->value.to_int());
+        if (!ordinal) return highest ? SpannerSegmentType::BEGIN : SpannerSegmentType::SINGLE;
+        return ordinal == highest ? SpannerSegmentType::END : SpannerSegmentType::MIDDLE;
+    };
     loia::u32 next = 0;
     for (const auto &carrier : table.carriers) {
         const auto key = carrier.child;
         if (key.role != role || (nested_spanner_role(role) && key.subordinal != 1)) continue;
         if (ctx.converts(Feature470Id::LEGACY_SPANNER_SEGMENTS) && !slur) {
-            auto segment_subtype = [&](loia::u32 idx) -> SpannerSegmentType {
-                if (role == AuthoredChildRole::HOLD_LINE && owner->is_guitar_bend()) {
-                    if (const auto *seg = to_guitar_bend(owner)->hold_segment_at(idx)) return seg->segment_type;
-                } else if (owner->is_spanner() && !owner->is_slur_tie()) {
-                    if (const auto *seg = static_cast<const SLine *>(owner)->value_line_segment_at(idx)) return seg->segment_type;
-                }
-                return idx == 0 ? SpannerSegmentType::BEGIN : SpannerSegmentType::MIDDLE;
-            };
             for (; next < key.ordinal; ++next) {
                 xml.start_element("Segment");
                 xml.tag("subtype", static_cast<int>(segment_subtype(next)));
@@ -628,7 +630,8 @@ void write_authored_segments(const EngravingItem *owner, bool slur, XmlWriter &x
         next = key.ordinal + 1;
         if (!slur) {
             const auto *subtype = table.find(key, Pid::SUBTYPE);
-            if (subtype) xml.tag("subtype", subtype->value.to_int());
+            if (subtype || ctx.converts(Feature470Id::LEGACY_SPANNER_SEGMENTS))
+                xml.tag("subtype", static_cast<int>(segment_subtype(key.ordinal)));
             for (auto pid : loia::Array{Pid::OFFSET, Pid::OFFSET2}) {
                 const auto *entry = table.find(key, pid);
                 if (!entry) continue;
@@ -2446,7 +2449,36 @@ void TWrite::write(const MMRest *item, XmlWriter &xml, WriteContext &ctx) {
     write_properties(to_chord_rest(item), xml, ctx);
     write_property(item, xml, Pid::MMREST_NUMBER_OFFSET);
     write_property(item, xml, Pid::MMREST_NUMBER_VISIBLE);
+    for (const auto &carrier : item->authored_overrides.carriers)
+        if (carrier.child.role == AuthoredChildRole::DOT) write_authored_child(item, carrier.child, "NoteDot", xml, ctx);
     write_items(item->el(), xml, ctx);
+    xml.end_element();
+}
+
+void TWrite::write_decoration(const Measure &first, const MMRestDecoration &record, XmlWriter &xml, WriteContext &ctx) {
+    auto *last = first.score()->resolve(record.last);
+    if (!last || record.empty()) return;
+    xml.start_element("MMRestDecoration", {{"last", last->eid().to_string()}});
+    xml.start_element("Rest");
+    const auto &table = record.authored;
+    auto write_entries = [&](AuthoredChildKey key) {
+        for (const auto &entry : table.entries)
+            if (entry.child == key) write_authored_property(&first, key, xml, ctx, entry.pid, &table);
+    };
+    write_entries({});
+    for (const auto &carrier : table.carriers) {
+        xml.start_element("NoteDot");
+        if (carrier.legacy_eid.is_valid()) tag_eid(xml, "eid", carrier.legacy_eid);
+        if (carrier.track != engrave::base::nidx && carrier.track != ctx.cur_track())
+            xml.tag("track", static_cast<int>(carrier.track) + ctx.track_diff());
+        write_authored_unit(table, carrier.child, xml);
+        write_entries(carrier.child);
+        xml.end_element();
+    }
+    for (auto id : record.children) write_item(first.score()->resolve(id), xml, ctx);
+    xml.end_element();
+    if (record.up) xml.tag("vspacerUp", record.up->val());
+    if (record.down) xml.tag(record.fixed ? "vspacerFixed" : "vspacerDown", record.down->val());
     xml.end_element();
 }
 
@@ -2906,6 +2938,8 @@ void TWrite::write(const BracketItem *item, XmlWriter &xml, WriteContext &ctx) {
 
     xml.start_element(item);
 
+    write_item_eid(item, xml);
+    write_property(item, xml, Pid::COLOR);
     xml.tag("type", TConv::to_xml(item->bracket_type()));
     write_property(item, xml, Pid::BRACKET_SPAN, /*force*/ true);
     write_property(item, xml, Pid::BRACKET_COLUMN, /*force*/ true);

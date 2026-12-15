@@ -105,12 +105,15 @@ struct AuthoredOverrideTable {
     bool has_entries(AuthoredChildKey child) const;
 };
 
+loia::usize spanner_segment_bound(const Spanner &spanner);
+bool valid_child_key(const EngravingItem &owner, AuthoredChildKey key);
 bool nested_spanner_role(AuthoredChildRole role);
 AuthoredOverrideTable *authored_override_table(EngravingItem *owner);
 const AuthoredOverrideTable *authored_override_table(const EngravingItem *owner);
 // Values use engine property units; the table retains normalized wire coordinates.
 loia::Optional<PropertyValue> child_override(const EngravingItem &owner, AuthoredChildKey key, Pid pid);
 bool set_child_override(EngravingItem &owner, AuthoredChildKey key, Pid pid, const PropertyValue &value, PropertyFlags flags);
+bool load_child_override(EngravingItem &owner, AuthoredChildKey key, Pid pid, const PropertyValue &value, PropertyFlags flags);
 bool reset_child_override(EngravingItem &owner, AuthoredChildKey key, Pid pid);
 void apply_dot_overrides(const EngravingItem &owner, loia::u32 ordinal, NoteDotData &dot);
 void apply_stem_overrides(const Chord &chord, ChordStemData &stem);

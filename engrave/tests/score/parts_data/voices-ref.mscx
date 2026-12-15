@@ -31,6 +31,7 @@
           <name>stdNormal</name>
           </StaffType>
         <BracketItem>
+          <eid>B_B</eid>
           <type>Brace</type>
           <bracketSpan>2</bracketSpan>
           <level>0</level>

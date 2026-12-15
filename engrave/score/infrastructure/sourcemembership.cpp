@@ -10,13 +10,13 @@ namespace engrave::score {
 bool source_object(const EngravingObject &item) {
     // Output remains outside membership even when it is parented to source.
     for (const EngravingObject *node = &item; node; node = node->ownership_parent()) {
+        if (node->is_layout_owned()) return false;
+        if (node->is_bracket_item()) return to_bracket_item(node)->bracket_type() != BracketType::NO_BRACKET;
+        if ((node->is_measure_number() || node->is_mm_rest_range()) && to_engraving_item(node)->generated()) return false;
         switch (node->type()) {
             case ElementType::SYSTEM:
             case ElementType::PAGE:
-            case ElementType::BRACKET_ITEM:
             case ElementType::INSTRUMENT_NAME:
-            case ElementType::MMREST_RANGE:
-            case ElementType::MEASURE_NUMBER:
             case ElementType::FIGURED_BASS_ITEM:
             case ElementType::PARENTHESIS:
             case ElementType::ROOT_ITEM:
@@ -25,11 +25,8 @@ bool source_object(const EngravingObject &item) {
         }
         if (node->is_segment()) {
             auto *owner = node->ownership_parent();
-            if (!owner || !owner->is_measure() || to_measure(owner)->owns_output_segment(to_segment(node))) return false;
+            if (!owner || !owner->is_measure()) return false;
         }
-        if (node->ownership_parent() && node->ownership_parent()->is_segment() && node->is_engraving_item() &&
-            to_segment(node->ownership_parent())->owns_generated(to_engraving_item(node)))
-            return false;
         if (node->is_measure() && to_measure(node)->is_mm_rest()) return false;
         if (node->is_engraving_item() && to_engraving_item(node)->is_layout_copy()) return false;
     }
@@ -59,6 +56,8 @@ static void for_each_source_child(EngravingObject &item, const Function &adopt, 
     if (item.is_score()) {
         auto &score = *to_score(&item);
         for (auto *part : score.parts()) adopt(part);
+        for (staff_idx_t i = 0; i < score.nstaves(); ++i)
+            for (auto *bracket : score.brackets(i)) adopt(bracket);
         for (auto *spanner : score.spanner_list()) adopt(spanner);
         for (auto *base = score.first(); base; base = base->next()) adopt(base);
         return;
@@ -140,12 +139,6 @@ void source_child_added(EngravingObject &owner, EngravingObject *item) {
     if (item->score() && owner.score() && item->score()->master_score() != owner.score()->master_score()) return;
     auto *registry = active_register(owner);
     if (!registry || !source_object(owner)) return;
-    // Authored measure labels carry native IDs but are outside source membership.
-    // A batch assigns their IDs after the ordinary source IDs, in measure order.
-    if (owner.is_measure() && (item->is_measure_number() || item->is_mm_rest_range())) {
-        if (!to_engraving_item(item)->generated()) registry->touch(owner);
-        return;
-    }
     if (source_object(*item)) set_subtree_live(*registry, *item, registry->live_item(registry->handle_of(&owner)) != nullptr);
 }
 

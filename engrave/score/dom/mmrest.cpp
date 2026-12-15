@@ -84,6 +84,7 @@ double MMRest::y_number_pos() const { return ldata()->y_number_pos + absolute_fr
 
 PropertyValue MMRest::property_default_impl(Pid property_id) const {
     switch (property_id) {
+        case Pid::PLACEMENT: return PlacementV::ABOVE;
         case Pid::MMREST_NUMBER_OFFSET: return 0.0_sp;
         case Pid::MMREST_NUMBER_VISIBLE: return true;
         default: return Rest::property_default_impl(property_id);
@@ -120,3 +121,53 @@ bool MMRest::set_property_impl(Pid property_id, const PropertyValue &v) {
     }
     return true;
 }
+
+namespace engrave::score {
+static constexpr auto decoration_properties = loia::Array{Pid::MMREST_NUMBER_OFFSET,
+                                                          Pid::MMREST_NUMBER_VISIBLE,
+                                                          Pid::COLOR,
+                                                          Pid::VISIBLE,
+                                                          Pid::Z,
+                                                          Pid::OFFSET,
+                                                          Pid::AUTOPLACE,
+                                                          Pid::PLACEMENT,
+                                                          Pid::SMALL,
+                                                          Pid::MIN_DISTANCE,
+                                                          Pid::POSITION_LINKED_TO_MASTER,
+                                                          Pid::APPEARANCE_LINKED_TO_MASTER};
+
+void MMRestDecoration::capture(Measure &first, MMRest &rest) {
+    authored = loia::move(rest.authored_overrides);
+    for (auto pid : decoration_properties) {
+        auto value = rest.get_property(pid);
+        if (!value.is_valid() || value == rest.property_default(pid)) continue;
+        AuthoredOverrideEntry entry{{}, pid, value, rest.property_flags(pid)};
+        if (pid == Pid::OFFSET) {
+            entry.value = value.value<PointF>() / rest.style().spatium();
+            entry.unit = AuthoredOverrideUnit::SPATIUM;
+        }
+        authored.set(loia::move(entry));
+    }
+    for (auto *child : rest.el().to_vec()) {
+        rest.remove(child);
+        child->set_ownership_parent(&first);
+        children.push_back(EngravingObject::dom_handle(child));
+        source_child_added(first, child);
+    }
+}
+
+void MMRestDecoration::apply(MMRest &rest) const {
+    rest.authored_overrides = authored;
+    for (auto pid : decoration_properties) {
+        auto value = rest.property_default(pid);
+        const auto *entry = authored.find({}, pid);
+        if (entry) {
+            value = entry->value;
+            if (entry->unit == AuthoredOverrideUnit::SPATIUM) value = value.value<PointF>() * rest.style().spatium();
+            rest.authored_overrides.erase({}, pid);
+        }
+        if (value.is_valid() && value != rest.get_property(pid)) rest.set_property(pid, value);
+        rest.set_property_flags(pid, entry ? entry->flags : PropertyFlags::STYLED);
+    }
+}
+} // namespace engrave::score

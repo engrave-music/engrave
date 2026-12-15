@@ -90,8 +90,7 @@ static void reset_child_positions(Score &score) {
                 positions.push_back({entry.child, pid});
         }
         for (auto [key, pid] : positions) {
-            if (note_change(owner)) owner->master_score()->cmd_state().changes.changed_property_id_set.insert(pid);
-            reset_child_override(*owner, key, pid);
+            owner->master_score()->mutation_session()->mutate_authored(*owner, key, pid, {}, PropertyFlags::NOSTYLE, true);
         }
         if (positions.empty()) continue;
         owner->trigger_layout();

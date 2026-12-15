@@ -402,72 +402,95 @@ bool Beam::can_continue_across_measure(const ChordRest *prev, const ChordRest *n
            measure->end_tick() == next->measure()->tick() && !(prev->is_chord() && prev->duration_type().type() <= DurationType::V_QUARTER);
 }
 
+loia::Vec<ChordRest *> compute_beam_group(ChordRest &member) {
+    auto *anchor = &member;
+    loia::Vec<ChordRest *> result;
+    ChordRest *pending = nullptr;
+    loia::Vec<ChordRest *> group;
+    bool found = false;
+    const auto finish = [&] {
+        const auto at = loia::find(group.begin(), group.end(), anchor);
+        if (at != group.end()) {
+            result = group;
+            found = true;
+        }
+        group.clear();
+    };
+    const auto consume = [&](ChordRest *cr, BeamMode mode, bool grace) {
+        const auto step = beam_group_step(pending, !group.empty(), cr, mode, grace);
+        if (step.finish_before) finish();
+        if (step.first) group.push_back(step.first);
+        if (step.append) group.push_back(cr);
+        if (step.finish_after) finish();
+        pending = step.pending;
+    };
+    if (anchor->is_grace()) {
+        auto *main = to_chord(anchor->ownership_parent());
+        for (const auto &notes : loia::Array{main->grace_notes_before(), main->grace_notes_after()}) {
+            if (loia::find(notes.begin(), notes.end(), anchor) == notes.end()) continue;
+            for (auto *cr : notes) consume(cr, Groups::grace_beam_mode(cr), true);
+            finish();
+        }
+    } else if (anchor->segment()) {
+        ChordRest *previous_measure_last = nullptr;
+        for (auto *measure = anchor->score()->first_measure(); measure && !found; measure = measure->next_measure()) {
+            const ChordRest *prev = nullptr;
+            bool first = true;
+            for (auto *segment = measure->first(SegmentType::CHORD_REST); segment; segment = segment->next(SegmentType::CHORD_REST)) {
+                auto *cr = to_chord_rest(segment->element(anchor->track()));
+                if (!cr) continue;
+                if (first && (!previous_measure_last || !Beam::can_continue_across_measure(previous_measure_last, cr))) {
+                    finish();
+                    pending = nullptr;
+                }
+                first = false;
+                consume(cr, Groups::actual_beam_mode(cr, prev), false);
+                prev = cr;
+                previous_measure_last = cr;
+            }
+            if (first) {
+                finish();
+                pending = nullptr;
+                previous_measure_last = nullptr;
+            }
+        }
+        finish();
+    }
+    return result;
+}
+
+// A system boundary can split a group only between member measures.
+loia::usize beam_fragment_bound(loia::Span<ChordRest *const> members) {
+    loia::usize count = 0;
+    const Measure *last = nullptr;
+    for (auto *member : members) {
+        if (member->measure() != last && member->ticks().is_not_zero()) {
+            ++count;
+            last = member->measure();
+        }
+    }
+    return count;
+}
+
 loia::Vec<ChordRest *> Beam::source_elements() const {
     loia::Vec<ChordRest *> members;
     const auto append = [&](ChordRest *cr) {
         if (!engrave::base::contains(members, cr)) members.push_back(cr);
     };
     for (ChordRest *anchor : elements()) {
-        ChordRest *pending = nullptr;
-        loia::Vec<ChordRest *> group;
-        bool found = false;
-        const auto finish = [&] {
-            const auto at = loia::find(group.begin(), group.end(), anchor);
-            if (at != group.end()) {
-                const auto first = loia::find_if(group.begin(), group.end(), [](const auto *cr) { return cr->authored_beam(); });
-                auto *owner = first == group.end() ? nullptr : (*first)->authored_beam();
-                // Leading members belong to the first anchor; subsequent members
-                // stay with the latest anchor, so authored ownership never overlaps.
-                for (auto *cr : group) {
-                    if (cr->authored_beam()) owner = cr->authored_beam();
-                    if (owner == this) append(cr);
-                }
-                found = true;
-            }
-            group.clear();
-        };
-        const auto consume = [&](ChordRest *cr, BeamMode mode, bool grace) {
-            const auto step = beam_group_step(pending, !group.empty(), cr, mode, grace);
-            if (step.finish_before) finish();
-            if (step.first) group.push_back(step.first);
-            if (step.append) group.push_back(cr);
-            if (step.finish_after) finish();
-            pending = step.pending;
-        };
-        if (anchor->is_grace()) {
-            auto *main = to_chord(anchor->ownership_parent());
-            for (const auto &notes : loia::Array{main->grace_notes_before(), main->grace_notes_after()}) {
-                if (loia::find(notes.begin(), notes.end(), anchor) == notes.end()) continue;
-                for (auto *cr : notes) consume(cr, Groups::grace_beam_mode(cr), true);
-                finish();
-            }
-        } else if (anchor->segment()) {
-            ChordRest *previous_measure_last = nullptr;
-            for (auto *measure = score()->first_measure(); measure && !found; measure = measure->next_measure()) {
-                const ChordRest *prev = nullptr;
-                bool first = true;
-                for (auto *segment = measure->first(SegmentType::CHORD_REST); segment; segment = segment->next(SegmentType::CHORD_REST)) {
-                    auto *cr = to_chord_rest(segment->element(anchor->track()));
-                    if (!cr) continue;
-                    if (first && (!previous_measure_last || !can_continue_across_measure(previous_measure_last, cr))) {
-                        finish();
-                        pending = nullptr;
-                    }
-                    first = false;
-                    consume(cr, Groups::actual_beam_mode(cr, prev), false);
-                    prev = cr;
-                    previous_measure_last = cr;
-                }
-                if (first) {
-                    finish();
-                    pending = nullptr;
-                    previous_measure_last = nullptr;
-                }
-            }
-            finish();
+        const auto group = compute_beam_group(*anchor);
+        if (group.empty()) {
+            append(anchor);
+            continue;
         }
-        // An authored beam can remain editable while its only chord is unbeamed.
-        if (!found) append(anchor);
+        const auto first = loia::find_if(group.begin(), group.end(), [](const auto *cr) { return cr->authored_beam(); });
+        auto *owner = first == group.end() ? nullptr : (*first)->authored_beam();
+        // Leading members belong to the first anchor; subsequent members
+        // stay with the latest anchor, so authored ownership never overlaps.
+        for (auto *cr : group) {
+            if (cr->authored_beam()) owner = cr->authored_beam();
+            if (owner == this) append(cr);
+        }
     }
     return members;
 }
@@ -563,8 +586,7 @@ PairF Beam::beam_pos() const {
 //---------------------------------------------------------
 
 void Beam::set_beam_pos(const PairF &bp) {
-    const auto &fragments = ldata()->fragments;
-    loia::u32 ordinal = fragments.empty() ? 0 : static_cast<loia::u32>(fragments.size() - 1);
+    loia::u32 ordinal = 0;
     bool found = false;
     for (const auto &entry : authored_overrides.entries) {
         if (entry.child.role == AuthoredChildRole::BEAM_FRAGMENT && entry.child.direction == direction_idx() &&

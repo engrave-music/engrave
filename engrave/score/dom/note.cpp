@@ -633,7 +633,7 @@ loia::Vec<Note *> Note::compound_notes() const {
         elements.push_back(to_note(e->start_element()));
     }
 
-    Beam *beam = chord()->beam();
+    Beam *beam = chord()->authored_beam();
     if (beam) {
         for (EngravingItem *e : beam->elements()) {
             if (e && e->is_note() && e != this) {
@@ -1478,8 +1478,13 @@ void Note::set_visible_impl(bool v) {
     }
 
     const auto index = static_cast<loia::u32>(chord()->parenthesis_group_index(note_paren_info));
-    for (auto role : loia::Array{AuthoredChildRole::PAREN_LEFT, AuthoredChildRole::PAREN_RIGHT})
-        chord()->authored_overrides.set({{role, index, 0, 1}, Pid::VISIBLE, PropertyValue(visible)});
+    for (auto role : loia::Array{AuthoredChildRole::PAREN_LEFT, AuthoredChildRole::PAREN_RIGHT}) {
+        const AuthoredChildKey key{role, index, 0, 1};
+        if (auto *session = master_score()->mutation_session(); session && session->is_active())
+            session->mutate_authored(*chord(), key, Pid::VISIBLE, visible);
+        else
+            chord()->authored_overrides.set({key, Pid::VISIBLE, PropertyValue(visible)});
+    }
 }
 
 bool Note::is_exact_unison(Note *other) { return other->pitch() == pitch_ && other->tpc() == tpc(); }

@@ -263,6 +263,11 @@ void Rest::add_impl(EngravingItem *e) {
     e->set_track(track());
 
     switch (e->type()) {
+        case ElementType::SYMBOL:
+        case ElementType::IMAGE:
+            add_el(e);
+            e->added();
+            break;
         case ElementType::DEAD_SLAPPED:
             dead_slapped_ = EngravingObject::dom_handle(to_dead_slapped(e));
             e->added();

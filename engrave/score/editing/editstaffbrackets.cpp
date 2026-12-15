@@ -141,7 +141,10 @@ void EditStaffBrackets::adjust_brackets_del(Score *score, loia::usize sidx, loia
 
 void EditStaffBrackets::set_bracket_type(Score *score, staff_idx_t staff_idx, loia::usize idx, BracketType val) {
     fill_brackets(score, staff_idx, idx);
-    score->brackets(staff_idx)[idx]->set_bracket_type(val);
+    auto *bracket = score->brackets(staff_idx)[idx];
+    if (val == BracketType::NO_BRACKET) source_child_removed(*score, bracket);
+    bracket->set_bracket_type(val);
+    if (val != BracketType::NO_BRACKET) source_child_added(*score, bracket);
     clean_brackets(score, staff_idx);
 }
 
@@ -197,6 +200,7 @@ void EditStaffBrackets::add_bracket(Score *score, staff_idx_t staff_idx, Bracket
             }
         }
     }
+    source_child_added(*score, b);
 }
 
 void EditStaffBrackets::insert_bracket(Score *score, staff_idx_t staff_idx, BracketItem *b) {
@@ -215,4 +219,5 @@ void EditStaffBrackets::insert_bracket(Score *score, staff_idx_t staff_idx, Brac
         fill_brackets(score, staff_idx, column - 1);
         score->mut_bracket_ids(staff_idx).push_back(EngravingObject::dom_handle(b));
     }
+    source_child_added(*score, b);
 }

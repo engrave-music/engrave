@@ -39,6 +39,12 @@ import :infra_geom;
 import :infra_pool;
 
 export namespace engrave::score {
+struct LayoutReadBarrier {
+    LayoutReadBarrier();
+    ~LayoutReadBarrier();
+    LayoutReadBarrier(const LayoutReadBarrier &) = delete;
+    LayoutReadBarrier &operator=(const LayoutReadBarrier &) = delete;
+};
 
 struct CheckpointCopyTag {};
 

@@ -452,6 +452,10 @@ def audit_cpp_sources(repo_root: Path, sources: Iterable[Path]) -> list[str]:
         text = source.read_text(encoding="utf-8")
         stripped = strip_cpp_comments_and_strings(text)
 
+        if rel.startswith(("engrave/io/mscx/write/", "engrave/score/editing/")):
+            for match in re.finditer(r"\b(?:ldata|mm_rest|ensure_layout)\s*\(", stripped):
+                errors.append(_at(rel, stripped, match, "computed layout read in source editing or native export"))
+
         suffix = source.suffix.lower()
         is_interface = suffix in CPP_INTERFACE_EXTENSIONS
         if suffix in CPP_MODULE_INTERFACE_EXTENSIONS:

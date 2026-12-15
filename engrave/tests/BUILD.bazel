@@ -263,6 +263,7 @@ cc_module_binary(
         "fs_test.cpp",
         "gp_import_test.cpp",
         "handles_mmr_segment_test.cpp",
+        "authored_layout_test.cpp",
         "handles_native_save_test.cpp",
         "handles_stave_sharing_test.cpp",
         "handles_test.cpp",

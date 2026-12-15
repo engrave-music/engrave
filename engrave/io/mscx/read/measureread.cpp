@@ -139,6 +139,24 @@ void MeasureRead::read_measure(Measure *measure, XmlReader &e, ReadContext &ctx,
             // set tick to previous measure
             measure->set_tick(ctx.last_measure()->tick());
             ctx.set_tick(ctx.last_measure()->tick());
+        } else if (!ctx.is_legacy_format() && tag == "MMRestDecoration") {
+            auto &records = measure->mstaves()[staff_idx].decorations;
+            ctx.pending_decorations.push_back({measure, staff_idx_t(staff_idx), records.size(), EID::from_string(e.attribute("last"))});
+            auto &record = records.emplace_back();
+            while (e.read_next_start_element()) {
+                if (e.name() == "Rest") {
+                    OwnedPtr<MMRest> rest(Factory::create_mm_rest(measure->score()->dummy()));
+                    rest->set_track(staff2track(staff_idx));
+                    TRead::read(rest.get(), e, ctx);
+                    record.capture(*measure, *rest);
+                } else if (e.name() == "vspacerUp") {
+                    record.up = Spatium(e.read_double());
+                } else if (e.name() == "vspacerDown" || e.name() == "vspacerFixed") {
+                    record.fixed = e.name() == "vspacerFixed";
+                    record.down = Spatium(e.read_double());
+                } else
+                    e.unknown();
+            }
         } else if (!ctx.is_legacy_format() && tag == "mmRestLast") {
             loia::StrView s = e.read_ascii_text();
             EID eid = EID::from_std_string(s);

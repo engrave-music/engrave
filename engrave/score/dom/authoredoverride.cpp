@@ -43,24 +43,58 @@ auto carrier_position(auto &carriers, AuthoredChildKey key) {
 bool number_style_property(Pid pid);
 
 bool supported_property(AuthoredChildRole role, Pid pid) {
-    if (role == AuthoredChildRole::NONE || pid == Pid::END) return false;
-    if (role == AuthoredChildRole::TUPLET_NUMBER && number_style_property(pid)) return false;
+    using Role = AuthoredChildRole;
+    if (role == Role::SEGMENT_TEXT && number_style_property(pid)) return true;
+    if (role == Role::BEAM_FRAGMENT) return pid == Pid::BEAM_POS;
+    const bool text = role == Role::TUPLET_NUMBER || role == Role::SEGMENT_TEXT;
+    const bool line = role == Role::SPANNER_SEGMENT || role == Role::HOLD_LINE;
+    const bool tapping = role == Role::TAPPING_SLUR_ABOVE || role == Role::TAPPING_SLUR_BELOW;
     switch (pid) {
-        case Pid::GENERATED:
-        case Pid::TRACK:
-        case Pid::VOICE:
-        case Pid::TICK:
-        case Pid::STEM_DIRECTION: return false;
+        case Pid::AUTOPLACE:
+        case Pid::VISIBLE:
+        case Pid::Z:
+        case Pid::OFFSET:
+        case Pid::COLOR:
+        case Pid::POSITION_LINKED_TO_MASTER:
+        case Pid::APPEARANCE_LINKED_TO_MASTER: return role != Role::NONE;
+        case Pid::LINE_WIDTH: return role == Role::STEM || role == Role::HOLD_LINE;
+        case Pid::SYMBOL:
+        case Pid::SYMBOLS_SIZE:
+        case Pid::SYMBOL_ANGLE:
+        case Pid::SCORE_FONT: return role == Role::HOOK;
+        case Pid::HORIZONTAL_DIRECTION: return role == Role::PAREN_LEFT || role == Role::PAREN_RIGHT;
         case Pid::SLUR_DIRECTION:
         case Pid::SLUR_STYLE_TYPE:
-        case Pid::MASK_SLURTIE: return nested_spanner_role(role);
-        case Pid::SPANNER_TICK:
-        case Pid::SPANNER_TICKS:
-        case Pid::SPANNER_TRACK2: return false;
+        case Pid::PARTIAL_SPANNER_DIRECTION:
+        case Pid::MASK_SLURTIE: return tapping;
+        case Pid::SLUR_UOFF1:
+        case Pid::SLUR_UOFF2:
+        case Pid::SLUR_UOFF3:
+        case Pid::SLUR_UOFF4: return tapping || role == Role::SPANNER_SEGMENT;
+        case Pid::SUBTYPE:
+        case Pid::OFFSET2: return line;
+        case Pid::BEND_VERTEX_OFF: return role == Role::SPANNER_SEGMENT;
+        case Pid::LINE_STYLE:
+        case Pid::DASH_LINE_LEN:
+        case Pid::DASH_GAP_LEN: return role == Role::HOLD_LINE;
         case Pid::PLAY: return nested_spanner_role(role);
-        case Pid::EXCLUDE_FROM_OTHER_PARTS: return false;
-        case Pid::USER_LEN: return role != AuthoredChildRole::STEM; // existing typed owner field
-        default: return true;
+        case Pid::MIN_DISTANCE:
+        case Pid::SIZE_SPATIUM_DEPENDENT:
+        case Pid::PLACEMENT: return text || line;
+        case Pid::TEXT_STYLE:
+        case Pid::TEXT:
+        case Pid::TEXT_SCRIPT_ALIGN:
+        case Pid::TEXT_LINE_SPACING:
+        case Pid::FRAME_TYPE:
+        case Pid::FRAME_PADDING:
+        case Pid::FRAME_WIDTH:
+        case Pid::FRAME_ROUND:
+        case Pid::FRAME_FG_COLOR:
+        case Pid::FRAME_BG_COLOR:
+        case Pid::MUSICAL_SYMBOLS_SCALE:
+        case Pid::MUSIC_SYMBOL_SIZE:
+        case Pid::TEXT_LINKED_TO_MASTER: return text;
+        default: return false;
     }
 }
 
@@ -162,33 +196,61 @@ const AuthoredOverrideTable *authored_override_table(const EngravingItem *owner)
     return authored_override_table(const_cast<EngravingItem *>(owner));
 }
 
-namespace {
+loia::usize spanner_segment_bound(const Spanner &spanner) {
+    const auto end = spanner.tick2();
+    auto *first = spanner.score()->tick2measure(spanner.tick());
+    loia::usize count = 1;
+    for (auto *m = first ? first->next_measure() : nullptr; m && m->tick() <= end; m = m->next_measure()) ++count;
+    return count;
+}
+
 bool valid_child_key(const EngravingItem &owner, AuthoredChildKey key) {
+    if (key.direction > 1 || (key.direction && key.role != AuthoredChildRole::BEAM_FRAGMENT)) return false;
+    if (key.role == AuthoredChildRole::SEGMENT_TEXT && owner.is_hammer_on_pull_off()) {
+        const auto *spanner = to_spanner(&owner);
+        loia::u32 count = 0;
+        for (auto *cr = spanner->find_start_cr(); cr && cr->is_chord() && cr->tick() < spanner->tick2(); cr = to_chord(cr)->next()) ++count;
+        return key.ordinal < spanner_segment_bound(*spanner) && key.subordinal < count;
+    }
+    if (key.subordinal > 1 || (key.subordinal && !nested_spanner_role(key.role) && key.role != AuthoredChildRole::PAREN_LEFT &&
+                               key.role != AuthoredChildRole::PAREN_RIGHT))
+        return false;
     switch (key.role) {
         case AuthoredChildRole::STEM:
         case AuthoredChildRole::HOOK:
-        case AuthoredChildRole::STEM_SLASH: return owner.is_chord();
-        case AuthoredChildRole::DOT: return owner.is_note() || owner.is_rest();
+        case AuthoredChildRole::STEM_SLASH: return !key.ordinal && owner.is_chord();
+        case AuthoredChildRole::DOT: {
+            if (owner.is_mm_rest())
+                return key.ordinal < loia::u32(to_mm_rest(&owner)->actual_dots()) || authored_override_table(&owner)->carrier(key);
+            const auto *cr = owner.is_note() ? to_note(&owner)->chord() : owner.is_rest() ? to_chord_rest(&owner) : nullptr;
+            return cr && key.ordinal < loia::u32(cr->actual_dots());
+        }
         case AuthoredChildRole::PAREN_LEFT:
         case AuthoredChildRole::PAREN_RIGHT:
             return owner.is_chord() && key.subordinal == 1 &&
                    (key.ordinal < static_cast<const Chord &>(owner).note_parentheses().size() ||
                     (key.ordinal == ~loia::u32{0} && authored_override_table(&owner)->carrier(key)));
-        case AuthoredChildRole::TUPLET_NUMBER: return owner.is_tuplet();
-        case AuthoredChildRole::BEAM_FRAGMENT: return owner.is_beam() || owner.type() == ElementType::TREMOLO_TWOCHORD;
-        case AuthoredChildRole::SPANNER_SEGMENT: return owner.is_spanner();
-        case AuthoredChildRole::SEGMENT_TEXT: return owner.is_guitar_bend() || owner.is_hammer_on_pull_off();
-        case AuthoredChildRole::HOLD_LINE: return owner.is_guitar_bend();
+        case AuthoredChildRole::TUPLET_NUMBER: return !key.ordinal && owner.is_tuplet();
+        case AuthoredChildRole::BEAM_FRAGMENT: {
+            if (!owner.is_beam()) return owner.type() == ElementType::TREMOLO_TWOCHORD && !key.ordinal;
+            const auto members = to_beam(&owner)->source_elements();
+            return key.ordinal < beam_fragment_bound(members);
+        }
+        case AuthoredChildRole::SPANNER_SEGMENT: return owner.is_spanner() && key.ordinal < spanner_segment_bound(*to_spanner(&owner));
+        case AuthoredChildRole::SEGMENT_TEXT: return owner.is_guitar_bend() && key.ordinal < spanner_segment_bound(*to_spanner(&owner));
+        case AuthoredChildRole::HOLD_LINE:
+            return owner.is_guitar_bend() && (key.subordinal ? key.ordinal < spanner_segment_bound(*to_spanner(&owner)) : !key.ordinal);
         case AuthoredChildRole::TAPPING_SLUR_ABOVE:
         case AuthoredChildRole::TAPPING_SLUR_BELOW: return owner.is_tapping();
         default: return false;
     }
 }
 
+namespace {
 EngravingObject *routed_owner(EngravingItem &owner, AuthoredChildKey key, Pid pid) {
     if (key.role == AuthoredChildRole::STEM && pid == Pid::USER_LEN && owner.is_chord()) return &owner;
     if (key.role == AuthoredChildRole::TUPLET_NUMBER && number_style_property(pid) && owner.is_tuplet()) return &owner;
-    if (key.role == AuthoredChildRole::SPANNER_SEGMENT && owner.is_spanner()) {
+    if (key.role == AuthoredChildRole::SPANNER_SEGMENT && owner.is_text_line_base()) {
         const auto &properties = TextLineBase::text_line_base_property_ids();
         if (pid == Pid::TEXT_STYLE || loia::find(properties.begin(), properties.end(), pid) != properties.end()) return &owner;
     }
@@ -254,7 +316,12 @@ loia::Optional<PropertyValue> child_override(const EngravingItem &owner, Authore
 }
 
 bool set_child_override(EngravingItem &owner, AuthoredChildKey key, Pid pid, const PropertyValue &value, PropertyFlags flags) {
-    if (!valid_child_key(owner, key)) return false;
+    if (!valid_child_key(owner, key) || (!routed_owner(owner, key, pid) && !supported_property(key.role, pid))) return false;
+    return load_child_override(owner, key, pid, value, flags);
+}
+
+// During import, durations and spanner endpoints can still be unresolved. Keep dormant records intact.
+bool load_child_override(EngravingItem &owner, AuthoredChildKey key, Pid pid, const PropertyValue &value, PropertyFlags flags) {
     if (key.role == AuthoredChildRole::STEM && pid == Pid::USER_LEN && owner.is_chord()) {
         static_cast<Chord &>(owner).set_stem_user_length(value.value<Spatium>());
         ensure_source_carrier(owner, *authored_override_table(&owner), key);
@@ -268,7 +335,7 @@ bool set_child_override(EngravingItem &owner, AuthoredChildKey key, Pid pid, con
     }
     auto *table = authored_override_table(&owner);
     if ((key.role == AuthoredChildRole::PAREN_LEFT || key.role == AuthoredChildRole::PAREN_RIGHT) && key.subordinal != 1) return false;
-    if (!table || !supported_property(key.role, pid)) return false;
+    if (!table) return false;
     if ((key.role == AuthoredChildRole::PAREN_LEFT || key.role == AuthoredChildRole::PAREN_RIGHT) && key.subordinal == 1 &&
         owner.is_chord() && key.ordinal >= static_cast<Chord &>(owner).note_parentheses().size() && !table->carrier(key))
         return false;

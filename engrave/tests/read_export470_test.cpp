@@ -1812,7 +1812,7 @@ TEST("Export470/GuitarBendsLinkedStartsSpannerSegmentsAndVoltaEnds") {
         CHECK(l->link_group_id() == r->link_group_id());
     }
 
-    // Sparse Pedal line segments padded with DOM subtypes.
+    // Sparse pedal carriers use positional subtypes, including an implicit final END.
     {
         constexpr loia::StrView sys =
             R"(<Measure><voice><Rest><durationType>measure</durationType></Rest></voice><LayoutBreak><subtype>line</subtype></LayoutBreak></Measure>)";
@@ -1834,10 +1834,7 @@ TEST("Export470/GuitarBendsLinkedStartsSpannerSegmentsAndVoltaEnds") {
             REQUIRE(segs.size() == 3u);
             for (loia::usize i = 0; i < 3u; ++i) {
                 CHECK(!(segs[i].attribute("no")));
-                if (i < 2 || has_subtype)
-                    CHECK(segs[i].child("subtype").text().as_int() == (static_cast<int>(i + 1)));
-                else
-                    CHECK(!(segs[i].child("subtype")));
+                CHECK(segs[i].child("subtype").text().as_int() == (static_cast<int>(i + 1)));
                 CHECK(bool(segs[i].child("offset")) == (i == 2));
             }
             auto re = g_engine->open(out->bytes);

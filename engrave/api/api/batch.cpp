@@ -251,9 +251,10 @@ Result<Target> EditContext::target(const Ref &ref, loia::StrView field, Selector
                     if (!spanner) return loia::Unexpected(spanner.error());
                     if (!spanner->object->is_spanner())
                         return fail(ErrorCode::INVALID_ARGUMENT, "a spanner segment address names a spanner");
-                    if (auto *score = spanner->object->score()) score->ensure_layout();
-                    const auto found = resolve_spanner_segment(master_, *spanner_segment);
-                    if (!found) return loia::Unexpected(found.error());
+                    if (spanner_segment->index < 0 ||
+                        static_cast<loia::usize>(spanner_segment->index) >=
+                            engrave::score::spanner_segment_bound(*engrave::score::to_spanner(spanner->object)))
+                        return fail(ErrorCode::STALE_HANDLE, loia::format("no spanner segment at index {}", spanner_segment->index));
                 } else {
                     const auto found = resolve(master_, *address);
                     if (!found) return loia::Unexpected(found.error());
@@ -498,6 +499,7 @@ Result<void> BatchGuard::admit(loia::Optional<loia::u64> expected_revision) cons
 }
 
 Result<loia::Vec<Step>> BatchGuard::prepare_batch(const Batch &batch) {
+    engrave::score::LayoutReadBarrier barrier;
     context_.scope_ = batch.scope;
     if (batch.scope) {
         auto selected = in_field(context_.score(*batch.scope), "scope");
@@ -620,6 +622,14 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
             assign_missing_ids(master);
             result.diagnostics.append_range(context_.diagnostics_.as_span());
             warn_mismatched_ties(master, context_.repitched_, result.diagnostics);
+            for (const auto &drop : session->dropped_overrides) {
+                result.dropped_overrides.push_back({from_engine(drop.owner), loia::u32(drop.key.role), drop.key.ordinal, drop.key.direction,
+                                                    drop.key.subordinal, loia::i32(drop.pid)});
+                result.diagnostics.push_back(
+                    {Severity::WARNING,
+                     loia::format("Dropped incompatible authored override on {} (role {}, ordinal {}, property {})", drop.owner.to_string(),
+                                  loia::u32(drop.key.role), drop.key.ordinal, engrave::score::property_name(drop.pid))});
+            }
             auto diff = batch_id_diff(master);
             result.created = loia::move(diff.created);
             result.removed = loia::move(diff.removed);

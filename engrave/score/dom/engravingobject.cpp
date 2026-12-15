@@ -652,6 +652,7 @@ static void change_properties(EngravingObject *object, Pid property_id, const Pr
     }
 
     EngravingItem *item = to_engraving_item(object);
+    if (!item->is_layout_owned()) return;
     for (EngravingItem *origin_item : item->origin_items()) {
         // This is a shared item: propagate to all origin items
         change_property(origin_item, property_id, property_value, property_flag, reset_path);

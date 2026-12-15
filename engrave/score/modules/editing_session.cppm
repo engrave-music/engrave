@@ -9,6 +9,41 @@ import engrave.base;
 import engrave.score.types;
 import engrave.score.dom;
 
+export namespace engrave::score {
+struct ChildOverride {
+    SourceHandle owner;
+    AuthoredChildKey key;
+};
+enum class MeasureDecorationSlot { MeasureNumber, MMRestRange, SpacerUp, SpacerDown };
+
+struct MeasureDecoration {
+    SourceHandle measure;
+    staff_idx_t staff;
+    MeasureDecorationSlot slot;
+};
+enum class MMRestDecorationSlot { Rest, SpacerUp, SpacerDown, SpacerFixed };
+
+struct MMRestDecorationTarget {
+    SourceHandle first, last;
+    staff_idx_t staff;
+    MMRestDecorationSlot slot;
+};
+
+struct StaffBracket {
+    SourceHandle staff;
+    loia::u32 column;
+};
+enum class SystemDecorationSlot { DividerLeft, DividerRight };
+
+struct SystemDecoration {
+    SourceHandle start_measure;
+    SystemDecorationSlot slot;
+};
+
+using AuthoredTarget = loia::Variant<ChildOverride, MeasureDecoration, MMRestDecorationTarget, StaffBracket, SystemDecoration>;
+
+} // namespace engrave::score
+
 export extern "C++" {
 
     namespace engrave::score {
@@ -90,7 +125,21 @@ export extern "C++" {
     void mutate_remove_measures(MeasureBase *first, MeasureBase *last, bool move_staff_type_changes = true);
     void mutate_measure_repeat_count(Measure *measure, int count, staff_idx_t staff);
 
+    struct DroppedOverride {
+        EID owner;
+        AuthoredChildKey key;
+        Pid pid;
+    };
+
+    loia::Vec<DroppedOverride> carry_overrides(const EngravingItem &from, EngravingItem &to);
+
     struct MutationSession {
+        loia::Vec<DroppedOverride> dropped_overrides;
+        bool mutate_authored(Score &, const AuthoredTarget &, Pid, const PropertyValue &, PropertyFlags, bool reset);
+        bool mutate_authored(EngravingItem &owner, AuthoredChildKey key, Pid pid, const PropertyValue &value,
+                             PropertyFlags flags = PropertyFlags::NOSTYLE, bool reset = false);
+        void carry(const EngravingItem &from, EngravingItem &to);
+
         inline explicit MutationSession(MasterScore *master) : master_score_(master) {}
 
         ~MutationSession();

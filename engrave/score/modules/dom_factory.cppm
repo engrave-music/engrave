@@ -671,6 +671,8 @@ void for_each_owned_item_child(EngravingItem &item, Fn &&visit) {
             for (const auto &row : m->mstaves()) {
                 visit(row.measure_number());
                 visit(row.mm_range_text());
+                for (const auto &record : row.decorations)
+                    for (auto id : record.children) visit(m->score()->resolve(id));
                 visit(row.vspacer_up());
                 visit(row.vspacer_down());
             }

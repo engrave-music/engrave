@@ -43,7 +43,20 @@ using namespace engrave::score;
 namespace engrave::score {
 ///   Per staff values of measure.
 
+static void delete_decoration_children(Score *score, const loia::Vec<MMRestDecoration> &records) {
+    if (score)
+        for (const auto &record : records)
+            for (auto id : record.children) delete score->resolve(id);
+}
+
+MMRestDecoration *MStaff::decoration(MeasureId last) {
+    for (auto &record : decorations)
+        if (record.last == last) return &record;
+    return nullptr;
+}
+
 MStaff::~MStaff() noexcept {
+    delete_decoration_children(score_, decorations);
     MeasureNumber *mn = resolve_dom_handle(score_, loia::exchange(measure_number_, {}));
     MMRestRange *mmr = resolve_dom_handle(score_, loia::exchange(mm_range_text_, {}));
     Spacer *up = resolve_dom_handle(score_, loia::exchange(vspacer_up_, {}));
@@ -57,6 +70,7 @@ MStaff::~MStaff() noexcept {
 MStaff::MStaff(const MStaff &m) : score_(EngravingObject::is_checkpoint_copy_active() ? nullptr : m.score_) {
     if (EngravingObject::is_checkpoint_copy_active()) {
         measure_number_ = m.measure_number_;
+        decorations = m.decorations;
         mm_range_text_ = m.mm_range_text_;
         vspacer_up_ = m.vspacer_up_;
         vspacer_down_ = m.vspacer_down_;
@@ -79,7 +93,7 @@ MStaff::MStaff(const MStaff &m) : score_(EngravingObject::is_checkpoint_copy_act
 }
 
 MStaff::MStaff(MStaff &&other) noexcept
-    : score_(other.score_), measure_number_(loia::exchange(other.measure_number_, {})),
+    : decorations(loia::move(other.decorations)), score_(other.score_), measure_number_(loia::exchange(other.measure_number_, {})),
       mm_range_text_(loia::exchange(other.mm_range_text_, {})), vspacer_up_(loia::exchange(other.vspacer_up_, {})),
       vspacer_down_(loia::exchange(other.vspacer_down_, {})), has_voices_(other.has_voices_), visible_(other.visible_),
       stemless_(other.stemless_), hide_if_empty_(other.hide_if_empty_), corrupted_(other.corrupted_),
@@ -90,6 +104,8 @@ MStaff &MStaff::operator=(MStaff &&other) noexcept {
         return *this;
     }
     Score *old_score = score_;
+    delete_decoration_children(score_, decorations);
+    decorations = loia::move(other.decorations);
     const MeasureNumberId old_mn_id = loia::exchange(measure_number_, loia::exchange(other.measure_number_, {}));
     const MMRestRangeId old_mmr_id = loia::exchange(mm_range_text_, loia::exchange(other.mm_range_text_, {}));
     const SpacerId old_up_id = loia::exchange(vspacer_up_, loia::exchange(other.vspacer_up_, {}));
@@ -136,6 +152,8 @@ void MStaff::set_vspacer_down(Spacer *s) noexcept {
 
 void MStaff::set_score(Score *score) {
     Score *resolver = score_ ? score_ : score;
+    for (const auto &record : decorations)
+        for (auto id : record.children) resolver->resolve(id)->set_score(score);
     if (Spacer *up = resolve_dom_handle(resolver, vspacer_up_)) {
         up->set_score(score);
     }
@@ -152,6 +170,8 @@ void MStaff::set_score(Score *score) {
 }
 
 void MStaff::set_track(track_idx_t track) {
+    for (const auto &record : decorations)
+        for (auto id : record.children) score_->resolve(id)->set_track(track);
     if (Spacer *up = vspacer_up()) {
         up->set_track(track);
     }
@@ -1313,6 +1333,8 @@ void Measure::insert_m_staff(MStaff &&staff, staff_idx_t idx) {
     for (staff_idx_t staff_idx = 0; staff_idx < mstaves_.size(); ++staff_idx) {
         mstaves_[staff_idx].set_track(staff_idx * ::engrave::score::voices);
     }
+    for (const auto &record : mstaves_[idx].decorations)
+        for (auto id : record.children) source_child_added(*this, score()->resolve(id));
     source_child_added(*this, mstaves_[idx].vspacer_up());
     source_child_added(*this, mstaves_[idx].vspacer_down());
 }
@@ -1321,6 +1343,8 @@ MStaff Measure::remove_m_staff(staff_idx_t idx) {
     LOIA_DEBUG_ASSERT(idx < mstaves_.size());
     MStaff removed = loia::move(mstaves_[idx]);
     mstaves_.erase(mstaves_.begin() + idx);
+    for (const auto &record : removed.decorations)
+        for (auto id : record.children) source_child_removed(*this, score()->resolve(id));
     source_child_removed(*this, removed.vspacer_up());
     source_child_removed(*this, removed.vspacer_down());
     for (staff_idx_t staff_idx = 0; staff_idx < mstaves_.size(); ++staff_idx) {

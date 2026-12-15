@@ -277,6 +277,16 @@ void ReadContext::add_mm_rest_end_measure_eid(Measure *mmrest, EID last_measure_
 
 void ReadContext::set_mm_rest_end_measures() {
     EIDRegister *eid_register = score()->master_score()->eid_register();
+    for (auto it = pending_decorations.begin(); it != pending_decorations.end();) {
+        if (it->first->score() != score()) {
+            ++it;
+            continue;
+        }
+        auto *last = eid_register->item_from_eid(resolve_pasted_eid(it->last));
+        if (last && last->is_measure() && last->score() == score())
+            it->first->mstaves()[it->staff].decorations[it->index].last = EngravingObject::dom_handle(to_measure(last));
+        it = pending_decorations.erase(it);
+    }
     for (auto it = mm_rest_end_measures_.begin(); it != mm_rest_end_measures_.end();) {
         auto *mmrest = it->first;
         if (mmrest->score() != score()) {

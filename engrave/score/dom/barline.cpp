@@ -315,7 +315,7 @@ bool BarLine::show_tips() const {
 }
 
 void BarLine::style_changed_impl() {
-    if (ownership_parent() && display_bar_line_type() == BarLineType::END_REPEAT) {
+    if (ownership_parent() && bar_line_type() == BarLineType::END_REPEAT) {
         score()->update_play_count_text(measure());
     }
     EngravingItem::style_changed_impl();

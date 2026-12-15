@@ -41,10 +41,10 @@
    "fixture": "coverage.musicxml",
    "kind": "different",
    "output": "score.mscx",
-   "reason": "Current MSCZ inner MSCX representation, preserved from the reviewed primary index",
+   "reason": "Current MSCZ inner MSCX representation, preserved from the reviewed primary index; 5.00 persists BracketItem eid e4, shifting subsequent normalized IDs by one",
    "sha256": {
-    "linux": "10368e7d628ce9f4a5de992a7d5751f69eca4a201b7331a8d615b67137b94a2f",
-    "windows": "10368e7d628ce9f4a5de992a7d5751f69eca4a201b7331a8d615b67137b94a2f"
+    "linux": "5467fc66faba92434bab63163729f9b62a7b74f2bc075df4a11a876f3692432b",
+    "windows": "5467fc66faba92434bab63163729f9b62a7b74f2bc075df4a11a876f3692432b"
    },
    "step": "archive MSCX"
   },
@@ -53,10 +53,10 @@
    "fixture": "custom_part_name.mscx",
    "kind": "different",
    "output": "score.mscx",
-   "reason": "Current MSCZ inner MSCX representation, preserved from the reviewed primary index",
+   "reason": "Current MSCZ inner MSCX representation, preserved from the reviewed primary index; 5.00 persists BracketItem eid e4, shifting subsequent normalized IDs by one",
    "sha256": {
-    "linux": "e4c8af6db300e43e97e18a850a8dc001e5cc55b7d85303d2f13d9e0d8bb6527c",
-    "windows": "e4c8af6db300e43e97e18a850a8dc001e5cc55b7d85303d2f13d9e0d8bb6527c"
+    "linux": "bd7e1ca1cd61efbffdeb8cf5a2a01ace654dcb546a0cf81ee6e98e9a36e28e3c",
+    "windows": "bd7e1ca1cd61efbffdeb8cf5a2a01ace654dcb546a0cf81ee6e98e9a36e28e3c"
    },
    "step": "archive MSCX"
   },
@@ -101,10 +101,10 @@
    "fixture": "hairpins_and_repeats.mscx",
    "kind": "different",
    "output": "score.mscx",
-   "reason": "Current MSCZ inner MSCX representation, preserved from the reviewed primary index",
+   "reason": "Current MSCZ inner MSCX representation, preserved from the reviewed primary index; 5.00 persists BracketItem eid e4, shifting subsequent normalized IDs by one",
    "sha256": {
-    "linux": "e4c8af6db300e43e97e18a850a8dc001e5cc55b7d85303d2f13d9e0d8bb6527c",
-    "windows": "e4c8af6db300e43e97e18a850a8dc001e5cc55b7d85303d2f13d9e0d8bb6527c"
+    "linux": "bd7e1ca1cd61efbffdeb8cf5a2a01ace654dcb546a0cf81ee6e98e9a36e28e3c",
+    "windows": "bd7e1ca1cd61efbffdeb8cf5a2a01ace654dcb546a0cf81ee6e98e9a36e28e3c"
    },
    "step": "archive MSCX"
   },
@@ -113,10 +113,10 @@
    "fixture": "layout_elements.mscx",
    "kind": "different",
    "output": "score.mscx",
-   "reason": "Current MSCZ inner MSCX representation, preserved from the reviewed primary index",
+   "reason": "Current MSCZ inner MSCX representation, preserved from the reviewed primary index; 5.00 persists BracketItem eid e4, shifting subsequent normalized IDs by one",
    "sha256": {
-    "linux": "d4da0c305de1c86badee3804cebb4502c49614fbcba172f0a91dbe6ba61bb9dc",
-    "windows": "d4da0c305de1c86badee3804cebb4502c49614fbcba172f0a91dbe6ba61bb9dc"
+    "linux": "1af6c5532ee63a3730c8a080006cdef6e75ff342a14ddcc500a910933277091a",
+    "windows": "1af6c5532ee63a3730c8a080006cdef6e75ff342a14ddcc500a910933277091a"
    },
    "step": "archive MSCX"
   },
@@ -161,10 +161,10 @@
    "fixture": "pedal.mscx",
    "kind": "different",
    "output": "score.mscx",
-   "reason": "Current MSCZ inner MSCX representation, preserved from the reviewed primary index",
+   "reason": "Current MSCZ inner MSCX representation, preserved from the reviewed primary index; 5.00 persists BracketItem eid e4, shifting subsequent normalized IDs by one",
    "sha256": {
-    "linux": "38affe664f00467a4c548a0f099d23e0153e31c90ca060418385a3bb3ed0fad0",
-    "windows": "38affe664f00467a4c548a0f099d23e0153e31c90ca060418385a3bb3ed0fad0"
+    "linux": "0884efa73aa30054dda6f7afa94a254f970360c239116aa56fb5a379c1cb36e4",
+    "windows": "0884efa73aa30054dda6f7afa94a254f970360c239116aa56fb5a379c1cb36e4"
    },
    "step": "archive MSCX"
   },
@@ -233,10 +233,10 @@
    "fixture": "slurs.mscz",
    "kind": "different",
    "output": "score.mscx",
-   "reason": "Current MSCZ inner MSCX representation, preserved from the reviewed primary index",
+   "reason": "Current MSCZ inner MSCX representation, preserved from the reviewed primary index; 5.00 persists BracketItem eid e4, shifting subsequent normalized IDs by one",
    "sha256": {
-    "linux": "65bf1f062a8dfa6b60a7677af9cdae398fc1d80d3c25a6b41cdc4d38d14adf7a",
-    "windows": "65bf1f062a8dfa6b60a7677af9cdae398fc1d80d3c25a6b41cdc4d38d14adf7a"
+    "linux": "f681af9fc87b1fe149105696f0e18a05bdfa6828b8e8fbd2f35bb6a832afa7fe",
+    "windows": "f681af9fc87b1fe149105696f0e18a05bdfa6828b8e8fbd2f35bb6a832afa7fe"
    },
    "step": "archive MSCX"
   },
@@ -257,10 +257,10 @@
    "fixture": "graceArps.mnx",
    "kind": "different",
    "output": "score.mscx",
-   "reason": "Current MSCZ inner MSCX representation, preserved from the reviewed primary index",
+   "reason": "Current MSCZ inner MSCX representation, preserved from the reviewed primary index; 5.00 persists BracketItem eid e4, shifting subsequent normalized IDs by one",
    "sha256": {
-    "linux": "34980b60f26cf47874ca89cf5dce3da54fbca4ceda714ac7c6f49f08877c2ec8",
-    "windows": "34980b60f26cf47874ca89cf5dce3da54fbca4ceda714ac7c6f49f08877c2ec8"
+    "linux": "78f2be47e3190d1318719635c5bee175e1e5af1fbe7fff5b68b07484105acc62",
+    "windows": "78f2be47e3190d1318719635c5bee175e1e5af1fbe7fff5b68b07484105acc62"
    },
    "step": "archive MSCX"
   },

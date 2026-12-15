@@ -55,7 +55,7 @@ void EditPageLocks::add_page_lock(const RangeLock &lock) {
 void EditPageLocks::remove_page_lock(const RangeLock &lock) { apply_remove_page_lock(lock); }
 
 void EditPageLocks::remove_layout_breaks_on_add_page_lock(const RangeLock &lock) {
-    for (MeasureBase *mb = lock.start_mb(); mb && mb->is_before_or_equal(lock.end_mb()); mb = mb->next_mm()) {
+    for (MeasureBase *mb = lock.start_mb(); mb && mb->is_before_or_equal(lock.end_mb()); mb = mb->next()) {
         mb->change_break(false, LayoutBreakType::PAGE);
     }
 }
@@ -84,22 +84,8 @@ void EditPageLocks::remove_page_locks_on_remove_measures(Score *score, const Mea
     }
 }
 
-void EditPageLocks::remove_page_locks_containing_mm_rests(Score *score) {
-    loia::Vec<RangeLock> all_locks = score->page_locks()->all_locks();
-    for (const RangeLock &lock : all_locks) {
-        if ((lock.start_mb()->is_measure() && to_measure(lock.start_mb())->is_mm_rest()) ||
-            (lock.end_mb()->is_measure() && to_measure(lock.end_mb())->is_mm_rest())) {
-            remove_page_lock(lock);
-            continue;
-        }
-        for (MeasureBase *mb = lock.start_mb(); mb; mb = mb->next()) {
-            if (mb->is_measure() && to_measure(mb)->mm_rest()) {
-                remove_page_lock(lock);
-                break;
-            }
-            if (mb->is_after(lock.end_mb())) {
-                break;
-            }
-        }
+void EditPageLocks::remove_page_locks_containing_mm_rests(Score *score, loia::Span<const MMRestRun> runs) {
+    for (const RangeLock &lock : score->page_locks()->all_locks()) {
+        if (loia::any_of(runs.begin(), runs.end(), [&](const auto &run) { return lock.contains(run.first); })) remove_page_lock(lock);
     }
 }

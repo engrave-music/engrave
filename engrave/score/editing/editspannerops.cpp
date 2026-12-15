@@ -87,8 +87,9 @@ Slur *Score::add_slur(ChordRest *first_chord_rest, ChordRest *second_chord_rest,
 
     first_chord_rest->score()->add_element_linked(slur);
     if (first_chord_rest == second_chord_rest && !(slur->is_outgoing() || slur->is_incoming())) {
-        set_child_override(*slur, {AuthoredChildRole::SPANNER_SEGMENT, 0}, Pid::SLUR_UOFF4,
-                           PointF(3.0 * first_chord_rest->style().spatium(), 0.0), PropertyFlags::NOSTYLE);
+        slur->master_score()->mutation_session()->mutate_authored(*slur, {AuthoredChildRole::SPANNER_SEGMENT, 0}, Pid::SLUR_UOFF4,
+                                                                  PointF(3.0 * first_chord_rest->style().spatium(), 0.0),
+                                                                  PropertyFlags::NOSTYLE);
     }
 
     return slur;
