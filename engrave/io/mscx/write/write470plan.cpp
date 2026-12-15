@@ -361,67 +361,6 @@ void unsupported(LossySink &sink, const EngravingObject &item, loia::StrView det
     unsupported(sink, loia::move(*owner), detail);
 }
 
-bool valid_xml_entity(loia::StrView text, loia::usize amp) noexcept {
-    const auto semi = text.find(';', amp + 1);
-    if (!semi || *semi == amp + 1) return false;
-    const loia::StrView ref = text.substr(amp + 1, *semi - amp - 1);
-    if (ref == "amp" || ref == "lt" || ref == "gt" || ref == "quot" || ref == "apos") return true;
-    if (ref.size() >= 2 && ref[0] == '#') {
-        const bool hex = ref[1] == 'x' || ref[1] == 'X';
-        const loia::usize start = hex ? 2 : 1;
-        if (start == ref.size()) return false;
-        loia::u32 cp = 0;
-        for (loia::usize i = start; i < ref.size(); ++i) {
-            const char c = ref[i];
-            loia::u32 digit = 0;
-            if (c >= '0' && c <= '9')
-                digit = static_cast<loia::u32>(c - '0');
-            else if (hex && c >= 'a' && c <= 'f')
-                digit = static_cast<loia::u32>(10 + (c - 'a'));
-            else if (hex && c >= 'A' && c <= 'F')
-                digit = static_cast<loia::u32>(10 + (c - 'A'));
-            else
-                return false;
-            cp = cp * (hex ? 16u : 10u) + digit;
-            if (cp > 0x10FFFFu) return false;
-        }
-        if (cp == 0 || (cp < 0x20u && cp != 0x09u && cp != 0x0Au && cp != 0x0Du)) return false;
-        if (cp >= 0xD800u && cp <= 0xDFFFu) return false;
-        return true;
-    }
-    return false;
-}
-
-bool is_valid_xml_fragment(loia::StrView fragment) {
-    if (fragment.find("]]>").has_value()) return false;
-    // loia.xml (pugixml core) accepts bare '&' under parse_default; validate entity syntax explicitly.
-    for (loia::usize i = 0; i < fragment.size(); ++i) {
-        if (fragment[i] == '&' && !valid_xml_entity(fragment, i)) return false;
-    }
-    loia::String wrapped;
-    wrapped.reserve(fragment.size() + 7);
-    wrapped.append("<n>");
-    wrapped.append(fragment);
-    wrapped.append("</n>");
-    engrave::base::XmlStreamReader reader(wrapped.view());
-    if (reader.is_error()) return false;
-    if (reader.read_next() != engrave::base::XmlStreamReader::START_ELEMENT || reader.name() != "n") return false;
-    int depth = 1;
-    while (depth > 0) {
-        if (!poll()) return false;
-        const auto tok = reader.read_next();
-        if (reader.is_error()) return false;
-        switch (tok) {
-            case engrave::base::XmlStreamReader::START_ELEMENT: ++depth; break;
-            case engrave::base::XmlStreamReader::END_ELEMENT: --depth; break;
-            case engrave::base::XmlStreamReader::CHARACTERS:
-            case engrave::base::XmlStreamReader::COMMENT: break;
-            default: return false;
-        }
-    }
-    return reader.read_next() == engrave::base::XmlStreamReader::END_DOCUMENT && !reader.is_error();
-}
-
 loia::String &resolve_instrument_name_tokens(loia::String &str, const loia::String &name, const loia::String &transposition,
                                              const loia::String &number) {
     static constexpr loia::StrView name_value = "$name";
@@ -723,7 +662,7 @@ struct ScorePlanner {
         auto add = [&](bool long_name, int pos, loia::String value) {
             if (stopped() || value.empty()) return;
             engrave::base::text_ops::replace_in_place(value, "\n", "<br/>");
-            const bool valid = is_valid_xml_fragment(value.view());
+            const bool valid = engrave::base::is_valid_xml_fragment(value.view(), [&] { return poll(); });
             if (stopped()) return;
             if (!valid) {
                 reject(owner, "invalid instrument label XML");

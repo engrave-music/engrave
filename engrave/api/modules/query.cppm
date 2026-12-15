@@ -89,6 +89,7 @@ struct SignatureInfo {
     double bpm = 0;                   // a Tempo's beats per minute
     loia::String text;                // a Tempo's own text
     loia::Optional<ElementId> id;
+    loia::Optional<Fraction> beat_unit; // a Tempo's beat unit (e.g. {1, 4} for quarter, {3, 8} for dotted quarter)
 };
 
 struct ExcerptInfo {

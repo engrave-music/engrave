@@ -472,11 +472,14 @@ static void update_style(EngravingItem *e) {
     bool v = e->generated();
     e->style_changed();
     e->set_generated(v);
-    // Spanner::scan_elements does not visit the semantic line. Refresh the
-    // glissando once at its start note, including before the first layout.
+    // Spanner::scan_elements does not visit note-owned lines. Refresh every
+    // note-owned line once (at its start note, or its end note if start is absent).
     if (e->is_note()) {
-        for (auto *span : to_note(e)->spanner_for())
-            if (span->is_glissando()) span->style_changed();
+        for_each_note_owned_spanner(*to_note(e), [](Spanner &span) {
+            const bool span_gen = span.generated();
+            span.style_changed();
+            span.set_generated(span_gen);
+        });
     }
 }
 

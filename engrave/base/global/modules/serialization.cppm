@@ -206,6 +206,9 @@ private:
 
     loia::FlatMap<loia::String, loia::String> entities_;
 };
+
+bool is_valid_xml_fragment(loia::StrView fragment);
+bool is_valid_xml_fragment(loia::StrView fragment, loia::FnRef<bool()> poll);
 } // namespace engrave::base
 
 // === xmlstreamwriter ===

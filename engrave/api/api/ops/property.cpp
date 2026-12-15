@@ -78,10 +78,12 @@ Result<Step> prepare(EditContext &context, const SetProperty &op) {
         // A styled property that is given a value of its own stops following the style.
         const PropertyFlags flags = (*object)->property_flags(pid);
         const auto applied_flags = flags == PropertyFlags::STYLED ? PropertyFlags::UNSTYLED : flags;
-        if (pid == Pid::TEXT && !(*object)->is_harmony())
-            (*object)->change_property(pid, PropertyValue(escape_text_ampersands(value.value<loia::String>())), applied_flags);
-        else
-            (*object)->change_property(pid, value, applied_flags);
+        (*object)->change_property(pid, value, applied_flags);
+        if ((*object)->is_tempo_text() && (pid == Pid::TEXT || pid == Pid::TEMPO_FOLLOW_TEXT)) {
+            if (auto warning = engrave::score::to_tempo_text(*object)->update_tempo_with_diagnostic()) {
+                context.warn(loia::move(warning->message));
+            }
+        }
         return {};
     };
 }

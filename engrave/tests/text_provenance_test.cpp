@@ -1,0 +1,348 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+#include <loia/macros/test.h>
+
+import loia;
+import loia.test;
+import engrave;
+import engrave.base;
+import engrave.mpe;
+import engrave.score.types;
+import engrave.score.dom;
+import engrave.score.playback;
+import engrave.test_core;
+import engrave.test_music_api;
+
+using namespace engrave;
+using namespace music_api_test;
+using read_test::DeletePtr;
+
+namespace {
+
+engrave::score::MasterScore &master_of(Document &doc) { return engrave::harness::master_of(doc); }
+
+Result<loia::Box<Document>> doc_with_part(loia::StrView instrument_id) {
+    auto doc = blank_pair();
+    if (!doc) return doc;
+    const auto edited = (*doc)->edit(make_batch(AddPart{loia::String(instrument_id)}, RemovePart{PartIndex{0}}));
+    if (!edited) return loia::Unexpected(edited.error());
+    if (edited->rejection) return loia::Unexpected(edited->rejection->error);
+    return doc;
+}
+
+TEST("TextOps/PlainTextRoundTripAllTypes") {
+    using namespace engrave::score;
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    auto &score = master_of(**doc);
+    Segment *seg = score.first_measure()->first(SegmentType::CHORD_REST);
+    REQUIRE(seg != nullptr);
+    ChordRest *cr = to_chord_rest(seg->element(0));
+    REQUIRE(cr != nullptr);
+
+    constexpr loia::StrView samples[] = {"a & b", "a &amp; b", "<b>x</b>", "1 < 2", "&lt;"};
+
+    DeletePtr<StaffText> staff_text(Factory::create_staff_text(seg));
+    DeletePtr<SystemText> system_text(Factory::create_system_text(seg));
+    DeletePtr<Expression> expression(Factory::create_expression(seg));
+    DeletePtr<Lyrics> lyrics(Factory::create_lyrics(cr));
+    DeletePtr<Harmony> harmony(Factory::create_harmony(seg));
+    DeletePtr<TempoText> tempo_text(Factory::create_tempo_text(seg));
+    DeletePtr<Dynamic> dynamic(Factory::create_dynamic(seg));
+    DeletePtr<RehearsalMark> rehearsal(Factory::create_rehearsal_mark(seg));
+    DeletePtr<Text> generic_text(Factory::create_text(score.dummy()));
+
+    TextBase *items[] = {staff_text.get(), system_text.get(), expression.get(), lyrics.get(),      harmony.get(),
+                         tempo_text.get(), dynamic.get(),     rehearsal.get(),  generic_text.get()};
+    for (TextBase *item : items) {
+        item->set_track(0);
+        for (const loia::StrView sample : samples) {
+            item->set_plain_text(PlainText{sample});
+            CHECK(item->plain_text() == sample, "type={} sample={}", item->type_name(), sample);
+            CHECK(engrave::base::is_valid_xml_fragment(item->xml_text().view()), "type={} xml={}", item->type_name(), item->xml_text());
+        }
+    }
+
+    // Harmony also parses standard chord symbols cleanly via set_plain_text.
+    harmony->set_plain_text(PlainText{"Cmaj7"});
+    CHECK(harmony->plain_text() == "Cmaj7");
+    CHECK(harmony->harmony_name() == "Cmaj7");
+
+    // Dynamic plain text preserves dynamic_type without corrupting markup.
+    dynamic->set_dynamic_type(DynamicType::MF);
+    dynamic->set_plain_text(PlainText{"mf & espressivo"});
+    CHECK(dynamic->dynamic_type() == DynamicType::MF);
+    CHECK(dynamic->plain_text() == "mf & espressivo");
+}
+
+TEST("TextOps/RichTextValidation") {
+    using namespace engrave::score;
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    auto &score = master_of(**doc);
+    Segment *seg = score.first_measure()->first(SegmentType::CHORD_REST);
+    REQUIRE(seg != nullptr);
+    DeletePtr<StaffText> text(Factory::create_staff_text(seg));
+    text->set_track(0);
+
+    for (const loia::StrView bad : {"a & b", "1 < 2", "<b>unclosed", "a &bad; b", "a ]]> b"}) {
+        const auto res = text->set_rich_text(RichText{bad});
+        CHECK(!res, "expected rejection for '{}'", bad);
+        if (!res) CHECK(res.error().code == ErrorCode::INVALID_ARGUMENT);
+    }
+
+    for (const loia::StrView good : {"<b>x</b>", "<sym>metNoteQuarterUp</sym> = 102", "A &amp; B", "<i>1 &lt; 2</i>"}) {
+        const auto res = text->set_rich_text(RichText{good});
+        CHECK(res, "expected acceptance for '{}'", good);
+        CHECK(text->xml_text() == good);
+    }
+
+    CHECK(rich_to_plain("<b>A &amp; B</b>") == "A & B");
+    CHECK(rich_to_plain("<sym>keyboardPedalPed</sym> &amp; <sym>keyboardPedalUp</sym>") == "Ped. & *");
+    CHECK(rich_to_plain("&amp;lt;") == "&lt;");
+}
+
+TEST("TextOps/StructuredTempoRoundTripAndWarning") {
+    using namespace engrave::score;
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    auto &score = master_of(**doc);
+    Segment *seg = score.first_measure()->first(SegmentType::CHORD_REST);
+    REQUIRE(seg != nullptr);
+
+    // Direct TempoMark coverage across tempo_patterns beat units and dots.
+    struct TempoCase {
+        DurationType unit;
+        loia::u8 dots;
+        double bpm;
+        double expected_bps;
+    };
+
+    const TempoCase cases[] = {
+        {DurationType::V_QUARTER, 0, 120.0, 2.0}, {DurationType::V_QUARTER, 1, 80.0, 2.0}, {DurationType::V_QUARTER, 2, 120.0, 3.5},
+        {DurationType::V_HALF, 0, 90.0, 3.0},     {DurationType::V_HALF, 1, 60.0, 3.0},    {DurationType::V_EIGHTH, 0, 120.0, 1.0},
+        {DurationType::V_EIGHTH, 1, 120.0, 1.5},  {DurationType::V_WHOLE, 0, 60.0, 4.0},   {DurationType::V_16TH, 0, 240.0, 1.0},
+    };
+    DeletePtr<TempoText> probe(Factory::create_tempo_text(seg));
+    probe->set_track(0);
+    for (const auto &c : cases) {
+        const auto ok = probe->set_tempo_mark(TempoMark{.beat_unit = c.unit, .dots = c.dots, .rate_bpm = c.bpm});
+        REQUIRE(ok, "{}", ok ? "" : ok.error().message.c_str());
+        CHECK_NEAR(probe->tempo().val, c.expected_bps, 1e-9);
+        CHECK(probe->duration().type() == c.unit);
+        CHECK(probe->duration().dots() == c.dots);
+        // Verify generated markup parses back to the exact same rate.
+        const loia::String generated = probe->xml_text();
+        CHECK(engrave::base::is_valid_xml_fragment(generated.view()));
+        DeletePtr<TempoText> reparsed(Factory::create_tempo_text(seg));
+        reparsed->set_track(0);
+        reparsed->set_follow_text(true);
+        REQUIRE(reparsed->set_rich_text(RichText{generated.view()}));
+        CHECK(reparsed->update_tempo());
+        CHECK_NEAR(reparsed->tempo().val, c.expected_bps, 1e-9);
+    }
+
+    // SetTempo public op sets rate directly and reports beat_unit in SignatureInfo.
+    const auto set_res = (*doc)->edit(make_batch(SetTempo{
+        .at = onset(0).at,
+        .beat_unit = {1, 4},
+        .dots = 1,
+        .bpm = 96.0,
+        .text = loia::String("Allegro & vivo"),
+        .rich = false,
+        .follow_text = false,
+    }));
+    REQUIRE(!refused(set_res));
+    CHECK(set_res->diagnostics.empty());
+    CHECK_NEAR(master_of(**doc).tempo_timeline(false).tempo(0).val, 96.0 * 1.5 / 60.0, 1e-9);
+    const auto outline = (*doc)->outline();
+    REQUIRE(outline);
+    const auto sig = find_member(outline->signatures, loia::String("Tempo"), &SignatureInfo::type);
+    REQUIRE(sig != outline->signatures.end());
+    CHECK(sig->text == "Allegro & vivo");
+    REQUIRE(sig->beat_unit.has_value());
+    CHECK((*sig->beat_unit == engrave::Fraction{3, 8}));
+
+    // Unparseable follow_text edit preserves the existing rate and emits a warning diagnostic.
+    const auto tempo_id = *set_res->ops.front().created.front();
+    const auto warn_res = (*doc)->edit(
+        make_batch(SetProperty{tempo_id, "followText", true}, SetProperty{tempo_id, "text", loia::String("Molto espressivo")}));
+    REQUIRE(!refused(warn_res));
+    CHECK(!warn_res->diagnostics.empty());
+    CHECK(warn_res->diagnostics.front().severity == Severity::WARNING);
+    CHECK_NEAR(master_of(**doc).tempo_timeline(false).tempo(0).val, 96.0 * 1.5 / 60.0, 1e-9);
+
+    // AddMarking{.type = "tempo"} keeps working with plain-default and rich opt-in.
+    const auto mark_plain = (*doc)->edit(make_batch(AddMarking{.type = "tempo", .anchor = onset(0, 1), .text = "♩ = 84"}));
+    REQUIRE(!refused(mark_plain));
+    CHECK(mark_plain->diagnostics.empty());
+    CHECK_NEAR(master_of(**doc).tempo_timeline(false).tempo(engrave::score::Fraction(1, 1).ticks()).val, 1.4, 1e-9);
+    const auto mark_bad_rich = (*doc)->edit(make_batch(AddMarking{.type = "tempo", .anchor = onset(0, 1), .text = "A & B", .rich = true}));
+    REQUIRE((!mark_bad_rich || mark_bad_rich->rejection));
+}
+
+TEST("TextOps/PercussionHeadInheritanceAndOverride") {
+    using namespace engrave::score;
+    auto doc = doc_with_part("drumset");
+    REQUIRE(doc);
+    // Enter two closed hi-hats (42, default HEAD_CROSS) at beats 0 and 1.
+    const auto entered =
+        (*doc)->edit(make_batch(EnterDrums{RelativePosition{MeasureIndex{0}, 0, 0, {0, 1}}, {1, 4}, loia::Vec<DrumKey>::of(DrumKey{42})},
+                                EnterDrums{RelativePosition{MeasureIndex{0}, 0, 0, {1, 4}}, {1, 4}, loia::Vec<DrumKey>::of(DrumKey{42})}));
+    REQUIRE(!refused(entered));
+
+    auto &score = master_of(**doc);
+    Chord *c0 = to_chord(score.find_cr(engrave::score::Fraction(0, 1), 0));
+    Chord *c1 = to_chord(score.find_cr(engrave::score::Fraction(1, 4), 0));
+    REQUIRE((c0 && c1));
+    Note *inherited_note = c0->find_note(42);
+    Note *override_note = c1->find_note(42);
+    REQUIRE((inherited_note && override_note));
+
+    // Neither note has an authored head override yet; both inherit HEAD_CROSS from the kit.
+    CHECK(!inherited_note->has_authored_head_group());
+    CHECK(inherited_note->head_group() == NoteHeadGroup::HEAD_CROSS);
+
+    // Explicitly override the second note to HEAD_DIAMOND.
+    const auto ov_id = *entered->ops[1].created[1];
+    REQUIRE(!refused((*doc)->edit(make_batch(SetProperty{ov_id, "head", Enum{"diamond"}}))));
+    CHECK(!inherited_note->has_authored_head_group());
+    CHECK(override_note->has_authored_head_group());
+    CHECK(override_note->head_group() == NoteHeadGroup::HEAD_DIAMOND);
+
+    // NoteMusic::head reports only the authored override, not the inherited kit default.
+    const auto window = (*doc)->read_music({});
+    REQUIRE(window);
+    const auto &events = window->measures.front().voices.front().events;
+    REQUIRE(events.size() >= 2u);
+    const auto &n0 = loia::get<ChordMusic>(events[0].body).notes.front();
+    const auto &n1 = loia::get<ChordMusic>(events[1].body).notes.front();
+    CHECK(!n0.head.has_value());
+    CHECK(n1.head == loia::String("diamond"));
+
+    // Changing the drumkit head updates the inherited note automatically while leaving the authored override intact.
+    Drumset *kit = score.parts().front()->instrument(engrave::score::Fraction(0, 1))->drumset();
+    REQUIRE(kit != nullptr);
+    kit->drum(42).notehead = NoteHeadGroup::HEAD_TRIANGLE_UP;
+    CHECK(inherited_note->head_group() == NoteHeadGroup::HEAD_TRIANGLE_UP);
+    CHECK(override_note->head_group() == NoteHeadGroup::HEAD_DIAMOND);
+
+    // MSCX round-trip treats kit-matching head as inherited and preserves override.
+    const auto saved = (*doc)->export_score({.format = Format::MSCX});
+    REQUIRE(saved);
+    auto reopened = test::core_env().engine->open(*saved, {.format = Format::MSCX});
+    REQUIRE(reopened);
+    auto &reopened_score = master_of(**reopened);
+    const Note *rn0 = to_chord(reopened_score.find_cr(engrave::score::Fraction(0, 1), 0))->find_note(42);
+    const Note *rn1 = to_chord(reopened_score.find_cr(engrave::score::Fraction(1, 4), 0))->find_note(42);
+    REQUIRE((rn0 && rn1));
+    CHECK(!rn0->has_authored_head_group());
+    CHECK(rn0->head_group() == NoteHeadGroup::HEAD_TRIANGLE_UP);
+    CHECK(rn1->has_authored_head_group());
+    CHECK(rn1->head_group() == NoteHeadGroup::HEAD_DIAMOND);
+}
+
+TEST("TextOps/GlissandoHarpAndExcerptStyle") {
+    using namespace engrave::score;
+    auto doc = doc_with_part("harp");
+    REQUIRE(doc);
+    REQUIRE(!refused(
+        (*doc)->edit(make_batch(single(0, 60), single(1, 67), AddMarking{.type = "glissando", .start = onset(0), .end = onset(1)}))));
+    auto &score = master_of(**doc);
+    Chord *c0 = to_chord(score.find_cr(engrave::score::Fraction(0, 1), 0));
+    REQUIRE((c0 && !c0->notes().empty() && !c0->notes().front()->spanner_for().empty()));
+    Glissando *gliss = to_glissando(c0->notes().front()->spanner_for().front());
+    REQUIRE(gliss != nullptr);
+    CHECK(gliss->is_harp_gliss());
+
+    // Set an unstyled non-diatonic style (WHITE_KEYS): on harp, effective style clamps to DIATONIC,
+    // without overwriting the authored value.
+    const auto gliss_id = (*doc)->read_music({})->spanners.front().id;
+    REQUIRE(!refused((*doc)->edit(make_batch(SetProperty{gliss_id, "glissandoStyle", Enum{"whitekeys"}}))));
+    CHECK(!gliss->is_styled(Pid::GLISS_STYLE));
+    CHECK(gliss->authored_glissando_style() == GlissandoStyle::WHITE_KEYS);
+    CHECK(gliss->glissando_style() == GlissandoStyle::DIATONIC);
+
+    // Switching the part's instrument from harp to piano restores the preserved authored WHITE_KEYS style.
+    score.parts().front()->instrument(engrave::score::Fraction(0, 1))->set_id("piano");
+    CHECK(!gliss->is_harp_gliss());
+    CHECK(gliss->glissando_style() == GlissandoStyle::WHITE_KEYS);
+
+    // Incoming-only excerpt glissando updates on style change without layout.
+    auto multi = doc_with_part("violin");
+    REQUIRE(multi);
+    REQUIRE(!refused((*multi)->edit(make_batch(single(0, 60), single(1, 67), GenerateExcerpts{loia::Vec<Ref>::of(PartIndex{0})}))));
+    auto &mscore = master_of(**multi);
+    REQUIRE(!mscore.excerpts().empty());
+    Score *excerpt = mscore.excerpts().front()->excerpt_score();
+    Chord *end_chord = to_chord(excerpt->find_cr(engrave::score::Fraction(1, 4), 0));
+    REQUIRE((end_chord && !end_chord->notes().empty()));
+    Note *end_note = end_chord->notes().front();
+
+    // Attach an incoming-only glissando (start_element == nullptr, owned only via spanner_back).
+    Glissando *incoming = Factory::create_glissando(end_note);
+    incoming->set_track(end_note->track());
+    incoming->set_track2(end_note->track());
+    incoming->set_end_element(end_note);
+    incoming->set_tick2(end_note->tick());
+    end_note->add_spanner_back(incoming);
+    CHECK(incoming->is_styled(Pid::GLISS_STYLE));
+    CHECK(incoming->glissando_style() == GlissandoStyle::CHROMATIC);
+
+    // Change the excerpt's style WITHOUT running layout; incoming-only glissando must update.
+    excerpt->change_style_val(Sid::GLISSANDO_STYLE, GlissandoStyle::PORTAMENTO);
+    CHECK(incoming->glissando_style() == GlissandoStyle::PORTAMENTO);
+    end_note->remove_spanner_back(incoming);
+    delete incoming;
+}
+
+TEST("TextOps/DeadAndGhostProvenance") {
+    using namespace engrave::score;
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    const auto entered = (*doc)->edit(make_batch(single(0, 60)));
+    REQUIRE(!refused(entered));
+    const auto note_id = *entered->ops.front().created[1];
+    auto &score = master_of(**doc);
+    Note *note = to_chord(score.find_cr(engrave::score::Fraction(0, 1), 0))->notes().front();
+    REQUIRE(note != nullptr);
+
+    // Set authored diamond head, then toggle dead on and off: diamond head must survive!
+    REQUIRE(!refused((*doc)->edit(make_batch(SetProperty{note_id, "head", Enum{"diamond"}}))));
+    CHECK(note->head_group() == NoteHeadGroup::HEAD_DIAMOND);
+    CHECK(!note->dead_note());
+    CHECK(note->attack() == engrave::base::mpe::NoteAttack::NORMAL);
+
+    REQUIRE(!refused((*doc)->edit(make_batch(SetProperty{note_id, "dead", true}))));
+    CHECK(note->dead_note());
+    CHECK(note->attack() == engrave::base::mpe::NoteAttack::DEAD);
+    CHECK(note_attack(note) == engrave::base::mpe::NoteAttack::DEAD);
+    // Display head is cross while authored head remains diamond.
+    CHECK(note->display_head_group() == NoteHeadGroup::HEAD_CROSS);
+    CHECK(note->head_group() == NoteHeadGroup::HEAD_DIAMOND);
+
+    REQUIRE(!refused((*doc)->edit(make_batch(SetProperty{note_id, "dead", false}))));
+    CHECK(!note->dead_note());
+    CHECK(note->attack() == engrave::base::mpe::NoteAttack::NORMAL);
+    CHECK(note->head_group() == NoteHeadGroup::HEAD_DIAMOND);
+    CHECK(note->display_head_group() == NoteHeadGroup::HEAD_DIAMOND);
+
+    // Setting head to cross does NOT mutate dead_note.
+    REQUIRE(!refused((*doc)->edit(make_batch(SetProperty{note_id, "head", Enum{"cross"}}))));
+    CHECK(note->head_group() == NoteHeadGroup::HEAD_CROSS);
+    CHECK(!note->dead_note());
+
+    // Ghost note sets NoteAttack::GHOST and populates NoteMusic::ghost.
+    REQUIRE(!refused((*doc)->edit(make_batch(SetProperty{note_id, "ghost", true}))));
+    CHECK(note->ghost());
+    CHECK(!note->dead_note());
+    CHECK(note->attack() == engrave::base::mpe::NoteAttack::GHOST);
+    CHECK(note_attack(note) == engrave::base::mpe::NoteAttack::GHOST);
+    const auto window = (*doc)->read_music({});
+    REQUIRE(window);
+    const auto &note_music = loia::get<ChordMusic>(window->measures.front().voices.front().events.front().body).notes.front();
+    CHECK(note_music.ghost);
+    CHECK(!note_music.dead);
+}
+
+} // namespace

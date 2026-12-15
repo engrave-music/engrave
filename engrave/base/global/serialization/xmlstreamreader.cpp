@@ -574,3 +574,72 @@ loia::String XmlStreamReader::error_string() const {
 }
 
 void XmlStreamReader::raise_error(const loia::String &message) { xml_->custom_err = message; }
+
+namespace {
+
+bool valid_xml_entity(loia::StrView text, loia::usize amp) noexcept {
+    const auto semi = text.find(';', amp + 1);
+    if (!semi || *semi == amp + 1) return false;
+    const loia::StrView ref = text.substr(amp + 1, *semi - amp - 1);
+    if (ref == "amp" || ref == "lt" || ref == "gt" || ref == "quot" || ref == "apos") return true;
+    if (ref.size() >= 2 && ref[0] == '#') {
+        const bool hex = ref[1] == 'x' || ref[1] == 'X';
+        const loia::usize start = hex ? 2 : 1;
+        if (start == ref.size()) return false;
+        loia::u32 cp = 0;
+        for (loia::usize i = start; i < ref.size(); ++i) {
+            const char c = ref[i];
+            loia::u32 digit = 0;
+            if (c >= '0' && c <= '9')
+                digit = static_cast<loia::u32>(c - '0');
+            else if (hex && c >= 'a' && c <= 'f')
+                digit = static_cast<loia::u32>(10 + (c - 'a'));
+            else if (hex && c >= 'A' && c <= 'F')
+                digit = static_cast<loia::u32>(10 + (c - 'A'));
+            else
+                return false;
+            cp = cp * (hex ? 16u : 10u) + digit;
+            if (cp > 0x10FFFFu) return false;
+        }
+        if (cp == 0 || (cp < 0x20u && cp != 0x09u && cp != 0x0Au && cp != 0x0Du)) return false;
+        if (cp >= 0xD800u && cp <= 0xDFFFu) return false;
+        return true;
+    }
+    return false;
+}
+
+} // namespace
+
+bool engrave::base::is_valid_xml_fragment(loia::StrView fragment, loia::FnRef<bool()> poll) {
+    if (fragment.find("]]>").has_value()) return false;
+    // loia.xml (pugixml core) accepts bare '&' under parse_default; validate entity syntax explicitly.
+    for (loia::usize i = 0; i < fragment.size(); ++i) {
+        if (fragment[i] == '&' && !valid_xml_entity(fragment, i)) return false;
+    }
+    loia::String wrapped;
+    wrapped.reserve(fragment.size() + 7);
+    wrapped.append("<n>");
+    wrapped.append(fragment);
+    wrapped.append("</n>");
+    XmlStreamReader reader(wrapped.view());
+    if (reader.is_error()) return false;
+    if (reader.read_next() != XmlStreamReader::START_ELEMENT || reader.name() != "n") return false;
+    int depth = 1;
+    while (depth > 0) {
+        if (!poll()) return false;
+        const auto tok = reader.read_next();
+        if (reader.is_error()) return false;
+        switch (tok) {
+            case XmlStreamReader::START_ELEMENT: ++depth; break;
+            case XmlStreamReader::END_ELEMENT: --depth; break;
+            case XmlStreamReader::CHARACTERS:
+            case XmlStreamReader::COMMENT: break;
+            default: return false;
+        }
+    }
+    return reader.read_next() == XmlStreamReader::END_DOCUMENT && !reader.is_error();
+}
+
+bool engrave::base::is_valid_xml_fragment(loia::StrView fragment) {
+    return is_valid_xml_fragment(fragment, []() noexcept { return true; });
+}

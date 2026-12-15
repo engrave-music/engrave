@@ -1237,7 +1237,6 @@ void derive_anchors(Score &score, bool include_hidden_staves);
 void derive_measure_content(Score &score, Measure *measure, const NormalizeOptions &options);
 
 void repair_measure_anchors(Score &score, Measure *measure, const NormalizeOptions &options);
-void repair_anchors(Score &score, bool include_hidden_staves);
 void repair_fret_boxes(Score &score, NormalizeStats &stats);
 bool repair_measure_content(Score &score, Measure *measure, const NormalizeOptions &options);
 void repair_tie_jumps(MasterScore &master, const loia::Vec<Score *> &work, const NormalizeOptions &options);

@@ -95,15 +95,15 @@ loia::String expect_dynamic(Document &document, const SegmentAddress &at, Dynami
     return "the segment has no dynamic of the given type";
 }
 
-OpCase add_text_case(loia::String name, loia::String fixture, loia::String style, loia::String text, Expect expect) {
+OpCase add_text_case(loia::String name, loia::String fixture, loia::String style, loia::String text, Expect expect, bool rich = false) {
     auto at = loia::make_arc<SegmentAddress>();
     return {
         .name = loia::move(name),
         .fixture = loia::move(fixture),
         .make =
-            [at, style, text](Document &document) {
+            [at, style, text, rich](Document &document) {
                 *at = address_in(master_of(document), 0, 0, 0, {0, 1});
-                return make_batch(AddText{*at, loia::String(style), loia::String(text)});
+                return make_batch(AddText{*at, loia::String(style), loia::String(text), loia::nullopt, rich});
             },
         .expect = [at, expect = loia::move(expect)](Document &document, const Fingerprint &,
                                                     const Fingerprint &) { return expect(document, *at); },
@@ -148,10 +148,12 @@ using Props = loia::Vec<Prop>;
 const bool registered = register_cases({
     add_text_case("AddText lyrics", "lyrics.mscx", "lyrics_odd", "la",
                   [](Document &document, const SegmentAddress &at) { return expect_lyrics(document, at, "la", 1); }),
-    add_text_case("AddText tempo text", "repeat_with_2_voltas.mscx", "tempo", "<sym>metNoteQuarterUp</sym> = 90",
-                  [](Document &document, const SegmentAddress &at) {
-                      return expect_tempo_text(document, at, "<sym>metNoteQuarterUp</sym> = 90", 90.0);
-                  }),
+    add_text_case(
+        "AddText tempo text", "repeat_with_2_voltas.mscx", "tempo", "<sym>metNoteQuarterUp</sym> = 90",
+        [](Document &document, const SegmentAddress &at) {
+            return expect_tempo_text(document, at, "<sym>metNoteQuarterUp</sym> = 90", 90.0);
+        },
+        true),
     add_text_case("AddText system text in linked parts", "linked_parts.mscx", "system", "solo",
                   [](Document &document, const SegmentAddress &at) {
                       return expect_text_in_every_score(document, at, ElementType::SYSTEM_TEXT, "solo");

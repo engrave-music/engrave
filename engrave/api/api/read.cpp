@@ -579,6 +579,9 @@ void fill_signatures(Outline &outline, Score &score) {
                 info.bpm = loia::round(tempo->tempo().val * 60.0 * 1e4) / 1e4;
                 info.text = tempo->readable_text();
                 if (takes_id(*tempo) && tempo->eid().is_valid()) info.id = from_engine(tempo->eid());
+                if (const auto dur = tempo->duration(); dur.is_valid() && dur.fraction().is_not_zero()) {
+                    info.beat_unit = musical_time(dur.fraction());
+                }
                 outline.signatures.push_back(loia::move(info));
             }
         }

@@ -1,6 +1,7 @@
 module engrave.api.internal;
 
 import loia;
+import engrave.base;
 import engrave.score.dom;
 import engrave.score.types;
 import engrave.score.editing;
@@ -194,27 +195,7 @@ using engrave::score::EngravingItem;
 using engrave::score::DirectionV;
 using engrave::score::PlacementV;
 
-// Preserve only entities decoded by TextBase's rich-text parser.
-loia::String escape_text_ampersands(loia::StrView text) {
-    const auto entity = [](loia::StrView tail) {
-        return tail.starts_with("amp;") || tail.starts_with("lt;") || tail.starts_with("gt;") || tail.starts_with("quot;");
-    };
-    loia::String result;
-    loia::usize start = 0;
-    for (loia::usize i = 0; i < text.size(); ++i) {
-        if (text[i] != '&' || entity(text.substr(i + 1))) continue;
-        result += text.substr(start, i - start);
-        result += "&amp;";
-        start = i + 1;
-    }
-    result += text.substr(start);
-    return result;
-}
-
 Result<PropertyValue> property_value(Pid pid, const Value &value) {
-    if (pid == Pid::BEGIN_TEXT || pid == Pid::CONTINUE_TEXT || pid == Pid::END_TEXT) {
-        if (const auto *text = loia::get_if<loia::String>(&value)) return PropertyValue(escape_text_ampersands(*text));
-    }
     if (const auto *fraction = loia::get_if<Fraction>(&value); fraction && fraction->den <= 0)
         return invalid(loia::format("{} requires a positive denominator", name_of(pid)));
     // Check the catalogue before invoking legacy enum readers. Some accept
@@ -249,6 +230,14 @@ Result<void> validate_setting(loia::StrView type, const Setting &setting, const 
         case Pid::SYLLABIC: valid = in_range(0, int(engrave::score::LyricsSyllabic::MIDDLE)); break;
         case Pid::VERSE: valid = in_range(0, lyric_verse_count - 1); break;
         case Pid::LYRIC_TICKS: valid = value.value<engrave::score::Fraction>().numerator64() >= 0; break;
+        case Pid::TEXT:
+        case Pid::BEGIN_TEXT:
+        case Pid::CONTINUE_TEXT:
+        case Pid::END_TEXT:
+        case Pid::GLISS_TEXT:
+            if (!engrave::base::is_valid_xml_fragment(value.value<loia::String>().view()))
+                return invalid(loia::format("'{}' must be a valid XML fragment", name_of(pid)));
+            break;
         case Pid::ARPEGGIO_SPAN:
             if (value.to_int() < 1) return invalid("arpeggioSpan must be at least one track");
             // During creation the live target is the anchor chord. SetProperty
@@ -303,7 +292,6 @@ void set_setting(EngravingItem &item, const Setting &setting) {
         value = value.value<PlacementV>() == PlacementV::ABOVE ? DirectionV::UP : DirectionV::DOWN;
     }
     const PropertyFlags flags = item.property_flags(pid);
-    if (pid == Pid::TEXT && !item.is_harmony()) value = PropertyValue(escape_text_ampersands(value.value<loia::String>()));
     item.set_property(pid, value);
     item.set_property_flags(pid, flags == PropertyFlags::STYLED ? PropertyFlags::UNSTYLED : flags);
 }

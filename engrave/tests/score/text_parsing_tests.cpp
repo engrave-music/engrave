@@ -51,8 +51,8 @@ TEST("TextParsing/UnicodeMetronomeMarksKeepTheirText") {
         tempo->update_tempo();
         CHECK_NEAR(tempo->tempo().val, expected, 1e-9);
         CHECK(tempo->xml_text() == text);
-        // API edits store real SMuFL runs while the read model stays legible.
-        REQUIRE(tempo->set_property(Pid::TEXT, loia::String(text)));
+        // Plain-text edits store real SMuFL runs while the read model stays legible.
+        tempo->set_plain_text(PlainText{text});
         CHECK(tempo->readable_text() == text);
         if (text != "Allegro") CHECK(tempo->xml_text().starts_with("<sym>metNote"));
     }

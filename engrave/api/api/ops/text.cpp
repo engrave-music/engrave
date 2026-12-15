@@ -115,21 +115,32 @@ Result<void> check_pair(const EngravingObject &anchor, loia::StrView child) {
     return invalid(loia::format("Add creates {}; not a {} on a {}", add_pairs_text(), child, anchor.type_name()));
 }
 
-engrave::score::TempoText *add_tempo_text(Score &score, Segment &segment, const loia::String &text) {
+Result<engrave::score::TempoText *> add_tempo_text(Score &score, Segment &segment, const loia::String &text, bool rich,
+                                                   EditContext &context) {
     engrave::score::TempoText *tempo = engrave::score::Factory::create_tempo_text(&segment);
     tempo->set_track(0);
     tempo->set_follow_text(true);
-    tempo->set_property(Pid::TEXT, engrave::base::text_ops::from_utf8(escape_text_ampersands(text)));
+    if (rich) {
+        if (auto ok = tempo->set_rich_text(engrave::score::RichText{text.view()}); !ok) {
+            delete tempo;
+            return loia::Unexpected(loia::move(ok.error()));
+        }
+    } else {
+        tempo->set_plain_text(engrave::score::PlainText{text.view()});
+    }
     score.add_element_linked(tempo);
-    tempo->update_tempo();
+    if (auto warning = tempo->update_tempo_with_diagnostic()) {
+        context.warn(loia::move(warning->message));
+    }
     return tempo;
 }
 
 } // namespace
 
-Result<Step> prepare_lyric(EditContext &, Target anchor, loia::String text, const LyricOptions &options, const Props &props) {
+Result<Step> prepare_lyric(EditContext &, Target anchor, loia::String text, const LyricOptions &options, const Props &props, bool rich) {
     using engrave::score::LyricsSyllabic;
     if (text.empty()) return invalid("a lyric needs text");
+    if (rich && !engrave::base::is_valid_xml_fragment(text.view())) return invalid("rich text must be a valid XML fragment");
     if (options.verse && (*options.verse < 0 || *options.verse >= lyric_verse_count))
         return invalid("lyric verse must be in 1..64 (0..63 internally)");
     auto syllabic = LyricsSyllabic::SINGLE;
@@ -153,10 +164,10 @@ Result<Step> prepare_lyric(EditContext &, Target anchor, loia::String text, cons
     for (const auto &setting : *checked) {
         if (setting.pid == Pid::VERSE) verse = setting.value.to_int();
         if (setting.pid == Pid::TEXT && setting.value.value<loia::String>().empty()) return invalid("a lyric needs text");
-        auto value = setting.pid == Pid::TEXT ? PropertyValue(escape_text_ampersands(setting.value.value<loia::String>())) : setting.value;
-        score_props.push_back({setting.pid, loia::move(value)});
+        score_props.push_back({setting.pid, setting.value});
     }
-    return [anchor = loia::move(anchor), xml_text = escape_text_ampersands(text), verse, syllabic, melisma = *melisma,
+    loia::String xml_text = rich ? loia::move(text) : TextBase::plain_to_xml_text(text.view());
+    return [anchor = loia::move(anchor), xml_text = loia::move(xml_text), verse, syllabic, melisma = *melisma,
             score_props = loia::move(score_props)](EditContext &context) -> Result<void> {
         auto found = context.chord_rest_at(anchor);
         if (!found) return loia::Unexpected(found.error());
@@ -176,10 +187,11 @@ Result<Step> prepare(EditContext &context, const AddText &op) {
     // The writer stores no id for an empty text, so one is not an item a caller can
     // address afterwards.
     if (op.text.empty()) return invalid("a text has at least one character");
+    if (op.rich && !engrave::base::is_valid_xml_fragment(op.text.view())) return invalid("rich text must be a valid XML fragment");
     if (*style == TextStyleType::LYRICS_ODD || *style == TextStyleType::LYRICS_EVEN)
-        return prepare_lyric(context, *target, op.text, op.lyric.value_or(LyricOptions{}), {});
+        return prepare_lyric(context, *target, op.text, op.lyric.value_or(LyricOptions{}), {}, op.rich);
     if (op.lyric) return invalid("lyric options require a lyric style");
-    return [target = *target, style = *style, text = op.text, name = op.style](EditContext &context) -> Result<void> {
+    return [target = *target, style = *style, text = op.text, rich = op.rich, name = op.style](EditContext &context) -> Result<void> {
         const auto found = context.chord_rest_at(target);
         if (!found) return loia::Unexpected(found.error());
         auto *anchor = *found;
@@ -187,15 +199,76 @@ Result<Step> prepare(EditContext &context, const AddText &op) {
         Score *score = segment->score();
         TextBase *added = nullptr;
         if (style == TextStyleType::TEMPO) {
-            added = add_tempo_text(*score, *segment, text);
+            auto tempo = add_tempo_text(*score, *segment, text, rich, context);
+            if (!tempo) return loia::Unexpected(loia::move(tempo.error()));
+            added = *tempo;
         } else {
             added = score->add_text(style, anchor);
             if (!added) return rejected(loia::format("the engine did not add a '{}' text here", name));
             // add_text creates the item without text; changing Pid::TEXT as a property
             // also reaches its linked copies.
-            added->change_property(Pid::TEXT, PropertyValue(engrave::base::text_ops::from_utf8(escape_text_ampersands(text))));
+            const loia::String xml = rich ? text : TextBase::plain_to_xml_text(text.view());
+            added->change_property(Pid::TEXT, PropertyValue(xml));
         }
         context.created(added);
+        return {};
+    };
+}
+
+Result<Step> prepare(EditContext &context, const SetTempo &op) {
+    auto target = context.position_target(op.at, true);
+    if (!target) return loia::Unexpected(target.error());
+    const auto beat_frac = to_reduced_engine_fraction(op.beat_unit);
+    if (!beat_frac || beat_frac->numerator() <= 0) return invalid("tempo beat_unit must be a positive fraction");
+    if (op.dots > 2) return invalid("tempo dots must be 0, 1, or 2");
+    engrave::score::TDuration beat_dur(*beat_frac, op.dots == 0);
+    if (!beat_dur.is_valid() || beat_dur.is_measure() || beat_dur.fraction() != *beat_frac)
+        return invalid("tempo beat_unit must be a standard note duration");
+    if (op.dots > 0) {
+        if (beat_dur.dots() != 0) return invalid("tempo beat_unit cannot combine a dotted fraction with dots");
+        beat_dur.set_dots(op.dots);
+    }
+    if (op.bpm && (!loia::is_finite(*op.bpm) || *op.bpm <= 0.0)) return invalid("tempo bpm must be positive");
+    if (!op.bpm && (!op.text || op.text->empty())) return invalid("SetTempo requires bpm or nonempty text");
+    if (op.text && op.text->empty()) return invalid("tempo text must be nonempty when provided");
+    if (op.text && op.rich && !engrave::base::is_valid_xml_fragment(op.text->view()))
+        return invalid("rich text must be a valid XML fragment");
+    if (!op.text && engrave::score::TempoText::duration2tempo_text_string(beat_dur).empty())
+        return invalid("unsupported tempo beat_unit/dots combination for generated display text");
+
+    return [target = *target, beat_dur, bpm = op.bpm, text = op.text, rich = op.rich,
+            follow_text = op.follow_text](EditContext &context) -> Result<void> {
+        const auto found = context.chord_rest_at(target);
+        if (!found) return loia::Unexpected(found.error());
+        Segment *segment = (*found)->segment();
+        Score *score = segment->score();
+        engrave::score::TempoText *tempo = engrave::score::Factory::create_tempo_text(segment);
+        auto guard = loia::make_defer([tempo] { delete tempo; });
+        tempo->set_track(0);
+
+        if (!bpm && text && !rich) {
+            tempo->set_follow_text(follow_text);
+            tempo->set_plain_text(engrave::score::PlainText{text->view()});
+        } else {
+            engrave::score::TempoMark mark{
+                .beat_unit = beat_dur.type(),
+                .dots = static_cast<loia::u8>(beat_dur.dots()),
+                .rate_bpm = bpm,
+                .relative = loia::nullopt,
+                .display = text ? loia::Optional<loia::String>(rich ? *text : TextBase::plain_to_xml_text(text->view())) : loia::nullopt,
+                .follow_text = follow_text,
+            };
+            if (auto ok = tempo->set_tempo_mark(mark); !ok) return loia::Unexpected(loia::move(ok.error()));
+        }
+
+        guard.dismiss();
+        score->add_element_linked(tempo);
+        if (follow_text) {
+            if (auto warning = tempo->update_tempo_with_diagnostic()) {
+                context.warn(loia::move(warning->message));
+            }
+        }
+        context.created(tempo);
         return {};
     };
 }

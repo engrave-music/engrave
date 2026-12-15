@@ -79,7 +79,7 @@ engrave::Result<HarmonyAdded> EditHarmony::create(Measure &measure, Fraction rti
         for (const auto *chord : harmony->chords()) {
             if (tpc_is_valid(chord->root_tpc()) || tpc_is_valid(chord->bass_tpc())) continue;
             warnings.push_back(
-                {engrave::Severity::WARNING, loia::format("Unrecognized harmony '{}', retained as custom text", harmony->xml_text())});
+                {engrave::Severity::WARNING, loia::format("Unrecognized harmony '{}', retained as custom text", harmony->plain_text())});
             break;
         }
     }

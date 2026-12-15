@@ -2336,7 +2336,7 @@ void GPConverter::add_fret_diagram(const GPBeat *gpnote, ChordRest *cr, const Co
         h->set_track(cr->track());
         h->set_harmony_type(HarmonyType::STANDARD);
         h->set_harmony(diagram.name); // F#dim7
-        h->set_plain_text(h->harmony_name());
+        h->set_xml_text(TextBase::plain_to_xml_text(h->harmony_name()));
         cr->segment()->add(h);
         return;
     }

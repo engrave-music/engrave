@@ -7481,7 +7481,9 @@ Note *MusicXmlParserPass2::note(const loia::String &part_id, Measure *measure, c
     } else {
         handle_smallness(cue || is_small, note, c);
         note->set_play(!cue); // cue notes don't play
-        note->set_head_group(head_group);
+        if (head_group != NoteHeadGroup::HEAD_NORMAL) {
+            note->set_head_group(head_group);
+        }
         if (head_scheme != NoteHeadScheme::HEAD_AUTO && !mnp.unpitched()) {
             note->set_head_scheme(head_scheme);
         }

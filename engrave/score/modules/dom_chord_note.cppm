@@ -1543,7 +1543,16 @@ public:
 
     void update_head_group(const NoteHeadGroup head_group);
 
-    inline NoteHeadGroup head_group() const { return head_group_; }
+    NoteHeadGroup head_group() const;
+    NoteHeadGroup display_head_group() const;
+
+    inline loia::Optional<NoteHeadGroup> authored_head_group() const noexcept {
+        return head_group_ == NoteHeadGroup::HEAD_INVALID ? loia::nullopt : loia::Optional<NoteHeadGroup>(head_group_);
+    }
+
+    inline bool has_authored_head_group() const noexcept { return head_group_ != NoteHeadGroup::HEAD_INVALID; }
+
+    inline void clear_authored_head_group() noexcept { head_group_ = NoteHeadGroup::HEAD_INVALID; }
 
     inline NoteHeadType head_type() const { return head_type_; }
 
@@ -1643,11 +1652,18 @@ public:
 
     int string_or_line() const;
 
-    inline bool ghost() const { return ghost_; }
+    inline engrave::base::mpe::NoteAttack attack() const noexcept { return attack_; }
+
+    inline void set_attack(engrave::base::mpe::NoteAttack val) noexcept { attack_ = val; }
+
+    inline bool ghost() const noexcept { return attack_ == engrave::base::mpe::NoteAttack::GHOST; }
+
+    bool derived_bend_ghost() const;
 
     inline bool display_ghost() const {
         const auto *ld = ldata();
-        return is_layout_data_current() ? ld->ghost.value_or(ghost_) : ghost_;
+        const bool effective = ghost() || derived_bend_ghost();
+        return is_layout_data_current() ? ld->ghost.value_or(effective) : effective;
     }
 
     inline bool display_visible() const {
@@ -1657,11 +1673,23 @@ public:
 
     bool collect_for_drawing_impl() const;
 
-    inline void set_ghost(bool val) { ghost_ = val; }
+    inline void set_ghost(bool val) noexcept {
+        if (val) {
+            attack_ = engrave::base::mpe::NoteAttack::GHOST;
+        } else if (attack_ == engrave::base::mpe::NoteAttack::GHOST) {
+            attack_ = engrave::base::mpe::NoteAttack::NORMAL;
+        }
+    }
 
-    inline bool dead_note() const { return dead_note_; }
+    inline bool dead_note() const noexcept { return attack_ == engrave::base::mpe::NoteAttack::DEAD; }
 
-    inline void set_dead_note(bool dead_note) { dead_note_ = dead_note; }
+    inline void set_dead_note(bool dead_note) noexcept {
+        if (dead_note) {
+            attack_ = engrave::base::mpe::NoteAttack::DEAD;
+        } else if (attack_ == engrave::base::mpe::NoteAttack::DEAD) {
+            attack_ = engrave::base::mpe::NoteAttack::NORMAL;
+        }
+    }
 
     inline bool fret_conflict() const { return fret_conflict_; }
 
@@ -1925,8 +1953,7 @@ private:
 
     void add_line_attach_point(PointF point, EngravingItem *line, bool start);
 
-    bool ghost_ = false;     // ghost note
-    bool dead_note_ = false; // dead note
+    engrave::base::mpe::NoteAttack attack_ = engrave::base::mpe::NoteAttack::NORMAL;
 
     bool is_trill_cue_note_ = false;
 
@@ -1950,7 +1977,7 @@ private:
     DirectionV user_dot_position_ = DirectionV::AUTO; ///< user override of dot position
 
     NoteHeadScheme head_scheme_ = NoteHeadScheme::HEAD_AUTO;
-    NoteHeadGroup head_group_ = NoteHeadGroup::HEAD_NORMAL;
+    NoteHeadGroup head_group_ = NoteHeadGroup::HEAD_INVALID;
     NoteHeadType head_type_ = NoteHeadType::HEAD_AUTO;
 
     VeloType velo_type_ = VeloType::USER_VAL;
@@ -1998,6 +2025,34 @@ inline Note *to_note(EngravingObject *e) {
 inline const Note *to_note(const EngravingObject *e) {
     LOIA_DEBUG_ASSERT(!e || e->is_note());
     return static_cast<const Note *>(e);
+}
+
+// Visits every note-owned spanner anchored to `note` once across a score:
+// at its start note (`spanner_for`), or at its end note (`spanner_back`) when its
+// start note is absent from this score (e.g. an incoming-only line in an excerpt).
+template <typename Fn>
+void for_each_note_owned_spanner(const Note &note, Fn &&fn) {
+    const auto is_owned = [](const Spanner *sp) noexcept {
+        return sp && (sp->is_glissando() || sp->is_guitar_bend() || sp->is_note_line());
+    };
+    for (Spanner *sp : note.spanner_for()) {
+        if (!is_owned(sp)) continue;
+        if constexpr (loia::SameAs<decltype(fn(*sp)), bool>) {
+            if (!fn(*sp)) return;
+        } else {
+            fn(*sp);
+        }
+    }
+    for (Spanner *sp : note.spanner_back()) {
+        if (!is_owned(sp)) continue;
+        const EngravingItem *start = sp->start_element();
+        if (start && start->score() == note.score()) continue;
+        if constexpr (loia::SameAs<decltype(fn(*sp)), bool>) {
+            if (!fn(*sp)) return;
+        } else {
+            fn(*sp);
+        }
+    }
 }
 } // namespace engrave::score
 

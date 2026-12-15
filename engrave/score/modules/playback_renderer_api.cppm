@@ -69,11 +69,7 @@ inline RenderingContext build_rendering_ctx(const Chord *chord, const int tick_p
     return ctx;
 }
 
-inline engrave::base::mpe::NoteAttack note_attack(const Note *note) {
-    using engrave::base::mpe::NoteAttack;
-    if (note->dead_note()) return NoteAttack::DEAD;
-    return note->ghost() ? NoteAttack::GHOST : NoteAttack::NORMAL;
-}
+inline engrave::base::mpe::NoteAttack note_attack(const Note *note) { return note->attack(); }
 
 struct NominalNoteCtx {
     voice_idx_t voice_idx = 0;

@@ -6,6 +6,7 @@ module;
 module engrave.score.dom;
 
 import loia;
+import engrave;
 import engrave.base;
 import engrave.draw;
 import engrave.score.types;
@@ -678,6 +679,31 @@ void parse_xml_text_to_blocks(const Score *score, const loia::String &source, co
                     append_character('&');
                 } else if (token == "quot") {
                     append_character('"');
+                } else if (token == "apos") {
+                    append_character('\'');
+                } else if (token.size() >= 2 && token[0] == '#') {
+                    const loia::StrView ref = token.view();
+                    const bool hex = ref[1] == 'x' || ref[1] == 'X';
+                    const loia::usize start = hex ? 2 : 1;
+                    loia::u32 cp = 0;
+                    bool ok = start < ref.size();
+                    for (loia::usize i = start; ok && i < ref.size(); ++i) {
+                        const char ch = ref[i];
+                        loia::u32 digit = 0;
+                        if (ch >= '0' && ch <= '9')
+                            digit = static_cast<loia::u32>(ch - '0');
+                        else if (hex && ch >= 'a' && ch <= 'f')
+                            digit = static_cast<loia::u32>(10 + (ch - 'a'));
+                        else if (hex && ch >= 'A' && ch <= 'F')
+                            digit = static_cast<loia::u32>(10 + (ch - 'A'));
+                        else
+                            ok = false;
+                        cp = cp * (hex ? 16u : 10u) + digit;
+                        if (cp > 0x10FFFFu) ok = false;
+                    }
+                    if (ok && cp != 0 && (cp < 0xD800u || cp > 0xDFFFu)) {
+                        append_character(static_cast<char32_t>(cp));
+                    }
                 }
             } else {
                 engrave::base::text_ops::append_char(token, c);
@@ -997,6 +1023,118 @@ void TextBase::gen_text() {
     if (is_capo()) return;
     text_ = gen_text(ldata());
     text_invalid_ = false;
+}
+
+void TextBase::set_plain_text(PlainText text) {
+    if (is_harmony()) {
+        static_cast<Harmony *>(this)->set_plain_text_impl(text);
+        return;
+    }
+    if (is_tempo_text()) {
+        static_cast<TempoText *>(this)->set_plain_text_impl(text);
+        return;
+    }
+    if (is_dynamic()) {
+        static_cast<Dynamic *>(this)->set_plain_text_impl(text);
+        return;
+    }
+    set_plain_text_impl(text);
+}
+
+void TextBase::set_plain_text_impl(PlainText text) { set_xml_text(plain_to_xml_text(text.value)); }
+
+engrave::Result<void> TextBase::set_rich_text(RichText text) {
+    if (!engrave::base::is_valid_xml_fragment(text.value)) {
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, "rich text must be a valid XML fragment"});
+    }
+    set_property(Pid::TEXT, PropertyValue(loia::String(text.value)));
+    return {};
+}
+
+loia::String rich_to_plain(loia::StrView rich, const Score *score) {
+    if (rich.empty()) return {};
+    loia::String text(rich);
+    if (text.contains("<sym>")) {
+        // Spell out pedal glyphs so they read cleanly even without an engraving font.
+        engrave::base::text_ops::replace_in_place(text, "<sym>keyboardPedalPed</sym>", "Ped.");
+        engrave::base::text_ops::replace_in_place(text, "<sym>keyboardPedalUp</sym>", "*");
+    }
+    if (!text.contains('<') && !text.contains('&')) return text;
+    if (!score) {
+        // Without a score font, strip tags and decode XML entities in a single pass.
+        loia::String out;
+        out.reserve(text.size());
+        int state = 0;
+        loia::String entity;
+        for (const auto step : loia::utf8::codepoints(text.view())) {
+            const char32_t c = step.cp;
+            if (state == 0) {
+                if (c == U'<') {
+                    state = 1;
+                } else if (c == U'&') {
+                    state = 2;
+                    entity.clear();
+                } else {
+                    loia::utf8::append(out, c);
+                }
+            } else if (state == 1) {
+                if (c == U'>') state = 0;
+            } else if (state == 2) {
+                if (c == U';') {
+                    state = 0;
+                    if (entity == "lt") {
+                        out.push_back('<');
+                    } else if (entity == "gt") {
+                        out.push_back('>');
+                    } else if (entity == "amp") {
+                        out.push_back('&');
+                    } else if (entity == "quot") {
+                        out.push_back('"');
+                    } else if (entity == "apos") {
+                        out.push_back('\'');
+                    } else if (entity.size() >= 2 && entity[0] == '#') {
+                        const loia::StrView ref = entity.view();
+                        const bool hex = ref[1] == 'x' || ref[1] == 'X';
+                        const loia::usize start = hex ? 2 : 1;
+                        loia::u32 cp = 0;
+                        bool ok = start < ref.size();
+                        for (loia::usize i = start; ok && i < ref.size(); ++i) {
+                            const char ch = ref[i];
+                            loia::u32 digit = 0;
+                            if (ch >= '0' && ch <= '9')
+                                digit = static_cast<loia::u32>(ch - '0');
+                            else if (hex && ch >= 'a' && ch <= 'f')
+                                digit = static_cast<loia::u32>(10 + (ch - 'a'));
+                            else if (hex && ch >= 'A' && ch <= 'F')
+                                digit = static_cast<loia::u32>(10 + (ch - 'A'));
+                            else
+                                ok = false;
+                            cp = cp * (hex ? 16u : 10u) + digit;
+                            if (cp > 0x10FFFFu) ok = false;
+                        }
+                        if (ok && cp != 0 && (cp < 0xD800u || cp > 0xDFFFu)) {
+                            loia::utf8::append(out, static_cast<char32_t>(cp));
+                        }
+                    }
+                } else {
+                    engrave::base::text_ops::append_char(entity, c);
+                }
+            }
+        }
+        return out;
+    }
+    loia::Vec<TextBlock> blocks;
+    parse_xml_text_to_blocks(score, text, CharFormat{}, blocks, false);
+    loia::String out;
+    for (const TextBlock &block : blocks) {
+        for (const TextFragment &f : block.fragments()) {
+            out += f.text;
+        }
+        if (block.eol()) {
+            out += '\n';
+        }
+    }
+    return out;
 }
 
 void TextBase::set_xml_text(const loia::String &s) {

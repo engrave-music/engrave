@@ -1677,8 +1677,8 @@ void TWrite::write(const Glissando *item, XmlWriter &xml, WriteContext &ctx) {
 
     xml.tag_property("text", item->text(), item->property_default(Pid::GLISS_TEXT));
 
-    if (ctx.clipboardmode() && item->is_harp_gliss().has_value()) {
-        xml.tag_property("isHarpGliss", PropertyValue(item->is_harp_gliss().value()));
+    if (ctx.clipboardmode() && item->is_harp_gliss()) {
+        xml.tag_property("isHarpGliss", PropertyValue(true));
     }
 
     for (auto id : loia::Array{Pid::GLISS_SHIFT, Pid::GLISS_EASEIN, Pid::GLISS_EASEOUT}) {
@@ -2491,7 +2491,13 @@ void TWrite::write(const Note *item, XmlWriter &xml, WriteContext &ctx) {
     for (Pid id : loia::Array{Pid::PITCH, Pid::CENT_OFFSET, Pid::TPC1, Pid::TPC2, Pid::SMALL, Pid::MIRROR_HEAD, Pid::DOT_POSITION,
                               Pid::HEAD_SCHEME, Pid::HEAD_GROUP, Pid::USER_VELOCITY, Pid::PLAY, Pid::TUNING, Pid::FRET, Pid::STRING,
                               Pid::GHOST, Pid::DEAD, Pid::HEAD_TYPE, Pid::FIXED, Pid::FIXED_LINE}) {
-        write_property(item, xml, id);
+        if (id == Pid::HEAD_GROUP) {
+            xml.tag_property(Pid::HEAD_GROUP, item->display_head_group(), NoteHeadGroup::HEAD_NORMAL);
+        } else if (id == Pid::GHOST) {
+            xml.tag_property(Pid::GHOST, item->ghost() || item->derived_bend_ghost(), false);
+        } else {
+            write_property(item, xml, id);
+        }
     }
 
     if (!ctx.is_470()) {

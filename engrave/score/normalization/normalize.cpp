@@ -507,7 +507,6 @@ static void normalize_scores(MasterScore &master, const loia::Vec<Score *> &scor
                 if (run_repair) detail::repair_measure_anchors(*score, measure, options);
             }
             if (run_derive) detail::derive_anchors(*score, options.include_hidden_staves);
-            if (run_repair) detail::repair_anchors(*score, options.include_hidden_staves);
         }
         if (run_derive) {
             master.invalidate_repeat_list();

@@ -1,6 +1,7 @@
 module engrave.score.dom:impl_tempotext;
 
 import loia;
+import engrave;
 import engrave.base;
 import engrave.draw;
 import engrave.score.types;
@@ -173,6 +174,7 @@ int TempoText::find_tempo_duration(loia::StrView text, int &len, TDuration &dur)
 }
 
 TDuration TempoText::duration() const {
+    if (beat_duration_ && beat_duration_->is_valid()) return *beat_duration_;
     int dummy = 0;
     TDuration result;
 
@@ -265,12 +267,23 @@ static constexpr loia::Array<MetronomeNote, 5> metronome_notes = {{
 
 static loia::String tempo_xml(loia::StrView text) {
     loia::String xml;
+    xml.reserve(text.size());
     while (!text.empty()) {
         const auto *note =
             loia::find_if(metronome_notes.begin(), metronome_notes.end(), [&](const auto &n) { return text.starts_with(n.unicode); });
         if (note == metronome_notes.end()) {
-            xml += text.front();
+            const char ch = text.front();
             text.remove_prefix(1);
+            switch (ch) {
+                case '<': xml += "&lt;"; break;
+                case '>': xml += "&gt;"; break;
+                case '&': xml += "&amp;"; break;
+                case '"': xml += "&quot;"; break;
+                default:
+                    if (static_cast<unsigned char>(ch) < 0x20 && ch != '\t' && ch != '\n' && ch != '\r') break;
+                    xml.push_back(ch);
+                    break;
+            }
             continue;
         }
         xml += note->markup;
@@ -287,6 +300,75 @@ static loia::String tempo_xml(loia::StrView text) {
     return xml;
 }
 
+static loia::String format_tempo_bpm(double bpm) {
+    const double rounded = loia::round(bpm);
+    if (loia::fabs(bpm - rounded) < 1e-6) {
+        return loia::format("{}", static_cast<loia::i64>(rounded));
+    }
+    loia::String formatted = loia::format("{:.4f}", bpm);
+    while (!formatted.empty() && formatted.back() == '0') formatted.pop_back();
+    if (!formatted.empty() && formatted.back() == '.') formatted.pop_back();
+    return formatted;
+}
+
+void TempoText::set_plain_text_impl(PlainText text) {
+    beat_duration_.reset();
+    set_xml_text(tempo_xml(text.value));
+    if (follow_text_) update_tempo();
+}
+
+engrave::Result<void> TempoText::set_tempo_mark(const TempoMark &mark) {
+    auto invalid = [](loia::String message) {
+        return loia::Unexpected(engrave::Error{engrave::ErrorCode::INVALID_ARGUMENT, loia::move(message)});
+    };
+    TDuration beat_dur(mark.beat_unit);
+    beat_dur.set_dots(mark.dots);
+    if (!beat_dur.is_valid() || beat_dur.fraction().is_zero()) return invalid("invalid tempo beat unit");
+    if (mark.rate_bpm && mark.relative) return invalid("tempo mark cannot specify both rate_bpm and relative");
+    if (mark.rate_bpm && (!loia::is_finite(*mark.rate_bpm) || *mark.rate_bpm <= 0.0)) return invalid("tempo bpm must be positive");
+    TDuration rel_dur;
+    if (mark.relative) {
+        rel_dur = TDuration(mark.relative->beat_unit);
+        rel_dur.set_dots(mark.relative->dots);
+        if (!rel_dur.is_valid() || rel_dur.fraction().is_zero()) return invalid("invalid relative tempo beat unit");
+    }
+    if (mark.display && !engrave::base::is_valid_xml_fragment(mark.display->view()))
+        return invalid("tempo display text must be a valid XML fragment");
+
+    loia::String xml;
+    if (mark.display) {
+        xml = *mark.display;
+    } else {
+        xml = duration2tempo_text_string(beat_dur);
+        if (xml.empty()) return invalid("unsupported tempo beat unit for generated display text");
+        if (mark.rate_bpm) {
+            xml += " = ";
+            xml += format_tempo_bpm(*mark.rate_bpm);
+        } else if (mark.relative) {
+            const loia::String rel_xml = duration2tempo_text_string(rel_dur);
+            if (rel_xml.empty()) return invalid("unsupported relative tempo beat unit for generated display text");
+            xml += " = ";
+            xml += rel_xml;
+        }
+    }
+
+    follow_text_ = mark.follow_text;
+    set_xml_text(xml);
+    beat_duration_ = beat_dur;
+
+    if (mark.rate_bpm) {
+        const double factor = beat_dur.fraction().to_double() * 4.0 / 60.0;
+        set_tempo(BeatsPerSecond(*mark.rate_bpm * factor));
+    } else if (mark.relative) {
+        set_relative(rel_dur.fraction().to_double() / beat_dur.fraction().to_double());
+    } else if (follow_text_) {
+        update_tempo();
+    }
+
+    trigger_layout();
+    return {};
+}
+
 loia::String TempoText::readable_text() const {
     auto text = plain_text();
     for (const auto &note : metronome_notes) engrave::base::text_ops::replace_in_place(text, note.glyph, note.unicode);
@@ -294,7 +376,7 @@ loia::String TempoText::readable_text() const {
     return text;
 }
 
-void TempoText::update_tempo() {
+bool TempoText::update_tempo() {
     loia::String s = plain_text();
     // Imported scores can still contain literal Unicode marks.
     for (const auto &note : metronome_notes) engrave::base::text_ops::replace_in_place(s, note.unicode, note.glyph);
@@ -328,7 +410,7 @@ void TempoText::update_tempo() {
                     relative_ = 1.0;
                     is_relative_ = false;
                 }
-                return;
+                return true;
             }
             for (const TempoPattern *pattern = patterns_begin; pattern < relative_right; ++pattern) {
                 if (pattern->match(right)) {
@@ -340,9 +422,18 @@ void TempoText::update_tempo() {
         if (relative_right != patterns_end) {
             relative_ = relative_right->factor / left.factor;
             is_relative_ = true;
-            return;
+            return true;
         }
     }
+    return false;
+}
+
+loia::Optional<engrave::Diagnostic> TempoText::update_tempo_with_diagnostic() {
+    if (!follow_text_ || update_tempo()) return loia::nullopt;
+    return engrave::Diagnostic{
+        engrave::Severity::WARNING,
+        loia::format("Tempo text '{}' could not be parsed as a metronome mark; keeping existing tempo", readable_text()),
+    };
 }
 
 //---------------------------------------------------------
@@ -380,7 +471,10 @@ PropertyValue TempoText::get_property_impl(Pid property_id) const {
 
 bool TempoText::set_property_impl(Pid property_id, const PropertyValue &v) {
     switch (property_id) {
-        case Pid::TEXT: set_xml_text(tempo_xml(v.value<loia::String>())); break;
+        case Pid::TEXT:
+            beat_duration_.reset();
+            TextBase::set_property_impl(property_id, v);
+            break;
         case Pid::PLAY: set_play_tempo_text(v.to_bool()); break;
         case Pid::TEMPO: set_tempo(v.value<BeatsPerSecond>()); break;
         case Pid::TEMPO_FOLLOW_TEXT: set_follow_text(v.to_bool()); break;

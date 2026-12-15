@@ -359,11 +359,16 @@ Result<loia::Vec<NoteMusic>> read_notes(const Chord &chord, const Staff &staff, 
         NoteMusic row{.id = music_id(*note), .incoming = tie_link(note->tie_back(), true), .outgoing = tie_link(note->tie_for(), false)};
         row.ghost = note->ghost();
         row.dead = note->dead_note();
-        if (note->head_group() != engrave::score::NoteHeadGroup::HEAD_NORMAL) {
-            row.head = token(TConv::to_xml(note->head_group()));
-            if (!charge_text(budget, *row.head)) return music_limit();
-        }
         const int pitch = note->pitch();
+        if (const auto authored_head = note->authored_head_group()) {
+            const bool report = drums ? (!kit || !engrave::score::pitch_is_valid(pitch) || !kit->is_valid(pitch) ||
+                                         *authored_head != kit->note_head(pitch)) :
+                                        (*authored_head != engrave::score::NoteHeadGroup::HEAD_NORMAL);
+            if (report) {
+                row.head = token(TConv::to_xml(*authored_head));
+                if (!charge_text(budget, *row.head)) return music_limit();
+            }
+        }
         if (drums) {
             DrumNote drum{pitch};
             if (kit && engrave::score::pitch_is_valid(pitch) && kit->is_valid(pitch)) {
@@ -488,8 +493,19 @@ Result<void> read_segment_marks(const Segment &segment, MarkRead &read) {
             const auto *tempo = engrave::score::to_tempo_text(item);
             loia::String text = tempo->readable_text();
             if (!charge_text(read.budget, text)) return music_limit();
-            read.bar.signature_changes.push_back(
-                {"Tempo", tick, -1, {}, 0, loia::round(tempo->tempo().val * 60.0 * 1e4) / 1e4, loia::move(text), persisted_id(*tempo)});
+            loia::Optional<Fraction> beat_unit;
+            if (const auto dur = tempo->duration(); dur.is_valid() && dur.fraction().is_not_zero()) {
+                beat_unit = reduced(dur.fraction());
+            }
+            read.bar.signature_changes.push_back({"Tempo",
+                                                  tick,
+                                                  -1,
+                                                  {},
+                                                  0,
+                                                  loia::round(tempo->tempo().val * 60.0 * 1e4) / 1e4,
+                                                  loia::move(text),
+                                                  persisted_id(*tempo),
+                                                  beat_unit});
         } else if (auto result = read_annotation(*item, offset, read); !result) {
             return result;
         }
@@ -568,14 +584,7 @@ loia::Optional<loia::String> hook_token(engrave::score::HookType hook) {
 
 loia::Optional<loia::String> line_text(const Spanner &source, loia::String text) {
     if (text.empty()) return loia::nullopt;
-    if (!text.contains('<')) return TextBase::un_escape(loia::move(text));
-    // The engine's text parser handles formatting and escapes. Spell out the
-    // pedal glyphs so they also read correctly without the engraving font.
-    engrave::base::text_ops::replace_in_place(text, "<sym>keyboardPedalPed</sym>", "Ped.");
-    engrave::base::text_ops::replace_in_place(text, "<sym>keyboardPedalUp</sym>", "*");
-    engrave::score::Text formatted(source.score()->dummy());
-    formatted.set_xml_text(text);
-    loia::String plain = formatted.plain_text();
+    loia::String plain = engrave::score::rich_to_plain(text.view(), source.score());
     if (plain.empty()) return loia::nullopt;
     return plain;
 }
@@ -711,16 +720,15 @@ Result<void> read_spans(const Score &score, Tick begin, Tick end, const loia::Ve
     // Note-owned lines can start before the window and end after it.
     auto note_spans = [&](const Chord &chord, bool in_window) -> Result<void> {
         if (!charge(work, 1 + chord.notes().size())) return music_limit();
+        Result<void> status;
         for (const auto *note : chord.notes()) {
-            for (const auto *span : note->spanner_for()) {
-                if (auto result = append(*span); !result) return result;
-            }
-            // A partial note line in an excerpt may only have its ending note.
-            if (in_window) {
-                for (const auto *span : note->spanner_back()) {
-                    if (auto result = append(*span); !result) return result;
-                }
-            }
+            engrave::score::for_each_note_owned_spanner(*note, [&](const Spanner &span) {
+                const auto *start = span.start_element();
+                if (!in_window && (!start || start->score() != note->score())) return true;
+                status = append(span);
+                return status.has_value();
+            });
+            if (!status) return status;
         }
         return {};
     };

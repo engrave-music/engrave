@@ -249,54 +249,6 @@ void normalize_segments(Measure *measure, Score &score) {
     }
 }
 
-void normalize_glissando_style(Glissando &glissando) {
-    const bool harp = glissando.staff()->part()->instrument_id(glissando.tick()) == "harp";
-    const auto previous = glissando.is_harp_gliss();
-    glissando.set_is_harp_gliss(harp);
-
-    // Preserve the source's styled/explicit choice when an instrument changes.
-    if (previous.has_value() && previous != harp && glissando.is_styled(Pid::GLISS_STYLE)) {
-        glissando.change_property(Pid::GLISS_STYLE, glissando.property_default(Pid::GLISS_STYLE), PropertyFlags::STYLED);
-    }
-    if (harp && glissando.glissando_style() != GlissandoStyle::DIATONIC && glissando.glissando_style() != GlissandoStyle::CHROMATIC) {
-        glissando.change_property(Pid::GLISS_STYLE, GlissandoStyle::DIATONIC, glissando.property_flags(Pid::GLISS_STYLE));
-    }
-}
-
-void repair_note_spanner(Spanner &spanner) {
-    if (spanner.is_glissando() && spanner.staff()) normalize_glissando_style(*to_glissando(&spanner));
-    if (spanner.is_guitar_bend() && spanner.start_element() && spanner.end_element()) {
-        auto &bend = *to_guitar_bend(&spanner);
-        Note *start = bend.start_note();
-        Note *end = bend.end_note();
-        const auto type = bend.bend_type();
-        const bool tab = bend.staff_type()->is_tab_staff();
-        const auto &parens = start->chord()->note_parentheses();
-        const bool parenthesized =
-            start->parentheses_mode() != ParenthesesMode::NONE ||
-            loia::any_of(parens.begin(), parens.end(), [&](const NoteParenthesisInfo &group) noexcept { return group.contains(start); });
-        // These derived rules apply per staff; generic property propagation would
-        // overwrite linked TAB notes with the standard staff's display convention.
-        if (!tab && (type == GuitarBendType::PRE_BEND || type == GuitarBendType::PRE_DIVE) && !parenthesized && !start->ghost())
-            mutate_property(start, Pid::GHOST, true);
-        if (tab && !bend.is_dive() && type != GuitarBendType::SLIGHT_BEND && bend.is_release_bend() && !end->ghost())
-            mutate_property(end, Pid::GHOST, true);
-    }
-}
-
-void repair_chord_anchors(Chord &chord) {
-    for (Chord *grace : chord.grace_notes()) repair_chord_anchors(*grace);
-    for (Note *note : chord.notes()) {
-        const auto repair_lines = [](const auto &lines) {
-            for (Spanner *spanner : lines) {
-                if (spanner->is_glissando() || spanner->is_guitar_bend() || spanner->is_note_line()) repair_note_spanner(*spanner);
-            }
-        };
-        repair_lines(note->spanner_for());
-        repair_lines(note->spanner_back());
-    }
-}
-
 } // namespace
 
 Fraction engrave::score::normalize_lyric_ticks(Lyrics &lyrics) {
@@ -398,27 +350,8 @@ Fraction engrave::score::normalize_lyric_ticks(Lyrics &lyrics) {
     return lyrics_line_ticks;
 }
 
-void engrave::score::detail::repair_measure_anchors(Score &score, Measure *measure, const NormalizeOptions &options) {
+void engrave::score::detail::repair_measure_anchors(Score &score, Measure *measure, const NormalizeOptions &) {
     normalize_grace_tracks(measure, score);
-    for (const Segment &segment : measure->segments()) {
-        for (EngravingItem *item : segment.elist()) {
-            if (item && item->is_chord() && (options.include_hidden_staves || item->staff()->show())) {
-                repair_chord_anchors(*to_chord(item));
-            }
-        }
-    }
-}
-
-void engrave::score::detail::repair_anchors(Score &score, bool include_hidden_staves) {
-    if (!include_hidden_staves && score.all_staves_invisible()) return;
-    loia::Vec<Spanner *> spanners;
-    for (const auto &[tick, spanner] : score.spanner_map().map()) spanners.push_back(spanner);
-    for (Spanner *spanner : spanners) {
-        if (!include_hidden_staves && spanner->staff() && !spanner->staff()->show()) continue;
-        if (spanner->is_glissando() || spanner->is_guitar_bend() || spanner->is_note_line()) {
-            repair_note_spanner(*spanner);
-        }
-    }
 }
 
 void engrave::score::detail::repair_fret_boxes(Score &score, NormalizeStats &stats) {

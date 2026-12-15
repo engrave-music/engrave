@@ -1273,6 +1273,7 @@ public:
 
     void after_read();
     void render();
+    void set_plain_text_impl(PlainText text);
 
     inline bool is_polychord() const { return chords_.size() > 1; }
 

@@ -293,6 +293,7 @@ cc_module_binary(
         "score_checkpoint_test.cpp",
         "static_tables_test.cpp",
         "text_ops_test.cpp",
+        "text_provenance_test.cpp",
     ] + glob(["harness/**/*.cpp"]),
     copts = ENGINE_COPTS,
     implementation_deps = MODULE_IMPL_DEPS.get("engrave_core_tests", []),

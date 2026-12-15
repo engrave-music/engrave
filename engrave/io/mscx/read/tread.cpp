@@ -2764,13 +2764,6 @@ void TRead::read(Fingering *f, XmlReader &e, ReadContext &ctx) {
 }
 
 void TRead::read(Glissando *g, XmlReader &e, ReadContext &ctx) {
-
-    staff_idx_t staff_idx = track2staff(ctx.track());
-    Staff *staff = ctx.score()->staff(staff_idx);
-    if (staff) {
-        loia::String instr_id = staff->part()->instrument_id(g->tick());
-        g->set_is_harp_gliss(instr_id == "harp");
-    }
     g->reset_property(Pid::GLISS_STYLE);
 
     while (e.read_next_start_element()) {
@@ -2778,7 +2771,7 @@ void TRead::read(Glissando *g, XmlReader &e, ReadContext &ctx) {
         if (tag == "text") {
             TRead::read_property(g, e, ctx, Pid::GLISS_TEXT);
         } else if (tag == "isHarpGliss" && ctx.paste_mode()) {
-            g->set_is_harp_gliss(e.read_bool());
+            e.skip_current_element();
             g->reset_property(Pid::GLISS_STYLE);
         } else if (tag == "easeInSpin") {
             g->set_ease_in(e.read_int());

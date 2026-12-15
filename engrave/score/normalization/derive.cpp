@@ -95,15 +95,9 @@ void derive_chord_anchors(Chord &chord) {
     for (Chord *grace : chord.grace_notes()) derive_chord_anchors(*grace);
     for (Note *note : chord.notes()) {
         if (auto *tie = note->tie_for()) tie->set_tick(chord.tick());
-        // Note-owned lines do not live in Score::spanner_map(). Include incoming
-        // lines too: a partial line may have only its end note in this score.
-        const auto derive_lines = [](const auto &lines) {
-            for (Spanner *spanner : lines) {
-                if (spanner->is_glissando() || spanner->is_guitar_bend() || spanner->is_note_line()) derive_note_spanner(*spanner);
-            }
-        };
-        derive_lines(note->spanner_for());
-        derive_lines(note->spanner_back());
+        // Note-owned lines do not live in Score::spanner_map(). Visit each line
+        // once (at its start note, or its end note for incoming-only excerpt lines).
+        for_each_note_owned_spanner(*note, [](Spanner &spanner) { derive_note_spanner(spanner); });
     }
 }
 

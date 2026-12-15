@@ -648,8 +648,7 @@ loia::Vec<Note *> Note::compound_notes() const {
 Note::Note(const Note &n, bool link) : EngravingItem(n, link) {
     if (is_checkpoint_copy_active()) {
         authored_overrides = n.authored_overrides;
-        ghost_ = n.ghost_;
-        dead_note_ = n.dead_note_;
+        attack_ = n.attack_;
         is_trill_cue_note_ = n.is_trill_cue_note_;
         hidden_ = n.hidden_;
         fret_conflict_ = n.fret_conflict_;
@@ -706,8 +705,7 @@ Note::Note(const Note &n, bool link) : EngravingItem(n, link) {
     display_fret_ = n.display_fret_;
     string_ = n.string_;
     fret_conflict_ = n.fret_conflict_;
-    ghost_ = n.ghost_;
-    dead_note_ = n.dead_note_;
+    attack_ = n.attack_;
     pitch_ = n.pitch_;
     cent_offset_ = n.cent_offset_;
     tpc_[0] = n.tpc_[0];
@@ -896,9 +894,59 @@ int Note::playing_tpc() const {
     return result;
 }
 
+NoteHeadGroup Note::head_group() const {
+    if (head_group_ != NoteHeadGroup::HEAD_INVALID) return head_group_;
+    if (!fixed()) {
+        const Chord *ch = chord();
+        const Staff *st = ch ? ch->staff() : staff();
+        if (ch && st && st->is_drum_staff(ch->tick())) {
+            const Part *p = origin_part();
+            const Instrument *inst = p ? p->instrument(ch->tick()) : nullptr;
+            const Drumset *ds = inst ? inst->drumset() : nullptr;
+            if (ds && ds->is_valid(pitch_)) {
+                return ds->note_head(pitch_);
+            }
+        }
+    }
+    return NoteHeadGroup::HEAD_NORMAL;
+}
+
+NoteHeadGroup Note::display_head_group() const { return dead_note() ? NoteHeadGroup::HEAD_CROSS : head_group(); }
+
+bool Note::derived_bend_ghost() const {
+    const Chord *ch = chord();
+    const StaffType *st = staff_type();
+    if (!ch || !st) return false;
+    const bool tab = st->is_tab_staff();
+    if (!tab) {
+        for (const Spanner *sp : spanner_for()) {
+            if (!sp->is_guitar_bend()) continue;
+            const auto *bend = to_guitar_bend(sp);
+            if (!bend->start_element() || !bend->end_element()) continue;
+            const auto type = bend->bend_type();
+            if (type != GuitarBendType::PRE_BEND && type != GuitarBendType::PRE_DIVE) continue;
+            const auto &parens = ch->note_parentheses();
+            const bool parenthesized = parentheses_mode() != ParenthesesMode::NONE ||
+                                       loia::any_of(parens.begin(), parens.end(),
+                                                    [this](const NoteParenthesisInfo &group) noexcept { return group.contains(this); });
+            if (!parenthesized) return true;
+        }
+    } else {
+        for (const Spanner *sp : spanner_back()) {
+            if (!sp->is_guitar_bend()) continue;
+            const auto *bend = to_guitar_bend(sp);
+            if (!bend->start_element() || !bend->end_element()) continue;
+            if (!bend->is_dive() && bend->bend_type() != GuitarBendType::SLIGHT_BEND && bend->is_release_bend()) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 SymId Note::note_head() const {
     // A detached custom palette head keeps its symbol in display data.
-    if (head_group_ == NoteHeadGroup::HEAD_CUSTOM && (!chord() || !chord()->staff())) return ldata()->cached_notehead_sym.value();
+    if (head_group() == NoteHeadGroup::HEAD_CUSTOM && (!chord() || !chord()->staff())) return ldata()->cached_notehead_sym.value();
     return note_head(chord() ? chord()->up_or_default() : 1);
 }
 
@@ -910,7 +958,7 @@ SymId Note::note_head(int direction) const {
 
     const Staff *st = chord() ? chord()->staff() : nullptr;
 
-    NoteHeadGroup head_group = dead_note() ? NoteHeadGroup::HEAD_CROSS : harmonic() ? NoteHeadGroup::HEAD_DIAMOND : head_group_;
+    NoteHeadGroup head_group = dead_note() ? NoteHeadGroup::HEAD_CROSS : harmonic() ? NoteHeadGroup::HEAD_DIAMOND : this->head_group();
     if (head_group == NoteHeadGroup::HEAD_CUSTOM) {
         if (st) {
             if (st->staff_type_for_element(chord())->is_drum_staff()) {
@@ -980,7 +1028,8 @@ double Note::outside_tie_attach_x(bool up) const {
         return x() + ((width() / 2) * mag());
     }
     // special cases:
-    if (head_group_ == NoteHeadGroup::HEAD_SLASH) {
+    const NoteHeadGroup effective_head = head_group();
+    if (effective_head == NoteHeadGroup::HEAD_SLASH) {
         xo = (up ? head_width() * 0.75 : head_width() * 0.25);
         if (chord()->duration_type().has_stem()) {
             // for quarters and halves, we can safely move a little bit outwards
@@ -988,7 +1037,7 @@ double Note::outside_tie_attach_x(bool up) const {
         }
         return x() + xo;
     }
-    if (head_group_ == NoteHeadGroup::HEAD_SLASHED1 || head_group_ == NoteHeadGroup::HEAD_SLASHED2) {
+    if (effective_head == NoteHeadGroup::HEAD_SLASHED1 || effective_head == NoteHeadGroup::HEAD_SLASHED2) {
         // just use the very center of the notehead
         return x() + ((head_body_width() / 2) * mag());
     }
@@ -1031,18 +1080,13 @@ void Note::update_head_group(const NoteHeadGroup head_group) {
         group = NoteHeadGroup::HEAD_NORMAL;
     }
 
-    if (group == head_group_) {
+    if (group == this->head_group()) {
         return;
     }
 
     if (has_links()) {
         for (EngravingObject *score_element : link_list()) {
             score_element->change_property(Pid::HEAD_GROUP, group);
-            Note *note = to_note(score_element);
-
-            if (note->staff() && !note->staff()->is_drum_staff(chord()->tick()) && group == NoteHeadGroup::HEAD_CROSS) {
-                score_element->change_property(Pid::DEAD, true);
-            }
         }
     } else {
         change_property(Pid::HEAD_GROUP, group);
@@ -1506,6 +1550,15 @@ void Note::setup_after_read(const Fraction &ctx_tick, bool paste_mode) {
         }
     }
 
+    if (staff() && staff()->is_drum_staff(ctx_tick) && !fixed() && head_group_ != NoteHeadGroup::HEAD_INVALID) {
+        const Part *p = origin_part();
+        const Instrument *inst = p ? p->instrument(ctx_tick) : nullptr;
+        const Drumset *ds = inst ? inst->drumset() : nullptr;
+        if (ds && ds->is_valid(pitch_) && head_group_ == ds->note_head(pitch_)) {
+            head_group_ = NoteHeadGroup::HEAD_INVALID;
+        }
+    }
+
     const StaffType *st = staff_type();
     if (st && st->is_tab_staff() && st->fret_use_text_style() && color() == configuration()->default_color()) {
         set_color(property_default(Pid::COLOR).value<Color>());
@@ -1888,7 +1941,7 @@ void Note::set_head_scheme(NoteHeadScheme val) {
 }
 
 void Note::set_head_group(NoteHeadGroup val) {
-    LOIA_DEBUG_ASSERT(int(val) >= 0 && int(val) < int(NoteHeadGroup::HEAD_GROUPS));
+    LOIA_DEBUG_ASSERT(val == NoteHeadGroup::HEAD_INVALID || (int(val) >= 0 && int(val) < int(NoteHeadGroup::HEAD_GROUPS)));
     head_group_ = val;
 }
 
@@ -2105,31 +2158,13 @@ bool Note::set_property_impl(Pid property_id, const PropertyValue &v) {
         case Pid::MIRROR_HEAD: set_user_mirror(v.value<DirectionH>()); break;
         case Pid::DOT_POSITION: set_user_dot_position(v.value<DirectionV>()); break;
         case Pid::HEAD_SCHEME: set_head_scheme(v.value<NoteHeadScheme>()); break;
-        case Pid::HEAD_GROUP:
-            set_head_group(v.value<NoteHeadGroup>());
-            if (has_links()) {
-                for (EngravingObject *score_element : link_list()) {
-                    Note *note = to_note(score_element);
-                    if (note->staff() && !note->staff()->is_drum_staff(note->tick())) {
-                        note->set_dead_note(head_group_ == NoteHeadGroup::HEAD_CROSS);
-                    }
-                    note->set_head_group(head_group_);
-                }
-            } else if (staff() && !staff()->is_drum_staff(tick())) {
-                set_dead_note(head_group_ == NoteHeadGroup::HEAD_CROSS);
-            }
-            break;
+        case Pid::HEAD_GROUP: set_head_group(v.value<NoteHeadGroup>()); break;
         case Pid::USER_VELOCITY: set_user_velocity(v.to_int()); break;
         case Pid::TUNING: set_tuning(v.to_double()); break;
         case Pid::FRET: set_fret(v.to_int()); break;
         case Pid::STRING: set_string(v.to_int()); break;
         case Pid::GHOST: set_ghost(v.to_bool()); break;
-        case Pid::DEAD:
-            set_dead_note(v.to_bool());
-            if (!staff()->is_drum_staff(tick())) {
-                set_head_group(dead_note_ ? NoteHeadGroup::HEAD_CROSS : NoteHeadGroup::HEAD_NORMAL);
-            }
-            break;
+        case Pid::DEAD: set_dead_note(v.to_bool()); break;
         case Pid::HEAD_TYPE: set_head_type(v.value<NoteHeadType>()); break;
         case Pid::VELO_TYPE: velo_type_ = v.value<VeloType>(); break;
         case Pid::VISIBLE: {
@@ -2246,7 +2281,7 @@ NoteVal Note::note_val() const {
     nval.tpc2 = tpc2();
     nval.fret = fret();
     nval.string = string();
-    nval.head_group = head_group();
+    nval.head_group = head_group_;
 
     return nval;
 }

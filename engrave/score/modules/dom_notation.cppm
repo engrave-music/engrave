@@ -565,6 +565,7 @@ public:
     inline void set_dynamic_type(DynamicType val) { dynamic_type_ = val; }
 
     void set_dynamic_type(const loia::String &);
+    void set_plain_text_impl(PlainText text);
 
     inline DynamicType dynamic_type() const { return dynamic_type_; }
 

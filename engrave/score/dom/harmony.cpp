@@ -407,7 +407,7 @@ void Harmony::after_read() {
     }
 
     // render chord from description (or _textName)
-    set_plain_text(harmony_name());
+    TextBase::set_plain_text_impl(PlainText{harmony_name()});
 }
 
 bool Harmony::has_modifiers() const {
@@ -1028,6 +1028,20 @@ PropertyValue Harmony::get_property_impl(Pid pid) const {
 //   setProperty
 //---------------------------------------------------------
 
+void Harmony::set_plain_text_impl(PlainText text) {
+    const loia::String cur_text = xml_text();
+    TextBase::set_plain_text_impl(text);
+    set_harmony(loia::String(text.value));
+    if (xml_text() != cur_text) {
+        FretDiagram *fret_diagram =
+            ownership_parent() && ownership_parent()->is_fret_diagram() ? to_fret_diagram(ownership_parent()) : nullptr;
+        if (fret_diagram && !fret_diagram->is_custom(cur_text) && configuration()->auto_update_fretboard_diagrams()) {
+            fret_diagram->update_diagram(plain_text());
+        }
+        score()->rebuild_fret_box();
+    }
+}
+
 bool Harmony::set_property_impl(Pid pid, const PropertyValue &v) {
     switch (pid) {
         case Pid::PLAY: play_ = v.to_bool(); break;
@@ -1044,10 +1058,11 @@ bool Harmony::set_property_impl(Pid pid, const PropertyValue &v) {
         case Pid::TEXT: {
             loia::String cur_text = xml_text();
             TextBase::set_property_impl(pid, v);
-            set_harmony(v.value<loia::String>());
+            set_harmony(plain_text());
             loia::String new_text = xml_text();
             if (new_text != cur_text) {
-                FretDiagram *fret_diagram = ownership_parent()->is_fret_diagram() ? to_fret_diagram(ownership_parent()) : nullptr;
+                FretDiagram *fret_diagram =
+                    ownership_parent() && ownership_parent()->is_fret_diagram() ? to_fret_diagram(ownership_parent()) : nullptr;
                 if (fret_diagram && !fret_diagram->is_custom(cur_text) && configuration()->auto_update_fretboard_diagrams()) {
                     fret_diagram->update_diagram(plain_text());
                 }

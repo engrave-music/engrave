@@ -214,6 +214,7 @@ SRC_IMPORTS = {
         ],
         "api/music_codec.cpp": [
             "engrave.api.internal",
+            "engrave.base",
             "engrave.score.dom",
             "engrave.score.editing",
             "engrave.score.types",
@@ -237,6 +238,7 @@ SRC_IMPORTS = {
         ],
         "api/ops/marking.cpp": [
             "engrave.api.internal",
+            "engrave.base",
             "engrave.score.dom",
             "engrave.score.editing",
             "engrave.score.types",

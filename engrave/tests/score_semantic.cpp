@@ -18,19 +18,7 @@ loia::String str(const loia::String &value) { return value; }
 loia::String str(loia::StrView value) { return loia::String(value); }
 
 // Instrument names are stored as rich text; formatting tags are appearance.
-loia::String plain(const loia::String &rich) {
-    loia::String text;
-    bool tag = false;
-    for (const auto step : loia::utf8::codepoints(rich.view())) {
-        if (step.cp == U'<')
-            tag = true;
-        else if (step.cp == U'>')
-            tag = false;
-        else if (!tag)
-            loia::utf8::append(text, step.cp);
-    }
-    return TextBase::un_escape(text);
-}
+loia::String plain(const loia::String &rich) { return engrave::score::rich_to_plain(rich.view()); }
 
 loia::String fraction(const engrave::score::Fraction &f) { return loia::format("{}/{}", f.numerator(), f.denominator()); }
 
@@ -243,7 +231,7 @@ loia::JsonObject note_json(const Note *note) {
         out.set("fret", note->fret());
         out.set("string", note->string());
     }
-    if (note->ghost()) {
+    if (note->ghost() || note->derived_bend_ghost()) {
         out.set("ghost", true);
     }
     if (!note->play()) {

@@ -307,13 +307,25 @@ struct LyricOptions {
 
 // Adds text at the chord or rest named by a RelativePosition or ChordRest SegmentAddress.
 // Styles include "staff", "system", "tempo", "rehearsal_mark" and "lyrics_odd" ("lyric") or "lyrics_even".
-// Lyrics use the first free verse when omitted. The text uses the engine's
-// markup (<sym>...</sym>, <b>, ...) and must be nonempty to receive a persistent ID.
+// Lyrics use the first free verse when omitted. Text is plain Unicode by default; set
+// rich = true to supply engine XML markup (<sym>...</sym>, <b>, ...). Must be nonempty to receive a persistent ID.
 struct AddText {
     EditAddress at;
     loia::String style;
     loia::String text;
     loia::Optional<LyricOptions> lyric;
+    bool rich = false;
+};
+
+// Adds a structured tempo marking at the chord or rest named by `at`.
+struct SetTempo {
+    EditAddress at;
+    Fraction beat_unit = {1, 4};       // base beat unit without dots (or dotted fraction when dots == 0)
+    loia::u8 dots = 0;                 // 0, 1, or 2 augmentation dots
+    loia::Optional<double> bpm;        // beats per minute in beat_unit (with dots)
+    loia::Optional<loia::String> text; // optional display text (plain unless rich == true)
+    bool rich = false;
+    bool follow_text = false;
 };
 
 // Adds the item a type names to the element or position the anchor names.  type and
@@ -349,8 +361,9 @@ struct AddMarking {
     loia::Optional<Fraction> melisma;
     loia::Vec<loia::Pair<loia::String, Value>> props;
     loia::Optional<loia::String> scope;
+    bool rich = false;
 };
 
-using TextOps = loia::Tuple<AddText, Add, AddMarking>;
+using TextOps = loia::Tuple<AddText, Add, AddMarking, SetTempo>;
 
 } // namespace engrave

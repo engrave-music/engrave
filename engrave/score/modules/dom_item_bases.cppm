@@ -28,6 +28,7 @@ module;
 export module engrave.score.dom:item_bases;
 
 import loia;
+import engrave;
 import engrave.base;
 import engrave.draw;
 import engrave.mpe;
@@ -855,6 +856,16 @@ private:
     bool eol_ = false;
 };
 
+struct PlainText {
+    loia::StrView value;
+};
+
+struct RichText {
+    loia::StrView value;
+};
+
+loia::String rich_to_plain(loia::StrView rich, const Score *score = nullptr);
+
 struct TextBase : EngravingItem {
 private:
 
@@ -874,9 +885,14 @@ public:
 
     inline void set_position(AlignH val) { position_ = val; }
 
-    static inline loia::String plain_to_xml_text(const loia::String &s) { return engrave::base::text_ops::xml_escape(s); }
+    static inline loia::String plain_to_xml_text(loia::StrView s) { return engrave::base::text_ops::xml_escape(s); }
 
-    inline void set_plain_text(const loia::String &t) { set_xml_text(plain_to_xml_text(t)); }
+    void set_plain_text(PlainText text);
+    void set_plain_text_impl(PlainText text);
+
+    inline void set_plain_text(const loia::String &t) { set_plain_text(PlainText{t.view()}); }
+
+    engrave::Result<void> set_rich_text(RichText text);
 
     void set_xml_text(const loia::String &);
     void set_xml_text_impl(const loia::String &);

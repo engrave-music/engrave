@@ -63,7 +63,6 @@ MarkScope annotation_scope(const engrave::score::EngravingItem &item);
 TextMark::Kind text_kind(engrave::score::ElementType type);
 int sounding_pitch(const engrave::score::Note &note);
 SpelledPitch spelling(int pitch, int tpc);
-loia::String escape_text_ampersands(loia::StrView text);
 Result<loia::Vec<Setting>> settings(const Props &props, loia::StrView type);
 void set_setting(engrave::score::EngravingItem &item, const Setting &setting);
 void change_settings(engrave::score::EngravingItem &item, const loia::Vec<Setting> &props);
@@ -200,10 +199,12 @@ Result<Step> prepare(EditContext &context, const SetRepeatBarlines &op);
 Result<Step> prepare(EditContext &context, const AddTie &op);
 Result<Step> prepare(EditContext &context, const AddTuplet &op);
 Result<Step> prepare(EditContext &context, const AddText &op);
+Result<Step> prepare(EditContext &context, const SetTempo &op);
 Result<Step> prepare(EditContext &context, const Add &op);
 Result<Step> prepare(EditContext &context, const AddMarking &op);
 Result<Step> prepare_add(EditContext &context, const Add &op, engrave::score::ArticulationTextType text_type);
-Result<Step> prepare_lyric(EditContext &context, Target anchor, loia::String text, const LyricOptions &options, const Props &props);
+Result<Step> prepare_lyric(EditContext &context, Target anchor, loia::String text, const LyricOptions &options, const Props &props,
+                           bool rich = false);
 Result<Step> prepare_clef(EditContext &context, Target target, loia::String clef, const Props &props);
 
 // Owns references to the current score throughout a single edit transaction.

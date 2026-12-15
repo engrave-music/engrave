@@ -783,6 +783,18 @@ SRC_IMPORTS = {
             "loia",
             "loia.test",
         ],
+        "text_provenance_test.cpp": [
+            "engrave",
+            "engrave.base",
+            "engrave.mpe",
+            "engrave.score.dom",
+            "engrave.score.playback",
+            "engrave.score.types",
+            "engrave.test_core",
+            "engrave.test_music_api",
+            "loia",
+            "loia.test",
+        ],
     },
     "engrave_output_probe": {
         "output_probe.cpp": [

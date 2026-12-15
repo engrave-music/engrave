@@ -1540,7 +1540,7 @@ void Chord::set_slash(bool flag, bool stemless) {
         change_property(Pid::SMALL, false);
         change_property(Pid::OFFSET, PointF());
         for (Note *n : notes()) {
-            n->change_property(Pid::HEAD_GROUP, NoteHeadGroup::HEAD_NORMAL);
+            n->reset_property_linked(Pid::HEAD_GROUP);
             n->change_property(Pid::FIXED, false);
             n->change_property(Pid::FIXED_LINE, 0);
             n->change_property(Pid::PLAY, true);
@@ -1551,7 +1551,6 @@ void Chord::set_slash(bool flag, bool stemless) {
                 int pitch = n->pitch();
                 if (ds && ds->is_valid(pitch)) {
                     change_property(Pid::STEM_DIRECTION, ds->stem_direction(pitch));
-                    n->change_property(Pid::HEAD_GROUP, ds->note_head(pitch));
                 }
             }
         }

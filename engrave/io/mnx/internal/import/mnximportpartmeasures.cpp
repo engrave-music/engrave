@@ -598,9 +598,6 @@ ChordRest *MnxImporter::import_event(const model::Event &event, track_idx_t cur_
                     }
                     NoteVal nval;
                     nval.pitch = midi_pitch;
-                    if (drumset && drumset->is_valid(midi_pitch)) {
-                        nval.head_group = drumset->note_head(midi_pitch);
-                    }
                     engrave::score::Note *note = Factory::create_note(chord);
                     note->set_track(cur_track_idx);
                     note->set_nval(nval);

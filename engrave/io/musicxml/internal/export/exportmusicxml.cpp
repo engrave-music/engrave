@@ -3518,43 +3518,43 @@ static void write_notehead(XmlWriter &xml, const Note *const note) {
             case 5: notehead_value = "la"; break;
             case 6: notehead_value = "ti"; break;
         }
-    } else if (note->head_group() == NoteHeadGroup::HEAD_SLASH) {
+    } else if (const NoteHeadGroup effective_head = note->display_head_group(); effective_head == NoteHeadGroup::HEAD_SLASH) {
         notehead_value = "slash";
-    } else if (note->head_group() == NoteHeadGroup::HEAD_TRIANGLE_UP) {
+    } else if (effective_head == NoteHeadGroup::HEAD_TRIANGLE_UP) {
         notehead_value = "triangle";
-    } else if (note->head_group() == NoteHeadGroup::HEAD_DIAMOND) {
+    } else if (effective_head == NoteHeadGroup::HEAD_DIAMOND) {
         notehead_value = "diamond";
-    } else if (note->head_group() == NoteHeadGroup::HEAD_PLUS) {
+    } else if (effective_head == NoteHeadGroup::HEAD_PLUS) {
         notehead_value = "cross";
-    } else if (note->head_group() == NoteHeadGroup::HEAD_CROSS) {
+    } else if (effective_head == NoteHeadGroup::HEAD_CROSS) {
         notehead_value = "x";
-    } else if (note->head_group() == NoteHeadGroup::HEAD_CIRCLED) {
+    } else if (effective_head == NoteHeadGroup::HEAD_CIRCLED) {
         notehead_value = "circled";
-    } else if (note->head_group() == NoteHeadGroup::HEAD_XCIRCLE) {
+    } else if (effective_head == NoteHeadGroup::HEAD_XCIRCLE) {
         notehead_value = "circle-x";
-    } else if (note->head_group() == NoteHeadGroup::HEAD_TRIANGLE_DOWN) {
+    } else if (effective_head == NoteHeadGroup::HEAD_TRIANGLE_DOWN) {
         notehead_value = "inverted triangle";
-    } else if (note->head_group() == NoteHeadGroup::HEAD_SLASHED1) {
+    } else if (effective_head == NoteHeadGroup::HEAD_SLASHED1) {
         notehead_value = "slashed";
-    } else if (note->head_group() == NoteHeadGroup::HEAD_SLASHED2) {
+    } else if (effective_head == NoteHeadGroup::HEAD_SLASHED2) {
         notehead_value = "back slashed";
-    } else if (note->head_group() == NoteHeadGroup::HEAD_DO) {
+    } else if (effective_head == NoteHeadGroup::HEAD_DO) {
         notehead_value = "do";
-    } else if (note->head_group() == NoteHeadGroup::HEAD_RE) {
+    } else if (effective_head == NoteHeadGroup::HEAD_RE) {
         notehead_value = "re";
-    } else if (note->head_group() == NoteHeadGroup::HEAD_MI) {
+    } else if (effective_head == NoteHeadGroup::HEAD_MI) {
         notehead_value = "mi";
-    } else if (note->head_group() == NoteHeadGroup::HEAD_FA && !note->chord()->up()) {
+    } else if (effective_head == NoteHeadGroup::HEAD_FA && !note->chord()->up()) {
         notehead_value = "fa";
-    } else if (note->head_group() == NoteHeadGroup::HEAD_FA && note->chord()->up()) {
+    } else if (effective_head == NoteHeadGroup::HEAD_FA && note->chord()->up()) {
         notehead_value = "fa up";
-    } else if (note->head_group() == NoteHeadGroup::HEAD_LA) {
+    } else if (effective_head == NoteHeadGroup::HEAD_LA) {
         notehead_value = "la";
-    } else if (note->head_group() == NoteHeadGroup::HEAD_TI) {
+    } else if (effective_head == NoteHeadGroup::HEAD_TI) {
         notehead_value = "ti";
-    } else if (note->head_group() == NoteHeadGroup::HEAD_SOL) {
+    } else if (effective_head == NoteHeadGroup::HEAD_SOL) {
         notehead_value = "so";
-    } else if (note->head_group() != NoteHeadGroup::HEAD_NORMAL) {
+    } else if (effective_head != NoteHeadGroup::HEAD_NORMAL) {
         loia::StrView notehead_name = SymNames::name_for_sym_id(note->note_head());
         notehead_tagname += engrave::base::text_ops::arg(" smufl=\"%1\"", notehead_name);
         notehead_value = "other";

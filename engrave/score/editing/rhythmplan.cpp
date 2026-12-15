@@ -407,10 +407,7 @@ engrave::Result<RhythmApplied> apply_enter(const RhythmPlan &plan) {
         }
     }
 
-    auto mapped_value = [kit = plan.kit](NoteVal value) {
-        if (kit) value.head_group = kit->note_head(value.pitch);
-        return value;
-    };
+    auto mapped_value = [](NoteVal value) { return value; };
     const NoteVal first = plan.notes.empty() ? NoteVal() : mapped_value(plan.notes.front());
     const auto stem = plan.kit && !plan.notes.empty() ? plan.kit->stem_direction(first.pitch) : DirectionV::AUTO;
     EngravingItem *last = nullptr;

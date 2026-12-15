@@ -951,7 +951,7 @@ struct NoteVal {
     int tpc2 = Tpc::TPC_INVALID;
     int fret = ::engrave::score::invalid_fret_index;
     int string = ::engrave::score::invalid_string_index;
-    NoteHeadGroup head_group = NoteHeadGroup::HEAD_NORMAL;
+    NoteHeadGroup head_group = NoteHeadGroup::HEAD_INVALID;
 
     inline NoteVal() {}
 

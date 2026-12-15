@@ -23,8 +23,8 @@ TEST("MusicWrite/InvalidHarmonyInPrefixModeLeavesNoSegment") {
     auto doc = blank_pair();
     REQUIRE(doc);
     const auto before = (*doc)->revision();
-    const auto result =
-        (*doc)->edit(make_batch(AddMarking{.type = "harmony", .anchor = onset(2), .text = "<b></b>"}), {.mode = EditMode::Prefix});
+    const auto result = (*doc)->edit(make_batch(AddMarking{.type = "harmony", .anchor = onset(2), .text = "<b></b>", .rich = true}),
+                                     {.mode = EditMode::Prefix});
     REQUIRE((result && result->rejection));
     CHECK(result->applied == 0u);
     CHECK(!result->rejection->error.poisoned);
@@ -54,13 +54,16 @@ TEST("MusicWrite/TempoFollowsTextUnlessDisabled") {
         }
     };
     check_mark("<sym>metNoteQuarterUp</sym> = 102", "♩ = 102");
-    REQUIRE(!refused((*doc)->edit(make_batch(SetProperty{target, "text", loia::String("Swing ♪. = 120")}))));
+    REQUIRE(!refused((*doc)->edit(
+        make_batch(SetProperty{target, "text", loia::String("Swing <sym>metNote8thUp</sym><sym>metAugmentationDot</sym> = 120")}))));
     check_mark("Swing <sym>metNote8thUp</sym><sym>metAugmentationDot</sym> = 120", "Swing ♪. = 120");
     CHECK_NEAR(tempo(), 1.5, 1e-9);
     REQUIRE(!refused((*doc)->edit(make_batch(SetProperty{target, "text", loia::String("<sym>metNoteQuarterUp</sym> = 90")}))));
     CHECK_NEAR(tempo(), 1.5, 1e-9);
     check_mark("<sym>metNoteQuarterUp</sym> = 90", "♩ = 90");
-    REQUIRE(!refused((*doc)->edit(make_batch(SetProperty{target, "text", loia::String("Allegro")}))));
+    const auto unparseable = (*doc)->edit(make_batch(SetProperty{target, "text", loia::String("Allegro")}));
+    REQUIRE(!refused(unparseable));
+    CHECK(!unparseable->diagnostics.empty());
     CHECK_NEAR(tempo(), 1.5, 1e-9);
     REQUIRE(!refused((*doc)->edit(make_batch(SetProperty{target, "followText", false}, SetProperty{target, "tempo", 2.0},
                                              SetProperty{target, "text", loia::String("♩ = 72")}))));
@@ -442,8 +445,9 @@ TEST("Symmetry/TextEditsKeepBareAmpersandsAndRichText") {
     auto doc = blank_pair();
     REQUIRE(doc);
     constexpr auto symbol = "<sym>metNoteQuarterUp</sym> = 102";
-    auto added = (*doc)->edit(make_batch(AddText{onset(0).at, "staff", "A & B"}, AddText{onset(0, 1).at, "staff", symbol},
-                                         AddMarking{.type = "lyric", .anchor = onset(0), .text = "A & B"}));
+    auto added =
+        (*doc)->edit(make_batch(AddText{onset(0).at, "staff", "A & B"}, AddText{onset(0, 1).at, "staff", symbol, loia::nullopt, true},
+                                AddMarking{.type = "lyric", .anchor = onset(0), .text = "A & B"}));
     REQUIRE(!refused(added));
     const auto check = [&](const Ref &target, loia::StrView expected) {
         const auto props = (*doc)->get(target, loia::Vec<loia::String>::of("text"));
@@ -454,12 +458,14 @@ TEST("Symmetry/TextEditsKeepBareAmpersandsAndRichText") {
     check(first, "A &amp; B");
     check(second, symbol);
     check(marking_at("lyric"), "A &amp; B");
-    REQUIRE(!refused(
-        (*doc)->edit(make_batch(SetProperty{first, "text", loia::String(symbol)}, SetProperty{second, "text", loia::String("A & B")}))));
+    REQUIRE(!refused((*doc)->edit(
+        make_batch(SetProperty{first, "text", loia::String(symbol)}, SetProperty{second, "text", loia::String("A &amp; B")}))));
     check(first, symbol);
     check(second, "A &amp; B");
-    const auto escaped = api::escape_text_ampersands("<b>A & B</b> &amp;&lt;&gt;&quot;&apos;&#65;&#x41; &bad; &#; &#x;");
-    CHECK(escaped == "<b>A &amp; B</b> &amp;&lt;&gt;&quot;&amp;apos;&amp;#65;&amp;#x41; &amp;bad; &amp;#; &amp;#x;");
+    expect_refusal(**doc, make_batch(SetProperty{second, "text", loia::String("A & B")}), ErrorCode::INVALID_ARGUMENT, "XML");
+    expect_refusal(**doc, make_batch(SetProperty{second, "text", loia::String("1 < 2")}), ErrorCode::INVALID_ARGUMENT, "XML");
+    expect_refusal(**doc, make_batch(SetProperty{second, "text", loia::String("<b>unclosed")}), ErrorCode::INVALID_ARGUMENT, "XML");
+    expect_refusal(**doc, make_batch(AddText{onset(0).at, "staff", "A & B", loia::nullopt, true}), ErrorCode::INVALID_ARGUMENT, "XML");
 }
 
 TEST("Symmetry/RichTextAndCustomHarmonyRoundTripAmpersands") {
@@ -469,8 +475,8 @@ TEST("Symmetry/RichTextAndCustomHarmonyRoundTripAmpersands") {
         make_batch(single(0, 60), single(1, 62), AddText{onset(0).at, "staff", "A & B &apos; &#65; &#x41;"},
                    AddMarking{.type = "harmony", .anchor = onset(0), .text = "R&B"},
                    AddSpanner{"TextLine", onset(0), onset(1),
-                              make_props(Prop{"beginText", loia::String("slow & clear")}, Prop{"continueText", loia::String("A & B")},
-                                         Prop{"endText", loia::String("C & D")})}));
+                              make_props(Prop{"beginText", loia::String("slow &amp; clear")},
+                                         Prop{"continueText", loia::String("A &amp; B")}, Prop{"endText", loia::String("C &amp; D")})}));
     REQUIRE(!refused(edited));
     const auto verify = [](Document &score, bool native) {
         const auto window = score.read_music({});
@@ -487,8 +493,11 @@ TEST("Symmetry/RichTextAndCustomHarmonyRoundTripAmpersands") {
         }
     };
     verify(**doc, true);
-    REQUIRE(!refused((*doc)->edit(make_batch(SetProperty{marking_at("harmony"), "text", loia::String("R&B")},
-                                             SetProperty{marking_at("text_line"), "beginText", loia::String("slow & clear")}))));
+    REQUIRE(!refused((*doc)->edit(make_batch(SetProperty{marking_at("harmony"), "text", loia::String("R&amp;B")},
+                                             SetProperty{marking_at("text_line"), "beginText", loia::String("slow &amp; clear")}))));
+    expect_refusal(**doc, make_batch(SetProperty{marking_at("harmony"), "text", loia::String("R&B")}), ErrorCode::INVALID_ARGUMENT, "XML");
+    expect_refusal(**doc, make_batch(SetProperty{marking_at("text_line"), "beginText", loia::String("slow & clear")}),
+                   ErrorCode::INVALID_ARGUMENT, "XML");
     for (const auto &options :
          loia::Array{ExportOptions{.format = Format::MSCX}, ExportOptions{.format = Format::MSCX, .native_version = "4.70"},
                      ExportOptions{.format = Format::MUSIC_XML}}) {

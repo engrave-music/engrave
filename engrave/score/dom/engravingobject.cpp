@@ -559,6 +559,10 @@ void EngravingObject::reset_property_linked(Pid id) {
         change_properties(this, Pid::GENERATED, false, PropertyFlags::NOSTYLE);
         return;
     }
+    if (is_note() && id == Pid::HEAD_GROUP) {
+        change_properties(this, id, NoteHeadGroup::HEAD_INVALID, f, true);
+        return;
+    }
     change_property(id, property_default(id), f);
 }
 

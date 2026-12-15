@@ -107,12 +107,28 @@ Glissando::Glissando(const Glissando &g) : SLine(g) {
     ease_out_value = g.ease_out_value;
     show_text_value = g.show_text_value;
     font_style_value = g.font_style_value;
-    is_harp_gliss_ = g.is_harp_gliss_;
+}
+
+bool Glissando::is_harp_gliss() const {
+    const Staff *st = staff();
+    if (!st || !st->part()) return false;
+    return st->part()->instrument_id(tick()) == "harp";
+}
+
+GlissandoStyle Glissando::glissando_style() const {
+    const bool harp = is_harp_gliss();
+    const GlissandoStyle effective = is_styled(Pid::GLISS_STYLE) ?
+                                         style().style_v(harp ? Sid::GLISSANDO_STYLE_HARP : Sid::GLISSANDO_STYLE).value<GlissandoStyle>() :
+                                         glissando_style_value;
+    if (harp && effective != GlissandoStyle::DIATONIC && effective != GlissandoStyle::CHROMATIC) {
+        return GlissandoStyle::DIATONIC;
+    }
+    return effective;
 }
 
 Sid Glissando::get_property_style_impl(Pid id) const {
     if (id == Pid::GLISS_STYLE) {
-        return is_harp_gliss().value_or(false) ? Sid::GLISSANDO_STYLE_HARP : Sid::GLISSANDO_STYLE;
+        return is_harp_gliss() ? Sid::GLISSANDO_STYLE_HARP : Sid::GLISSANDO_STYLE;
     }
 
     return SLine::get_property_style_impl(id);
@@ -142,7 +158,7 @@ bool Glissando::pitch_steps(const Spanner *spanner, loia::Vec<int> &pitch_offset
     pitch_offsets.clear();
     if (glissando_style == GlissandoStyle::DIATONIC) {
         // Obey harp pedal diagrams if on a harp staff
-        if (glissando->is_harp_gliss().value_or(false)) {
+        if (glissando->is_harp_gliss()) {
             HarpPedalDiagram *hd = spanner->origin_part()->current_harp_diagram(spanner->tick());
             static constexpr int default_tpcs[] = {14, 16, 18, 13, 15, 17, 19};
             loia::FlatSet<int> playable_tpcs = hd ? hd->playable_tpcs() : loia::FlatSet<int>::from_span(default_tpcs);

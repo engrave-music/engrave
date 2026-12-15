@@ -772,7 +772,6 @@ private:
 
     M_PROPERTY(loia::String, text, set_text)
     M_PROPERTY(GlissandoType, glissando_type, set_glissando_type)
-    M_PROPERTY(GlissandoStyle, glissando_style, set_glissando_style)
     M_PROPERTY(bool, glissando_shift, set_glissando_shift)
     M_PROPERTY(loia::String, font_face, set_font_face)
     M_PROPERTY(double, font_size, set_font_size)
@@ -796,9 +795,12 @@ public:
 
     static Note *guess_initial_note(Chord *chord);
 
-    inline loia::Optional<bool> is_harp_gliss() const { return is_harp_gliss_; }
+    bool is_harp_gliss() const;
+    GlissandoStyle glissando_style() const;
 
-    inline void set_is_harp_gliss(loia::Optional<bool> v) { is_harp_gliss_ = v; }
+    inline void set_glissando_style(GlissandoStyle v) { glissando_style_value = v; }
+
+    inline GlissandoStyle authored_glissando_style() const noexcept { return glissando_style_value; }
 
     const loia::Vec<LineSegmentDataBase> &glissando_segments() const;
     LineSegmentDataBase *glissando_segment_at(loia::usize idx);
@@ -813,8 +815,7 @@ public:
     static bool pitch_steps(const Spanner *spanner, loia::Vec<int> &pitch_offsets);
 
 private:
-
-    loia::Optional<bool> is_harp_gliss_ = loia::nullopt;
+    GlissandoStyle glissando_style_value = GlissandoStyle::CHROMATIC;
 };
 
 inline Glissando *to_glissando(EngravingObject *e) {

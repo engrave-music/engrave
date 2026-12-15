@@ -1,6 +1,7 @@
 module engrave.api.internal;
 
 import loia;
+import engrave.base;
 import engrave.score.types;
 import engrave.score.dom;
 import engrave.score.editing;
@@ -57,6 +58,14 @@ Result<void> expand(AddMarking &mark) {
     return {};
 }
 
+Result<loia::String> marking_xml_text(loia::StrView text, bool rich) {
+    if (rich) {
+        if (!engrave::base::is_valid_xml_fragment(text)) return invalid("rich text must be a valid XML fragment");
+        return loia::String(text);
+    }
+    return engrave::score::TextBase::plain_to_xml_text(text);
+}
+
 Result<void> check_fields(const AddMarking &mark, loia::StrView line, bool paired) {
     const auto &type = mark.type;
     const bool endpoints = !line.empty() || paired;
@@ -65,7 +74,8 @@ Result<void> check_fields(const AddMarking &mark, loia::StrView line, bool paire
     const bool articulation = type == "articulation" || type == "ornament";
     const bool subtype = clef || type == "arpeggio" || type == "tremolo" || type == "barline" || line == "HairPin" || line == "Ottava" ||
                          line == "Trill" || line == "Glissando";
-    const bool text = type == "dynamic" || type == "text" || type == "harmony" || lyric || line == "Glissando" || line == "TextLine";
+    const bool text =
+        type == "dynamic" || type == "text" || type == "harmony" || type == "tempo" || lyric || line == "Glissando" || line == "TextLine";
 
     struct Field {
         loia::StrView name;
@@ -84,6 +94,7 @@ Result<void> check_fields(const AddMarking &mark, loia::StrView line, bool paire
                              type == "dynamic" || line == "HairPin" || (type == "text" && mark.kind && *mark.kind == "expression")},
                             {"subtype", mark.subtype.has_value(), subtype},
                             {"text", mark.text.has_value(), text},
+                            {"rich", mark.rich, text},
                             {"clef", mark.clef.has_value(), clef},
                             {"verse", mark.verse.has_value(), lyric},
                             {"syllabic", mark.syllabic.has_value(), lyric},
@@ -117,7 +128,11 @@ Result<Step> prepare_line(EditContext &context, const AddMarking &mark, loia::St
         const auto subtype = mark.subtype.value_or("straight");
         if (subtype != "straight" && subtype != "wavy") return invalid("invalid glissando subtype");
         props.emplace_back("GLISS_TYPE", Enum{subtype == "straight" ? "0" : "1"});
-        if (mark.text) props.emplace_back("GLISS_TEXT", *mark.text);
+        if (mark.text) {
+            auto xml = marking_xml_text(mark.text->view(), mark.rich);
+            if (!xml) return loia::Unexpected(xml.error());
+            props.emplace_back("GLISS_TEXT", loia::move(*xml));
+        }
     } else if (name == "Trill" || name == "Ottava") {
         const bool trill = name == "Trill";
         const auto subtype = mark.subtype.value_or(trill ? "trill" : "8va");
@@ -131,7 +146,11 @@ Result<Step> prepare_line(EditContext &context, const AddMarking &mark, loia::St
         if (i == count) return invalid(loia::format("invalid {} subtype", name));
         props.emplace_back(trill ? "TRILL_TYPE" : "OTTAVA_TYPE", loia::i64(i));
     }
-    if (mark.text && name == "TextLine") props.emplace_back(loia::String(name_of(Pid::BEGIN_TEXT)), *mark.text);
+    if (mark.text && name == "TextLine") {
+        auto xml = marking_xml_text(mark.text->view(), mark.rich);
+        if (!xml) return loia::Unexpected(xml.error());
+        props.emplace_back(loia::String(name_of(Pid::BEGIN_TEXT)), loia::move(*xml));
+    }
     append_overrides(props, mark);
     if (loia::holds_alternative<MeasureIndex>(*mark.end))
         return prepare(context, AddSpannerToBarEnd{loia::String(name), *mark.start, {*mark.end}, loia::move(props)});
@@ -290,15 +309,57 @@ Result<Step> prepare(EditContext &context, const AddMarking &op) {
     if (!line.empty()) return prepare_line(context, mark, line);
     if (paired) return paired_tremolo(context, mark, tremolo);
     if (type == "barline") return barline(context, mark);
-    if (type == "clef" || type == "lyric") {
+    if (type == "clef" || type == "lyric" || type == "tempo") {
         auto target = context.target(*mark.anchor, "anchor", Selector::POSITION);
         if (!target) return loia::Unexpected(target.error());
         if (type == "clef") {
             const auto &name = mark.clef ? *mark.clef : mark.value ? *mark.value : *mark.subtype;
             return prepare_clef(context, *target, name, mark.props);
         }
+        if (type == "tempo") {
+            if (!mark.text || mark.text->empty()) return invalid("tempo needs text");
+            if (mark.rich && !engrave::base::is_valid_xml_fragment(mark.text->view()))
+                return invalid("rich text must be a valid XML fragment");
+            auto checked = settings(mark.props, "Tempo");
+            if (!checked) return loia::Unexpected(checked.error());
+            return [target = *target, text = *mark.text, rich = mark.rich,
+                    props = loia::move(*checked)](EditContext &context) -> Result<void> {
+                engrave::score::Segment *segment = nullptr;
+                if (target.is_position()) {
+                    const auto at = context.position(target);
+                    if (!at) return loia::Unexpected(at.error());
+                    const auto found = context.segment(*at, target, false);
+                    if (!found) return loia::Unexpected(found.error());
+                    if (!(*found)->is_chord_rest_type()) return invalid("anchor: a ChordRest segment is required");
+                    segment = *found;
+                } else {
+                    const auto found = context.chord_rest_at(target);
+                    if (!found) return loia::Unexpected(found.error());
+                    segment = (*found)->segment();
+                }
+                auto *tempo = Factory::create_tempo_text(segment);
+                auto guard = loia::make_defer([tempo] { delete tempo; });
+                tempo->set_track(0);
+                tempo->set_follow_text(true);
+                if (rich) {
+                    if (auto ok = tempo->set_rich_text(engrave::score::RichText{text.view()}); !ok)
+                        return loia::Unexpected(loia::move(ok.error()));
+                } else {
+                    tempo->set_plain_text(engrave::score::PlainText{text.view()});
+                }
+                for (const Setting &setting : props) set_setting(*tempo, setting);
+                engrave::score::Score *score = segment->score();
+                guard.dismiss();
+                score->add_element_linked(tempo);
+                if (auto warning = tempo->update_tempo_with_diagnostic()) {
+                    context.warn(loia::move(warning->message));
+                }
+                context.created(tempo);
+                return {};
+            };
+        }
         if (!mark.text) return invalid("lyric needs text");
-        return prepare_lyric(context, *target, *mark.text, {mark.verse, mark.syllabic, mark.melisma}, mark.props);
+        return prepare_lyric(context, *target, *mark.text, {mark.verse, mark.syllabic, mark.melisma}, mark.props, mark.rich);
     }
 
     Add add{*mark.anchor};
@@ -308,7 +369,11 @@ Result<Step> prepare(EditContext &context, const AddMarking &op) {
         add.type = "Dynamic";
         const bool known = TConv::dynamic_valid(*mark.value);
         add.props.emplace_back("DYNAMIC_TYPE", Enum{known ? *mark.value : loia::String("other-dynamics")});
-        if (!known || mark.text) add.props.emplace_back("text", mark.text.value_or(*mark.value));
+        if (!known || mark.text) {
+            auto xml = marking_xml_text(mark.text.value_or(*mark.value).view(), mark.rich);
+            if (!xml) return loia::Unexpected(xml.error());
+            add.props.emplace_back("text", loia::move(*xml));
+        }
     } else if (type == "articulation" || type == "ornament" || type == "fermata") {
         const bool fermata = type == "fermata";
         const bool ornament = type == "ornament" || mark.ornament.value_or(false);
@@ -321,7 +386,9 @@ Result<Step> prepare(EditContext &context, const AddMarking &op) {
         if (!mark.text || mark.text->empty()) return invalid("text is required");
         add.type = type == "harmony" ? loia::String("Harmony") : loia::String(text_name(mark.kind.value_or("staff_text")));
         if (add.type.empty()) return invalid("unknown text kind");
-        add.props.emplace_back("text", *mark.text);
+        auto xml = marking_xml_text(mark.text->view(), mark.rich);
+        if (!xml) return loia::Unexpected(xml.error());
+        add.props.emplace_back("text", loia::move(*xml));
     } else if (type == "arpeggio") {
         add.type = "Arpeggio";
         const auto name = mark.subtype.value_or("normal");

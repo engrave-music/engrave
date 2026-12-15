@@ -182,6 +182,7 @@ MODULE_DEPS = {
         ":engraving_dom_infra_pool",
         ":engraving_dom_object",
         ":engraving_types_iface",
+        "//engrave/api:engrave_api",
         "//engrave/base:muse_draw_iface",
         "//engrave/base:muse_global_iface",
         "//engrave/base:muse_mpe_iface",
@@ -370,6 +371,7 @@ MODULE_DEPS = {
         ":engraving_dom_measure",
         ":engraving_dom_object",
         ":engraving_types_iface",
+        "//engrave/api:engrave_api",
         "//engrave/base:muse_draw_iface",
         "//engrave/base:muse_global_iface",
         "//engrave/base:muse_mpe_iface",
@@ -1220,6 +1222,7 @@ SRC_IMPORTS = {
             "loia",
         ],
         "dom/textbase.cpp": [
+            "engrave",
             "engrave.base",
             "engrave.draw",
             "engrave.io.mscx",
@@ -2835,6 +2838,7 @@ SRC_IMPORTS = {
             "loia",
         ],
         "dom/tempotext.cpp": [
+            "engrave",
             "engrave.base",
             "engrave.draw",
             "engrave.score.dom:chord_note",

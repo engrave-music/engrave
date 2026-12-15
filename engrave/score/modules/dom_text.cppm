@@ -28,6 +28,7 @@ module;
 export module engrave.score.dom:text;
 
 import loia;
+import engrave;
 import engrave.base;
 import engrave.draw;
 import engrave.mpe;
@@ -458,6 +459,20 @@ enum class TempoTextType : signed char {
     TEMPO_PRIMO,
 };
 
+struct TempoBeat {
+    DurationType beat_unit = DurationType::V_QUARTER;
+    loia::u8 dots = 0;
+};
+
+struct TempoMark {
+    DurationType beat_unit = DurationType::V_QUARTER;
+    loia::u8 dots = 0;
+    loia::Optional<double> rate_bpm;
+    loia::Optional<TempoBeat> relative;
+    loia::Optional<loia::String> display;
+    bool follow_text = false;
+};
+
 //-------------------------------------------------------------------
 //   @@ TempoText
 ///    Tempo marker which determines the midi tempo.
@@ -514,7 +529,10 @@ public:
 
     inline void set_follow_text(bool v) { follow_text_ = v; }
 
-    void update_tempo();
+    bool update_tempo();
+    loia::Optional<engrave::Diagnostic> update_tempo_with_diagnostic();
+    engrave::Result<void> set_tempo_mark(const TempoMark &mark);
+    void set_plain_text_impl(PlainText text);
     loia::String readable_text() const;
 
     TDuration duration() const;
@@ -538,6 +556,7 @@ protected:
     double relative_ = 0.0;
     bool is_relative_ = false;
     bool align_right_of_rehearsal_mark_ = true;
+    loia::Optional<TDuration> beat_duration_;
 };
 
 inline TempoText *to_tempo_text(EngravingObject *e) {

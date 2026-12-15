@@ -178,6 +178,8 @@ void Dynamic::set_dynamic_type(const loia::String &tag) {
     set_xml_text(dynamic_info.second);
 }
 
+void Dynamic::set_plain_text_impl(PlainText text) { TextBase::set_plain_text_impl(text); }
+
 loia::Pair<DynamicType, loia::String> Dynamic::parse_dynamic_text(const loia::String &tag) const {
     const loia::StrView text = tag.view();
     constexpr loia::StrView symbols = "fmnprsz";
