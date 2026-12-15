@@ -1735,15 +1735,6 @@ struct CmdState {
 
     bool excerpts_changed = false;
     bool instruments_changed = false;
-    MsError error = MsError::MS_NO_ERROR;
-    bool error_is_warning = false;
-
-    inline void set_error(MsError err, bool is_warning = false) {
-        error = err;
-        error_is_warning = is_warning;
-    }
-
-    inline void clear_error() { set_error(MsError::MS_NO_ERROR, false); }
 
     void reset();
 
@@ -1765,10 +1756,6 @@ struct CmdState {
 
     inline staff_idx_t end_staff() const { return end_staff_; }
 
-    void delete_later(EngravingObject *e);
-    loia::Vec<EngravingObject *> take_postponed_deletions();
-    void flush_postponed_deletions();
-
     inline bool locked() const { return locked_; }
 
     inline void lock() { locked_ = true; }
@@ -1787,7 +1774,6 @@ private:
     const MeasureBase *mb_ = nullptr;
     bool one_element_ = true;
     bool one_measure_base_ = true;
-    loia::Vec<EngravingObject *> postponed_deletions_;
 
     bool locked_ = false;
 };

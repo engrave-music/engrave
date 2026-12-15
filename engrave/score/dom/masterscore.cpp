@@ -4,6 +4,7 @@ module;
 module engrave.score.dom;
 
 import loia;
+import engrave;
 import engrave.base;
 import engrave.draw;
 import engrave.score.types;
@@ -74,7 +75,6 @@ MasterScore::MasterScore(const EngravingServices &services, const MStyle &s) : M
 
 MasterScore::~MasterScore() {
     (*mutation_session_)->cleanup_detached();
-    cmd_state_.flush_postponed_deletions();
     engrave::base::delete_all(excerpts_);
     excerpts_.clear();
     delete expanded_repeat_list_;
@@ -422,7 +422,7 @@ void MasterScore::set_playback_score(Score *score) {
 //    If measure is zero, append new MeasureBase.
 //---------------------------------------------------------
 
-MeasureBase *MasterScore::insert_measure(MeasureBase *before_measure, const InsertMeasureOptions &options) {
+engrave::Result<MeasureBase *> MasterScore::insert_measure(MeasureBase *before_measure, const InsertMeasureOptions &options) {
     Fraction tick;
     if (before_measure) {
         if (before_measure->is_measure()) {
@@ -432,8 +432,7 @@ MeasureBase *MasterScore::insert_measure(MeasureBase *before_measure, const Inse
             }
             for (loia::usize staff_idx = 0; staff_idx < nstaves(); ++staff_idx) {
                 if (to_measure(before_measure)->is_measure_repeat_group_with_prev_m(staff_idx)) {
-                    cmd_state().set_error(MsError::CANNOT_SPLIT_MEASURE_REPEAT);
-                    return nullptr;
+                    return edit_rejected(MsError::CANNOT_SPLIT_MEASURE_REPEAT);
                 }
             }
         }

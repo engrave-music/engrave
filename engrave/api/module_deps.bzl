@@ -265,6 +265,7 @@ SRC_IMPORTS = {
             "engrave.api.internal",
             "engrave.base",
             "engrave.score.dom",
+            "engrave.score.editing",
             "loia",
         ],
         "api/ops/spanners.cpp": [
@@ -278,6 +279,7 @@ SRC_IMPORTS = {
             "engrave.api.internal",
             "engrave.base",
             "engrave.score.dom",
+            "engrave.score.editing",
             "engrave.score.types",
             "loia",
         ],

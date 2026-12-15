@@ -26,6 +26,7 @@ module;
 export module engrave.score.dom:infra_rhythm;
 
 import loia;
+import engrave;
 import engrave.base;
 import engrave.draw;
 import engrave.mpe;
@@ -810,7 +811,7 @@ public:
     inline void set_track(track_idx_t val) { track_ = val; }
 
     void read(const Segment *fs, const Segment *ls);
-    bool write(Score *, const Fraction &, WrittenChordMap *written_chords = nullptr) const;
+    engrave::Result<void> write(Score *, const Fraction &, WrittenChordMap *written_chords = nullptr) const;
 
     void append_gap(const Fraction &, Score *score);
     bool truncate(const Fraction &);
@@ -848,7 +849,7 @@ struct ScoreRange {
 
     ~ScoreRange();
     void read(Segment *first, Segment *last, bool read_spanner = true);
-    bool write(Score *, const Fraction &) const;
+    engrave::Result<void> write(Score *, const Fraction &) const;
     Fraction ticks() const;
 
     inline Segment *first() const { return first_; }

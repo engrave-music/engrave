@@ -328,7 +328,7 @@ void Excerpt::create_excerpt(Excerpt *excerpt) {
     MeasureBase *score_measure = score->first();
 
     if ((!score_measure || !score_measure->is_v_box()) && (!master_measure || !master_measure->exclude_from_other_parts())) {
-        score->insert_box(ElementType::VBOX, score_measure);
+        loia::ignore = score->insert_box(ElementType::VBOX, score_measure);
         score_measure = score->first();
     }
 

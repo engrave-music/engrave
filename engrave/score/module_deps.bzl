@@ -131,6 +131,7 @@ MODULE_DEPS = {
     "engraving_dom_infra_id": [
         ":engraving_dom_fwd",
         ":engraving_types_iface",
+        "//engrave/api:engrave_api",
         "//engrave/base:muse_draw_iface",
         "//engrave/base:muse_global_iface",
         "//engrave/base:muse_mpe_iface",
@@ -149,6 +150,7 @@ MODULE_DEPS = {
         ":engraving_dom_fwd",
         ":engraving_dom_infra_id",
         ":engraving_types_iface",
+        "//engrave/api:engrave_api",
         "//engrave/base:muse_draw_iface",
         "//engrave/base:muse_global_iface",
         "//engrave/base:muse_mpe_iface",
@@ -314,6 +316,7 @@ MODULE_DEPS = {
         ":engraving_dom_page_layout",
         ":engraving_dom_parts",
         ":engraving_types_iface",
+        "//engrave/api:engrave_api",
         "//engrave/base:muse_draw_iface",
         "//engrave/base:muse_global_iface",
         "//engrave/base:muse_mpe_iface",
@@ -381,6 +384,7 @@ MODULE_DEPS = {
     "engraving_editing_notation": [
         ":engraving_dom_iface",
         ":engraving_types_iface",
+        "//engrave/api:engrave_api",
         "//engrave/base:muse_global_iface",
         "@loia",
     ],
@@ -393,6 +397,7 @@ MODULE_DEPS = {
     "engraving_editing_structure": [
         ":engraving_dom_iface",
         ":engraving_types_iface",
+        "//engrave/api:engrave_api",
         "//engrave/base:muse_global_iface",
         "@loia",
     ],
@@ -714,6 +719,7 @@ MODULE_IMPL_DEPS = {
         ":engraving_dom_iface",
         ":engraving_editing_iface",
         ":engraving_types_iface",
+        "//engrave/api:engrave_api",
         "//engrave/base:muse_draw_iface",
         "//engrave/base:muse_global_iface",
         "@loia",
@@ -1023,6 +1029,7 @@ SRC_IMPORTS = {
             "loia",
         ],
         "dom/masterscore.cpp": [
+            "engrave",
             "engrave.base",
             "engrave.draw",
             "engrave.io.mscx",
@@ -1088,6 +1095,7 @@ SRC_IMPORTS = {
             "loia",
         ],
         "dom/range.cpp": [
+            "engrave",
             "engrave.base",
             "engrave.draw",
             "engrave.score.dom",
@@ -1302,6 +1310,7 @@ SRC_IMPORTS = {
             "loia",
         ],
         "editing/editelement.cpp": [
+            "engrave",
             "engrave.base",
             "engrave.draw",
             "engrave.score.dom",
@@ -1310,6 +1319,7 @@ SRC_IMPORTS = {
             "loia",
         ],
         "editing/editmeasureops.cpp": [
+            "engrave",
             "engrave.base",
             "engrave.draw",
             "engrave.score.dom",
@@ -3704,9 +3714,32 @@ SRC_IMPORTS = {
             "engrave.score.types",
             "loia",
         ],
+        "editing/editharmony.cpp": [
+            "engrave",
+            "engrave.base",
+            "engrave.score.dom",
+            "engrave.score.editing",
+            "engrave.score.types",
+            "loia",
+        ],
         "editing/editkeysig.cpp": [
             "engrave.base",
             "engrave.draw",
+            "engrave.score.dom",
+            "engrave.score.editing",
+            "engrave.score.types",
+            "loia",
+        ],
+        "editing/editlyrics.cpp": [
+            "engrave",
+            "engrave.base",
+            "engrave.score.dom",
+            "engrave.score.editing",
+            "engrave.score.types",
+            "loia",
+        ],
+        "editing/editmeasurelength.cpp": [
+            "engrave",
             "engrave.score.dom",
             "engrave.score.editing",
             "engrave.score.types",
@@ -3768,6 +3801,13 @@ SRC_IMPORTS = {
             "engrave.score.types",
             "loia",
         ],
+        "editing/editrestsplit.cpp": [
+            "engrave",
+            "engrave.score.dom",
+            "engrave.score.editing",
+            "engrave.score.types",
+            "loia",
+        ],
         "editing/editspanner.cpp": [
             "engrave.base",
             "engrave.draw",
@@ -3817,6 +3857,7 @@ SRC_IMPORTS = {
             "loia",
         ],
         "editing/edittimesig.cpp": [
+            "engrave",
             "engrave.base",
             "engrave.draw",
             "engrave.score.dom",
@@ -3875,6 +3916,12 @@ SRC_IMPORTS = {
         "editing/reset.cpp": [
             "engrave.base",
             "engrave.draw",
+            "engrave.score.dom",
+            "engrave.score.editing",
+            "engrave.score.types",
+            "loia",
+        ],
+        "editing/rhythmverify.cpp": [
             "engrave.score.dom",
             "engrave.score.editing",
             "engrave.score.types",

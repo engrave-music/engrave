@@ -2,6 +2,7 @@
 export module engrave.score.editing:notation;
 
 import loia;
+import engrave;
 import engrave.base;
 import engrave.score.types;
 import engrave.score.dom;
@@ -88,6 +89,54 @@ struct Navigation {
 struct NoteInput {
     static Note *add_note_to_chord(Score *score, Chord *chord, const NoteVal &note_val, bool force_accidental = false,
                                    const loia::FlatSet<SymId> &articulation_ids = {});
+};
+
+struct PropertySetting {
+    Pid pid = Pid::END;
+    PropertyValue value;
+};
+
+struct SplitRests {
+    loia::Vec<Rest *> left;
+    loia::Vec<Rest *> right;
+    Segment *start_segment = nullptr;
+};
+
+struct EditRests {
+    static bool has_authored_attachments(const Rest &target);
+    static ChordRest *covering(Measure &measure, const Fraction &tick, track_idx_t track);
+    static loia::Optional<Fraction> split_duration(const Fraction &length, const Fraction &unit);
+    static engrave::Result<SplitRests> split_at(Measure &measure, const Fraction &tick, track_idx_t track, Rest *covering, Tuplet *tuplet);
+};
+
+struct LyricSpec {
+    loia::String xml_text;
+    loia::Optional<int> verse;
+    LyricsSyllabic syllabic = LyricsSyllabic::SINGLE;
+    Fraction melisma{0, 1};
+    loia::Span<const PropertySetting> props;
+};
+
+struct EditLyrics {
+    static constexpr int max_verses = 64;
+    static engrave::Result<Lyrics *> insert(ChordRest &cr, const LyricSpec &spec);
+};
+
+struct HarmonySpec {
+    loia::Span<const PropertySetting> props;
+    Segment *existing_segment = nullptr;
+    bool create_missing_segment = false;
+};
+
+struct HarmonyAdded {
+    Harmony *harmony = nullptr;
+    Segment *created_segment = nullptr;
+    loia::Vec<engrave::Diagnostic> warnings;
+};
+
+struct EditHarmony {
+    static engrave::Result<void> validate_initial_text(loia::StrView raw_text);
+    static engrave::Result<HarmonyAdded> create(Measure &measure, Fraction rtick, track_idx_t track, const HarmonySpec &spec);
 };
 
 struct Transpose {

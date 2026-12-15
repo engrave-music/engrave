@@ -473,7 +473,7 @@ TEST("Read/NormalizeRepairsGraceTieTicksAndInvalidLyricMelismas") {
 
         const Fraction old_tick = tie->tick();
         master.mutation_session()->begin();
-        master.insert_measure(measure);
+        REQUIRE(master.insert_measure(measure));
         const auto count = layout_count(master);
         normalize_score(master);
         CHECK(before->tick() > old_tick);

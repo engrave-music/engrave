@@ -1369,9 +1369,9 @@ TEST("ScoreCheckpointTest/RollbackWithPreExistingDetachedRootsFromNormalization"
         REQUIRE(orphan != nullptr);
         REQUIRE(orphan->pool_kind() == DomPoolKind::AuthoredPool);
         const DomId orphan_id = orphan->dom_id();
-        defer_root(*orphan, master.eid_register()->enroll(*orphan));
+        master.mutation_session()->retire_source(*orphan, master.eid_register()->enroll(*orphan));
         REQUIRE(master.dom_pool()->total_live() == baseline_live + 1);
-        REQUIRE(!master.mutation_session()->detached_roots.empty());
+        REQUIRE(master.mutation_session()->detached().has_sources());
 
         const auto res = (*doc)->edit(make_batch(engrave::InsertMeasures{loia::nullopt, 1}, runtime_fail_op(0)), engrave::EditOptions{});
         REQUIRE(res, "{}", res.error().message.c_str());
@@ -1381,7 +1381,7 @@ TEST("ScoreCheckpointTest/RollbackWithPreExistingDetachedRootsFromNormalization"
         CHECK(master.dom_pool()->get_object(orphan_id) == nullptr);
         CHECK(master.dom_pool()->total_live() == baseline_live);
         CHECK(master.eid_register()->size() == baseline_eids);
-        CHECK(master.mutation_session()->detached_roots.empty());
+        CHECK(!master.mutation_session()->detached().has_sources());
         master.ensure_layout();
         REQUIRE(master.sanity_check().has_value());
     }
@@ -1406,12 +1406,12 @@ TEST("ScoreCheckpointTest/RollbackWithPreExistingDetachedRootsFromNormalization"
             master.mutation_session()->begin();
             mutate_excerpt_membership(orig_ex0, false);
             REQUIRE(master.excerpts().size() == baseline_excerpts - 1);
-            REQUIRE(!master.mutation_session()->detached_roots.empty());
+            REQUIRE(master.mutation_session()->detached().has_sources());
 
             // Force a full layout pass mid-batch; CmdStateLocker::~CmdStateLocker calls cleanup_detached().
             master.set_layout_all();
             master.ensure_layout();
-            CHECK(!master.mutation_session()->detached_roots.empty());
+            CHECK(master.mutation_session()->detached().has_sources());
 
             loia::move(cp).rollback(master);
             master.mutation_session()->end_for_rollback();
@@ -1486,7 +1486,8 @@ TEST("ScoreCheckpointTest/RollbackWithPendingLayoutPostponedDeletions") {
         CHECK(lds->dom_pool().get_object(mid_layout_id) == nullptr);
         CHECK(lds->dom_pool().total_live() == 0u);
         CHECK(master.dom_pool()->total_live() == baseline_authored_live);
-        CHECK(master.cmd_state().take_postponed_deletions().empty());
+        CHECK(!master.mutation_session()->detached().has_layout());
+        CHECK(!master.mutation_session()->detached().has_sources());
         master.ensure_layout();
         REQUIRE(master.sanity_check().has_value());
     }

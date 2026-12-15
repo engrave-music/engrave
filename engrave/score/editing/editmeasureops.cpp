@@ -6,6 +6,7 @@ module;
 module engrave.score.dom;
 
 import loia;
+import engrave;
 import engrave.base;
 import engrave.draw;
 import engrave.score.types;
@@ -189,20 +190,17 @@ void Score::delete_measures(MeasureBase *mb_start, MeasureBase *mb_end, bool pre
 //    (and add to all linked scores)
 //    if inserting Box, add to local score only
 
-MeasureBase *Score::insert_measure(ElementType type, MeasureBase *before_measure, const InsertMeasureOptions &options) {
-    MeasureBase *local_insert_measure_base = nullptr;
+engrave::Result<MeasureBase *> Score::insert_measure(ElementType type, MeasureBase *before_measure, const InsertMeasureOptions &options) {
     if (type == ElementType::MEASURE) {
-        if (MeasureBase *master_insert_measure = master_score()->insert_measure(before_measure, options)) {
-            local_insert_measure_base = tick2measure(master_insert_measure->tick());
-        }
-    } else {
-        local_insert_measure_base = insert_box(type, before_measure, options);
+        auto master_insert_measure = master_score()->insert_measure(before_measure, options);
+        if (!master_insert_measure) return loia::Unexpected(loia::move(master_insert_measure.error()));
+        if (!*master_insert_measure) return nullptr;
+        return static_cast<MeasureBase *>(tick2measure((*master_insert_measure)->tick()));
     }
-
-    return local_insert_measure_base;
+    return insert_box(type, before_measure, options);
 }
 
-MeasureBase *Score::insert_box(ElementType type, MeasureBase *before_measure, const InsertMeasureOptions &options) {
+engrave::Result<MeasureBase *> Score::insert_box(ElementType type, MeasureBase *before_measure, const InsertMeasureOptions &options) {
     const bool is_frame = type == ElementType::FBOX || type == ElementType::HBOX || type == ElementType::TBOX || type == ElementType::VBOX;
     if (!is_frame) {
         return nullptr;
@@ -211,7 +209,7 @@ MeasureBase *Score::insert_box(ElementType type, MeasureBase *before_measure, co
     return this->insert_box(to_measure_base(Factory::create_item(type, dummy())), before_measure, options);
 }
 
-MeasureBase *Score::insert_box(MeasureBase *box, MeasureBase *before_measure, const InsertMeasureOptions &options) {
+engrave::Result<MeasureBase *> Score::insert_box(MeasureBase *box, MeasureBase *before_measure, const InsertMeasureOptions &options) {
     IF_ASSERT_FAILED(box) { return nullptr; }
 
     ElementType type = box->type();
@@ -234,8 +232,7 @@ MeasureBase *Score::insert_box(MeasureBase *box, MeasureBase *before_measure, co
             }
             for (loia::usize staff_idx = 0; staff_idx < nstaves(); ++staff_idx) {
                 if (m->is_measure_repeat_group_with_prev_m(staff_idx)) {
-                    if (auto *master = master_score()) master->cmd_state().set_error(MsError::CANNOT_SPLIT_MEASURE_REPEAT);
-                    return nullptr;
+                    return edit_rejected(MsError::CANNOT_SPLIT_MEASURE_REPEAT);
                 }
             }
         } else {
@@ -342,14 +339,14 @@ static bool ends_authored_system(const MeasureBase &measure) {
     return measure.line_break() || measure.page_break() || measure.section_break() || (measure.next() && !measure.next()->is_measure());
 }
 
-void Score::change_bar_line_type(BarLine *bl, BarLineType bar_type, bool all_staves, bool replace) {
+engrave::Result<void> Score::change_bar_line_type(BarLine *bl, BarLineType bar_type, bool all_staves, bool replace) {
     if (bar_type == bl->bar_line_type()) {
-        return;
+        return {};
     }
 
     Measure *m = bl->measure();
     if (!m) {
-        return;
+        return {};
     }
 
     bool keep_start_repeat = false;
@@ -357,7 +354,7 @@ void Score::change_bar_line_type(BarLine *bl, BarLineType bar_type, bool all_sta
     if (bar_type == BarLineType::START_REPEAT && bl->segment()->segment_type() != SegmentType::BEGIN_BAR_LINE) {
         m = m->next_measure();
         if (!m) { // we were in last measure
-            return;
+            return {};
         }
     } else if (bl->bar_line_type() == BarLineType::START_REPEAT) {
         const Measure *prev = m->prev_measure();
@@ -370,17 +367,17 @@ void Score::change_bar_line_type(BarLine *bl, BarLineType bar_type, bool all_sta
                     }
                 }
             }
-            return;
+            return {};
         }
 
         m = m->prev_measure_mm();
         if (!m) {
-            return;
+            return {};
         }
 
         bl = const_cast<BarLine *>(m->end_bar_line());
         if (!bl) {
-            return;
+            return {};
         }
 
         if (bar_type == BarLineType::END_REPEAT) {
@@ -421,17 +418,17 @@ void Score::change_bar_line_type(BarLine *bl, BarLineType bar_type, bool all_sta
                     if (m_score->style().style_b(Sid::CREATE_MULTI_MEASURE_RESTS)) {
                         m2 = m_score->tick2measure_mm(m2->tick());
                         if (!m2) {
-                            return;
+                            return {};
                         }
                         segment = m2->ensure_segment(segment->segment_type(), segment->tick());
                         m2 = m2->is_mm_rest() ? m2->mm_rest_last() : m2;
                         if (!m2) {
-                            return;
+                            return {};
                         }
                     } else {
                         m2 = m_score->tick2measure(m2->tick());
                         if (!m2) {
-                            return;
+                            return {};
                         }
                         segment = m2->ensure_segment(segment->segment_type(), segment->tick());
                     }
@@ -521,8 +518,7 @@ void Score::change_bar_line_type(BarLine *bl, BarLineType bar_type, bool all_sta
         case BarLineType::START_REPEAT: {
             for (loia::usize staff_idx = 0; staff_idx < m2->score()->nstaves(); ++staff_idx) {
                 if (m2->is_measure_repeat_group_with_prev_m(staff_idx)) {
-                    if (auto *master = m2->score()->master_score()) master->cmd_state().set_error(MsError::CANNOT_SPLIT_MEASURE_REPEAT);
-                    return;
+                    return edit_rejected(MsError::CANNOT_SPLIT_MEASURE_REPEAT);
                 }
             }
             for (Score *lscore : m2->score()->score_list()) {
@@ -539,8 +535,7 @@ void Score::change_bar_line_type(BarLine *bl, BarLineType bar_type, bool all_sta
         case BarLineType::END_REPEAT: {
             for (loia::usize staff_idx = 0; staff_idx < m2->score()->nstaves(); ++staff_idx) {
                 if (m2->is_measure_repeat_group_with_next_m(staff_idx)) {
-                    if (auto *master = m2->score()->master_score()) master->cmd_state().set_error(MsError::CANNOT_SPLIT_MEASURE_REPEAT);
-                    return;
+                    return edit_rejected(MsError::CANNOT_SPLIT_MEASURE_REPEAT);
                 }
             }
             for (Score *lscore : m2->score()->score_list()) {
@@ -557,8 +552,7 @@ void Score::change_bar_line_type(BarLine *bl, BarLineType bar_type, bool all_sta
         case BarLineType::END_START_REPEAT: {
             for (loia::usize staff_idx = 0; staff_idx < m2->score()->nstaves(); ++staff_idx) {
                 if (m2->is_measure_repeat_group_with_next_m(staff_idx)) {
-                    if (auto *master = m2->score()->master_score()) master->cmd_state().set_error(MsError::CANNOT_SPLIT_MEASURE_REPEAT);
-                    return;
+                    return edit_rejected(MsError::CANNOT_SPLIT_MEASURE_REPEAT);
                 }
             }
             for (Score *lscore : m2->score()->score_list()) {
@@ -575,6 +569,7 @@ void Score::change_bar_line_type(BarLine *bl, BarLineType bar_type, bool all_sta
     }
 
     update_play_count_text(m);
+    return {};
 }
 
 //   acts on the linked scores as well
@@ -816,7 +811,7 @@ void Score::remove_measures(Measure *m1, Measure *m2, bool preserve_ties, bool m
             for (loia::usize i = m->el().size(); i > 0; --i) {
                 EngravingItem *el = m->el()[i - 1];
                 if (el && el->is_staff_type_change()) {
-                    delete_item(el);
+                    loia::ignore = delete_item(el);
                 }
             }
         }

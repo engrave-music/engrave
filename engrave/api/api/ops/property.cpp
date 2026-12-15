@@ -3,6 +3,7 @@ module engrave.api.internal;
 import loia;
 import engrave.base;
 import engrave.score.dom;
+import engrave.score.editing;
 
 namespace engrave::api {
 namespace {
@@ -58,7 +59,14 @@ Result<Step> prepare(EditContext &context, const SetProperty &op) {
         if (!object) return loia::Unexpected(object.error());
         if (auto valid = validate_setting((*object)->type_name(), {pid, value}, *object); !valid) return valid;
         if (pid == Pid::TIMESIG_ACTUAL && (*object)->is_measure())
-            return resize_measure(*engrave::score::to_measure(*object), value.value<engrave::score::Fraction>(), false);
+            return engrave::score::EditMeasure::resize(*engrave::score::to_measure(*object), value.value<engrave::score::Fraction>(),
+                                                       false);
+        if (pid == Pid::BARLINE_TYPE && (*object)->is_bar_line()) {
+            auto *bl = engrave::score::to_bar_line(*object);
+            if (bl->segment() && bl->segment()->segment_type() != engrave::score::SegmentType::BAR_LINE) {
+                return bl->score()->change_bar_line_type(bl, value.value<engrave::score::BarLineType>(), true, true);
+            }
+        }
         if (pid == Pid::TIMESIG && (*object)->is_time_sig()) {
             const auto *ts = engrave::score::to_time_sig(*object);
             const auto requested = value.value<engrave::score::Fraction>().reduced();
@@ -92,7 +100,7 @@ Result<Step> prepare(EditContext &context, const ResetProperty &op) {
         if (!object) return loia::Unexpected(object.error());
         if (pid == Pid::TIMESIG_ACTUAL && (*object)->is_measure()) {
             auto &bar = *engrave::score::to_measure(*object);
-            return resize_measure(bar, bar.timesig(), false);
+            return engrave::score::EditMeasure::resize(bar, bar.timesig(), false);
         }
         (*object)->reset_property_linked(pid);
         return {};

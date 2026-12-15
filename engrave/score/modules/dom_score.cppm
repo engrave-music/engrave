@@ -29,6 +29,7 @@ module;
 export module engrave.score.dom:score;
 
 import loia;
+import engrave;
 import engrave.base;
 import engrave.draw;
 import engrave.mpe;
@@ -350,7 +351,7 @@ public:
     void change_parent(EngravingItem *element, EngravingItem *parent, staff_idx_t input_staff, bool change_links_parents = true);
 
     void update_play_count_text(Measure *m);
-    void change_bar_line_type(BarLine *bl, BarLineType bar_type, bool all_staves, bool replace = false);
+    engrave::Result<void> change_bar_line_type(BarLine *bl, BarLineType bar_type, bool all_staves, bool replace = false);
 
     void update_instrument_change_transpositions(KeySigEvent &key, Staff *staff, const Fraction &tick);
 
@@ -393,7 +394,7 @@ public:
     Slur *add_slur(ChordRest *first_chord_rest, ChordRest *second_chord_rest, const Slur *slur_template);
     TextBase *add_text(TextStyleType type, EngravingItem *destination_element = nullptr);
 
-    void delete_item(EngravingItem *);
+    engrave::Result<void> delete_item(EngravingItem *);
     void delete_measures(MeasureBase *first_measure, MeasureBase *last_measure, bool preserve_ties = false);
     void restore_initial_key_sig_and_time_sig();
     void reconnect_slurs(MeasureBase *mb_start, MeasureBase *mb_last);
@@ -739,12 +740,12 @@ public:
         bool ignore_bar_lines = false;
     };
 
-    MeasureBase *insert_measure(ElementType type, MeasureBase *before_measure = nullptr,
-                                const InsertMeasureOptions &options = InsertMeasureOptions());
-    MeasureBase *insert_box(ElementType type, MeasureBase *before_measure = nullptr,
-                            const InsertMeasureOptions &options = InsertMeasureOptions());
-    MeasureBase *insert_box(MeasureBase *box, MeasureBase *before_measure = nullptr,
-                            const InsertMeasureOptions &options = InsertMeasureOptions());
+    engrave::Result<MeasureBase *> insert_measure(ElementType type, MeasureBase *before_measure = nullptr,
+                                                  const InsertMeasureOptions &options = InsertMeasureOptions());
+    engrave::Result<MeasureBase *> insert_box(ElementType type, MeasureBase *before_measure = nullptr,
+                                              const InsertMeasureOptions &options = InsertMeasureOptions());
+    engrave::Result<MeasureBase *> insert_box(MeasureBase *box, MeasureBase *before_measure = nullptr,
+                                              const InsertMeasureOptions &options = InsertMeasureOptions());
 
     loia::Vec<Score *> score_list();
 
@@ -1146,7 +1147,8 @@ public:
 
     inline const InstrChannel *playback_channel(const InstrChannel *c) const { return midi_mapping_[c->channel()].articulation(); }
 
-    MeasureBase *insert_measure(MeasureBase *before_measure = nullptr, const InsertMeasureOptions &options = InsertMeasureOptions());
+    engrave::Result<MeasureBase *> insert_measure(MeasureBase *before_measure = nullptr,
+                                                  const InsertMeasureOptions &options = InsertMeasureOptions());
 
     const loia::String &file_path() const;
     void set_file_path(loia::StrView path);

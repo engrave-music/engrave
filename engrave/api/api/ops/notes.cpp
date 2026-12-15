@@ -5,17 +5,6 @@ import engrave.score.dom;
 import engrave.score.editing;
 
 namespace engrave::api {
-
-bool has_authored_attachments(const engrave::score::Rest &target) {
-    for (const auto *link : target.link_list()) {
-        const auto *rest = engrave::score::to_rest(link);
-        if (!rest->lyrics().empty() || !rest->el().empty() || rest->dead_slapped() || rest->authored_beam() ||
-            !rest->authored_overrides.entries.empty())
-            return true;
-    }
-    return false;
-}
-
 namespace {
 
 using engrave::score::Chord;
@@ -90,7 +79,7 @@ Result<void> check_rhythm_span(engrave::score::Measure *bar, engrave::score::tra
             if (rhythm->end_tick() > cursor && rhythm->tuplet() != tuplet) return invalid("rhythm edit cannot cross a tuplet boundary");
             if (segment->tick() < cursor) continue;
             if (auto valid = check_source(*rhythm); !valid) return valid;
-            if (item->is_rest() && has_authored_attachments(*engrave::score::to_rest(item)))
+            if (item->is_rest() && engrave::score::EditRests::has_authored_attachments(*engrave::score::to_rest(item)))
                 return invalid("the entry would split or replace a rest with authored attachments");
         }
         if (needed <= room) return {};
@@ -99,28 +88,6 @@ Result<void> check_rhythm_span(engrave::score::Measure *bar, engrave::score::tra
     }
     if (source) return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the duration extends past the end of the score"});
     return {};
-}
-
-ChordRest *rhythm_covering(engrave::score::Measure &measure, const engrave::score::Fraction &tick, engrave::score::track_idx_t track) {
-    EngravingItem *previous = nullptr;
-    for (auto *segment = measure.first(engrave::score::SegmentType::CHORD_REST); segment && segment->tick() < tick;
-         segment = segment->next(engrave::score::SegmentType::CHORD_REST)) {
-        if (auto *item = segment->element(track)) previous = item;
-    }
-    if (!previous || !previous->is_chord_rest()) return nullptr;
-    auto *rhythm = engrave::score::to_chord_rest(previous);
-    return tick < rhythm->end_tick() ? rhythm : nullptr;
-}
-
-loia::Optional<engrave::score::Fraction> split_duration(const engrave::score::Fraction &length, const engrave::score::Fraction &unit) {
-    const auto offset = to_reduced_engine_fraction({length.numerator64(), length.denominator64()});
-    if (!offset) return loia::nullopt;
-    const auto local = *offset / unit;
-    const auto duration = to_reduced_engine_fraction({local.numerator64(), local.denominator64()});
-    // A rest can only be split at multiples of the shortest notated duration.
-    const auto shortest = engrave::score::TDuration(engrave::score::DurationType::V_1024TH).fraction();
-    if (!duration || shortest.denominator() % duration->denominator() != 0) return loia::nullopt;
-    return duration;
 }
 
 // The element a running operation works on.
@@ -245,7 +212,8 @@ Result<Step> prepare_entry(Target target, Fraction length, loia::Vec<Pitch> pitc
         }
 
         const bool interior = measure->tick() < tick && tick < measure->end_tick();
-        auto *covered = interior && (!start || !start->element(track)) ? rhythm_covering(*measure, tick, track) : nullptr;
+        auto *covered =
+            interior && (!start || !start->element(track)) ? engrave::score::EditRests::covering(*measure, tick, track) : nullptr;
         if (covered) {
             if (auto valid = check_source(*covered); !valid) return valid;
         }
@@ -278,34 +246,13 @@ Result<Step> prepare_entry(Target target, Fraction length, loia::Vec<Pitch> pitc
                 if (rhythm->end_tick() > tick && rhythm->tuplet() != tuplet) return invalid("drum entry cannot cross a tuplet boundary");
             }
         }
-        if (covering && has_authored_attachments(*covering)) return invalid("the entry would split a rest with authored attachments");
+        if (covering && engrave::score::EditRests::has_authored_attachments(*covering))
+            return invalid("the entry would split a rest with authored attachments");
         if (auto valid = check_rhythm_span(measure, track, tick, duration, tuplet); !valid) return valid;
         if (covering || open_voice) {
-            const auto begin = covering ? covering->tick() : measure->tick();
-            const auto end = covering ? covering->end_tick() : measure->end_tick();
-            const auto leading = split_duration(tick - begin, engrave::score::actual_ticks({1, 1}, tuplet, staff->time_stretch(begin)));
-            const auto trailing = split_duration(end - tick, engrave::score::actual_ticks({1, 1}, tuplet, staff->time_stretch(tick)));
-            if (!leading || !trailing) return invalid("the entry position does not split into notated rests");
-            // make_gap visits only the chord/rests at and after its start.
-            const auto visible = covering ? covering->get_property(engrave::score::Pid::VISIBLE) : engrave::score::PropertyValue{};
-            const auto color = covering ? covering->get_property(engrave::score::Pid::COLOR) : engrave::score::PropertyValue{};
-            if (covering) score->remove_element_linked(covering);
-            const auto left = score->set_rests(begin, track, *leading, true, tuplet);
-            if (left.empty()) return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine could not enter the leading rest"});
-            const auto right = score->set_rests(tick, track, *trailing, true, tuplet);
-            if (right.empty()) return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine could not enter the trailing rest"});
-            // Empty secondary voices normally start with implicit gaps. This split
-            // authors the leading silence so normalization retains it as a rest.
-            for (auto *rest : left) rest->set_gap(false);
-            if (covering) {
-                for (const auto *side : loia::Array{&left, &right}) {
-                    for (auto *rest : *side) {
-                        rest->change_property(engrave::score::Pid::VISIBLE, visible);
-                        rest->change_property(engrave::score::Pid::COLOR, color);
-                    }
-                }
-            }
-            start = right.front()->segment();
+            auto split = engrave::score::EditRests::split_at(*measure, tick, track, covering, tuplet);
+            if (!split) return loia::Unexpected(loia::move(split.error()));
+            start = split->start_segment;
         }
         auto mapped_value = [kit](NoteVal value) {
             if (kit) value.head_group = kit->note_head(value.pitch);
@@ -572,11 +519,9 @@ Result<Step> prepare(EditContext &context, const Remove &op) {
                 score->remove_element_linked(note);
                 return {};
             }
-            score->delete_item(chord);
-            return {};
+            return score->delete_item(chord);
         }
-        score->delete_item(target_item);
-        return {};
+        return score->delete_item(target_item);
     };
 }
 

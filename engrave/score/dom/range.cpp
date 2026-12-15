@@ -4,6 +4,7 @@ module;
 module engrave.score.dom;
 
 import loia;
+import engrave;
 import engrave.base;
 import engrave.draw;
 import engrave.score.types;
@@ -583,9 +584,9 @@ Tuplet *TrackList::write_tuplet(Tuplet *parent, Tuplet *tuplet, Measure *&measur
 //    rewrite notes into measure list measure
 //---------------------------------------------------------
 
-bool TrackList::write(Score *score, const Fraction &tick, WrittenChordMap *written_chords) const {
+engrave::Result<void> TrackList::write(Score *score, const Fraction &tick, WrittenChordMap *written_chords) const {
     if ((track_ % ::engrave::score::voices) && size() == 1 && (*this)[0]->is_rest()) { // don’t write rests in voice > 0
-        return true;
+        return {};
     }
     Measure *measure = score->tick2measure(tick);
     Measure *m = measure;
@@ -596,14 +597,12 @@ bool TrackList::write(Score *score, const Fraction &tick, WrittenChordMap *writt
         if (e->is_duration_element()) {
             Fraction duration = to_duration_element(e)->ticks();
             if (!check_rest(remains, m, duration)) { // go to next measure, if necessary
-                if (auto *master = score->master_score()) master->cmd_state().set_error(MsError::CORRUPTED_MEASURE);
-                return false;
+                return edit_rejected(MsError::CORRUPTED_MEASURE);
             }
             if (duration > remains && e->is_tuplet()) {
                 // experimental: allow tuplet split in the middle
                 if (duration != remains * 2) {
-                    if (auto *master = score->master_score()) master->cmd_state().set_error(MsError::CANNOT_SPLIT_TUPLET);
-                    return false;
+                    return edit_rejected(MsError::CANNOT_SPLIT_TUPLET);
                 }
             }
             bool firstpart = true;
@@ -631,8 +630,7 @@ bool TrackList::write(Score *score, const Fraction &tick, WrittenChordMap *writt
                     Fraction du = loia::min(remains, duration);
                     loia::Vec<TDuration> dl = to_duration_list(du, e->is_chord());
                     if (dl.empty()) {
-                        if (auto *master = score->master_score()) master->cmd_state().set_error(MsError::CORRUPTED_MEASURE);
-                        return false;
+                        return edit_rejected(MsError::CORRUPTED_MEASURE);
                     }
                     for (const TDuration &k : dl) {
                         segment = m->ensure_segment_r(SegmentType::CHORD_REST, m->ticks() - remains);
@@ -679,8 +677,7 @@ bool TrackList::write(Score *score, const Fraction &tick, WrittenChordMap *writt
                 firstpart = false;
                 if (duration > Fraction(0, 1)) {
                     if (!check_rest(remains, m, duration)) { // go to next measure, if necessary
-                        if (auto *master = score->master_score()) master->cmd_state().set_error(MsError::CORRUPTED_MEASURE);
-                        return false;
+                        return edit_rejected(MsError::CORRUPTED_MEASURE);
                     }
                 }
             }
@@ -753,7 +750,7 @@ bool TrackList::write(Score *score, const Fraction &tick, WrittenChordMap *writt
             break;
         }
     }
-    return true;
+    return {};
 }
 
 //---------------------------------------------------------
@@ -1273,12 +1270,12 @@ void ScoreRange::restore_volta(Score *score, const Fraction &tick, Volta *v) con
 //   write
 //---------------------------------------------------------
 
-bool ScoreRange::write(Score *score, const Fraction &tick) const {
+engrave::Result<void> ScoreRange::write(Score *score, const Fraction &tick) const {
     TrackList::WrittenChordMap written_chords;
     for (TrackList *dl : tracks_) {
         track_idx_t track = dl->track();
-        if (!dl->write(score, tick, &written_chords)) {
-            return false;
+        if (auto written = dl->write(score, tick, &written_chords); !written) {
+            return written;
         }
         if ((track % ::engrave::score::voices) == ::engrave::score::voices - 1) {
             // clone staff if appropriate after all voices have been copied
@@ -1369,7 +1366,7 @@ bool ScoreRange::write(Score *score, const Fraction &tick) const {
     restore_repeats(score, tick);
     restore_spacers(score, tick);
     restore_jumps_and_markers(score, tick);
-    return true;
+    return {};
 }
 
 //---------------------------------------------------------

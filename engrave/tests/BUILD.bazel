@@ -245,6 +245,7 @@ cc_module_binary(
         "describe_test.cpp",
         "diagnostics_test.cpp",
         "dom_pool_test.cpp",
+        "edit_result_test.cpp",
         "effects_test.cpp",
         "export_midi_test.cpp",
         "flat_interval_index_test.cpp",

@@ -3215,8 +3215,9 @@ void MusicXmlParserPass2::measure_layout(Measure *measure) {
         if (e_.name() == "measure-distance") {
             const Spatium val(e_.read_double() / 10.0);
             if (!measure->prev() || !measure->prev()->is_h_box()) {
-                MeasureBase *gap = score_->insert_box(ElementType::HBOX, measure);
-                to_h_box(gap)->set_box_width(val);
+                if (auto gap = score_->insert_box(ElementType::HBOX, measure); gap && *gap) {
+                    to_h_box(*gap)->set_box_width(val);
+                }
             }
         } else {
             skip_log_curr_elem();
@@ -4949,8 +4950,9 @@ void MusicXmlParserDirection::handle_repeats(Measure *measure, const Fraction ti
             MeasureBase *prev_measure_base = measure->prev();
             bool hbox = prev_measure_base && prev_measure_base->is_h_box();
             if (tb->is_marker() && to_marker(tb)->marker_type() == MarkerType::CODA && !hbox) {
-                MeasureBase *gap = score_->insert_box(ElementType::HBOX, measure);
-                to_h_box(gap)->set_box_width(10_sp);
+                if (auto gap = score_->insert_box(ElementType::HBOX, measure); gap && *gap) {
+                    to_h_box(*gap)->set_box_width(10_sp);
+                }
             }
             tb->set_visible(visible_);
             measure->add(tb);

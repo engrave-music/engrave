@@ -200,7 +200,9 @@ void Box::manage_exclusion_from_parts_impl(bool exclude) {
             MeasureBase *new_mb = next() ? next()->get_in_score(score, true) : nullptr;
             Score::InsertMeasureOptions options;
             options.clone_box_to_all_parts = false;
-            MeasureBase *new_frame = score->insert_box(type(), new_mb, options);
+            auto inserted = score->insert_box(type(), new_mb, options);
+            if (!inserted || !*inserted) continue;
+            MeasureBase *new_frame = *inserted;
             new_frame->set_exclude_from_other_parts(false);
             // newFrame->setSizeIsSpatiumDependent(!titleFrame);
 
@@ -396,7 +398,8 @@ void FBox::init() {
         loia::String old_name = old_diagrams_names[i];
         if (!engrave::base::contains(diagrams_names_in_score, old_name)) {
             note_change(old_diagrams[i]);
-            defer_root(*old_diagrams[i], master_score()->eid_register()->enroll(*old_diagrams[i]));
+            auto *master = master_score();
+            master->mutation_session()->retire_source(*old_diagrams[i], master->eid_register()->enroll(*old_diagrams[i]));
             remove(old_diagrams[i]);
         }
     }

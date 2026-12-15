@@ -8,6 +8,7 @@ import loia;
 import engrave.base;
 import engrave.score.types;
 import engrave.score.dom;
+import engrave.score.editing;
 
 namespace engrave::api {
 namespace {
@@ -147,39 +148,22 @@ Result<Step> prepare_lyric(EditContext &, Target anchor, loia::String text, cons
     auto checked = settings(props, "Lyrics");
     if (!checked) return loia::Unexpected(checked.error());
     auto verse = options.verse;
+    loia::Vec<engrave::score::PropertySetting> score_props;
+    score_props.reserve(checked->size());
     for (const auto &setting : *checked) {
         if (setting.pid == Pid::VERSE) verse = setting.value.to_int();
         if (setting.pid == Pid::TEXT && setting.value.value<loia::String>().empty()) return invalid("a lyric needs text");
+        auto value = setting.pid == Pid::TEXT ? PropertyValue(escape_text_ampersands(setting.value.value<loia::String>())) : setting.value;
+        score_props.push_back({setting.pid, loia::move(value)});
     }
-    return [anchor = loia::move(anchor), text = loia::move(text), verse, syllabic, melisma = *melisma,
-            props = loia::move(*checked)](EditContext &context) -> Result<void> {
+    return [anchor = loia::move(anchor), xml_text = escape_text_ampersands(text), verse, syllabic, melisma = *melisma,
+            score_props = loia::move(score_props)](EditContext &context) -> Result<void> {
         auto found = context.chord_rest_at(anchor);
         if (!found) return loia::Unexpected(found.error());
-        auto *cr = *found;
-        if (cr->is_grace()) return rejected("lyrics must be anchored to a principal chord or rest, not a grace chord");
-        loia::Array<bool, lyric_verse_count> occupied{};
-        for (const auto *link : cr->link_list()) {
-            if (!link->is_chord_rest()) continue;
-            for (const auto *existing : engrave::score::to_chord_rest(link)->lyrics()) {
-                const int number = existing->verse();
-                if (number >= 0 && number < lyric_verse_count) occupied[number] = true;
-            }
-        }
-        int number = verse.value_or(0);
-        if (verse && occupied[number]) return rejected("the lyric verse is already occupied");
-        while (number < lyric_verse_count && occupied[number]) ++number;
-        if (number == lyric_verse_count) return rejected("all 64 lyric verses are occupied");
-        auto *lyric = engrave::score::Factory::create_lyrics(cr);
-        lyric->set_track(cr->track());
-        lyric->set_property(Pid::VERSE, number);
-        lyric->set_property(Pid::SYLLABIC, int(syllabic));
-        // A fresh lyric already has zero ticks. Setting the property schedules melisma cleanup.
-        if (melisma.is_not_zero()) lyric->set_property(Pid::LYRIC_TICKS, melisma);
-        lyric->set_xml_text(engrave::base::text_ops::from_utf8(escape_text_ampersands(text)));
-        for (const auto &setting : props)
-            if (setting.pid != Pid::VERSE) set_setting(*lyric, setting);
-        cr->score()->add_element_linked(lyric);
-        context.created(lyric);
+        engrave::score::LyricSpec spec{xml_text, verse, syllabic, melisma, score_props};
+        auto added = engrave::score::EditLyrics::insert(**found, spec);
+        if (!added) return loia::Unexpected(loia::move(added.error()));
+        context.created(*added);
         return {};
     };
 }
@@ -236,20 +220,8 @@ Result<Step> prepare_add(EditContext &context, const Add &op, engrave::score::Ar
             }
         }
         if (!last_text) return invalid("a harmony requires nonempty initial text");
-        // Parsing creates authored parentheses, so reject empty tokens before running setters.
-        loia::String text(engrave::base::text_ops::trim_unicode(last_text->value.value<loia::String>()));
-        if (text.starts_with('(')) engrave::base::text_ops::remove_range(text, 0, 1);
-        if (text.ends_with(')') && engrave::base::text_ops::count(text, U'(') < engrave::base::text_ops::count(text, U')')) {
-            engrave::base::text_ops::remove_range(text, text.size() - 1, 1);
-        }
-        bool has_content = false;
-        for (const auto step : loia::utf8::codepoints(text.view())) {
-            if (step.cp != U'|' && !engrave::base::text_ops::is_unicode_space(step.cp)) {
-                has_content = true;
-                break;
-            }
-        }
-        if (!has_content) return invalid("a harmony requires nonempty initial text");
+        if (auto valid = engrave::score::EditHarmony::validate_initial_text(last_text->value.value<loia::String>()); !valid)
+            return loia::Unexpected(loia::move(valid.error()));
     }
     auto anchor = context.target(op.anchor, "anchor", Selector::POSITION);
     if (!anchor) return loia::Unexpected(anchor.error());
@@ -258,28 +230,56 @@ Result<Step> prepare_add(EditContext &context, const Add &op, engrave::score::Ar
         if (auto pair = check_pair(*anchor->object, name); !pair) return loia::Unexpected(pair.error());
     }
     return [anchor = *anchor, type, name, text_type, props = loia::move(*props)](EditContext &context) -> Result<void> {
+        if (type == ElementType::HARMONY) {
+            engrave::score::Measure *measure = nullptr;
+            engrave::score::Fraction rtick;
+            Segment *existing_segment = nullptr;
+            bool create_missing = false;
+            engrave::score::track_idx_t track = 0;
+            if (anchor.is_position()) {
+                const auto at = context.position(anchor);
+                if (!at) return loia::Unexpected(at.error());
+                const auto *relative = loia::get_if<RelativePosition>(&anchor.ref);
+                const auto found = context.segment(*at, anchor, relative != nullptr);
+                if (!found) return loia::Unexpected(found.error());
+                measure = at->measure;
+                existing_segment = *found;
+                create_missing = relative != nullptr;
+                rtick = existing_segment ? existing_segment->rtick() : *to_reduced_engine_fraction(relative->offset);
+                track = engrave::score::staff2track(at->address.staff, at->address.voice);
+            } else {
+                const auto found = context.object(anchor);
+                if (!found) return loia::Unexpected(found.error());
+                EngravingObject *object = *found;
+                if (object->is_segment()) return invalid("anchor: a segment address is required to specify the track");
+                if (!object->is_engraving_item()) return invalid("anchor requires a score item");
+                track = engrave::score::to_engraving_item(object)->track();
+                if (object->is_chord_rest()) object = engrave::score::to_chord_rest(object)->segment();
+                if (!object) return invalid("anchor has no segment");
+                if (auto pair = check_pair(*object, name); !pair) return loia::Unexpected(pair.error());
+                existing_segment = engrave::score::to_segment(object);
+                measure = existing_segment->measure();
+                rtick = existing_segment->rtick();
+            }
+            loia::Vec<engrave::score::PropertySetting> score_props;
+            score_props.reserve(props.size());
+            for (const auto &setting : props) score_props.push_back({setting.pid, setting.value});
+            auto added = engrave::score::EditHarmony::create(*measure, rtick, track, {score_props, existing_segment, create_missing});
+            if (!added) return loia::Unexpected(loia::move(added.error()));
+            for (auto &warning : added->warnings) context.warn(loia::move(warning.message));
+            context.created(added->harmony);
+            return {};
+        }
+
         EngravingObject *object = nullptr;
-        Segment *pending = nullptr;
-        auto discard_segment = loia::make_defer([&] { delete pending; });
         engrave::score::track_idx_t track;
         if (anchor.is_position() && add_pair("Segment", name)) {
             const auto at = context.position(anchor);
             if (!at) return loia::Unexpected(at.error());
-            const auto *relative = loia::get_if<RelativePosition>(&anchor.ref);
-            const auto found = context.segment(*at, anchor, type == ElementType::HARMONY && relative);
+            const auto found = context.segment(*at, anchor, false);
             if (!found) return loia::Unexpected(found.error());
-            // Native score readers attach Harmony to a ChordRest segment even
-            // when no voice starts a note there. Keep explicit addresses strict.
-            auto *segment = *found;
-            if (!segment) {
-                // Parse against the correct tick and key, but publish the segment only
-                // after the Harmony has passed every check, including in prefix mode.
-                pending = engrave::score::Factory::create_segment(at->measure, engrave::score::SegmentType::CHORD_REST,
-                                                                  *to_reduced_engine_fraction(relative->offset));
-                segment = pending;
-            }
-            if (!segment->is_chord_rest_type()) return invalid("anchor: a ChordRest segment is required");
-            object = segment;
+            if (!(*found)->is_chord_rest_type()) return invalid("anchor: a ChordRest segment is required");
+            object = *found;
             track = engrave::score::staff2track(at->address.staff, at->address.voice);
         } else if (anchor.is_position()) {
             const auto chord = context.chord_rest_at(anchor);
@@ -328,46 +328,12 @@ Result<Step> prepare_add(EditContext &context, const Add &op, engrave::score::Ar
         if (!created) return invalid(loia::format("the engine does not create a {}", name));
         created->set_track(track);
         if (text_type != engrave::score::ArticulationTextType::NO_TEXT) engrave::score::to_articulation(created)->set_text_type(text_type);
-        if (type == ElementType::HARMONY) {
-            // The parser's meaning depends on the type, independently of property order.
-            for (const Setting &setting : props)
-                if (setting.pid == Pid::HARMONY_TYPE) set_setting(*created, setting);
-        }
-        for (const Setting &setting : props)
-            if (type != ElementType::HARMONY || setting.pid != Pid::HARMONY_TYPE) set_setting(*created, setting);
+        for (const Setting &setting : props) set_setting(*created, setting);
         if (type == ElementType::DYNAMIC) {
             auto *dynamic = engrave::score::to_dynamic(created);
             if (dynamic->xml_text().empty()) dynamic->set_xml_text(engrave::score::Dynamic::dynamic_text(dynamic->dynamic_type()));
         }
-        if (type == ElementType::HARMONY) {
-            const auto *harmony = engrave::score::to_harmony(created);
-            if (harmony->chords().empty() || engrave::base::text_ops::trim_unicode(harmony->xml_text()).empty() ||
-                (harmony->xml_text().contains('<') && engrave::base::text_ops::trim_unicode(harmony->plain_text()).empty()))
-                return invalid("a harmony requires nonempty initial text");
-            if (harmony->harmony_type() != engrave::score::HarmonyType::ROMAN) {
-                for (const auto *chord : harmony->chords()) {
-                    if (engrave::score::tpc_is_valid(chord->root_tpc()) || engrave::score::tpc_is_valid(chord->bass_tpc())) continue;
-                    context.warn(loia::format("Unrecognized harmony '{}', retained as custom text", harmony->xml_text()));
-                    break;
-                }
-            }
-            const auto *segment = engrave::score::to_segment(object);
-            for (const auto &other : segment->measure()->segments()) {
-                if (other.rtick() != segment->rtick()) continue;
-                for (const auto *item : other.annotations()) {
-                    if (item->staff_idx() == created->staff_idx() &&
-                        (item->is_harmony() || (item->is_fret_diagram() && engrave::score::to_fret_diagram(item)->harmony()))) {
-                        context.warn("Duplicate harmony at the same tick and staff");
-                        break;
-                    }
-                }
-            }
-        }
         Score *score = created->score();
-        if (pending) {
-            discard_segment.dismiss();
-            score->add_element_linked(pending);
-        }
         guard.dismiss();
         score->add_element_linked(created);
         context.created(created);

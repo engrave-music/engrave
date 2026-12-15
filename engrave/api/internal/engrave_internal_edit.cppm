@@ -185,8 +185,6 @@ Result<Step> prepare(EditContext &context, const InsertMeasures &op);
 Result<Step> prepare(EditContext &context, const RemoveMeasures &op);
 Result<Step> prepare(EditContext &context, const SetTimeSig &op);
 Result<Step> prepare(EditContext &context, const SetPickup &op);
-bool has_authored_attachments(const engrave::score::Rest &rest);
-Result<void> resize_measure(engrave::score::Measure &measure, engrave::score::Fraction length, bool pickup);
 Result<Step> prepare(EditContext &context, const SetKeySig &op);
 Result<Step> prepare(EditContext &context, const InsertClef &op);
 Result<Step> prepare(EditContext &context, const SetLayoutBreak &op);

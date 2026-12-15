@@ -408,7 +408,7 @@ void BarLine::change_property_impl(Pid id, const PropertyValue &v, PropertyFlags
     }
 
     if (id == Pid::BARLINE_TYPE && segment() && segment()->segment_type() != SegmentType::BAR_LINE) {
-        score()->change_bar_line_type(this, v.value<BarLineType>(), true, true);
+        loia::ignore = score()->change_bar_line_type(this, v.value<BarLineType>(), true, true);
     } else {
         EngravingObject::change_property_impl(id, v, ps);
     }

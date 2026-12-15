@@ -2,6 +2,7 @@
 export module engrave.score.editing:structure;
 
 import loia;
+import engrave;
 import engrave.base;
 import engrave.score.types;
 import engrave.score.dom;
@@ -22,13 +23,24 @@ struct EditKeySig {
 };
 
 struct EditTimeSig {
-    static bool add_time_sig(Score *score, Measure *fm, staff_idx_t staff_idx, TimeSig *ts, bool local);
-    static bool remove_time_sig(Score *score, TimeSig *ts);
+    static engrave::Result<void> add_time_sig(Score *score, Measure *fm, staff_idx_t staff_idx, TimeSig *ts, bool local);
+    static engrave::Result<void> remove_time_sig(Score *score, TimeSig *ts);
 
-    static bool rewrite_measures(Score *score, Measure *start_measure, Measure *end_measure, const Fraction &new_time_sig,
-                                 staff_idx_t staff_idx);
-    static bool rewrite_measures(Score *score, Measure *fm, const Fraction &ns, staff_idx_t staff_idx);
+    static engrave::Result<void> rewrite_measures(Score *score, Measure *start_measure, Measure *end_measure, const Fraction &new_time_sig,
+                                                  staff_idx_t staff_idx);
+    static engrave::Result<void> rewrite_measures(Score *score, Measure *fm, const Fraction &ns, staff_idx_t staff_idx);
 };
+
+struct EditMeasure {
+    static engrave::Result<void> resize(Measure &measure, Fraction length, bool pickup);
+};
+
+struct RhythmViolation {
+    loia::String key;
+    loia::String message;
+};
+
+loia::Vec<RhythmViolation> verify_rhythm(const MasterScore &master);
 
 struct EditMeasureRepeat {
     // Creates one MeasureRepeat at tick of subtype numMeasures, creating a segment if necessary.

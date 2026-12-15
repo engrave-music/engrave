@@ -231,7 +231,6 @@ engrave::Result<loia::Box<engrave::score::MasterScore>> load_native_score(const 
             return invalid_input("Embedded score images are not yet supported by the native backend");
         engrave::score::rw::ReadInOutData inout;
         inout.transaction_snapshot = transaction_snapshot;
-        master->cmd_state().clear_error();
         const auto loaded = engrave::score::MscLoader().load_mscz(master.get(), reader, &inout, false);
         if (!loaded) return load_error(loaded.error());
     } else if (format == "musicxml" || format == "xml" || format == "mxl") {
@@ -269,7 +268,6 @@ load_native_score_dir(const EngineContext &context, loia::StrView mscx_path,
     engrave::score::MscReader reader(params);
     if (auto opened = reader.open(); !opened) return invalid_input(opened.error().message);
     engrave::score::rw::ReadInOutData inout;
-    master->cmd_state().clear_error();
     if (auto loaded = engrave::score::MscLoader().load_mscz(master.get(), reader, &inout, false); !loaded)
         return load_error(loaded.error());
     if (before_finish) (*before_finish)(*master);

@@ -1,3 +1,6 @@
+module;
+#include <loia/macros/assert.h>
+
 module engrave.score.editing;
 
 import loia;
@@ -140,7 +143,8 @@ void mutate_remove_measures(MeasureBase *first, MeasureBase *last, bool move_sta
     note_change(first);
     note_change(last);
     for (auto *item = first; item; item = item->next()) {
-        defer_root(*item, item->master_score()->eid_register()->enroll(*item));
+        auto *master = item->master_score();
+        master->mutation_session()->retire_source(*item, master->eid_register()->enroll(*item));
         if (item == last) break;
     }
 
@@ -160,7 +164,7 @@ void mutate_add_mstaff(Measure *measure, staff_idx_t index) {
 
 void mutate_remove_mstaff(Measure *measure, staff_idx_t index) {
     note_change(measure);
-    measure->master_score()->mutation_session()->detached_mstaves.push_back(measure->remove_m_staff(index));
+    measure->master_score()->mutation_session()->detached().retire_mstaff(measure->remove_m_staff(index));
 }
 
 void mutate_staff_tracks(Measure *measure, staff_idx_t first, staff_idx_t last, bool adding) {
@@ -177,14 +181,20 @@ void mutate_staff_brackets(Staff *staff, loia::usize level, BracketType type, lo
 
 void mutate_staff_membership(Staff *staff, staff_idx_t index, bool adding) {
     note_change(staff);
-    if (!adding) defer_root(*staff, staff->master_score()->eid_register()->enroll(*staff));
+    if (!adding) {
+        auto *master = staff->master_score();
+        master->mutation_session()->retire_source(*staff, master->eid_register()->enroll(*staff));
+    }
 
     apply_staff_membership(*staff, index, adding);
 }
 
 void mutate_part_membership(Part *part, loia::usize index, bool adding) {
     note_change(part);
-    if (!adding) defer_root(*part, part->master_score()->eid_register()->enroll(*part));
+    if (!adding) {
+        auto *master = part->master_score();
+        master->mutation_session()->retire_source(*part, master->eid_register()->enroll(*part));
+    }
 
     apply_part_membership(*part, index, adding);
 }
@@ -231,7 +241,7 @@ void mutate_excerpt_membership(Excerpt *excerpt, bool adding) {
     if (adding)
         master.add_excerpt(excerpt);
     else {
-        defer_root(master, excerpt);
+        master.mutation_session()->retire_source(master, excerpt);
         master.remove_excerpt(excerpt);
     }
 }
@@ -245,7 +255,8 @@ void mutate_add_element(EngravingItem *item) {
 
 void mutate_remove_element(EngravingItem *item) {
     note_change(item);
-    defer_root(*item, item->master_score()->eid_register()->enroll(*item));
+    auto *master = item->master_score();
+    master->mutation_session()->retire_source(*item, master->eid_register()->enroll(*item));
     prepare_element_removal(*item);
 
     apply_element_remove(*item);
@@ -254,7 +265,8 @@ void mutate_remove_element(EngravingItem *item) {
 void mutate_replace_element(EngravingItem *before, EngravingItem *after) {
     note_change(before);
     note_change(after);
-    defer_root(*before, before->master_score()->eid_register()->enroll(*before));
+    auto *master = before->master_score();
+    master->mutation_session()->retire_source(*before, master->eid_register()->enroll(*before));
 
     apply_element_replace(*before, *after);
 }
@@ -320,23 +332,39 @@ bool note_change(EngravingObject *object) {
     return true;
 }
 
-void defer_root(EngravingObject &owner, decltype(DetachedRoot::object) object) {
+void DetachedStore::retire_source(EngravingObject &owner, decltype(DetachedRoot::object) object) {
     auto *master = owner.master_score();
-    auto &roots = master->mutation_session()->detached_roots;
     auto handle = master->eid_register()->enroll(owner);
-    if (loia::none_of(roots.begin(), roots.end(), [&](const auto &root) noexcept { return root.owner == handle && root.object == object; }))
-        roots.push_back({handle, object});
+    if (loia::none_of(sources_.begin(), sources_.end(),
+                      [&](const auto &root) noexcept { return root.owner == handle && root.object == object; }))
+        sources_.push_back({handle, object});
 }
 
-MutationSession::~MutationSession() { cleanup_detached(); }
+void DetachedStore::retire_layout(EngravingItem *item) {
+    if (!item) return;
+    LOIA_DEBUG_ASSERT(item->pool_kind() != DomPoolKind::AuthoredPool);
+    layout_items_.push_back(item);
+}
 
-void MutationSession::cleanup_detached() {
-    if (defer_cleanup_depth_ > 0) return;
-    auto roots = loia::move(detached_roots);
-    detached_roots.clear();
-    auto mstaves = loia::move(detached_mstaves);
-    detached_mstaves.clear();
-    auto &registry = *master_score_->eid_register();
+void DetachedStore::retire_mstaff(MStaff &&mstaff) { mstaves_.push_back(loia::move(mstaff)); }
+
+void DetachedStore::flush_layout() {
+    while (!layout_items_.empty()) {
+        auto batch = loia::move(layout_items_);
+        layout_items_.clear();
+        for (EngravingItem *item : batch) {
+            delete item;
+        }
+    }
+}
+
+void DetachedStore::flush_all(MasterScore &master) {
+    flush_layout();
+    auto roots = loia::move(sources_);
+    sources_.clear();
+    auto mstaves = loia::move(mstaves_);
+    mstaves_.clear();
+    auto &registry = *master.eid_register();
     // Non-DOM records borrow children of their source owner until disposal.
     mstaves.clear();
     loia::Vec<SourceHandle> to_delete;
@@ -355,7 +383,32 @@ void MutationSession::cleanup_detached() {
     }
     for (auto &root : roots)
         if (auto *excerpt = loia::get_if<Excerpt *>(&root.object))
-            if (!engrave::base::contains(master_score_->excerpts(), *excerpt)) delete *excerpt;
+            if (!engrave::base::contains(master.excerpts(), *excerpt)) delete *excerpt;
+    flush_layout();
+}
+
+void DetachedStore::discard_sources_for_rollback() {
+    sources_.clear();
+    for (MStaff &mstaff : mstaves_) {
+        mstaff.clear_handles_for_rollback();
+    }
+    mstaves_.clear();
+}
+
+MutationSession::~MutationSession() { cleanup_detached(); }
+
+void MutationSession::retire_source(EngravingObject &owner, decltype(DetachedRoot::object) object) {
+    detached_.retire_source(owner, loia::move(object));
+}
+
+void MutationSession::retire_layout(EngravingItem *item) { detached_.retire_layout(item); }
+
+void MutationSession::flush_layout() { detached_.flush_layout(); }
+
+void MutationSession::cleanup_detached() {
+    detached_.flush_layout();
+    if (defer_cleanup_depth_ > 0) return;
+    detached_.flush_all(*master_score_);
 }
 
 void MutationSession::run(loia::FnRef<void()> func) {
@@ -378,8 +431,7 @@ void MutationSession::begin() {
 loia::Expected<void, loia::String> MutationSession::prepare_commit() {
     if (!active_) return loia::Unexpected(loia::String("no active mutation batch"));
     auto &state = master_score_->cmd_state();
-    if (master_score_->read_only() || (state.error != MsError::MS_NO_ERROR && !state.error_is_warning))
-        return loia::Unexpected(loia::String("the engine rejected the mutation batch"));
+    if (master_score_->read_only()) return loia::Unexpected(loia::String("the engine rejected the mutation batch"));
     if (master_score_->source_revision() == loia::max_value<loia::u64>())
         return loia::Unexpected(loia::String("source revision exhausted"));
     master_score_->update(false, NormalizeMode::TRANSACTION);
@@ -404,8 +456,6 @@ loia::Expected<void, loia::String> MutationSession::commit_prepared() {
     const auto &state = master_score_->cmd_state();
     const bool changed = state.mutation_count != 0;
     if (changed) {
-        if (state.error != MsError::MS_NO_ERROR && !state.error_is_warning)
-            return loia::Unexpected(loia::String("the engine rejected batch finalization"));
         master_score_->advance_source_revision();
     }
     active_ = false;

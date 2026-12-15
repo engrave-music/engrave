@@ -48,7 +48,6 @@ void CmdState::reset() {
     mutation_count = 0;
     excerpts_changed = false;
     instruments_changed = false;
-    clear_error();
     layout_flags = LayoutFlag::NO_FLAGS;
     update_mode_ = UpdateMode::DO_NOTHING;
     start_tick_ = Fraction(-1, 1);
@@ -130,22 +129,6 @@ void CmdState::set_update_mode(UpdateMode m) {
     }
 }
 
-void CmdState::delete_later(EngravingObject *e) { postponed_deletions_.push_back(e); }
-
-loia::Vec<EngravingObject *> CmdState::take_postponed_deletions() {
-    loia::Vec<EngravingObject *> result;
-    result.swap(postponed_deletions_);
-    return result;
-}
-
-void CmdState::flush_postponed_deletions() {
-    for (auto batch = take_postponed_deletions(); !batch.empty(); batch = take_postponed_deletions()) {
-        for (EngravingObject *e : batch) {
-            delete e;
-        }
-    }
-}
-
 //    layout & update
 
 void Score::update() { master_score()->update(); }
@@ -155,7 +138,9 @@ void MasterScore::update(bool reset_cmd_state, NormalizeMode mode) {
         return;
     }
 
-    cmd_state_.flush_postponed_deletions();
+    if (MutationSession *ms = mutation_session()) {
+        ms->flush_layout();
+    }
     normalize_document(*this, {.mode = mode});
 
     if (cmd_state_.layout_range()) invalidate_layouts(cmd_state_.start_tick(), cmd_state_.end_tick());
@@ -779,7 +764,7 @@ Fraction Score::make_gap(Segment *segment, track_idx_t track, const Fraction &in
                 const auto annotations = s->annotations().to_vec(); // make a copy since we alter the list
                 for (EngravingItem *annotation : annotations) {
                     if (!annotation->system_flag() && !annotation->allow_time_anchor() && annotation->track() == track) {
-                        delete_item(annotation);
+                        loia::ignore = delete_item(annotation);
                     }
                 }
             }

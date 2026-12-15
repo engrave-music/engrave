@@ -28,6 +28,7 @@ module;
 export module engrave.score.dom:infra_id;
 
 import loia;
+import engrave;
 import engrave.base;
 import engrave.draw;
 import engrave.mpe;
@@ -627,6 +628,13 @@ struct MScore {
 
     static loia::StrView error_to_string(MsError err);
 };
+
+inline loia::Unexpected<engrave::Error> edit_rejected(MsError err) {
+    return loia::Unexpected(engrave::Error{
+        engrave::ErrorCode::EDIT_REJECTED,
+        loia::format("the engine refused it: {}", MScore::error_to_string(err)),
+    });
+}
 } // namespace engrave::score
 
 export namespace engrave::score {

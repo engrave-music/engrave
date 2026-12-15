@@ -1167,7 +1167,8 @@ TEST("Read/LimitsAreEnforced") {
     {
         Command command(master);
         for (loia::usize i = 0; i <= engrave::max_query_results; ++i) {
-            if (!master.Score::insert_measure(engrave::score::ElementType::MEASURE, nullptr)) {
+            const auto inserted = master.Score::insert_measure(engrave::score::ElementType::MEASURE, nullptr);
+            if (!inserted || !*inserted) {
                 SKIP("the engine did not append a measure");
             }
         }

@@ -1661,7 +1661,7 @@ void Score::append_measures(int n) {
     options.create_measure_rests = false;
 
     for (int i = 0; i < n; ++i) {
-        insert_measure(ElementType::MEASURE, nullptr, options);
+        loia::ignore = insert_measure(ElementType::MEASURE, nullptr, options);
     }
 }
 

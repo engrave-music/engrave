@@ -23,7 +23,30 @@ export extern "C++" {
         loia::Variant<SourceHandle, Excerpt *> object;
     };
 
-    void defer_root(EngravingObject &owner, decltype(DetachedRoot::object) object);
+    struct DetachedStore {
+        void retire_source(EngravingObject &owner, decltype(DetachedRoot::object) object);
+        void retire_layout(EngravingItem *item);
+        void retire_mstaff(MStaff &&mstaff);
+
+        void flush_layout();
+        void flush_all(MasterScore &master);
+        void discard_sources_for_rollback();
+
+        inline bool has_sources() const noexcept { return !sources_.empty(); }
+
+        inline bool has_layout() const noexcept { return !layout_items_.empty(); }
+
+        inline const loia::Vec<DetachedRoot> &sources() const noexcept { return sources_; }
+
+        inline loia::Vec<DetachedRoot> &sources() noexcept { return sources_; }
+
+        inline loia::Vec<MStaff> &mstaves() noexcept { return mstaves_; }
+
+    private:
+        loia::Vec<DetachedRoot> sources_;
+        loia::Vec<MStaff> mstaves_;
+        loia::Vec<EngravingItem *> layout_items_;
+    };
 
     void apply_property(EngravingObject &object, Pid id, const PropertyValue &value, PropertyFlags flags, bool reset_path);
     void apply_text_line_property(EngravingObject &object, const PropertyValue &value);
@@ -77,19 +100,24 @@ export extern "C++" {
         void end_for_rollback();
         loia::Expected<void, loia::String> prepare_commit();
         loia::Expected<void, loia::String> commit_prepared();
+        void retire_source(EngravingObject &owner, decltype(DetachedRoot::object) object);
+        void retire_layout(EngravingItem *item);
+        void flush_layout();
         void cleanup_detached();
+
+        inline DetachedStore &detached() noexcept { return detached_; }
+
+        inline const DetachedStore &detached() const noexcept { return detached_; }
 
         inline bool is_active() const noexcept { return active_; }
 
         inline bool is_cleanup_deferred() const noexcept { return defer_cleanup_depth_ > 0; }
 
-        loia::Vec<DetachedRoot> detached_roots;
-        loia::Vec<MStaff> detached_mstaves;
-
     private:
         friend struct ScopedDeferCleanupDetached;
 
         MasterScore *master_score_;
+        DetachedStore detached_;
         bool active_ = false;
         loia::u32 defer_cleanup_depth_ = 0;
     };

@@ -102,10 +102,10 @@ Result<Step> prepare(EditContext &context, const InsertMeasures &op) {
         }
         Score::InsertMeasureOptions options;
         for (int i = 0; i < count; ++i) {
-            MeasureBase *made =
-                kind == ElementType::MEASURE ? score->insert_measure(kind, at, options) : score->insert_box(kind, at, options);
-            if (!made) return refused(loia::format("the engine did not insert a {}", name));
-            context.created(made);
+            auto made = kind == ElementType::MEASURE ? score->insert_measure(kind, at, options) : score->insert_box(kind, at, options);
+            if (!made) return loia::Unexpected(loia::move(made.error()));
+            if (!*made) return refused(loia::format("the engine did not insert a {}", name));
+            context.created(*made);
         }
         return {};
     };
@@ -166,102 +166,6 @@ Result<Step> prepare(EditContext &context, const SetRepeatBarlines &op) {
     };
 }
 
-Result<void> resize_measure(Measure &measure, engrave::score::Fraction length, bool pickup) {
-    using engrave::score::Pid;
-    if (length.numerator64() <= 0 || length.denominator64() <= 0) return invalid("the measure length must be a positive fraction");
-    const auto start = measure.tick();
-    const auto end = start + length;
-    const auto old_end = measure.end_tick();
-    loia::Vec<Measure *> measures;
-    loia::Vec<engrave::score::ChordRest *> full_rests;
-    loia::Vec<engrave::score::ChordRest *> trailing_rests;
-
-    struct Extension {
-        Measure *bar;
-        engrave::score::track_idx_t track;
-        engrave::score::Fraction duration;
-    };
-
-    loia::Vec<Extension> extensions;
-    loia::HashSet<const engrave::score::EngravingObject *> seen;
-
-    // Check every voice in every score before touching a linked object. Excerpts can
-    // contain independent music, and changing a bar moves all later tick lookups.
-    for (Score *score : measure.score()->score_list()) {
-        auto *bar = score->tick2measure(start);
-        if (!bar || bar->tick() != start || bar->end_tick() != old_end) return refused("the linked measure could not be matched");
-        measures.push_back(bar);
-        if (end > old_end) {
-            for (loia::usize i = 0; i < score->nstaves(); ++i) {
-                const auto track = engrave::score::staff2track(i);
-                const auto *first = bar->find_chord_rest(start, track);
-                if (first && first->is_rest() && first->is_full_measure_rest()) continue;
-                const auto duration = ((end - old_end) * score->staff(i)->time_stretch(start)).reduced();
-                const auto shortest = engrave::score::TDuration(engrave::score::DurationType::V_1024TH).fraction();
-                if (shortest.denominator() % duration.denominator() != 0) return refused("the extension cannot be notated");
-                extensions.push_back({bar, track, duration});
-            }
-        }
-        for (auto *s = bar->first(); s; s = s->next()) {
-            const bool truncated = end < old_end && s->tick() >= end;
-            if (truncated) {
-                for (auto *annotation : s->annotations())
-                    if (!annotation->generated()) return refused("the new measure length would truncate an annotation");
-            }
-            for (auto *item : s->elist()) {
-                if (!item) continue;
-                if (!item->is_chord_rest()) {
-                    // End barlines follow the measure boundary in Measure::move_ticks_impl.
-                    if (truncated && !item->generated() && !(s->is_end_bar_line_type() && s->tick() == old_end))
-                        return refused("the new measure length would truncate an authored element");
-                    continue;
-                }
-                auto *cr = engrave::score::to_chord_rest(item);
-                if (cr->is_rest() && cr->is_full_measure_rest() && s->tick() == start) {
-                    full_rests.push_back(cr);
-                } else if (s->tick() >= end || cr->end_tick() > end) {
-                    if (!cr->is_rest() || cr->tuplet()) return refused("the new measure length would truncate music");
-                    if (has_authored_attachments(*engrave::score::to_rest(cr)))
-                        return refused("the new measure length would truncate a rest with authored attachments");
-                    if (s->tick() < end) {
-                        const auto kept = ((end - s->tick()) * cr->staff()->time_stretch(s->tick())).reduced();
-                        const auto shortest = engrave::score::TDuration(engrave::score::DurationType::V_1024TH).fraction();
-                        if (shortest.denominator() % kept.denominator() != 0) return refused("the shortened rest cannot be notated");
-                    }
-                    if (seen.insert(cr).second) {
-                        for (auto *link : cr->link_list()) seen.insert(link);
-                        trailing_rests.push_back(cr);
-                    }
-                }
-            }
-        }
-    }
-    for (auto *cr : trailing_rests) {
-        if (cr->tick() >= end)
-            cr->score()->remove_element_linked(cr);
-        else
-            cr->score()->change_c_rlen(cr, (end - cr->tick()) * cr->staff()->time_stretch(cr->tick()), false);
-    }
-    const auto delta = end - old_end;
-    const auto change_at = loia::min(end, old_end);
-    if (!delta.is_zero()) measure.master_score()->insert_time_linked(change_at, delta);
-    for (auto *bar : measures) {
-        bar->change_property(Pid::TIMESIG_ACTUAL, length);
-        if (pickup) bar->change_property(Pid::EXCLUDE_FROM_NUMBERING, true);
-    }
-    for (auto *cr : full_rests) cr->change_property(Pid::DURATION, cr->measure()->stretched_len(cr->staff()));
-    for (auto *bar : measures) {
-        auto *score = bar->score();
-        score->update_ticks_and_time_sig_map();
-        if (!delta.is_zero()) engrave::score::mutate_insert_time(*score, change_at, delta);
-    }
-    for (const auto &[bar, track, duration] : extensions) {
-        // set_rest propagates to linked staves. Fill independent tracks only once.
-        if (!bar->find_chord_rest(old_end, track)) bar->score()->set_rest(old_end, track, duration, false, nullptr, false);
-    }
-    return {};
-}
-
 Result<Step> prepare(EditContext &context, const SetPickup &op) {
     const auto length = to_reduced_engine_fraction(op.duration);
     if (!length || op.duration.num <= 0) return invalid("the pickup duration must be a positive fraction");
@@ -273,7 +177,7 @@ Result<Step> prepare(EditContext &context, const SetPickup &op) {
         auto bar = measure_of(context, target);
         if (!bar) return loia::Unexpected(bar.error());
         if ((*bar)->score() != &context.master()) return invalid("changing the measure length requires the master score");
-        return resize_measure(**bar, length, true);
+        return engrave::score::EditMeasure::resize(**bar, length, true);
     };
 }
 
@@ -294,8 +198,8 @@ Result<Step> prepare(EditContext &context, const SetTimeSig &op) {
         TimeSig *temp = engrave::score::Factory::create_time_sig(score->dummy());
         temp->set_sig(sig, TimeSigType::NORMAL);
         const loia::usize before = pushed(context);
-        engrave::score::EditTimeSig::add_time_sig(score, *target, 0, temp, false);
-        if (context.master().cmd_state().error != engrave::score::MsError::MS_NO_ERROR) return {};
+        if (auto added = engrave::score::EditTimeSig::add_time_sig(score, *target, 0, temp, false); !added)
+            return loia::Unexpected(loia::move(added.error()));
         if (pushed(context) <= before) return refused("the engine kept the existing time signature");
         return {};
     };

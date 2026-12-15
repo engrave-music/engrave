@@ -181,10 +181,7 @@ EngravingObject *first_live(MasterScore &master, ElementType type);
 
 /// One mutation session on the score, so that the engine's edit commands may run.
 struct Command {
-    explicit Command(MasterScore &score) : score_(score) {
-        score_.cmd_state().clear_error();
-        score_.mutation_session()->begin();
-    }
+    explicit Command(MasterScore &score) : score_(score) { score_.mutation_session()->begin(); }
 
     ~Command() {
         if (open_) score_.mutation_session()->end(true);
@@ -420,10 +417,7 @@ void expect_code(const engrave::Result<T> &result, ErrorCode expected, loia::Str
 /// One mutation session on the score, so that an engine command may run (the batch API is
 /// S6's; a read test drives the primitive the same way the handle tests do).
 struct Command {
-    explicit Command(MasterScore &score) : score_(score) {
-        score_.cmd_state().clear_error();
-        score_.mutation_session()->begin();
-    }
+    explicit Command(MasterScore &score) : score_(score) { score_.mutation_session()->begin(); }
 
     ~Command() {
         if (open_) score_.mutation_session()->end(false);

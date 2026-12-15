@@ -4,6 +4,7 @@ module;
 module engrave.score.dom;
 
 import loia;
+import engrave;
 import engrave.base;
 import engrave.draw;
 import engrave.score.types;
@@ -74,7 +75,7 @@ TextBase *Score::add_text(TextStyleType type, EngravingItem *destination_element
             } else {
                 frame = first();
                 if (!frame || !frame->is_box()) {
-                    frame = insert_box(ElementType::VBOX, frame);
+                    if (auto inserted = insert_box(ElementType::VBOX, frame); inserted) frame = *inserted;
                 }
             }
 
@@ -337,9 +338,9 @@ TextBase *Score::add_text(TextStyleType type, EngravingItem *destination_element
     return text_box;
 }
 
-void Score::delete_item(EngravingItem *el) {
+engrave::Result<void> Score::delete_item(EngravingItem *el) {
     if (!el) {
-        return;
+        return {};
     }
 
     if (el->generated()) {
@@ -353,7 +354,7 @@ void Score::delete_item(EngravingItem *el) {
             case ElementType::HAMMER_ON_PULL_OFF_TEXT:
             case ElementType::PLAY_COUNT_TEXT: break;
             // All other types cannot be removed if generated
-            default: return;
+            default: return {};
         }
     }
     //      LOGD("%s", el->typeName());
@@ -379,7 +380,7 @@ void Score::delete_item(EngravingItem *el) {
                 LOGD("deleteItem: not found");
                 break;
             }
-            EditTimeSig::remove_time_sig(this, ts);
+            return EditTimeSig::remove_time_sig(this, ts);
         } break;
 
         case ElementType::KEYSIG: {
@@ -707,11 +708,11 @@ void Score::delete_item(EngravingItem *el) {
             remove_element_linked(el);
             if (tick_start != Fraction(0, 1)) {
                 for (KeySig *key_sig : ic->key_sigs()) {
-                    delete_item(key_sig);
+                    loia::ignore = delete_item(key_sig);
                 }
             }
             for (Clef *clef : ic->clefs()) {
-                delete_item(clef);
+                loia::ignore = delete_item(clef);
             }
             if (part->staff(0)->transpose(tick_start) != old_v) {
                 auto i = part->instruments().upper_bound(tick_start.ticks());
@@ -727,6 +728,7 @@ void Score::delete_item(EngravingItem *el) {
         case ElementType::PARENTHESIS: remove_element_linked(el); break;
         default: remove_element_linked(el); break;
     }
+    return {};
 }
 
 FBox *Score::find_fret_box() const {

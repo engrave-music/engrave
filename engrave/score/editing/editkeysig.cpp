@@ -56,11 +56,15 @@ void engrave::score::apply_change_key_sig(KeySig *keysig, KeySigEvent ks, bool s
         staff->remove_key(tick); // if nothing to add instead, just remove.
     }
     if (!evt_in_staff) {
-        segment->remove(keysig);
-        keysig->delete_later();
+        if (keysig->generated()) {
+            keysig->set_generated(false);
+        }
+        mutate_remove_element(keysig);
         if (segment->empty()) {
-            segment->measure()->remove(segment);
-            segment->delete_later();
+            if (segment->generated()) {
+                segment->set_generated(false);
+            }
+            mutate_remove_element(segment);
         }
     }
 

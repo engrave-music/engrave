@@ -381,12 +381,11 @@ struct CheckpointAccess::Impl {
     }
 
     static void capture(MasterScore &master, State &data) {
-        // Flush deferred roots and postponed deletions before snapshotting pools so
+        // Flush detached sources and layout deletions before snapshotting pools so
         // pre-existing detached objects cannot be captured as live and resurrected on rollback.
-        if (MutationSession *ms = master.mutation_session(); ms && !ms->is_cleanup_deferred()) {
+        if (MutationSession *ms = master.mutation_session()) {
             ms->cleanup_detached();
         }
-        master.cmd_state_.flush_postponed_deletions();
 
         DomPoolStore &dom_pool = *master.dom_pool();
 
@@ -579,20 +578,12 @@ struct CheckpointAccess::Impl {
     static void rollback(MasterScore &master, State &&data) {
         DomPoolStore &dom_pool = *master.dom_pool();
 
-        // Delete non-AuthoredPool postponed deletions (LayoutPool / Heap) before Step 1
-        // clears LayoutDataStore so LayoutPool objects return to their LayoutDomPool cleanly;
-        // AuthoredPool objects are restored or torn down en bloc by Step 4.
-        auto drain_non_authored_postponed_deletions = [&]() {
-            for (auto batch = master.cmd_state_.take_postponed_deletions(); !batch.empty();
-                 batch = master.cmd_state_.take_postponed_deletions()) {
-                for (EngravingObject *obj : batch) {
-                    if (obj && obj->pool_kind() != DomPoolKind::AuthoredPool) {
-                        delete obj;
-                    }
-                }
-            }
-        };
-        drain_non_authored_postponed_deletions();
+        // Flush retired layout items before Step 1 clears LayoutDataStore so LayoutPool
+        // objects return to their LayoutDomPool cleanly; AuthoredPool objects are
+        // restored or torn down en bloc by Step 4.
+        if (MutationSession *ms = master.mutation_session()) {
+            ms->flush_layout();
+        }
 
         // Step 1: Clear LayoutDataStore on master + all current, detached, and snapshotted excerpts.
         loia::Vec<Score *> scores_to_clear;
@@ -608,7 +599,7 @@ struct CheckpointAccess::Impl {
             if (ex) push_unique_score(ex->excerpt_score_);
         }
         if (MutationSession *ms = master.mutation_session()) {
-            for (const DetachedRoot &root : ms->detached_roots) {
+            for (const DetachedRoot &root : ms->detached().sources()) {
                 if (auto *ex_ptr = loia::get_if<Excerpt *>(&root.object); ex_ptr && *ex_ptr) {
                     push_unique_score((*ex_ptr)->excerpt_score_);
                 }
@@ -650,18 +641,14 @@ struct CheckpointAccess::Impl {
             push_new_excerpt(ex);
         }
         if (MutationSession *ms = master.mutation_session()) {
-            for (const DetachedRoot &root : ms->detached_roots) {
+            for (const DetachedRoot &root : ms->detached().sources()) {
                 if (auto *ex_ptr = loia::get_if<Excerpt *>(&root.object); ex_ptr && *ex_ptr) {
                     push_new_excerpt(*ex_ptr);
                 }
             }
-            ms->detached_roots.clear();
-            for (MStaff &mstaff : ms->detached_mstaves) {
-                mstaff.clear_handles_for_rollback();
-            }
-            ms->detached_mstaves.clear();
+            ms->detached().discard_sources_for_rollback();
+            ms->flush_layout();
         }
-        drain_non_authored_postponed_deletions();
 
         // Step 4: Restore all 105 TypedDomPool<T>s, then re-attach ImageStoreItem references before Step 5's ~Score().
         dom_pool.restore_snapshot(loia::move(data.dom_pools));

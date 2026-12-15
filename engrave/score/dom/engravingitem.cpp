@@ -535,7 +535,14 @@ EngravingItem *EngravingItem::linked_clone_impl() {
     return e;
 }
 
-void EngravingItem::delete_later() { master_score()->cmd_state().delete_later(this); }
+void EngravingItem::delete_later() {
+    auto *ms = master_score();
+    if (pool_kind() == DomPoolKind::AuthoredPool) {
+        ms->mutation_session()->retire_source(*this, ms->eid_register()->enroll(*this));
+    } else {
+        ms->mutation_session()->retire_layout(this);
+    }
+}
 
 /// If leaf node, apply `func` on this element (after checking if it is visible).
 /// Otherwise, recurse over all children (see ScoreElement::scanElements).

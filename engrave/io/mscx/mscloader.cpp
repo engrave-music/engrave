@@ -57,7 +57,6 @@ EngravingResult<void> MscLoader::load_mscz(MasterScore *master_score, const MscR
 }
 
 EngravingResult<void> MscLoader::load_mscx(MasterScore *score, loia::Span<const loia::u8> xml, rw::ReadInOutData *out) {
-    score->cmd_state().clear_error();
     return load(score, nullptr, xml, out, false);
 }
 
