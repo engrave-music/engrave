@@ -474,9 +474,11 @@ void EditContext::prepare_semantics() {
             state.dirty() || state.rebuild_midi_mapping || !state.includes_hidden_staves || score->need_update_ticks_and_time_sig_map();
     }
     if (!pending) return;
-    engrave::score::normalize_document(master_, {.include_hidden_staves = true});
-    // Repairs can add/remove semantic children or change direct source anchors,
-    // so earlier targets must be resolved again.
+    // Mid-batch steps only recompute pure derived state; destructive repairs
+    // (such as lyric melisma cleanup and signature relocation) wait for commit.
+    engrave::score::derive_state(master_, {.include_hidden_staves = true});
+    // Derived-state updates can change anchor ticks or accidentals; resolve
+    // earlier targets again.
     ++epoch_;
     assign_missing_ids(master_);
 }
@@ -578,16 +580,6 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
         return loia::Unexpected(loia::move(error));
     };
 
-    loia::HashSet<loia::String> preexisting_violations;
-    for (auto &violation : engrave::score::verify_rhythm(master)) preexisting_violations.insert(loia::move(violation.key));
-    const auto check_rhythm_integrity = [&]() -> loia::Optional<loia::String> {
-        if (master.cmd_state().mutation_count == 0) return loia::nullopt;
-        for (auto &violation : engrave::score::verify_rhythm(master)) {
-            if (!preexisting_violations.contains(violation.key)) return loia::move(violation.message);
-        }
-        return loia::nullopt;
-    };
-
     session->begin();
     for (loia::usize i = 0; i < steps.size(); ++i) {
         context_.op_ = i;
@@ -624,8 +616,6 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
         context_.op_ = steps.size();
         if (auto prepared = session->prepare_commit(); !prepared) {
             failure = Error{ErrorCode::EDIT_REJECTED, loia::format("the engine refused to commit the batch: {}", prepared.error())};
-        } else if (auto integrity = check_rhythm_integrity()) {
-            failure = Error{ErrorCode::EDIT_REJECTED, loia::format("the edit broke measure rhythm integrity: {}", *integrity)};
         } else {
             assign_missing_ids(master);
             result.diagnostics.append_range(context_.diagnostics_.as_span());

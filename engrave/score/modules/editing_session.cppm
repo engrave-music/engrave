@@ -118,6 +118,7 @@ export extern "C++" {
 
         MasterScore *master_score_;
         DetachedStore detached_;
+        loia::HashSet<loia::String> preexisting_violations_;
         bool active_ = false;
         loia::u32 defer_cleanup_depth_ = 0;
     };

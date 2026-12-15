@@ -1,0 +1,597 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#include <loia/macros/test.h>
+
+import loia;
+import loia.test;
+import engrave;
+import engrave.score.types;
+import engrave.score.dom;
+import engrave.score.editing;
+import engrave.api.internal;
+import engrave.test_core;
+
+using namespace engrave::score;
+using read_test::master_of;
+
+namespace {
+
+template <typename... Args>
+engrave::Batch make_batch(Args &&...ops) {
+    return engrave::Batch{.ops = loia::Vec<engrave::Op>::of(engrave::Op(loia::forward<Args>(ops))...)};
+}
+
+engrave::Result<loia::Box<engrave::Document>> open_xml(loia::StrView xml) {
+    return engrave::test::core_env().engine->open(loia::as_bytes(loia::Span<const char>(xml.data(), xml.size())));
+}
+
+loia::String piano_xml(loia::StrView measures) {
+    loia::String xml = R"(<museScore version="5.00"><Score><Division>480</Division>)"
+                       R"(<Part id="1"><Staff/><trackName>Piano</trackName><Instrument id="piano"/></Part><Staff id="1">)";
+    xml.append(measures);
+    xml += "</Staff></Score></museScore>";
+    return xml;
+}
+
+loia::Box<engrave::Document> blank_bars(int count = 2) {
+    loia::String measures;
+    for (int i = 0; i < count; ++i) {
+        measures += "<Measure><voice>";
+        if (i == 0) measures += "<TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>";
+        measures += "<Rest><durationType>measure</durationType><duration>4/4</duration></Rest></voice></Measure>";
+    }
+    auto doc = open_xml(piano_xml(measures));
+    if (!doc) loia::panic(loia::format("blank_bars failed: {}", doc.error().message));
+    return loia::move(*doc);
+}
+
+Chord *chord_at(const Score &score, Fraction tick, track_idx_t track = 0) {
+    auto *cr = score.find_cr(tick, track);
+    return cr && cr->is_chord() ? to_chord(cr) : nullptr;
+}
+
+loia::Vec<NoteVal> single_note(int pitch) { return loia::Vec<NoteVal>::of(NoteVal(pitch)); }
+
+} // namespace
+
+TEST("RhythmPlan/TimeDomainConversionsAndExactDurationList") {
+    constexpr loia::StrView stretched_xml = R"(<museScore version="4.70"><Score><Division>480</Division>
+<Part id="1"><Staff/><Staff/><trackName>Piano</trackName><Instrument id="piano"/></Part>
+<Staff id="1"><Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+<Rest><durationType>measure</durationType></Rest></voice></Measure></Staff>
+<Staff id="2"><Measure><voice><TimeSig><sigN>8</sigN><sigD>4</sigD><stretchN>2</stretchN><stretchD>1</stretchD></TimeSig>
+<Rest><durationType>measure</durationType></Rest></voice></Measure></Staff>
+</Score></museScore>)";
+    auto doc = open_xml(stretched_xml);
+    REQUIRE(doc);
+    MasterScore &master = master_of(**doc);
+    const Staff &normal = *master.staff(0);
+    const Staff &stretched = *master.staff(1);
+
+    // Regular staff (1:1 stretch, no tuplet).
+    const auto e_reg = elapsed_duration(WrittenDuration{{1, 4}}, nullptr, normal, {0, 1});
+    CHECK(e_reg.value == Fraction(1, 4));
+    const auto w_reg = written_duration_from_elapsed(e_reg, nullptr, normal, {0, 1});
+    REQUIRE(w_reg.has_value());
+    CHECK(w_reg->value == Fraction(1, 4));
+
+    // Stretched staff (2:1 stretch): written 1/2 takes 1/4 elapsed score time.
+    const auto e_str = elapsed_duration(WrittenDuration{{1, 2}}, nullptr, stretched, {0, 1});
+    CHECK(e_str.value == Fraction(1, 4));
+    const auto w_str = written_duration_from_elapsed(e_str, nullptr, stretched, {0, 1});
+    REQUIRE(w_str.has_value());
+    CHECK(w_str->value == Fraction(1, 2));
+
+    // Exact duration list checks.
+    CHECK(is_exact_duration_list(Fraction(1, 4)));
+    CHECK(is_exact_duration_list(Fraction(5, 8)));
+    CHECK(is_exact_duration_list(Fraction(7, 16)));
+    CHECK(is_exact_duration_list(Fraction(1, 1024)));
+    CHECK(!is_exact_duration_list(Fraction(0, 1)));
+    CHECK(!is_exact_duration_list(Fraction(-1, 4)));
+    CHECK(!is_exact_duration_list(Fraction(1, 3)));
+    CHECK(!is_exact_duration_list(Fraction(1, 2048)));
+}
+
+TEST("RhythmPlan/RegularPickupCrossBarlineAndStretchedStaff") {
+    // 1. Regular bar entry + measure_local flag + exact realized handles.
+    {
+        auto doc = blank_bars(2);
+        MasterScore &master = master_of(*doc);
+        auto *session = master.mutation_session();
+        session->begin();
+        const RhythmRequest req{
+            .kind = RhythmRequest::Kind::ENTER,
+            .score = &master,
+            .track = 0,
+            .tick = {1, 4},
+            .duration = {{1, 4}},
+            .notes = loia::Vec<NoteVal>::of(NoteVal(60), NoteVal(64)),
+        };
+        auto plan = plan_rhythm(req);
+        REQUIRE(plan, "{}", plan ? "" : plan.error().message.c_str());
+        CHECK(plan->measure_local);
+        CHECK(!plan->crosses_barline);
+        CHECK(plan->slices.size() == 1u);
+        CHECK(plan->total_elapsed.value == Fraction(1, 4));
+        CHECK(master.cmd_state().mutation_count == 0u);
+
+        auto applied = apply_rhythm(*plan, *session);
+        REQUIRE(applied, "{}", applied ? "" : applied.error().message.c_str());
+        CHECK(applied->chord_rests.size() == 1u);
+        CHECK(applied->notes.size() == 2u);
+        CHECK(applied->chord_rests.front()->ticks() == Fraction(1, 4));
+        CHECK(session->prepare_commit());
+        CHECK(session->commit_prepared());
+        CHECK(verify_structure(master).empty());
+    }
+
+    // 2. Pickup measure + cross-barline entry (splits cleanly across pickup barline and ties).
+    {
+        auto doc = blank_bars(2);
+        auto pickup = doc->edit(make_batch(engrave::SetPickup{{1, 4}}));
+        REQUIRE((pickup && !pickup->rejection));
+        MasterScore &master = master_of(*doc);
+        auto *session = master.mutation_session();
+        session->begin();
+        const RhythmRequest req{
+            .kind = RhythmRequest::Kind::ENTER,
+            .score = &master,
+            .track = 0,
+            .tick = {0, 1},
+            .duration = {{1, 2}},
+            .notes = single_note(67),
+            .may_cross_barline = true,
+        };
+        auto plan = plan_rhythm(req);
+        REQUIRE(plan, "{}", plan ? "" : plan.error().message.c_str());
+        CHECK(plan->crosses_barline);
+        CHECK(!plan->measure_local);
+        CHECK(plan->slices.size() == 2u);
+        CHECK(plan->slices[0].written.value == Fraction(1, 4));
+        CHECK(plan->slices[1].written.value == Fraction(1, 4));
+        CHECK(plan->total_elapsed.value == Fraction(1, 2));
+
+        // Non-crossing request rejects purely with 0 mutations.
+        auto non_cross = req;
+        non_cross.may_cross_barline = false;
+        CHECK(!plan_rhythm(non_cross));
+        CHECK(master.cmd_state().mutation_count == 0u);
+
+        auto applied = apply_rhythm(*plan, *session);
+        REQUIRE(applied, "{}", applied ? "" : applied.error().message.c_str());
+        CHECK(applied->chord_rests.size() == 2u);
+        CHECK(applied->notes.size() == 2u);
+        CHECK(applied->notes[0]->tie_for() != nullptr);
+        CHECK(applied->notes[0]->tie_for()->end_note() == applied->notes[1]);
+        CHECK(session->prepare_commit());
+        CHECK(session->commit_prepared());
+        CHECK(verify_structure(master).empty());
+    }
+
+    // 3. Stretched staff (2:1 stretch): written whole note occupies 1/2 elapsed bar,
+    //    and written 3/2 at elapsed 1/2 crosses barline cleanly into bar 1.
+    {
+        constexpr loia::StrView stretched_xml = R"(<museScore version="4.70"><Score><Division>480</Division>
+<Part id="1"><Staff/><Staff/><trackName>Piano</trackName><Instrument id="piano"/></Part>
+<Staff id="1">
+  <Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig><Rest><durationType>measure</durationType></Rest></voice></Measure>
+  <Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>
+</Staff>
+<Staff id="2">
+  <Measure><voice><TimeSig><sigN>8</sigN><sigD>4</sigD><stretchN>2</stretchN><stretchD>1</stretchD></TimeSig><Rest><durationType>measure</durationType><duration>8/4</duration></Rest></voice></Measure>
+  <Measure><voice><Rest><durationType>measure</durationType><duration>8/4</duration></Rest></voice></Measure>
+</Staff>
+</Score></museScore>)";
+        auto doc = open_xml(stretched_xml);
+        REQUIRE(doc);
+        MasterScore &master = master_of(**doc);
+        REQUIRE(verify_structure(master).empty());
+        auto *session = master.mutation_session();
+        session->begin();
+        const track_idx_t staff2_track = staff2track(1, 0);
+        const RhythmRequest req{
+            .kind = RhythmRequest::Kind::ENTER,
+            .score = &master,
+            .track = staff2_track,
+            .tick = {1, 2},
+            .duration = {{3, 2}},
+            .notes = single_note(62),
+        };
+        auto plan = plan_rhythm(req);
+        REQUIRE(plan, "{}", plan ? "" : plan.error().message.c_str());
+        CHECK(plan->crosses_barline);
+        CHECK(plan->slices.size() == 2u);
+        CHECK(plan->slices[0].written.value == Fraction(1, 1));
+        CHECK(plan->slices[0].elapsed.value == Fraction(1, 2));
+        CHECK(plan->slices[1].written.value == Fraction(1, 2));
+        CHECK(plan->slices[1].elapsed.value == Fraction(1, 4));
+        CHECK(plan->total_elapsed.value == Fraction(3, 4));
+
+        auto applied = apply_rhythm(*plan, *session);
+        REQUIRE(applied, "{}", applied ? "" : applied.error().message.c_str());
+        CHECK(applied->chord_rests.size() == 2u);
+        CHECK(applied->chord_rests[0]->ticks() == Fraction(1, 1));
+        CHECK(applied->chord_rests[0]->actual_ticks() == Fraction(1, 2));
+        CHECK(applied->chord_rests[1]->ticks() == Fraction(1, 2));
+        CHECK(applied->chord_rests[1]->actual_ticks() == Fraction(1, 4));
+        CHECK(session->prepare_commit());
+        CHECK(session->commit_prepared());
+        CHECK(verify_structure(master).empty());
+    }
+}
+
+TEST("RhythmPlan/TupletsNestedTupletsAndCompoundShortening") {
+    // 1. Tuplet and nested tuplet planning + capacity checks.
+    {
+        auto doc = blank_bars(1);
+        const auto pos0 = engrave::RelativePosition{engrave::MeasureIndex{0}, 0, 0, {0, 1}};
+        auto setup = doc->edit(make_batch(engrave::EnterNotes{pos0, {1, 2}, loia::Vec<engrave::Pitch>::of(engrave::Pitch{60})},
+                                          engrave::AddTuplet{engrave::ElementAt{.at = pos0}, engrave::ElementAt{.at = pos0}, 3, 2},
+                                          engrave::AddTuplet{engrave::ElementAt{.at = pos0}, engrave::ElementAt{.at = pos0}, 3, 2}));
+        REQUIRE((setup && !setup->rejection));
+
+        MasterScore &master = master_of(*doc);
+        ChordRest *nested_cr = master.find_cr({0, 1}, 0);
+        REQUIRE((nested_cr && nested_cr->tuplet() && nested_cr->tuplet()->tuplet()));
+        const Tuplet *inner = nested_cr->tuplet();
+        const Staff &staff = *master.staff(0);
+
+        // Nested 3:2 inside 3:2 -> combined ratio 9:4. Written 1/8 takes elapsed (1/8) / (9/4) = 1/18.
+        const auto nested_elapsed = elapsed_duration(WrittenDuration{{1, 8}}, inner, staff, {0, 1});
+        CHECK(nested_elapsed.value == Fraction(1, 18));
+        const auto nested_written = written_duration_from_elapsed(nested_elapsed, inner, staff, {0, 1});
+        REQUIRE(nested_written.has_value());
+        CHECK(nested_written->value == Fraction(1, 8));
+
+        // Entering written 1/8 at tick 0 fits inside the inner triplet (which holds 3 * 1/8 = 3/8 written).
+        auto *session = master.mutation_session();
+        session->begin();
+        auto plan_fit = plan_rhythm(RhythmRequest{
+            .kind = RhythmRequest::Kind::ENTER,
+            .score = &master,
+            .track = 0,
+            .tick = {0, 1},
+            .duration = {{1, 8}},
+            .notes = single_note(64),
+        });
+        REQUIRE(plan_fit, "{}", plan_fit ? "" : plan_fit.error().message.c_str());
+        CHECK(!plan_fit->measure_local); // inside tuplet
+        CHECK(plan_fit->total_elapsed.value == Fraction(1, 18));
+
+        // Overflowing the nested tuplet (written 1/2 > 3/8) rejects purely with 0 mutations.
+        auto plan_overflow = plan_rhythm(RhythmRequest{
+            .kind = RhythmRequest::Kind::ENTER,
+            .score = &master,
+            .track = 0,
+            .tick = {0, 1},
+            .duration = {{1, 2}},
+            .notes = single_note(64),
+        });
+        REQUIRE(!plan_overflow);
+        CHECK(plan_overflow.error().code == engrave::ErrorCode::EDIT_REJECTED);
+        CHECK(master.cmd_state().mutation_count == 0u);
+
+        auto applied = apply_rhythm(*plan_fit, *session);
+        REQUIRE(applied, "{}", applied ? "" : applied.error().message.c_str());
+        CHECK(applied->chord_rests.size() == 1u);
+        CHECK(applied->chord_rests[0]->ticks() == Fraction(1, 8));
+        CHECK(applied->chord_rests[0]->actual_ticks() == Fraction(1, 18));
+        CHECK(session->prepare_commit());
+        CHECK(session->commit_prepared());
+        CHECK(verify_structure(master).empty());
+    }
+
+    // 2. Compound shortening (1/1 whole chord -> 5/8 tied half+eighth + 3/8 rest).
+    {
+        auto doc = blank_bars(1);
+        auto setup = doc->edit(make_batch(engrave::EnterNotes{
+            engrave::RelativePosition{engrave::MeasureIndex{0}, 0, 0, {0, 1}},
+            {1, 1},
+            loia::Vec<engrave::Pitch>::of(engrave::Pitch{60}),
+        }));
+        REQUIRE((setup && !setup->rejection));
+
+        MasterScore &master = master_of(*doc);
+        Chord *whole = chord_at(master, {0, 1}, 0);
+        REQUIRE(whole != nullptr);
+        auto *session = master.mutation_session();
+        session->begin();
+        auto plan = plan_rhythm(RhythmRequest{
+            .kind = RhythmRequest::Kind::RESIZE,
+            .score = &master,
+            .track = 0,
+            .tick = {0, 1},
+            .duration = {{5, 8}},
+            .source = whole,
+        });
+        REQUIRE(plan, "{}", plan ? "" : plan.error().message.c_str());
+        CHECK(plan->measure_local);
+        CHECK(plan->total_elapsed.value == Fraction(5, 8));
+
+        auto applied = apply_rhythm(*plan, *session);
+        REQUIRE(applied, "{}", applied ? "" : applied.error().message.c_str());
+        CHECK(applied->chord_rests.size() == 2u);
+        CHECK(applied->chord_rests[0]->ticks() == Fraction(1, 2));
+        CHECK(applied->chord_rests[1]->ticks() == Fraction(1, 8));
+        CHECK(session->prepare_commit());
+        CHECK(session->commit_prepared());
+        CHECK(verify_structure(master).empty());
+    }
+}
+
+TEST("RhythmPlan/GracePoliciesAndPrefixZeroMutationGuarantee") {
+    const auto make_graced_doc = []() -> loia::Box<engrave::Document> {
+        auto doc = blank_bars(2);
+        const auto pos0 = engrave::RelativePosition{engrave::MeasureIndex{0}, 0, 0, {0, 1}};
+        auto setup = doc->edit(make_batch(
+            engrave::EnterNotes{pos0, {1, 4}, loia::Vec<engrave::Pitch>::of(engrave::Pitch{60})},
+            engrave::AddGraceChord{
+                engrave::ElementAt{.at = pos0},
+                engrave::GraceEntry{engrave::GraceKind::Acciaccatura, {1, 8}, loia::Vec<engrave::Pitch>::of(engrave::Pitch{62})}}));
+        if (!setup || setup->rejection) loia::panic("make_graced_doc setup failed");
+        return doc;
+    };
+
+    // 1. GracePolicy::KEEP_ON_SUCCESSOR preserves grace notes on replacement chord.
+    {
+        auto doc = make_graced_doc();
+        MasterScore &master = master_of(*doc);
+        auto *session = master.mutation_session();
+        session->begin();
+        auto plan = plan_rhythm(RhythmRequest{
+            .kind = RhythmRequest::Kind::ENTER,
+            .score = &master,
+            .track = 0,
+            .tick = {0, 1},
+            .duration = {{1, 4}},
+            .notes = single_note(65),
+            .graces = GracePolicy::KEEP_ON_SUCCESSOR,
+        });
+        REQUIRE(plan);
+        auto applied = apply_rhythm(*plan, *session);
+        REQUIRE(applied);
+        CHECK(session->prepare_commit());
+        CHECK(session->commit_prepared());
+        Chord *replaced = chord_at(master, {0, 1}, 0);
+        REQUIRE(replaced != nullptr);
+        CHECK(replaced->up_note()->pitch() == 65);
+        CHECK(replaced->grace_notes().size() == 1u);
+    }
+
+    // 2. GracePolicy::REPLACE drops existing grace notes.
+    {
+        auto doc = make_graced_doc();
+        MasterScore &master = master_of(*doc);
+        auto *session = master.mutation_session();
+        session->begin();
+        auto plan = plan_rhythm(RhythmRequest{
+            .kind = RhythmRequest::Kind::ENTER,
+            .score = &master,
+            .track = 0,
+            .tick = {0, 1},
+            .duration = {{1, 4}},
+            .notes = single_note(65),
+            .graces = GracePolicy::REPLACE,
+        });
+        REQUIRE(plan);
+        auto applied = apply_rhythm(*plan, *session);
+        REQUIRE(applied);
+        CHECK(session->prepare_commit());
+        CHECK(session->commit_prepared());
+        Chord *replaced = chord_at(master, {0, 1}, 0);
+        REQUIRE(replaced != nullptr);
+        CHECK(replaced->up_note()->pitch() == 65);
+        CHECK(replaced->grace_notes().empty());
+    }
+
+    // 3. GracePolicy::REJECT_IF_PRESENT rejects purely with 0 mutations.
+    {
+        auto doc = make_graced_doc();
+        MasterScore &master = master_of(*doc);
+        auto *session = master.mutation_session();
+        session->begin();
+        auto plan = plan_rhythm(RhythmRequest{
+            .kind = RhythmRequest::Kind::ENTER,
+            .score = &master,
+            .track = 0,
+            .tick = {0, 1},
+            .duration = {{1, 4}},
+            .notes = single_note(65),
+            .graces = GracePolicy::REJECT_IF_PRESENT,
+        });
+        REQUIRE(!plan);
+        CHECK(plan.error().code == engrave::ErrorCode::EDIT_REJECTED);
+        CHECK(master.cmd_state().mutation_count == 0u);
+        session->end(true);
+        Chord *kept = chord_at(master, {0, 1}, 0);
+        REQUIRE(kept != nullptr);
+        CHECK(kept->up_note()->pitch() == 60);
+        CHECK(kept->grace_notes().size() == 1u);
+    }
+
+    // 4. Prefix-mode zero-mutation guarantee when planner rejects op 1 (e.g. unsplittable offset or tuplet crossing):
+    //    op 0 commits cleanly, document is NOT poisoned, revision advances by 1.
+    {
+        auto doc = blank_bars(2);
+        const auto rev = doc->revision();
+        const auto pos0 = engrave::RelativePosition{engrave::MeasureIndex{0}, 0, 0, {0, 1}};
+        // Offset 1/3 inside a full-measure rest cannot split into ordinary notated rests.
+        const auto bad_pos = engrave::RelativePosition{engrave::MeasureIndex{1}, 0, 0, {1, 3}};
+        auto res = doc->edit(make_batch(engrave::EnterNotes{pos0, {1, 4}, loia::Vec<engrave::Pitch>::of(engrave::Pitch{60})},
+                                        engrave::EnterNotes{bad_pos, {1, 4}, loia::Vec<engrave::Pitch>::of(engrave::Pitch{64})}),
+                             {.mode = engrave::EditMode::Prefix});
+        REQUIRE((res && res->rejection));
+        CHECK(res->rejection->op_index == 1u);
+        CHECK(!res->rejection->error.poisoned);
+        CHECK(res->applied == 1u);
+        CHECK(doc->revision() == rev + 1u);
+        CHECK(chord_at(master_of(*doc), {0, 1}, 0) != nullptr);
+        CHECK(verify_structure(master_of(*doc)).empty());
+    }
+}
+
+TEST("NormalizationSplit/MidBatchLyricMelismaAndHyphenSurviveUntilTargetChordCreated") {
+    // 1. Single batch: enter chord at beat 0, attach BEGIN lyric with timed melisma 1/4
+    //    (while beat 1 is STILL a rest!), then EnterNotes creates the target chord at beat 1.
+    //    Mid-batch prepare_semantics() runs derive_state() only (no destructive lyric repair),
+    //    so commit-time repair sees the target chord and preserves BOTH SYLLABIC=BEGIN and melisma=1/4.
+    {
+        auto doc = blank_bars(1);
+        const auto beat0 = engrave::RelativePosition{engrave::MeasureIndex{0}, 0, 0, {0, 1}};
+        const auto beat1 = engrave::RelativePosition{engrave::MeasureIndex{0}, 0, 0, {1, 4}};
+        auto res = doc->edit(make_batch(
+            engrave::EnterNotes{beat0, {1, 4}, loia::Vec<engrave::Pitch>::of(engrave::Pitch{60})},
+            engrave::AddText{.at = beat0,
+                             .style = "lyric",
+                             .text = "glo",
+                             .lyric = engrave::LyricOptions{.verse = 0, .syllabic = "begin", .melisma = engrave::Fraction{1, 4}}},
+            engrave::EnterNotes{beat1, {1, 4}, loia::Vec<engrave::Pitch>::of(engrave::Pitch{62})}));
+        REQUIRE(res, "{}", res ? "" : res.error().message.c_str());
+        REQUIRE(!res->rejection, "{}", res->rejection ? res->rejection->error.message.c_str() : "");
+
+        MasterScore &master = master_of(*doc);
+        Chord *c0 = chord_at(master, {0, 1}, 0);
+        Chord *c1 = chord_at(master, {1, 4}, 0);
+        REQUIRE((c0 && c1));
+        REQUIRE(c0->lyrics().size() == 1u);
+        const Lyrics *lyr = c0->lyrics().front();
+        CHECK(lyr->plain_text() == "glo");
+        CHECK(lyr->syllabic() == LyricsSyllabic::BEGIN);
+        CHECK(lyr->ticks() == Fraction(1, 4));
+        CHECK(!master.normalize_state.dirty());
+        CHECK(!master.normalize_state.repair_dirty());
+        CHECK(verify_structure(master).empty());
+    }
+
+    // 2. Single batch where lyric melisma starts on a half chord (1/2) with melisma 1/4
+    //    (temporarily shorter than actual_ticks!), followed by SetDuration shortening beat 0 to 1/4
+    //    and EnterNotes creating the target chord at 1/4.
+    //    Mid-batch derive_state() must NOT invoke Lyrics::remove_invalid_segments() before SetDuration + EnterNotes run!
+    {
+        auto doc = blank_bars(1);
+        const auto beat0 = engrave::RelativePosition{engrave::MeasureIndex{0}, 0, 0, {0, 1}};
+        const auto beat1 = engrave::RelativePosition{engrave::MeasureIndex{0}, 0, 0, {1, 4}};
+        auto res = doc->edit(make_batch(
+            engrave::EnterNotes{beat0, {1, 2}, loia::Vec<engrave::Pitch>::of(engrave::Pitch{60})},
+            engrave::AddText{.at = beat0,
+                             .style = "lyric",
+                             .text = "hal",
+                             .lyric = engrave::LyricOptions{.verse = 0, .syllabic = "begin", .melisma = engrave::Fraction{1, 4}}},
+            engrave::SetDuration{engrave::ElementAt{.at = beat0}, {1, 4}},
+            engrave::EnterNotes{beat1, {1, 4}, loia::Vec<engrave::Pitch>::of(engrave::Pitch{64})}));
+        REQUIRE(res, "{}", res ? "" : res.error().message.c_str());
+        REQUIRE(!res->rejection, "{}", res->rejection ? res->rejection->error.message.c_str() : "");
+
+        MasterScore &master = master_of(*doc);
+        Chord *c0 = chord_at(master, {0, 1}, 0);
+        Chord *c1 = chord_at(master, {1, 4}, 0);
+        REQUIRE((c0 && c1));
+        REQUIRE(c0->lyrics().size() == 1u);
+        const Lyrics *lyr = c0->lyrics().front();
+        CHECK(lyr->plain_text() == "hal");
+        CHECK(lyr->syllabic() == LyricsSyllabic::BEGIN);
+        CHECK(lyr->ticks() == Fraction(1, 4));
+        CHECK(verify_structure(master).empty());
+    }
+
+    // 3. Commit-time repair STILL cleans up an orphaned melisma when no target chord is ever created.
+    {
+        auto doc = blank_bars(1);
+        const auto beat0 = engrave::RelativePosition{engrave::MeasureIndex{0}, 0, 0, {0, 1}};
+        auto res = doc->edit(make_batch(
+            engrave::EnterNotes{beat0, {1, 4}, loia::Vec<engrave::Pitch>::of(engrave::Pitch{60})},
+            engrave::AddText{.at = beat0,
+                             .style = "lyric",
+                             .text = "orphan",
+                             .lyric = engrave::LyricOptions{.verse = 0, .syllabic = "single", .melisma = engrave::Fraction{1, 4}}}));
+        REQUIRE((res && !res->rejection));
+        Chord *c0 = chord_at(master_of(*doc), {0, 1}, 0);
+        REQUIRE((c0 && c0->lyrics().size() == 1u));
+        CHECK(c0->lyrics().front()->ticks() == Fraction(0, 1));
+    }
+}
+
+TEST("RhythmPlan/AttachmentPoliciesOnAuthoredRest") {
+    const auto make_lyric_rest_doc = []() -> loia::Box<engrave::Document> {
+        auto doc = open_xml(piano_xml("<Measure><voice><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>"
+                                      "<Rest><durationType>measure</durationType><duration>4/4</duration><Lyrics><text>hold</text></"
+                                      "Lyrics></Rest></voice></Measure>"));
+        if (!doc) loia::panic("make_lyric_rest_doc failed");
+        return loia::move(*doc);
+    };
+
+    // 1. REJECT rejects purely with 0 mutations.
+    {
+        auto doc = make_lyric_rest_doc();
+        MasterScore &master = master_of(*doc);
+        auto *session = master.mutation_session();
+        session->begin();
+        auto plan = plan_rhythm(RhythmRequest{
+            .kind = RhythmRequest::Kind::ENTER,
+            .score = &master,
+            .track = 0,
+            .tick = {0, 1},
+            .duration = {{1, 4}},
+            .notes = single_note(60),
+            .attachments = AttachmentPolicy::REJECT,
+        });
+        REQUIRE(!plan);
+        CHECK(master.cmd_state().mutation_count == 0u);
+        session->end(true);
+    }
+
+    // 2. DROP_REPORTED emits warning and drops the lyric from the replaced rest.
+    {
+        auto doc = make_lyric_rest_doc();
+        MasterScore &master = master_of(*doc);
+        auto *session = master.mutation_session();
+        session->begin();
+        auto plan = plan_rhythm(RhythmRequest{
+            .kind = RhythmRequest::Kind::ENTER,
+            .score = &master,
+            .track = 0,
+            .tick = {0, 1},
+            .duration = {{1, 4}},
+            .notes = single_note(60),
+            .attachments = AttachmentPolicy::DROP_REPORTED,
+        });
+        REQUIRE(plan);
+        CHECK(!plan->warnings.empty());
+        auto applied = apply_rhythm(*plan, *session);
+        REQUIRE(applied);
+        CHECK(!applied->warnings.empty());
+        CHECK(session->prepare_commit());
+        CHECK(session->commit_prepared());
+        Chord *c0 = chord_at(master, {0, 1}, 0);
+        REQUIRE(c0 != nullptr);
+        CHECK(c0->lyrics().empty());
+        CHECK(verify_structure(master).empty());
+    }
+
+    // 3. CARRY_COMPATIBLE carries compatible lyric onto the entered chord.
+    {
+        auto doc = make_lyric_rest_doc();
+        MasterScore &master = master_of(*doc);
+        auto *session = master.mutation_session();
+        session->begin();
+        auto plan = plan_rhythm(RhythmRequest{
+            .kind = RhythmRequest::Kind::ENTER,
+            .score = &master,
+            .track = 0,
+            .tick = {0, 1},
+            .duration = {{1, 4}},
+            .notes = single_note(60),
+            .attachments = AttachmentPolicy::CARRY_COMPATIBLE,
+        });
+        REQUIRE(plan);
+        auto applied = apply_rhythm(*plan, *session);
+        REQUIRE(applied);
+        CHECK(session->prepare_commit());
+        CHECK(session->commit_prepared());
+        Chord *c0 = chord_at(master, {0, 1}, 0);
+        REQUIRE(c0 != nullptr);
+        REQUIRE(c0->lyrics().size() == 1u);
+        CHECK(c0->lyrics().front()->plain_text() == "hold");
+        CHECK(verify_structure(master).empty());
+    }
+}

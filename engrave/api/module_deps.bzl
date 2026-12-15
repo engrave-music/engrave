@@ -231,6 +231,7 @@ SRC_IMPORTS = {
             "engrave",
             "engrave.api.internal",
             "engrave.score.dom",
+            "engrave.score.editing",
             "engrave.score.types",
             "loia",
         ],

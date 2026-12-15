@@ -721,6 +721,16 @@ SRC_IMPORTS = {
             "loia",
             "loia.test",
         ],
+        "rhythm_plan_test.cpp": [
+            "engrave",
+            "engrave.api.internal",
+            "engrave.score.dom",
+            "engrave.score.editing",
+            "engrave.score.types",
+            "engrave.test_core",
+            "loia",
+            "loia.test",
+        ],
         "score_checkpoint_test.cpp": [
             "engrave.api.internal",
             "engrave.render",

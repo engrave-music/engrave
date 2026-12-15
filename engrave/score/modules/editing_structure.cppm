@@ -41,6 +41,7 @@ struct RhythmViolation {
 };
 
 loia::Vec<RhythmViolation> verify_rhythm(const MasterScore &master);
+loia::Vec<RhythmViolation> verify_structure(const MasterScore &master);
 
 struct EditMeasureRepeat {
     // Creates one MeasureRepeat at tick of subtype numMeasures, creating a segment if necessary.

@@ -295,6 +295,7 @@ struct CheckpointAccess::Impl {
         score.normalize_state = loia::move(snap.normalize_state);
         // The restored source is exact, but its normalization is not assumed.
         score.normalize_state.clear_pending();
+        score.normalize_state.clear_repair();
         score.normalize_state.mark_full(normalize_dep::general);
         score.minimum_padding_unit_ = snap.minimum_padding_unit;
     }

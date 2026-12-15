@@ -9,7 +9,6 @@ namespace {
 
 using engrave::score::Chord;
 using engrave::score::ChordRest;
-using engrave::score::DirectionV;
 using engrave::score::EngravingItem;
 using engrave::score::Note;
 using engrave::score::NoteType;
@@ -21,74 +20,6 @@ using engrave::score::TDuration;
 using engrave::score::Transpose;
 
 loia::Unexpected<Error> invalid(loia::String message) { return loia::Unexpected(Error{ErrorCode::INVALID_ARGUMENT, loia::move(message)}); }
-
-// A requested duration may cross a barline. Each existing source event that
-// make_gap will consume must still belong entirely to its own bar.
-Result<void> check_source(const ChordRest &cr) {
-    const auto *bar = cr.measure();
-    if (!bar || cr.tick() < bar->tick() || cr.end_tick() > bar->end_tick() || cr.end_tick() <= cr.tick())
-        return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the source chord or rest does not fit its measure"});
-    return {};
-}
-
-bool is_exact_duration_list(const engrave::score::Fraction &span) {
-    if (span.numerator64() <= 0 || span.denominator64() <= 0) return false;
-    const auto durations = engrave::score::to_duration_list(span, true);
-    if (durations.empty()) return false;
-    engrave::score::Fraction sum(0, 1);
-    for (const auto &d : durations) sum += d.fraction();
-    return sum == span;
-}
-
-// Entry can append measures. Lengthening an existing event only consumes
-// existing bars, and retains the source event rather than replacing it.
-Result<void> check_rhythm_span(engrave::score::Measure *bar, engrave::score::track_idx_t track, engrave::score::Fraction cursor,
-                               engrave::score::Fraction remaining, engrave::score::Tuplet *tuplet, const ChordRest *source = nullptr) {
-    const auto *staff = bar->score()->staff(engrave::score::track2staff(track));
-    if (tuplet) {
-        const auto tuplet_end = tuplet->tick() + tuplet->actual_ticks();
-        const auto scale = engrave::score::actual_ticks({1, 1}, tuplet, staff->time_stretch(cursor));
-        const auto needed = (remaining * scale).reduced();
-        if (cursor + needed > tuplet_end)
-            return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the duration does not fit within its tuplet"});
-        if (source) {
-            engrave::score::Fraction available = tuplet->elements_duration();
-            for (const auto *de : tuplet->elements()) {
-                if (de == source) break;
-                available -= de->ticks();
-            }
-            if (remaining > available)
-                return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the duration does not fit within its tuplet"});
-        }
-    }
-    for (; bar; bar = bar->next_measure()) {
-        const auto scale = engrave::score::actual_ticks({1, 1}, tuplet, staff->time_stretch(cursor));
-        const auto room = (bar->end_tick() - cursor).reduced();
-        const auto needed = (remaining * scale).reduced();
-        const auto stop = needed <= room ? (cursor + needed).reduced() : bar->end_tick();
-        if (source) {
-            const auto span = needed <= room ? remaining : (room / scale).reduced();
-            if (!is_exact_duration_list(span))
-                return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the duration cannot be notated within the measure"});
-        }
-        for (auto *segment = bar->first(engrave::score::SegmentType::CHORD_REST); segment && segment->tick() < stop;
-             segment = segment->next(engrave::score::SegmentType::CHORD_REST)) {
-            const auto *item = segment->element(track);
-            if (!item || !item->is_chord_rest() || item == source) continue;
-            const auto *rhythm = engrave::score::to_chord_rest(item);
-            if (rhythm->end_tick() > cursor && rhythm->tuplet() != tuplet) return invalid("rhythm edit cannot cross a tuplet boundary");
-            if (segment->tick() < cursor) continue;
-            if (auto valid = check_source(*rhythm); !valid) return valid;
-            if (item->is_rest() && engrave::score::EditRests::has_authored_attachments(*engrave::score::to_rest(item)))
-                return invalid("the entry would split or replace a rest with authored attachments");
-        }
-        if (needed <= room) return {};
-        remaining = (remaining - (room / scale).reduced()).reduced();
-        cursor = bar->end_tick();
-    }
-    if (source) return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the duration extends past the end of the score"});
-    return {};
-}
 
 // The element a running operation works on.
 Result<EngravingItem *> edited_item(EditContext &context, const Target &target) {
@@ -199,119 +130,44 @@ Result<Step> prepare_entry(Target target, Fraction length, loia::Vec<Pitch> pitc
 
         auto resolved = note_values(pitches, *staff, tick, mode);
         if (!resolved) return loia::Unexpected(resolved.error());
-        const auto &values = *resolved;
         const engrave::score::Drumset *kit = nullptr;
         if (percussion) {
             if (staff->is_drum_staff(tick)) kit = staff->origin_part(tick)->instrument(tick)->drumset();
             if (!kit) return invalid("EnterDrums requires a percussion staff with a drumset");
-            for (const auto &value : values) {
+            for (const auto &value : *resolved) {
                 if (!kit->is_valid(value.pitch)) return invalid(loia::format("key {} is absent from the staff's drumset", value.pitch));
             }
         } else if (staff->is_tab_staff(tick) || staff->is_drum_staff(tick)) {
             return invalid("EnterNotes requires a pitched staff");
         }
 
-        const bool interior = measure->tick() < tick && tick < measure->end_tick();
-        auto *covered =
-            interior && (!start || !start->element(track)) ? engrave::score::EditRests::covering(*measure, tick, track) : nullptr;
-        if (covered) {
-            if (auto valid = check_source(*covered); !valid) return valid;
-        }
-        if (covered && !covered->is_rest()) return invalid("the entry position falls inside a sounding event");
-        auto *covering = covered ? engrave::score::to_rest(covered) : nullptr;
-        const bool open_voice = interior && at.voice != 0 && !measure->has_voice(track);
-        if (!start && !covering && !open_voice) {
-            auto error = missing_segment(at);
-            error.message = "at: " + error.message;
-            if (relative) error.code = ErrorCode::EDIT_REJECTED;
-            return loia::Unexpected(loia::move(error));
-        }
-        auto *tuplet = covering ? covering->tuplet() : nullptr;
-        if (const auto *item = start ? start->element(track) : nullptr; item && item->is_chord_rest())
-            tuplet = engrave::score::to_chord_rest(item)->tuplet();
-        const auto shortest = engrave::score::TDuration(engrave::score::DurationType::V_1024TH).fraction();
-        if (shortest.denominator() % duration.denominator() != 0)
-            return invalid("the duration cannot be written with ordinary note values");
-        if (kit) {
-            const auto entry_end = tick + engrave::score::actual_ticks(duration, tuplet, staff->time_stretch(tick));
-            auto limit = measure->end_tick();
-            if (tuplet) limit = loia::min(limit, tuplet->tick() + tuplet->actual_ticks());
-            if (entry_end > limit) return invalid("drum entry must fit within its measure and tuplet");
-            // Gap creation can delete a later tuplet as a unit, even when only its first note overlaps.
-            for (auto *segment = measure->first(engrave::score::SegmentType::CHORD_REST); segment && segment->tick() < entry_end;
-                 segment = segment->next(engrave::score::SegmentType::CHORD_REST)) {
-                const auto *item = segment->element(track);
-                if (!item || !item->is_chord_rest()) continue;
-                const auto *rhythm = engrave::score::to_chord_rest(item);
-                if (rhythm->end_tick() > tick && rhythm->tuplet() != tuplet) return invalid("drum entry cannot cross a tuplet boundary");
-            }
-        }
-        if (covering && engrave::score::EditRests::has_authored_attachments(*covering))
-            return invalid("the entry would split a rest with authored attachments");
-        if (auto valid = check_rhythm_span(measure, track, tick, duration, tuplet); !valid) return valid;
-        if (covering || open_voice) {
-            auto split = engrave::score::EditRests::split_at(*measure, tick, track, covering, tuplet);
-            if (!split) return loia::Unexpected(loia::move(split.error()));
-            start = split->start_segment;
-        }
-        auto mapped_value = [kit](NoteVal value) {
-            if (kit) value.head_group = kit->note_head(value.pitch);
-            return value;
+        const engrave::score::RhythmRequest request{
+            .kind = engrave::score::RhythmRequest::Kind::ENTER,
+            .score = score,
+            .track = track,
+            .tick = tick,
+            .duration = {duration},
+            .notes = loia::move(*resolved),
+            .kit = kit,
+            .graces = replace_graces ? engrave::score::GracePolicy::REPLACE : engrave::score::GracePolicy::KEEP_ON_SUCCESSOR,
+            .attachments = engrave::score::AttachmentPolicy::REJECT,
+            .may_cross_barline = (kit == nullptr),
         };
-        const NoteVal first = values.empty() ? NoteVal() : mapped_value(values.front());
-        const auto stem = kit && !values.empty() ? kit->stem_direction(first.pitch) : DirectionV::AUTO;
-        EngravingItem *last = nullptr;
-        // Native entry reparents the original chord's graces. Phrase writes
-        // replace both sides, then add the requested graces in separate steps.
-        if (auto *old = start->element(track); replace_graces && old && old->is_chord()) {
-            for (auto *grace : engrave::score::to_chord(old)->grace_notes().to_vec()) score->remove_element_linked(grace);
-        }
-        score->set_note_rest_at(start, track, first, duration, stem, false, {}, false, &last);
-        const auto piece_at = [&](const engrave::score::Fraction &offset) -> ChordRest * {
-            auto *current = measure;
-            while (current && offset >= current->end_tick()) current = current->next_measure();
-            auto *segment = current ? current->find_segment(engrave::score::SegmentType::CHORD_REST, offset) : nullptr;
-            auto *item = segment ? segment->element(track) : nullptr;
-            return item && item->is_chord_rest() ? engrave::score::to_chord_rest(item) : nullptr;
-        };
-        auto *piece = piece_at(tick);
-        if (!piece || !last) return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine left no chord or rest at this position"});
-
-        // Stop at the last piece produced by note entry, even if there is a pre-existing
-        // chord at the following tick.
-        loia::Vec<Note *> previous(values.size());
-        engrave::score::Fraction remaining = duration;
-        for (;;) {
-            context.created(piece);
-            remaining -= piece->ticks();
-            if (!values.empty()) {
-                auto *chord = piece->is_chord() ? engrave::score::to_chord(piece) : nullptr;
-                Note *lead = chord ? chord->find_note(first.pitch) : nullptr;
-                if (!lead || (previous.front() && (!previous.front()->tie_for() || previous.front()->tie_for()->end_note() != lead)))
-                    return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine did not connect the entered chord pieces"});
-                context.created(lead);
-                previous.front() = lead;
-                for (loia::usize i = 1; i < values.size(); ++i) {
-                    Note *note = engrave::score::NoteInput::add_note_to_chord(score, chord, mapped_value(values[i]));
-                    if (previous[i]) {
-                        auto *tie = engrave::score::Factory::create_tie(previous[i]);
-                        tie->set_note_span(previous[i], note);
-                        score->add_element_linked(tie);
-                    }
-                    context.created(note);
-                    previous[i] = note;
-                }
-                if (kit) engrave::score::update_percussion_notes(chord, kit);
+        auto plan = engrave::score::plan_rhythm(request);
+        if (!plan) {
+            if (plan.error().code == ErrorCode::STALE_HANDLE && !start) {
+                auto error = missing_segment(at);
+                error.message = "at: " + error.message;
+                if (relative) error.code = ErrorCode::EDIT_REJECTED;
+                return loia::Unexpected(loia::move(error));
             }
-            if (last == piece || (!previous.empty() && last == previous.front())) {
-                if (remaining.is_zero()) return {};
-                break;
-            }
-            if (remaining <= engrave::score::Fraction(0, 1)) break;
-            piece = piece_at(piece->end_tick());
-            if (!piece) break;
+            return loia::Unexpected(loia::move(plan.error()));
         }
-        return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine did not fill the requested duration"});
+        auto applied = engrave::score::apply_rhythm(*plan, *score->master_score()->mutation_session());
+        if (!applied) return loia::Unexpected(loia::move(applied.error()));
+        for (auto *item : applied->created) context.created(item);
+        for (auto &warning : applied->warnings) context.warn(loia::move(warning.message));
+        return {};
     };
 }
 
@@ -443,55 +299,22 @@ Result<Step> prepare(EditContext &context, const SetDuration &op) {
         if (!item) return loia::Unexpected(item.error());
         if (!(*item)->is_chord_rest()) return invalid("SetDuration changes the length of a chord or of a rest");
         ChordRest *chord_rest = engrave::score::to_chord_rest(*item);
-        if (chord_rest->is_chord() && engrave::score::to_chord(chord_rest)->is_grace())
-            return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the duration of a grace chord cannot be changed with SetDuration"});
-        if (chord_rest->is_measure_repeat())
-            return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the duration of a measure repeat cannot be changed"});
-        if (auto valid = check_source(*chord_rest); !valid) return valid;
-        const auto tick = chord_rest->tick();
-        const auto track = chord_rest->track();
-        auto *measure = chord_rest->measure();
-        const bool was_chord = chord_rest->is_chord();
-        const auto span = engrave::score::actual_ticks(duration, chord_rest->tuplet(), chord_rest->staff()->time_stretch(tick));
-        if (chord_rest->is_rest() && tick + span > measure->end_tick())
-            return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "a rest cannot extend beyond its measure"});
-        if (chord_rest->is_full_measure_rest() && duration == chord_rest->ticks()) return {};
-        if (duration > chord_rest->ticks()) {
-            if (auto valid = check_rhythm_span(measure, track, tick, duration, chord_rest->tuplet(), chord_rest); !valid) return valid;
-        }
-        if (duration < chord_rest->ticks()) {
-            if (!is_exact_duration_list(duration) || !is_exact_duration_list((chord_rest->ticks() - duration).reduced()))
-                return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the duration cannot be notated"});
-        }
-        Score *score = chord_rest->score();
-        score->change_c_rlen(chord_rest, duration);
-        const auto realized = [&](const engrave::score::Fraction &at_tick) -> ChordRest * {
-            auto *current = score->tick2measure(at_tick);
-            auto *segment = current ? current->find_segment(engrave::score::SegmentType::CHORD_REST, at_tick) : nullptr;
-            auto *elem = segment ? segment->element(track) : nullptr;
-            return elem && elem->is_chord_rest() ? engrave::score::to_chord_rest(elem) : nullptr;
+        const engrave::score::RhythmRequest request{
+            .kind = engrave::score::RhythmRequest::Kind::RESIZE,
+            .score = chord_rest->score(),
+            .track = chord_rest->track(),
+            .tick = chord_rest->tick(),
+            .duration = {duration},
+            .source = chord_rest,
+            .graces = engrave::score::GracePolicy::KEEP_ON_SUCCESSOR,
+            .attachments = engrave::score::AttachmentPolicy::REJECT,
+            .may_cross_barline = true,
         };
-        auto *piece = realized(tick);
-        if (!piece || piece->is_chord() != was_chord)
-            return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine did not realize the requested duration"});
-        engrave::score::Fraction remaining = duration;
-        for (;;) {
-            remaining -= piece->ticks();
-            if (remaining.is_zero()) break;
-            if (remaining.numerator64() < 0)
-                return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine did not realize the requested duration"});
-            auto *next = realized(piece->end_tick());
-            if (!next || next->is_chord() != was_chord)
-                return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine did not realize the requested duration"});
-            if (was_chord) {
-                const auto *prev_chord = engrave::score::to_chord(piece);
-                const auto *next_chord = engrave::score::to_chord(next);
-                const auto *tie = prev_chord->notes().empty() ? nullptr : prev_chord->notes().front()->tie_for();
-                if (!tie || !tie->end_note() || tie->end_note()->chord() != next_chord)
-                    return loia::Unexpected(Error{ErrorCode::EDIT_REJECTED, "the engine did not connect the resized chord pieces"});
-            }
-            piece = next;
-        }
+        auto plan = engrave::score::plan_rhythm(request);
+        if (!plan) return loia::Unexpected(loia::move(plan.error()));
+        auto applied = engrave::score::apply_rhythm(*plan, *chord_rest->score()->master_score()->mutation_session());
+        if (!applied) return loia::Unexpected(loia::move(applied.error()));
+        for (auto &warning : applied->warnings) context.warn(loia::move(warning.message));
         return {};
     };
 }

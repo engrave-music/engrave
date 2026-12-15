@@ -90,6 +90,11 @@ struct NormalizeState {
     Scope pending_scope = Scope::CLEAN;
     loia::Vec<NormalizeSpan> pending_spans;
     NormalizeDeps pending_deps = 0;
+    // Mutations whose derived state was recomputed mid-batch (via derive_state)
+    // still owe their repair pass at commit time (via repair_document / normalize_document).
+    Scope repair_scope = Scope::CLEAN;
+    loia::Vec<NormalizeSpan> repair_spans;
+    NormalizeDeps repair_deps = 0;
     Pass pass = Pass::IDLE;
     bool running = false;
     bool includes_hidden_staves = false;
@@ -99,11 +104,16 @@ struct NormalizeState {
 
     inline bool dirty() const noexcept { return scope != Scope::CLEAN; }
 
+    inline bool repair_dirty() const noexcept { return repair_scope != Scope::CLEAN; }
+
     void mark_full(NormalizeDeps reason);
     void mark_span(const NormalizeSpan &span);
     void mark_pending_full(NormalizeDeps reason);
     void mark_pending_span(const NormalizeSpan &span);
     void clear_pending() noexcept;
+    void merge_scope_into_repair();
+    void merge_repair_into_scope();
+    void clear_repair() noexcept;
 };
 
 // Counters of the normalizations of one document, for tests and benchmarks.
@@ -150,6 +160,14 @@ void record_normalize_change(EngravingObject &object);
 // Brackets one batch operation whose mutations are classified per object.
 void begin_classified_edit(MasterScore &master);
 void end_classified_edit(MasterScore &master);
+// Pure derived-state recomputation (timeline, anchor ticks, measure numbers,
+// cross-measure values, accidentals, tab fretting, non-destructive repeat list,
+// MIDI mapping). Never destroys or rewrites authored lyrics/melismas mid-batch.
+void derive_state(MasterScore &master, NormalizeOptions options = {});
+// Destructive / rewriting document repairs (signature placement, grace tracks,
+// lyric melisma cleanup, fret boxes, tie-jump cleanup, glissando/bend repairs).
+// Run on load and at transaction commit, not mid-batch between steps.
+void repair_document(MasterScore &master, NormalizeOptions options = {});
 void normalize_score(Score &score, NormalizeOptions options = {});
 void normalize_document(MasterScore &master, NormalizeOptions options = {});
 // Explicit command barrier; getters only read the published semantic state.
@@ -1209,3 +1227,18 @@ private:
     bool corrupted_upon_loading_ = false;
 };
 } // namespace engrave::score
+
+namespace engrave::score::detail {
+// Internal normalization phase entry points shared across normalize.cpp,
+// derive.cpp, and repair.cpp (module-private to engrave.score.dom).
+void prepare_timeline(Score &score);
+void derive_measure_anchors(Score &score, Measure *measure, const NormalizeOptions &options);
+void derive_anchors(Score &score, bool include_hidden_staves);
+void derive_measure_content(Score &score, Measure *measure, const NormalizeOptions &options);
+
+void repair_measure_anchors(Score &score, Measure *measure, const NormalizeOptions &options);
+void repair_anchors(Score &score, bool include_hidden_staves);
+void repair_fret_boxes(Score &score, NormalizeStats &stats);
+bool repair_measure_content(Score &score, Measure *measure, const NormalizeOptions &options);
+void repair_tie_jumps(MasterScore &master, const loia::Vec<Score *> &work, const NormalizeOptions &options);
+} // namespace engrave::score::detail

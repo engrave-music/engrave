@@ -425,6 +425,8 @@ void MutationSession::begin() {
     if (active_) return;
     cleanup_detached();
     master_score_->cmd_state().reset();
+    preexisting_violations_.clear();
+    for (auto &violation : verify_structure(*master_score_)) preexisting_violations_.insert(loia::move(violation.key));
     active_ = true;
 }
 
@@ -437,6 +439,13 @@ loia::Expected<void, loia::String> MutationSession::prepare_commit() {
     master_score_->update(false, NormalizeMode::TRANSACTION);
     master_score_->invalidate_repeat_list();
     master_score_->update_repeat_list(true);
+    if (state.mutation_count != 0) {
+        for (const auto &violation : verify_structure(*master_score_)) {
+            if (!preexisting_violations_.contains(violation.key)) {
+                return loia::Unexpected(loia::format("measure rhythm integrity violation: {}", violation.message));
+            }
+        }
+    }
     auto &changes = state.changes;
     changes.tick_from = state.start_tick().ticks();
     changes.tick_to = state.end_tick().ticks();
@@ -459,6 +468,7 @@ loia::Expected<void, loia::String> MutationSession::commit_prepared() {
         master_score_->advance_source_revision();
     }
     active_ = false;
+    preexisting_violations_.clear();
     cleanup_detached();
     master_score_->cmd_state().reset();
     return {};
@@ -476,6 +486,7 @@ void MutationSession::end(bool failed) {
     }
     if (master_score_->cmd_state().mutation_count != 0) master_score_->advance_source_revision();
     active_ = false;
+    preexisting_violations_.clear();
     cleanup_detached();
     master_score_->cmd_state().reset();
 }
@@ -483,6 +494,7 @@ void MutationSession::end(bool failed) {
 void MutationSession::end_for_rollback() {
     if (!active_) return;
     active_ = false;
+    preexisting_violations_.clear();
     master_score_->cmd_state().reset();
 }
 } // namespace engrave::score

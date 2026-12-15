@@ -6,6 +6,7 @@ import engrave;
 import engrave.base;
 import engrave.score.types;
 import engrave.score.dom;
+import :session;
 
 export namespace engrave::score {
 
@@ -108,6 +109,89 @@ struct EditRests {
     static loia::Optional<Fraction> split_duration(const Fraction &length, const Fraction &unit);
     static engrave::Result<SplitRests> split_at(Measure &measure, const Fraction &tick, track_idx_t track, Rest *covering, Tuplet *tuplet);
 };
+
+// Explicit time-domain wrappers separating written (notated, pre-tuplet/stretch)
+// durations from elapsed score-time spans.
+struct WrittenDuration {
+    Fraction value;
+
+    bool operator==(const WrittenDuration &) const noexcept = default;
+    auto operator<=>(const WrittenDuration &) const noexcept = default;
+};
+
+struct ElapsedDuration {
+    Fraction value;
+
+    bool operator==(const ElapsedDuration &) const noexcept = default;
+    auto operator<=>(const ElapsedDuration &) const noexcept = default;
+};
+
+ElapsedDuration elapsed_duration(WrittenDuration duration, const Tuplet *tuplet, const Staff &staff, Fraction tick);
+loia::Optional<WrittenDuration> written_duration_from_elapsed(ElapsedDuration duration, const Tuplet *tuplet, const Staff &staff,
+                                                              Fraction tick);
+bool is_exact_duration_list(const Fraction &span);
+
+enum struct GracePolicy : loia::u8 { KEEP_ON_SUCCESSOR, REPLACE, REJECT_IF_PRESENT };
+enum struct AttachmentPolicy : loia::u8 { REJECT, CARRY_COMPATIBLE, DROP_REPORTED };
+
+struct RhythmRequest {
+    enum struct Kind : loia::u8 { ENTER, RESIZE };
+
+    Kind kind = Kind::ENTER;
+    Score *score = nullptr;
+    track_idx_t track = 0;
+    Fraction tick;
+    WrittenDuration duration;
+    ChordRest *source = nullptr;
+    loia::Vec<NoteVal> notes;
+    const Drumset *kit = nullptr;
+    GracePolicy graces = GracePolicy::KEEP_ON_SUCCESSOR;
+    AttachmentPolicy attachments = AttachmentPolicy::REJECT;
+    bool may_cross_barline = true;
+};
+
+struct RhythmSlice {
+    Measure *measure = nullptr;
+    Fraction start;
+    Fraction stop;
+    WrittenDuration written;
+    ElapsedDuration elapsed;
+};
+
+struct RhythmPlan {
+    RhythmRequest::Kind kind = RhythmRequest::Kind::ENTER;
+    Score *score = nullptr;
+    Measure *measure = nullptr;
+    Segment *start_segment = nullptr;
+    ChordRest *source = nullptr;
+    Rest *covering_rest = nullptr;
+    Tuplet *tuplet = nullptr;
+    track_idx_t track = 0;
+    Fraction tick;
+    WrittenDuration duration;
+    ElapsedDuration total_elapsed;
+    loia::Vec<NoteVal> notes;
+    const Drumset *kit = nullptr;
+    GracePolicy graces = GracePolicy::KEEP_ON_SUCCESSOR;
+    AttachmentPolicy attachments = AttachmentPolicy::REJECT;
+    bool open_voice = false;
+    bool crosses_barline = false;
+    bool appends_measures = false;
+    bool noop_full_measure_rest = false;
+    bool measure_local = false;
+    loia::Vec<RhythmSlice> slices;
+    loia::Vec<engrave::Diagnostic> warnings;
+};
+
+struct RhythmApplied {
+    loia::Vec<ChordRest *> chord_rests;
+    loia::Vec<Note *> notes;
+    loia::Vec<EngravingItem *> created;
+    loia::Vec<engrave::Diagnostic> warnings;
+};
+
+engrave::Result<RhythmPlan> plan_rhythm(const RhythmRequest &request);
+engrave::Result<RhythmApplied> apply_rhythm(const RhythmPlan &plan, MutationSession &session);
 
 struct LyricSpec {
     loia::String xml_text;

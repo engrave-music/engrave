@@ -2,6 +2,7 @@ module engrave;
 
 import loia;
 import engrave.score.dom;
+import engrave.score.editing;
 import engrave.score.types;
 import engrave.api.internal;
 
@@ -214,14 +215,16 @@ struct LaneBuilder {
             if (staff.is_tab_staff(end.tick) || staff.is_drum_staff(end.tick) != drums)
                 return invalid("the event crosses a change in staff type");
             const auto start = end.tick;
-            const auto stretch = checked_tick(staff.time_stretch(start));
-            const auto scale = stretch ? checked_tick(*stretch * ratio) : loia::nullopt;
             const auto boundary = checked_tick(end.measure->end_tick());
             const auto room = boundary ? checked_tick(*boundary - start) : loia::nullopt;
-            const auto available = scale && room ? checked_tick(*room * *scale) : loia::nullopt;
+            const auto room_written =
+                room ? engrave::score::written_duration_from_elapsed(engrave::score::ElapsedDuration{*room}, nullptr, staff, start) :
+                       loia::nullopt;
+            const auto available = room_written ? checked_tick(room_written->value * ratio) : loia::nullopt;
             if (!available || available->is_zero()) return invalid_tick();
             if (length < *available) {
-                const auto elapsed = checked_tick(length / *scale);
+                const auto base_elapsed = engrave::score::elapsed_duration(engrave::score::WrittenDuration{length}, nullptr, staff, start);
+                const auto elapsed = checked_tick(base_elapsed.value / ratio);
                 const auto stop = elapsed ? checked_tick(start + *elapsed) : loia::nullopt;
                 if (!stop) return invalid_tick();
                 if (auto changed = check_context_change(start, *stop); !changed) return loia::Unexpected(loia::move(changed.error()));
@@ -332,7 +335,9 @@ struct LaneBuilder {
         while (drums && public_fraction(cursor.measure->end_tick()) < public_fraction(end)) {
             // advance checked the terms and the unscaled length for this same measure.
             const auto boundary = *checked_tick(cursor.measure->end_tick());
-            const auto piece = *checked_tick(*checked_tick(boundary - cursor.tick) * *checked_tick(staff.time_stretch(cursor.tick)));
+            const auto piece = engrave::score::written_duration_from_elapsed(
+                                   engrave::score::ElapsedDuration{*checked_tick(boundary - cursor.tick)}, nullptr, staff, cursor.tick)
+                                   ->value;
             auto source = enter(event, piece, boundary, true, true);
             if (!source) return loia::Unexpected(loia::move(source.error()));
             remaining = *checked_tick(remaining - piece);

@@ -275,6 +275,7 @@ cc_module_binary(
         "read_source_test.cpp",
         "read_test_fixture.cpp",
         "read_utf8_test.cpp",
+        "rhythm_plan_test.cpp",
         "score_checkpoint_test.cpp",
         "static_tables_test.cpp",
         "text_ops_test.cpp",
