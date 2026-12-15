@@ -14,14 +14,14 @@ struct ChildOverride {
     SourceHandle owner;
     AuthoredChildKey key;
 };
-enum class MeasureDecorationSlot { MeasureNumber, MMRestRange, SpacerUp, SpacerDown };
+enum struct MeasureDecorationSlot { MeasureNumber, MMRestRange, SpacerUp, SpacerDown };
 
 struct MeasureDecoration {
     SourceHandle measure;
     staff_idx_t staff;
     MeasureDecorationSlot slot;
 };
-enum class MMRestDecorationSlot { Rest, SpacerUp, SpacerDown, SpacerFixed };
+enum struct MMRestDecorationSlot { Rest, SpacerUp, SpacerDown, SpacerFixed };
 
 struct MMRestDecorationTarget {
     SourceHandle first, last;
@@ -33,7 +33,7 @@ struct StaffBracket {
     SourceHandle staff;
     loia::u32 column;
 };
-enum class SystemDecorationSlot { DividerLeft, DividerRight };
+enum struct SystemDecorationSlot { DividerLeft, DividerRight };
 
 struct SystemDecoration {
     SourceHandle start_measure;

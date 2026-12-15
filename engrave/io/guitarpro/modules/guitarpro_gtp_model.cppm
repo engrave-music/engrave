@@ -38,7 +38,7 @@ private:
 
 struct GPMasterTracks {
     struct Automation {
-        enum class Type { TEMPO, VOLUME, PAN };
+        enum struct Type { TEMPO, VOLUME, PAN };
         int bar{0};
         Type type{Type::TEMPO};
         float position{0};
@@ -71,15 +71,15 @@ private:
 };
 
 struct GPNote {
-    enum class TieType { NONE, START, MEDIATE, END };
-    enum class VibratoType { NONE, SLIGHT, WIDE };
-    enum class Ornament { NONE, LOWER_MORDENT, UPPER_MORDENT, INVERTED_TURN, TURN };
-    enum class HammerOn { NONE, START, END };
+    enum struct TieType { NONE, START, MEDIATE, END };
+    enum struct VibratoType { NONE, SLIGHT, WIDE };
+    enum struct Ornament { NONE, LOWER_MORDENT, UPPER_MORDENT, INVERTED_TURN, TURN };
+    enum struct HammerOn { NONE, START, END };
 
-    enum class PickScrape { NONE, DOWN, UP };
+    enum struct PickScrape { NONE, DOWN, UP };
 
     struct Harmonic {
-        enum class Type { NONE, NATURAL, ARTIFICIAL, PINCH, TAP, SEMI, FEED_BACK, TYPES };
+        enum struct Type { NONE, NATURAL, ARTIFICIAL, PINCH, TAP, SEMI, FEED_BACK, TYPES };
         float fret{0};
         Type type{Type::NONE};
 
@@ -276,7 +276,7 @@ private:
 };
 
 struct GPRhythm {
-    enum class RhytmType { SIXTY_FOURTH, THIRTY_SECOND, SIXTEENTH, EIGHTH, QUARTER, HALF, WHOLE };
+    enum struct RhytmType { SIXTY_FOURTH, THIRTY_SECOND, SIXTEENTH, EIGHTH, QUARTER, HALF, WHOLE };
 
     struct Tuplet {
         int num{-1};
@@ -304,20 +304,20 @@ private:
 };
 
 struct GPBeat {
-    enum class DynamicType { FFF, FF, F, MF, MP, P, PP, PPP };
-    enum class LegatoType { NONE, START, MEDIATE, END };
-    enum class Arpeggio { NONE, UP, DOWN };
-    enum class Brush { NONE, UP, DOWN };
-    enum class GraceNotes { NONE, ON_BEAT, BEFORE_BEAT };
-    enum class VibratoWTremBar { NONE, SLIGHT, WIDE };
-    enum class VibratoLeftHand { NONE, SLIGHT, WIDE };
-    enum class Fadding { NONE, FADE_IN, FADE_OUT, VOLUME_SWELL };
-    enum class Hairpin { NONE, CRESCENDO, DECRESCENDO };
-    enum class PickStroke { NONE, UP, DOWN };
-    enum class Wah { NONE, OPEN, CLOSED };
-    enum class Golpe { NONE, FINGER, THUMB };
-    enum class TappingHand { NONE, RIGHT, LEFT };
-    enum class Rasgueado {
+    enum struct DynamicType { FFF, FF, F, MF, MP, P, PP, PPP };
+    enum struct LegatoType { NONE, START, MEDIATE, END };
+    enum struct Arpeggio { NONE, UP, DOWN };
+    enum struct Brush { NONE, UP, DOWN };
+    enum struct GraceNotes { NONE, ON_BEAT, BEFORE_BEAT };
+    enum struct VibratoWTremBar { NONE, SLIGHT, WIDE };
+    enum struct VibratoLeftHand { NONE, SLIGHT, WIDE };
+    enum struct Fadding { NONE, FADE_IN, FADE_OUT, VOLUME_SWELL };
+    enum struct Hairpin { NONE, CRESCENDO, DECRESCENDO };
+    enum struct PickStroke { NONE, UP, DOWN };
+    enum struct Wah { NONE, OPEN, CLOSED };
+    enum struct Golpe { NONE, FINGER, THUMB };
+    enum struct TappingHand { NONE, RIGHT, LEFT };
+    enum struct Rasgueado {
         NONE,
         II_1,
         MII_1,
@@ -338,9 +338,9 @@ struct GPBeat {
         PEAMI_1
     };
 
-    enum class OttavaType { NONE, MA15, VA8, VB8, MB15 };
+    enum struct OttavaType { NONE, MA15, VA8, VB8, MB15 };
 
-    enum class HarmonicMarkType { NONE, ARTIFICIAL, PINCH, TAP, SEMI, FEED_BACK };
+    enum struct HarmonicMarkType { NONE, ARTIFICIAL, PINCH, TAP, SEMI, FEED_BACK };
 
     struct HarmonicMarkInfo {
         bool artificial = false;
@@ -365,7 +365,7 @@ struct GPBeat {
         bool user_defined = false;
     };
 
-    enum class BeamMode { AUTO, JOINED, BROKEN, BROKEN2, BROKEN2_JOINED };
+    enum struct BeamMode { AUTO, JOINED, BROKEN, BROKEN2, BROKEN2_JOINED };
 
     struct {
         inline bool operator()(const loia::Arc<GPNote> &a, const loia::Arc<GPNote> &b) const noexcept {
@@ -837,9 +837,9 @@ private:
 };
 
 struct GPBar {
-    enum class ClefType { G2, F4, C3, C4, NEUTRAL };
-    enum class OttaviaType { MA15, VA8, REGULAR, VB8, MB15 };
-    enum class SimileMark { NONE, SIMPLE, FIRST_OF_DOUBLE, SECOND_OF_DOUBLE };
+    enum struct ClefType { G2, F4, C3, C4, NEUTRAL };
+    enum struct OttaviaType { MA15, VA8, REGULAR, VB8, MB15 };
+    enum struct SimileMark { NONE, SIMPLE, FIRST_OF_DOUBLE, SECOND_OF_DOUBLE };
 
     struct Clef {
         ClefType type{ClefType::G2};
@@ -876,13 +876,13 @@ private:
 
 struct GPMasterBar {
     struct Repeat {
-        enum class Type { NONE, START, END, START_END };
+        enum struct Type { NONE, START, END, START_END };
         Type type{Type::NONE};
         int count{1};
     };
 
     struct KeySig {
-        enum class Accidentals {
+        enum struct Accidentals {
             C_B = -7,
             G_B,
             D_B,
@@ -899,13 +899,13 @@ struct GPMasterBar {
             F_S,
             C_S,
         };
-        enum class Mode { MAJOR, MINOR };
+        enum struct Mode { MAJOR, MINOR };
         Accidentals accidental_count{Accidentals::C};
         Mode mode{Mode::MAJOR};
     };
-    enum class TripletFeelType { TRIPLET8TH, TRIPLET16TH, DOTTED8TH, DOTTED16TH, SCOTTISH8TH, SCOTTISH16TH, NONE };
+    enum struct TripletFeelType { TRIPLET8TH, TRIPLET16TH, DOTTED8TH, DOTTED16TH, SCOTTISH8TH, SCOTTISH16TH, NONE };
 
-    enum class BarlineType { NORMAL, DOUBLE };
+    enum struct BarlineType { NORMAL, DOUBLE };
 
     struct TimeSig {
         int numerator{0};
@@ -913,7 +913,7 @@ struct GPMasterBar {
     };
 
     struct Fermata {
-        enum class Type { SHORT, MEDIUM, LONG };
+        enum struct Type { SHORT, MEDIUM, LONG };
         Type type{Type::MEDIUM};
         float length{0};
         int offset_num{0};   //numerator of offset field in GP
@@ -921,7 +921,7 @@ struct GPMasterBar {
     };
 
     struct Direction {
-        enum class Type { REPEAT, JUMP, MARKER };
+        enum struct Type { REPEAT, JUMP, MARKER };
 
         Type type = Type::REPEAT;
         loia::String name;

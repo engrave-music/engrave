@@ -268,7 +268,7 @@ int ScoreOrder::instrument_sorting_index(const loia::String &instrument_id, bool
     static const loia::String soloists_group("<soloists>");
     static const loia::String unsorted_group("<unsorted>");
 
-    enum class Priority : unsigned char { UNDEFINED, UNSORTED, UNSORTED_GROUP, FAMILY, SOLOIST };
+    enum struct Priority : unsigned char { UNDEFINED, UNSORTED, UNSORTED_GROUP, FAMILY, SOLOIST };
 
     InstrumentIndex ii{search_template_index_for_id(instrument_id)};
     if (!ii.instr_template) {

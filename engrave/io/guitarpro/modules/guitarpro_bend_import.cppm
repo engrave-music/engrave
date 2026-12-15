@@ -76,9 +76,9 @@ struct BendSegment {
     inline int pitch_diff() const { return end_pitch - start_pitch; }
 };
 
-enum class BendType { NORMAL_BEND, PREBEND, HOLD, SLIGHT_BEND };
+enum struct BendType { NORMAL_BEND, PREBEND, HOLD, SLIGHT_BEND };
 
-enum class ConnectionToNextNoteType {
+enum struct ConnectionToNextNoteType {
     NONE,               // note doesn't connect to next tied note -> using "grace note after"
     MAIN_NOTE_CONNECTS, // new note isn't added, only adding bend between 2 originally tied notes
     LAST_GRACE_CONNECTS // grace notes are created and last of them connects to next tied note with bend
@@ -103,7 +103,7 @@ using tied_chords_bend_data_chunk_t = loia::BTreeMap<engrave::score::Fraction, C
 
 // ---- dive types ----
 
-enum class DiveType {
+enum struct DiveType {
     NONE,
     DIVE,
     PRE_DIVE,

@@ -77,7 +77,7 @@ struct AsyncEncoderState {
 
 struct SoundTrackWriter::AsyncEncoder {
     static constexpr loia::usize k_slots = 4;
-    enum class Outcome { ABORTED, NO_ENCODER, ENCODE_FAILED, END_FAILED, OK };
+    enum struct Outcome { ABORTED, NO_ENCODER, ENCODE_FAILED, END_FAILED, OK };
 
     struct Slot {
         loia::Vec<float> samples;

@@ -35,7 +35,7 @@ import engrave.score.types.sid;
 
 export namespace engrave::score {
 
-enum class PType : unsigned char {
+enum struct PType : unsigned char {
     UNDEFINED = 0,
     // Base
     BOOL,
@@ -587,9 +587,9 @@ export inline engrave::base::logger::Stream &operator<<(engrave::base::logger::S
 }
 
 export namespace engrave::score {
-enum class PropertyFlags : char { NOSTYLE, UNSTYLED, STYLED };
+enum struct PropertyFlags : char { NOSTYLE, UNSTYLED, STYLED };
 
-enum class Pid : short {
+enum struct Pid : short {
     SUBTYPE,
     GENERATED,
     COLOR,
@@ -1048,14 +1048,14 @@ enum class Pid : short {
 };
 
 // Determines propagation of properties between score and parts
-enum class PropertyPropagation : unsigned char {
+enum struct PropertyPropagation : unsigned char {
     NONE,
     PROPAGATE,
     UNLINK,
 };
 
 // Each group can be propagated differently between score and parts
-enum class PropertyGroup : unsigned char {
+enum struct PropertyGroup : unsigned char {
     POSITION,
     TEXT,
     APPEARANCE,

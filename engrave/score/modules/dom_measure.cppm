@@ -42,15 +42,15 @@ import :object;
 import :item_bases;
 
 export namespace engrave::score {
-enum class CrossMeasure : signed char { UNKNOWN = -1, NONE = 0, FIRST, SECOND };
+enum struct CrossMeasure : signed char { UNKNOWN = -1, NONE = 0, FIRST, SECOND };
 
 struct BeamletRef {
     BeamBase *beam = nullptr;
     loia::u32 index = 0;
 };
-enum class SegmentType;
+enum struct SegmentType;
 
-enum class TabBeamGrid : char { NONE = 0, INITIAL, MEDIALFINAL, NUM_OF };
+enum struct TabBeamGrid : char { NONE = 0, INITIAL, MEDIALFINAL, NUM_OF };
 
 //    Base class for chords and rests, which can belong to a beam.
 
@@ -298,7 +298,7 @@ export namespace engrave::score {
 //
 //    Type values determine the order of segments for a given tick
 
-enum class SegmentType {
+enum struct SegmentType {
     ///.\{
     INVALID = 0x0,
     BEGIN_BAR_LINE = 0x1,
@@ -1012,7 +1012,7 @@ private:
 
 export namespace engrave::score {
 
-enum class MeasureNumberMode : char {
+enum struct MeasureNumberMode : char {
     AUTO, // show measure number depending on style
     SHOW, // always show measure number
     HIDE  // don’t show measure number

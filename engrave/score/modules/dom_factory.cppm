@@ -55,8 +55,8 @@ import :score;
 
 export namespace engrave::score {
 
-enum class SegmentType;
-enum class TripletFeelType : unsigned char;
+enum struct SegmentType;
+enum struct TripletFeelType : unsigned char;
 
 struct Factory {
 

@@ -382,16 +382,16 @@ private:
     DECLARE_CLASSOF(ElementType::FIGURED_BASS_ITEM)
 
 public:
-    enum class Modifier : char { NONE = 0, DOUBLEFLAT, FLAT, NATURAL, SHARP, DOUBLESHARP, CROSS, BACKSLASH, SLASH, NUMOF };
-    enum class Parenthesis : char { NONE = 0, ROUNDOPEN, ROUNDCLOSED, SQUAREDOPEN, SQUAREDCLOSED, NUMOF };
-    enum class ContLine : char {
+    enum struct Modifier : char { NONE = 0, DOUBLEFLAT, FLAT, NATURAL, SHARP, DOUBLESHARP, CROSS, BACKSLASH, SLASH, NUMOF };
+    enum struct Parenthesis : char { NONE = 0, ROUNDOPEN, ROUNDCLOSED, SQUAREDOPEN, SQUAREDCLOSED, NUMOF };
+    enum struct ContLine : char {
         NONE = 0,
         SIMPLE,  // cont. line stops at f.b. element end
         EXTENDED // cont. line joins with next element, if possible
     };
 
-    enum class Style : char { MODERN = 0, HISTORIC, NUMOF };
-    enum class Combination : char { SIMPLE = 0, CROSSED, BACKSLASHED, SLASHED, NUMOF };
+    enum struct Style : char { MODERN = 0, HISTORIC, NUMOF };
+    enum struct Combination : char { SIMPLE = 0, CROSSED, BACKSLASHED, SLASHED, NUMOF };
 
     ~FiguredBassItem();
 
@@ -626,9 +626,9 @@ export namespace engrave::score {
 
 // Keep this in order - not used directly for comparisons, but the dots will appear in
 // this order in fret multidot mode. See fretproperties.cpp.
-enum class FretDotType : signed char { NORMAL = 0, CROSS, SQUARE, TRIANGLE = 3 };
+enum struct FretDotType : signed char { NORMAL = 0, CROSS, SQUARE, TRIANGLE = 3 };
 
-enum class FretMarkerType : signed char { NONE, CIRCLE, CROSS };
+enum struct FretMarkerType : signed char { NONE, CIRCLE, CROSS };
 
 struct FretItem {
     struct Barre {
@@ -685,9 +685,9 @@ struct FretItem {
 };
 
 // The three main storage containers used by fret diagrams
-typedef loia::FlatMap<int, FretItem::Barre> BarreMap;
-typedef loia::FlatMap<int, FretItem::Marker> MarkerMap;
-typedef loia::FlatMap<int, loia::Vec<FretItem::Dot>> DotMap;
+using BarreMap = loia::FlatMap<int, FretItem::Barre>;
+using MarkerMap = loia::FlatMap<int, FretItem::Marker>;
+using DotMap = loia::FlatMap<int, loia::Vec<FretItem::Dot>>;
 
 struct DiagramInfo {
     loia::String harmony_name;
@@ -904,9 +904,9 @@ inline const FretDiagram *to_fret_diagram(const EngravingObject *e) {
 
 export namespace engrave::score {
 
-enum class HarmonyType : unsigned char { STANDARD, ROMAN, NASHVILLE };
+enum struct HarmonyType : unsigned char { STANDARD, ROMAN, NASHVILLE };
 
-enum class HarmonyRenderItemType : unsigned char { TEXT, PAREN };
+enum struct HarmonyRenderItemType : unsigned char { TEXT, PAREN };
 
 struct HarmonyRenderItemCommon {
     HarmonyRenderItemCommon() noexcept = default;
@@ -1281,7 +1281,7 @@ public:
     bool has_modifiers() const;
 
     struct DisplayAction {
-        enum class Kind { TEXT, SET, COMMAND, RESET, NOMINAL_ADJUST, PAREN };
+        enum struct Kind { TEXT, SET, COMMAND, RESET, NOMINAL_ADJUST, PAREN };
         Kind kind = Kind::TEXT;
         RenderAction command;
         loia::String text;

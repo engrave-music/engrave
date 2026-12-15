@@ -75,13 +75,9 @@ void PageLayout::get_next_page(LayoutContext &ctx) {
     double y = 0.0;
     if (state.page_idx()) {
         const Page *prev_page = dom.pages()[state.page_idx() - 1];
-        if (MScore::vertical_orientation()) {
-            y = prev_page->pos().y() + state.page()->height() + MScore::vertical_page_gap;
-        } else {
-            double gap = (state.page_idx() + ctx.conf().page_number_offset()) & 1 ? MScore::horizontal_page_gap_odd :
-                                                                                    MScore::horizontal_page_gap_even;
-            x = prev_page->pos().x() + state.page()->width() + gap;
-        }
+        double gap =
+            (state.page_idx() + ctx.conf().page_number_offset()) & 1 ? MScore::horizontal_page_gap_odd : MScore::horizontal_page_gap_even;
+        x = prev_page->pos().x() + state.page()->width() + gap;
     }
     state.set_page_idx(state.page_idx() + 1);
     state.page()->set_pos(x, y);
@@ -95,8 +91,6 @@ void PageLayout::collect_page(LayoutContext &ctx, loia::Span<System *const> *fit
 
     Page *page = ctx.mut_state().page();
     const LayoutConfiguration &conf = ctx.conf();
-
-    LAYOUT_CALL() << "pageNumber: " << page->page_number();
 
     /* The page count will be wrong unless this is the final page, but we need to
      * take into account the space taken up by headers/footers, when positioning
@@ -675,8 +669,7 @@ void PageLayout::layout_page(LayoutContext &ctx, Page *page, double rest_height,
         s_list.push_back(s1);
     }
 
-    if (s_list.empty() || MScore::no_vertical_stretch || ctx.conf().is_vertical_spread_enabled() ||
-        ctx.conf().view_mode() == LayoutMode::SYSTEM) {
+    if (s_list.empty() || ctx.conf().is_vertical_spread_enabled() || ctx.conf().view_mode() == LayoutMode::SYSTEM) {
         if (ctx.conf().view_mode() == LayoutMode::FLOAT) {
             for (System *system : page->systems()) {
                 system->move(PointF(0.0, 0.0));

@@ -87,9 +87,9 @@ struct ImageStore {
     ImageStoreItem *add(loia::StrView name, loia::Span<const loia::u8>);
     void clear_unused();
 
-    typedef loia::Vec<ImageStoreItem *> ItemList;
-    typedef ItemList::iterator iterator;
-    typedef ItemList::const_iterator const_iterator;
+    using ItemList = loia::Vec<ImageStoreItem *>;
+    using iterator = ItemList::iterator;
+    using const_iterator = ItemList::const_iterator;
 
     inline iterator begin() { return items_.begin(); }
 
@@ -133,7 +133,7 @@ inline bool is_muse_score_file(loia::StrView suffix) {
            suffix == ::engrave::score::mscz_backup;
 }
 
-enum class MscIoMode : unsigned char { UNKNOWN = 0, ZIP, DIR, XML_FILE };
+enum struct MscIoMode : unsigned char { UNKNOWN = 0, ZIP, DIR, XML_FILE };
 
 inline MscIoMode msc_io_mode_by_suffix(loia::StrView suffix) {
     if (suffix == ::engrave::score::mscz || suffix == ::engrave::score::mscz_backup) {
@@ -339,7 +339,7 @@ struct OffsetSids {
     Sid below = Sid::NOSTYLE;
 };
 
-enum class TextStylePropertyType : char {
+enum struct TextStylePropertyType : char {
     UNDEFINED = 0,
     FONT_FACE,
     FONT_SIZE,
@@ -448,19 +448,18 @@ struct MscReader {
 private:
 
     struct ZipFileReader {
-        ~ZipFileReader();
         EngravingResult<void> open(engrave::base::io::IODevice *device, loia::StrView file_path);
         void close();
         bool is_opened() const;
         bool is_container() const;
         bool has_error() const;
-        loia::Vec<loia::String> file_list() const;
-        bool file_exists(const loia::String &file_name) const;
-        loia::Vec<loia::u8> file_data(const loia::String &file_name) const;
+        loia::Vec<loia::String> file_list();
+        bool file_exists(const loia::String &file_name);
+        loia::Vec<loia::u8> file_data(const loia::String &file_name);
     private:
         engrave::base::io::IODevice *device_ = nullptr;
         loia::Optional<loia::Box<engrave::base::io::Buffer>> owned_device_;
-        engrave::base::ZipReader *zip_ = nullptr;
+        loia::Optional<loia::Box<engrave::base::ZipReader>> zip_;
     };
 
     struct DirReader {
@@ -508,15 +507,15 @@ private:
             return loia::visit([&](auto &backend) -> bool { return backend.is_container(); }, implementation);
         }
 
-        inline loia::Vec<loia::String> file_list() const {
+        inline loia::Vec<loia::String> file_list() {
             return loia::visit([&](auto &backend) -> loia::Vec<loia::String> { return backend.file_list(); }, implementation);
         }
 
-        inline bool file_exists(const loia::String &file_name) const {
+        inline bool file_exists(const loia::String &file_name) {
             return loia::visit([&](auto &backend) -> bool { return backend.file_exists(file_name); }, implementation);
         }
 
-        inline loia::Vec<loia::u8> file_data(const loia::String &file_name) const {
+        inline loia::Vec<loia::u8> file_data(const loia::String &file_name) {
             return loia::visit([&](auto &backend) -> loia::Vec<loia::u8> { return backend.file_data(file_name); }, implementation);
         }
 
@@ -530,7 +529,7 @@ private:
     loia::String main_file_name() const;
 
     Params params_;
-    Reader *reader_ = nullptr;
+    loia::Optional<loia::Box<Reader>> reader_;
 };
 } // namespace engrave::score
 
@@ -577,7 +576,6 @@ private:
     struct ZipFileWriter {
         inline explicit ZipFileWriter(bool compress) : compress_(compress) {}
 
-        ~ZipFileWriter();
         EngravingResult<void> open(engrave::base::io::IODevice *device, loia::StrView file_path);
         void close();
         bool is_opened() const;
@@ -586,7 +584,7 @@ private:
 
     private:
         engrave::base::io::IODevice *device_ = nullptr;
-        engrave::base::ZipWriter *zip_ = nullptr;
+        loia::Optional<loia::Box<engrave::base::ZipWriter>> zip_;
         bool compress_;
     };
 
@@ -602,7 +600,6 @@ private:
     };
 
     struct XmlFileWriter {
-        ~XmlFileWriter();
         EngravingResult<void> open(engrave::base::io::IODevice *device, loia::StrView file_path);
         void close();
         bool is_opened() const;
@@ -610,7 +607,7 @@ private:
         bool add_file_data(const loia::String &file_name, loia::Span<const loia::u8> data);
     private:
         engrave::base::io::IODevice *device_ = nullptr;
-        engrave::base::TextStream *stream_ = nullptr;
+        loia::Optional<loia::Box<engrave::base::TextStream>> stream_;
     };
 
     struct Meta {
@@ -658,7 +655,7 @@ private:
     loia::String main_file_name() const;
 
     Params params_;
-    Writer *writer_ = nullptr;
+    loia::Optional<loia::Box<Writer>> writer_;
     Meta meta_;
     bool had_error_ = false;
 };

@@ -618,7 +618,7 @@ struct TablatureFretFont {
     loia::Array<char32_t, ::engrave::score::num_of_letterfrets> display_letter;        // the char to use for letter frets
 };
 
-enum class TabVal : char {
+enum struct TabVal : char {
     VAL_LONGA = 0,
     VAL_BREVIS,
     VAL_SEMIBREVIS,
@@ -635,13 +635,13 @@ enum class TabVal : char {
     NUM_OF
 };
 
-enum class TablatureMinimStyle : char {
+enum struct TablatureMinimStyle : char {
     NONE = 0, // do not draw half notes at all
     SHORTER,  // draw half notes with a shorter stem
     SLASHED   // draw half notes with stem with two slashes
 };
 
-enum class TablatureSymbolRepeat : char {
+enum struct TablatureSymbolRepeat : char {
     NEVER = 0, // never repeat the same duration symbol
     SYSTEM,    // repeat at the beginning of a new system
     MEASURE,   // repeat at the beginning of a new measure
@@ -664,13 +664,13 @@ struct TablatureDurationFont {
     char32_t display_value[int(TabVal::NUM_OF)]; // the char to use to draw a duration value
 };
 
-enum class ShowTiedFret : unsigned char {
+enum struct ShowTiedFret : unsigned char {
     TIE_AND_FRET,
     TIE,
     NONE,
 };
 
-enum class ParenthesizeTiedFret : unsigned char {
+enum struct ParenthesizeTiedFret : unsigned char {
     START_OF_SYSTEM,
     START_OF_MEASURE,
     NEVER,

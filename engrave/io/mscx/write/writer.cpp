@@ -58,7 +58,7 @@ bool Writer::write_score(Score *score, engrave::base::io::IODevice *device, rw::
     xml.start_element("museScore", {{"version", ctx.is_470() ? "4.70" : Constants::msc_version_str}});
 
     if (!MScore::test_mode) {
-        xml.tag("programVersion", engrave::base::text_ops::from_ascii(MUSE_APP_VERSION));
+        xml.tag("programVersion", engrave::base::text_ops::from_ascii(ENGRAVE_APP_VERSION));
         xml.tag("programRevision", engrave::base::text_ops::from_ascii(engrave_app_revision()));
     }
 
@@ -106,7 +106,7 @@ bool Writer::write_score_470(Score *score, engrave::base::io::IODevice *device, 
     xml.start_element("museScore", {{"version", "4.70"}});
 
     if (!MScore::test_mode) {
-        xml.tag("programVersion", engrave::base::text_ops::from_ascii(MUSE_APP_VERSION));
+        xml.tag("programVersion", engrave::base::text_ops::from_ascii(ENGRAVE_APP_VERSION));
         xml.tag("programRevision", engrave::base::text_ops::from_ascii(engrave_app_revision()));
     }
 
@@ -189,7 +189,7 @@ void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx, bool inline_
         // current defaults, while an optimized style omits values that equal the
         // defaults of the score's defaultsVersion, so every value is written.
         score->style().save(xml, false);
-    } else if (!score->is_master() || (MScore::test_mode && MScore::test_write_style_to_score)) {
+    } else if (!score->is_master() || MScore::test_mode) {
         // The master's style is saved as its own archive entry; part scores still
         // embed theirs, as differences from the builtin style.
         score->style().save(xml, true);
@@ -210,8 +210,8 @@ void Writer::write(Score *score, XmlWriter &xml, WriteContext &ctx, bool inline_
     }
 
     for (const auto &t : ctx.metadata_override ? *ctx.metadata_override : score->meta_tags()) {
-        // do not output "platform" and "creationDate" in test and save template mode
-        if ((!MScore::test_mode && !MScore::save_template_mode) || (t.first != "platform" && t.first != "creationDate")) {
+        // do not output "platform" and "creationDate" in test mode
+        if (!MScore::test_mode || (t.first != "platform" && t.first != "creationDate")) {
             xml.tag("metaTag", {{"name", engrave::base::text_ops::xml_escape(t.first)}}, t.second);
         }
     }

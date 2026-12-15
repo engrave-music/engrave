@@ -30,22 +30,3 @@ public:                                              \
     inline const a &b() const { return b##_value; }  \
     inline void c(const a &val) { b##_value = val; } \
 private:
-
-#ifdef MUE_ENABLE_ENGRAVING_LD_ACCESS
-#define LD_CONDITION(val)                                                                                       \
-    if (!val) {                                                                                                 \
-        LOGE_T("LD_ACCESS")() << "BAD ACCESS to: " << #val << ", file: " << __FILE__ << ", line: " << __LINE__; \
-    }
-#else
-#define LD_CONDITION(val) ::loia::ignore = sizeof(bool(val))
-#endif
-
-#define LD_INDEPENDENT
-
-#define LAYOUT_CALL_CLEAR()
-#define LAYOUT_CALL_BEGIN(name, info)
-#define LAYOUT_CALL_END()
-#define LAYOUT_CALL() \
-    if (0) ::engrave::base::logger::Stream()
-#define LAYOUT_ITEM_INFO(item) ""
-#define LAYOUT_CALL_PRINT()

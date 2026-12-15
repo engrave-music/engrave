@@ -416,14 +416,14 @@ private:
 
 export extern "C" {
     struct _cairo;
-    typedef struct _cairo cairo_t;
+    using cairo_t = struct _cairo;
 }
 
 export namespace engrave::base::draw {
 struct CairoFontCache;
 
 struct PainterError {
-    enum class Kind : loia::u8 { None, InvalidArgument, Runtime, Cancelled, Limit };
+    enum struct Kind : loia::u8 { None, InvalidArgument, Runtime, Cancelled, Limit };
     Kind kind = Kind::None;
     loia::String message;
 

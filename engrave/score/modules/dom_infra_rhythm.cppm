@@ -275,8 +275,8 @@ inline constexpr int key_to_tpc_offset = (int) Tpc::TPC_C - (int) Key::C;
 
 // pitch2tpc(pitch) replaced by pitch2tpc(pitch, Key::C, Prefer::NEAREST)
 
-enum class Prefer : char { FLATS = 8, NEAREST = 11, SHARPS = 13 };
-enum class NoteCaseType : signed char { AUTO = -1, CAPITAL = 0, LOWER, UPPER };
+enum struct Prefer : char { FLATS = 8, NEAREST = 11, SHARPS = 13 };
+enum struct NoteCaseType : signed char { AUTO = -1, CAPITAL = 0, LOWER, UPPER };
 
 extern int pitch2tpc(int pitch, Key, Prefer prefer);
 
@@ -459,7 +459,7 @@ int ticks_beat(int n);
 //   BeatType
 //-------------------------------------------------------------------
 
-enum class BeatType : unsigned char {
+enum struct BeatType : unsigned char {
     DOWNBEAT,            // 1st beat of measure (rtick == 0)
     COMPOUND_STRESSED,   // e.g. eighth-note number 7 in 12/8
     SIMPLE_STRESSED,     // e.g. beat 3 in 4/4
@@ -782,7 +782,7 @@ void split_compound_beats_for_list(loia::Vec<TDuration> *d_list, const Fraction 
 } // namespace engrave::score
 
 export namespace engrave::score {
-enum class SegmentType;
+enum struct SegmentType;
 
 //---------------------------------------------------------
 //   TrackList

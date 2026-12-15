@@ -291,7 +291,7 @@ private:
 using PlaybackContextPtr = loia::Optional<loia::Arc<PlaybackContext>>;
 
 struct PlaybackBuildError {
-    enum class Kind : loia::u8 {
+    enum struct Kind : loia::u8 {
         Cancelled,
         StoreLimit,
         BudgetLimit,

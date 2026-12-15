@@ -1304,8 +1304,6 @@ void ChordLayout::refresh_shape(Chord *item) {
 //! May be called again when the chord is added to or removed from a beam.
 void ChordLayout::layout_stem(Chord *item, const LayoutContext &ctx) {
 
-    LAYOUT_CALL() << "chord: " << item->eid();
-
     if (Chord::StemData *stem = item->mut_stem()) apply_stem_overrides(*item, *stem);
 
     // Stem needs to know hook's bbox and SMuFL anchors.
@@ -1608,7 +1606,6 @@ bool ChordLayout::compute_up_tremolo_case(const Chord *item, TremoloTwoChord *tr
 }
 
 void ChordLayout::compute_up(const Chord *item, ChordRest::LayoutData *ldata, const LayoutContext &ctx) {
-    LAYOUT_CALL() << LAYOUT_ITEM_INFO(item);
 
     LOIA_DEBUG_ASSERT(!item->notes().empty());
 
@@ -2674,7 +2671,6 @@ void ChordLayout::calculate_chord_offsets(Segment *segment, staff_idx_t staff_id
 //---------------------------------------------------------
 
 void ChordLayout::layout_chords1(LayoutContext &ctx, Segment *segment, staff_idx_t staff_idx) {
-    LAYOUT_CALL() << LAYOUT_ITEM_INFO(segment);
 
     const Staff *staff = ctx.dom().staff(staff_idx);
     const bool is_tab = staff->is_tab_staff(segment->tick());
@@ -3814,14 +3810,7 @@ void ChordLayout::fill_shape(const Chord *item, ChordRest::LayoutData *ldata) {
     TremoloSingleChord *tremolo = item->tremolo_single_chord();
 
     Arpeggio *arpeggio = item->arpeggio();
-    if (arpeggio) {
-        LD_CONDITION(arpeggio->ldata()->is_set_shape());
-    }
-
     Arpeggio *span_arpeggio = item->span_arpeggio();
-    if (span_arpeggio) {
-        LD_CONDITION(span_arpeggio->ldata()->is_set_shape());
-    }
 
     const BeamSegment *beamlet = item->beamlet();
 

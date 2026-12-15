@@ -519,15 +519,11 @@ void MeasureRead::read_voice(Measure *measure, XmlReader &e, ReadContext &ctx, i
             fermata->set_placement(fermata->track() & 1 ? PlacementV::BELOW : PlacementV::ABOVE);
             TRead::read(fermata, e, ctx);
         } else if (tag == "Image") {
-            if (MScore::no_images) {
-                e.skip_current_element();
-            } else {
-                segment = measure->get_segment(SegmentType::CHORD_REST, ctx.tick());
-                Image *el = Factory::create_image(segment);
-                el->set_track(ctx.track());
-                TRead::read(el, e, ctx);
-                segment->add(el);
-            }
+            segment = measure->get_segment(SegmentType::CHORD_REST, ctx.tick());
+            Image *el = Factory::create_image(segment);
+            el->set_track(ctx.track());
+            TRead::read(el, e, ctx);
+            segment->add(el);
         } else if (tag == "PlayCountText") {
             segment = measure->get_segment(SegmentType::END_BAR_LINE, ctx.tick());
             EngravingItem *el = Factory::create_item_by_name(tag, segment);

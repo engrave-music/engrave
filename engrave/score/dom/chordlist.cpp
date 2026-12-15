@@ -1350,15 +1350,6 @@ bool ParsedChord::parse(const loia::String &s, const ChordList *cl, bool syntax_
         xml_text_ = s;
         xml_degrees_.clear();
     }
-    if (MScore::debug_mode) {
-        LOGD("parse: source = <%s>, handle = %s", s.c_str(), handle_.c_str());
-        if (!syntax_only) {
-            LOGD("parse: HChord = <%s> (%d)", chord_.voicing().c_str(), chord_.get_keys());
-            LOGD("parse: xmlKind = <%s>, text = <%s>", xml_kind_.c_str(), xml_text_.c_str());
-            LOGD("parse: xmlSymbols = %s, xmlParens = %s", xml_symbols_.c_str(), xml_parens_.c_str());
-            LOGD("parse: xmlDegrees = <%s>", engrave::base::text_ops::join(xml_degrees_, loia::StrView(",")).c_str());
-        }
-    }
     return parseable_;
 }
 

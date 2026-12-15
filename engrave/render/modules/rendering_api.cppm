@@ -585,7 +585,7 @@ export extern "C++" {
 } // extern "C++"
 
 namespace engrave::score::rendering::score {
-enum class SlopeConstraint : char {
+enum struct SlopeConstraint : char {
     NO_CONSTRAINT,
     FLAT,
     SMALL_SLOPE,

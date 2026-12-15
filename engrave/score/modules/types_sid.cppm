@@ -25,7 +25,7 @@ export module engrave.score.types.sid;
 import loia;
 
 export namespace engrave::score {
-enum class Sid : short {
+enum struct Sid : short {
     NOSTYLE = -1,
 
     PAGE_WIDTH,

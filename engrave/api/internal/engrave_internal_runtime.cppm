@@ -254,7 +254,7 @@ struct PngRaster {
     PngRaster &operator=(PngRaster &&other) noexcept;
     ~PngRaster();
 
-    enum class EncodeStatus { OK, LIMIT_EXCEEDED, STOPPED };
+    enum struct EncodeStatus { OK, LIMIT_EXCEEDED, STOPPED };
 
     struct EncodedPage {
         EncodeStatus status = EncodeStatus::OK;

@@ -122,7 +122,7 @@ void SoundFontRepository::do_add_sound_font(const SoundFontUri &uri, const Sound
         SoundFontPath path = soundfont_uri_to_local_file(uri);
         parse_and_add(uri, path);
     } else {
-        MUSE_NOT_SUPPORTED;
+        ENGRAVE_NOT_SUPPORTED;
         if (on_finished) {
             (*on_finished)();
         }

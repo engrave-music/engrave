@@ -454,7 +454,7 @@ void MnxExporter::create_beam(ExportContext &ctx, ChordRest *chord_rest) {
 
     auto &mnx_beams = ensure(ctx.mnx_measure.beams);
 
-    enum class BeamAction { BEGIN, CONTINUE, END, FORWARD_HOOK, BACKWARD_HOOK };
+    enum struct BeamAction { BEGIN, CONTINUE, END, FORWARD_HOOK, BACKWARD_HOOK };
 
     auto append_beam_level = [&](auto &&self, model::RecursiveVec<model::Beam> &mnx_beam_array, loia::Span<ChordRest *const> beam_elements,
                                  loia::usize start_idx, loia::usize end_idx, int level) -> void {

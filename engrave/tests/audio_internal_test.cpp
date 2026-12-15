@@ -696,7 +696,7 @@ TEST("AudioInternal/ParallelSynthesisMatchesSerialAcrossRoundingModesAndSrandSee
 namespace {
 // Records which threads drive one encoder and injects a failure at its third block.
 struct EncoderRecord {
-    enum class Mode { OK, BEGIN_FAILS, ENCODE_FAILS, END_FAILS };
+    enum struct Mode { OK, BEGIN_FAILS, ENCODE_FAILS, END_FAILS };
     Mode mode = Mode::OK;
     bool end_also_fails = false;
     // Encoder-thread writes are read only after export_score_audio has joined that thread.

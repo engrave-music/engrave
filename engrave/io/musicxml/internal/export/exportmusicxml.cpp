@@ -65,9 +65,9 @@ namespace engrave::io::musicxml {
 // #define DEBUG_TICK true
 
 #ifdef DEBUG_CLEF
-#define clefDebug(...) LOGD(__VA_ARGS__)
+#define clef_debug(...) LOGD(__VA_ARGS__)
 #else
-#define clefDebug(...) \
+#define clef_debug(...) \
     {}
 #endif
 
@@ -77,7 +77,7 @@ constexpr int max_part_groups = 8;
 //   typedefs
 //---------------------------------------------------------
 
-typedef loia::BTreeMap<track_idx_t, const FiguredBass *> FigBassMap;
+using FigBassMap = loia::BTreeMap<track_idx_t, const FiguredBass *>;
 
 //---------------------------------------------------------
 //   attributes -- prints <attributes> tag when necessary
@@ -274,8 +274,8 @@ struct MeasurePrintContext final {
 //   ExportMusicXml
 //---------------------------------------------------------
 
-typedef loia::HashMap<const ChordRest *, const Trill *> TrillHash;
-typedef loia::HashMap<const Instrument *, int> MusicXmlInstrumentMap;
+using TrillHash = loia::HashMap<const ChordRest *, const Trill *>;
+using MusicXmlInstrumentMap = loia::HashMap<const Instrument *, int>;
 
 // The configuration of the export in progress. ExportMusicXml binds it for its
 // lifetime because the static position helpers reach it without an exporter;
@@ -418,11 +418,11 @@ private:
 };
 
 //---------------------------------------------------------
-//   fractionToStdString
+//   fraction_to_std_string
 //---------------------------------------------------------
 
 #ifdef DEBUG_TICK
-static loia::String fractionToStdString(const Fraction &f) {
+static loia::String fraction_to_std_string(const Fraction &f) {
     if (!f.is_valid()) {
         return "<invalid>";
     }
@@ -434,11 +434,11 @@ static loia::String fractionToStdString(const Fraction &f) {
 #endif
 
 //---------------------------------------------------------
-//   durElemTicksToStdString
+//   dur_elem_ticks_to_std_string
 //---------------------------------------------------------
 
 #ifdef DEBUG_TICK
-static loia::String durElemTicksToStdString(const DurationElement &d) {
+static loia::String dur_elem_ticks_to_std_string(const DurationElement &d) {
     loia::String res;
     res += engrave::base::text_ops::arg(" ticks %1", d.ticks().to_string());
     res += engrave::base::text_ops::arg(" (%1)", engrave::base::text_ops::number(d.ticks().ticks()));
@@ -1112,17 +1112,17 @@ void ExportMusicXml::add_div_fraction(const Fraction &len) { div_fractions_.inse
 void ExportMusicXml::calc_div_move_to_tick(const Fraction &t, const Fraction &stretch) {
     Fraction stretched_tick{t + stretch * (tick() - t)};
 #ifdef DEBUG_TICK
-    LOGD() << "t (target) " << fractionToStdString(t) << " stretch " << fractionToStdString(stretch) << " m_tick (current) "
-           << fractionToStdString(tick_) << " stretchedTick " << fractionToStdString(stretched_tick);
+    LOGD() << "t (target) " << fraction_to_std_string(t) << " stretch " << fraction_to_std_string(stretch) << " m_tick (current) "
+           << fraction_to_std_string(tick_) << " stretchedTick " << fraction_to_std_string(stretched_tick);
 #endif
     if (t < tick()) {
 #ifdef DEBUG_TICK
-        LOGD() << "backup " << fractionToStdString(tick() - t);
+        LOGD() << "backup " << fraction_to_std_string(tick() - t);
 #endif
         add_div_fraction(stretched_tick - t);
     } else if (t > tick()) {
 #ifdef DEBUG_TICK
-        LOGD() << "forward " << fractionToStdString(t - tick());
+        LOGD() << "forward " << fraction_to_std_string(t - tick());
 #endif
         add_div_fraction(t - stretched_tick);
     }
@@ -1143,7 +1143,7 @@ static Fraction stretch(Score *score, track_idx_t st, Fraction tick) {
     Staff *staff{score->staff(track2staff(st))};
     Fraction res{staff->time_stretch(tick)};
 #ifdef DEBUG_TICK
-    LOGD() << "track " << st << " tick " << fractionToStdString(tick) << " stretch " << fractionToStdString(res);
+    LOGD() << "track " << st << " tick " << fraction_to_std_string(tick) << " stretch " << fraction_to_std_string(res);
 #endif
     return res;
 }
@@ -1186,8 +1186,8 @@ void ExportMusicXml::calc_divisions() {
                         if (e->track() == st && e->is_figured_bass()) {
                             const FiguredBass *fb = to_figured_bass(e);
 #ifdef DEBUG_TICK
-                            LOGD() << "figuredbass tick " << fractionToStdString(fb->tick()) << " tickLen "
-                                   << fractionToStdString(fb->ticks());
+                            LOGD() << "figuredbass tick " << fraction_to_std_string(fb->tick()) << " tickLen "
+                                   << fraction_to_std_string(fb->ticks());
 #endif
                             add_div_fraction(stretch(score_, st, m->tick()) * fb->ticks());
                         }
@@ -1215,8 +1215,8 @@ void ExportMusicXml::calc_divisions() {
                             }
                         }
 #ifdef DEBUG_TICK
-                        LOGD() << "chordrest tick " << fractionToStdString(el->tick()) << " tickLen"
-                               << durElemTicksToStdString(*to_chord_rest(el));
+                        LOGD() << "chordrest tick " << fraction_to_std_string(el->tick()) << " tickLen"
+                               << dur_elem_ticks_to_std_string(*to_chord_rest(el));
 #endif
                         add_div_fraction(stretch(score_, st, m->tick()) * l);
                         tick_ += l;
@@ -2018,8 +2018,8 @@ static int calculate_duration_in_divisions(const Fraction &tick, const int divis
 void ExportMusicXml::move_to_tick(const Fraction &t, const Fraction &stretch) {
     Fraction stretched_tick{t + stretch * (tick() - t)};
 #ifdef DEBUG_TICK
-    LOGD() << "t (target) " << fractionToStdString(t) << " stretch " << fractionToStdString(stretch) << " tick() (current) "
-           << fractionToStdString(tick_) << " stretchedTick " << fractionToStdString(stretched_tick);
+    LOGD() << "t (target) " << fraction_to_std_string(t) << " stretch " << fraction_to_std_string(stretch) << " tick() (current) "
+           << fraction_to_std_string(tick_) << " stretchedTick " << fraction_to_std_string(stretched_tick);
 #endif
     if (t < tick_) {
 #ifdef DEBUG_TICK
@@ -2341,7 +2341,7 @@ static const MusicXmlClefInfo find_clef_info_by_type(const ClefType &v) {
 }
 
 void ExportMusicXml::clef(staff_idx_t staff, const ClefType ct, const loia::String &extra_attributes) {
-    clefDebug("ExportMusicXml::clef(staff %zu, clef %hhd)", staff, ct);
+    clef_debug("ExportMusicXml::clef(staff %zu, clef %hhd)", staff, ct);
 
     loia::String tag_name = "clef";
     if (staff) {
@@ -3906,13 +3906,13 @@ void ExportMusicXml::chord(Chord *chord, staff_idx_t staff, DomHandleRange<Lyric
     const auto nl = chord->notes();
     bool grace = chord->is_grace();
 #ifdef DEBUG_TICK
-    LOGD() << "oldtick " << fractionToStdString(tick()) << " grace " << grace;
+    LOGD() << "oldtick " << fraction_to_std_string(tick()) << " grace " << grace;
 #endif
     if (!grace) {
         tick_ += chord->actual_ticks();
     }
 #ifdef DEBUG_TICK
-    LOGD() << "newtick " << fractionToStdString(tick());
+    LOGD() << "newtick " << fraction_to_std_string(tick());
 #endif
 
     for (Note *note : nl) {
@@ -4119,7 +4119,7 @@ void ExportMusicXml::chord(Chord *chord, staff_idx_t staff, DomHandleRange<Lyric
 void ExportMusicXml::rest(Rest *rest, staff_idx_t staff, DomHandleRange<Lyrics> ll) {
     static constexpr char table2[] = "CDEFGAB";
 #ifdef DEBUG_TICK
-    LOGD() << "oldtick " << fractionToStdString(tick());
+    LOGD() << "oldtick " << fraction_to_std_string(tick());
 #endif
     attr_.do_attr(xml_, false);
 
@@ -4181,7 +4181,7 @@ void ExportMusicXml::rest(Rest *rest, staff_idx_t staff, DomHandleRange<Lyrics> 
     tick_len = rest->global_ticks(); // MusicXML requires unstretched duration
     tick_ += rest->actual_ticks();   // prevent <backward> or <forward> by moving to next note's tick
 #ifdef DEBUG_TICK
-    LOGD() << "tickLen " << fractionToStdString(tick_len) << "newtick " << fractionToStdString(tick());
+    LOGD() << "tickLen " << fraction_to_std_string(tick_len) << "newtick " << fraction_to_std_string(tick());
 #endif
 
     xml_.tag("duration", calculate_duration_in_divisions(tick_len, div_));
@@ -6810,14 +6810,9 @@ void ExportMusicXml::identification(XmlWriter &xml, Score const *const score) {
         xml.tag("encoder", encoder);
     }
 
-    if (MScore::debug_mode) {
-        xml.tag("software", loia::String("MuseScore 0.7.0"));
-        xml.tag("encoding-date", loia::String("2007-09-10"));
-    } else {
-        // Keep the MuseScore producer identifier in the interchange format.
-        xml.tag("software", loia::String("MuseScore Studio ") + engrave::base::text_ops::from_ascii(MUSE_APP_VERSION));
-        xml.tag("encoding-date", engrave::base::Date::current_date().to_string(engrave::base::DateFormat::ISO_DATE));
-    }
+    // Keep the MuseScore producer identifier in the interchange format.
+    xml.tag("software", loia::String("MuseScore Studio ") + engrave::base::text_ops::from_ascii(ENGRAVE_APP_VERSION));
+    xml.tag("encoding-date", engrave::base::Date::current_date().to_string(engrave::base::DateFormat::ISO_DATE));
 
     // specify supported elements
     xml.tag("supports", {{"element", "accidental"}, {"type", "yes"}});
@@ -6841,23 +6836,19 @@ void ExportMusicXml::identification(XmlWriter &xml, Score const *const score) {
         meta_tag_names.emplace("source");
     }
 
-    if (!MScore::debug_mode) {
-        // do not write miscellaneous in debug mode
-        for (const char *name :
-             loia::Array<const char *, 5>{"workTitle", "workNumber", "movementTitle", "movementNumber", "originalFormat"}) {
-            meta_tag_names.emplace(name);
-        }
-        xml.start_element("miscellaneous");
-        for (const auto &meta_tag : score->meta_tags()) {
-            auto search = meta_tag_names.find(meta_tag.first);
-            if (search != meta_tag_names.end()) {
-                continue;
-            } else if (!meta_tag.second.empty()) {
-                xml.tag("miscellaneous-field", {{"name", meta_tag.first}}, meta_tag.second);
-            }
-        }
-        xml.end_element();
+    for (const char *name : loia::Array<const char *, 5>{"workTitle", "workNumber", "movementTitle", "movementNumber", "originalFormat"}) {
+        meta_tag_names.emplace(name);
     }
+    xml.start_element("miscellaneous");
+    for (const auto &meta_tag : score->meta_tags()) {
+        auto search = meta_tag_names.find(meta_tag.first);
+        if (search != meta_tag_names.end()) {
+            continue;
+        } else if (!meta_tag.second.empty()) {
+            xml.tag("miscellaneous-field", {{"name", meta_tag.first}}, meta_tag.second);
+        }
+    }
+    xml.end_element();
 
     xml.end_element();
 }
@@ -6937,7 +6928,7 @@ static void init_instr_map(MusicXmlInstrumentMap &im, const InstrumentList &il, 
 //  initReverseInstrMap
 //---------------------------------------------------------
 
-typedef loia::BTreeMap<int, const Instrument *> MusicXmlReverseInstrumentMap;
+using MusicXmlReverseInstrumentMap = loia::BTreeMap<int, const Instrument *>;
 
 /**
  Initialize the number t Instrument* map for a Part
@@ -7244,7 +7235,7 @@ void ExportMusicXml::find_and_export_clef(const Measure *const m, const int stav
     } else {
         seg = cs2;
     }
-    clefDebug("exportxml: clef segments cs1=%p cs2=%p cs3=%p seg=%p", cs1, cs2, cs3, seg);
+    clef_debug("exportxml: clef segments cs1=%p cs2=%p cs3=%p seg=%p", cs1, cs2, cs3, seg);
 
     // output attribute at start of measure: clef
     if (seg) {
@@ -7259,19 +7250,19 @@ void ExportMusicXml::find_and_export_clef(const Measure *const m, const int stav
 
             Clef *cle = to_clef(seg->effective_element(st));
             if (cle) {
-                clefDebug("exportxml: clef at start measure ti=%d ct=%d gen=%d", tick, int(cle->clef_type()), cle->generated());
+                clef_debug("exportxml: clef at start measure ti=%d ct=%d gen=%d", tick, int(cle->clef_type()), cle->generated());
                 // output only clef changes, not generated clefs at line beginning
                 // exception: at tick=0, export clef anyway
                 if ((tick.is_zero() || !cle->generated()) &&
                     ((seg->measure() != m) || ((seg->segment_type() == SegmentType::HEADER_CLEF) && !cle->other_clef()))) {
-                    clefDebug("exportxml: clef exported");
+                    clef_debug("exportxml: clef exported");
                     loia::String clef_attr = color2xml(cle);
                     if (!cle->visible() || (cle->staff() && !cle->staff()->staff_type(cle->tick())->gen_clef())) {
                         clef_attr += " print-object=\"no\"";
                     }
                     clef(sstaff, cle->display_clef_type(), clef_attr);
                 } else {
-                    clefDebug("exportxml: clef not exported");
+                    clef_debug("exportxml: clef not exported");
                 }
             }
         }
@@ -7528,15 +7519,15 @@ void ExportMusicXml::write_element(EngravingItem *el, const Measure *m, staff_id
         const Fraction ti = cle->segment()->tick();
         const loia::String visible =
             (!cle->visible() || (cle->staff() && !cle->staff()->staff_type(cle->tick())->gen_clef())) ? " print-object=\"no\"" : "";
-        clefDebug("exportxml: clef in measure ti=%d ct=%d gen=%d", ti, int(cle->clef_type()), el->generated());
+        clef_debug("exportxml: clef in measure ti=%d ct=%d gen=%d", ti, int(cle->clef_type()), el->generated());
         if (el->generated()) {
-            clefDebug("exportxml: generated clef not exported");
+            clef_debug("exportxml: generated clef not exported");
         } else if (!el->generated() && tick_is_in_middle_of_measure(ti, m)) {
             clef(sstaff, cle->display_clef_type(), color2xml(cle) + visible);
         } else if (!el->generated() && (ti == m->tick()) && (cle->segment()->segment_type() != SegmentType::HEADER_CLEF)) {
             clef(sstaff, cle->display_clef_type(), color2xml(cle) + visible + loia::String(" after-barline=\"yes\""));
         } else {
-            clefDebug("exportxml: clef not exported");
+            clef_debug("exportxml: clef not exported");
         }
     } else if (el->is_chord()) {
         Chord *const c = to_chord(el);

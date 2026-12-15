@@ -36,7 +36,7 @@ import engrave.score.types;
 import :fwd;
 
 export namespace engrave::score {
-enum class AuthoredChildRole : loia::u8 {
+enum struct AuthoredChildRole : loia::u8 {
     NONE,
     STEM,
     HOOK,
@@ -75,7 +75,7 @@ struct AuthoredChildKey {
     }
 };
 
-enum class AuthoredOverrideUnit : loia::u8 { NATIVE, SPATIUM, MILLIMETRE };
+enum struct AuthoredOverrideUnit : loia::u8 { NATIVE, SPATIUM, MILLIMETRE };
 
 struct AuthoredOverrideEntry {
     AuthoredChildKey child;
@@ -136,7 +136,7 @@ export namespace engrave::score {
 
 static_assert(tot_element_types <= 255, "ElementType must fit in the 8-bit DomId type tag");
 
-enum class DomPoolKind : loia::u8 {
+enum struct DomPoolKind : loia::u8 {
     Heap = 0,
     AuthoredPool = 1,
     LayoutPool = 2,
@@ -542,90 +542,40 @@ inline constexpr engrave::base::ID invalid_id = 0;
 //   TransposeDirection
 //---------------------------------------------------------
 
-enum class TransposeDirection : char { UP, DOWN, CLOSEST, UNKNOWN };
+enum struct TransposeDirection : char { UP, DOWN, CLOSEST, UNKNOWN };
 
 //---------------------------------------------------------
 //   TransposeMode
 //---------------------------------------------------------
 
-enum class TransposeMode : char { TO_KEY, BY_INTERVAL, DIATONICALLY, UNKNOWN };
+enum struct TransposeMode : char { TO_KEY, BY_INTERVAL, DIATONICALLY, UNKNOWN };
 
 //---------------------------------------------------------
 //   OffsetType
 //---------------------------------------------------------
 
-enum class OffsetType : unsigned char {
+enum struct OffsetType : unsigned char {
     ABS,    ///< offset in point units
     SPATIUM ///< offset in staff space units
 };
 
-//---------------------------------------------------------
-//   MScoreError
-//---------------------------------------------------------
-
-enum class MsError : unsigned char {
+enum struct MsError : unsigned char {
     MS_NO_ERROR,
-    CANNOT_INSERT_TUPLET,
     CANNOT_SPLIT_TUPLET,
-    CANNOT_SPLIT_MEASURE_FIRST_BEAT,
-    CANNOT_SPLIT_MEASURE_TUPLET,
-    INSUFFICIENT_MEASURES,
     CANNOT_SPLIT_MEASURE_REPEAT,
-    CANNOT_SPLIT_MEASURE_TOO_SHORT,
-    CANNOT_REMOVE_TIME_TUPLET,
-    CANNOT_REMOVE_TIME_MEASURE_REPEAT,
-    NO_DEST,
-    SOURCE_PARTIAL_TUPLET,
-    DEST_TUPLET,
-    TUPLET_CROSSES_BAR,
     DEST_LOCAL_TIME_SIGNATURE,
-    SOURCE_PARTIAL_TREMOLO,
-    DEST_TREMOLO,
-    NO_MIME,
-    DEST_NO_CR,
     CANNOT_CHANGE_LOCAL_TIMESIG_MEASURE_NOT_EMPTY,
-    CANNOT_CHANGE_LOCAL_TIMESIG_HAS_EXCERPTS,
     CORRUPTED_MEASURE,
-    CANNOT_REMOVE_KEY_SIG,
-    CANNOT_JOIN_MEASURE_STAFFTYPE_CHANGE,
-    TRANSPOSE_NO_FRET_DIAGRAM,
-    CANNOT_EXPLODE_IMPLODE_LOCAL_TIMESIG,
 };
-
-/// \cond PLUGIN_API \private \endcond
-struct MScoreError {
-    MsError no;
-    const char *group;
-    const char *txt;
-};
-
-//---------------------------------------------------------
-//   MScore
-//    MuseScore application object
-//---------------------------------------------------------
 
 struct MScore {
-    static constexpr bool vertical_orientation() { return false; }
-
-    static constexpr int pedal_events_min_ticks = 1;
-
-    static constexpr bool no_horizontal_stretch = false;
-    static constexpr bool no_vertical_stretch = false;
-    static constexpr bool use_fallback_font = true;
-    static constexpr bool debug_mode = false;
     // Legacy MuseScore unit-test mode: skips pitch/tpc repair on read, the MusicXML
     // title-frame fit, and environment-dependent writer output. Only test code sets it.
     static bool test_mode;
     // Sequential element ids instead of random ones (EngineOptions::deterministic_ids).
     // Changes nothing but the ids.
     static bool deterministic_ids;
-    static constexpr bool test_write_style_to_score = true;
 
-    static constexpr bool save_template_mode = false;
-
-    static constexpr bool no_images = false;
-
-    static constexpr double vertical_page_gap = 0.35 * ::engrave::score::dpmm;
     static constexpr double horizontal_page_gap_even = 0.07 * ::engrave::score::dpmm;
     static constexpr double horizontal_page_gap_odd = 3.5 * ::engrave::score::dpmm;
 
@@ -1138,7 +1088,7 @@ bool is_classof(From *p) noexcept {
     return p ? ResultType::classof(p) : false;
 }
 
-enum class CastMode {
+enum struct CastMode {
     CHECK = 0, // should be correct; assert if still not
     BAD,       // known to be bad; don’t assert, we’ll fix it later
     MAYBE_BAD  // in this case it’s okay if type mismatch

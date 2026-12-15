@@ -136,7 +136,7 @@ void TDraw::draw_item(const EngravingItem *item, Painter *painter) {
         case ElementType::SOUND_FLAG:
         case ElementType::TIME_TICK_ANCHOR: break;
 
-        default: MUSE_NOT_IMPLEMENTED << " type: " << item->type_name(); UNREACHABLE;
+        default: ENGRAVE_NOT_IMPLEMENTED << " type: " << item->type_name(); UNREACHABLE;
     }
 }
 
@@ -1929,7 +1929,7 @@ void TDraw::draw(const Image *item, Painter *painter) {
         if (!item->is_valid()) {
             empty_image = true;
         } else {
-            MUSE_NOT_SUPPORTED;
+            ENGRAVE_NOT_SUPPORTED;
         }
     } else if (item->image_type() == ImageType::RASTER) {
         if (item->raster_image() == nullptr) {

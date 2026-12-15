@@ -429,7 +429,7 @@ private:
 
 export namespace engrave::score {
 //! NOTE Enum for detect layoutdata bad access errors
-enum class LdAccess : unsigned char {
+enum struct LdAccess : unsigned char {
     CHECK = 0,       // should be correct; assert if still not
     BAD,             // known to be bad; don’t assert, we’ll fix it later
     MAYBE_NOTINITED, // in this case it’s okay if we access it before it’s been inited
@@ -577,7 +577,7 @@ static_assert(sizeof(ShapeElement) == 48);
 
 struct Shape {
 
-    enum class Type : unsigned char {
+    enum struct Type : unsigned char {
         FIXED,    // fixed size, like just bbox
                   //        FixedX,     // not implemented (reserved)
                   //        FixedY,     // not implemented (reserved)

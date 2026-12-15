@@ -40,10 +40,6 @@ import loia;
 
 using namespace engrave::base::io;
 
-typedef unsigned long int ulong;
-typedef unsigned short int ushort;
-typedef unsigned int uint;
-
 namespace engrave::base {
 static loia::String from_native_separators(loia::StrView path) {
 #if defined(_WIN32)
@@ -58,16 +54,16 @@ static inline loia::u32 read_u_int(const loia::u8 *data) {
     return loia::u32(data[0]) | (loia::u32(data[1]) << 8) | (loia::u32(data[2]) << 16) | (loia::u32(data[3]) << 24);
 }
 
-static inline ushort read_u_short(const loia::u8 *data) { return ushort(data[0]) | ushort(ushort(data[1]) << 8); }
+static inline loia::u16 read_u_short(const loia::u8 *data) { return loia::u16(data[0]) | loia::u16(loia::u16(data[1]) << 8); }
 
-static inline void write_u_int(loia::u8 *data, uint i) {
+static inline void write_u_int(loia::u8 *data, loia::u32 i) {
     data[0] = i & 0xff;
     data[1] = (i >> 8) & 0xff;
     data[2] = (i >> 16) & 0xff;
     data[3] = (i >> 24) & 0xff;
 }
 
-static inline void write_u_short(loia::u8 *data, ushort i) {
+static inline void write_u_short(loia::u8 *data, loia::u16 i) {
     data[0] = i & 0xff;
     data[1] = (i >> 8) & 0xff;
 }
@@ -84,19 +80,19 @@ static inline void copy_u_short(loia::u8 *dest, const loia::u8 *src) {
     dest[1] = src[1];
 }
 
-static int inflate(Bytef *dest, ulong *dest_len, const Bytef *source, ulong source_len) {
+static int inflate(Bytef *dest, loia::u64 *dest_len, const Bytef *source, loia::u64 source_len) {
     z_stream stream{};
     int err;
 
     stream.next_in = const_cast<Bytef *>(source);
     stream.avail_in = (uInt) source_len;
-    if ((uLong) stream.avail_in != source_len) {
+    if ((loia::u64) stream.avail_in != source_len) {
         return Z_BUF_ERROR;
     }
 
     stream.next_out = dest;
     stream.avail_out = (uInt) *dest_len;
-    if ((uLong) stream.avail_out != *dest_len) {
+    if ((loia::u64) stream.avail_out != *dest_len) {
         return Z_BUF_ERROR;
     }
 
@@ -129,7 +125,7 @@ static int inflate(Bytef *dest, ulong *dest_len, const Bytef *source, ulong sour
     return err;
 }
 
-static int deflate(Bytef *dest, ulong *dest_len, const Bytef *source, ulong source_len) {
+static int deflate(Bytef *dest, loia::u64 *dest_len, const Bytef *source, loia::u64 source_len) {
     z_stream stream;
     int err;
 
@@ -137,7 +133,7 @@ static int deflate(Bytef *dest, ulong *dest_len, const Bytef *source, ulong sour
     stream.avail_in = (uInt) source_len;
     stream.next_out = dest;
     stream.avail_out = (uInt) *dest_len;
-    if ((uLong) stream.avail_out != *dest_len) {
+    if ((loia::u64) stream.avail_out != *dest_len) {
         return Z_BUF_ERROR;
     }
 
@@ -355,7 +351,7 @@ struct ZipContainer::Impl {
     loia::Vec<FileHeader> file_headers;
     loia::HashMap<loia::String, loia::usize> file_index;
     loia::Vec<loia::u8> comment;
-    uint start_of_directory = 0;
+    loia::u32 start_of_directory = 0;
     ZipContainer::Status status = ZipContainer::NO_ERROR;
     loia::u64 total_decompressed_bytes = 0;
 
@@ -493,7 +489,7 @@ void ZipContainer::Impl::scan_files() {
         return;
     }
 
-    start_of_directory = static_cast<uint>(dir_start_offset_value);
+    start_of_directory = static_cast<loia::u32>(dir_start_offset_value);
     if (!device->seek(static_cast<loia::usize>(dir_start_offset_value))) {
         fail("Failed to seek to central directory.");
         return;
@@ -596,7 +592,7 @@ ZipContainer::FileInfo ZipContainer::Impl::fill_file_info(loia::usize index) con
         default: LOGW("Zip: Zip entry format at %zu is not supported.", index); return file_info; // we don't support anything else
     }
 
-    // ushort general_purpose_bits = readUShort(header.h.general_purpose_bits);
+    // loia::u16 general_purpose_bits = read_u_short(header.h.general_purpose_bits);
     // if bit 11 is set, the filename and comment fields must be encoded using UTF-8
     // const bool inUtf8 = (general_purpose_bits & Utf8Names) != 0;
     file_info.file_path = fix_file_path(header.file_name);
@@ -640,13 +636,13 @@ void ZipContainer::Impl::add_entry(EntryType type, loia::StrView input_file_name
     write_u_int(header.h.signature, 0x02014b50);
 
     write_u_short(header.h.version_needed, ZIP_VERSION);
-    write_u_int(header.h.uncompressed_size, (uint) contents.size());
+    write_u_int(header.h.uncompressed_size, (loia::u32) contents.size());
 
     // Reproducible DOS epoch, 1980-01-01 00:00:00. The time word is already zero.
     write_u_short(header.h.last_mod_file + 2, 0x0021);
     loia::Vec<loia::u8> data;
     if (compression == ZipContainer::ALWAYS_COMPRESS) {
-        ulong len = (ulong) contents.size();
+        loia::u64 len = (loia::u64) contents.size();
         // shamelessly copied form zlib
         len += (len >> 12) + (len >> 14) + 11;
         int res;
@@ -660,7 +656,7 @@ void ZipContainer::Impl::add_entry(EntryType type, loia::StrView input_file_name
             data.resize(len);
             static constexpr loia::u8 empty_byte = 0;
             const loia::u8 *src = contents.empty() ? &empty_byte : contents.data();
-            res = deflate(data.data(), &len, src, (ulong) contents.size());
+            res = deflate(data.data(), &len, src, (loia::u64) contents.size());
             if (engrave::base::io::active_write_budget && !engrave::base::io::active_write_budget->poll()) {
                 status = ZipContainer::FILE_WRITE_ERROR;
                 return;
@@ -688,8 +684,8 @@ void ZipContainer::Impl::add_entry(EntryType type, loia::StrView input_file_name
     const bool deflated = compression == ZipContainer::ALWAYS_COMPRESS && data.size() < contents.size();
     write_u_short(header.h.compression_method, deflated ? COMPRESSION_METHOD_DEFLATED : COMPRESSION_METHOD_STORED);
     const loia::Span<const loia::u8> payload = deflated ? loia::Span<const loia::u8>(data) : contents;
-    write_u_int(header.h.compressed_size, (uint) payload.size());
-    uint crc_32 = ::crc32(0, 0, 0);
+    write_u_int(header.h.compressed_size, (loia::u32) payload.size());
+    loia::u32 crc_32 = ::crc32(0, 0, 0);
     if (!contents.empty()) {
         if (auto *budget = engrave::base::io::active_write_budget; budget && budget->archive_entry && budget->cancelled) {
             for (loia::usize offset = 0; offset < contents.size();) {
@@ -698,17 +694,17 @@ void ZipContainer::Impl::add_entry(EntryType type, loia::StrView input_file_name
                     status = ZipContainer::FILE_WRITE_ERROR;
                     return;
                 }
-                crc_32 = ::crc32(crc_32, contents.data() + offset, static_cast<uint>(count));
+                crc_32 = ::crc32(crc_32, contents.data() + offset, static_cast<loia::u32>(count));
                 offset += count;
             }
         } else {
-            crc_32 = ::crc32(crc_32, contents.data(), static_cast<uint>(contents.size()));
+            crc_32 = ::crc32(crc_32, contents.data(), static_cast<loia::u32>(contents.size()));
         }
     }
     write_u_int(header.h.crc_32, crc_32);
 
     // if bit 11 is set, the filename and comment fields must be encoded using UTF-8
-    ushort general_purpose_bits = UTF8_NAMES; // always use utf-8
+    loia::u16 general_purpose_bits = UTF8_NAMES; // always use utf-8
     write_u_short(header.h.general_purpose_bits, general_purpose_bits);
 
     //const bool inUtf8 = (general_purpose_bits & Utf8Names) != 0;
@@ -724,7 +720,7 @@ void ZipContainer::Impl::add_entry(EntryType type, loia::StrView input_file_name
             header.file_comment.resize(max_comment_len); // ### don't break the utf-8 sequence, if any
         }
     }
-    write_u_short(header.h.file_name_length, (ushort) header.file_name.size());
+    write_u_short(header.h.file_name_length, (loia::u16) header.file_name.size());
     //h.extra_field_length[2];
 
     write_u_short(header.h.version_made, HOST_UNIX << 8);
@@ -749,7 +745,7 @@ void ZipContainer::Impl::add_entry(EntryType type, loia::StrView input_file_name
     ok &= write_to_device(payload);
     file_headers.push_back(loia::move(header));
 
-    start_of_directory = (uint) device->pos();
+    start_of_directory = (loia::u32) device->pos();
     if (auto *budget = engrave::base::io::active_write_budget; budget && budget->archive_entry)
         budget->archive_written = start_of_directory;
     dirty_file_tree = true;
@@ -955,10 +951,10 @@ loia::Vec<loia::u8> ZipContainer::file_data(loia::StrView input_file_name) {
         // valid one-byte destination for zlib. Inflate once with no retry growth.
         const loia::usize output_capacity = uncompressed_size > 0 ? uncompressed_size : 1;
         result.resize(output_capacity);
-        ulong output_len = static_cast<ulong>(output_capacity);
+        loia::u64 output_len = static_cast<loia::u64>(output_capacity);
         static constexpr loia::u8 empty_byte = 0;
         const loia::u8 *src = compressed.empty() ? &empty_byte : compressed.data();
-        const int res = inflate(result.data(), &output_len, src, static_cast<ulong>(compressed_size));
+        const int res = inflate(result.data(), &output_len, src, static_cast<loia::u64>(compressed_size));
         if (res != Z_OK) {
             LOGW() << "Zip: inflate failed with error " << res << ".";
             p->status = ZipContainer::FILE_READ_ERROR;
@@ -1030,11 +1026,11 @@ void ZipContainer::close() {
     write_u_int(eod.signature, 0x06054b50);
     //uint8_t this_disk[2];
     //uint8_t start_of_directory_disk[2];
-    write_u_short(eod.num_dir_entries_this_disk, (ushort) p->file_headers.size());
-    write_u_short(eod.num_dir_entries, (ushort) p->file_headers.size());
+    write_u_short(eod.num_dir_entries_this_disk, (loia::u16) p->file_headers.size());
+    write_u_short(eod.num_dir_entries, (loia::u16) p->file_headers.size());
     write_u_int(eod.directory_size, dir_size);
     write_u_int(eod.dir_start_offset, p->start_of_directory);
-    write_u_short(eod.comment_length, (ushort) p->comment.size());
+    write_u_short(eod.comment_length, (loia::u16) p->comment.size());
 
     ok &= p->write_to_device((const loia::u8 *) &eod, sizeof(EndOfDirectory));
     ok &= p->write_to_device(p->comment);

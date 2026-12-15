@@ -60,10 +60,7 @@ MscReader::~MscReader() { close(); }
 void MscReader::set_params(const Params &params) {
     IF_ASSERT_FAILED(!is_opened()) { return; }
 
-    if (reader_) {
-        delete reader_;
-        reader_ = nullptr;
-    }
+    reader_.reset();
 
     params_ = params;
 }
@@ -74,33 +71,31 @@ EngravingResult<void> MscReader::open() { return reader()->open(params_.device, 
 
 void MscReader::close() {
     if (reader_) {
-        reader_->close();
-
-        delete reader_;
-        reader_ = nullptr;
+        (*reader_)->close();
+        reader_.reset();
     }
 }
 
-bool MscReader::is_opened() const { return reader_ ? reader_->is_opened() : false; }
+bool MscReader::is_opened() const { return reader_ ? (*reader_)->is_opened() : false; }
 
-bool MscReader::is_container() const { return reader_ ? reader_->is_container() : false; }
+bool MscReader::is_container() const { return reader_ ? (*reader_)->is_container() : false; }
 
 bool MscReader::has_error() const {
-    const auto *zip = reader_ ? loia::get_if<ZipFileReader>(&reader_->implementation) : nullptr;
+    const auto *zip = reader_ ? loia::get_if<ZipFileReader>(&(*reader_)->implementation) : nullptr;
     return zip && zip->has_error();
 }
 
 MscReader::Reader *MscReader::reader() {
     if (!reader_) {
         switch (params_.mode) {
-            case MscIoMode::ZIP: reader_ = new Reader(loia::in_place_type<ZipFileReader>); break;
-            case MscIoMode::DIR: reader_ = new Reader(loia::in_place_type<DirReader>); break;
-            case MscIoMode::XML_FILE: reader_ = new Reader(loia::in_place_type<XmlFileReader>); break;
+            case MscIoMode::ZIP: reader_ = loia::make_box<Reader>(loia::in_place_type<ZipFileReader>); break;
+            case MscIoMode::DIR: reader_ = loia::make_box<Reader>(loia::in_place_type<DirReader>); break;
+            case MscIoMode::XML_FILE: reader_ = loia::make_box<Reader>(loia::in_place_type<XmlFileReader>); break;
             case MscIoMode::UNKNOWN: UNREACHABLE; break;
         }
     }
 
-    return reader_;
+    return reader_ ? reader_->get() : nullptr;
 }
 
 bool MscReader::file_exists(const loia::String &file_name) { return reader()->file_exists(file_name); }
@@ -154,7 +149,7 @@ loia::Vec<loia::u8> MscReader::read_score_file() {
 
 loia::Vec<loia::String> MscReader::excerpt_file_names() {
     if (!reader()->is_container()) {
-        MUSE_NOT_SUPPORTED << " not container";
+        ENGRAVE_NOT_SUPPORTED << " not container";
         return {};
     }
 
@@ -227,19 +222,17 @@ static EngravingResult<void> open_read_device(IODevice *&device, loia::Optional<
     return {};
 }
 
-MscReader::ZipFileReader::~ZipFileReader() { delete zip_; }
-
 EngravingResult<void> MscReader::ZipFileReader::open(IODevice *device, loia::StrView file_path) {
     device_ = device;
     auto result = open_read_device(device_, owned_device_, file_path);
     if (!result) return result;
-    zip_ = new ZipReader(device_);
+    zip_ = loia::make_box<ZipReader>(device_);
     return {};
 }
 
 void MscReader::ZipFileReader::close() {
     if (zip_) {
-        zip_->close();
+        (*zip_)->close();
     }
 
     if (device_) {
@@ -251,14 +244,14 @@ bool MscReader::ZipFileReader::is_opened() const { return device_ ? device_->is_
 
 bool MscReader::ZipFileReader::is_container() const { return true; }
 
-bool MscReader::ZipFileReader::has_error() const { return zip_ && zip_->has_error(); }
+bool MscReader::ZipFileReader::has_error() const { return zip_ && (*zip_)->has_error(); }
 
-loia::Vec<loia::String> MscReader::ZipFileReader::file_list() const {
-    IF_ASSERT_FAILED(zip_) { return {}; }
+loia::Vec<loia::String> MscReader::ZipFileReader::file_list() {
+    IF_ASSERT_FAILED(zip_.has_value()) { return {}; }
 
     loia::Vec<loia::String> files;
-    loia::Vec<ZipReader::FileInfo> file_info_list = zip_->file_info_list();
-    if (zip_->has_error()) {
+    loia::Vec<ZipReader::FileInfo> file_info_list = (*zip_)->file_info_list();
+    if ((*zip_)->has_error()) {
         LOGE() << "failed read meta";
     }
 
@@ -271,17 +264,17 @@ loia::Vec<loia::String> MscReader::ZipFileReader::file_list() const {
     return files;
 }
 
-bool MscReader::ZipFileReader::file_exists(const loia::String &file_name) const {
-    IF_ASSERT_FAILED(zip_) { return false; }
+bool MscReader::ZipFileReader::file_exists(const loia::String &file_name) {
+    IF_ASSERT_FAILED(zip_.has_value()) { return false; }
 
-    return zip_->file_exists(file_name.view());
+    return (*zip_)->file_exists(file_name.view());
 }
 
-loia::Vec<loia::u8> MscReader::ZipFileReader::file_data(const loia::String &file_name) const {
-    IF_ASSERT_FAILED(zip_) { return {}; }
+loia::Vec<loia::u8> MscReader::ZipFileReader::file_data(const loia::String &file_name) {
+    IF_ASSERT_FAILED(zip_.has_value()) { return {}; }
 
-    loia::Vec<loia::u8> data = zip_->file_data(file_name.view());
-    if (zip_->has_error()) {
+    loia::Vec<loia::u8> data = (*zip_)->file_data(file_name.view());
+    if ((*zip_)->has_error()) {
         LOGE() << "failed read data for filename " << file_name;
         return {};
     }
@@ -290,7 +283,7 @@ loia::Vec<loia::u8> MscReader::ZipFileReader::file_data(const loia::String &file
 
 EngravingResult<void> MscReader::DirReader::open(IODevice *device, loia::StrView file_path) {
     if (device) {
-        MUSE_NOT_SUPPORTED;
+        ENGRAVE_NOT_SUPPORTED;
         return make_error(Err::FILE_OPEN_ERROR, file_path);
     }
 

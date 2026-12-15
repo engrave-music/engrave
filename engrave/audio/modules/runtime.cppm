@@ -14,7 +14,7 @@ private:
     inline static thread_local loia::Optional<loia::FnRef<bool() const>> s_poll = loia::nullopt;
     loia::Optional<loia::FnRef<bool() const>> previous_;
 public:
-    enum class Phase { OTHER, PLAYBACK_MODEL, SEQUENCER, SYNTHESIS, ENCODING, EVENT_RELEASE };
+    enum struct Phase { OTHER, PLAYBACK_MODEL, SEQUENCER, SYNTHESIS, ENCODING, EVENT_RELEASE };
     inline static thread_local Phase phase = Phase::OTHER;
 
     struct EventReleaseScope {
@@ -206,7 +206,7 @@ struct PlaybackCapture {
 
 export namespace engrave::base::audio::engine {
 struct WorkerPoolResult {
-    enum class Status : loia::u8 {
+    enum struct Status : loia::u8 {
         Completed,
         Cancelled,
         Error,

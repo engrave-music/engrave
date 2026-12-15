@@ -112,7 +112,7 @@ protected:
     using Chord = engrave::score::Chord;
     using Note = engrave::score::Note;
 
-    enum class TabImportOption { STANDARD = 1, TAB = 2, BOTH = 3 };
+    enum struct TabImportOption { STANDARD = 1, TAB = 2, BOTH = 3 };
 
     struct GPProperties {
         loia::Vec<TabImportOption> parts_import_options;
@@ -303,7 +303,7 @@ public:
     loia::Optional<loia::Box<ContiniousElementsBuilder>> continious_elements_builder_;
     loia::Optional<loia::Box<GuitarBendImporter>> guitar_bend_importer_;
 
-    enum class GuitarProError : char { GP_NO_ERROR, GP_UNKNOWN_FORMAT, GP_EOF, GP_BAD_NUMBER_OF_STRINGS };
+    enum struct GuitarProError : char { GP_NO_ERROR, GP_UNKNOWN_FORMAT, GP_EOF, GP_BAD_NUMBER_OF_STRINGS };
 
     GuitarPro(engrave::score::MasterScore *, int v);
 

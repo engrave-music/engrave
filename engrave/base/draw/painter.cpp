@@ -2473,9 +2473,9 @@ void Painter::apply_font_size_scaling() {
     if (impl_->failed()) [[unlikely]] {
         return;
     }
-    static constexpr double mu_engraving_dpi = 1200; // Same as mu::engraving::DPI.
+    static constexpr double engraving_dpi = 1200; // Same as engrave::score::dpi.
     Font f = font();
-    double scaled_point_size = f.point_size_f() * mu_engraving_dpi / device_logical_dpi();
+    double scaled_point_size = f.point_size_f() * engraving_dpi / device_logical_dpi();
     f.set_point_size_f(scaled_point_size);
     set_font(f);
 }

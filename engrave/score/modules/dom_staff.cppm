@@ -308,7 +308,7 @@ inline const KeySig *to_key_sig(const EngravingObject *e) {
 
 export namespace engrave::score {
 
-enum class TimeSigType : unsigned char {
+enum struct TimeSigType : unsigned char {
     NORMAL,     // use sz/sn text
     FOUR_FOUR,  // common time (4/4)
     ALLA_BREVE, // cut time (2/2)

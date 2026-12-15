@@ -502,7 +502,7 @@ private:
 
     static const ElementStyle &empty_style();
 
-    enum class ParentListKind : loia::u8 {
+    enum struct ParentListKind : loia::u8 {
         NONE,
         DUMMY,
         SCORE,
@@ -832,7 +832,7 @@ inline void dump(const ld_field<T> &f, loia::String &out) {
     }
 }
 
-enum class ElementFlag {
+enum struct ElementFlag {
     NOTHING = 0x00000000,
     COMPOSITION = 0x00000008, // true if element is part of another element
     ON_STAFF = 0x00000010,
@@ -865,10 +865,10 @@ enum class ElementFlag {
     LAYOUT_COPY = 0x20000000,
 };
 
-typedef engrave::base::Flags<ElementFlag> ElementFlags;
+using ElementFlags = engrave::base::Flags<ElementFlag>;
 DECLARE_OPERATORS_FOR_FLAGS(ElementFlags)
 
-enum class KerningType : unsigned char {
+enum struct KerningType : unsigned char {
     KERNING,
     NON_KERNING,
     KERN_UNTIL_LEFT_EDGE,

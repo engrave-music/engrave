@@ -102,7 +102,7 @@ void MnxImporter::create_slur(const model::Slur &mnx_slur, engrave::score::Chord
     score_->add_element(slur);
 
     if (const auto line_type = mnx_slur.line_type) {
-        set_and_style_property(slur, Pid::SLUR_STYLE_TYPE, to_muse_score_slur_style_type(line_type.value()));
+        set_and_style_property(slur, Pid::SLUR_STYLE_TYPE, to_score_slur_style_type(line_type.value()));
     }
     if (const auto side = mnx_slur.side) {
         DirectionV slur_dir = side.value() == model::SlurSide::UP ? DirectionV::UP : DirectionV::DOWN;
@@ -210,7 +210,7 @@ void MnxImporter::create_lyrics(const model::Event &mnx_event, engrave::score::C
             lyric->set_track(cr->track());
             lyric->set_verse(verse);
             lyric->set_xml_text(engrave::base::text_ops::from_utf8(line->text));
-            lyric->set_syllabic(to_muse_score_lyrics_syllabic(line->type_or_default()));
+            lyric->set_syllabic(to_score_lyrics_syllabic(line->type_or_default()));
             /// @todo styled text when supported by MNX.
             /// @todo word extension span, if mnx ever provides it
             cr->add(lyric);
@@ -233,7 +233,7 @@ void MnxImporter::create_lyrics(const model::Event &mnx_event, engrave::score::C
         }
         lyric->set_verse(verse);
         lyric->set_xml_text(engrave::base::text_ops::from_utf8(line.text));
-        lyric->set_syllabic(to_muse_score_lyrics_syllabic(line.type_or_default()));
+        lyric->set_syllabic(to_score_lyrics_syllabic(line.type_or_default()));
         /// @todo import word extension span, if mnx ever provides it
         cr->add(lyric);
     }
@@ -254,7 +254,7 @@ void MnxImporter::update_lyric_line_usage_for_event(const model::Event &event, c
     if (!score_->staff(target_staff_idx)) {
         target_staff_idx = base_staff_idx;
     }
-    const engrave::score::Fraction tick = measure->tick() + to_muse_score_fraction(start_tick);
+    const engrave::score::Fraction tick = measure->tick() + to_score_fraction(start_tick);
     auto &line_usage = lyric_line_usage_[target_staff_idx];
     for (const auto &[line_id, line] : *event.lyrics->lines) {
         if (line.text.empty()) {
@@ -420,8 +420,8 @@ Rest *MnxImporter::emit_gap_rest(Measure *measure, track_idx_t cur_track_idx, co
                                  const model::Rational &duration, Tuplet *tuplet_to_add) {
     // A gap that no single note value spells (5/8, say) becomes several gap rests.
     Rest *first = nullptr;
-    Fraction tick = to_muse_score_fraction(start_tick);
-    for (const TDuration &d : to_duration_list(to_muse_score_fraction(duration), true)) {
+    Fraction tick = to_score_fraction(start_tick);
+    for (const TDuration &d : to_duration_list(to_score_fraction(duration), true)) {
         if (!d.is_valid()) {
             break;
         }
@@ -445,12 +445,12 @@ Note *MnxImporter::create_note(const model::Note &mnx_note, const model::EventEn
                                const Fraction &tick, track_idx_t cur_track_idx) {
     Note *note = Factory::create_note(chord);
     note->set_track(cur_track_idx);
-    NoteVal nval = to_muse_score_note_val(model::spelled(mnx_note.pitch), base_staff->concert_key(tick), entry.ottava_shift);
+    NoteVal nval = to_score_note_val(model::spelled(mnx_note.pitch), base_staff->concert_key(tick), entry.ottava_shift);
     // The written pitch accounts for the part transposition and MNX "written".
     const model::Key *concert_key = document_.current_key(entry.measure);
     const model::SpelledPitch written =
         model::written_pitch(mnx_note, part_transpositions_[entry.part], concert_key ? concert_key->fifths : 0);
-    NoteVal nval_transposed = to_muse_score_note_val(written, base_staff->key(tick), entry.ottava_shift);
+    NoteVal nval_transposed = to_score_note_val(written, base_staff->key(tick), entry.ottava_shift);
     nval.tpc2 = nval_transposed.tpc2;
     note->set_nval(nval);
     chord->add(note);
@@ -460,10 +460,10 @@ Note *MnxImporter::create_note(const model::Note &mnx_note, const model::EventEn
 
 Tuplet *MnxImporter::create_tuplet(const model::Tuplet &mnx_tuplet, Measure *measure, track_idx_t cur_track_idx,
                                    const model::Rational &start_tick) {
-    TDuration base_len = to_muse_score_duration(mnx_tuplet.outer.duration);
+    TDuration base_len = to_score_duration(mnx_tuplet.outer.duration);
     const model::Rational ratio_divisor = model::duration_of(mnx_tuplet.outer) / model::duration_of(mnx_tuplet.inner.duration);
     if (!base_len.is_valid() || ratio_divisor.denominator != 1) {
-        LOGE() << "Unable to import tuplet at tick " << to_muse_score_fraction(start_tick).to_string() << " of measure "
+        LOGE() << "Unable to import tuplet at tick " << to_score_fraction(start_tick).to_string() << " of measure "
                << measure->measure_index();
         return nullptr;
     }
@@ -471,25 +471,25 @@ Tuplet *MnxImporter::create_tuplet(const model::Tuplet &mnx_tuplet, Measure *mea
 
     Tuplet *t = Factory::create_tuplet(measure);
     t->set_track(cur_track_idx);
-    t->set_tick(measure->tick() + to_muse_score_fraction(start_tick));
+    t->set_tick(measure->tick() + to_score_fraction(start_tick));
     t->set_ratio(tuplet_ratio);
     t->set_base_len(base_len);
     Fraction f = base_len.fraction() * tuplet_ratio.denominator();
     t->set_ticks(f.reduced());
     // options
-    t->set_number_type(to_muse_score_tuplet_number_type(mnx_tuplet.show_number_or_default()));
-    t->set_bracket_type(to_muse_score_tuplet_bracket_type(mnx_tuplet.bracket_or_default()));
+    t->set_number_type(to_score_tuplet_number_type(mnx_tuplet.show_number_or_default()));
+    t->set_bracket_type(to_score_tuplet_bracket_type(mnx_tuplet.bracket_or_default()));
     return t;
 }
 
 void MnxImporter::create_tremolo(const model::MultiNoteTremolo &mnx_tremolo, Measure *measure, track_idx_t cur_track_idx,
                                  const model::Rational &start_tick, const model::Rational &end_tick) {
     const model::Rational start_tick2 = start_tick + (end_tick - start_tick) / model::Rational(2);
-    engrave::score::Chord *c1 = measure->find_chord(measure->tick() + to_muse_score_fraction(start_tick), cur_track_idx);
-    engrave::score::Chord *c2 = measure->find_chord(measure->tick() + to_muse_score_fraction(start_tick2), cur_track_idx);
+    engrave::score::Chord *c1 = measure->find_chord(measure->tick() + to_score_fraction(start_tick), cur_track_idx);
+    engrave::score::Chord *c2 = measure->find_chord(measure->tick() + to_score_fraction(start_tick2), cur_track_idx);
     // Rests, or events of different lengths, cannot form a MuseScore two-chord tremolo.
     if (!c1 || !c2 || c1->ticks() != c2->ticks()) {
-        LOGW() << "Unable to import tremolo at tick " << to_muse_score_fraction(start_tick).to_string() << " of measure "
+        LOGW() << "Unable to import tremolo at tick " << to_score_fraction(start_tick).to_string() << " of measure "
                << measure->measure_index();
         return;
     }
@@ -526,7 +526,7 @@ void MnxImporter::create_tremolo(const model::MultiNoteTremolo &mnx_tremolo, Mea
 ChordRest *MnxImporter::import_event(const model::Event &event, track_idx_t cur_track_idx, Measure *measure,
                                      const model::Rational &start_tick, const model::Rational &actual_duration,
                                      const loia::Vec<Tuplet *> &active_tuplets, TremoloTwoChord *active_tremolo) {
-    const TDuration d = to_muse_score_duration(event.duration);
+    const TDuration d = to_score_duration(event.duration);
     if (!d.is_valid()) {
         LOGW() << "Given ChordRest duration not supported in MuseScore";
         return nullptr;
@@ -538,7 +538,7 @@ ChordRest *MnxImporter::import_event(const model::Event &event, track_idx_t cur_
         return nullptr;
     }
     const model::EventEntry &entry = *indexed;
-    const engrave::score::Fraction event_tick = to_muse_score_fraction(start_tick);
+    const engrave::score::Fraction event_tick = to_score_fraction(start_tick);
     const model::Sequence &sequence = root().parts[entry.part].measures[entry.measure].sequences[entry.sequence];
 
     ChordRest *cr = nullptr;
@@ -630,7 +630,7 @@ ChordRest *MnxImporter::import_event(const model::Event &event, track_idx_t cur_
     } else {
         cr->set_ticks(cr->actual_duration_type().fraction());
     }
-    import_markings(event, cr, to_muse_score_fraction(start_tick + actual_duration), measure);
+    import_markings(event, cr, to_score_fraction(start_tick + actual_duration), measure);
     if (entry.container != model::EventContainer::GRACE) {
         segment->add(cr);
         if (!active_tuplets.empty() && active_tuplets.back()) {
@@ -655,7 +655,7 @@ bool MnxImporter::import_non_grace_events(const model::Sequence &sequence, const
 
     const auto on_full_measure = [&](const model::FullMeasureRest &mnx_full_measure_rest, const model::Rational &start_tick,
                                      const model::Rational &, model::WalkContext &) {
-        Segment *segment = measure->get_segment_r(SegmentType::CHORD_REST, to_muse_score_fraction(start_tick));
+        Segment *segment = measure->get_segment_r(SegmentType::CHORD_REST, to_score_fraction(start_tick));
         Rest *rest = Factory::create_rest(segment, TDuration(DurationType::V_MEASURE));
         rest->set_duration_type(TDuration(DurationType::V_MEASURE));
         rest->set_track(cur_track_idx);
@@ -977,7 +977,7 @@ void MnxImporter::create_dynamic(const model::DynamicGroup &mnx_dynamic, Segment
         }
         auto append_value_glyphs = [&](loia::Optional<model::DynamicValue> val) {
             if (val) {
-                for (const auto &glyph_name : to_muse_score_dynamic_glyph_names(val.value())) {
+                for (const auto &glyph_name : to_score_dynamic_glyph_names(val.value())) {
                     append_glyph(glyph_name);
                 }
             }
@@ -986,11 +986,11 @@ void MnxImporter::create_dynamic(const model::DynamicGroup &mnx_dynamic, Segment
         // recognize the combinations it knows (it compares against its own glyph strings),
         // and leaves recoverable glyphs behind for the ones it does not.
         if (is_accent) {
-            append_glyph(to_muse_score_dynamic_glyph_name(mnx_dynamic.accent_prefix_or_default()));
+            append_glyph(to_score_dynamic_glyph_name(mnx_dynamic.accent_prefix_or_default()));
         }
         append_value_glyphs(mnx_dynamic.value);
         if (is_accent) {
-            append_glyph(to_muse_score_dynamic_glyph_name(mnx_dynamic.accent_suffix_or_default()));
+            append_glyph(to_score_dynamic_glyph_name(mnx_dynamic.accent_suffix_or_default()));
         }
         append_value_glyphs(residual_value);
     }
@@ -1011,7 +1011,7 @@ void MnxImporter::create_dynamic(const model::DynamicGroup &mnx_dynamic, Segment
     // no type for, such as "sfzp" or "ffz", stays OTHER rather than being filed under a type
     // that drops half of it.
     if (dyn->dynamic_type() == DynamicType::OTHER) {
-        if (const auto type = to_muse_score_dynamic_type(mnx_dynamic_mapping(mnx_dynamic))) {
+        if (const auto type = to_score_dynamic_type(mnx_dynamic_mapping(mnx_dynamic))) {
             dyn->set_dynamic_type(type.value());
         }
     }
@@ -1034,7 +1034,7 @@ void MnxImporter::create_hairpin(const model::DynamicGroup &mnx_hairpin, Segment
         return;
     }
 
-    const Fraction end_tick = target_measure->tick() + to_muse_score_r_tick(mnx_hairpin.end->position);
+    const Fraction end_tick = target_measure->tick() + to_score_r_tick(mnx_hairpin.end->position);
     if (end_tick <= segment->tick()) {
         LOGW() << "hairpin end tick is not after start tick at " << segment->tick().to_string();
         return;
@@ -1111,7 +1111,7 @@ void MnxImporter::create_dynamics(loia::usize part_index, loia::usize measure_in
             }
         }
 
-        Fraction r_tick = to_muse_score_r_tick(mnx_dynamic.position);
+        Fraction r_tick = to_score_r_tick(mnx_dynamic.position);
         Segment *s = measure->get_chord_rest_or_time_tick_segment(measure->tick() + r_tick);
 
         if (calc_has_immediate_text(mnx_dynamic)) {
@@ -1141,7 +1141,7 @@ void MnxImporter::create_ottavas(loia::usize part_index, const model::PartMeasur
             LOGW() << "Skipping ottava ending in measure " << mnx_ottava.end.measure << ", which could not be resolved.";
             continue;
         }
-        const Fraction end_pos = to_muse_score_r_tick(mnx_ottava.end.position);
+        const Fraction end_pos = to_score_r_tick(mnx_ottava.end.position);
         const Fraction end_tick = end_measure->tick() + end_pos;
         bool ends_on_barline = false;
         if (Measure *end_plus1 = end_measure->next_measure()) {
@@ -1153,9 +1153,9 @@ void MnxImporter::create_ottavas(loia::usize part_index, const model::PartMeasur
         Ottava *ottava = Factory::create_ottava(score_->dummy());
         ottava->set_track(cur_track_idx);
         ottava->set_track2(cur_track_idx);
-        ottava->set_tick(measure->tick() + to_muse_score_r_tick(mnx_ottava.position));
+        ottava->set_tick(measure->tick() + to_score_r_tick(mnx_ottava.position));
         ottava->set_tick2(end_tick);
-        const OttavaType ottava_type = to_muse_score_ottava_type(mnx_ottava.value);
+        const OttavaType ottava_type = to_score_ottava_type(mnx_ottava.value);
         set_and_style_property(ottava, Pid::OTTAVA_TYPE, int(ottava_type));
         if (!ends_on_barline) {
             // ottavas in MNX include any event that starts on the endTick
@@ -1213,7 +1213,7 @@ void MnxImporter::create_beams(const model::PartMeasure &mnx_measure) {
                 cr->set_beam_mode(BeamMode::END);
             } else {
                 const model::BeamEntry *entry = document_.find_beam(event_id);
-                cr->set_beam_mode(to_muse_score_beam_mode(entry ? entry->start_level : 0));
+                cr->set_beam_mode(to_score_beam_mode(entry ? entry->start_level : 0));
             }
         }
         if (beam_elements.size() > 1) {

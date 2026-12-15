@@ -59,11 +59,11 @@ using Color = engrave::base::Color;
  */
 
 export namespace engrave::base::draw {
-enum class CompositionMode { SOURCE_OVER, HARD_LIGHT, SOURCE_IN };
+enum struct CompositionMode { SOURCE_OVER, HARD_LIGHT, SOURCE_IN };
 
-enum class PolygonMode { ODD_EVEN, WINDING, CONVEX, POLYLINE };
+enum struct PolygonMode { ODD_EVEN, WINDING, CONVEX, POLYLINE };
 
-enum class PenStyle { // pen style
+enum struct PenStyle { // pen style
     NO_PEN,
     SOLID_LINE,
     DASH_LINE,
@@ -73,19 +73,19 @@ enum class PenStyle { // pen style
     CUSTOM_DASH_LINE
 };
 
-enum class PenCapStyle { // line endcap style
+enum struct PenCapStyle { // line endcap style
     FLAT_CAP = 0x00,
     SQUARE_CAP = 0x10,
     ROUND_CAP = 0x20
 };
 
-enum class PenJoinStyle { // line join style
+enum struct PenJoinStyle { // line join style
     MITER_JOIN = 0x00,
     BEVEL_JOIN = 0x40,
     ROUND_JOIN = 0x80
 };
 
-enum class BrushStyle { // brush style
+enum struct BrushStyle { // brush style
     NO_BRUSH,
     SOLID_PATTERN,
     DENSE1_PATTERN,
@@ -107,7 +107,7 @@ enum class BrushStyle { // brush style
     TEXTURE_PATTERN = 24
 };
 
-enum class FillRule { ODD_EVEN_FILL, WINDING_FILL };
+enum struct FillRule { ODD_EVEN_FILL, WINDING_FILL };
 
 enum AlignmentFlag {
     ALIGN_LEFT = 0x0001,
@@ -130,7 +130,7 @@ enum AlignmentFlag {
     ALIGN_CENTER = ALIGN_V_CENTER | ALIGN_H_CENTER
 };
 
-DECLARE_FLAGS(Alignment, AlignmentFlag)
+using Alignment = ::engrave::base::Flags<AlignmentFlag>;
 DECLARE_OPERATORS_FOR_FLAGS(Alignment)
 
 enum TextFlag {
@@ -151,7 +151,7 @@ enum TextFlag {
     TEXT_LONGEST_VARIANT = 0x80000
 };
 
-DECLARE_FLAGS(TextFlags, TextFlag)
+using TextFlags = ::engrave::base::Flags<TextFlag>;
 DECLARE_OPERATORS_FOR_FLAGS(TextFlags)
 } // namespace engrave::base::draw
 
@@ -433,7 +433,7 @@ inline SizeX<T> operator*(double c, const SizeX<T> &s) noexcept {
 
 template <typename T>
 inline SizeX<T> operator/(const SizeX<T> &s, T c) noexcept {
-    MUSE_DEBUG_ASSERT(!geometry_is_equal(c, T()));
+    ENGRAVE_DEBUG_ASSERT(!geometry_is_equal(c, T()));
     return SizeX<T>(s.width() / c, s.height() / c);
 }
 
@@ -1181,7 +1181,7 @@ struct PainterPath;
 
 struct Transform {
 
-    enum class TransformationType { NONE = 0x00, TRANSLATE = 0x01, SCALE = 0x02, ROTATE = 0x04, SHEAR = 0x08, PROJECT = 0x10 };
+    enum struct TransformationType { NONE = 0x00, TRANSLATE = 0x01, SCALE = 0x02, ROTATE = 0x04, SHEAR = 0x08, PROJECT = 0x10 };
 
     Transform() noexcept = default;
 
@@ -1605,9 +1605,9 @@ private:
 
 export namespace engrave::base::draw {
 struct PainterPath {
-    enum class ElementType { MOVE_TO_ELEMENT, LINE_TO_ELEMENT, CURVE_TO_ELEMENT, CURVE_TO_DATA_ELEMENT };
+    enum struct ElementType { MOVE_TO_ELEMENT, LINE_TO_ELEMENT, CURVE_TO_ELEMENT, CURVE_TO_DATA_ELEMENT };
 
-    enum class FillRule { ODD_EVEN_FILL, WINDING_FILL };
+    enum struct FillRule { ODD_EVEN_FILL, WINDING_FILL };
 
     struct Element {
         double x = 0.0;
@@ -1792,12 +1792,12 @@ struct Font {
         loia::String id_;
     };
 
-    enum class Type { UNDEFINED = 0, UNKNOWN, ICON, TEXT, MUSIC_SYMBOL_TEXT, MUSIC_SYMBOL, TABLATURE, HARMONY };
+    enum struct Type { UNDEFINED = 0, UNKNOWN, ICON, TEXT, MUSIC_SYMBOL_TEXT, MUSIC_SYMBOL, TABLATURE, HARMONY };
 
     Font() = default;
     Font(const FontFamily &family, Type type);
 
-    enum class Style {
+    enum struct Style {
         //Undefined   = -1,
         NORMAL = 0,
         BOLD = 1 << 0,
@@ -1806,7 +1806,7 @@ struct Font {
         STRIKE = 1 << 3
     };
 
-    enum class Hinting { PREFER_DEFAULT_HINTING = 0, PREFER_NO_HINTING = 1, PREFER_VERTICAL_HINTING = 2, PREFER_FULL_HINTING = 3 };
+    enum struct Hinting { PREFER_DEFAULT_HINTING = 0, PREFER_NO_HINTING = 1, PREFER_VERTICAL_HINTING = 2, PREFER_FULL_HINTING = 3 };
 
     enum Weight {
         THIN = 0,         // 100

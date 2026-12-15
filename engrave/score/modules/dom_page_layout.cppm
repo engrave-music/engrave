@@ -170,7 +170,7 @@ export namespace engrave::score {
 //---------------------------------------------------------
 //   SystemDivider
 //---------------------------------------------------------
-enum class SystemDividerType : unsigned char { LEFT, RIGHT };
+enum struct SystemDividerType : unsigned char { LEFT, RIGHT };
 
 struct SystemDivider final : Symbol {
 private:
@@ -582,8 +582,8 @@ inline const System *to_system(const EngravingObject *e) {
     return static_cast<const System *>(e);
 }
 
-typedef loia::Vec<System *>::iterator iSystem;
-typedef loia::Vec<System *>::const_iterator ciSystem;
+using iSystem = loia::Vec<System *>::iterator;
+using ciSystem = loia::Vec<System *>::const_iterator;
 } // namespace engrave::score
 
 export namespace engrave::score {
@@ -858,7 +858,7 @@ inline const TBox *to_t_box(const EngravingObject *e) {
 
 export namespace engrave::score {
 
-enum class ImageType : char { NONE, RASTER, SVG };
+enum struct ImageType : char { NONE, RASTER, SVG };
 
 //---------------------------------------------------------
 //   @@ Image
@@ -1068,7 +1068,7 @@ export namespace engrave::score {
 //   SpacerType
 //---------------------------------------------------------
 
-enum class SpacerType : char { UP, DOWN, FIXED };
+enum struct SpacerType : char { UP, DOWN, FIXED };
 
 //-------------------------------------------------------------------
 //   @@ Spacer

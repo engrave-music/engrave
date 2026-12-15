@@ -126,7 +126,7 @@ int pitch_bend_from_level(engrave::base::mpe::pitch_level_t pitch_level, double 
 }
 
 MidiEvent make_pitch_bend(loia::u8 channel, int value) {
-    return MidiEvent(ME_PITCHBEND, channel, static_cast<uchar>(value & 0x7f), static_cast<uchar>((value >> 7) & 0x7f));
+    return MidiEvent(ME_PITCHBEND, channel, static_cast<loia::u8>(value & 0x7f), static_cast<loia::u8>((value >> 7) & 0x7f));
 }
 
 // MIDI files cannot hold a zero-tick pause, so caesura/fermata pauses from
@@ -202,7 +202,7 @@ struct MidiTimeMap {
 
 // Priority ensures canonical SMF ordering at equal ticks:
 // meta/setup -> note-off -> bend center reset -> dynamic channel setup -> controllers/active bend -> note-on.
-enum class EventOrder : loia::u8 {
+enum struct EventOrder : loia::u8 {
     META_OR_SETUP = 0,
     NOTE_OFF = 1,
     BEND_RESET = 2,
@@ -457,20 +457,22 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
         }
         if (!ch) return true;
         if (include_bank && ch->bank() != 0) {
-            if (!emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_HBANK, static_cast<uchar>((ch->bank() >> 7) & 0x7f))))
+            if (!emit(track_idx, tick, order,
+                      MidiEvent(ME_CONTROLLER, channel, CTRL_HBANK, static_cast<loia::u8>((ch->bank() >> 7) & 0x7f))))
                 return false;
-            if (!emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_LBANK, static_cast<uchar>(ch->bank() & 0x7f))))
+            if (!emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_LBANK, static_cast<loia::u8>(ch->bank() & 0x7f))))
                 return false;
         }
         if (ch->program() != -1) {
-            if (!emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_PROGRAM, static_cast<uchar>(ch->program()))))
+            if (!emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_PROGRAM, static_cast<loia::u8>(ch->program()))))
                 return false;
         }
-        if (!emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_VOLUME, static_cast<uchar>(ch->volume())))) return false;
-        if (!emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_PANPOT, static_cast<uchar>(ch->pan())))) return false;
-        if (!emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_REVERB_SEND, static_cast<uchar>(ch->reverb()))))
+        if (!emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_VOLUME, static_cast<loia::u8>(ch->volume()))))
             return false;
-        return emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_CHORUS_SEND, static_cast<uchar>(ch->chorus())));
+        if (!emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_PANPOT, static_cast<loia::u8>(ch->pan())))) return false;
+        if (!emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_REVERB_SEND, static_cast<loia::u8>(ch->reverb()))))
+            return false;
+        return emit(track_idx, tick, order, MidiEvent(ME_CONTROLLER, channel, CTRL_CHORUS_SEND, static_cast<loia::u8>(ch->chorus())));
     };
 
     // Map master staff indices to this score's staff indices (filters excerpts cleanly).
@@ -1026,7 +1028,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                         const int tick = time_map.timestamp_to_smf(t, false);
                         for (const auto &[target_track, channel] : target_it->second) {
                             if (!emit(target_track, tick, EventOrder::CONTROL,
-                                      MidiEvent(ME_CONTROLLER, channel, CTRL_EXPRESSION, static_cast<uchar>(level)))) {
+                                      MidiEvent(ME_CONTROLLER, channel, CTRL_EXPRESSION, static_cast<loia::u8>(level)))) {
                                 emit_ok = false;
                                 return false;
                             }
@@ -1134,7 +1136,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                 const int init_level = expression_level(engrave::base::mpe::dynamic_level_from_normalized(
                     engrave::base::mpe::evaluate_curve_at(n.dynamic_curve, n.actual_timestamp)));
                 if (!emit(n.track_idx, n.start_tick, EventOrder::CONTROL,
-                          MidiEvent(ME_CONTROLLER, dyn_ch, CTRL_EXPRESSION, static_cast<uchar>(init_level)))) {
+                          MidiEvent(ME_CONTROLLER, dyn_ch, CTRL_EXPRESSION, static_cast<loia::u8>(init_level)))) {
                     return false;
                 }
                 if (n.has_end && n.actual_duration > 0) {
@@ -1150,7 +1152,7 @@ bool ExportMidi::write(MidiIODevice *device, bool midi_expand_repeats, bool expo
                             if (level != last_level) {
                                 last_level = level;
                                 if (!emit(n.track_idx, time_map.timestamp_to_smf(t, false), EventOrder::CONTROL,
-                                          MidiEvent(ME_CONTROLLER, dyn_ch, CTRL_EXPRESSION, static_cast<uchar>(level)))) {
+                                          MidiEvent(ME_CONTROLLER, dyn_ch, CTRL_EXPRESSION, static_cast<loia::u8>(level)))) {
                                     emit_ok = false;
                                     return false;
                                 }

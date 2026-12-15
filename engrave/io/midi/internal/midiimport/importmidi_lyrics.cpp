@@ -54,12 +54,12 @@ loia::BTreeMultiMap<ReducedFraction, loia::String> extract_lyrics_from_track(con
     for (const auto &i : track.events()) {
         const auto &e = i.second;
         if (is_lyric_event(e)) {
-            const uchar *data = (uchar *) e.edata();
+            const loia::u8 *data = (loia::u8 *) e.edata();
             loia::String text = MidiCharset::from_uchar(data);
             const auto last = text.find_last_not_of(' ');
             text.resize(last ? (*last + 1) : 0);
             if (is_lyric_text(text)) {
-                const auto tick = to_muse_score_ticks(i.first, division, is_division_in_tps);
+                const auto tick = to_score_ticks(i.first, division, is_division_in_tps);
                 // no charset handling here
                 lyrics.emplace(tick, text);
             }

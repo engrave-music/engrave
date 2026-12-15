@@ -7,7 +7,7 @@ import loia;
 
 export namespace engrave::io::musicxml {
 struct MusicXmlConfiguration {
-    enum class MusicXmlExportBreaksType { ALL, MANUAL, NO };
+    enum struct MusicXmlExportBreaksType { ALL, MANUAL, NO };
 
     bool import_breaks() const;
     bool import_layout() const;

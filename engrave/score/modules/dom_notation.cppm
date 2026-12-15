@@ -54,7 +54,7 @@ export namespace engrave::score {
 //    gives infos about note attributes
 //---------------------------------------------------------
 
-enum class ArticulationCategory : unsigned char {
+enum struct ArticulationCategory : unsigned char {
     NONE = 0x0,
     DOUBLE = 0x1,
     TENUTO = 0x2,
@@ -65,16 +65,16 @@ enum class ArticulationCategory : unsigned char {
     LAISSEZ_VIB = 0x40,
     HANDBELLS = 0x80,
 };
-DECLARE_FLAGS(ArticulationCategories, ArticulationCategory)
+using ArticulationCategories = ::engrave::base::Flags<ArticulationCategory>;
 DECLARE_OPERATORS_FOR_FLAGS(ArticulationCategories)
 
-enum class ArticulationAnchor : char {
+enum struct ArticulationAnchor : char {
     TOP,    // attribute is always placed at top
     BOTTOM, // attribute is placed at bottom
     AUTO,   // anchor depends on chord direction, away from stem
 };
 
-enum class ArticulationStemSideAlign : char {
+enum struct ArticulationStemSideAlign : char {
     // horizontal align for stem-side articulation layout
     STEM,     // attribute is placed directly over the stem
     NOTEHEAD, // attribute is centered on the notehead
@@ -82,7 +82,7 @@ enum class ArticulationStemSideAlign : char {
 };
 
 // flags:
-enum class ArticulationShowIn : char { PITCHED_STAFF = 1, TABLATURE = 2 };
+enum struct ArticulationShowIn : char { PITCHED_STAFF = 1, TABLATURE = 2 };
 
 constexpr ArticulationShowIn operator|(ArticulationShowIn a1, ArticulationShowIn a2) {
     return static_cast<ArticulationShowIn>(static_cast<unsigned char>(a1) | static_cast<unsigned char>(a2));
@@ -223,7 +223,7 @@ private:
 
     void setup_show_on_tab_styles();
 
-    enum class AnchorGroup : unsigned char { ARTICULATION, LUTE_FINGERING, OTHER };
+    enum struct AnchorGroup : unsigned char { ARTICULATION, LUTE_FINGERING, OTHER };
     static AnchorGroup anchor_group(SymId);
 
     void compute_categories();
@@ -809,7 +809,7 @@ export namespace engrave::score {
  *    replaced by the GuitarBend class.
  *********************************************************/
 
-enum class BendType : unsigned char { BEND = 0, BEND_RELEASE, BEND_RELEASE_BEND, PREBEND, PREBEND_RELEASE, CUSTOM };
+enum struct BendType : unsigned char { BEND = 0, BEND_RELEASE, BEND_RELEASE_BEND, PREBEND, PREBEND_RELEASE, CUSTOM };
 
 struct Bend final : EngravingItem {
 private:
@@ -901,7 +901,7 @@ export namespace engrave::score {
 //   @P play       bool         play tremolo bar
 //---------------------------------------------------------
 
-enum class TremoloBarType : unsigned char { DIP = 0, DIVE, RELEASE_UP, INVERTED_DIP, RETURN, RELEASE_DOWN, CUSTOM };
+enum struct TremoloBarType : unsigned char { DIP = 0, DIVE, RELEASE_UP, INVERTED_DIP, RETURN, RELEASE_DOWN, CUSTOM };
 
 struct TremoloBar final : EngravingItem {
 private:
@@ -1000,7 +1000,7 @@ inline const Capo *to_capo(const EngravingObject *e) {
 } // namespace engrave::score
 
 export namespace engrave::score {
-enum class PedalPosition : unsigned char {
+enum struct PedalPosition : unsigned char {
     FLAT,
     NATURAL,
     SHARP,

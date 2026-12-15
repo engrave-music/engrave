@@ -35,7 +35,7 @@ using namespace engrave::score;
 namespace engrave::io::guitarpro {
 ContiniousElementsBuilder::ContiniousElementsBuilder(Score *score) : score_(score) {}
 
-static engrave::score::ElementType mu_type_from_import_type(ContiniousElementsBuilder::ImportType import_type) {
+static engrave::score::ElementType element_type_from_import_type(ContiniousElementsBuilder::ImportType import_type) {
     using import_t = ContiniousElementsBuilder::ImportType;
 
     switch (import_type) {
@@ -133,8 +133,8 @@ static loia::Pair<bool, engrave::score::OttavaType> ottava_type(ContiniousElemen
 }
 
 /// whenever the continious line elements should end on rest or rest should be included in it
-static bool should_split_by_rests(engrave::score::ElementType mu_type) {
-    switch (mu_type) {
+static bool should_split_by_rests(engrave::score::ElementType element_type) {
+    switch (element_type) {
         case ElementType::PICK_SCRAPE:
         case ElementType::TRILL:
         case ElementType::HARMONIC_MARK:
@@ -145,7 +145,7 @@ static bool should_split_by_rests(engrave::score::ElementType mu_type) {
     }
 }
 
-void ContiniousElementsBuilder::build_continious_element(ChordRest *cr, ElementType mu_type, ImportType import_type, bool elem_exists,
+void ContiniousElementsBuilder::build_continious_element(ChordRest *cr, ElementType element_type, ImportType import_type, bool elem_exists,
                                                          sub_type_t sub_type) {
     auto set_start_cr = [](Spanner *elem, ChordRest *cr) {
         elem->set_tick(cr->tick());
@@ -157,7 +157,7 @@ void ContiniousElementsBuilder::build_continious_element(ChordRest *cr, ElementT
         elem->set_end_element(cr);
     };
 
-    bool split_by_rests = should_split_by_rests(mu_type);
+    bool split_by_rests = should_split_by_rests(element_type);
 
     track_idx_t track = cr->track();
 
@@ -167,7 +167,7 @@ void ContiniousElementsBuilder::build_continious_element(ChordRest *cr, ElementT
     }
 
     auto &elem = elements[track];
-    auto &last_type_for_track = last_import_types_[mu_type][track][sub_type];
+    auto &last_type_for_track = last_import_types_[element_type][track][sub_type];
 
     ContiniousElementState state = calculate_state(cr->is_rest(), elem_exists, split_by_rests, last_type_for_track != import_type);
 
@@ -226,7 +226,7 @@ void ContiniousElementsBuilder::build_continious_element(ChordRest *cr, ElementT
         }
 
         case ContiniousElementState::CREATE_NEW_ITEM: {
-            EngravingItem *eng_item = Factory::create_item(mu_type, score_->dummy());
+            EngravingItem *eng_item = Factory::create_item(element_type, score_->dummy());
 
             Spanner *new_elem = item_cast<Spanner *>(eng_item, CastMode::MAYBE_BAD);
             IF_ASSERT_FAILED(new_elem) { return; }
@@ -342,14 +342,14 @@ ContiniousElementsBuilder::calculate_state(bool is_rest, bool elem_exists, bool 
 }
 
 void ContiniousElementsBuilder::setup_added_element(track_idx_t track_idx, ImportType import_type) {
-    ElementType mu_type = mu_type_from_import_type(import_type);
+    ElementType element_type = element_type_from_import_type(import_type);
 
     Spanner *line_elem = elements_by_type_[import_type][track_idx];
     if (!line_elem) {
         return;
     }
 
-    switch (mu_type) {
+    switch (element_type) {
         case ElementType::TRILL: {
             if (line_elem->is_trill()) {
                 to_trill(line_elem)->set_trill_type(TrillType::TRILL_LINE);
@@ -375,13 +375,13 @@ void ContiniousElementsBuilder::setup_added_element(track_idx_t track_idx, Impor
             break;
         }
         case ElementType::OTTAVA: {
-            const auto &[found_ottava, mu_ottava_type] = ottava_type(import_type);
+            const auto &[found_ottava, score_ottava_type] = ottava_type(import_type);
             if (!found_ottava) {
                 return;
             }
 
             if (line_elem->is_ottava()) {
-                to_ottava(line_elem)->set_ottava_type(mu_ottava_type);
+                to_ottava(line_elem)->set_ottava_type(score_ottava_type);
             }
 
             break;

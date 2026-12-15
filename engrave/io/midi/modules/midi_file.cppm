@@ -10,7 +10,7 @@ import engrave.score.dom;
 
 namespace engrave::io::midi {
 // General MIDI Level 1 program numbers (internal to MIDI import/export).
-enum class GM1Program : loia::u8 {
+enum struct GM1Program : loia::u8 {
     // 0-7: Piano
     ACOUSTIC_GRAND_PIANO = 0,
     BRIGHT_ACOUSTIC_PIANO,
@@ -169,23 +169,22 @@ constexpr loia::u8 to_midi_data(const GM1Program p) { return static_cast<loia::u
 
 loia::StrView get_midi_name(GM1Program);
 
-export using uchar = unsigned char;
 export using MidiIODevice = engrave::base::io::IODevice;
 
 export struct MidiEvent : engrave::score::MidiCoreEvent {
 protected:
-    loia::Vec<uchar> edata_value;
+    loia::Vec<loia::u8> edata_value;
     int len_value{0};
     int meta_type_value{0};
 
 public:
     inline MidiEvent() {}
 
-    inline MidiEvent(uchar t, uchar c, uchar a, uchar b) : MidiCoreEvent(t, c, a, b), len_value(0) {}
+    inline MidiEvent(loia::u8 t, loia::u8 c, loia::u8 a, loia::u8 b) : MidiCoreEvent(t, c, a, b), len_value(0) {}
 
-    inline const uchar *edata() const { return edata_value.data(); }
+    inline const loia::u8 *edata() const { return edata_value.data(); }
 
-    inline void set_e_data(loia::Vec<uchar> &&d) { edata_value = loia::move(d); }
+    inline void set_e_data(loia::Vec<loia::u8> &&d) { edata_value = loia::move(d); }
 
     inline int len() const { return len_value; }
 

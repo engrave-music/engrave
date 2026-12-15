@@ -67,7 +67,7 @@ cc_module_library(
 cc_module_library(
     name = "muse_mpe_iface",
     copts = ENGINE_COPTS,
-    interface = "mpe/muse.mpe.cppm",
+    interface = "mpe/mpe.cppm",
     interface_copts = PURE_IFACE_COPTS,
     module_name = "engrave.mpe",
     two_phase = True,

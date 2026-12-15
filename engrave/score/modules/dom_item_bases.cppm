@@ -292,7 +292,7 @@ inline const DurationElement *to_duration_element(const EngravingObject *e) {
 
 export namespace engrave::score {
 
-enum class Repeat : char { NONE = 0, END = 1, START = 2, MEASURE = 4, JUMP = 8 };
+enum struct Repeat : char { NONE = 0, END = 1, START = 2, MEASURE = 4, JUMP = 8 };
 
 constexpr Repeat operator|(Repeat t1, Repeat t2) { return static_cast<Repeat>(static_cast<int>(t1) | static_cast<int>(t2)); }
 
@@ -565,7 +565,7 @@ public:
     struct LayoutData : EngravingItem::LayoutData {};
     DECLARE_LAYOUTDATA_METHODS(Spanner)
 
-    enum class Anchor : unsigned char { SEGMENT, MEASURE, CHORDREST, NOTE };
+    enum struct Anchor : unsigned char { SEGMENT, MEASURE, CHORDREST, NOTE };
 
     ~Spanner();
 
@@ -716,11 +716,11 @@ inline constexpr double subscript_size = 0.6;
 inline constexpr double subscript_offset = 0.5;    // of x-height
 inline constexpr double superscript_offset = -0.9; // of x-height
 
-enum class FrameType : char { NO_FRAME, RECTANGLE, CIRCLE };
+enum struct FrameType : char { NO_FRAME, RECTANGLE, CIRCLE };
 
-enum class VerticalAlignment : signed char { ALIGN_UNDEFINED = -1, ALIGN_NORMAL, ALIGN_SUPER_SCRIPT, ALIGN_SUB_SCRIPT };
+enum struct VerticalAlignment : signed char { ALIGN_UNDEFINED = -1, ALIGN_NORMAL, ALIGN_SUPER_SCRIPT, ALIGN_SUB_SCRIPT };
 
-enum class FormatId : char { BOLD, ITALIC, UNDERLINE, STRIKE, VALIGN, FONT_SIZE, FONT_FAMILY };
+enum struct FormatId : char { BOLD, ITALIC, UNDERLINE, STRIKE, VALIGN, FONT_SIZE, FONT_FAMILY };
 
 using FormatValue = loia::Variant<loia::Monostate, bool, int, double, loia::String>;
 
@@ -1166,7 +1166,7 @@ inline const TextBase *to_text_base(const EngravingObject *e) {
 
 export namespace engrave::score {
 
-enum class BeamType : unsigned char { INVALID, BEAM, TREMOLO };
+enum struct BeamType : unsigned char { INVALID, BEAM, TREMOLO };
 
 //---------------------------------------------------------
 //   BeamFragment
@@ -1180,7 +1180,7 @@ struct BeamFragment {
     double py2[2]{};
 };
 
-enum class ChordBeamAnchorType : unsigned char { START, END, MIDDLE };
+enum struct ChordBeamAnchorType : unsigned char { START, END, MIDDLE };
 
 struct BeamSegment {
 public:
@@ -1273,7 +1273,7 @@ public:
         }
     };
 
-    enum class CrossStaffBeamPosition : signed char { INVALID, BETWEEN, ABOVE, BELOW };
+    enum struct CrossStaffBeamPosition : signed char { INVALID, BETWEEN, ABOVE, BELOW };
 
     struct LayoutData : public EngravingItem::LayoutData {
         loia::Vec<BeamSegment> beam_segments;

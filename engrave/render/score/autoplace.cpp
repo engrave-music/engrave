@@ -58,7 +58,6 @@ void Autoplace::autoplace_measure_element(const EngravingItem *item, EngravingIt
     const Measure *measure = to_measure(item->ownership_parent());
     const System *system = measure ? measure->system() : nullptr;
     IF_ASSERT_FAILED(system) { return; }
-    LD_CONDITION(measure->ldata()->is_set_pos());
 
     const double spatium = item->style().spatium() * item->staff()->staff_mag(item);
     // TODO: check this value for measure-owned items
@@ -143,9 +142,6 @@ void Autoplace::do_autoplace_element(const EngravingItem *item, EngravingItem::L
     if (staff_idx == engrave::base::nidx) {
         return;
     }
-
-    LD_CONDITION(ldata->is_set_pos());
-    LD_CONDITION(ldata->is_set_bbox());
 
     const double min_distance = item->min_distance().to_absolute(spatium);
 

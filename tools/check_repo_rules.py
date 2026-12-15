@@ -292,6 +292,13 @@ FORBIDDEN_HEADER_OS_HEADERS = frozenset(
 )
 FORBIDDEN_HEADER_OS_PREFIXES = ("sys/", "linux/", "netinet/", "arpa/")
 
+# C-only shim headers allowed to use `typedef` for C compatibility.
+C_TYPEDEF_ALLOWLIST = frozenset(
+    {
+        "engrave/audio/engine/internal/synthesizers/fluidsynth/fluid_defsfont_shim.h",
+    }
+)
+
 _PUBLIC_FORBIDDEN_TOKENS_RE = re.compile(
     r"\bengrave::(?:base|score|render|io|runtime)\b|\bkors\b|\bnlohmann\b|\bglz::|\bloia::Json\w*\b|\bQt\b|\bQ[A-Z]\w*\b|\bstd::"
 )
@@ -299,7 +306,18 @@ _VIRTUAL_RE = re.compile(r"\bvirtual\b")
 _RTTI_RE = re.compile(r"\b(dynamic_cast|typeid)\b")
 # Lambda specifiers can be followed by a body, trailing return type, or more specifiers.
 _MUTABLE_MEMBER_RE = re.compile(r"\bmutable\b(?!\s*(?:\{|->|\[\[|(?:noexcept|constexpr|consteval|requires)\b))")
+_ENUM_CLASS_RE = re.compile(r"\benum\s+class\b")
 _CLASS_DECL_RE = re.compile(r"(?<!\benum\s)\bclass\s+[A-Za-z_]\w*\b")
+_TYPEDEF_RE = re.compile(r"\btypedef\b")
+_NULL_MACRO_RE = re.compile(r"\bNULL\b")
+_QT_LEGACY_RE = re.compile(r"\b(?:Q[A-Z][a-z]\w*|qreal|qAbs|qFloor|qRound|qFuzzy\w*)\b")
+_LEGACY_UINT_RE = re.compile(r"\b(?:uint|uchar|ulong|ushort)\b")
+_MUSE_MACRO_RE = re.compile(
+    r"\bMUSE_(?:DEBUG_ASSERT|DETAIL_DEBUG_ASSERT|ASSERT_DIAGNOSTIC(?:_IMPL)?|NOT_SUPPORTED|NOT_IMPLEMENTED|SLAB_POOL_ASAN|APP_\w+)\b"
+    r"|^[ \t]*#\s*define\s+MUSE_\w+\b",
+    re.MULTILINE,
+)
+_DEAD_LAYOUT_MACRO_RE = re.compile(r"\b(?:LAYOUT_CALL\w*|LD_INDEPENDENT|LD_CONDITION)\b")
 _VOID_CAST_RE = re.compile(r"\(\s*void\s*\)\s*(?:[A-Za-z_(&*!~+-]|::)")
 _BANNED_STD_RE = re.compile(r"\bstd::(" + "|".join(BANNED_STD_IDENTIFIERS) + r")\b")
 _BANNED_MODULE_IMPORT_RE = re.compile(
@@ -478,6 +496,8 @@ def audit_cpp_sources(repo_root: Path, sources: Iterable[Path]) -> list[str]:
 
         if "class" in stripped:
             no_templates = _blank_template_param_lists(stripped)
+            for match in _ENUM_CLASS_RE.finditer(no_templates):
+                errors.append(_at(rel, no_templates, match, "use 'enum struct' instead of 'enum class'"))
             for match in _CLASS_DECL_RE.finditer(no_templates):
                 errors.append(_at(rel, no_templates, match, f"use 'struct' instead of '{match.group(0)}'"))
 
@@ -488,6 +508,39 @@ def audit_cpp_sources(repo_root: Path, sources: Iterable[Path]) -> list[str]:
         if TEST_DIR_NAMES.intersection(rel.split("/")[:-1]):
             continue
 
+        suffix = source.suffix.lower()
+        if suffix != ".c" and rel not in C_TYPEDEF_ALLOWLIST:
+            for match in _matches(_TYPEDEF_RE, stripped, "typedef"):
+                errors.append(_at(rel, stripped, match, "use 'using' alias instead of 'typedef'"))
+
+        for match in _matches(_NULL_MACRO_RE, stripped, "NULL"):
+            errors.append(_at(rel, stripped, match, "use 'nullptr' instead of 'NULL'"))
+
+        if "Q" in stripped or "q" in stripped:
+            for match in _QT_LEGACY_RE.finditer(stripped):
+                errors.append(_at(rel, stripped, match, f"forbidden Qt legacy identifier '{match.group(0)}'"))
+
+        if suffix != ".c" and rel not in C_TYPEDEF_ALLOWLIST:
+            for match in _LEGACY_UINT_RE.finditer(stripped):
+                errors.append(
+                    _at(
+                        rel,
+                        stripped,
+                        match,
+                        f"forbidden legacy primitive alias '{match.group(0)}' (use loia::u8/u16/u32/u64)",
+                    )
+                )
+
+        if "MUSE_" in stripped:
+            for match in _MUSE_MACRO_RE.finditer(stripped):
+                errors.append(
+                    _at(rel, stripped, match, f"forbidden legacy macro '{match.group(0).strip()}' (use ENGRAVE_*)")
+                )
+
+        if "LAYOUT_CALL" in stripped or "LD_" in stripped:
+            for match in _DEAD_LAYOUT_MACRO_RE.finditer(stripped):
+                errors.append(_at(rel, stripped, match, f"forbidden dead layout macro '{match.group(0)}'"))
+
         if rel.startswith("engrave/api/"):
             errors.extend(audit_error_literals(rel, text, stripped, operations))
 
@@ -495,7 +548,6 @@ def audit_cpp_sources(repo_root: Path, sources: Iterable[Path]) -> list[str]:
             for match in re.finditer(r"\b(?:ldata|mm_rest|ensure_layout)\s*\(", stripped):
                 errors.append(_at(rel, stripped, match, "computed layout read in source editing or native export"))
 
-        suffix = source.suffix.lower()
         is_interface = suffix in CPP_INTERFACE_EXTENSIONS
         if suffix in CPP_MODULE_INTERFACE_EXTENSIONS:
             for match in _matches(_PRAGMA_ONCE_RE, stripped, "once"):

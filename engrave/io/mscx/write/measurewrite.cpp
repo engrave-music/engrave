@@ -40,10 +40,6 @@ using namespace engrave::score::write;
 void MeasureWrite::write_measure(const Measure *measure, XmlWriter &xml, WriteContext &ctx, staff_idx_t staff, bool write_system_elements,
                                  bool force_time_sig) {
     if (xml.has_error()) return;
-    if (MScore::debug_mode) {
-        const int mno = measure->measure_number() + 1;
-        xml.comment(engrave::base::text_ops::arg("Measure %1", mno));
-    }
     if (measure->ticks() != measure->timesig()) {
         // this is an irregular measure
         xml.start_element(measure, {{"len", measure->ticks().to_string()}});

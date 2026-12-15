@@ -110,15 +110,15 @@ struct PageFormat {
     bool twosided = false;
 };
 
-typedef loia::Pair<int, int> StartStop;
-typedef loia::Vec<StartStop> StartStopList;
+using StartStop = loia::Pair<int, int>;
+using StartStopList = loia::Vec<StartStop>;
 
 //---------------------------------------------------------
 //   MusicXmlOctaveShiftDesc
 //---------------------------------------------------------
 
 struct MusicXmlOctaveShiftDesc {
-    enum class Type : char { UP, DOWN, STOP, NONE };
+    enum struct Type : char { UP, DOWN, STOP, NONE };
     Type tp;
     short size;
     engrave::score::Fraction time;
@@ -144,7 +144,7 @@ struct MusicXmlPartGroup {
 };
 
 using MusicXmlPartGroupList = loia::Vec<MusicXmlPartGroup>;
-typedef loia::HashMap<loia::String, engrave::score::Part *> PartMap;
+using PartMap = loia::HashMap<loia::String, engrave::score::Part *>;
 using MusicXmlPartGroupMap = loia::BTreeMap<int, MusicXmlPartGroup>;
 
 //---------------------------------------------------------
@@ -177,7 +177,7 @@ struct CreditWords {
     }
 };
 
-typedef loia::Vec<CreditWords *> CreditWordsList;
+using CreditWordsList = loia::Vec<CreditWords *>;
 
 //---------------------------------------------------------
 //   MusicXmlParserPass1

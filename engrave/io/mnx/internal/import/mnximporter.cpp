@@ -247,7 +247,7 @@ static loia::Optional<model::PartTransposition> load_instrument(const model::Roo
     const model::Interval &interval = transposition.interval;
     instrument->set_transpose(Interval(-interval.staff_distance, -interval.half_steps));
     const auto key_fifths_flip = transposition.key_fifths_flip_at;
-    part->set_prefer_sharp_flat(to_muse_score_prefer_sharp_flat(key_fifths_flip.value_or(0)));
+    part->set_prefer_sharp_flat(to_score_prefer_sharp_flat(key_fifths_flip.value_or(0)));
     const Interval mnx_transpose(interval.staff_distance, interval.half_steps);
     const int updated_flip_at = to_mnx_key_fifths_flip_value(part->prefer_sharp_flat(), mnx_transpose);
     if (key_fifths_flip && key_fifths_flip.value() != updated_flip_at) {
@@ -360,7 +360,7 @@ void MnxImporter::import_brackets() {
         layout_staves = model::flatten_staves(*full_score_layout);
     }
     for (const auto &span : layout_spans) {
-        BracketType brt = to_muse_score_bracket_type(span.symbol.value_or(model::StaffSymbol::NO_SYMBOL));
+        BracketType brt = to_score_bracket_type(span.symbol.value_or(model::StaffSymbol::NO_SYMBOL));
         if (brt == BracketType::NO_BRACKET && span.start >= span.end) {
             continue;
         }
@@ -449,7 +449,7 @@ void MnxImporter::import_brackets() {
 }
 
 void MnxImporter::create_key_sig(engrave::score::Measure *measure, int key_fifths) {
-    const Key concert_key = to_muse_score_key(key_fifths);
+    const Key concert_key = to_score_key(key_fifths);
     if (concert_key == Key::INVALID) {
         LOGE() << "invalid mnx key fifths " << key_fifths << " for measure " << measure->measure_index();
         return;
@@ -467,7 +467,7 @@ void MnxImporter::create_key_sig(engrave::score::Measure *measure, int key_fifth
             }
             if (const auto &part_transposition = part_transpositions_[*mnx_part_index]) {
                 int transp_fifths = model::transposed_key(*part_transposition, key_fifths);
-                const Key transp_key = to_muse_score_key(transp_fifths);
+                const Key transp_key = to_score_key(transp_fifths);
                 if (transp_key != Key::INVALID) {
                     key_sig_event.set_key(transp_key);
                 } else {
@@ -493,7 +493,7 @@ static Fraction time_sig_fraction(const model::Time &time_sig) { return Fraction
 void MnxImporter::create_time_sig(engrave::score::Measure *measure, const model::Time &time_sig) {
     const Fraction sig_fraction = time_sig_fraction(time_sig);
     // setSig is the only way in; TimeSig has no public setTimeSigType.
-    const TimeSigType sig_type = to_muse_score_time_sig_type(time_sig.display);
+    const TimeSigType sig_type = to_score_time_sig_type(time_sig.display);
     for (track_idx_t track_idx = 0; track_idx < score_->ntracks(); track_idx += ::engrave::score::voices) {
         Segment *seg = measure->get_segment_r(SegmentType::TIME_SIG, Fraction(0, 1));
         TimeSig *ts = Factory::create_time_sig(seg);
@@ -505,7 +505,7 @@ void MnxImporter::create_time_sig(engrave::score::Measure *measure, const model:
 
 void MnxImporter::set_barline(engrave::score::Measure *measure, const model::Barline &barline) {
     const model::BarlineType mnx_blt = barline.type;
-    BarLineType blt = to_muse_score_bar_line_type(mnx_blt);
+    BarLineType blt = to_score_bar_line_type(mnx_blt);
     Segment *bls = measure->get_segment_r(SegmentType::END_BAR_LINE, measure->ticks());
 
     for (staff_idx_t idx = 0; idx < score_->staves().size(); idx++) {
@@ -631,18 +631,18 @@ void MnxImporter::create_tempo_mark(engrave::score::Measure *measure, const mode
 
     Fraction r_tick(0, 1);
     if (const auto &location = tempo.location) {
-        r_tick = to_muse_score_r_tick(*location);
+        r_tick = to_score_r_tick(*location);
     }
     Segment *s = measure->get_chord_rest_or_time_tick_segment(measure->tick() + r_tick);
 
     TempoText *item = Factory::create_tempo_text(s);
     item->set_track(cur_track_idx);
 
-    Fraction note_value_in_quarters = to_muse_score_fraction(model::duration_of(tempo.value)) / Fraction(1, 4);
+    Fraction note_value_in_quarters = to_score_fraction(model::duration_of(tempo.value)) / Fraction(1, 4);
     const double bps = (note_value_in_quarters.to_double() * tempo.bpm) / 60.0;
     item->set_tempo(bps);
 
-    loia::String tempo_text = TempoText::duration2tempo_text_string(to_muse_score_duration(tempo.value));
+    loia::String tempo_text = TempoText::duration2tempo_text_string(to_score_duration(tempo.value));
     tempo_text += engrave::base::text_ops::arg(" = %1", tempo.bpm);
     item->set_xml_text(tempo_text);
 
@@ -694,7 +694,7 @@ void MnxImporter::import_global_measures() {
             create_jump_or_marker(measure, MarkerType::FINE);
         }
         if (const auto &jump = mnx_measure.jump) {
-            if (const auto jump_type = to_muse_score_jump_type(jump->type)) {
+            if (const auto jump_type = to_score_jump_type(jump->type)) {
                 create_jump_or_marker(measure, *jump_type);
             } else {
                 LOGW() << "Unsupported MNX jump in measure " << measure_index << ".";
@@ -750,9 +750,9 @@ void MnxImporter::create_clefs(loia::usize part_index, const loia::Vec<model::Po
         const staff_idx_t staff_idx = *clef_staff;
         Fraction r_tick{};
         if (const auto &position = mnx_clef.position) {
-            r_tick = to_muse_score_r_tick(*position).reduced();
+            r_tick = to_score_r_tick(*position).reduced();
         }
-        ClefType clef_type = to_muse_score_clef_type(mnx_clef.clef);
+        ClefType clef_type = to_score_clef_type(mnx_clef.clef);
         if (clef_type != ClefType::INVALID) {
             const bool is_header = !measure->prev_measure() && r_tick.is_zero();
             Segment *clef_seg = measure->get_segment_r(is_header ? SegmentType::HEADER_CLEF : SegmentType::CLEF, r_tick);

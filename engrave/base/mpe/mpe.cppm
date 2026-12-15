@@ -39,7 +39,7 @@ using engrave::base::try_reserve_checked;
  */
 
 export namespace engrave::base::mpe {
-enum class SoundId {
+enum struct SoundId {
     UNDEFINED = -1,
     UNKNOWN,
 
@@ -279,7 +279,7 @@ enum class SoundId {
     LAST
 };
 
-enum class SoundCategory {
+enum struct SoundCategory {
     UNDEFINED = -1,
     KEYBOARDS,
     STRINGS,
@@ -290,7 +290,7 @@ enum class SoundCategory {
     LAST
 };
 
-enum class SoundSubCategory {
+enum struct SoundSubCategory {
     UNDEFINED = -1,
     UNKNOWN,
 
@@ -607,7 +607,7 @@ struct ValuesCurve : public loia::FlatMap<duration_percentage_t, T> {
 };
 
 // Pitch
-enum class PitchClass : signed char {
+enum struct PitchClass : signed char {
     UNDEFINED = -1,
     C = 0,
     C_SHARP = 1,
@@ -652,7 +652,7 @@ constexpr inline loia::usize pitch_steps_count(const pitch_level_t pitch_range) 
 // Expression
 using ArticulationFamily = mpe::SoundCategory;
 
-enum class ArticulationType : signed char {
+enum struct ArticulationType : signed char {
     UNDEFINED = -1,
 
     // single note articulations
@@ -845,7 +845,7 @@ inline dynamic_level_t dynamic_level_from_normalized(const real_t normalized) {
     return static_cast<dynamic_level_t>(loia::lround(normalized.raw() * ::engrave::base::mpe::max_dynamic_level));
 }
 
-enum class DynamicType : percentage_t {
+enum struct DynamicType : percentage_t {
     UNDEFINED = -1,
     PPPPPPPPP = ::engrave::base::mpe::min_dynamic_level,
     PPPPPPPP = static_cast<int>(7.5f * ::engrave::base::mpe::one_percent),
@@ -1861,7 +1861,7 @@ struct CurvePoint {
     percentage_t value = 0;
 };
 
-enum class NoteAttack { NORMAL, GHOST, DEAD };
+enum struct NoteAttack { NORMAL, GHOST, DEAD };
 
 struct NoteEmitInput {
     timestamp_t nominal_timestamp = 0;

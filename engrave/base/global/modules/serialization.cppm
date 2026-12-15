@@ -491,7 +491,7 @@ struct IODevice;
 } // namespace io
 
 struct ZipWriter {
-    enum class Compression { DEFLATE, STORE };
+    enum struct Compression { DEFLATE, STORE };
 
     explicit ZipWriter(engrave::base::io::IODevice *device, Compression compression = Compression::DEFLATE);
     ~ZipWriter();

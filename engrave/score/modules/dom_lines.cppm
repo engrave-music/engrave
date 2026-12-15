@@ -212,7 +212,7 @@ inline const TextLine *to_text_line(const EngravingObject *e) {
 
 export namespace engrave::score {
 
-enum class HairpinType : signed char { INVALID = -1, CRESC_HAIRPIN, DIM_HAIRPIN, CRESC_LINE, DIM_LINE };
+enum struct HairpinType : signed char { INVALID = -1, CRESC_HAIRPIN, DIM_HAIRPIN, CRESC_LINE, DIM_LINE };
 
 struct Hairpin final : TextLineBase {
 private:
@@ -344,7 +344,7 @@ private:
     DECLARE_CLASSOF(ElementType::VOLTA)
 
 public:
-    enum class Type : char { OPEN, CLOSED };
+    enum struct Type : char { OPEN, CLOSED };
 
     Volta(DummyParentOr<EngravingItem> parent);
 
@@ -394,7 +394,7 @@ struct OttavaE {
     unsigned end = 0;
 };
 
-enum class OttavaType : unsigned char { OTTAVA_8VA, OTTAVA_8VB, OTTAVA_15MA, OTTAVA_15MB, OTTAVA_22MA, OTTAVA_22MB };
+enum struct OttavaType : unsigned char { OTTAVA_8VA, OTTAVA_8VB, OTTAVA_15MA, OTTAVA_15MB, OTTAVA_22MA, OTTAVA_22MB };
 
 struct OttavaDefault {
     OttavaType type = OttavaType::OTTAVA_8VA;

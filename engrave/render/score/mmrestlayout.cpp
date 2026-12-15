@@ -302,7 +302,6 @@ Segment *MMRestLayout::copy_elements(const Segment *source, Measure *measure, co
 }
 
 void MMRestLayout::create_multi_measure_rests_if_need(Measure *first_measure, LayoutContext &ctx) {
-    LAYOUT_CALL() << LAYOUT_ITEM_INFO(first_measure);
 
     if (ctx.dom().nstaves() == 0) {
         return;

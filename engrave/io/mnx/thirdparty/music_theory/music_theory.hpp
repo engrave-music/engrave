@@ -54,7 +54,7 @@ inline constexpr loia::Array<loia::Array<int, 2>, STANDARD_DIATONIC_STEPS> DIATO
 }};
 
 /// @brief The available note names in array order.
-enum class NoteName : int
+enum struct NoteName : int
 {
     C = 0,
     D = 1,
@@ -98,7 +98,7 @@ inline constexpr loia::Array<music_theory::NoteName, music_theory::STANDARD_DIAT
 /// @brief Represents the seven standard diatonic musical modes.
 ///
 /// Values correspond to their roots with no sharps or flats C (0) through B (6).
-enum class DiatonicMode : int
+enum struct DiatonicMode : int
 {
     Ionian = 0,         ///< major
     Dorian = 1,         ///< minor with raised 6
@@ -111,7 +111,7 @@ enum class DiatonicMode : int
 
 /// @enum ClefType
 /// @brief Represents the possible types of clef, irrespective of octave transposition.
-enum class ClefType
+enum struct ClefType
 {
     Unknown,            ///< Unknown clef type (default value with {} initializer)
     G,                  ///< Treble clef

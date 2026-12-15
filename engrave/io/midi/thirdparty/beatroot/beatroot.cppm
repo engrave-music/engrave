@@ -26,7 +26,7 @@ export struct Event {
     inline bool operator!=(const Event &e) const noexcept { return time != e.time || salience != e.salience; }
 };
 
-export typedef loia::Vec<Event> EventList;
+export using EventList = loia::Vec<Event>;
 
 export class AgentList;
 
@@ -82,8 +82,8 @@ private:
 
 export class AgentList {
 public:
-    typedef loia::Vec<Agent *> Container;
-    typedef Container::iterator iterator;
+    using Container = loia::Vec<Agent *>;
+    using iterator = Container::iterator;
 
     inline bool empty() const { return list.empty(); }
 

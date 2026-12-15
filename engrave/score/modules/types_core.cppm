@@ -27,7 +27,7 @@ import engrave.base;
 import engrave.draw;
 
 export namespace engrave::score {
-enum class Err {
+enum struct Err {
     UNDEFINED = -1,
     NO_ERROR = 0,
     UNKNOWN_ERROR = 2000,
@@ -140,7 +140,7 @@ export namespace engrave::score {
 //    SYSTEM The "never ending page", page break are turned into line break
 //---------------------------------------------------------
 
-enum class LayoutMode : char { PAGE, FLOAT, LINE, SYSTEM, HORIZONTAL_FIXED };
+enum struct LayoutMode : char { PAGE, FLOAT, LINE, SYSTEM, HORIZONTAL_FIXED };
 
 struct LayoutOptions {
     LayoutMode mode = LayoutMode::PAGE;
@@ -155,13 +155,13 @@ struct LayoutOptions {
 
 struct PitchWheelSpecs {
     //! @note amplitude of the pitch wheel in semitones
-    loia::u16 m_amplitude{12};
+    loia::u16 amplitude{12};
 
-    //! @note absolute limit of the  wheel pitch value (thus,  pitch shift can be set using values from {-mLimit, mLimit} interval
-    loia::u16 m_limit{8192};
+    //! @note absolute limit of the wheel pitch value (thus, pitch shift can be set using values from {-limit, limit} interval)
+    loia::u16 limit{8192};
 
-    //! @note step of pith wheel in ticks
-    loia::u16 m_step{10};
+    //! @note step of pitch wheel in ticks
+    loia::u16 step{10};
 };
 
 //---------------------------------------------------------
@@ -361,7 +361,7 @@ public:
     }
 };
 
-enum class Grip : signed char {
+enum struct Grip : signed char {
     NO_GRIP = -1,
     START = 0,
     END = 1, // arpeggio etc.
@@ -395,7 +395,7 @@ using semitone_t = loia::i8;
 ///   The value of this enum determines the "stacking order"
 ///   of elements on the canvas.
 ///   Note: keep in sync with array in TConv
-enum class ElementType : unsigned char {
+enum struct ElementType : unsigned char {
     INVALID = 0,
     BRACKET_ITEM,
     PART,
@@ -668,17 +668,17 @@ using PolygonF = engrave::base::PolygonF;
 
 using Color = engrave::base::draw::Color; // P_TYPE::COLOR
 
-enum class OrnamentStyle : unsigned char { DEFAULT, BAROQUE };
+enum struct OrnamentStyle : unsigned char { DEFAULT, BAROQUE };
 
 // P_TYPE::GLISS_STYLE
-enum class GlissandoStyle : unsigned char { CHROMATIC, WHITE_KEYS, BLACK_KEYS, DIATONIC, PORTAMENTO };
+enum struct GlissandoStyle : unsigned char { CHROMATIC, WHITE_KEYS, BLACK_KEYS, DIATONIC, PORTAMENTO };
 
 // P_TYPE::ALIGN
-enum class AlignV : unsigned char { TOP, VCENTER, BOTTOM, BASELINE };
+enum struct AlignV : unsigned char { TOP, VCENTER, BOTTOM, BASELINE };
 
-enum class AlignH : unsigned char { LEFT, RIGHT, HCENTER, JUSTIFY };
+enum struct AlignH : unsigned char { LEFT, RIGHT, HCENTER, JUSTIFY };
 
-enum class InstrumentNamesAlign : unsigned char {
+enum struct InstrumentNamesAlign : unsigned char {
     // Represents possible INSTRUMENT_STAFF alignment combinations
     RIGHT_RIGHT,
     CENTER_RIGHT,
@@ -686,7 +686,7 @@ enum class InstrumentNamesAlign : unsigned char {
     LEFT_RIGHT,
 };
 
-enum class InstrumentNamesFormat : unsigned char {
+enum struct InstrumentNamesFormat : unsigned char {
     NAME_IN_TRANSP_NUM,
     NAME_NUM_IN_TRANSP,
     TRANSP_NAME_NUM,
@@ -723,40 +723,40 @@ struct Align {
 };
 
 // P_TYPE::PLACEMENT_V
-enum class PlacementV : unsigned char { ABOVE, BELOW };
+enum struct PlacementV : unsigned char { ABOVE, BELOW };
 
 // P_TYPE::PLACEMENT_H
-enum class PlacementH : unsigned char { LEFT, CENTER, RIGHT };
+enum struct PlacementH : unsigned char { LEFT, CENTER, RIGHT };
 
 // P_TYPE::TEXT_PLACE
-enum class TextPlace : unsigned char { AUTO, ABOVE, BELOW, LEFT };
+enum struct TextPlace : unsigned char { AUTO, ABOVE, BELOW, LEFT };
 
 // P_TYPE::DIRECTION
-enum class DirectionV : unsigned char { AUTO, UP, DOWN };
+enum struct DirectionV : unsigned char { AUTO, UP, DOWN };
 
 // P_TYPE::DIRECTION_H
-enum class DirectionH : unsigned char { AUTO, LEFT, RIGHT };
+enum struct DirectionH : unsigned char { AUTO, LEFT, RIGHT };
 
 // P_TYPE::ORIENTATION
-enum class Orientation : signed char { VERTICAL, HORIZONTAL };
+enum struct Orientation : signed char { VERTICAL, HORIZONTAL };
 
-enum class SharedLabelOrientation : signed char {
+enum struct SharedLabelOrientation : signed char {
     HORIZONTAL,
     VERTICAL,
     VOICE,
 };
 
-enum class AutoOnOff : unsigned char { AUTO, ON, OFF };
+enum struct AutoOnOff : unsigned char { AUTO, ON, OFF };
 
-enum class AutoCustomHide : unsigned char { AUTO, CUSTOM, HIDE };
+enum struct AutoCustomHide : unsigned char { AUTO, CUSTOM, HIDE };
 
 //! Note: from lowest to highest priority
-enum class VoiceAssignment : unsigned char { ALL_VOICE_IN_INSTRUMENT, ALL_VOICE_IN_STAFF, CURRENT_VOICE_ONLY };
+enum struct VoiceAssignment : unsigned char { ALL_VOICE_IN_INSTRUMENT, ALL_VOICE_IN_STAFF, CURRENT_VOICE_ONLY };
 
 // P_TYPE::BEAM_MODE
 //! Note: for historical reasons, these have strange names
 //!
-enum class BeamMode : signed char {
+enum struct BeamMode : signed char {
     INVALID = -1,
     AUTO,
     NONE,
@@ -771,7 +771,7 @@ enum class BeamMode : signed char {
     END
 };
 
-enum class DurationType : signed char {
+enum struct DurationType : signed char {
     V_LONG,
     V_BREVE,
     V_WHOLE,
@@ -802,13 +802,13 @@ struct DurationTypeWithDots {
 };
 
 // P_TYPE::LAYOUTBREAK_TYPE
-enum class LayoutBreakType : unsigned char { PAGE, LINE, SECTION, NOBREAK };
+enum struct LayoutBreakType : unsigned char { PAGE, LINE, SECTION, NOBREAK };
 
 // P_TYPE::VELO_TYPE
-enum class VeloType : unsigned char { OFFSET_VAL, USER_VAL };
+enum struct VeloType : unsigned char { OFFSET_VAL, USER_VAL };
 
 // P_TYPE::BARLINE_TYPE
-enum class BarLineType {
+enum struct BarLineType {
     NORMAL = 1,
     SINGLE = BarLineType::NORMAL,
     DOUBLE = 2,
@@ -835,13 +835,13 @@ constexpr BarLineType operator|(BarLineType t1, BarLineType t2) {
 
 constexpr bool operator&(BarLineType t1, BarLineType t2) { return static_cast<int>(t1) & static_cast<int>(t2); }
 
-enum class MeasureNumberPlacement { ABOVE_SYSTEM, BELOW_SYSTEM, ON_SYSTEM_OBJECT_STAVES, ON_ALL_STAVES };
+enum struct MeasureNumberPlacement { ABOVE_SYSTEM, BELOW_SYSTEM, ON_SYSTEM_OBJECT_STAVES, ON_ALL_STAVES };
 
 // P_TYPE::NOTEHEAD_TYPE
-enum class NoteHeadType : signed char { HEAD_AUTO = -1, HEAD_WHOLE = 0, HEAD_HALF = 1, HEAD_QUARTER = 2, HEAD_BREVIS = 3, HEAD_TYPES };
+enum struct NoteHeadType : signed char { HEAD_AUTO = -1, HEAD_WHOLE = 0, HEAD_HALF = 1, HEAD_QUARTER = 2, HEAD_BREVIS = 3, HEAD_TYPES };
 
 // P_TYPE::NOTEHEAD_SCHEME
-enum class NoteHeadScheme : signed char {
+enum struct NoteHeadScheme : signed char {
     HEAD_AUTO = -1,
     HEAD_NORMAL,
     HEAD_PITCHNAME,
@@ -858,7 +858,7 @@ enum class NoteHeadScheme : signed char {
 };
 
 // P_TYPE::NOTEHEAD_GROUP
-enum class NoteHeadGroup : signed char {
+enum struct NoteHeadGroup : signed char {
     HEAD_NORMAL = 0,
     HEAD_CROSS,
     HEAD_PLUS,
@@ -949,7 +949,7 @@ enum class NoteHeadGroup : signed char {
 
 // P_TYPE::CLEF_TYPE
 // keep in sync with clefTable in clef.cpp, CLEF_TYPES in typesconv.cpp and CLEF_INFOS in exportxml.cpp
-enum class ClefType : signed char {
+enum struct ClefType : signed char {
     INVALID = -1,
     G = 0,
     G15_MB,
@@ -993,10 +993,10 @@ enum class ClefType : signed char {
     MAX
 };
 
-enum class ClefToBarlinePosition : unsigned char { AUTO, BEFORE, AFTER };
+enum struct ClefToBarlinePosition : unsigned char { AUTO, BEFORE, AFTER };
 
 // P_TYPE::DYNAMIC_TYPE
-enum class DynamicType : unsigned char {
+enum struct DynamicType : unsigned char {
     OTHER,
     PPPPPP,
     PPPPP,
@@ -1034,25 +1034,25 @@ enum class DynamicType : unsigned char {
 };
 
 // P_TYPE::DYNAMIC_SPEED
-enum class DynamicSpeed : unsigned char { SLOW, NORMAL, FAST };
+enum struct DynamicSpeed : unsigned char { SLOW, NORMAL, FAST };
 
 // P_TYPE::LINE_TYPE
-enum class LineType : unsigned char { SOLID, DASHED, DOTTED };
+enum struct LineType : unsigned char { SOLID, DASHED, DOTTED };
 
 // P_TYPE::HOOK_TYPE
-enum class HookType : unsigned char { NONE, HOOK_90, HOOK_45, HOOK_90T, ARROW, ARROW_FILLED, ROSETTE };
+enum struct HookType : unsigned char { NONE, HOOK_90, HOOK_45, HOOK_90T, ARROW, ARROW_FILLED, ROSETTE };
 
 // P_TYPE::KEY_MODE
-enum class KeyMode : signed char { UNKNOWN = -1, NONE, MAJOR, MINOR, DORIAN, PHRYGIAN, LYDIAN, MIXOLYDIAN, AEOLIAN, IONIAN, LOCRIAN };
+enum struct KeyMode : signed char { UNKNOWN = -1, NONE, MAJOR, MINOR, DORIAN, PHRYGIAN, LYDIAN, MIXOLYDIAN, AEOLIAN, IONIAN, LOCRIAN };
 
 // P_TYPE::INT
-enum class ArpeggioType : unsigned char { NORMAL, UP, DOWN, BRACKET, UP_STRAIGHT, DOWN_STRAIGHT };
+enum struct ArpeggioType : unsigned char { NORMAL, UP, DOWN, BRACKET, UP_STRAIGHT, DOWN_STRAIGHT };
 
-enum class IntervalStep : unsigned char { UNISON, SECOND, THIRD, FOURTH, FIFTH, SIXTH, SEVENTH, OCTAVE };
+enum struct IntervalStep : unsigned char { UNISON, SECOND, THIRD, FOURTH, FIFTH, SIXTH, SEVENTH, OCTAVE };
 
-enum class IntervalType : unsigned char { AUTO, AUGMENTED, MAJOR, PERFECT, MINOR, DIMINISHED };
+enum struct IntervalType : unsigned char { AUTO, AUGMENTED, MAJOR, PERFECT, MINOR, DIMINISHED };
 
-enum class InstrumentLabelVisibility : unsigned char { LONG, SHORT, HIDE, AUTO };
+enum struct InstrumentLabelVisibility : unsigned char { LONG, SHORT, HIDE, AUTO };
 
 struct OrnamentInterval {
     IntervalStep step = IntervalStep::SECOND;
@@ -1075,20 +1075,20 @@ struct OrnamentInterval {
 
 inline const OrnamentInterval default_ornament_interval = OrnamentInterval(IntervalStep::SECOND, IntervalType::AUTO);
 
-enum class OrnamentShowAccidental : unsigned char {
+enum struct OrnamentShowAccidental : unsigned char {
     DEFAULT,
     ANY_ALTERATION,
     ALWAYS,
 };
 
-enum class PartialSpannerDirection : signed char { NONE = -1, INCOMING, OUTGOING, BOTH };
+enum struct PartialSpannerDirection : signed char { NONE = -1, INCOMING, OUTGOING, BOTH };
 
 enum ChordStylePreset : unsigned char { STANDARD, JAZZ, LEGACY, CUSTOM };
 
-enum class DisplayCapoChordType : unsigned char { CONCERT, BOTH, TRANSPOSED };
+enum struct DisplayCapoChordType : unsigned char { CONCERT, BOTH, TRANSPOSED };
 
 // P_TYPE::PARENTHESES_MODE
-enum class ParenthesesMode : unsigned char {
+enum struct ParenthesesMode : unsigned char {
     NONE = 0x0,
     LEFT = 0x1,
     RIGHT = 0x2,
@@ -1115,7 +1115,7 @@ enum RepeatPlayCountPreset : unsigned char { X_N, N_X, PLAY_N_TIMES, N_REPEATS }
 
 // Must be in sync with textStyles (in textstyle.cpp)
 // P_TYPE::TEXT_STYLE
-enum class TextStyleType : unsigned char {
+enum struct TextStyleType : unsigned char {
     DEFAULT,
 
     // Page-oriented styles
@@ -1211,7 +1211,7 @@ enum class TextStyleType : unsigned char {
     IGNORED_TYPES // used for types no longer relevant (mainly Figured bass text type)
 };
 
-enum class FontStyle : signed char { UNDEFINED = -1, NORMAL = 0, BOLD = 1 << 0, ITALIC = 1 << 1, UNDERLINE = 1 << 2, STRIKE = 1 << 3 };
+enum struct FontStyle : signed char { UNDEFINED = -1, NORMAL = 0, BOLD = 1 << 0, ITALIC = 1 << 1, UNDERLINE = 1 << 2, STRIKE = 1 << 3 };
 
 constexpr FontStyle operator+(FontStyle a1, FontStyle a2) { return static_cast<FontStyle>(static_cast<char>(a1) | static_cast<char>(a2)); }
 
@@ -1221,7 +1221,7 @@ constexpr FontStyle operator-(FontStyle a1, FontStyle a2) { return static_cast<F
 
 constexpr bool operator&(FontStyle a1, FontStyle a2) { return static_cast<bool>(static_cast<char>(a1) & static_cast<char>(a2)); }
 
-enum class PlayingTechniqueType : signed char {
+enum struct PlayingTechniqueType : signed char {
     UNDEFINED = -1,
     NATURAL,
     PIZZICATO,
@@ -1250,7 +1250,7 @@ enum class PlayingTechniqueType : signed char {
     HANDBELLS_R,
 };
 
-enum class GradualTempoChangeType : signed char {
+enum struct GradualTempoChangeType : signed char {
     UNDEFINED = -1,
     ACCELERANDO,
     ALLARGANDO,
@@ -1266,7 +1266,7 @@ enum class GradualTempoChangeType : signed char {
 };
 
 // P_TYPE::CHANGE_METHOD
-enum class ChangeMethod : signed char {
+enum struct ChangeMethod : signed char {
     NORMAL,
     EXPONENTIAL,
     EASE_IN,
@@ -1274,15 +1274,15 @@ enum class ChangeMethod : signed char {
     EASE_IN_OUT // and shake it all about
 };
 
-enum class ChangeDirection : signed char { INCREASING, DECREASING };
+enum struct ChangeDirection : signed char { INCREASING, DECREASING };
 
 // P_TYPE::ACCIDENTAL_ROLE
-enum class AccidentalRole : unsigned char {
+enum struct AccidentalRole : unsigned char {
     AUTO, // layout created accidental
     USER  // user created accidental
 };
 
-enum class AccidentalVal : signed char {
+enum struct AccidentalVal : signed char {
     SHARP3 = 3,
     SHARP2 = 2,
     SHARP = 1,
@@ -1295,48 +1295,48 @@ enum class AccidentalVal : signed char {
 };
 
 // Positions of naturals in key sig. changes
-enum class KeySigNatural : char {
+enum struct KeySigNatural : char {
     NONE = 0,   // no naturals, except for change to CMaj/Amin
     BEFORE = 1, // naturals before accidentals
     AFTER = 2   // naturals after accidentals (but always before if going sharps <=> flats)
 };
 
 // For barlines before key sig. and time sig. changes
-enum class CourtesyBarlineMode : char {
+enum struct CourtesyBarlineMode : char {
     ALWAYS_SINGLE = 0,
     ALWAYS_DOUBLE = 1,
     DOUBLE_BEFORE_COURTESY = 2,
 };
 
 // How the tonic ("1") of a Jianpu staff is determined
-enum class JianpuNumbering : char {
+enum struct JianpuNumbering : char {
     FOLLOW_SCORE_KEY = 0, // tonic follows the actual key signature
     CUSTOM = 1            // tonic and mode are selected independently
 };
 
-enum class FermataType : signed char { UNDEFINED = -1, VERY_SHORT, SHORT, SHORT_HENZE, NORMAL, LONG, LONG_HENZE, VERY_LONG };
+enum struct FermataType : signed char { UNDEFINED = -1, VERY_SHORT, SHORT, SHORT_HENZE, NORMAL, LONG, LONG_HENZE, VERY_LONG };
 
-enum class ChordLineType : unsigned char { NOTYPE, FALL, DOIT, PLOP, SCOOP };
+enum struct ChordLineType : unsigned char { NOTYPE, FALL, DOIT, PLOP, SCOOP };
 
-enum class SlurStyleType : signed char { UNDEFINED = -1, SOLID, DOTTED, DASHED, WIDE_DASHED };
+enum struct SlurStyleType : signed char { UNDEFINED = -1, SOLID, DOTTED, DASHED, WIDE_DASHED };
 
-enum class TappingHand {
+enum struct TappingHand {
     INVALID = -1,
     LEFT,
     RIGHT,
 };
 
-enum class LHTappingSymbol : unsigned char {
+enum struct LHTappingSymbol : unsigned char {
     DOT,
     CIRCLED_T,
 };
 
-enum class RHTappingSymbol : unsigned char {
+enum struct RHTappingSymbol : unsigned char {
     T,
     PLUS,
 };
 
-enum class LHTappingShowItems : unsigned char {
+enum struct LHTappingShowItems : unsigned char {
     HALF_SLUR,
     SYMBOL,
     BOTH,
@@ -1359,7 +1359,7 @@ struct InstrumentTrackId {
 };
 
 // Tremolo subtypes:
-enum class TremoloType : signed char {
+enum struct TremoloType : signed char {
     INVALID_TREMOLO = -1,
     R8 = 0,
     R16,
@@ -1379,11 +1379,11 @@ enum class TremoloType : signed char {
 inline bool is_tremolo_two_chord(TremoloType type) { return type >= TremoloType::C8; }
 
 // only applicable to minim two-note tremolo in non-TAB staves
-enum class TremoloStyle : signed char { DEFAULT = 0, TRADITIONAL, TRADITIONAL_ALTERNATE };
+enum struct TremoloStyle : signed char { DEFAULT = 0, TRADITIONAL, TRADITIONAL_ALTERNATE };
 
-enum class TremoloChordType : unsigned char { TREMOLO_NONE, TREMOLO_SINGLE, TREMOLO_FIRST_CHORD, TREMOLO_SECOND_CHORD };
+enum struct TremoloChordType : unsigned char { TREMOLO_NONE, TREMOLO_SINGLE, TREMOLO_FIRST_CHORD, TREMOLO_SECOND_CHORD };
 
-enum class BracketType : signed char { NORMAL, BRACE, SQUARE, LINE, GROUP, NO_BRACKET = -1 };
+enum struct BracketType : signed char { NORMAL, BRACE, SQUARE, LINE, GROUP, NO_BRACKET = -1 };
 
 using InstrumentTrackIdList = loia::Vec<InstrumentTrackId>;
 using InstrumentTrackIdSet = loia::HashSet<InstrumentTrackId>;
@@ -1392,9 +1392,9 @@ enum EmbellishmentType : unsigned char {};
 
 enum DrumNum : unsigned char {};
 
-enum class GlissandoType : unsigned char { STRAIGHT, WAVY };
+enum struct GlissandoType : unsigned char { STRAIGHT, WAVY };
 
-enum class JumpType : unsigned char {
+enum struct JumpType : unsigned char {
     DC,
     DC_AL_FINE,
     DC_AL_CODA,
@@ -1410,7 +1410,7 @@ enum class JumpType : unsigned char {
     USER
 };
 
-enum class MarkerType : unsigned char {
+enum struct MarkerType : unsigned char {
     SEGNO,
     VARSEGNO,
     CODA,
@@ -1424,12 +1424,12 @@ enum class MarkerType : unsigned char {
     USER
 };
 
-enum class StaffGroup : unsigned char { STANDARD, PERCUSSION, TAB, JIANPU };
+enum struct StaffGroup : unsigned char { STANDARD, PERCUSSION, TAB, JIANPU };
 inline constexpr int staff_group_max =
     int(StaffGroup::JIANPU) + 1; // out of enum to avoid compiler complains about not handled switch cases
 
 // keep in sync with the _presets initialization in StaffType::initStaffTypes() and _defaultPreset for legacy scores
-enum class StaffTypes : signed char {
+enum struct StaffTypes : signed char {
     STANDARD,
     PERC_1LINE,
     PERC_2LINE,
@@ -1463,16 +1463,16 @@ enum class StaffTypes : signed char {
     TAB_DEFAULT = StaffTypes::TAB_6COMMON,
 };
 
-enum class TrillType : unsigned char {
+enum struct TrillType : unsigned char {
     TRILL_LINE,
     UPPRALL_LINE,
     DOWNPRALL_LINE,
     PRALLPRALL_LINE,
 };
 
-enum class VibratoType : signed char { NONE = -1, GUITAR_VIBRATO, GUITAR_VIBRATO_WIDE, VIBRATO_SAWTOOTH, VIBRATO_SAWTOOTH_WIDE };
+enum struct VibratoType : signed char { NONE = -1, GUITAR_VIBRATO, GUITAR_VIBRATO_WIDE, VIBRATO_SAWTOOTH, VIBRATO_SAWTOOTH_WIDE };
 
-enum class ArticulationTextType : unsigned char {
+enum struct ArticulationTextType : unsigned char {
     NO_TEXT,
     // Guitar
     SLAP,
@@ -1486,43 +1486,43 @@ enum class ArticulationTextType : unsigned char {
     VIB,
 };
 
-enum class LyricsSyllabic : unsigned char { SINGLE, BEGIN, END, MIDDLE };
+enum struct LyricsSyllabic : unsigned char { SINGLE, BEGIN, END, MIDDLE };
 
-enum class LyricsDashSystemStart : unsigned char { STANDARD, UNDER_HEADER, UNDER_FIRST_NOTE };
+enum struct LyricsDashSystemStart : unsigned char { STANDARD, UNDER_HEADER, UNDER_FIRST_NOTE };
 
-enum class LyricsStackingOrder : unsigned char {
+enum struct LyricsStackingOrder : unsigned char {
     LYRICS_AFTER_PEDALS,   // < v5.0
     LYRICS_BEFORE_DYNAMICS // >= v5.0
 };
 
-enum class NoteLineEndPlacement : unsigned char {
+enum struct NoteLineEndPlacement : unsigned char {
     LEFT_EDGE,
     OFFSET_ENDS,
 };
 
-enum class SpannerSegmentType : unsigned char { SINGLE, BEGIN, MIDDLE, END };
+enum struct SpannerSegmentType : unsigned char { SINGLE, BEGIN, MIDDLE, END };
 
-enum class TiePlacement : unsigned char {
+enum struct TiePlacement : unsigned char {
     AUTO,
     INSIDE,
     OUTSIDE,
 };
 
-enum class TieDotsPlacement : unsigned char { AUTO, BEFORE_DOTS, AFTER_DOTS };
+enum struct TieDotsPlacement : unsigned char { AUTO, BEFORE_DOTS, AFTER_DOTS };
 
-enum class TimeSigPlacement : unsigned char { NORMAL, ABOVE_STAVES, ACROSS_STAVES };
+enum struct TimeSigPlacement : unsigned char { NORMAL, ABOVE_STAVES, ACROSS_STAVES };
 
-enum class TimeSigStyle : unsigned char { NORMAL, NARROW, LARGE };
+enum struct TimeSigStyle : unsigned char { NORMAL, NARROW, LARGE };
 
-enum class TimeSigVSMargin : unsigned char {
+enum struct TimeSigVSMargin : unsigned char {
     HANG_INTO_MARGIN,
     RIGHT_ALIGN_TO_BARLINE,
     CREATE_SPACE,
 };
 
-enum class NoteSpellingType : unsigned char { STANDARD = 0, GERMAN, GERMAN_PURE, SOLFEGGIO, FRENCH };
+enum struct NoteSpellingType : unsigned char { STANDARD = 0, GERMAN, GERMAN_PURE, SOLFEGGIO, FRENCH };
 
-enum class Key : signed char {
+enum struct Key : signed char {
     C_B = -7,
     G_B,
     D_B,
@@ -1559,7 +1559,7 @@ inline Key operator+=(Key &a, const Key &b) { return a = Key(static_cast<int>(a)
 
 inline Key operator-=(Key &a, const Key &b) { return a = Key(static_cast<int>(a) - static_cast<int>(b)); }
 
-enum class PreferSharpFlat : char { NONE, SHARPS, FLATS, AUTO };
+enum struct PreferSharpFlat : char { NONE, SHARPS, FLATS, AUTO };
 
 struct SwingParameters {
     int swing_unit = 0;
@@ -1569,7 +1569,7 @@ struct SwingParameters {
 };
 
 struct CapoParams {
-    enum class TransposeMode {
+    enum struct TransposeMode {
         PLAYBACK_ONLY = 0,
         STANDARD_ONLY = 1,
         TAB_ONLY = 2,
@@ -1591,7 +1591,7 @@ struct MeasureBeat {
 //    to most invasive update. LayoutAll is fallback and
 //    recreates all.
 
-enum class UpdateMode : unsigned char {
+enum struct UpdateMode : unsigned char {
     DO_NOTHING,
     UPDATE,     // do screen refresh of RectF "refresh"
     UPDATE_ALL, // do complete screen refresh
@@ -1600,19 +1600,19 @@ enum class UpdateMode : unsigned char {
 
 //   LayoutFlag bits
 
-enum class LayoutFlag : unsigned char {
+enum struct LayoutFlag : unsigned char {
     NO_FLAGS = 0,
     PLAY_EVENTS = 2,
     REBUILD_MIDI_MAPPING = 4,
 };
 
-typedef engrave::base::Flags<LayoutFlag> LayoutFlags;
+using LayoutFlags = engrave::base::Flags<LayoutFlag>;
 
-enum class LoopBoundaryType : signed char { UNKNOWN = -1, LOOP_IN = 0, LOOP_OUT = 1 };
+enum struct LoopBoundaryType : signed char { UNKNOWN = -1, LOOP_IN = 0, LOOP_OUT = 1 };
 
-enum class TupletNumberType : unsigned char { SHOW_NUMBER, SHOW_RELATION, NO_TEXT };
+enum struct TupletNumberType : unsigned char { SHOW_NUMBER, SHOW_RELATION, NO_TEXT };
 
-enum class TupletBracketType : unsigned char { AUTO_BRACKET, SHOW_BRACKET, SHOW_NO_BRACKET };
+enum struct TupletBracketType : unsigned char { AUTO_BRACKET, SHOW_BRACKET, SHOW_NO_BRACKET };
 } // namespace engrave::score
 
 export namespace loia {

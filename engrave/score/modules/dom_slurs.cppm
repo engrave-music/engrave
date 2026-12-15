@@ -553,7 +553,7 @@ inline const HammerOnPullOff *to_hammer_on_pull_off(const EngravingObject *e) {
 
 export namespace engrave::score {
 
-enum class GuitarBendType : unsigned char {
+enum struct GuitarBendType : unsigned char {
     BEND,
     PRE_BEND,
     GRACE_NOTE_BEND,
@@ -565,7 +565,7 @@ enum class GuitarBendType : unsigned char {
     SCOOP,
 };
 
-enum class GuitarBendShowHoldLine : unsigned char {
+enum struct GuitarBendShowHoldLine : unsigned char {
     AUTO,
     SHOW,
     HIDE,

@@ -117,22 +117,22 @@ Result<void> check_pair(const EngravingObject &anchor, loia::StrView child) {
 
 Result<engrave::score::TempoText *> add_tempo_text(Score &score, Segment &segment, const loia::String &text, bool rich,
                                                    EditContext &context) {
-    engrave::score::TempoText *tempo = engrave::score::Factory::create_tempo_text(&segment);
+    engrave::score::OwnedPtr<engrave::score::TempoText> tempo(engrave::score::Factory::create_tempo_text(&segment));
     tempo->set_track(0);
     tempo->set_follow_text(true);
     if (rich) {
         if (auto ok = tempo->set_rich_text(engrave::score::RichText{text.view()}); !ok) {
-            delete tempo;
             return loia::Unexpected(loia::move(ok.error()));
         }
     } else {
         tempo->set_plain_text(engrave::score::PlainText{text.view()});
     }
-    score.add_element_linked(tempo);
-    if (auto warning = tempo->update_tempo_with_diagnostic()) {
+    engrave::score::TempoText *raw = tempo.release();
+    score.add_element_linked(raw);
+    if (auto warning = raw->update_tempo_with_diagnostic()) {
         context.warn(loia::move(warning->message));
     }
-    return tempo;
+    return raw;
 }
 
 } // namespace
@@ -384,8 +384,7 @@ Result<Step> prepare(EditContext &context, const SetTempo &op) {
         if (!found) return loia::Unexpected(found.error());
         Segment *segment = (*found)->segment();
         Score *score = segment->score();
-        engrave::score::TempoText *tempo = engrave::score::Factory::create_tempo_text(segment);
-        auto guard = loia::make_defer([tempo] { delete tempo; });
+        engrave::score::OwnedPtr<engrave::score::TempoText> tempo(engrave::score::Factory::create_tempo_text(segment));
         tempo->set_track(0);
 
         if (!bpm && text && !rich) {
@@ -405,14 +404,14 @@ Result<Step> prepare(EditContext &context, const SetTempo &op) {
         }
 
         for (const auto &setting : props) set_setting(*tempo, setting);
-        guard.dismiss();
-        score->add_element_linked(tempo);
+        engrave::score::TempoText *raw = tempo.release();
+        score->add_element_linked(raw);
         if (follow_text) {
-            if (auto warning = tempo->update_tempo_with_diagnostic()) {
+            if (auto warning = raw->update_tempo_with_diagnostic()) {
                 context.warn(loia::move(warning->message));
             }
         }
-        context.created(tempo);
+        context.created(raw);
         return {};
     };
 }
@@ -517,7 +516,7 @@ Result<Step> prepare_add(EditContext &, Target anchor, loia::StrView type_name, 
             if (auto pair = check_pair(*object, name); !pair) return loia::Unexpected(pair.error());
         }
         using engrave::score::Factory;
-        EngravingItem *created = nullptr;
+        engrave::score::OwnedPtr<EngravingItem> created;
         if (object->is_chord()) {
             auto *chord = engrave::score::to_chord(object);
             if ((type == ElementType::ARPEGGIO || type == ElementType::TREMOLO_SINGLECHORD) && chord->is_grace())
@@ -528,33 +527,33 @@ Result<Step> prepare_add(EditContext &, Target anchor, loia::StrView type_name, 
                     if (auto valid = validate_setting(name, setting, chord); !valid) return valid;
                 }
                 if (chord->arpeggio()) return rejected("the chord already has an arpeggio");
-                created = Factory::create_arpeggio(chord);
+                created.reset(Factory::create_arpeggio(chord));
             } else if (type == ElementType::TREMOLO_SINGLECHORD) {
                 if (chord->tremolo_single_chord() || chord->tremolo_two_chord()) return rejected("the chord already has a tremolo");
                 auto *tremolo = Factory::create_tremolo_single_chord(chord);
                 tremolo->set_tremolo_type(engrave::score::TremoloType::R8);
-                created = tremolo;
+                created.reset(tremolo);
             } else if (type == ElementType::ORNAMENT) {
-                created = Factory::create_ornament(chord);
+                created.reset(Factory::create_ornament(chord));
             } else {
-                created = Factory::create_articulation(chord);
+                created.reset(Factory::create_articulation(chord));
             }
         } else {
-            created = Factory::create_item(type, engrave::score::to_engraving_item(object));
+            created.reset(Factory::create_item(type, engrave::score::to_engraving_item(object)));
         }
-        auto guard = loia::make_defer([created] { delete created; });
         if (!created) return invalid(loia::format("the engine does not create a {}", name));
         created->set_track(track);
-        if (text_type != engrave::score::ArticulationTextType::NO_TEXT) engrave::score::to_articulation(created)->set_text_type(text_type);
+        if (text_type != engrave::score::ArticulationTextType::NO_TEXT)
+            engrave::score::to_articulation(created.get())->set_text_type(text_type);
         for (const Setting &setting : props) set_setting(*created, setting);
         if (type == ElementType::DYNAMIC) {
-            auto *dynamic = engrave::score::to_dynamic(created);
+            auto *dynamic = engrave::score::to_dynamic(created.get());
             if (dynamic->xml_text().empty()) dynamic->set_xml_text(engrave::score::Dynamic::dynamic_text(dynamic->dynamic_type()));
         }
         Score *score = created->score();
-        guard.dismiss();
-        score->add_element_linked(created);
-        context.created(created);
+        EngravingItem *raw = created.release();
+        score->add_element_linked(raw);
+        context.created(raw);
         return {};
     };
 }

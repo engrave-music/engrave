@@ -104,7 +104,7 @@ EngravingResult<void> MscLoader::load(MasterScore *master_score, MscReader *read
 
         // Read images
         {
-            if (reader && !MScore::no_images) {
+            if (reader) {
                 loia::Vec<loia::String> images = reader->image_file_names();
                 for (const loia::String &name : images) {
                     image_store().add(name.view(), reader->read_image_file(name));

@@ -15,7 +15,7 @@ import engrave.score.playback;
 namespace engrave::score {
 
 struct CheckpointAccess::Impl {
-    enum class InstrumentOwnerKind : loia::u8 {
+    enum struct InstrumentOwnerKind : loia::u8 {
         Primary,
         InstrumentChange,
         StaffState,

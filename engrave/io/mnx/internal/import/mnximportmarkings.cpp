@@ -43,7 +43,7 @@ Articulation *MnxImporter::add_articulation(ChordRest *cr, model::Orientation or
     }
     Articulation *articulation = Factory::create_articulation(cr);
     articulation->set_sym_id(sym_id);
-    set_and_style_property(articulation, Pid::ARTICULATION_ANCHOR, int(to_muse_score_articulation_anchor(orient)));
+    set_and_style_property(articulation, Pid::ARTICULATION_ANCHOR, int(to_score_articulation_anchor(orient)));
     cr->add(articulation);
     return articulation;
 }
@@ -59,8 +59,8 @@ void MnxImporter::add_fermata(Segment *seg, const model::Fermata &mnx_fermata, t
     /// an independently round-trippable fermata duration separate from the fermata subtype/symbol.
     /// Therefore, we ignore the `duration` value in MNX in favor of the `symbol` to determine
     /// the Fermata's symbol.
-    fermata->set_sym_id_and_time_stretch(to_muse_score_fermata_sym_id(mnx_fermata.symbol_or_default()));
-    set_and_style_property(fermata, Pid::PLACEMENT, to_muse_score_placement_v(mnx_fermata.orient_or_default(), fermata));
+    fermata->set_sym_id_and_time_stretch(to_score_fermata_sym_id(mnx_fermata.symbol_or_default()));
+    set_and_style_property(fermata, Pid::PLACEMENT, to_score_placement_v(mnx_fermata.orient_or_default(), fermata));
     seg->add(fermata);
 }
 
@@ -130,8 +130,8 @@ void MnxImporter::import_breath(const model::BreathMark &breath, ChordRest *cr, 
     Segment *segment = target_measure->get_segment_r(SegmentType::BREATH, event_end_tick);
     Breath *breath_mark = Factory::create_breath(segment);
     breath_mark->set_track(cr->track());
-    breath_mark->set_sym_id(to_muse_score_breath_mark_sym(breath.symbol));
-    set_and_style_property(breath_mark, Pid::PLACEMENT, to_muse_score_placement_v(breath.orient_or_default(), breath_mark));
+    breath_mark->set_sym_id(to_score_breath_mark_sym(breath.symbol));
+    set_and_style_property(breath_mark, Pid::PLACEMENT, to_score_placement_v(breath.orient_or_default(), breath_mark));
     segment->add(breath_mark);
 }
 

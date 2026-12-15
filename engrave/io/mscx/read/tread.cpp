@@ -2022,14 +2022,10 @@ void TRead::read(BarLine *b, XmlReader &e, ReadContext &ctx) {
             TRead::read(s, e, ctx);
             b->add(s);
         } else if (tag == "Image") {
-            if (MScore::no_images) {
-                e.skip_current_element();
-            } else {
-                Image *image = Factory::create_image(b);
-                image->set_track(b->track());
-                TRead::read(image, e, ctx);
-                b->add(image);
-            }
+            Image *image = Factory::create_image(b);
+            image->set_track(b->track());
+            TRead::read(image, e, ctx);
+            b->add(image);
         } else if (!read_item_properties(b, e, ctx)) {
             e.unknown();
         }
@@ -2160,14 +2156,10 @@ bool TRead::read_properties(Box *b, XmlReader &e, ReadContext &ctx) {
         TRead::read(s, e, ctx);
         b->add(s);
     } else if (tag == "Image") {
-        if (MScore::no_images) {
-            e.skip_current_element();
-        } else {
-            Image *image = Factory::create_image(b);
-            image->set_track(ctx.track());
-            TRead::read(image, e, ctx);
-            b->add(image);
-        }
+        Image *image = Factory::create_image(b);
+        image->set_track(ctx.track());
+        TRead::read(image, e, ctx);
+        b->add(image);
     } else if (tag == "FretDiagram") {
         FretDiagram *f = Factory::create_fret_diagram(b->score()->dummy());
         TRead::read(f, e, ctx);
@@ -2258,13 +2250,9 @@ bool TRead::read_properties(BSymbol *sym, XmlReader &e, ReadContext &ctx) {
         TRead::read(s, e, ctx);
         sym->add(s);
     } else if (tag == "Image") {
-        if (MScore::no_images) {
-            e.skip_current_element();
-        } else {
-            Image *image = Factory::create_image(sym);
-            TRead::read(image, e, ctx);
-            sym->add(image);
-        }
+        Image *image = Factory::create_image(sym);
+        TRead::read(image, e, ctx);
+        sym->add(image);
     } else {
         return false;
     }
@@ -2295,13 +2283,9 @@ void TRead::read(Symbol *sym, XmlReader &e, ReadContext &ctx) {
             TRead::read(s, e, ctx);
             sym->add(s);
         } else if (tag == "Image") {
-            if (MScore::no_images) {
-                e.skip_current_element();
-            } else {
-                Image *image = Factory::create_image(sym);
-                TRead::read(image, e, ctx);
-                sym->add(image);
-            }
+            Image *image = Factory::create_image(sym);
+            TRead::read(image, e, ctx);
+            sym->add(image);
         } else if (!TRead::read_properties(static_cast<BSymbol *>(sym), e, ctx)) {
             e.unknown();
         }
@@ -3187,14 +3171,10 @@ void TRead::read(MMRest *r, XmlReader &e, ReadContext &ctx) {
             TRead::read(s, e, ctx);
             r->add(s);
         } else if (tag == "Image") {
-            if (MScore::no_images) {
-                e.skip_current_element();
-            } else {
-                Image *image = Factory::create_image(r);
-                image->set_track(r->track());
-                TRead::read(image, e, ctx);
-                r->add(image);
-            }
+            Image *image = Factory::create_image(r);
+            image->set_track(r->track());
+            TRead::read(image, e, ctx);
+            r->add(image);
         } else if (tag == "NoteDot") {
             read_authored_dot(r, e, ctx);
         } else if (tag == "mmRestNumberPos") {
@@ -3307,14 +3287,10 @@ bool TRead::read_properties(Note *n, XmlReader &e, ReadContext &ctx) {
         TRead::read(s, e, ctx);
         n->add(s);
     } else if (tag == "Image") {
-        if (MScore::no_images) {
-            e.skip_current_element();
-        } else {
-            Image *image = Factory::create_image(n);
-            image->set_track(n->track());
-            TRead::read(image, e, ctx);
-            n->add(image);
-        }
+        Image *image = Factory::create_image(n);
+        image->set_track(n->track());
+        TRead::read(image, e, ctx);
+        n->add(image);
     } else if (tag == "Bend") {
         Bend *b = Factory::create_bend(n);
         b->set_track(n->track());

@@ -658,7 +658,7 @@ void ScoreAutomationController::add_dynamic_points(const Dynamic *dynamic, int t
         const BeatsPerSecond tempo = denormalize_tempo(current_tempo_at(ctx.tempo_for_dynamics(), tick)) * ctx.tempo_multiplier;
         info.kind = DynamicInfo::Compound{compound->first, compound->second, tick + dynamic->velocity_change_length(tempo).ticks()};
     } else {
-        MUSE_NOT_SUPPORTED;
+        ENGRAVE_NOT_SUPPORTED;
         return;
     }
 

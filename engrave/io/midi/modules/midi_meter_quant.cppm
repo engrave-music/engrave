@@ -14,11 +14,11 @@ import :tuplet;
 namespace engrave::io::midi {
 namespace MidiOperations {
 // All enums below keep 0-based default indexes matching the UI/operations model.
-enum class QuantValue { Q_4 = 0, Q_8, Q_16, Q_32, Q_64, Q_128, Q_256, Q_512, Q_1024, Q_INVALID = -1 };
-enum class VoiceCount { V_1 = 0, V_2, V_3, V_4 };
-enum class Swing { NONE = 0, SWING, SHUFFLE };
-enum class TimeSigNumerator { TWO = 0, THREE, FOUR, FIVE, SIX, SEVEN, NINE, TWELVE, FIFTEEN, TWENTY_ONE };
-enum class TimeSigDenominator { TWO = 0, FOUR, EIGHT, SIXTEEN, THIRTY_TWO };
+enum struct QuantValue { Q_4 = 0, Q_8, Q_16, Q_32, Q_64, Q_128, Q_256, Q_512, Q_1024, Q_INVALID = -1 };
+enum struct VoiceCount { V_1 = 0, V_2, V_3, V_4 };
+enum struct Swing { NONE = 0, SWING, SHUFFLE };
+enum struct TimeSigNumerator { TWO = 0, THREE, FOUR, FIVE, SIX, SEVEN, NINE, TWELVE, FIFTEEN, TWENTY_ONE };
+enum struct TimeSigDenominator { TWO = 0, FOUR, EIGHT, SIXTEEN, THIRTY_TWO };
 } // namespace MidiOperations
 
 namespace Meter {
@@ -26,7 +26,7 @@ namespace Meter {
 // this level should be greater than any other level
 inline constexpr int tuplet_boundary_level = 10;
 
-enum class DurationType : char { NOTE, REST };
+enum struct DurationType : char { NOTE, REST };
 
 struct MaxLevel {
     int level = 0;                 // 0 - the biggest, whole bar level; other: -1, -2, ...

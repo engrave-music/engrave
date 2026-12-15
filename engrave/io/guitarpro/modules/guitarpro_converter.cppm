@@ -148,7 +148,7 @@ private:
     engrave::score::Score *score_value;
     loia::Box<GPDomModel> gp_dom_value;
 
-    enum class SlideHammerOn { LEGATO_SLIDE, SLIDE, HAMMER_ON };
+    enum struct SlideHammerOn { LEGATO_SLIDE, SLIDE, HAMMER_ON };
     loia::Vec<loia::Pair<Note *, SlideHammerOn>> slide_hammer_on_map;
 
     GPMasterBar::TimeSig last_time_sig;

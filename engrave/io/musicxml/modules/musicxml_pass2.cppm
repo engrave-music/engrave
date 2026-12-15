@@ -41,7 +41,7 @@ using Beams = loia::BTreeMap<loia::String, engrave::score::Beam *>;
 //   MusicXmlSlash
 //---------------------------------------------------------
 
-enum class MusicXmlSlash : unsigned char { NONE, RHYTHM, SLASH };
+enum struct MusicXmlSlash : unsigned char { NONE, RHYTHM, SLASH };
 
 //---------------------------------------------------------
 //   MusicXmlTupletDesc
@@ -69,7 +69,7 @@ struct MusicXmlTupletDesc {
  */
 
 struct SlurDesc {
-    enum class State : unsigned char { NONE, START, STOP };
+    enum struct State : unsigned char { NONE, START, STOP };
 
     inline SlurDesc() : slur_(0), state_(State::NONE) {}
 
@@ -93,7 +93,7 @@ private:
     State state_;
 };
 
-typedef loia::BTreeMap<engrave::score::SLine *, loia::Pair<int, int>> MusicXmlSpannerMap;
+using MusicXmlSpannerMap = loia::BTreeMap<engrave::score::SLine *, loia::Pair<int, int>>;
 
 //---------------------------------------------------------
 //   MusicXmlSpannerDesc
@@ -186,7 +186,7 @@ struct InferredPercInstr {
     inline InferredPercInstr() : pitch(-1), track(engrave::base::nidx), name(""), tick(engrave::score::Fraction(0, -1)) {}
 };
 
-typedef loia::Vec<InferredPercInstr> InferredPercList;
+using InferredPercList = loia::Vec<InferredPercInstr>;
 
 //---------------------------------------------------------
 //   MusicXmlParserLyric

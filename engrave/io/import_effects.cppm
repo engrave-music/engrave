@@ -6,7 +6,7 @@ import engrave;
 
 export namespace engrave::io {
 
-enum class ImportRecovery : loia::u8 {
+enum struct ImportRecovery : loia::u8 {
     Skip,
     Abort,
 };

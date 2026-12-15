@@ -10,15 +10,15 @@
 #define UNIQUE_VAR_NAME(prefix) CONCAT(prefix, __LINE__)
 
 #if defined(NDEBUG)
-#define MUSE_DETAIL_DEBUG_ASSERT(cond, expr_str) (static_cast<void>(0))
+#define ENGRAVE_DETAIL_DEBUG_ASSERT(cond, expr_str) (static_cast<void>(0))
 #else
-#define MUSE_DETAIL_DEBUG_ASSERT(cond, expr_str) \
+#define ENGRAVE_DETAIL_DEBUG_ASSERT(cond, expr_str) \
     (static_cast<bool>(cond) ? static_cast<void>(0) : ::loia::macro_rt::assert_fail(expr_str, __FILE__, __LINE__))
 #endif
-#define MUSE_DEBUG_ASSERT(cond) MUSE_DETAIL_DEBUG_ASSERT(cond, #cond)
+#define ENGRAVE_DEBUG_ASSERT(cond) ENGRAVE_DETAIL_DEBUG_ASSERT(cond, #cond)
 
 // Formatting remains lazy even when a failed condition is checked in release.
-#define MUSE_ASSERT_DIAGNOSTIC_IMPL(msg, stream_name)                                               \
+#define ENGRAVE_ASSERT_DIAGNOSTIC_IMPL(msg, stream_name)                                            \
     do {                                                                                            \
         if (::engrave::base::diagnostics::assertion_diagnostics_enabled()) {                        \
             ::engrave::base::logger::Stream stream_name;                                            \
@@ -27,27 +27,27 @@
         }                                                                                           \
     } while (false)
 
-#define MUSE_ASSERT_DIAGNOSTIC(msg) MUSE_ASSERT_DIAGNOSTIC_IMPL(msg, UNIQUE_VAR_NAME(muse_assert_message_))
+#define ENGRAVE_ASSERT_DIAGNOSTIC(msg) ENGRAVE_ASSERT_DIAGNOSTIC_IMPL(msg, UNIQUE_VAR_NAME(engrave_assert_message_))
 
-#define DO_ASSERT_X_IMPL(cond, msg, var_name)                           \
-    {                                                                   \
-        const bool var_name = static_cast<bool>(cond);                  \
-        if (!(var_name)) {                                              \
-            MUSE_ASSERT_DIAGNOSTIC(msg);                                \
-            MUSE_DETAIL_DEBUG_ASSERT(var_name, #var_name " && " #cond); \
-        }                                                               \
+#define DO_ASSERT_X_IMPL(cond, msg, var_name)                              \
+    {                                                                      \
+        const bool var_name = static_cast<bool>(cond);                     \
+        if (!(var_name)) {                                                 \
+            ENGRAVE_ASSERT_DIAGNOSTIC(msg);                                \
+            ENGRAVE_DETAIL_DEBUG_ASSERT(var_name, #var_name " && " #cond); \
+        }                                                                  \
     }
 #define DO_ASSERT_X(cond, msg) DO_ASSERT_X_IMPL(cond, msg, UNIQUE_VAR_NAME(do_assert_))
 
 #define DO_ASSERT(cond) DO_ASSERT_X(cond, #cond)
 #define ASSERT_X(msg) DO_ASSERT_X(false, msg)
 
-#define IF_ASSERT_FAILED_X_IMPL(cond, msg, var_name)                \
-    const bool var_name = static_cast<bool>(cond);                  \
-    if (!(var_name)) {                                              \
-        MUSE_ASSERT_DIAGNOSTIC(msg);                                \
-        MUSE_DETAIL_DEBUG_ASSERT(var_name, #var_name " && " #cond); \
-    }                                                               \
+#define IF_ASSERT_FAILED_X_IMPL(cond, msg, var_name)                   \
+    const bool var_name = static_cast<bool>(cond);                     \
+    if (!(var_name)) {                                                 \
+        ENGRAVE_ASSERT_DIAGNOSTIC(msg);                                \
+        ENGRAVE_DETAIL_DEBUG_ASSERT(var_name, #var_name " && " #cond); \
+    }                                                                  \
     if (!(var_name))
 
 #define IF_ASSERT_FAILED_X(cond, msg) IF_ASSERT_FAILED_X_IMPL(cond, msg, UNIQUE_VAR_NAME(if_assert_failed_))
@@ -92,10 +92,8 @@
         ASSERT_X("UNREACHABLE was reached");                          \
     } while (false)
 
-#define MUSE_NOT_IMPLEMENTED LOGD() << "Not implemented!!"
-#define MUSE_NOT_SUPPORTED LOGW() << "Not supported!!"
-
-#define DECLARE_FLAGS(Name, Enum) using Name = ::engrave::base::Flags<Enum>;
+#define ENGRAVE_NOT_IMPLEMENTED LOGD() << "Not implemented!!"
+#define ENGRAVE_NOT_SUPPORTED LOGW() << "Not supported!!"
 
 #define DECLARE_OPERATORS_FOR_FLAGS(Name)                                                                        \
     constexpr inline ::engrave::base::Flags<Name::enum_type> operator|(Name::enum_type f1, Name::enum_type f2) { \

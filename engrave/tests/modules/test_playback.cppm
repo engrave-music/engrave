@@ -150,7 +150,7 @@ struct FlatDump {
             for (const DynamicPoint &point : points) dump.dynamics_point(point.at, point.point);
         }
 
-        enum class Kind { NOTE, COLD, EMPTY };
+        enum struct Kind { NOTE, COLD, EMPTY };
 
         struct Entry {
             timestamp_t group;

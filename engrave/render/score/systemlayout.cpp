@@ -75,8 +75,6 @@ System *SystemLayout::collect_system(LayoutContext &ctx) {
         staff->skyline().clear();
     }
 
-    LAYOUT_CALL() << LAYOUT_ITEM_INFO(system);
-
     double cur_sys_width = 0.0;
     double leading_h_boxes_width = 0.0;
     double target_system_width = ctx.conf().style_d(Sid::PAGE_PRINTABLE_WIDTH) * ::engrave::score::dpi;
@@ -478,7 +476,7 @@ bool SystemLayout::should_be_justified(System *system, double cur_sys_width, dou
         }
     }
 
-    return should_justify && !MScore::no_horizontal_stretch;
+    return should_justify;
 }
 
 //---------------------------------------------------------
@@ -507,7 +505,7 @@ System *SystemLayout::get_next_system(LayoutContext &ctx) {
     return system;
 }
 
-enum class StaffHideMode { HIDE_WHEN_STAFF_EMPTY, HIDE_WHEN_INSTRUMENT_EMPTY, ALWAYS_SHOW };
+enum struct StaffHideMode { HIDE_WHEN_STAFF_EMPTY, HIDE_WHEN_INSTRUMENT_EMPTY, ALWAYS_SHOW };
 
 static StaffHideMode compute_hide_mode(const System *system, const Staff *staff, const staff_idx_t staff_idx,
                                        const bool global_hide_if_empty) {
@@ -1979,7 +1977,6 @@ bool SystemLayout::measure_has_cross_stuff_or_modified_beams(const Measure *meas
 }
 
 void SystemLayout::update_cross_beams(System *system, LayoutContext &ctx) {
-    LAYOUT_CALL() << LAYOUT_ITEM_INFO(system);
 
     SystemLayout::layout2(system, ctx); // Computes staff distances, essential for the rest of the calculations
     // Update grace cross beams
@@ -2104,7 +2101,6 @@ void SystemLayout::layout_system(System *system, LayoutContext &ctx, double lead
 //---------------------------------------------------------
 
 void SystemLayout::layout2(System *system, LayoutContext &ctx) {
-    LAYOUT_CALL() << LAYOUT_ITEM_INFO(system);
 
     Box *vb = system->vbox();
     if (vb) {

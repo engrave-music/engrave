@@ -84,9 +84,9 @@ struct InstrChannel {
     static const int default_color = 0x3399ff;
     static constexpr char default_volume = 100;
 
-    enum class A : char { HBANK, LBANK, PROGRAM, VOLUME, PAN, CHORUS, REVERB, INIT_COUNT };
+    enum struct A : char { HBANK, LBANK, PROGRAM, VOLUME, PAN, CHORUS, REVERB, INIT_COUNT };
 
-    enum class Prop : char { VOLUME, PAN, CHORUS, REVERB, NAME, PROGRAM, BANK, COLOR, SYNTI, CHANNEL, USER_BANK_CONTROL };
+    enum struct Prop : char { VOLUME, PAN, CHORUS, REVERB, NAME, PROGRAM, BANK, COLOR, SYNTI, CHANNEL, USER_BANK_CONTROL };
 
     loia::Vec<MidiCoreEvent> init_list() const;
 
@@ -242,7 +242,7 @@ private:
 //   Trait
 //---------------------------------------------------------
 
-enum class TraitType : unsigned char { UNKNOWN, TUNING, TRANSPOSITION, COURSE };
+enum struct TraitType : unsigned char { UNKNOWN, TUNING, TRANSPOSITION, COURSE };
 
 struct Trait {
     loia::String name;
@@ -996,7 +996,7 @@ inline const SharedPart *to_shared_part(const EngravingObject *e) {
 } // namespace engrave::score
 
 export namespace engrave::score {
-enum class StaffStateType : char { INSTRUMENT, TYPE, VISIBLE, INVISIBLE };
+enum struct StaffStateType : char { INSTRUMENT, TYPE, VISIBLE, INVISIBLE };
 
 //---------------------------------------------------------
 //   @@ StaffState

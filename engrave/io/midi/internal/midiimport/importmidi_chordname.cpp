@@ -35,11 +35,11 @@ import engrave.score.dom;
 using namespace engrave::score;
 
 namespace engrave::io::midi { namespace MidiChordName {
-int read_first_half(uchar byte) { return (byte >> 4) & 0xf; }
+int read_first_half(loia::u8 byte) { return (byte >> 4) & 0xf; }
 
-int read_second_half(uchar byte) { return byte & 0xf; }
+int read_second_half(loia::u8 byte) { return byte & 0xf; }
 
-loia::String read_chord_root(uchar byte) {
+loia::String read_chord_root(loia::u8 byte) {
     static constexpr loia::Array<loia::StrView, 7> inversions = {"bbb", "bb", "b", "", "#", "##", "###"};
     static constexpr loia::Array<loia::StrView, 8> notes = {"", "C", "D", "E", "F", "G", "A", "B"};
 
@@ -58,7 +58,7 @@ loia::String read_chord_root(uchar byte) {
     return chord_root;
 }
 
-loia::String read_chord_type(uchar chord_type_index) {
+loia::String read_chord_type(loia::u8 chord_type_index) {
     static constexpr loia::Array<loia::StrView, 35> chord_types = {
         "",  // Maj
         "6", // Maj6
@@ -109,7 +109,7 @@ loia::String read_chord_name(const MidiEvent &e) {
         return loia::String();
     }
 
-    const uchar *data = e.edata();
+    const loia::u8 *data = e.edata();
     if (data[0] != 0x43 || data[1] != 0x7B || data[2] != 0x01) {
         return loia::String();
     }

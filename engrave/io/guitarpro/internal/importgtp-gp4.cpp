@@ -771,7 +771,7 @@ bool GuitarPro4::read(IODevice *io) {
                 }
             } else {
                 drumset::init_guitar_pro_drumset();
-                instr->set_drumset(drumset::gp_drumset);
+                instr->set_drumset(drumset::gp_drumset());
             }
             staff->set_staff_type(Fraction(0, 1), *StaffType::preset(type));
         } else {

@@ -649,10 +649,10 @@ private:
 
 #if defined(__has_feature)
 #if __has_feature(address_sanitizer)
-#define MUSE_SLAB_POOL_ASAN
+#define ENGRAVE_SLAB_POOL_ASAN
 #endif
 #endif
-#if defined(__SANITIZE_ADDRESS__) || defined(MUSE_SLAB_POOL_ASAN)
+#if defined(__SANITIZE_ADDRESS__) || defined(ENGRAVE_SLAB_POOL_ASAN)
 extern "C" void __asan_poison_memory_region(void const volatile *addr, loia::usize size);
 extern "C" void __asan_unpoison_memory_region(void const volatile *addr, loia::usize size);
 #endif
@@ -678,13 +678,13 @@ struct SlabPool {
                 }
             }
         }
-        MUSE_DEBUG_ASSERT(in_flight_count_ == 0);
+        ENGRAVE_DEBUG_ASSERT(in_flight_count_ == 0);
         release_all_chunks();
     }
 
     template <typename... Args>
     loia::Pair<loia::u32, T *> emplace(Owner *owner, Args &&...args) {
-        MUSE_DEBUG_ASSERT(owner);
+        ENGRAVE_DEBUG_ASSERT(owner);
         const auto slot = acquire_slot();
         auto &chunk = *chunks_[slot / ChunkSize];
         const auto local = slot % ChunkSize;
@@ -717,10 +717,10 @@ struct SlabPool {
     }
 
     T *detach(loia::u32 slot) noexcept {
-        MUSE_DEBUG_ASSERT(slot < next_fresh_);
+        ENGRAVE_DEBUG_ASSERT(slot < next_fresh_);
         auto &chunk = *chunks_[slot / ChunkSize];
         const auto local = slot % ChunkSize;
-        MUSE_DEBUG_ASSERT(chunk.live_mask & bit(local));
+        ENGRAVE_DEBUG_ASSERT(chunk.live_mask & bit(local));
         chunk.live_mask &= ~bit(local);
         chunk.meta[local].owner = nullptr;
         --live_count_;
@@ -731,9 +731,9 @@ struct SlabPool {
     void finish_destroy(loia::u32 slot, T *ptr) noexcept {
         auto &chunk = *chunks_[slot / ChunkSize];
         const auto local = slot % ChunkSize;
-        MUSE_DEBUG_ASSERT(!(chunk.live_mask & bit(local)) && ptr == payload(chunk, local));
+        ENGRAVE_DEBUG_ASSERT(!(chunk.live_mask & bit(local)) && ptr == payload(chunk, local));
         loia::destroy_at(ptr);
-        MUSE_DEBUG_ASSERT(in_flight_count_ > 0);
+        ENGRAVE_DEBUG_ASSERT(in_flight_count_ > 0);
         --in_flight_count_;
         auto &storage = chunk.storage[local];
         poison(&storage, sizeof(storage));
@@ -821,13 +821,13 @@ private:
     }
 
     static void poison([[maybe_unused]] const void *address, [[maybe_unused]] loia::usize size) noexcept {
-#if defined(__SANITIZE_ADDRESS__) || defined(MUSE_SLAB_POOL_ASAN)
+#if defined(__SANITIZE_ADDRESS__) || defined(ENGRAVE_SLAB_POOL_ASAN)
         __asan_poison_memory_region(address, size);
 #endif
     }
 
     static void unpoison([[maybe_unused]] const void *address, [[maybe_unused]] loia::usize size) noexcept {
-#if defined(__SANITIZE_ADDRESS__) || defined(MUSE_SLAB_POOL_ASAN)
+#if defined(__SANITIZE_ADDRESS__) || defined(ENGRAVE_SLAB_POOL_ASAN)
         __asan_unpoison_memory_region(address, size);
 #endif
     }
@@ -870,7 +870,7 @@ private:
 };
 } // namespace engrave::base
 
-#undef MUSE_SLAB_POOL_ASAN
+#undef ENGRAVE_SLAB_POOL_ASAN
 
 // === logstream ===
 /*
@@ -959,7 +959,7 @@ private:
  */
 
 export namespace engrave::base::logger {
-enum class Level { Off, Normal, Debug, Full };
+enum struct Level { Off, Normal, Debug, Full };
 
 bool enabled(Level level);
 
@@ -1059,9 +1059,9 @@ private:
     static_assert(loia::is_enum_v<Enum>);
 
 public:
-    typedef loia::conditional_t<loia::is_unsigned_v<loia::underlying_type_t<Enum>>, unsigned int, signed int> Int;
+    using Int = loia::conditional_t<loia::is_unsigned_v<loia::underlying_type_t<Enum>>, unsigned int, signed int>;
 
-    typedef Enum enum_type;
+    using enum_type = Enum;
 
     constexpr inline Flags() : i(0) {}
 
@@ -1347,7 +1347,7 @@ inline T check_valid(T v, T def = T()) noexcept {
     } else {
         bool valid = !loia::is_nan(v) && !loia::is_inf(v);
         if (!valid) {
-            MUSE_DEBUG_ASSERT(!loia::is_nan(v) && !loia::is_inf(v));
+            ENGRAVE_DEBUG_ASSERT(!loia::is_nan(v) && !loia::is_inf(v));
             return def;
         }
         return v;
@@ -1520,7 +1520,7 @@ const T &max(const T &a, const NumberT<T> &b) {
 template <typename T>
 inline T divide(const T &dividend, const T &divisor) {
     if (is_zero(divisor)) {
-        MUSE_DEBUG_ASSERT(!is_zero(divisor));
+        ENGRAVE_DEBUG_ASSERT(!is_zero(divisor));
         return T();
     }
     return dividend / divisor;
@@ -1690,7 +1690,7 @@ inline Color blend_colors(const Color &c1, const Color &c2, float alpha) noexcep
  */
 
 export namespace engrave::base {
-enum class DateFormat {
+enum struct DateFormat {
     ISO_DATE,
 };
 
@@ -1869,7 +1869,7 @@ enum SpecialChar : char32_t {
     LAST_VALID_CODE_POINT = 0x10ffff,
 };
 
-enum class XmlEncoding {
+enum struct XmlEncoding {
     UNKNOWN,
     UTF_8,
     UTF_16LE,
@@ -2578,6 +2578,6 @@ template <class... Args>
 
 } // namespace engrave::base::text_ops
 
-#ifdef MUSE_SLAB_POOL_ASAN
-#undef MUSE_SLAB_POOL_ASAN
+#ifdef ENGRAVE_SLAB_POOL_ASAN
+#undef ENGRAVE_SLAB_POOL_ASAN
 #endif

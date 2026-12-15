@@ -730,7 +730,7 @@ static TablatureFretFont make_fret_font_preset(const loia::String &family, const
     return f;
 }
 
-static TablatureFretFont make_muse_score_fret_font_preset(const loia::String &family, const loia::String &display_name) {
+static TablatureFretFont make_tab_fret_font_preset(const loia::String &family, const loia::String &display_name) {
     // Create fret font from a specialist MuseScore tablature font
     TablatureFretFont f;
     f.family = family;
@@ -762,14 +762,14 @@ void StaffType::init_tab_fonts() {
     // keep displayName strings and the order/count of these presets unchanged:
     // saved scores reference a preset by displayName (<460) or by
     // positional index (>=460)
-    fret_fonts_ = loia::Vec<TablatureFretFont>::of(
-        make_fret_font_preset("FreeSans", "MuseScore Tab Sans"), make_fret_font_preset("FreeSerif", "MuseScore Tab Serif"),
-        make_muse_score_fret_font_preset("MuseScoreTabRenaiss", "MuseScore Tab Renaiss"),
-        make_muse_score_fret_font_preset("MuseScoreTabPhalese", "MuseScore Phalèse"),
-        make_muse_score_fret_font_preset("MuseScoreTabBonneuilDeVisee", "MuseScore Bonneuil-de Visée"),
-        make_muse_score_fret_font_preset("MuseScoreTabBonneuilGaultier", "MuseScore Bonneuil-Gaultier"),
-        make_muse_score_fret_font_preset("MuseScoreTabDowland", "MuseScore Dowland"),
-        make_muse_score_fret_font_preset("MuseScoreTabLuteDidactic", "MuseScore Lute Didactic"));
+    fret_fonts_ = loia::Vec<TablatureFretFont>::of(make_fret_font_preset("FreeSans", "MuseScore Tab Sans"),
+                                                   make_fret_font_preset("FreeSerif", "MuseScore Tab Serif"),
+                                                   make_tab_fret_font_preset("MuseScoreTabRenaiss", "MuseScore Tab Renaiss"),
+                                                   make_tab_fret_font_preset("MuseScoreTabPhalese", "MuseScore Phalèse"),
+                                                   make_tab_fret_font_preset("MuseScoreTabBonneuilDeVisee", "MuseScore Bonneuil-de Visée"),
+                                                   make_tab_fret_font_preset("MuseScoreTabBonneuilGaultier", "MuseScore Bonneuil-Gaultier"),
+                                                   make_tab_fret_font_preset("MuseScoreTabDowland", "MuseScore Dowland"),
+                                                   make_tab_fret_font_preset("MuseScoreTabLuteDidactic", "MuseScore Lute Didactic"));
 
     duration_fonts_ = loia::Vec<TablatureDurationFont>::of(
         make_duration_font_preset("MuseScoreTabModern", "MuseScore Tab Modern", 0.5_sp, 3.0_sp, 0.1_sp, DurationType::V_QUARTER),

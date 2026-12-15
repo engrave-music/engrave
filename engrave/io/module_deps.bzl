@@ -781,6 +781,7 @@ SRC_IMPORTS = {
             "engrave.io.guitarpro:drumset",
             "engrave.score.dom",
             "engrave.score.types",
+            "loia",
         ],
         "guitarpro/internal/importgtp-gp4.cpp": [
             "engrave.base",

@@ -209,7 +209,7 @@ inline const MeasureNumber *to_measure_number(const EngravingObject *e) {
 } // namespace engrave::score
 
 export namespace engrave::score {
-enum class MMRestRangeBracketType : unsigned char { BRACKETS, PARENTHESES, NONE };
+enum struct MMRestRangeBracketType : unsigned char { BRACKETS, PARENTHESES, NONE };
 
 struct MMRestRange : MeasureNumberBase {
 private:
@@ -249,7 +249,7 @@ private:
     DECLARE_CLASSOF(ElementType::REHEARSAL_MARK)
 
 public:
-    enum class Type : unsigned char { MAIN = 0, ADDITIONAL };
+    enum struct Type : unsigned char { MAIN = 0, ADDITIONAL };
 
     RehearsalMark(DummyParentOr<Segment> parent);
 
@@ -409,7 +409,7 @@ inline const StaveSharingLabel *to_stave_sharing_label(const EngravingObject *e)
 } // namespace engrave::score
 
 export namespace engrave::score {
-enum class TripletFeelType : unsigned char { NONE, TRIPLET_8TH, TRIPLET_16TH, DOTTED_8TH, DOTTED_16TH, SCOTTISH_8TH, SCOTTISH_16TH };
+enum struct TripletFeelType : unsigned char { NONE, TRIPLET_8TH, TRIPLET_16TH, DOTTED_8TH, DOTTED_16TH, SCOTTISH_8TH, SCOTTISH_16TH };
 
 //---------------------------------------------------------
 //   TripletFeel
@@ -453,7 +453,7 @@ inline const TripletFeel *to_triplet_feel(const EngravingObject *e) {
 } // namespace engrave::score
 
 export namespace engrave::score {
-enum class TempoTextType : signed char {
+enum struct TempoTextType : signed char {
     NORMAL,
     A_TEMPO,
     TEMPO_PRIMO,

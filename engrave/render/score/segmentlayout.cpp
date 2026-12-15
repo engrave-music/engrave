@@ -36,44 +36,35 @@ import :system;
 using namespace engrave::score::rendering::score;
 
 void SegmentLayout::layout_measure_independent_elements(const Segment &segment, track_idx_t track, const LayoutContext &ctx) {
-    LAYOUT_CALL() << segment.type_name() << "(" << segment.eid() << ")";
 
     if (segment.is_just_type(SegmentType::KEY_SIG)) {
         KeySig *ks = to_key_sig(segment.effective_element(track));
         if (ks) {
-            TLayout::layout_key_sig(ks, ks->mutldata(), ctx.conf()); // LD_INDEPENDENT
+            TLayout::layout_key_sig(ks, ks->mutldata(), ctx.conf());
         }
     } else if (segment.is_just_type(SegmentType::CLEF)) {
         Clef *cl = item_cast<Clef *>(segment.effective_element(track));
         if (cl) {
-            TLayout::layout_clef(cl, cl->mutldata(), ctx.conf()); // LD_INDEPENDENT
+            TLayout::layout_clef(cl, cl->mutldata(), ctx.conf());
         }
     } else if (segment.is_type(SegmentType::HEADER_CLEF)) {
         Clef *cl = item_cast<Clef *>(segment.effective_element(track));
         if (cl) {
-            TLayout::layout_clef(cl, cl->mutldata(), ctx.conf()); // LD_INDEPENDENT
+            TLayout::layout_clef(cl, cl->mutldata(), ctx.conf());
         }
     } else if (segment.is_type(SegmentType::TIME_SIG)) {
         TimeSig *ts = item_cast<TimeSig *>(segment.effective_element(track));
         if (ts) {
-            TLayout::layout_time_sig(ts, ts->mutldata(), ctx); // LD_INDEPENDENT
+            TLayout::layout_time_sig(ts, ts->mutldata(), ctx);
         }
     } else if (segment.is_type(SegmentType::AMBITUS)) {
         Ambitus *am = item_cast<Ambitus *>(segment.effective_element(track));
         if (am) {
-            TLayout::layout_ambitus(am, am->mutldata(), ctx); // LD_INDEPENDENT
+            TLayout::layout_ambitus(am, am->mutldata(), ctx);
         }
     } else if (segment.is_type(SegmentType::BAR_LINE)) {
         BarLine *bl = to_bar_line(segment.effective_element(track));
         if (bl) {
-            // check conditions (see TLayout::layoutBarLine)
-            {
-                for (const EngravingItem *e : bl->el()) {
-                    if (e->is_type(ElementType::ARTICULATION)) {
-                        LD_CONDITION(item_cast<const Articulation *>(e)->ldata()->sym_id.has_value());
-                    }
-                }
-            }
             TLayout::layout_bar_line(bl, bl->mutldata(), ctx);
         }
     }
@@ -81,7 +72,6 @@ void SegmentLayout::layout_measure_independent_elements(const Segment &segment, 
 
 void SegmentLayout::set_chord_mag(const Staff *staff, const Segment &segment, track_idx_t start_track, track_idx_t end_track,
                                   const LayoutConfiguration &conf) {
-    LAYOUT_CALL() << LAYOUT_ITEM_INFO(staff) << " " << segment.type_name() << "(" << segment.eid() << ")";
 
     IF_ASSERT_FAILED(segment.is_just_type(SegmentType::CHORD_REST)) { return; }
 
@@ -112,7 +102,6 @@ void SegmentLayout::set_chord_mag(const Staff *staff, const Segment &segment, tr
 }
 
 void SegmentLayout::check_staff_move_validity(const Segment &segment, track_idx_t start_track, track_idx_t end_track) {
-    LAYOUT_CALL() << segment.type_name() << "(" << segment.eid() << ")";
 
     IF_ASSERT_FAILED(segment.is_just_type(SegmentType::CHORD_REST)) { return; }
 
@@ -129,7 +118,6 @@ void SegmentLayout::check_staff_move_validity(const Segment &segment, track_idx_
 
 void SegmentLayout::layout_chord_drumset(const Staff *staff, const Segment &segment, track_idx_t start_track, track_idx_t end_track,
                                          const LayoutConfiguration &conf) {
-    LAYOUT_CALL() << LAYOUT_ITEM_INFO(staff) << " " << segment.type_name() << "(" << segment.eid() << ")";
 
     IF_ASSERT_FAILED(segment.is_just_type(SegmentType::CHORD_REST)) { return; }
 

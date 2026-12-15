@@ -13,13 +13,13 @@ import engrave.io.mscx;
 namespace engrave::io::musicxml {
 inline const int max_number_level = 16; // maximum number of overlapping MusicXML objects
 
-enum class MusicXmlExporterSoftware : char { DOLET6, DOLET8, DORICO, FINALE, NOTEFLIGHT, SIBELIUS, OTHER };
+enum struct MusicXmlExporterSoftware : char { DOLET6, DOLET8, DORICO, FINALE, NOTEFLIGHT, SIBELIUS, OTHER };
 
 //---------------------------------------------------------
 //   MusicXmlStartStop
 //---------------------------------------------------------
 
-enum class MusicXmlStartStop : char { NONE, START, STOP };
+enum struct MusicXmlStartStop : char { NONE, START, STOP };
 
 struct MusicXmlArpeggioDesc {
     engrave::score::Arpeggio *arp;
@@ -28,7 +28,7 @@ struct MusicXmlArpeggioDesc {
     inline MusicXmlArpeggioDesc(engrave::score::Arpeggio *arp, int no) : arp(arp), no(no) {}
 };
 
-typedef loia::BTreeMultiMap<int, MusicXmlArpeggioDesc> ArpeggioMap;
+using ArpeggioMap = loia::BTreeMultiMap<int, MusicXmlArpeggioDesc>;
 
 //---------------------------------------------------------
 //   MusicXmlInstrument
@@ -65,7 +65,7 @@ struct MusicXmlInstrument {
           notehead(engrave::score::NoteHeadGroup::HEAD_NORMAL), line(0), stem_direction(engrave::score::DirectionV::AUTO) {}
 };
 
-typedef loia::BTreeMap<loia::String, MusicXmlInstrument> MusicXmlInstruments;
+using MusicXmlInstruments = loia::BTreeMap<loia::String, MusicXmlInstrument>;
 
 struct MusicXmlIntervalList : loia::BTreeMap<engrave::score::Fraction, engrave::score::Interval> {
     inline MusicXmlIntervalList() {}
@@ -92,7 +92,7 @@ private:
 };
 
 struct MusicXmlLogger {
-    enum class Level : char { MXML_TRACE, MXML_INFO, MXML_ERROR };
+    enum struct Level : char { MXML_TRACE, MXML_INFO, MXML_ERROR };
 
     inline MusicXmlLogger() {}
 
@@ -142,8 +142,8 @@ extern const engrave::score::ChordDescription *harmony_from_xml(engrave::score::
 extern void set_harmony_root_tpc_from_function(engrave::score::HarmonyInfo *info, const engrave::score::Harmony *h, const loia::String &s,
                                                engrave::score::Key key);
 
-enum class MusicXmlTupletFlag : char { NONE = 0, STOP_PREVIOUS = 1, START_NEW = 2, ADD_CHORD = 4, STOP_CURRENT = 8 };
-typedef engrave::base::Flags<MusicXmlTupletFlag> MusicXmlTupletFlags;
+enum struct MusicXmlTupletFlag : char { NONE = 0, STOP_PREVIOUS = 1, START_NEW = 2, ADD_CHORD = 4, STOP_CURRENT = 8 };
+using MusicXmlTupletFlags = engrave::base::Flags<MusicXmlTupletFlag>;
 
 struct MusicXmlTupletState {
     MusicXmlTupletFlags determine_tuplet_action(const engrave::score::Fraction note_duration, const engrave::score::Fraction time_mod,
@@ -234,5 +234,5 @@ private:
     int voices_[engrave::score::max_staves]; // For every voice allocated on the staff, the voice number
 };
 
-typedef loia::BTreeMap<int, VoiceDesc> VoiceList;
+using VoiceList = loia::BTreeMap<int, VoiceDesc>;
 } // namespace engrave::io::musicxml

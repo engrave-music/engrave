@@ -31,7 +31,7 @@ import engrave.io.mscx;
 
 namespace engrave::io::guitarpro {
 struct ContiniousElementsBuilder {
-    enum class ImportType {
+    enum struct ImportType {
         NONE,
         LET_RING,
         PALM_MUTE,
@@ -91,7 +91,7 @@ struct ContiniousElementsBuilder {
      * @param elemExists indicates if element exists in imported file on current beat
      * @param subType is used when elements of same MU type with different subtypes can overlap each other (ex, vibrato)
      */
-    void build_continious_element(engrave::score::ChordRest *cr, engrave::score::ElementType mu_type, ImportType import_type,
+    void build_continious_element(engrave::score::ChordRest *cr, engrave::score::ElementType element_type, ImportType import_type,
                                   bool elem_exists, sub_type_t sub_type = 0);
     void notify_uncompleted_measure();
     void add_elements_to_score();
@@ -100,7 +100,7 @@ private:
 
     using track_idx_t = engrave::score::track_idx_t;
 
-    enum class ContiniousElementState {
+    enum struct ContiniousElementState {
         UNDEFINED = -1,
         CHORD_NO_ELEMENT,      // there is no imported type of element
         CONTINUE_CURRENT_LINE, // element exists on current beat and was before, line will be continued

@@ -532,9 +532,7 @@ loia::String EngravingFont::to_string(SymId id) const { return text_ops::from_uc
 
 bool EngravingFont::is_valid(SymId id) const { return sym(id).is_valid(); }
 
-bool EngravingFont::use_fallback_font(SymId id) const {
-    return MScore::use_fallback_font && !sym(id).is_valid() && !engraving_fonts()->is_fallback_font(this);
-}
+bool EngravingFont::use_fallback_font(SymId id) const { return !sym(id).is_valid() && !engraving_fonts()->is_fallback_font(this); }
 
 // =============================================
 // Symbol bounding box
@@ -704,7 +702,7 @@ void EngravingFont::draw(SymId id, Painter *painter, const SizeF &mag, const Poi
     }
 
     if (!sym.is_valid()) {
-        if (MScore::use_fallback_font && !engraving_fonts()->is_fallback_font(this)) {
+        if (!engraving_fonts()->is_fallback_font(this)) {
             engraving_fonts()->fallback_font()->draw(id, painter, mag, pos, angle);
         } else {
             LOGE() << "invalid sym: " << static_cast<loia::usize>(id);

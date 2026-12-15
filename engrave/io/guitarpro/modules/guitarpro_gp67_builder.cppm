@@ -12,8 +12,8 @@ namespace engrave::io::guitarpro {
 /// Builds the GP6/GP7 DOM model from a `score.gpif` XML payload. The XML parsing lives behind
 /// `struct Impl` (partition `:gp67_xml`), the only place that sees `loia.xml`.
 struct GP67DomBuilder {
-    enum class Version { GP6, GP7 };
-    enum class BuildStatus { OK, MALFORMED_XML, NO_ROOT_ELEMENT };
+    enum struct Version { GP6, GP7 };
+    enum struct BuildStatus { OK, MALFORMED_XML, NO_ROOT_ELEMENT };
 
     explicit GP67DomBuilder(Version version);
     ~GP67DomBuilder();

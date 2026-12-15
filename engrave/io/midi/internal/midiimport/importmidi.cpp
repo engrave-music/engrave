@@ -237,7 +237,7 @@ void MTrack::process_meta(int tick, const MidiEvent &mm) {
         LOGD("processMeta: no staff");
         return;
     }
-    const uchar *data = mm.edata();
+    const loia::u8 *data = mm.edata();
     Score *cs = staff->score();
 
     switch (mm.meta_type()) {
@@ -309,11 +309,7 @@ void MTrack::process_meta(int tick, const MidiEvent &mm) {
         case META_COPYRIGHT: cs->set_meta_tag("copyright", MidiCharset::convert_to_charset(MidiCharset::from_uchar(data))); break;
         case META_TIME_SIGNATURE: break; // added earlier
         case META_PORT_CHANGE: staff->part()->set_midi_channel(-1, (int) data[0]); break;
-        default:
-            if (MScore::debug_mode) {
-                LOGD("unknown meta type 0x%02x", mm.meta_type());
-            }
-            break;
+        default: break;
     }
 }
 
@@ -611,7 +607,7 @@ loia::BTreeMultiMap<int, MTrack> create_m_track_list(TimeSigMap *sigmap, const M
         //  - extract some information from track: program, min/max pitch
         for (const auto &i : t.events()) {
             const MidiEvent &e = i.second;
-            const auto tick = to_muse_score_ticks(i.first, track.division, track.is_division_in_tps);
+            const auto tick = to_score_ticks(i.first, track.division, track.is_division_in_tps);
             // remove time signature events
             if ((e.type() == ME_META) && (e.meta_type() == META_TIME_SIGNATURE)) {
                 Fraction ts = meta_time_signature(e);
@@ -628,7 +624,7 @@ loia::BTreeMultiMap<int, MTrack> create_m_track_list(TimeSigMap *sigmap, const M
             } else if (e.type() == ME_NOTE) {
                 has_notes = true;
                 const int pitch = e.pitch();
-                const auto len = to_muse_score_ticks(e.len(), track.division, track.is_division_in_tps);
+                const auto len = to_score_ticks(e.len(), track.division, track.is_division_in_tps);
                 MidiNote n;
                 n.pitch = pitch;
                 n.velo = e.velo();
@@ -851,7 +847,7 @@ void create_time_signatures(Score *score) {
 void process_meta(MTrack &mt, bool is_lyric) {
     for (const auto &ie : mt.mtrack->events()) {
         const MidiEvent &e = ie.second;
-        const auto tick = to_muse_score_ticks(ie.first, mt.division, mt.is_division_in_tps);
+        const auto tick = to_score_ticks(ie.first, mt.division, mt.is_division_in_tps);
         if ((e.type() == ME_META) && ((e.meta_type() == META_LYRIC) == is_lyric)) {
             mt.process_meta(tick.ticks(), e);
         }

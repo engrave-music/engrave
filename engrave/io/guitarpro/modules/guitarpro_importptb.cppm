@@ -183,7 +183,7 @@ private:
         int notes_count{0};
     };
 
-    typedef loia::Ring<PtBeat> tBeatList;
+    using tBeatList = loia::Ring<PtBeat>;
 
     struct PtTrack;
 

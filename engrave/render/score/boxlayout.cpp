@@ -63,8 +63,6 @@ void BoxLayout::layout_h_box(const HBox *item, HBox::LayoutData *ldata, const La
     if (item->ownership_parent() && item->ownership_parent()->is_v_box()) {
         const VBox *parent_v_box = to_v_box(item->ownership_parent());
 
-        LD_CONDITION(parent_v_box->ldata()->is_set_bbox());
-
         double x = parent_v_box->left_margin() * ::engrave::score::dpmm;
         double y = parent_v_box->top_margin() * ::engrave::score::dpmm;
         double w = item->absolute_from_spatium(item->box_width());
@@ -74,8 +72,6 @@ void BoxLayout::layout_h_box(const HBox *item, HBox::LayoutData *ldata, const La
         ldata->set_bbox(0.0, 0.0, w, h);
     } else if (item->system()) {
         const System *parent_system = item->system();
-
-        LD_CONDITION(parent_system->ldata()->is_set_bbox());
 
         if (!ldata->is_set_pos()) {
             ldata->set_pos(PointF());
@@ -96,8 +92,6 @@ void BoxLayout::layout_v_box(const VBox *item, VBox::LayoutData *ldata, const La
 
     if (item->system()) {
         const System *parent_system = item->system();
-
-        LD_CONDITION(parent_system->ldata()->is_set_bbox());
 
         ldata->set_bbox(0.0, 0.0, parent_system->ldata()->bbox().width(), item->absolute_from_spatium(item->box_height()));
     } else {
@@ -120,28 +114,6 @@ void BoxLayout::layout_v_box(const VBox *item, VBox::LayoutData *ldata, const La
         height_changed = true;
     }
 
-    if (box_auto_size && MScore::no_images) {
-        // adjustLayoutWithoutImages
-        double calculated_v_box_height = 0;
-        const int padding = item->size_is_spatium_dependent() ? ctx.conf().spatium() : ctx.conf().style().default_spatium();
-        const auto elist = item->el();
-        for (EngravingItem *e : elist) {
-            if (e->is_text()) {
-                Text *txt = to_text(e);
-                Text::LayoutData *txt_ld = txt->mutldata();
-
-                LD_CONDITION(txt_ld->is_set_bbox());
-
-                RectF bbox = txt_ld->bbox();
-                bbox.move_top(0.0);
-                txt_ld->set_bbox(bbox);
-                calculated_v_box_height += txt_ld->bbox().height() + padding;
-            }
-        }
-
-        ldata->set_height(calculated_v_box_height);
-        height_changed = true;
-    }
     if (height_changed) {
         for (EngravingItem *e : item->el()) {
             TLayout::layout_item(e, const_cast<LayoutContext &>(ctx));
@@ -152,9 +124,6 @@ void BoxLayout::layout_v_box(const VBox *item, VBox::LayoutData *ldata, const La
 }
 
 void BoxLayout::layout_f_box(const FBox *item, FBox::LayoutData *ldata, const LayoutContext &ctx) {
-    const System *parent_system = item->system();
-    LD_CONDITION(parent_system->ldata()->is_set_bbox());
-
     ldata->set_pos(PointF());
 
     loia::Vec<FretDiagram *> fret_diagrams;
@@ -295,8 +264,6 @@ void BoxLayout::layout_f_box(const FBox *item, FBox::LayoutData *ldata, const La
 
 void BoxLayout::layout_t_box(const TBox *item, TBox::LayoutData *ldata, const LayoutContext &ctx) {
     const System *parent_system = item->system();
-
-    LD_CONDITION(parent_system->ldata()->is_set_bbox());
 
     ldata->set_pos(PointF());
     ldata->set_bbox(0.0, 0.0, parent_system->ldata()->bbox().width(), 0);

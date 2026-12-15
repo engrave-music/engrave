@@ -565,7 +565,7 @@ void BeamLayout::break_cross_measure_beams(Measure *measure, LayoutContext &ctx)
     }
 }
 
-#define beamModeMid(a) (a == BeamMode::MID || a == BeamMode::BEGIN16 || a == BeamMode::BEGIN32)
+#define beam_mode_mid(a) (a == BeamMode::MID || a == BeamMode::BEGIN16 || a == BeamMode::BEGIN32)
 
 void BeamLayout::beam_grace_notes(LayoutContext &ctx, Chord *main_note, bool after) {
     ChordRest *a1 = 0; // start of (potential) beam
@@ -754,7 +754,7 @@ void BeamLayout::create_beams(LayoutContext &ctx, Measure *measure) {
             ChordRest *next_cr = (m ? m->find_chord_rest(next_tick, track) : nullptr);
             Beam *b = a1->beam();
             if (!(b && !b->rendered_elements().empty() && !b->has_all_rests() && b->rendered_elements().front() == a1 && next_cr &&
-                  beamModeMid(next_cr->beam_mode()))) {
+                  beam_mode_mid(next_cr->beam_mode()))) {
                 detach_beam_for_layout(a1, false);
             }
         }

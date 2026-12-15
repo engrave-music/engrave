@@ -458,7 +458,7 @@ static void compute_slur_pos_common(const EngravingItem *owner, ChordRest *scr, 
     const Chord::StemData *stem1 = sc && staff_has_stems ? sc->stem() : nullptr;
     const Chord::StemData *stem2 = ec && staff_has_stems ? ec->stem() : nullptr;
 
-    enum class SlurAnchor : char { NONE, STEM };
+    enum struct SlurAnchor : char { NONE, STEM };
     SlurAnchor sa1 = SlurAnchor::NONE;
     SlurAnchor sa2 = SlurAnchor::NONE;
     if (staff_has_stems) {

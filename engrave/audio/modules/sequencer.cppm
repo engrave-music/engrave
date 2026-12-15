@@ -48,7 +48,7 @@ inline bool is_dedup_eligible_cc(const midi::Event &event) {
            event.index() != static_cast<loia::u8>(midi::expression_controller);
 }
 
-enum class TimelineStream : loia::u8 {
+enum struct TimelineStream : loia::u8 {
     MAIN = 0,
     OFF = 1,
 };

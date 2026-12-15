@@ -128,9 +128,9 @@ struct ChordToken;
 struct Clef;
 struct ClefInfo;
 struct ClefList;
-enum class AccidentalType : unsigned char;
-enum class InstrumentNameType : char { LONG, SHORT };
-enum class InstrumentNameRole : char { STAFF, SHARED_STAFF, PART, GROUP };
+enum struct AccidentalType : unsigned char;
+enum struct InstrumentNameType : char { LONG, SHORT };
+enum struct InstrumentNameRole : char { STAFF, SHARED_STAFF, PART, GROUP };
 
 struct ClefTypeList {
     ClefType concert_clef = ClefType::G;
@@ -253,7 +253,6 @@ struct LyricsLineSegmentData;
 struct MMRest;
 struct MMRestRange;
 struct MScore;
-struct MScoreError;
 struct MStaff;
 struct MStyle;
 struct Marker;
@@ -436,5 +435,5 @@ struct WhammyBar;
 } // namespace engrave::score
 
 export namespace engrave::score {
-enum class ArticulationsUpdateMode : unsigned char { INSERT, REMOVE };
+enum struct ArticulationsUpdateMode : unsigned char { INSERT, REMOVE };
 } // namespace engrave::score

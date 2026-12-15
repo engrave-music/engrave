@@ -143,7 +143,7 @@ bool is_tied_for(const engrave::score::Segment *seg, engrave::score::track_idx_t
 bool is_tied_back(const engrave::score::Segment *seg, engrave::score::track_idx_t strack, engrave::score::voice_idx_t voice);
 
 struct TieStateMachine {
-    enum class State : char { UNTIED, TIED_FOR, TIED_BOTH, TIED_BACK };
+    enum struct State : char { UNTIED, TIED_FOR, TIED_BOTH, TIED_BACK };
 
     void add_seg(const engrave::score::Segment *seg, engrave::score::track_idx_t strack);
 

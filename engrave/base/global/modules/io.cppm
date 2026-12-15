@@ -288,8 +288,8 @@ export namespace engrave::base::io {
 // `stage` and `stage_units` report where a staged writer (the 4.70 export) is,
 // for the cancellation callback; they never change what is written.
 struct WriteBudget {
-    enum class Failure { NONE, LIMIT, CANCELLED };
-    enum class Stage : loia::u8 { NONE, CONVERTING, SERIALIZING };
+    enum struct Failure { NONE, LIMIT, CANCELLED };
+    enum struct Stage : loia::u8 { NONE, CONVERTING, SERIALIZING };
     loia::Optional<loia::u64> output;
     loia::Optional<loia::u64> working;
     loia::Optional<loia::u64> archive_entry;

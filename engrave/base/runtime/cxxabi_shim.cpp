@@ -22,7 +22,7 @@
 #endif
 
 namespace std {
-enum class align_val_t : __SIZE_TYPE__ {};
+enum struct align_val_t : __SIZE_TYPE__ {};
 
 struct nothrow_t {
     explicit nothrow_t() = default;

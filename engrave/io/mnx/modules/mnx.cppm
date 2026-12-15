@@ -40,7 +40,7 @@ struct MnxExporter {
                                                                      const engrave::score::Measure *measure);
 
 private:
-    enum class ContentContext { SEQUENCE, GRACE, TUPLET, TREMOLO };
+    enum struct ContentContext { SEQUENCE, GRACE, TUPLET, TREMOLO };
 
     struct ExportContext {
         inline ExportContext(const engrave::score::Part *part_in, const engrave::score::Measure *measure_in,

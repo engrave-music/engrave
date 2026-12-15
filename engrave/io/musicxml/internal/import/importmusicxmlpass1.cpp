@@ -1021,8 +1021,6 @@ static void resize_title_box(VBox *vbox) {
             Text *txt = to_text(e);
             Text::LayoutData *txt_ld = txt->mutldata();
 
-            LD_CONDITION(txt_ld->is_set_bbox());
-
             RectF bbox = txt_ld->bbox();
             bbox.move_top(0.0);
             txt_ld->set_bbox(bbox);
@@ -1528,11 +1526,6 @@ void MusicXmlParserPass1::identification() {
                 } else {
                     e_.skip_current_element();
                 }
-            }
-            // _score->setMetaTag("encoding", _e.readText()); works with DOM but not with pull parser
-            // temporarily fake the encoding tag (compliant with DOM parser) to help the autotester
-            if (MScore::debug_mode) {
-                score_->set_meta_tag("encoding", "MuseScore 0.7.02007-09-10");
             }
         } else if (e_.name() == "source") {
             score_->set_meta_tag("source", e_.read_text());
@@ -2688,14 +2681,14 @@ void MusicXmlParserPass1::measure(const loia::String &part_id, const Fraction c_
     logger_->log_debug_trace("MusicXmlParserPass1::measure", &e_);
     loia::String number = e_.attribute("number");
 
-    Fraction m_time; // current time stamp within measure
-    Fraction m_dura; // current total measure duration
+    Fraction measure_time; // current time stamp within measure
+    Fraction measure_dura; // current total measure duration
     vod.new_measure();
     MusicXmlTupletStates tuplet_states;
 
     while (e_.read_next_start_element()) {
         if (e_.name() == "attributes") {
-            attributes(part_id, c_time + m_time);
+            attributes(part_id, c_time + measure_time);
         } else if (e_.name() == "barline") {
             e_.skip_current_element(); // skip but don't log
         } else if (e_.name() == "note") {
@@ -2703,41 +2696,41 @@ void MusicXmlParserPass1::measure(const loia::String &part_id, const Fraction c_
             Fraction dura;
             Fraction missing_curr;
             // note: chord and grace note handling done in note()
-            note(part_id, c_time + m_time, missing_prev, dura, missing_curr, vod, tuplet_states);
+            note(part_id, c_time + measure_time, missing_prev, dura, missing_curr, vod, tuplet_states);
             if (missing_prev.is_valid()) {
-                m_time += missing_prev;
+                measure_time += missing_prev;
             }
             if (dura.is_valid()) {
-                m_time += dura;
+                measure_time += dura;
             }
             if (missing_curr.is_valid()) {
-                m_time += missing_curr;
+                measure_time += missing_curr;
             }
-            if (m_time > m_dura) {
-                m_dura = m_time;
+            if (measure_time > measure_dura) {
+                measure_dura = measure_time;
             }
         } else if (e_.name() == "forward") {
             Fraction dura;
             forward(dura);
             if (dura.is_valid()) {
-                m_time += dura;
-                if (m_time > m_dura) {
-                    m_dura = m_time;
+                measure_time += dura;
+                if (measure_time > measure_dura) {
+                    measure_dura = measure_time;
                 }
             }
         } else if (e_.name() == "backup") {
             Fraction dura;
             backup(dura);
             if (dura.is_valid()) {
-                if (dura <= m_time) {
-                    m_time -= dura;
+                if (dura <= measure_time) {
+                    measure_time -= dura;
                 } else {
                     logger_->log_error("backup beyond measure start", &e_);
-                    m_time.set(0, 1);
+                    measure_time.set(0, 1);
                 }
             }
         } else if (e_.name() == "direction") {
-            direction(part_id, c_time + m_time);
+            direction(part_id, c_time + measure_time);
         } else if (e_.name() == "harmony") {
             e_.skip_current_element(); // skip but don't log
         } else if (e_.name() == "print") {
@@ -2755,24 +2748,24 @@ void MusicXmlParserPass1::measure(const loia::String &part_id, const Fraction c_
     copy_overlap_data(vod, parts_[part_id].voicelist);
 
     // measure duration fixups
-    m_dura.reduce();
+    measure_dura.reduce();
 
     // fix for PDFtoMusic Pro v1.3.0d Build BF4E and PlayScore / ReadScoreLib Version 3.11
     // which sometimes generate empty measures
     // if no valid length found and length according to time signature is known,
     // use length according to time signature
-    if (m_dura.is_zero() && time_sig_dura_.is_valid() && time_sig_dura_ > Fraction(0, 1)) {
-        m_dura = time_sig_dura_;
+    if (measure_dura.is_zero() && time_sig_dura_.is_valid() && time_sig_dura_ > Fraction(0, 1)) {
+        measure_dura = time_sig_dura_;
     }
     // if no valid length found and time signature is unknown, use default
-    if (m_dura.is_zero() && !time_sig_dura_.is_valid()) {
-        m_dura = Fraction(4, 4);
+    if (measure_dura.is_zero() && !time_sig_dura_.is_valid()) {
+        measure_dura = Fraction(4, 4);
     }
 
     // if necessary, round up to an integral number of 1/128th,
     // to comply with MuseScores actual measure length constraints
-    Fraction length = m_dura * Fraction(128, 1);
-    Fraction corrected_length = m_dura;
+    Fraction length = measure_dura * Fraction(128, 1);
+    Fraction corrected_length = measure_dura;
     length.reduce();
     if (length.denominator() != 1) {
         Fraction round_down = Fraction(length.numerator() / length.denominator(), 128);
@@ -2782,28 +2775,29 @@ void MusicXmlParserPass1::measure(const loia::String &part_id, const Fraction c_
         // by an amount smaller than the minimum division resolution
         // in that case, round down (rounding errors have possibly occurred),
         // otherwise, round up
-        if ((divs_ > 0) && ((m_dura - round_down) < Fraction(1, 4 * divs_))) {
+        if ((divs_ > 0) && ((measure_dura - round_down) < Fraction(1, 4 * divs_))) {
             logger_->log_error(
-                engrave::base::text_ops::arg("rounding down measure duration %1 to %2", m_dura.to_string(), round_down.to_string()), &e_);
+                engrave::base::text_ops::arg("rounding down measure duration %1 to %2", measure_dura.to_string(), round_down.to_string()),
+                &e_);
             corrected_length = round_down;
         } else {
             logger_->log_error(
-                engrave::base::text_ops::arg("rounding up measure duration %1 to %2", m_dura.to_string(), round_up.to_string()), &e_);
+                engrave::base::text_ops::arg("rounding up measure duration %1 to %2", measure_dura.to_string(), round_up.to_string()), &e_);
             corrected_length = round_up;
         }
-        m_dura = corrected_length;
+        measure_dura = corrected_length;
     }
 
     // set measure duration to a suitable value given the time signature
     if (time_sig_dura_.is_valid() && time_sig_dura_ > Fraction(0, 1)) {
         int btp = time_sig_dura_.denominator();
         if (btp > 0) {
-            m_dura = measure_duration_as_fraction(m_dura, btp);
+            measure_dura = measure_duration_as_fraction(measure_dura, btp);
         }
     }
 
     // set return value(s)
-    mdur = m_dura;
+    mdur = measure_dura;
 
     // set measure number and duration
     parts_[part_id].add_measure_number_and_duration(number, mdur);

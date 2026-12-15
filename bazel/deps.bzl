@@ -15,12 +15,12 @@ def _engrave_config_impl(rctx):
     # so build outputs stay independent of where (or in which worktree) the engine is checked out.
     source_root = str(rctx.path(rctx.attr.version_cmake).dirname).replace("\\", "/")
     version_text = rctx.read(rctx.attr.version_cmake)
-    major = _parse_cmake_var(version_text, "MUSE_APP_VERSION_MAJOR", "5")
-    minor = _parse_cmake_var(version_text, "MUSE_APP_VERSION_MINOR", "0")
-    patch = _parse_cmake_var(version_text, "MUSE_APP_VERSION_PATCH", "0")
-    human = _parse_cmake_var(version_text, "MUSE_APP_NAME_HUMAN_READABLE", "Engrave")
-    machine = _parse_cmake_var(version_text, "MUSE_APP_NAME_MACHINE_READABLE", "Engrave")
-    label = _parse_cmake_var(version_text, "MUSE_APP_VERSION_LABEL", "")
+    major = _parse_cmake_var(version_text, "ENGRAVE_APP_VERSION_MAJOR", "5")
+    minor = _parse_cmake_var(version_text, "ENGRAVE_APP_VERSION_MINOR", "0")
+    patch = _parse_cmake_var(version_text, "ENGRAVE_APP_VERSION_PATCH", "0")
+    human = _parse_cmake_var(version_text, "ENGRAVE_APP_NAME_HUMAN_READABLE", "Engrave")
+    machine = _parse_cmake_var(version_text, "ENGRAVE_APP_NAME_MACHINE_READABLE", "Engrave")
+    label = _parse_cmake_var(version_text, "ENGRAVE_APP_VERSION_LABEL", "")
 
     revision = rctx.os.environ.get("ENGRAVE_GIT_REVISION", "").strip()
     if not revision:
@@ -31,16 +31,16 @@ def _engrave_config_impl(rctx):
                 revision = sha[:7]
 
     base_lines = [
-        '#define MUSE_APP_BUILD_NUMBER "1"',
-        '#define MUSE_APP_NAME_HUMAN_READABLE "%s"' % human,
-        '#define MUSE_APP_NAME_MACHINE_READABLE "%s"' % machine,
-        '#define MUSE_APP_VERSION "%s.%s.%s"' % (major, minor, patch),
-        '#define MUSE_APP_VERSION_MAJOR "%s"' % major,
-        '#define MUSE_APP_VERSION_MINOR "%s"' % minor,
-        '#define MUSE_APP_VERSION_PATCH "%s"' % patch,
+        '#define ENGRAVE_APP_BUILD_NUMBER "1"',
+        '#define ENGRAVE_APP_NAME_HUMAN_READABLE "%s"' % human,
+        '#define ENGRAVE_APP_NAME_MACHINE_READABLE "%s"' % machine,
+        '#define ENGRAVE_APP_VERSION "%s.%s.%s"' % (major, minor, patch),
+        '#define ENGRAVE_APP_VERSION_MAJOR "%s"' % major,
+        '#define ENGRAVE_APP_VERSION_MINOR "%s"' % minor,
+        '#define ENGRAVE_APP_VERSION_PATCH "%s"' % patch,
     ]
     if label:
-        base_lines.append('#define MUSE_APP_VERSION_LABEL "%s"' % label)
+        base_lines.append('#define ENGRAVE_APP_VERSION_LABEL "%s"' % label)
 
     revision_decl = """\
 #ifdef __cplusplus
@@ -51,7 +51,7 @@ const char *engrave_app_revision(void);
 """
 
     release_header = "\n".join(sorted(base_lines)) + "\n\n" + revision_decl
-    unstable_header = "\n".join(sorted(base_lines + ["#define MUSE_APP_UNSTABLE 1"])) + "\n\n" + revision_decl
+    unstable_header = "\n".join(sorted(base_lines + ["#define ENGRAVE_APP_UNSTABLE 1"])) + "\n\n" + revision_decl
 
     rctx.file("release/engrave_version.h", release_header)
     rctx.file("unstable/engrave_version.h", unstable_header)

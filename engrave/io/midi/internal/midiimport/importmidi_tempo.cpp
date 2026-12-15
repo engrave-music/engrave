@@ -54,7 +54,7 @@ double find_basic_tempo(const loia::BTreeMultiMap<int, MTrack> &tracks, bool is_
         for (const auto &ie : track.second.mtrack->events()) {
             const MidiEvent &e = ie.second;
             if (e.type() == ME_META && e.meta_type() == META_TEMPO) {
-                const uchar *data = (uchar *) e.edata();
+                const loia::u8 *data = (loia::u8 *) e.edata();
                 const unsigned tempo = data[2] + (data[1] << 8) + (data[0] << 16);
                 return 1000000.0 / double(tempo);
             }
@@ -132,8 +132,8 @@ static void apply_all_tempo_events(const loia::BTreeMultiMap<int, MTrack> &track
             for (const auto &ie : track.second.mtrack->events()) {
                 const MidiEvent &e = ie.second;
                 if (e.type() == ME_META && e.meta_type() == META_TEMPO) {
-                    const auto tick = to_muse_score_ticks(ie.first, track.second.division, false);
-                    const uchar *data = (uchar *) e.edata();
+                    const auto tick = to_score_ticks(ie.first, track.second.division, false);
+                    const loia::u8 *data = (loia::u8 *) e.edata();
                     const unsigned tempo = data[2] + (data[1] << 8) + (data[0] << 16);
                     const double beats_per_second = round_tempo ? round_to_bpm(1000000.0 / tempo) : (1000000.0 / tempo);
                     tempo_events.emplace(tick.ticks(), beats_per_second);

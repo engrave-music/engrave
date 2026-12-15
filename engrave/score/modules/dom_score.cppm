@@ -179,15 +179,15 @@ int normalize_measure_number(Measure &measure, int number);
 // Returns whether the cross-measure change requires a stem refresh.
 bool normalize_cross_measure(Chord &chord, bool enabled);
 
-enum class GuitarBendType : unsigned char;
+enum struct GuitarBendType : unsigned char;
 
-enum class BeatType : unsigned char;
-enum class NoteType : unsigned char;
-enum class SegmentType;
-enum class OttavaType : unsigned char;
-enum class Prefer : char;
-enum class AccidentalType : unsigned char;
-enum class SystemDividerType : unsigned char;
+enum struct BeatType : unsigned char;
+enum struct NoteType : unsigned char;
+enum struct SegmentType;
+enum struct OttavaType : unsigned char;
+enum struct Prefer : char;
+enum struct AccidentalType : unsigned char;
+enum struct SystemDividerType : unsigned char;
 
 // A cache that follows the committed changes of a master score (the playback
 // model). MasterScore calls it synchronously, in registration order, when a

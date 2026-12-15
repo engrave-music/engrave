@@ -37,7 +37,6 @@ using namespace engrave::score;
 using namespace engrave::score::rendering::score;
 
 void ScorePageViewLayout::init_layout_context(const Score *score, LayoutContext &ctx, const Fraction &stick, const Fraction &etick) {
-    LAYOUT_CALL();
 
     LayoutState &state = ctx.mut_state();
 
@@ -125,7 +124,6 @@ void ScorePageViewLayout::init_layout_context(const Score *score, LayoutContext 
 }
 
 void ScorePageViewLayout::prepare_score(Score *score, const LayoutContext &ctx) {
-    LAYOUT_CALL();
 
     if (!ctx.state().is_layout_all() && ctx.state().cur_system()) {
         system_idx_t system_index = engrave::base::index_of(score->systems(), ctx.state().cur_system());
@@ -161,9 +159,6 @@ void ScorePageViewLayout::layout_page_view(Score *score, LayoutContext &ctx, con
         }
     } returns_reusable_systems{score, ctx.mut_state().system_list()};
 
-    LAYOUT_CALL_CLEAR();
-    LAYOUT_CALL();
-
     init_layout_context(score, ctx, stick, etick);
 
     prepare_score(score, ctx);
@@ -175,12 +170,9 @@ void ScorePageViewLayout::layout_page_view(Score *score, LayoutContext &ctx, con
     do_layout(ctx);
 
     layout_finished(score, ctx);
-
-    LAYOUT_CALL_PRINT();
 }
 
 void ScorePageViewLayout::do_layout(LayoutContext &ctx) {
-    LAYOUT_CALL();
 
     LayoutState &state = ctx.mut_state();
     MeasureLayout::get_next_measure(ctx);
@@ -213,7 +205,6 @@ void ScorePageViewLayout::do_layout(LayoutContext &ctx) {
 }
 
 void ScorePageViewLayout::layout_finished(Score *score, LayoutContext &ctx) {
-    LAYOUT_CALL();
 
     LayoutState &state = ctx.mut_state();
 
@@ -243,15 +234,7 @@ void ScorePageViewLayout::layout_finished(Score *score, LayoutContext &ctx) {
     }
 }
 
-void ScorePageViewLayout::layout_headers_footers(LayoutContext &ctx) {
-
-    LAYOUT_CALL_CLEAR();
-    LAYOUT_CALL();
-
-    do_layout_headers_footers(ctx);
-
-    LAYOUT_CALL_PRINT();
-}
+void ScorePageViewLayout::layout_headers_footers(LayoutContext &ctx) { do_layout_headers_footers(ctx); }
 
 void ScorePageViewLayout::do_layout_headers_footers(LayoutContext &ctx) {
     for (const auto &page : ctx.dom().pages()) {

@@ -5,5 +5,5 @@ module;
 module engrave.api.internal;
 
 namespace engrave::runtime {
-const char *engine_version() { return MUSE_APP_VERSION; }
+const char *engine_version() { return ENGRAVE_APP_VERSION; }
 } // namespace engrave::runtime

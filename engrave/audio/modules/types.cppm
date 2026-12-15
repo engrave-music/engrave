@@ -106,9 +106,9 @@ struct OutputSpec {
     loia::String dump() const;
 };
 
-enum class SoundTrackType { UNDEFINED = -1, MP3, OGG, FLAC, WAV };
+enum struct SoundTrackType { UNDEFINED = -1, MP3, OGG, FLAC, WAV };
 
-enum class AudioSampleFormat { UNDEFINED = 0, INT16, INT24, FLOAT32 };
+enum struct AudioSampleFormat { UNDEFINED = 0, INT16, INT24, FLOAT32 };
 
 struct SoundTrackFormat {
     SoundTrackType type = SoundTrackType::UNDEFINED;
@@ -229,7 +229,7 @@ inline constexpr char fluid_soundfont_type_name[] = "FluidSoundfont";
 inline constexpr char native_effect_type_name[] = "NativeEffect";
 
 // Engine-internal routing enum, distinct from the opaque audioplugins::PluginType string.
-enum class AudioResourceType {
+enum struct AudioResourceType {
     UNDEFINED = -1,
     FLUID_SOUNDFONT,
     VST_PLUGIN,
@@ -251,13 +251,13 @@ inline bool has_native_editor_support(const AudioResourceMeta &meta) {
 
 inline const AudioResourceId muse_reverb_id("Muse Reverb");
 
-enum class AudioFxType {
+enum struct AudioFxType {
     UNDEFINED = -1,
     VST_FX,
     MUSE_FX,
 };
 
-enum class AudioFxCategory {
+enum struct AudioFxCategory {
     UNDEFINED = -1,
     FX_EQUALIZER,
     FX_ANALYZER,
@@ -338,7 +338,7 @@ struct ControlParams {
     }
 };
 
-enum class AudioSourceType { UNDEFINED = -1, FLUID, VSTI, MUSE_SAMPLER };
+enum struct AudioSourceType { UNDEFINED = -1, FLUID, VSTI, MUSE_SAMPLER };
 
 inline AudioSourceType source_type_from_resource_type(const engrave::base::audioplugins::PluginType &meta_type) {
     switch (resource_type_from_string(meta_type)) {
@@ -387,7 +387,7 @@ struct AutomatedControlParams {
     balance_t balance = 0.f;
 };
 
-enum class PlaybackStatus { STOPPED = 0, PAUSED, RUNNING };
+enum struct PlaybackStatus { STOPPED = 0, PAUSED, RUNNING };
 
 using AudioDeviceID = loia::String;
 
@@ -418,7 +418,7 @@ struct SoundPreset {
 
 using SoundPresetList = loia::Vec<SoundPreset>;
 
-enum class ProcessMode { UNDEFINED = 0, IDLE, PLAYING, PLAYING_OFFLINE };
+enum struct ProcessMode { UNDEFINED = 0, IDLE, PLAYING, PLAYING_OFFLINE };
 
 loia::String to_string(ProcessMode mode);
 
@@ -459,7 +459,7 @@ enum SaveSoundTrackStage {
 };
 
 struct TransportEvent {
-    enum class Type : unsigned char {
+    enum struct Type : unsigned char {
         UNKNOWN = 0,
         PLAY,
         PAUSE,

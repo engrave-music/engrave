@@ -25,7 +25,7 @@ export module engrave.score.types.symid;
 import loia;
 
 export namespace engrave::score {
-enum class SmuflAnchorId : unsigned char {
+enum struct SmuflAnchorId : unsigned char {
     STEM_DOWN_NW,
     STEM_UP_SE,
     STEM_DOWN_SW,
@@ -65,7 +65,7 @@ enum class SmuflAnchorId : unsigned char {
 //   SymId
 //    must be in sync with s_symNames in symnames.cpp
 //---------------------------------------------------------
-enum class SymId {
+enum struct SymId {
     NO_SYM,
 
     // DO NOT edit the SMuFL standard symbol IDs (see below) manually!

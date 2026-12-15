@@ -34,7 +34,7 @@ using namespace engrave::base;
 using namespace engrave::base::io;
 
 struct Edit {
-    enum class Type {
+    enum struct Type {
         EQUAL,
         DELETE,
         INSERT,

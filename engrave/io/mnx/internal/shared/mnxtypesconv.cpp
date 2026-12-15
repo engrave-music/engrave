@@ -48,7 +48,7 @@ const auto articulation_anchor_table = [] {
 }();
 } // namespace
 
-ArticulationAnchor to_muse_score_articulation_anchor(model::Orientation orient) {
+ArticulationAnchor to_score_articulation_anchor(model::Orientation orient) {
     return engrave::base::value(::engrave::io::mnx::articulation_anchor_table, orient, ArticulationAnchor::AUTO);
 }
 
@@ -82,7 +82,7 @@ const auto bar_line_type_table = [] {
 }();
 } // namespace
 
-BarLineType to_muse_score_bar_line_type(model::BarlineType blt) {
+BarLineType to_score_bar_line_type(model::BarlineType blt) {
     return engrave::base::value(::engrave::io::mnx::bar_line_type_table, blt, BarLineType::NORMAL);
 }
 
@@ -106,7 +106,7 @@ loia::Optional<model::TimeSignatureDisplay> to_mnx_time_signature_display(TimeSi
     return loia::nullopt;
 }
 
-TimeSigType to_muse_score_time_sig_type(loia::Optional<model::TimeSignatureDisplay> display) {
+TimeSigType to_score_time_sig_type(loia::Optional<model::TimeSignatureDisplay> display) {
     if (!display) {
         return TimeSigType::NORMAL;
     }
@@ -257,7 +257,7 @@ loia::Optional<model::Pitch> to_mnx_pitch(const Note *note) {
     return pitch;
 }
 
-BeamMode to_muse_score_beam_mode(int lowest_beam_start) {
+BeamMode to_score_beam_mode(int lowest_beam_start) {
     static const auto beam_mode_table = [] {
         using Map = loia::HashMap<int, BeamMode>;
         const Map::value_type entries[] = {
@@ -284,7 +284,7 @@ const auto layout_symbol_table = [] {
 }();
 } // namespace
 
-BracketType to_muse_score_bracket_type(model::StaffSymbol lys) {
+BracketType to_score_bracket_type(model::StaffSymbol lys) {
     return engrave::base::value(::engrave::io::mnx::layout_symbol_table, lys, BracketType::NO_BRACKET);
 }
 
@@ -306,7 +306,7 @@ const auto breath_mark_table = [] {
 }();
 } // namespace
 
-SymId to_muse_score_breath_mark_sym(const loia::Optional<loia::String> &br_sym) {
+SymId to_score_breath_mark_sym(const loia::Optional<loia::String> &br_sym) {
     return engrave::base::value(::engrave::io::mnx::breath_mark_table, br_sym ? br_sym->view() : loia::StrView("comma"),
                                 SymId::BREATH_MARK_COMMA);
 }
@@ -477,7 +477,7 @@ loia::Optional<MnxDynamicMapping> to_mnx_dynamic_from_sym_ids(loia::Span<const e
     return to_mnx_dynamic_from_letters(letters);
 }
 
-loia::Optional<DynamicType> to_muse_score_dynamic_type(const MnxDynamicMapping &mapping) {
+loia::Optional<DynamicType> to_score_dynamic_type(const MnxDynamicMapping &mapping) {
     if (!mapping.value) {
         return loia::nullopt;
     }
@@ -499,7 +499,7 @@ loia::Optional<DynamicType> to_muse_score_dynamic_type(const MnxDynamicMapping &
     return loia::nullopt;
 }
 
-loia::Vec<loia::String> to_muse_score_dynamic_glyph_names(model::DynamicValue value) {
+loia::Vec<loia::String> to_score_dynamic_glyph_names(model::DynamicValue value) {
     // Every MNX dynamic value is a run of p/m/f/n, so the SMuFL glyphs follow from the
     // characters of its JSON representation.
     static const auto glyph_names = [] {
@@ -522,7 +522,7 @@ loia::Vec<loia::String> to_muse_score_dynamic_glyph_names(model::DynamicValue va
     return result;
 }
 
-loia::StrView to_muse_score_dynamic_glyph_name(model::DynamicPrefix prefix) {
+loia::StrView to_score_dynamic_glyph_name(model::DynamicPrefix prefix) {
     switch (prefix) {
         case model::DynamicPrefix::NONE: return {};
         case model::DynamicPrefix::R: return "dynamicRinforzando";
@@ -531,7 +531,7 @@ loia::StrView to_muse_score_dynamic_glyph_name(model::DynamicPrefix prefix) {
     return {};
 }
 
-loia::StrView to_muse_score_dynamic_glyph_name(model::DynamicSuffix suffix) {
+loia::StrView to_score_dynamic_glyph_name(model::DynamicSuffix suffix) {
     switch (suffix) {
         case model::DynamicSuffix::NONE: return {};
         case model::DynamicSuffix::Z: return "dynamicZ";
@@ -555,15 +555,15 @@ const auto dura_type_table = [] {
 }();
 } // namespace
 
-DurationType to_muse_score_duration_type(model::NoteValueBase nvb) {
+DurationType to_score_duration_type(model::NoteValueBase nvb) {
     return engrave::base::value(::engrave::io::mnx::dura_type_table, nvb, DurationType::V_INVALID);
 }
 
-TDuration to_muse_score_duration(const model::NoteValue &nv) {
+TDuration to_score_duration(const model::NoteValue &nv) {
     if (nv.dots_or_default() > ::engrave::score::max_dots) {
         return TDuration(); // invalid
     }
-    return TDuration(DurationTypeWithDots(to_muse_score_duration_type(nv.base), nv.dots_or_default()));
+    return TDuration(DurationTypeWithDots(to_score_duration_type(nv.base), nv.dots_or_default()));
 }
 
 loia::Optional<model::NoteValue> to_mnx_note_value(const TDuration &duration) {
@@ -595,7 +595,7 @@ const auto sym_id_to_fermata_sym = [] {
 }();
 } // namespace
 
-SymId to_muse_score_fermata_sym_id(const model::FermataSymbol fermata_symbol) {
+SymId to_score_fermata_sym_id(const model::FermataSymbol fermata_symbol) {
     return engrave::base::value(::engrave::io::mnx::sym_id_to_fermata_sym, fermata_symbol, SymId::FERMATA_ABOVE);
 }
 
@@ -651,7 +651,7 @@ model::FermataSymbol to_mnx_fermata_symbol(SymId sym) {
 }
 
 /// @todo Grow these translations as MNX grows its jump types.
-loia::Optional<JumpType> to_muse_score_jump_type(model::JumpType jt) {
+loia::Optional<JumpType> to_score_jump_type(model::JumpType jt) {
     switch (jt) {
         case model::JumpType::DSALFINE: return JumpType::DS_AL_FINE;
         case model::JumpType::SEGNO: return JumpType::DSS;
@@ -680,7 +680,7 @@ const auto line_type_table = [] {
 }();
 } // namespace
 
-LyricsSyllabic to_muse_score_lyrics_syllabic(model::EventLyricLineType llt) {
+LyricsSyllabic to_score_lyrics_syllabic(model::EventLyricLineType llt) {
     return engrave::base::value(::engrave::io::mnx::line_type_table, llt, LyricsSyllabic::SINGLE);
 }
 
@@ -703,7 +703,7 @@ const auto ottava_type_table = [] {
 }();
 } // namespace
 
-OttavaType to_muse_score_ottava_type(model::OttavaAmount ottava_amount) {
+OttavaType to_score_ottava_type(model::OttavaAmount ottava_amount) {
     return engrave::base::value(::engrave::io::mnx::ottava_type_table, ottava_amount, OttavaType::OTTAVA_8VA);
 }
 
@@ -712,7 +712,7 @@ loia::Optional<model::OttavaAmount> to_mnx_ottava_amount(OttavaType ottava_type)
 }
 
 // As written, unreduced (mnxdom kept 2/8 as 2/8).
-Fraction to_muse_score_r_tick(const model::RhythmicPosition &position) {
+Fraction to_score_r_tick(const model::RhythmicPosition &position) {
     return Fraction(position.fraction.numerator, position.fraction.denominator);
 }
 
@@ -729,7 +729,7 @@ const auto tremolo_type_table = [] {
 }();
 } // namespace
 
-TremoloType to_muse_score_tremolo_type(int number_of_beams) {
+TremoloType to_score_tremolo_type(int number_of_beams) {
     return engrave::base::value(::engrave::io::mnx::tremolo_type_table, number_of_beams, TremoloType::INVALID_TREMOLO);
 }
 
@@ -749,7 +749,7 @@ const auto slur_style_table = [] {
 }();
 } // namespace
 
-SlurStyleType to_muse_score_slur_style_type(model::LineType line_type) {
+SlurStyleType to_score_slur_style_type(model::LineType line_type) {
     return engrave::base::value(::engrave::io::mnx::slur_style_table, line_type, SlurStyleType::SOLID);
 }
 
@@ -769,7 +769,7 @@ const auto tuplet_bracket_type_table = [] {
 }();
 } // namespace
 
-TupletBracketType to_muse_score_tuplet_bracket_type(model::YesNoAuto bracket_option) {
+TupletBracketType to_score_tuplet_bracket_type(model::YesNoAuto bracket_option) {
     return engrave::base::value(::engrave::io::mnx::tuplet_bracket_type_table, bracket_option, TupletBracketType::AUTO_BRACKET);
 }
 
@@ -789,7 +789,7 @@ const auto tuplet_number_type_table = [] {
 }();
 } // namespace
 
-TupletNumberType to_muse_score_tuplet_number_type(model::TupletDisplaySetting number_style) {
+TupletNumberType to_score_tuplet_number_type(model::TupletDisplaySetting number_style) {
     return engrave::base::value(::engrave::io::mnx::tuplet_number_type_table, number_style, TupletNumberType::SHOW_NUMBER);
 }
 
@@ -797,7 +797,7 @@ model::TupletDisplaySetting to_mnx_tuplet_number_type(TupletNumberType number_st
     return engrave::base::key(::engrave::io::mnx::tuplet_number_type_table, number_style, model::TupletDisplaySetting::INNER);
 }
 
-NoteVal to_muse_score_note_val(const model::SpelledPitch &pitch, Key key, int octave_shift) {
+NoteVal to_score_note_val(const model::SpelledPitch &pitch, Key key, int octave_shift) {
     int step = model::step_index(pitch.step);
     int alteration = pitch.alter;
     NoteVal nval;
@@ -813,7 +813,7 @@ NoteVal to_muse_score_note_val(const model::SpelledPitch &pitch, Key key, int oc
     return nval;
 }
 
-ClefType to_muse_score_clef_type(const model::Clef &mnx_clef) {
+ClefType to_score_clef_type(const model::Clef &mnx_clef) {
     using ClefSign = model::ClefSign;
     using OttavaAmountOrZero = model::OttavaAmountOrZero;
 
@@ -884,20 +884,20 @@ ClefType to_muse_score_clef_type(const model::Clef &mnx_clef) {
     }
 }
 
-Fraction to_muse_score_fraction(const model::Rational &fraction) {
+Fraction to_score_fraction(const model::Rational &fraction) {
     return Fraction(static_cast<int>(fraction.numerator), static_cast<int>(fraction.denominator));
 }
 
 model::Fraction to_mnx_fraction(const Fraction &fraction) { return {fraction.numerator(), fraction.denominator()}; }
 
-Key to_muse_score_key(int fifths) {
+Key to_score_key(int fifths) {
     if (fifths < int(Key::MIN) || fifths > int(Key::MAX)) {
         return Key::INVALID;
     }
     return Key(fifths);
 }
 
-PreferSharpFlat to_muse_score_prefer_sharp_flat(int key_fifths_flip_at) {
+PreferSharpFlat to_score_prefer_sharp_flat(int key_fifths_flip_at) {
     switch (key_fifths_flip_at) {
         case -5: return PreferSharpFlat::SHARPS;
         case 5: return PreferSharpFlat::FLATS;
@@ -909,7 +909,7 @@ PreferSharpFlat to_muse_score_prefer_sharp_flat(int key_fifths_flip_at) {
     }
 }
 
-PlacementV to_muse_score_placement_v(const model::Orientation orient, const EngravingItem *item) {
+PlacementV to_score_placement_v(const model::Orientation orient, const EngravingItem *item) {
     switch (orient) {
         case model::Orientation::ABOVE: return PlacementV::ABOVE;
         case model::Orientation::BELOW: return PlacementV::BELOW;

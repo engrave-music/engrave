@@ -675,10 +675,10 @@ void GPConverter::configure_grace_chord(const GPBeat *beat, ChordRest *cr, GPBea
         gr_chord->set_note_type(NoteType::ACCIACCATURA);
     }
 
-    const auto &[found_ottava, mu_ottava_type] = ottava_type(type);
+    const auto &[found_ottava, score_ottava_type] = ottava_type(type);
     if (found_ottava) {
         for (Note *note : gr_chord->notes()) {
-            set_pitch_by_ottava_type(note, mu_ottava_type);
+            set_pitch_by_ottava_type(note, score_ottava_type);
         }
     }
 }
@@ -1076,7 +1076,7 @@ void GPConverter::set_up_track(const loia::Box<GPTrack> &t_r) {
             }
         } else {
             drumset::init_guitar_pro_drumset();
-            part->instrument()->set_drumset(drumset::gp_drumset);
+            part->instrument()->set_drumset(drumset::gp_drumset());
         }
         staff->set_staff_type(Fraction(0, 1), *StaffType::preset(type));
     } else {
@@ -1509,7 +1509,7 @@ void GPConverter::add_instrument_changes() {
             instr.set_string_data(*score_value->parts()[track_idx]->instrument()->string_data());
             instr.channel(0)->set_program(midi_programm);
             if (track.second->midi_channel() == ::engrave::io::guitarpro::GPConverter::perc_channel) {
-                instr.set_drumset(drumset::gp_drumset);
+                instr.set_drumset(drumset::gp_drumset());
             }
 
             InstrumentChange *instr_ch = Factory::create_instrument_change(seg, instr);
@@ -1982,9 +1982,9 @@ void GPConverter::add_bend(const GPNote *gpnote, Note *note) {
 
 void GPConverter::set_pitch(Note *note, const GPNote::MidiPitch &midi_pitch) {
     loia::i32 fret = midi_pitch.fret;
-    loia::i32 musescore_string{-1};
+    loia::i32 score_string{-1};
     if (midi_pitch.string != -1) {
-        musescore_string = static_cast<loia::i32>(note->part()->instrument()->string_data()->strings()) - 1 - midi_pitch.string;
+        score_string = static_cast<loia::i32>(note->part()->instrument()->string_data()->strings()) - 1 - midi_pitch.string;
     }
 
     int pitch = 0;
@@ -2003,27 +2003,26 @@ void GPConverter::set_pitch(Note *note, const GPNote::MidiPitch &midi_pitch) {
         pitch = note->part()->instrument()->channel(0)->program();
     } else {
         if (string_datas.empty()) {
-            pitch =
-                note->part()->instrument()->string_data()->get_pitch(musescore_string, midi_pitch.fret + capo_fret(note->part()), nullptr) +
-                note->part()->instrument()->transpose().chromatic;
+            pitch = note->part()->instrument()->string_data()->get_pitch(score_string, midi_pitch.fret + capo_fret(note->part()), nullptr) +
+                    note->part()->instrument()->transpose().chromatic;
         } else {
             if (const auto sd = string_datas.find(note->part()->id().to_uint64()); sd != string_datas.end()) {
-                pitch = sd->second.get_pitch(musescore_string, midi_pitch.fret + capo_fret(note->part()), nullptr) +
+                pitch = sd->second.get_pitch(score_string, midi_pitch.fret + capo_fret(note->part()), nullptr) +
                         note->part()->instrument()->transpose().chromatic;
             } else {
-                pitch = note->part()->instrument()->string_data()->get_pitch(musescore_string, midi_pitch.fret + capo_fret(note->part()),
-                                                                             nullptr) +
-                        note->part()->instrument()->transpose().chromatic;
+                pitch =
+                    note->part()->instrument()->string_data()->get_pitch(score_string, midi_pitch.fret + capo_fret(note->part()), nullptr) +
+                    note->part()->instrument()->transpose().chromatic;
             }
         }
     }
 
     pitch = loia::clamp(pitch, 0, 127);
 
-    if (musescore_string == -1) {
-        musescore_string = get_string_number_for(note, pitch);
+    if (score_string == -1) {
+        score_string = get_string_number_for(note, pitch);
 
-        fret = note->part()->instrument()->string_data()->fret(pitch, musescore_string, nullptr);
+        fret = note->part()->instrument()->string_data()->fret(pitch, score_string, nullptr);
     }
 
     bool has_drum_staff = note->part()->has_drum_staff();
@@ -2039,7 +2038,7 @@ void GPConverter::set_pitch(Note *note, const GPNote::MidiPitch &midi_pitch) {
     if (note->part()->instrument(note->tick())->use_drumset()) {
         note->set_string(0);
     } else {
-        note->set_string(musescore_string);
+        note->set_string(score_string);
     }
 
     note->set_pitch(pitch);
@@ -2211,14 +2210,14 @@ void GPConverter::add_ottava(const GPBeat *gpb, ChordRest *cr) {
     }
 
     Chord *chord = to_chord(cr);
-    const auto &[found_ottava, mu_ottava_type] = ottava_type(gp_type);
+    const auto &[found_ottava, score_ottava_type] = ottava_type(gp_type);
     if (!found_ottava) {
         return;
     }
 
     for (engrave::score::Note *note : chord->notes()) {
         int pitch = note->pitch();
-        set_pitch_by_ottava_type(note, mu_ottava_type);
+        set_pitch_by_ottava_type(note, score_ottava_type);
 
         // pitch changed because of octave
         if (pitch != note->pitch()) {

@@ -270,7 +270,7 @@ loia::StrongOrdering ReducedFraction::operator<=>(const ReducedFraction &val) co
 
 //-------------------------------------------------------------------------
 
-ReducedFraction to_muse_score_ticks(int tick, int old_division, bool is_division_in_tps) {
+ReducedFraction to_score_ticks(int tick, int old_division, bool is_division_in_tps) {
     if (is_division_in_tps) {
         return ReducedFraction::from_ticks(tick);
     }

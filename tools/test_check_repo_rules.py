@@ -118,7 +118,7 @@ class CppRulesTest(unittest.TestCase):
                 tree.root,
                 "engrave/score/modules/good.cppm",
                 "module;\n#include <loia/macros/try.h>\nexport module engrave.score.good;\nimport loia;\n"
-                "enum class Mode : unsigned char { A, B };\n"
+                "enum struct Mode : unsigned char { A, B };\n"
                 "template <class T, typename U>\nstruct Boxed { T t; U u; };\n"
                 "inline auto pick() { return [&]<class T>(const T &v) { return v; }; }\n"
                 "namespace mu::engraving { inline void use([[maybe_unused]] int x) { loia::ignore = x; } }\n"
@@ -153,6 +153,25 @@ class CppRulesTest(unittest.TestCase):
             "void_cast_scope.cpp": "void f() { (void)::g(); }\n",
             "class_decl.cpp": "class Widget { public: int x; };\n",
             "class_after_template.cppm": "export module x;\ntemplate <class T>\nclass Holder {};\n",
+            "enum_class.cpp": "enum class Mode : unsigned char { A, B };\n",
+            "typedef_cpp.cpp": "typedef int MyInt;\n",
+            "null_macro.cpp": "int *p = NULL;\n",
+            "qt_type.cpp": "QString s;\n",
+            "qt_real.cpp": "qreal x = 1.0;\n",
+            "qt_abs.cpp": "auto y = qAbs(-1);\n",
+            "qt_floor.cpp": "auto y = qFloor(1.5);\n",
+            "qt_round.cpp": "auto y = qRound(1.5);\n",
+            "qt_fuzzy.cpp": "bool eq = qFuzzyCompare(1.0, 1.0);\n",
+            "legacy_uint.cpp": "uint n = 0;\n",
+            "legacy_uchar.cpp": "uchar b = 0;\n",
+            "legacy_ulong.cpp": "ulong n = 0;\n",
+            "legacy_ushort.cpp": "ushort n = 0;\n",
+            "muse_debug_assert.cpp": "void f() { MUSE_DEBUG_ASSERT(true); }\n",
+            "muse_not_supported.cpp": "void f() { MUSE_NOT_SUPPORTED; }\n",
+            "muse_define.h": "#define MUSE_CUSTOM_MACRO 1\n",
+            "layout_call.cpp": "void f() { LAYOUT_CALL(); }\n",
+            "ld_independent.cpp": "void f() { LD_INDEPENDENT; }\n",
+            "ld_condition.cpp": "void f() { LD_CONDITION(true); }\n",
             "virtual.cpp": "struct Base { virtual ~Base(); };\n",
             "boost.cpp": "#include <boost/container/flat_map.hpp>\n",
             "boost_quoted.cpp": '#include "boost/optional.hpp"\n',

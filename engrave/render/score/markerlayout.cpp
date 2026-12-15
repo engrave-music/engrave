@@ -42,20 +42,12 @@ void MarkerLayout::layout_marker(Marker *item, TextBase::LayoutData *ldata, Layo
     double custom_text_offset = compute_custom_text_offset(item, ldata, ctx);
     ldata->move_x(-custom_text_offset);
 
-    Measure *measure = item->measure();
-    if (measure && item->autoplace()) {
-        LD_CONDITION(ldata->is_set_pos());
-        LD_CONDITION(ldata->is_set_bbox());
-        LD_CONDITION(measure->ldata()->is_set_pos());
-    }
-
     Autoplace::autoplace_measure_element(item, ldata);
 }
 
 void MarkerLayout::do_layout_marker(Marker *item, TextBase::LayoutData *ldata, LayoutContext &ctx) {
     Measure *measure = item->measure();
     IF_ASSERT_FAILED(measure) { LOGD() << "Marker has no measure"; }
-    LD_CONDITION(measure->ldata()->is_set_bbox());
 
     // If "Center on symbol" is on, override user position. Restore later
     AlignH user_position = item->get_property(Pid::POSITION).value<AlignH>();

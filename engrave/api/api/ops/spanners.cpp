@@ -147,13 +147,11 @@ Result<Step> prepare_spanner(EditContext &, loia::StrView type_name, Target star
             const auto to = (*measure)->end_tick();
             if (to <= from) return invalid("end: the barline must follow the start of the spanner");
 
-            EngravingItem *item = engrave::score::Factory::create_item(type, score->dummy());
-            auto guard = loia::make_defer([item] { delete item; });
-            if (!item || !item->is_spanner() || engrave::score::to_spanner(item)->anchor() != Spanner::Anchor::SEGMENT) {
+            engrave::score::OwnedPtr<EngravingItem> item(engrave::score::Factory::create_item(type, score->dummy()));
+            if (!item || !item->is_spanner() || engrave::score::to_spanner(item.get())->anchor() != Spanner::Anchor::SEGMENT) {
                 return invalid("a bar-end spanner must be anchored to segments");
             }
-            guard.dismiss();
-            spanner = engrave::score::to_spanner(item);
+            spanner = engrave::score::to_spanner(item.release());
             add_at_ticks(spanner, first->track, from, to);
         } else if (type == ElementType::GLISSANDO) {
             auto first = gliss_endpoint(context, start);
@@ -190,12 +188,10 @@ Result<Step> prepare_spanner(EditContext &, loia::StrView type_name, Target star
             const auto from = first->segment->tick();
             const auto to = last->segment->tick();
             if (to <= from) return rejected("end: the end onset must follow the start");
-            EngravingItem *created = engrave::score::Factory::create_item(type, score->dummy());
-            auto guard = loia::make_defer([created] { delete created; });
-            if (!created || !created->is_spanner() || engrave::score::to_spanner(created)->anchor() != Spanner::Anchor::SEGMENT)
+            engrave::score::OwnedPtr<EngravingItem> created(engrave::score::Factory::create_item(type, score->dummy()));
+            if (!created || !created->is_spanner() || engrave::score::to_spanner(created.get())->anchor() != Spanner::Anchor::SEGMENT)
                 return invalid("the spanner must be anchored to segments");
-            guard.dismiss();
-            spanner = engrave::score::to_spanner(created);
+            spanner = engrave::score::to_spanner(created.release());
             // The end operand supplies only a tick. Linked copies use the track delta in their own score.
             add_at_ticks(spanner, first->track, from, to);
         }

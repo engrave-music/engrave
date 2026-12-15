@@ -56,7 +56,8 @@ int read_sound_font(void *buf, fluid_long_long_t count, void *handle) {
     if (count < 0) {
         return FLUID_FAILED;
     }
-    return fread(buf, 1, static_cast<size_t>(count), static_cast<FILE *>(handle)) == static_cast<size_t>(count) ? FLUID_OK : FLUID_FAILED;
+    return fread(buf, 1, static_cast<loia::usize>(count), static_cast<FILE *>(handle)) == static_cast<loia::usize>(count) ? FLUID_OK :
+                                                                                                                            FLUID_FAILED;
 }
 
 int seek_sound_font(void *handle, fluid_long_long_t offset, int origin) {

@@ -110,7 +110,7 @@ struct CircularSampleBuffer {
 private:
     template <typename fnc>
     void split_block_offset_function(int start_offset, int n, fnc f) const {
-        MUSE_DEBUG_ASSERT(n <= allocated_size_);
+        ENGRAVE_DEBUG_ASSERT(n <= allocated_size_);
         int first_index = (position_index_ + start_offset) & buffer_size_mask_;
         int n_to_end = allocated_size_ - first_index;
         if (n_to_end > n) {
@@ -150,14 +150,14 @@ private:
 } // namespace engrave::base::audio::fx
 
 namespace engrave::base::audio::fx {
-template <typename SampleT, int maxNumChannels>
+template <typename SampleT, int MaxNumChannels>
 struct SampleDelay {
     SampleDelay() {}
 
     ~SampleDelay() {}
 
     void allocate_for_max_delay_samples(int max_delay_samples) {
-        for (auto ch = 0; ch < maxNumChannels; ++ch) {
+        for (auto ch = 0; ch < MaxNumChannels; ++ch) {
             buffer_[ch].set_size(max_delay_samples);
         }
     }
@@ -175,7 +175,7 @@ struct SampleDelay {
     int get_delay_samples() const { return delay_samples_; }
 
     void reset() {
-        for (auto ch = 0; ch < maxNumChannels; ++ch) {
+        for (auto ch = 0; ch < MaxNumChannels; ++ch) {
             buffer_[ch].reset();
         }
     }
@@ -192,7 +192,7 @@ struct SampleDelay {
     }
 
     void process_block(SampleT **smp, int num_ch, int num_samples) {
-        MUSE_DEBUG_ASSERT(num_ch <= maxNumChannels);
+        ENGRAVE_DEBUG_ASSERT(num_ch <= MaxNumChannels);
         if (delay_samples_ == 0) {
             return;
         }
@@ -208,7 +208,7 @@ struct SampleDelay {
     }
 
 private:
-    CircularSampleBuffer<SampleT> buffer_[maxNumChannels];
+    CircularSampleBuffer<SampleT> buffer_[MaxNumChannels];
     int delay_samples_ = 0;
 };
 } // namespace engrave::base::audio::fx
@@ -226,8 +226,8 @@ struct SparseFirFilter {
     }
 
     inline void process_block(const float *signal_in, float *signal_out, int n) {
-        MUSE_DEBUG_ASSERT(n <= block_size_);
-        MUSE_DEBUG_ASSERT(impulses_.size() > 0);
+        ENGRAVE_DEBUG_ASSERT(n <= block_size_);
+        ENGRAVE_DEBUG_ASSERT(impulses_.size() > 0);
 
         buffer_.write_block(0, n, signal_in);
 
@@ -254,7 +254,7 @@ struct SparseFirFilter {
     inline void clear_impulses() { impulses_.clear(); }
 
     inline void append_impulse(int offset, float value) {
-        MUSE_DEBUG_ASSERT(offset >= 0 && offset <= max_allowed_offset_);
+        ENGRAVE_DEBUG_ASSERT(offset >= 0 && offset <= max_allowed_offset_);
 
         impulses_.push_back({offset, value});
         buffer_.set_size(offset + 1);
@@ -277,7 +277,7 @@ private:
 namespace engrave::base::audio::fx {
 struct ImprovedVelvetNoiseDecorrelation {
     inline void configure(int sequence_number, double samplerate, int max_block_size) {
-        MUSE_DEBUG_ASSERT(sequence_number >= 0 && sequence_number < 64);
+        ENGRAVE_DEBUG_ASSERT(sequence_number >= 0 && sequence_number < 64);
 
         filter_.set_format(max_block_size, int(samplerate * 0.03));
         filter_.clear_impulses();
@@ -309,8 +309,8 @@ T inline sq(T x) {
 }
 
 /// all 2p filter types have similar poles. Calculate a1 and a2 from the analog poles using matched-Z transform
-template <typename coeffT>
-inline void matched_zpole_coeffs(coeffT normf, coeffT Q, coeffT &a1, coeffT &a2) {
+template <typename CoeffT>
+inline void matched_zpole_coeffs(CoeffT normf, CoeffT Q, CoeffT &a1, CoeffT &a2) {
     auto q = 1 / (2 * Q);
     auto w0 = normf * 6.28318530717958647692;
 
@@ -320,7 +320,7 @@ inline void matched_zpole_coeffs(coeffT normf, coeffT Q, coeffT &a1, coeffT &a2)
         a1 *= loia::cos(loia::sqrt(1 - sq(q)) * w0);
     } else {
         const auto x = loia::sqrt(sq(q) - 1) * w0;
-        a1 *= coeffT(0.5) * (loia::exp(x) + loia::exp(-x));
+        a1 *= CoeffT(0.5) * (loia::exp(x) + loia::exp(-x));
     }
     a2 = sq(ex);
 }
@@ -441,7 +441,7 @@ inline SampleT process_sample_d_f2(SampleT x0, const Coeffs<CoeffT> &cf, DF2Stat
 }
 
 //! Utility class to process a DF1 biquad with coefficient smoothing.
-template <typename coeffT>
+template <typename CoeffT>
 struct DF1Processor {
     DF1Processor() {
         set_smoothing_steps(32);
@@ -449,14 +449,14 @@ struct DF1Processor {
     }
 
     void process(float **signal, int num_channels, int n) {
-        MUSE_DEBUG_ASSERT(num_channels <= 2);
+        ENGRAVE_DEBUG_ASSERT(num_channels <= 2);
         int smooth_samples = loia::min(smooth_n, n);
         if (smooth_samples > 0) {
             for (int ch = 0; ch < num_channels; ++ch) {
                 process_block_delta_d_f1(signal[ch], smooth_samples, coeffs_value, coeffs_delta, state_value[ch]);
             }
 
-            coeffs_value += coeffT(smooth_samples) * coeffs_delta;
+            coeffs_value += CoeffT(smooth_samples) * coeffs_delta;
             smooth_n -= smooth_samples;
             if (smooth_samples < n) {
                 for (int ch = 0; ch < num_channels; ++ch) {
@@ -502,17 +502,17 @@ struct DF1Processor {
 
     void set_smoothing_steps(int n) { smoothing_steps = n; }
 
-    void set_target_coefficients(const Coeffs<coeffT> &cf) {
+    void set_target_coefficients(const Coeffs<CoeffT> &cf) {
         if (cf != coeffs_target) {
             coeffs_target = cf;
-            coeffs_delta = (coeffT(1) / coeffT(smoothing_steps)) * (coeffs_target - coeffs_value);
+            coeffs_delta = (CoeffT(1) / CoeffT(smoothing_steps)) * (coeffs_target - coeffs_value);
             smooth_n = smoothing_steps;
         }
     }
 
 private:
-    DF1State<coeffT> state_value[2]; // max 2 channels for now
-    Coeffs<coeffT> coeffs_target, coeffs_value, coeffs_delta;
+    DF1State<CoeffT> state_value[2]; // max 2 channels for now
+    Coeffs<CoeffT> coeffs_target, coeffs_value, coeffs_delta;
     int smooth_n = 0;
     int smoothing_steps = 32;
 };
@@ -525,8 +525,8 @@ private:
 /**
   Calculate biquad coeffs that just apply a gain factor
  */
-template <typename coeffT>
-inline Coeffs<coeffT> create_gain_filter(coeffT gain_fact) {
+template <typename CoeffT>
+inline Coeffs<CoeffT> create_gain_filter(CoeffT gain_fact) {
     return {0.0, 0.0, gain_fact, 0.0, 0.0};
 }
 
@@ -571,23 +571,23 @@ inline Coeffs<double> create_band_shelf_matched(double cut_off_frequency, double
  *
  * @return The coefficients of the biquad filter
  */
-template <typename coeffT>
-inline Coeffs<coeffT> create_low_pass1_p_matched(coeffT cut_off_frequency, coeffT sample_rate) {
+template <typename CoeffT>
+inline Coeffs<CoeffT> create_low_pass1_p_matched(CoeffT cut_off_frequency, CoeffT sample_rate) {
     // adrian's method similar to simple Vicanek, but for 1 pole.
     auto normf = cut_off_frequency / sample_rate;
 
-    Coeffs<coeffT> cf;
-    coeffT w0 = normf * 6.28318530717958647692;
+    Coeffs<CoeffT> cf;
+    CoeffT w0 = normf * 6.28318530717958647692;
     cf.a1 = -loia::exp(-w0);
     cf.a2 = 0;
 
-    coeffT normf_sq = sq(normf);
-    coeffT gn = loia::sqrt(normf_sq / (coeffT(0.25) + normf_sq));
+    CoeffT normf_sq = sq(normf);
+    CoeffT gn = loia::sqrt(normf_sq / (CoeffT(0.25) + normf_sq));
     // 1. gain 1 at DC
     // 2. match gain at nyquist
-    cf.b0 = coeffT(0.5) * (gn * (1 - cf.a1) + 1 + cf.a1);
-    cf.b1 = coeffT(1) + cf.a1 - cf.b0;
-    cf.b2 = coeffT(0);
+    cf.b0 = CoeffT(0.5) * (gn * (1 - cf.a1) + 1 + cf.a1);
+    cf.b1 = CoeffT(1) + cf.a1 - cf.b0;
+    cf.b2 = CoeffT(0);
     return cf;
 }
 
@@ -599,20 +599,20 @@ inline Coeffs<coeffT> create_low_pass1_p_matched(coeffT cut_off_frequency, coeff
  *
  * @return The coefficients of the biquad filter
  */
-template <typename coeffT>
-inline Coeffs<coeffT> create_high_pass1_p_matched(coeffT cut_off_frequency, coeffT sample_rate) {
+template <typename CoeffT>
+inline Coeffs<CoeffT> create_high_pass1_p_matched(CoeffT cut_off_frequency, CoeffT sample_rate) {
     // adrian's method similar to simple Vicanek, but for 1 pole.
     auto normf = cut_off_frequency / sample_rate;
 
-    Coeffs<coeffT> cf;
-    coeffT w0 = normf * 6.28318530717958647692;
+    Coeffs<CoeffT> cf;
+    CoeffT w0 = normf * 6.28318530717958647692;
     cf.a1 = -loia::exp(-w0);
     cf.a2 = 0;
 
-    coeffT gn = loia::sqrt(0.25 / (0.25 + sq(normf))); // analog gain at nyquist
+    CoeffT gn = loia::sqrt(0.25 / (0.25 + sq(normf))); // analog gain at nyquist
     // 1. gain 0 at DC
     // 2. match gain at nyquist
-    cf.b0 = coeffT(0.5) * (gn * (1 - cf.a1));
+    cf.b0 = CoeffT(0.5) * (gn * (1 - cf.a1));
     cf.b1 = -cf.b0;
     cf.b2 = 0.0;
     return cf;
@@ -894,7 +894,7 @@ template <int n>
 inline void hadamard([[maybe_unused]] const float i[n], [[maybe_unused]] float o[n]) {
 
     // Hadamard matrix not defined for this size
-    MUSE_DEBUG_ASSERT(false);
+    ENGRAVE_DEBUG_ASSERT(false);
 }
 
 template <>

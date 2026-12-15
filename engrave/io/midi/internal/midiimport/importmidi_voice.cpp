@@ -237,7 +237,7 @@ int find_optimal_split_point(MidiEventId chord_id, const TimeSigMap *sigmap, con
 // which part of chord notes, sorted by length - low note indexes or high note indexes
 // - should be moved to another voice
 
-enum class MovedVoiceGroup { LOW, HIGH };
+enum struct MovedVoiceGroup { LOW, HIGH };
 
 struct VoiceSplit {
     MovedVoiceGroup group;

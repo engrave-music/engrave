@@ -33,7 +33,7 @@ import engrave.score.types;
 using namespace engrave::score;
 
 namespace {
-bool valid_meta_length(engrave::io::midi::uchar type, int length) {
+bool valid_meta_length(loia::u8 type, int length) {
     switch (type) {
         case META_EOT: return length == 0;
         case META_TEMPO: return length == 3;
@@ -393,7 +393,7 @@ int MidiFile::getvl() {
     }
     int value = 0;
     for (int i = 0; i < 4; ++i) {
-        uchar byte = 0;
+        loia::u8 byte = 0;
         read(&byte, 1);
         if (bad_format_) {
             return 0;
@@ -454,7 +454,7 @@ bool MidiFile::read_event(MidiEvent &event) {
     }
     click += delta;
 
-    uchar first = 0;
+    loia::u8 first = 0;
     read(&first, 1);
     if (bad_format_) {
         return false;
@@ -475,7 +475,7 @@ bool MidiFile::read_event(MidiEvent &event) {
     }
 
     if (first == ME_META) {
-        uchar type = 0;
+        loia::u8 type = 0;
         read(&type, 1);
         const int length = getvl();
         if (bad_format_ || !valid_meta_length(type, length)) {
@@ -502,7 +502,7 @@ bool MidiFile::read_event(MidiEvent &event) {
     if (first >= 0xf0) {
         return false;
     }
-    uchar a = first;
+    loia::u8 a = first;
     if (first >= 0x80) {
         status = first;
         read(&a, 1);
@@ -516,7 +516,7 @@ bool MidiFile::read_event(MidiEvent &event) {
         return false;
     }
     const int type = status & 0xf0;
-    uchar b = 0;
+    loia::u8 b = 0;
     if (type != ME_PROGRAM && type != ME_AFTERTOUCH) {
         read(&b, 1);
         if (bad_format_ || b >= 0x80) {
@@ -670,7 +670,7 @@ void MidiTrack::merge_note_on_off() {
                 }
             } else if (ev.type() == ME_SYSEX) {
                 int len = ev.len();
-                const uchar *buffer = ev.edata();
+                const loia::u8 *buffer = ev.edata();
                 // Yamaha
                 if (buffer[0] == 0x43) {
                     int type = buffer[1] & 0xf0;

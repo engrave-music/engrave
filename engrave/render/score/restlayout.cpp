@@ -99,7 +99,6 @@ void RestLayout::layout_rest(const Rest *item, Rest::LayoutData *ldata, const La
         switch (e->type()) {
             case ElementType::DEAD_SLAPPED: {
                 DeadSlapped *ds = item_cast<DeadSlapped *>(e);
-                LD_INDEPENDENT;
                 TLayout::layout_dead_slapped(ds, ds->mutldata());
             } break;
             case ElementType::SYMBOL: {
@@ -109,7 +108,6 @@ void RestLayout::layout_rest(const Rest *item, Rest::LayoutData *ldata, const La
             } break;
             case ElementType::IMAGE: {
                 Image *im = item_cast<Image *>(e);
-                LD_INDEPENDENT;
                 TLayout::layout_image(im, im->mutldata());
             } break;
             default: UNREACHABLE;

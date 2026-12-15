@@ -37,7 +37,7 @@ export namespace engrave::score {
 //   class HDegree
 //---------------------------------------------------------
 
-enum class HDegreeType : char { UNDEF, ADD, ALTER, SUBTRACT };
+enum struct HDegreeType : char { UNDEF, ADD, ALTER, SUBTRACT };
 
 struct HDegree {
     HDegree() = default;
@@ -224,7 +224,7 @@ private:
 };
 
 struct RenderAction {
-    enum class RenderActionType : char { SET, MOVE, MOVEXHEIGHT, PUSH, POP, NOTE, ACCIDENTAL, STOPHALIGN, SCALE, PAREN };
+    enum struct RenderActionType : char { SET, MOVE, MOVEXHEIGHT, PUSH, POP, NOTE, ACCIDENTAL, STOPHALIGN, SCALE, PAREN };
 
     using Payload = loia::Variant<RenderActionSet, RenderActionMove, RenderActionMoveXHeight, RenderActionPush, RenderActionPop,
                                   RenderActionNote, RenderActionAccidental, RenderActionStopHAlign, RenderActionScale, RenderActionParen>;
@@ -319,7 +319,7 @@ private:
 //    Reads/represents the <token> tag in chord XML files
 //---------------------------------------------------------
 
-enum class ChordTokenClass : char { ALL, QUALITY, EXTENSION, MODIFIER, TYPE, ACCIDENTAL };
+enum struct ChordTokenClass : char { ALL, QUALITY, EXTENSION, MODIFIER, TYPE, ACCIDENTAL };
 
 struct ChordToken {
     ChordTokenClass token_class;
@@ -687,10 +687,10 @@ public:
 export namespace engrave::score {
 
 //voicing modes to use
-enum class Voicing : signed char { INVALID = -1, AUTO = 0, ROOT_ONLY, CLOSE, DROP_2, SIX_NOTE, FOUR_NOTE, THREE_NOTE };
+enum struct Voicing : signed char { INVALID = -1, AUTO = 0, ROOT_ONLY, CLOSE, DROP_2, SIX_NOTE, FOUR_NOTE, THREE_NOTE };
 
 //duration to realize notes for
-enum class HDuration : signed char {
+enum struct HDuration : signed char {
     INVALID = -1,
     UNTIL_NEXT_CHORD_SYMBOL = 0, //lasts until the next chord symbol or end of the schore
     STOP_AT_MEASURE_END,         //lasts until next chord symbol or measure end
@@ -853,8 +853,6 @@ private:
 } // namespace engrave::score
 
 export namespace engrave::score {
-struct Selection;
-
 extern RectF handle_rect(const PointF &pos);
 
 extern int pitch_key_adjust(int note, Key);

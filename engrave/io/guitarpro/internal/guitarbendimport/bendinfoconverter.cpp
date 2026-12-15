@@ -28,7 +28,7 @@ using namespace engrave::score;
 
 namespace engrave::io::guitarpro {
 ImportedBendInfo BendInfoConverter::fill_bend_info(const Note *note, const PitchValues &pitch_values) {
-    enum class PitchValuesDiff {
+    enum struct PitchValuesDiff {
         NONE,
         SAME_PITCH_AND_TIME,
         SAME_PITCH_DIFF_TIME,

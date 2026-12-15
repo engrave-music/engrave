@@ -29,7 +29,7 @@ using namespace engrave::score;
 
 namespace engrave::io::guitarpro {
 static loia::Vec<SegmentData> classify_dive_segments(const PitchValues &pitch_values) {
-    enum class Dir { NONE, UP, DOWN };
+    enum struct Dir { NONE, UP, DOWN };
 
     loia::Vec<SegmentData> segments;
     Dir prev_dir = Dir::NONE;

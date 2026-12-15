@@ -47,7 +47,7 @@ import :measure;
 export namespace engrave::score {
 
 // NOTE: keep this in sync with accList array in accidentals.cpp
-enum class AccidentalType : unsigned char {
+enum struct AccidentalType : unsigned char {
     ///.\{
     NONE,
     FLAT,
@@ -230,7 +230,7 @@ enum class AccidentalType : unsigned char {
 //   AccidentalBracket
 //---------------------------------------------------------
 
-enum class AccidentalBracket : char {
+enum struct AccidentalBracket : char {
     NONE,
     PARENTHESIS,
     BRACKET,
@@ -439,7 +439,7 @@ export namespace engrave::score {
 //   @@ Arpeggio
 //---------------------------------------------------------
 
-enum class AnchorRebaseDirection : unsigned char { UP, DOWN };
+enum struct AnchorRebaseDirection : unsigned char { UP, DOWN };
 
 struct Arpeggio : EngravingItem {
 private:
@@ -728,7 +728,7 @@ inline const ChordLine *to_chord_line(const EngravingObject *e) {
 
 export namespace engrave::score {
 
-enum class NoteType : unsigned char {
+enum struct NoteType : unsigned char {
     ///.\{
     NORMAL = 0,
     ACCIACCATURA = 0x1,
@@ -749,7 +749,7 @@ constexpr NoteType operator|(NoteType t1, NoteType t2) {
 
 constexpr bool operator&(NoteType t1, NoteType t2) { return static_cast<unsigned char>(t1) & static_cast<unsigned char>(t2); }
 
-enum class PlayEventType : unsigned char {
+enum struct PlayEventType : unsigned char {
     ///.\{
     AUTO, ///< Play events for all notes are calculated by MuseScore.
     USER, ///< Some play events are modified by user. Those events are written into the mscx file.
@@ -1397,8 +1397,8 @@ inline const Chord *to_chord(const EngravingObject *e) {
 } // namespace engrave::score
 
 export namespace engrave::score {
-enum class AccidentalType : unsigned char;
-enum class NoteType : unsigned char;
+enum struct AccidentalType : unsigned char;
+enum struct NoteType : unsigned char;
 
 inline constexpr int max_dots = 4;
 
@@ -1485,7 +1485,7 @@ private:
 public:
     AuthoredOverrideTable authored_overrides;
 
-    enum class SlideType : unsigned char { UNDEFINED = 0, UP_TO_NOTE, DOWN_TO_NOTE, UP_FROM_NOTE, DOWN_FROM_NOTE };
+    enum struct SlideType : unsigned char { UNDEFINED = 0, UP_TO_NOTE, DOWN_TO_NOTE, UP_FROM_NOTE, DOWN_FROM_NOTE };
 
     enum DisplayFretOption : signed char { HIDE = -1, NO_HARMONIC, NATURAL_HARMONIC, ARTIFICIAL_HARMONIC };
 

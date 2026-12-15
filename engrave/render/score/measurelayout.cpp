@@ -110,7 +110,6 @@ void MeasureLayout::layout2(Measure *item, LayoutContext &ctx) {
 }
 
 void MeasureLayout::move_to_next_measure(LayoutContext &ctx) {
-    LAYOUT_CALL();
     LayoutState &state = ctx.mut_state();
 
     state.set_prev_measure(state.cur_measure());
@@ -323,7 +322,6 @@ void MeasureLayout::update_grace_notes(Measure *measure, LayoutContext &ctx) {
 }
 
 void MeasureLayout::get_next_measure(LayoutContext &ctx) {
-    LAYOUT_CALL();
 
     move_to_next_measure(ctx);
 

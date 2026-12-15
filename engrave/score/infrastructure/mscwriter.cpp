@@ -48,9 +48,8 @@ void MscWriter::set_params(const Params &params) {
     IF_ASSERT_FAILED(!is_opened()) { return; }
 
     if (writer_) {
-        had_error_ = had_error_ || writer_->has_error();
-        delete writer_;
-        writer_ = nullptr;
+        had_error_ = had_error_ || (*writer_)->has_error();
+        writer_.reset();
     }
 
     params_ = params;
@@ -62,36 +61,35 @@ EngravingResult<void> MscWriter::open() { return writer()->open(params_.device, 
 
 void MscWriter::close() {
     if (writer_) {
-        if (writer_->is_opened()) {
-            if (!had_error_ && !writer_->has_error() && (!active_write_budget || active_write_budget->ok())) {
+        if ((*writer_)->is_opened()) {
+            if (!had_error_ && !(*writer_)->has_error() && (!active_write_budget || active_write_budget->ok())) {
                 write_meta();
             }
-            writer_->close();
+            (*writer_)->close();
         }
 
-        had_error_ = had_error_ || writer_->has_error();
-        delete writer_;
-        writer_ = nullptr;
+        had_error_ = had_error_ || (*writer_)->has_error();
+        writer_.reset();
     }
 }
 
-bool MscWriter::is_opened() const { return writer_ ? writer_->is_opened() : false; }
+bool MscWriter::is_opened() const { return writer_ ? (*writer_)->is_opened() : false; }
 
-bool MscWriter::has_error() const noexcept { return had_error_ || (writer_ && writer_->has_error()); }
+bool MscWriter::has_error() const noexcept { return had_error_ || (writer_ && (*writer_)->has_error()); }
 
 void MscWriter::set_error() noexcept { had_error_ = true; }
 
 MscWriter::Writer *MscWriter::writer() {
     if (!writer_) {
         switch (params_.mode) {
-            case MscIoMode::ZIP: writer_ = new Writer(loia::in_place_type<ZipFileWriter>, params_.compress); break;
-            case MscIoMode::DIR: writer_ = new Writer(loia::in_place_type<DirWriter>); break;
-            case MscIoMode::XML_FILE: writer_ = new Writer(loia::in_place_type<XmlFileWriter>); break;
+            case MscIoMode::ZIP: writer_ = loia::make_box<Writer>(loia::in_place_type<ZipFileWriter>, params_.compress); break;
+            case MscIoMode::DIR: writer_ = loia::make_box<Writer>(loia::in_place_type<DirWriter>); break;
+            case MscIoMode::XML_FILE: writer_ = loia::make_box<Writer>(loia::in_place_type<XmlFileWriter>); break;
             case MscIoMode::UNKNOWN: UNREACHABLE; break;
         }
     }
 
-    return writer_;
+    return writer_ ? writer_->get() : nullptr;
 }
 
 bool MscWriter::add_file_data(const loia::String &file_name, loia::Span<const loia::u8> data) {
@@ -205,8 +203,6 @@ void MscWriter::Meta::add_file(const loia::String &file) {
 // Writers
 // =======================================================================
 
-MscWriter::ZipFileWriter::~ZipFileWriter() { delete zip_; }
-
 EngravingResult<void> MscWriter::ZipFileWriter::open(engrave::base::io::IODevice *device, loia::StrView) {
     IF_ASSERT_FAILED(device) { return make_error(Err::UNKNOWN_ERROR); }
     device_ = device;
@@ -218,14 +214,14 @@ EngravingResult<void> MscWriter::ZipFileWriter::open(engrave::base::io::IODevice
         }
     }
 
-    zip_ = new ZipWriter(device_, compress_ ? ZipWriter::Compression::DEFLATE : ZipWriter::Compression::STORE);
+    zip_ = loia::make_box<ZipWriter>(device_, compress_ ? ZipWriter::Compression::DEFLATE : ZipWriter::Compression::STORE);
 
     return {};
 }
 
 void MscWriter::ZipFileWriter::close() {
     if (zip_) {
-        zip_->close();
+        (*zip_)->close();
     }
 
     if (device_) {
@@ -235,13 +231,15 @@ void MscWriter::ZipFileWriter::close() {
 
 bool MscWriter::ZipFileWriter::is_opened() const { return device_ ? device_->is_open() : false; }
 
-bool MscWriter::ZipFileWriter::has_error() const { return (device_ ? device_->has_error() : false) || (zip_ ? zip_->has_error() : false); }
+bool MscWriter::ZipFileWriter::has_error() const {
+    return (device_ ? device_->has_error() : false) || (zip_ ? (*zip_)->has_error() : false);
+}
 
 bool MscWriter::ZipFileWriter::add_file_data(const loia::String &file_name, loia::Span<const loia::u8> data) {
-    IF_ASSERT_FAILED(zip_) { return false; }
+    IF_ASSERT_FAILED(zip_.has_value()) { return false; }
 
-    zip_->add_file(file_name.view(), data);
-    if (zip_->has_error()) {
+    (*zip_)->add_file(file_name.view(), data);
+    if ((*zip_)->has_error()) {
         LOGE() << "failed write files to zip";
         return false;
     }
@@ -299,8 +297,6 @@ bool MscWriter::DirWriter::add_file_data(const loia::String &file_name, loia::Sp
     return true;
 }
 
-MscWriter::XmlFileWriter::~XmlFileWriter() { delete stream_; }
-
 EngravingResult<void> MscWriter::XmlFileWriter::open(engrave::base::io::IODevice *device, loia::StrView) {
     IF_ASSERT_FAILED(device) { return make_error(Err::UNKNOWN_ERROR); }
     device_ = device;
@@ -312,19 +308,19 @@ EngravingResult<void> MscWriter::XmlFileWriter::open(engrave::base::io::IODevice
         }
     }
 
-    stream_ = new TextStream(device_);
+    stream_ = loia::make_box<TextStream>(device_);
 
     // Write header
-    *stream_ << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-    *stream_ << "<files>\n";
+    **stream_ << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
+    **stream_ << "<files>\n";
 
     return {};
 }
 
 void MscWriter::XmlFileWriter::close() {
     if (stream_) {
-        *stream_ << "</files>\n";
-        stream_->flush();
+        **stream_ << "</files>\n";
+        (*stream_)->flush();
         device_->close();
     }
 }
@@ -332,7 +328,7 @@ void MscWriter::XmlFileWriter::close() {
 bool MscWriter::XmlFileWriter::is_opened() const { return device_ ? device_->is_open() : false; }
 
 bool MscWriter::XmlFileWriter::has_error() const {
-    return (device_ ? device_->has_error() : false) || (stream_ ? stream_->has_error() : false);
+    return (device_ ? device_->has_error() : false) || (stream_ ? (*stream_)->has_error() : false);
 }
 
 bool MscWriter::XmlFileWriter::add_file_data(const loia::String &file_name, loia::Span<const loia::u8> data) {
@@ -342,11 +338,11 @@ bool MscWriter::XmlFileWriter::add_file_data(const loia::String &file_name, loia
 
     const auto ext = suffix_lower(file_name);
     if (ext != "mscx" && ext != "json" && ext != "mss") {
-        MUSE_NOT_SUPPORTED << file_name;
+        ENGRAVE_NOT_SUPPORTED << file_name;
         return true; // not error
     }
 
-    TextStream &ts = *stream_;
+    TextStream &ts = **stream_;
     ts << "<file name=\"" << file_name << "\">\n";
     ts << "<![CDATA[";
     ts << loia::StrView(reinterpret_cast<const char *>(data.data()), data.size());

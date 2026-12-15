@@ -58,7 +58,7 @@ inline engrave::base::real_t resolve_in_value(const AutomationCurve &curve, Auto
     return engrave::base::mpe::resolve_in_value(it->second.value, prev_out_value);
 }
 
-enum class AutomationType : unsigned char {
+enum struct AutomationType : unsigned char {
     UNKNOWN = 0,
     DYNAMICS,
     TEMPO,

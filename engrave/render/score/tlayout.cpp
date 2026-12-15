@@ -45,8 +45,6 @@ using namespace engrave::score;
 using namespace engrave::score::rtti;
 using namespace engrave::score::rendering::score;
 
-#define LAYOUT_CALL_ITEM(item) LAYOUT_CALL() << LAYOUT_ITEM_INFO(item);
-
 void TLayout::layout_item(EngravingItem *item, LayoutContext &ctx) {
     EngravingItem::LayoutData *ldata = item->mutldata();
 
@@ -214,8 +212,6 @@ void TLayout::layout_item(EngravingItem *item, LayoutContext &ctx) {
 }
 
 void TLayout::layout_accidental(const Accidental *item, Accidental::LayoutData *ldata, const LayoutConfiguration &conf) {
-    LAYOUT_CALL_ITEM(item);
-    LD_INDEPENDENT;
 
     if (ldata->is_valid()) {
         return;
@@ -318,8 +314,6 @@ void TLayout::layout_accidental(const Accidental *item, Accidental::LayoutData *
 }
 
 void TLayout::layout_ambitus(const Ambitus *item, Ambitus::LayoutData *ldata, const LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-    LD_INDEPENDENT;
 
     if (ldata->is_valid()) {
         return;
@@ -450,7 +444,6 @@ void TLayout::layout_ambitus(const Ambitus *item, Ambitus::LayoutData *ldata, co
 }
 
 void TLayout::layout_arpeggio(const Arpeggio *item, Arpeggio::LayoutData *ldata, const LayoutConfiguration &conf) {
-    LAYOUT_CALL_ITEM(item);
 
     //! NOTE Can be edited and relayout,
     //! in this case the reset layout data has not yet been done
@@ -476,8 +469,6 @@ void TLayout::layout_arpeggio(const Arpeggio *item, Arpeggio::LayoutData *ldata,
 
     //! NOTE Must already be set previously
     Chord *parent_chord = item->chord();
-    LD_CONDITION(parent_chord->up_note()->ldata()->is_set_pos());
-    LD_CONDITION(parent_chord->down_note()->ldata()->is_set_pos());
 
     auto symbol_line = [](const EngravingFont *f, Arpeggio::LayoutData *data, SymId end, SymId fill) {
         data->symbols.clear();
@@ -641,7 +632,6 @@ void TLayout::layout_chord_bracket(const ChordBracket *item, Arpeggio::LayoutDat
 }
 
 void TLayout::layout_articulation(Articulation *item, Articulation::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
     if (item->is_hidden_on_tab_staff()) {
         ldata->set_is_skip_draw(true);
         return;
@@ -650,7 +640,6 @@ void TLayout::layout_articulation(Articulation *item, Articulation::LayoutData *
     ldata->set_pos(PointF());
 
     //! NOTE Must already be set previously
-    LD_CONDITION(ldata->sym_id.has_value());
 
     if (item->text_type() != ArticulationTextType::NO_TEXT) {
         if (!item->text()) {
@@ -672,7 +661,6 @@ void TLayout::layout_articulation(Articulation *item, Articulation::LayoutData *
 }
 
 void TLayout::fill_articulation_shape(const Articulation *item, Articulation::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
 
     SymId sym = ldata->sym_id.value();
     if (sym == SymId::ARTIC_ACCENT_ABOVE || sym == SymId::ARTIC_ACCENT_BELOW) {
@@ -730,7 +718,6 @@ static double bar_line_width(const BarLine *item, const MStyle &style, double do
 }
 
 void TLayout::layout_bar_line(const BarLine *item, BarLine::LayoutData *ldata, const LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
 
     // barlines hidden on this staff
     if (item->staff() && item->segment()) {
@@ -755,13 +742,10 @@ void TLayout::layout_bar_line(const BarLine *item, BarLine::LayoutData *ldata, c
         switch (e->type()) {
             case ElementType::ARTICULATION:
                 // form Articulation layout
-                LD_CONDITION(item_cast<const Articulation *>(e)->ldata()->sym_id.has_value());
                 break;
-            case ElementType::SYMBOL: LD_INDEPENDENT; break;
+            case ElementType::SYMBOL: break;
             case ElementType::IMAGE:
                 // will be done
-                // LD_CONDITION(parentLD->isSetBbox());
-                LD_INDEPENDENT;
                 break;
             default: UNREACHABLE;
         }
@@ -845,7 +829,6 @@ void TLayout::layout_bar_line(const BarLine *item, BarLine::LayoutData *ldata, c
 }
 
 void TLayout::update_barline_shape(const BarLine *item, BarLine::LayoutData *ldata, const LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
 
     RectF bb = ldata->bbox();
     if (item->staff()) {
@@ -893,7 +876,6 @@ void TLayout::update_barline_shape(const BarLine *item, BarLine::LayoutData *lda
 //    called after system layout; set vertical dimensions
 //---------------------------------------------------------
 void TLayout::layout_bar_line2(BarLine *item, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
 
     BarLine::LayoutData *ldata = item->mutldata();
 
@@ -933,22 +915,12 @@ void TLayout::layout_bar_line2(BarLine *item, LayoutContext &ctx) {
     ldata->set_bbox(bbox);
 }
 
-void TLayout::layout_beam(Beam *item, const LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-    BeamLayout::layout(item, ctx);
-}
+void TLayout::layout_beam(Beam *item, const LayoutContext &ctx) { BeamLayout::layout(item, ctx); }
 
-void TLayout::layout_beam1(Beam *item, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-    BeamLayout::layout1(item, ctx);
-}
+void TLayout::layout_beam1(Beam *item, LayoutContext &ctx) { BeamLayout::layout1(item, ctx); }
 
 void TLayout::layout_bend(const Bend *item, Bend::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
     IF_ASSERT_FAILED(item->ownership_parent()) { return; }
-
-    LD_CONDITION(item->note()->ldata()->is_set_pos());
-    LD_CONDITION(item->note()->ldata()->is_set_bbox());
 
     double spatium = item->spatium();
     double lw = item->absolute_from_spatium(item->line_width());
@@ -1035,23 +1007,19 @@ void TLayout::layout_bend(const Bend *item, Bend::LayoutData *ldata) {
 }
 
 void TLayout::layout_h_box(const HBox *item, HBox::LayoutData *ldata, const LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
     BoxLayout::layout_h_box(item, ldata, ctx);
 }
 
 void TLayout::layout_v_box(const VBox *item, VBox::LayoutData *ldata, const LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
     BoxLayout::layout_v_box(item, ldata, ctx);
 }
 
 void TLayout::layout_f_box(const FBox *item, FBox::LayoutData *ldata, const LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
 
     BoxLayout::layout_f_box(item, ldata, ctx);
 }
 
 void TLayout::layout_t_box(const TBox *item, TBox::LayoutData *ldata, const LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
     BoxLayout::layout_t_box(item, ldata, ctx);
 }
 
@@ -1060,8 +1028,6 @@ void TLayout::layout_bracket(System *system, System::BracketData &b, const Layou
 }
 
 void TLayout::layout_bracket(System *system, const Score *score, System::BracketData &b, const LayoutConfiguration &conf) {
-    LAYOUT_CALL();
-    LD_CONDITION(b.has_bracket_height);
     if (!b.has_bracket_height) {
         return;
     }
@@ -1230,8 +1196,6 @@ void TLayout::layout_group_bracket(System *system, System::BracketData &b, const
 }
 
 void TLayout::layout_breath(const Breath *item, Breath::LayoutData *ldata, const LayoutConfiguration &conf) {
-    LAYOUT_CALL_ITEM(item);
-    LD_INDEPENDENT;
 
     // TODO review with all other instances of this
     // if (ldata->isValid()) {
@@ -1259,13 +1223,9 @@ void TLayout::layout_breath(const Breath *item, Breath::LayoutData *ldata, const
     ldata->set_pos_x(-ldata->bbox().right());
 }
 
-void TLayout::layout_chord(Chord *item, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-    ChordLayout::layout(item, ctx);
-}
+void TLayout::layout_chord(Chord *item, LayoutContext &ctx) { ChordLayout::layout(item, ctx); }
 
 void TLayout::layout_chord_line(const ChordLine *item, ChordLine::LayoutData *ldata, const LayoutConfiguration &conf) {
-    LAYOUT_CALL_ITEM(item);
     IF_ASSERT_FAILED(item->ownership_parent()) { return; }
 
     Note *note = nullptr;
@@ -1280,9 +1240,6 @@ void TLayout::layout_chord_line(const ChordLine *item, ChordLine::LayoutData *ld
     }
 
     const Note::LayoutData *note_ld = note->ldata();
-
-    LD_CONDITION(note_ld->is_set_pos());
-    LD_CONDITION(note_ld->is_set_bbox());
 
     ldata->set_mag(item->chord()->mag());
 
@@ -1322,7 +1279,6 @@ void TLayout::layout_chord_line(const ChordLine *item, ChordLine::LayoutData *ld
     double vert_offset = 0.25 * spatium; // one quarter of a space from the center line
     // The chord line is placed before the chord's final child-composite pass.
     ChordLayout::fill_shape(item->chord(), item->chord()->mutldata(), conf);
-    LD_CONDITION(item->chord()->ldata()->is_set_shape());
     Shape chord_shape = item->chord()->shape();
     // ...but remove from the shape items that the chordline shouldn't try to avoid
     // (especially the chordline itself)
@@ -1383,8 +1339,6 @@ void TLayout::layout_chord_line(const ChordLine *item, ChordLine::LayoutData *ld
 }
 
 void TLayout::layout_clef(const Clef *item, Clef::LayoutData *ldata, const LayoutConfiguration &) {
-    LAYOUT_CALL_ITEM(item);
-    LD_INDEPENDENT;
 
     // determine current number of lines and line distance
     int lines = 5;
@@ -1475,23 +1429,12 @@ void TLayout::layout_clef(const Clef *item, Clef::LayoutData *ldata, const Layou
 }
 
 void TLayout::layout_capo(const Capo *item, Capo::LayoutData *ldata, const LayoutContext &) {
-    LAYOUT_CALL_ITEM(item);
     TextLayout::layout_base_text_base(item, ldata);
-
-    if (item->autoplace()) {
-        const Segment *s = item->segment();
-        const Measure *m = s->measure();
-        LD_CONDITION(ldata->is_set_pos());
-        LD_CONDITION(m->ldata()->is_set_pos());
-        LD_CONDITION(s->ldata()->is_set_pos());
-    }
 
     Autoplace::autoplace_segment_element(item, ldata);
 }
 
 void TLayout::layout_dead_slapped(const DeadSlapped *item, DeadSlapped::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
-    LD_INDEPENDENT;
 
     if (ldata->is_valid()) {
         return;
@@ -1539,7 +1482,6 @@ void TLayout::layout_dynamic(Dynamic *item, Dynamic::LayoutData *ldata, const La
 }
 
 void TLayout::layout_expression(const Expression *item, Expression::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
     IF_ASSERT_FAILED(item->ownership_parent()) { return; }
 
     ldata->voice_placement =
@@ -1578,9 +1520,6 @@ void TLayout::layout_expression(const Expression *item, Expression::LayoutData *
 
     const Segment *s = item->segment();
     const Measure *m = s->measure();
-    LD_CONDITION(ldata->is_set_pos());
-    LD_CONDITION(m->ldata()->is_set_pos());
-    LD_CONDITION(s->ldata()->is_set_pos());
 
     Dynamic *dynamic = to_dynamic(segment->find_annotation(ElementType::DYNAMIC, item->track(), item->track()));
     if (!dynamic) {
@@ -1592,9 +1531,6 @@ void TLayout::layout_expression(const Expression *item, Expression::LayoutData *
         Autoplace::autoplace_segment_element(item, ldata);
         return;
     }
-
-    LD_CONDITION(dynamic->ldata()->is_set_bbox()); // dynamic->shape()
-    LD_CONDITION(dynamic->ldata()->is_set_pos());
 
     // If there is a dynamic on same segment and track make space for it horizontally
     double padding = item->compute_dynamic_expression_distance(dynamic);
@@ -1611,7 +1547,6 @@ void TLayout::layout_expression(const Expression *item, Expression::LayoutData *
 }
 
 void TLayout::layout_fermata(const Fermata *item, Fermata::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
     const StaffType *st_type = item->staff_type();
     if (st_type && st_type->is_hidden_element_on_tab(Sid::FERMATA_SHOW_TAB_COMMON, Sid::FERMATA_SHOW_TAB_SIMPLE)) {
         ldata->set_is_skip_draw(true);
@@ -1628,8 +1563,6 @@ void TLayout::layout_fermata(const Fermata *item, Fermata::LayoutData *ldata) {
     const EngravingItem *e = s->effective_element(layout_parent_track);
 
     if (e) {
-        LD_CONDITION(e->ldata()->is_set_bbox()); // e->shape()
-        LD_CONDITION(e->ldata()->is_set_pos());
 
         if (e->is_chord()) {
             const Chord *chord = to_chord(e);
@@ -1671,7 +1604,6 @@ void TLayout::layout_fermata(const Fermata *item, Fermata::LayoutData *ldata) {
 //    the horiz. offset needed to align the right part as well as the vert. offset
 //---------------------------------------------------------
 void TLayout::layout_figured_bass_item(const FiguredBassItem *item, FiguredBassItem::LayoutData *ldata, const LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
     // construct font metrics
     int font_idx = 0;
     Font f(FiguredBass::fb_fonts()[font_idx].family, Font::Type::TABLATURE);
@@ -1913,7 +1845,6 @@ static void layout_lines(const FiguredBass *item, FiguredBass::LayoutData *ldata
 }
 
 void TLayout::layout_figured_bass(const FiguredBass *item, FiguredBass::LayoutData *ldata, const LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
     // VERTICAL POSITION:
     const double y = ctx.conf().style_d(Sid::FIGURED_BASS_Y_OFFSET) * item->spatium();
     ldata->set_pos(PointF(0.0, y));
@@ -1937,7 +1868,6 @@ void TLayout::layout_figured_bass(const FiguredBass *item, FiguredBass::LayoutDa
 }
 
 void TLayout::layout_fingering(const Fingering *item, Fingering::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
     IF_ASSERT_FAILED(item->ownership_parent()) { return; }
 
     Fraction tick = item->ownership_parent_item()->tick();
@@ -1971,17 +1901,7 @@ void TLayout::layout_fingering(const Fingering *item, Fingering::LayoutData *lda
             const SysStaff *ss = measure->system()->staff(chord->v_staff_idx());
             const Staff *v_staff = chord->staff(); // TODO: use current height at tick
 
-            LD_CONDITION(measure->ldata()->is_set_pos());
-            LD_CONDITION(segment->ldata()->is_set_pos());
-            LD_CONDITION(chord->ldata()->is_set_pos());
-            LD_CONDITION(note->ldata()->is_set_pos());
-            LD_CONDITION(note->ldata()->is_set_bbox());
             //! NOTE A lot of spam
-            // LD_CONDITION(note->ldata()->mirror.has_value());
-            LD_CONDITION(chord->up_note()->ldata()->is_set_bbox());
-            LD_CONDITION(chord->up_note()->ldata()->is_set_pos());
-            LD_CONDITION(chord->down_note()->ldata()->is_set_bbox());
-            LD_CONDITION(chord->down_note()->ldata()->is_set_pos());
 
             if (note->ldata()->mirror.value(LdAccess::BAD)) {
                 ldata->move_x(-note->ldata()->pos().x());
@@ -2061,7 +1981,6 @@ void TLayout::layout_fingering(const Fingering *item, Fingering::LayoutData *lda
 }
 
 void TLayout::layout_fret_diagram(const FretDiagram *item, FretDiagram::LayoutData *ldata, const LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
     double spatium = item->spatium() * item->display_mag();
     ldata->string_line_width = spatium * 0.08;
     ldata->nut_line_width =
@@ -2161,7 +2080,6 @@ void TLayout::layout_fret_diagram(const FretDiagram *item, FretDiagram::LayoutDa
             for (EngravingItem *e = p_seg->first_element_of_segment(idx); e; e = p_seg->next_element_of_segment(e, idx)) {
                 if (e->is_rest()) {
                     const Rest *r = to_rest(e);
-                    LD_CONDITION(r->ldata()->sym.has_value());
                     notehead_width = item->sym_width(r->ldata()->sym());
                     break;
                 } else if (e->is_note()) {
@@ -2239,7 +2157,6 @@ void TLayout::layout_fret_diagram(const FretDiagram *item, FretDiagram::LayoutDa
 }
 
 void TLayout::layout_glissando(Glissando *item, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
 
     TLayout::layout_value_line(item, ctx);
 
@@ -2291,7 +2208,6 @@ void TLayout::layout_grace_notes_group(GraceNotesGroup *item, LayoutContext &ctx
         }
     }
 
-    LAYOUT_CALL();
     Shape shape_value;
     for (loia::usize i = item->size() - 1; i != engrave::base::nidx; --i) {
         Chord *grace = (*item)[i];
@@ -2364,12 +2280,9 @@ void TLayout::layout_grace_notes_group(GraceNotesGroup *item, LayoutContext &ctx
 }
 
 void TLayout::layout_grace_notes_group2(GraceNotesGroup *item) {
-    LAYOUT_CALL();
 
     Shape shape(Shape::Type::COMPOSITE);
     for (const Chord *grace : *item) {
-        LD_CONDITION(grace->ldata()->is_set_shape());
-        LD_CONDITION(grace->ldata()->is_set_pos());
 
         shape.add(grace->shape(LdAccess::PASS).translate(grace->pos() - item->pos()));
     }
@@ -2467,13 +2380,9 @@ void TLayout::layout_gradual_tempo_change_segment(GradualTempoChange *gtc, loia:
     do_layout_gradual_tempo_change_segment(gtc, seg_idx, seg, ctx);
 }
 
-void TLayout::layout_gradual_tempo_change(GradualTempoChange *item, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-    layout_value_line(item, ctx);
-}
+void TLayout::layout_gradual_tempo_change(GradualTempoChange *item, LayoutContext &ctx) { layout_value_line(item, ctx); }
 
 void TLayout::layout_guitar_bend(GuitarBend *item, LayoutContext &ctx, System *system) {
-    LAYOUT_CALL_ITEM(item);
     item->compute_bend_amount();
 
     GuitarBendLayout::update_segments_and_layout(item, ctx, system);
@@ -2715,7 +2624,6 @@ void TLayout::manage_hairpin_snapping(Hairpin *hp, loia::u32 seg_idx, TextLineBa
 }
 
 void TLayout::layout_hairpin(Hairpin *item, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
     item->set_pos(0.0, 0.0);
     layout_text_line_base(item, ctx);
 }
@@ -2793,19 +2701,9 @@ void TLayout::layout_hammer_on_pull_off_segment(HammerOnPullOff *hopo, SlurTieSe
 }
 
 void TLayout::layout_harp_pedal_diagram(const HarpPedalDiagram *item, HarpPedalDiagram::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
     const_cast<HarpPedalDiagram *>(item)->update_diagram_text();
 
     TextLayout::layout_base_text_base(item, ldata);
-
-    if (item->autoplace()) {
-        const Segment *s = to_segment(item->ownership_parent());
-        const Measure *m = s->measure();
-
-        LD_CONDITION(ldata->is_set_pos());
-        LD_CONDITION(m->ldata()->is_set_pos());
-        LD_CONDITION(s->ldata()->is_set_pos());
-    }
 
     Autoplace::autoplace_segment_element(item, ldata);
 }
@@ -2826,8 +2724,6 @@ void TLayout::layout_harmonic_mark_segment(HarmonicMark *item, TextLineBaseSegme
 }
 
 void TLayout::layout_harmony(Harmony *item, Harmony::LayoutData *ldata, const LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-    LD_INDEPENDENT;
 
     HarmonyLayout::layout_harmony(item, ldata, ctx);
 }
@@ -2841,7 +2737,6 @@ void TLayout::layout_hook(const Chord *chord, Chord::HookData &hook) {
 }
 
 void TLayout::layout_image(const Image *item, Image::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
     IF_ASSERT_FAILED(item->layout_parent()) { return; }
 
     ldata->set_pos(0.0, 0.0);
@@ -2852,8 +2747,6 @@ void TLayout::layout_image(const Image *item, Image::LayoutData *ldata) {
     // if autoscale && inside a box, scale to box relevant size
     if (item->auto_scale() && ((item->layout_parent()->is_h_box() || item->layout_parent()->is_v_box()))) {
         const EngravingItem::LayoutData *parent_ld = item->layout_parent()->ldata();
-
-        LD_CONDITION(parent_ld->is_set_bbox());
 
         if (item->lock_aspect_ratio()) {
             double f = item->size_is_spatium() ? item->spatium() : ::engrave::score::dpmm;
@@ -2878,23 +2771,12 @@ void TLayout::layout_image(const Image *item, Image::LayoutData *ldata) {
 }
 
 void TLayout::layout_instrument_change(const InstrumentChange *item, InstrumentChange::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
     TextLayout::layout_base_text_base(item, ldata);
-
-    if (item->autoplace()) {
-        const Segment *s = to_segment(item->ownership_parent());
-        const Measure *m = s->measure();
-        LD_CONDITION(ldata->is_set_pos());
-        LD_CONDITION(m->ldata()->is_set_pos());
-        LD_CONDITION(s->ldata()->is_set_pos());
-    }
 
     Autoplace::autoplace_segment_element(item, ldata);
 }
 
 void TLayout::layout_instrument_name(const InstrumentName *item, InstrumentName::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
-    LD_INDEPENDENT;
     //! NOTE There are problems, an investigation is required
     //    if (ldata->isValid()) {
     //        return;
@@ -2904,8 +2786,6 @@ void TLayout::layout_instrument_name(const InstrumentName *item, InstrumentName:
 }
 
 void TLayout::layout_jump(const Jump *item, Jump::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
-    LD_CONDITION(item->layout_parent()->ldata()->is_set_bbox());
 
     TextLayout::layout_base_text_base(item, ldata);
 
@@ -2938,12 +2818,6 @@ void TLayout::layout_jump(const Jump *item, Jump::LayoutData *ldata) {
         }
     }
     ldata->move_x(x_adj);
-
-    if (item->autoplace()) {
-        LD_CONDITION(ldata->is_set_pos());
-        LD_CONDITION(ldata->is_set_bbox());
-        LD_CONDITION(measure->ldata()->is_set_pos());
-    }
 
     Autoplace::autoplace_measure_element(item, ldata);
 }
@@ -2980,8 +2854,6 @@ static void key_sig_add_layout(const KeySig *item, const LayoutConfiguration &co
 }
 
 void TLayout::layout_key_sig(const KeySig *item, KeySig::LayoutData *ldata, const LayoutConfiguration &conf) {
-    LAYOUT_CALL_ITEM(item);
-    LD_INDEPENDENT;
 
     //! NOTE There are problems, an investigation is required
     //    if (ldata->isValid()) {
@@ -3236,10 +3108,7 @@ void TLayout::layout_ledger_line(const Chord *chord, Chord::LedgerLineData &ll, 
     }
 }
 
-void TLayout::layout_let_ring(LetRing *item, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-    layout_value_line(item, ctx);
-}
+void TLayout::layout_let_ring(LetRing *item, LayoutContext &ctx) { layout_value_line(item, ctx); }
 
 void TLayout::layout_let_ring_segment(LetRing *item, TextLineBaseSegmentData &seg, LayoutContext &ctx) {
     const StaffType *st_type = item->staff_type();
@@ -3256,10 +3125,7 @@ void TLayout::layout_let_ring_segment(LetRing *item, TextLineBaseSegmentData &se
                                          seg.pos);
 }
 
-void TLayout::layout_lyrics(Lyrics *item, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-    LyricsLayout::layout(item, ctx);
-}
+void TLayout::layout_lyrics(Lyrics *item, LayoutContext &ctx) { LyricsLayout::layout(item, ctx); }
 
 void TLayout::layout_value_line_segment(SLine *line, loia::u32 seg_idx, LineSegmentDataBase &seg, LayoutContext &ctx) {
     switch (line->type()) {
@@ -3315,25 +3181,17 @@ void TLayout::layout_value_line_segment(SLine *line, loia::u32 seg_idx, LineSegm
     }
 }
 
-void TLayout::layout_lyrics_line(LyricsLine *item) {
-    LAYOUT_CALL_ITEM(item);
-    LyricsLayout::layout(item);
-}
+void TLayout::layout_lyrics_line(LyricsLine *item) { LyricsLayout::layout(item); }
 
 void TLayout::layout_lyrics_line_segment(LyricsLine *line, LyricsLineSegmentData &seg, LayoutContext &ctx) {
     LyricsLayout::layout(line, seg, ctx);
 }
 
-void TLayout::layout_marker(Marker *item, Marker::LayoutData *ldata, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-
-    MarkerLayout::layout_marker(item, ldata, ctx);
-}
+void TLayout::layout_marker(Marker *item, Marker::LayoutData *ldata, LayoutContext &ctx) { MarkerLayout::layout_marker(item, ldata, ctx); }
 
 void TLayout::layout_measure_base(MeasureBase *item, LayoutContext &ctx) { layout_item(item, ctx); }
 
 void TLayout::layout_base_measure_base(const MeasureBase *item, MeasureBase::LayoutData *ldata, const LayoutContext &ctx) {
-    LD_CONDITION(ldata->is_set_bbox());
 
     for (EngravingItem *e : item->el()) {
         if (e->is_layout_break() || e->is_marker() || e->is_jump()) {
@@ -3348,7 +3206,6 @@ void TLayout::layout_measure_number(MeasureNumber *item, MeasureNumber::LayoutDa
 }
 
 void TLayout::layout_measure_repeat(const MeasureRepeat *item, MeasureRepeat::LayoutData *ldata, const LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
 
     //! NOTE The types are listed here explicitly to show what types there are (see Rest::add method)
     //! and accordingly show what depends on.
@@ -3356,7 +3213,6 @@ void TLayout::layout_measure_repeat(const MeasureRepeat *item, MeasureRepeat::La
         switch (e->type()) {
             case ElementType::DEAD_SLAPPED: {
                 DeadSlapped *ds = item_cast<DeadSlapped *>(e);
-                LD_INDEPENDENT;
                 layout_dead_slapped(ds, ds->mutldata());
             } break;
             case ElementType::SYMBOL: {
@@ -3366,7 +3222,6 @@ void TLayout::layout_measure_repeat(const MeasureRepeat *item, MeasureRepeat::La
             } break;
             case ElementType::IMAGE: {
                 Image *im = item_cast<Image *>(e);
-                LD_INDEPENDENT;
                 layout_image(im, im->mutldata());
             } break;
             default: UNREACHABLE;
@@ -3478,7 +3333,6 @@ void TLayout::layout_measure_repeat_extender(const MeasureRepeat *item, MeasureR
 }
 
 void TLayout::layout_mm_rest(const MMRest *item, MMRest::LayoutData *ldata, const LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
 
     //! NOTE The types are listed here explicitly to show what types there are (see Rest::add method)
     //! and accordingly show what depends on.
@@ -3486,7 +3340,6 @@ void TLayout::layout_mm_rest(const MMRest *item, MMRest::LayoutData *ldata, cons
         switch (e->type()) {
             case ElementType::DEAD_SLAPPED: {
                 DeadSlapped *ds = item_cast<DeadSlapped *>(e);
-                LD_INDEPENDENT;
                 layout_dead_slapped(ds, ds->mutldata());
             } break;
             case ElementType::SYMBOL: {
@@ -3496,7 +3349,6 @@ void TLayout::layout_mm_rest(const MMRest *item, MMRest::LayoutData *ldata, cons
             } break;
             case ElementType::IMAGE: {
                 Image *im = item_cast<Image *>(e);
-                LD_INDEPENDENT;
                 layout_image(im, im->mutldata());
             } break;
             default: UNREACHABLE;
@@ -3564,8 +3416,6 @@ void TLayout::layout_mm_rest_range(MMRestRange *item, MMRestRange::LayoutData *l
 }
 
 void TLayout::layout_note(const Note *item, Note::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
-    LD_INDEPENDENT;
 
     if (!ldata->is_set_pos()) {
         ldata->set_pos(PointF());
@@ -3684,7 +3534,6 @@ KeySigEvent TLayout::jianpu_key_sig_event(const Note &note) {
 }
 
 void TLayout::fill_note_shape(const Note *item, Note::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
     // The first element is the note's bbox (EngravingItem::LayoutData::bbox), so a Jianpu
     // note puts its whole ink there rather than the digit box alone.
     RectF note_b_box = item->on_jianpu_staff() ? ldata->jianpu_ink_box : ldata->bbox();
@@ -3762,8 +3611,6 @@ void TLayout::layout_jianpu_duration_line(const ChordRest *cr, ChordRest::Jianpu
 }
 
 void TLayout::layout_ornament(const Ornament *item, Ornament::LayoutData *ldata, const LayoutConfiguration &conf) {
-    LAYOUT_CALL_ITEM(item);
-    LD_CONDITION(ldata->sym_id.has_value());
 
     ldata->set_shape(Shape());
 
@@ -3780,8 +3627,6 @@ void TLayout::layout_ornament(const Ornament *item, Ornament::LayoutData *ldata,
             continue;
         }
         Accidental::LayoutData *acc_l_data = accidental->mutldata();
-
-        LD_CONDITION(acc_l_data->is_set_bbox());
 
         accidental->compute_mag();
 
@@ -3800,8 +3645,6 @@ void TLayout::layout_ornament(const Ornament *item, Ornament::LayoutData *ldata,
     sh.add(ldata->bbox(), item); // from Articulation
     for (const Accidental *accidental : item->accidentals_above_and_below()) {
         if (accidental && accidental->visible()) {
-            LD_CONDITION(accidental->ldata()->is_set_shape());
-            LD_CONDITION(accidental->ldata()->is_set_pos());
             sh.add(accidental->shape().translate(accidental->pos()));
         }
     }
@@ -3810,7 +3653,6 @@ void TLayout::layout_ornament(const Ornament *item, Ornament::LayoutData *ldata,
 }
 
 void TLayout::layout_ornament_cue_note(Ornament *item, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
     if (!item->ownership_parent()) {
         return;
     }
@@ -3850,10 +3692,7 @@ void TLayout::layout_ornament_cue_note(Ornament *item, LayoutContext &ctx) {
     cue_note_chord->mutldata()->set_pos_x(min_dist);
 }
 
-void TLayout::layout_ottava(Ottava *item, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-    layout_value_line(item, ctx);
-}
+void TLayout::layout_ottava(Ottava *item, LayoutContext &ctx) { layout_value_line(item, ctx); }
 
 void TLayout::layout_ottava_segment(Ottava *item, TextLineBaseSegmentData &seg, LayoutContext &ctx) {
     layout_text_line_base_segment(item, seg, ctx);
@@ -3862,10 +3701,7 @@ void TLayout::layout_ottava_segment(Ottava *item, TextLineBaseSegmentData &seg, 
                                          seg.pos);
 }
 
-void TLayout::layout_palm_mute(PalmMute *item, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-    layout_value_line(item, ctx);
-}
+void TLayout::layout_palm_mute(PalmMute *item, LayoutContext &ctx) { layout_value_line(item, ctx); }
 
 void TLayout::layout_palm_mute_segment(PalmMute *item, TextLineBaseSegmentData &seg, LayoutContext &ctx) {
     const StaffType *st_type = item->staff_type();
@@ -3886,10 +3722,7 @@ void TLayout::layout_parenthesis(Parenthesis *item, Parenthesis::LayoutData *lda
     ParenthesisLayout::layout_parenthesis(item, ldata, ctx);
 }
 
-void TLayout::layout_pedal(Pedal *item, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-    layout_value_line(item, ctx);
-}
+void TLayout::layout_pedal(Pedal *item, LayoutContext &ctx) { layout_value_line(item, ctx); }
 
 void TLayout::layout_pedal_segment(Pedal *item, TextLineBaseSegmentData &seg, LayoutContext &ctx) {
     layout_text_line_base_segment(item, seg, ctx);
@@ -3922,7 +3755,6 @@ void TLayout::layout_pick_scrape_segment(PickScrape *item, TextLineBaseSegmentDa
 }
 
 void TLayout::layout_play_count_text(PlayCountText *item, TextBase::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
     BarLine *bl = item->barline();
     Segment *seg = item->segment();
 
@@ -3941,7 +3773,6 @@ void TLayout::layout_play_count_text(PlayCountText *item, TextBase::LayoutData *
 }
 
 void TLayout::layout_play_tech_annotation(const PlayTechAnnotation *item, PlayTechAnnotation::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
     TextLayout::layout_base_text_base(item, ldata);
 
     if (item->is_handbells_symbol()) {
@@ -3965,14 +3796,6 @@ void TLayout::layout_play_tech_annotation(const PlayTechAnnotation *item, PlayTe
         ldata->set_pos_x(center - 0.5 * (ldata->bbox().right() - ldata->bbox().left()));
     }
 
-    if (item->autoplace()) {
-        const Segment *s = to_segment(item->ownership_parent());
-        const Measure *m = s->measure();
-        LD_CONDITION(ldata->is_set_pos());
-        LD_CONDITION(m->ldata()->is_set_pos());
-        LD_CONDITION(s->ldata()->is_set_pos());
-    }
-
     Autoplace::autoplace_segment_element(item, ldata);
 }
 
@@ -3992,12 +3815,9 @@ void TLayout::layout_rasgueado_segment(Rasgueado *item, TextLineBaseSegmentData 
 }
 
 void TLayout::layout_rehearsal_mark(const RehearsalMark *item, RehearsalMark::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
     TextLayout::layout_base_text_base(item, ldata);
 
     const Segment *s = item->segment();
-
-    LD_CONDITION(s->ldata()->is_set_pos());
 
     if (!s->rtick().is_zero()) {
         return;
@@ -4013,10 +3833,6 @@ void TLayout::layout_rehearsal_mark(const RehearsalMark *item, RehearsalMark::La
     double measure_x = -s->x();
     const Segment *repeat = m->find_rendered_segment_r(SegmentType::START_REPEAT_BAR_LINE, Fraction(0, 1));
 
-    if (repeat) {
-        LD_CONDITION(repeat->ldata()->is_set_pos());
-    }
-
     double barline_x = repeat ? repeat->x() - s->x() : measure_x;
     const System *sys = m->system();
     bool system_first = (sys && m->is_first_in_system());
@@ -4031,12 +3847,6 @@ void TLayout::layout_rehearsal_mark(const RehearsalMark *item, RehearsalMark::La
     // header at start of system
     // align to a point just after the header
     EngravingItem *e = header->effective_element(item->track());
-
-    if (e) {
-        LD_CONDITION(e->ldata()->is_set_bbox());
-    }
-
-    LD_CONDITION(header->ldata()->is_set_bbox());
 
     double w = e ? e->ldata()->bbox().width() : header->ldata()->bbox().width();
     ldata->set_pos_x(header->x() + w - s->x());
@@ -4087,7 +3897,6 @@ void TLayout::layout_rest(const Rest *item, Rest::LayoutData *ldata, const Layou
 }
 
 void TLayout::layout_value_line(SLine *item, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
     item->compute_start_element();
     item->compute_end_element();
 
@@ -4283,7 +4092,6 @@ void TLayout::layout_note_anchored_value_line(SLine *item, LayoutContext &ctx) {
 }
 
 void TLayout::layout_note_line(NoteLine *item, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
 
     TLayout::layout_value_line(item, ctx);
 
@@ -4304,7 +4112,6 @@ void TLayout::layout_note_line_segment(NoteLine *item, TextLineBaseSegmentData &
 void TLayout::layout_slur(Slur *item, LayoutContext &ctx) { SlurTieLayout::create_slur_segments(item, ctx); }
 
 void TLayout::layout_spacer(Spacer *item, LayoutContext &) {
-    LAYOUT_CALL_ITEM(item);
     Spacer::LayoutData *ldata = item->mutldata();
 
     double spatium = item->spatium();
@@ -4351,10 +4158,7 @@ void TLayout::layout_spacer(Spacer *item, LayoutContext &) {
     item->set_z(0.0);
 }
 
-void TLayout::layout_spanner(Spanner *item, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-    layout_item(item, ctx);
-}
+void TLayout::layout_spanner(Spanner *item, LayoutContext &ctx) { layout_item(item, ctx); }
 
 void TLayout::layout_staff_lines(Measure *m, staff_idx_t staff_idx, StaffLinesData &data, LayoutContext &ctx) {
     layout_for_width(m, staff_idx, data, m->width(), ctx);
@@ -4398,8 +4202,6 @@ void TLayout::layout_for_width(Measure *m, staff_idx_t staff_idx, StaffLinesData
 }
 
 void TLayout::layout_staff_state(const StaffState *item, StaffState::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
-    LD_INDEPENDENT;
 
     if (ldata->is_valid()) {
         return;
@@ -4457,29 +4259,17 @@ void TLayout::layout_staff_state(const StaffState *item, StaffState::LayoutData 
 }
 
 void TLayout::layout_staff_text(const StaffText *item, StaffText::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
     TextLayout::layout_base_text_base(item, ldata);
-
-    if (item->autoplace()) {
-        const Segment *s = to_segment(item->ownership_parent());
-        const Measure *m = s->measure();
-        LD_CONDITION(ldata->is_set_pos());
-        LD_CONDITION(m->ldata()->is_set_pos());
-        LD_CONDITION(s->ldata()->is_set_pos());
-    }
 
     Autoplace::autoplace_segment_element(item, ldata);
 }
 
 void TLayout::layout_stave_sharing_label(const StaveSharingLabel *item, TextBase::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
     TextLayout::layout_base_text_base(item, ldata);
     Autoplace::autoplace_segment_element(item, ldata);
 }
 
 void TLayout::layout_staff_type_change(const StaffTypeChange *item, StaffTypeChange::LayoutData *ldata, const LayoutConfiguration &conf) {
-    LAYOUT_CALL_ITEM(item);
-    LD_INDEPENDENT;
 
     double spatium = conf.spatium();
     ldata->set_bbox(RectF(-item->lw() * .5, -item->lw() * .5, spatium * 2.5 + item->lw(), spatium * 2.5 + item->lw()));
@@ -4618,22 +4408,12 @@ void TLayout::layout_stem_slash(const Chord *c, Chord::StemSlashData &slash, con
 }
 
 void TLayout::layout_sticking(const Sticking *item, Sticking::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
     TextLayout::layout_base_text_base(item, ldata);
-
-    if (item->autoplace() && item->ownership_parent()) {
-        const Segment *s = to_segment(item->ownership_parent());
-        const Measure *m = s->measure();
-        LD_CONDITION(ldata->is_set_pos());
-        LD_CONDITION(m->ldata()->is_set_pos());
-        LD_CONDITION(s->ldata()->is_set_pos());
-    }
 
     Autoplace::autoplace_segment_element(item, ldata);
 }
 
 void TLayout::layout_string_tunings(StringTunings *item, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
     item->update_text();
 
     TextLayout::layout_base_text_base(item, ctx);
@@ -4690,10 +4470,7 @@ void TLayout::layout_string_tunings(StringTunings *item, LayoutContext &ctx) {
 }
 
 void TLayout::layout_symbol(const Symbol *item, Symbol::LayoutData *ldata, const LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
     IF_ASSERT_FAILED(item->ownership_parent()) { return; }
-
-    LD_INDEPENDENT;
 
     double expected_mag = item->staff() ? item->staff()->staff_mag(item->tick()) : ldata->mag();
 
@@ -4739,8 +4516,6 @@ void TLayout::layout_symbol(const Symbol *item, Symbol::LayoutData *ldata, const
 }
 
 void TLayout::layout_f_symbol(const FSymbol *item, FSymbol::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
-    LD_INDEPENDENT;
     if (ldata->is_valid()) {
         return;
     }
@@ -4749,8 +4524,6 @@ void TLayout::layout_f_symbol(const FSymbol *item, FSymbol::LayoutData *ldata) {
 }
 
 void TLayout::layout_system_divider(const SystemDivider *item, SystemDivider::LayoutData *ldata, const LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-    LD_INDEPENDENT;
     if (ldata->is_valid()) {
         return;
     }
@@ -4759,23 +4532,12 @@ void TLayout::layout_system_divider(const SystemDivider *item, SystemDivider::La
 }
 
 void TLayout::layout_system_text(const SystemText *item, SystemText::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
     TextLayout::layout_base_text_base(item, ldata);
-
-    if (item->autoplace() && item->ownership_parent()) {
-        const Segment *s = to_segment(item->ownership_parent());
-        const Measure *m = s->measure();
-        LD_CONDITION(ldata->is_set_pos());
-        LD_CONDITION(m->ldata()->is_set_pos());
-        LD_CONDITION(s->ldata()->is_set_pos());
-    }
 
     Autoplace::autoplace_segment_element(item, ldata);
 }
 
 void TLayout::layout_tab_duration_symbol(const ChordRest *cr, ChordRest::TabDurationData &td) {
-    LAYOUT_CALL();
-    LD_INDEPENDENT;
 
     static constexpr Spatium tab_restsymbdispl = 2.0_sp;
 
@@ -4867,7 +4629,6 @@ void TLayout::layout_tapping(Tapping *item, Tapping::LayoutData *ldata, LayoutCo
 }
 
 void TLayout::layout_tempo_text(const TempoText *item, TempoText::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
     IF_ASSERT_FAILED(item->ownership_parent()) { return; }
 
     ldata->disconnect_snapped_items();
@@ -4935,15 +4696,9 @@ Shape TLayout::recalculate_text_line_base_segment_shape(const TextLineBase *tl, 
     return shape;
 }
 
-void TLayout::layout_text(const Text *item, Text::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
-    TextLayout::layout_base_text_base(item, ldata);
-}
+void TLayout::layout_text(const Text *item, Text::LayoutData *ldata) { TextLayout::layout_base_text_base(item, ldata); }
 
-void TLayout::layout_text_line(TextLine *item, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-    layout_value_line(item, ctx);
-}
+void TLayout::layout_text_line(TextLine *item, LayoutContext &ctx) { layout_value_line(item, ctx); }
 
 void TLayout::layout_text_line_segment(TextLine *item, TextLineBaseSegmentData &seg, LayoutContext &ctx) {
     layout_text_line_base_segment(item, seg, ctx);
@@ -5351,8 +5106,6 @@ void TLayout::layout_text_line_base_segment(TextLineBase *tl, TextLineBaseSegmen
 void TLayout::layout_tie([[maybe_unused]] Tie *item, LayoutContext &) {}
 
 void TLayout::layout_time_sig(const TimeSig *item, TimeSig::LayoutData *ldata, const LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-    LD_INDEPENDENT;
 
     ldata->set_pos(0.0, 0.0);
     double spatium = item->spatium();
@@ -5538,19 +5291,11 @@ void TLayout::layout_time_tick_anchor(TimeTickAnchor *item, LayoutContext &) {
     ldata->set_bbox(0.0, 0.0, width, height);
 }
 
-void TLayout::layout_tremolo_single(TremoloSingleChord *item, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-    TremoloLayout::layout(item, ctx);
-}
+void TLayout::layout_tremolo_single(TremoloSingleChord *item, LayoutContext &ctx) { TremoloLayout::layout(item, ctx); }
 
-void TLayout::layout_tremolo_two(TremoloTwoChord *item, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-    TremoloLayout::layout(item, ctx);
-}
+void TLayout::layout_tremolo_two(TremoloTwoChord *item, LayoutContext &ctx) { TremoloLayout::layout(item, ctx); }
 
 void TLayout::layout_tremolo_bar(const TremoloBar *item, TremoloBar::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
-    LD_INDEPENDENT;
 
     double spatium = item->spatium();
 
@@ -5665,20 +5410,11 @@ void TLayout::fill_trill_segment_shape(const Trill *trill, SymbolLineSegmentData
     seg.shape = loia::move(s);
 }
 
-void TLayout::layout_triplet_feel(const TripletFeel *item, TripletFeel::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
-    layout_system_text(item, ldata);
-}
+void TLayout::layout_triplet_feel(const TripletFeel *item, TripletFeel::LayoutData *ldata) { layout_system_text(item, ldata); }
 
-void TLayout::layout_trill(Trill *item, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-    layout_value_line(item, ctx);
-}
+void TLayout::layout_trill(Trill *item, LayoutContext &ctx) { layout_value_line(item, ctx); }
 
-void TLayout::layout_tuplet(Tuplet *item, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-    TupletLayout::layout(item, ctx);
-}
+void TLayout::layout_tuplet(Tuplet *item, LayoutContext &ctx) { TupletLayout::layout(item, ctx); }
 
 // Finalize composites after all child placement, including a range reflow. This
 // pass only writes output; geometry getters never repair or allocate payloads.
@@ -5696,7 +5432,6 @@ void TLayout::complete_item_shape(EngravingItem &item, EngravingItem::LayoutData
 }
 
 void TLayout::fill_tuplet_shape(const Tuplet *item, Tuplet::LayoutData *ldata) {
-    LAYOUT_CALL_ITEM(item);
     Shape s;
     if (item->has_bracket()) {
         auto tuplet_rect = [](const PointF &p1, const PointF &p2, double height, const Tuplet *item) {
@@ -5764,7 +5499,6 @@ void TLayout::layout_vibrato_segment(Vibrato *vibrato, SymbolLineSegmentData &se
 }
 
 void TLayout::layout_vibrato(Vibrato *item, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
     layout_value_line(item, ctx);
 
     if (item->vibrato_segments().empty()) {
@@ -5773,10 +5507,7 @@ void TLayout::layout_vibrato(Vibrato *item, LayoutContext &ctx) {
     }
 }
 
-void TLayout::layout_volta(Volta *item, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(item);
-    layout_value_line(item, ctx);
-}
+void TLayout::layout_volta(Volta *item, LayoutContext &ctx) { layout_value_line(item, ctx); }
 
 void TLayout::layout_volta_segment(Volta *item, TextLineBaseSegmentData &seg, LayoutContext &ctx) {
     layout_text_line_base_segment(item, seg, ctx);
@@ -5834,7 +5565,6 @@ double TLayout::volta_mid_end_segment_start_x(Volta *volta, System *system, Layo
 }
 
 loia::u32 TLayout::layout_system_value_s_line(SLine *line, System *system, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(line);
     Fraction stick = system->first_measure()->tick();
     Fraction etick = system->last_measure()->end_tick();
 
@@ -5913,7 +5643,6 @@ loia::u32 TLayout::layout_system_value_s_line(SLine *line, System *system, Layou
 }
 
 loia::u32 TLayout::layout_system_lyrics_line(LyricsLine *line, System *system, LayoutContext &ctx) {
-    LAYOUT_CALL_ITEM(line);
     if (!line->is_partial_lyrics_line() && !line->lyrics()) {
         return loia::max_value<loia::u32>();
     }

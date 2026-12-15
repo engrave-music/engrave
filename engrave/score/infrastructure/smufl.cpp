@@ -101,16 +101,12 @@ bool Smufl::load_glyph_names_json() {
         char32_t code = text_ops::to_u_int(text_ops::mid(text_ops::from_utf8(cp), 2), &ok, 16);
         if (ok) {
             s_sym_id_codes[i].smufl_code = code;
-        } else if (MScore::debug_mode) {
-            LOGD() << "could not read codepoint for glyph " << name;
         }
 
         const loia::StrView alt_cp = glyph["alternateCodepoint"].str_or();
         char32_t alternate_code = text_ops::to_u_int(text_ops::mid(text_ops::from_utf8(alt_cp), 2), &ok, 16);
         if (ok) {
             s_sym_id_codes[i].music_sym_block_code = alternate_code;
-        } else if (MScore::debug_mode) {
-            LOGD() << "could not read alternate codepoint for glyph " << name;
         }
     }
     return true;

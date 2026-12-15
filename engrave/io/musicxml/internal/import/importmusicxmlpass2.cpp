@@ -2921,10 +2921,10 @@ void MusicXmlParserPass2::measure(const loia::String &part_id, const Fraction ti
         }
     } */
 
-    Fraction m_time;                            // current time stamp within measure
+    Fraction measure_time;                      // current time stamp within measure
     Fraction prev_time;                         // time stamp within measure previous chord
     Chord *prev_chord = 0;                      // previous chord
-    Fraction m_dura;                            // current total measure duration
+    Fraction measure_dura;                      // current total measure duration
     GraceChordList gcl;                         // grace chords collected sofar
     loia::usize gac = 0;                        // grace after count in the grace chord list
     Beams beams;                                // Current beam for each voice in the current part
@@ -2945,14 +2945,14 @@ void MusicXmlParserPass2::measure(const loia::String &part_id, const Fraction ti
 
     while (e_.read_next_start_element()) {
         if (e_.name() == "attributes") {
-            attributes(part_id, measure, time + m_time);
+            attributes(part_id, measure, time + measure_time);
         } else if (e_.name() == "direction") {
             MusicXmlParserDirection dir(e_, score_, pass1_, *this, logger_);
             if (!tempo_string.empty() && pass1_.exporter_software() == MusicXmlExporterSoftware::DORICO) {
                 dir.set_bpm(engrave::base::text_ops::to_double(tempo_string));
                 tempo_string.clear();
             }
-            dir.direction(part_id, measure, time + m_time, spanners_, delayed_directions, inferred_fingerings, delayed_harmony,
+            dir.direction(part_id, measure, time + measure_time, spanners_, delayed_directions, inferred_fingerings, delayed_harmony,
                           measure_has_coda, segnos_);
         } else if (e_.name() == "figured-bass") {
             FiguredBass *fb = figured_bass();
@@ -2960,13 +2960,13 @@ void MusicXmlParserPass2::measure(const loia::String &part_id, const Fraction ti
                 fbl.push_back(fb);
             }
         } else if (e_.name() == "harmony") {
-            harmony(part_id, measure, time + m_time, delayed_harmony);
+            harmony(part_id, measure, time + measure_time, delayed_harmony);
         } else if (e_.name() == "note") {
             if (!tempo_string.empty()) {
                 // sound tempo="..."
                 // create an invisible default TempoText
                 // to prevent duplicates, only if none is present yet
-                Fraction tick = time + m_time;
+                Fraction tick = time + measure_time;
 
                 if (can_add_tempo_text(score_, tick.ticks())) {
                     double tpo = engrave::base::text_ops::to_double(tempo_string) / 60;
@@ -2983,8 +2983,8 @@ void MusicXmlParserPass2::measure(const loia::String &part_id, const Fraction ti
             }
 
             // Correct delayed ottava tick
-            if (delayed_ottava_ && delayed_ottava_->tick2() < time + m_time) {
-                handle_spanner_stop(delayed_ottava_, delayed_ottava_->track2(), time + m_time, spanners_);
+            if (delayed_ottava_ && delayed_ottava_->tick2() < time + measure_time) {
+                handle_spanner_stop(delayed_ottava_, delayed_ottava_->track2(), time + measure_time, spanners_);
                 delayed_ottava_ = nullptr;
             }
             Fraction missing_prev;
@@ -2993,8 +2993,8 @@ void MusicXmlParserPass2::measure(const loia::String &part_id, const Fraction ti
             int alt = -10; // any number outside range of xml-tag "alter"
             // note: chord and grace note handling done in note()
             // dura > 0 if valid rest or first note of chord found
-            Note *n = note(part_id, measure, time + m_time, time + prev_time, missing_prev, dura, missing_curr, cv, gcl, gac, beams, fbl,
-                           alt, tuplet_states, tuplets, arp_map, delayed_arps);
+            Note *n = note(part_id, measure, time + measure_time, time + prev_time, missing_prev, dura, missing_curr, cv, gcl, gac, beams,
+                           fbl, alt, tuplet_states, tuplets, arp_map, delayed_arps);
             if (n && !n->chord()->is_grace()) {
                 prev_chord = n->chord(); // remember last non-grace chord
             }
@@ -3002,50 +3002,50 @@ void MusicXmlParserPass2::measure(const loia::String &part_id, const Fraction ti
                 alter_map.emplace(n, alt);
             }
             if (missing_prev.is_valid()) {
-                m_time += missing_prev;
+                measure_time += missing_prev;
             }
             if (dura.is_valid() && dura > Fraction(0, 1)) {
-                prev_time = m_time; // save time stamp last chord created
-                m_time += dura;
-                if (m_time > m_dura) {
-                    m_dura = m_time;
+                prev_time = measure_time; // save time stamp last chord created
+                measure_time += dura;
+                if (measure_time > measure_dura) {
+                    measure_dura = measure_time;
                 }
             }
             if (missing_curr.is_valid()) {
-                m_time += missing_curr;
+                measure_time += missing_curr;
             }
             //LOGD("added note %p chord %p gac %d", n, n ? n->chord() : 0, gac);
         } else if (e_.name() == "forward") {
             Fraction dura;
             forward(dura);
             if (dura.is_valid()) {
-                m_time += dura;
-                if (m_time > m_dura) {
-                    m_dura = m_time;
+                measure_time += dura;
+                if (measure_time > measure_dura) {
+                    measure_dura = measure_time;
                 }
             }
         } else if (e_.name() == "backup") {
             Fraction dura;
             backup(dura);
             if (dura.is_valid()) {
-                if (dura <= m_time) {
-                    m_time -= dura;
+                if (dura <= measure_time) {
+                    measure_time -= dura;
                 } else {
                     logger_->log_error("backup beyond measure start", &e_);
-                    m_time.set(0, 1);
+                    measure_time.set(0, 1);
                 }
                 // check if the tick position is smaller than the minimum division resolution
                 // (possibly caused by rounding errors) and in that case set position to 0
-                if (m_time.is_not_zero() && (divs_ > 0) && (m_time < Fraction(1, 4 * divs_))) {
+                if (measure_time.is_not_zero() && (divs_ > 0) && (measure_time < Fraction(1, 4 * divs_))) {
                     logger_->log_error("backup to a fractional tick smaller than the minimum division", &e_);
-                    m_time.set(0, 1);
+                    measure_time.set(0, 1);
                 }
             }
         } else if (e_.name() == "sound") {
             tempo_string = e_.attribute("tempo");
             e_.skip_current_element();
         } else if (e_.name() == "barline") {
-            barline(part_id, measure, time + m_time);
+            barline(part_id, measure, time + measure_time);
         } else if (e_.name() == "print") {
             if (score_->parts()[0] == pass1_.get_part(part_id)) {
                 // only process for first part
@@ -3076,8 +3076,8 @@ void MusicXmlParserPass2::measure(const loia::String &part_id, const Fraction ti
          mDura.print().c_str(),
          mDura.reduced().print().c_str());
          */
-        m_dura.reduce();
-        m_time.reduce();
+        measure_dura.reduce();
+        measure_time.reduce();
     }
 
     // convert remaining grace chords to grace after

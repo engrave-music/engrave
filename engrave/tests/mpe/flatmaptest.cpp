@@ -119,7 +119,7 @@ TEST("MpeFlatMapTest/ChannelMapSameProgramAndExhaustionReusePreserveOrder") {
 }
 
 TEST("MpeFlatMapTest/EnumSetMembershipAndOrder") {
-    enum class E { A, B, C, LAST };
+    enum struct E { A, B, C, LAST };
     EnumSet<E, 3> set{E::C, E::A, E::C};
     CHECK(set.size() == 2);
     CHECK(contains(set, E::A));
@@ -131,7 +131,7 @@ TEST("MpeFlatMapTest/EnumSetMembershipAndOrder") {
 }
 
 TEST("MpeFlatMapTest/EnumSetBoundsChecked") {
-    enum class E : int { UNDEF = -1, A = 0, B = 1, C = 2 };
+    enum struct E : int { UNDEF = -1, A = 0, B = 1, C = 2 };
     EnumSet<E, 3> set;
     set.insert(E::UNDEF);
     CHECK(set.contains(E::UNDEF));

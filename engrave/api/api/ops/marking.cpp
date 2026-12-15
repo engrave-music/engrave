@@ -433,8 +433,8 @@ private:
     template <class Line>
     Result<Step> text_line(loia::StrView kind, Line mark) const {
         auto &master = context.master();
-        auto *fresh = Factory::create_item(TConv::from_xml(spanner_name(kind), engrave::score::ElementType::INVALID), master.dummy());
-        auto guard = loia::make_defer([fresh] { delete fresh; });
+        engrave::score::OwnedPtr<engrave::score::EngravingItem> fresh(
+            Factory::create_item(TConv::from_xml(spanner_name(kind), engrave::score::ElementType::INVALID), master.dummy()));
         const auto &shown = static_cast<const engrave::score::TextLineBase &>(*fresh);
         const auto keep_style = [&](OptionalText &field, loia::String styled) {
             if (!op.rich && field && engrave::score::rich_to_plain(styled.view(), &master) == *field) field.reset();
