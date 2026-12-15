@@ -425,6 +425,19 @@ engrave::Result<void> Score::delete_item(EngravingItem *el) {
 
         case ElementType::CHORD: {
             Chord *chord = to_chord(el);
+
+            struct Predecessor {
+                Score *score = nullptr;
+                track_idx_t track = engrave::base::nidx;
+                Chord *chord = nullptr;
+            };
+
+            loia::Vec<Predecessor> predecessors;
+            for (EngravingObject *linked : chord->link_list()) {
+                if (!linked || !linked->is_chord()) continue;
+                Chord *linked_chord = to_chord(linked);
+                predecessors.push_back({linked_chord->score(), linked_chord->track(), linked_chord});
+            }
             remove_chord_rest(chord, false);
 
             // replace with rest
@@ -434,8 +447,17 @@ engrave::Result<void> Score::delete_item(EngravingItem *el) {
                 rest->set_ticks(chord->ticks());
                 rest->set_track(el->track());
 
-                master_score()->mutation_session()->carry(*chord, *rest);
                 add_cr(rest, segment->measure(), segment->tick());
+                for (EngravingObject *linked : rest->link_list()) {
+                    if (!linked || !linked->is_rest()) continue;
+                    Rest *replacement = to_rest(linked);
+                    for (const Predecessor &pred : predecessors) {
+                        if (pred.score == replacement->score() && pred.track == replacement->track()) {
+                            master_score()->mutation_session()->carry(*pred.chord, *replacement);
+                            break;
+                        }
+                    }
+                }
 
                 Tuplet *tuplet = chord->tuplet();
                 if (tuplet) {

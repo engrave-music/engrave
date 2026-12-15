@@ -1256,7 +1256,8 @@ void SystemLayout::layout_system_elements(System *system, LayoutContext &ctx) {
         if (!mno->visible()) {
             continue;
         }
-        Autoplace::autoplace_measure_element(mno, mno->mutldata());
+        const bool above = MeasureNumberLayout::effective_placement(mno, ctx) == PlacementV::ABOVE;
+        Autoplace::autoplace_measure_element(mno, mno->mutldata(), above, true);
         system->staff(mno->staff_idx())
             ->skyline()
             .add(mno->ldata()->bbox().translated(mno->measure()->pos() + mno->pos() + mno->staff_offset()), mno);

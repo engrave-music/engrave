@@ -398,30 +398,32 @@ void DetachedStore::flush_layout() {
 
 void DetachedStore::flush_all(MasterScore &master) {
     flush_layout();
-    auto roots = loia::move(sources_);
-    sources_.clear();
     auto mstaves = loia::move(mstaves_);
     mstaves_.clear();
     auto &registry = *master.eid_register();
     // Non-DOM records borrow children of their source owner until disposal.
     mstaves.clear();
-    loia::Vec<SourceHandle> to_delete;
-    to_delete.reserve(roots.size());
-    for (auto &root : roots) {
-        if (auto *handle = loia::get_if<SourceHandle>(&root.object)) {
-            if (auto *object = registry.item_from_handle(*handle); object && !source_attached(*object)) {
-                to_delete.push_back(*handle);
+    while (!sources_.empty()) {
+        auto roots = loia::move(sources_);
+        sources_.clear();
+        loia::Vec<SourceHandle> to_delete;
+        to_delete.reserve(roots.size());
+        for (auto &root : roots) {
+            if (auto *handle = loia::get_if<SourceHandle>(&root.object)) {
+                if (auto *object = registry.item_from_handle(*handle); object && !source_attached(*object)) {
+                    to_delete.push_back(*handle);
+                }
             }
         }
-    }
-    for (const SourceHandle &handle : to_delete) {
-        if (auto *object = registry.item_from_handle(handle)) {
-            delete object;
+        for (const SourceHandle &handle : to_delete) {
+            if (auto *object = registry.item_from_handle(handle)) {
+                delete object;
+            }
         }
+        for (auto &root : roots)
+            if (auto *excerpt = loia::get_if<Excerpt *>(&root.object))
+                if (!engrave::base::contains(master.excerpts(), *excerpt)) delete *excerpt;
     }
-    for (auto &root : roots)
-        if (auto *excerpt = loia::get_if<Excerpt *>(&root.object))
-            if (!engrave::base::contains(master.excerpts(), *excerpt)) delete *excerpt;
     flush_layout();
 }
 

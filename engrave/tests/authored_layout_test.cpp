@@ -413,4 +413,145 @@ TEST("AuthoredLayout/CarryAndReport") {
     CHECK(first->element(0)->color() == Color(15, 45, 75));
     expect_no_layout(score);
 }
+
+TEST("AuthoredLayout/WarmRemoveHeaderKeySig") {
+    constexpr auto keyed = R"(<museScore version="5.00"><Score><Division>480</Division>
+<Part><Staff id="1"/><Instrument><trackName>Piano</trackName></Instrument></Part>
+<Staff id="1"><Measure><voice><KeySig><concertKey>2</concertKey></KeySig>
+<Rest><durationType>measure</durationType></Rest></voice></Measure></Staff></Score></museScore>)";
+    auto doc = open_text(keyed);
+    REQUIRE(doc);
+    auto &score = master_of(**doc);
+    REQUIRE((*doc)->render({.format = engrave::RenderFormat::SVG}));
+    auto *measure = score.first_measure();
+    auto *seg = measure->find_segment_r(SegmentType::KEY_SIG, Fraction(0, 1));
+    REQUIRE(seg);
+    CHECK(seg->header());
+    auto *ks = to_key_sig(seg->element(0));
+    REQUIRE(ks);
+    auto removed = (*doc)->edit(engrave::harness::make_batch(engrave::Remove{engine_id(*ks)}));
+    REQUIRE(removed);
+    REQUIRE(!removed->rejection);
+    CHECK(!measure->find_segment_r(SegmentType::KEY_SIG, Fraction(0, 1)));
+    REQUIRE((*doc)->render({.format = engrave::RenderFormat::SVG}));
+}
+
+TEST("AuthoredLayout/MeasureNumberPlacementParity") {
+    constexpr auto numbered = R"(<museScore version="5.00"><Score><Division>480</Division>
+<Part><Staff id="1"/><Instrument><trackName>Piano</trackName></Instrument></Part>
+<Staff id="1"><Measure><measureNumberMode>1</measureNumberMode>
+<MeasureNumber><placement>below</placement></MeasureNumber>
+<voice><Rest><durationType>measure</durationType></Rest></voice></Measure></Staff></Score></museScore>)";
+    auto doc = open_text(numbered);
+    REQUIRE(doc);
+    auto &score = master_of(**doc);
+    auto *number = score.first_measure()->mstaves()[0].measure_number();
+    REQUIRE(number);
+    CHECK(number->placement() == PlacementV::BELOW);
+    CHECK(source_native(score).contains("<placement>below</placement>"));
+    check_exports(**doc);
+    CHECK(number->placement() == PlacementV::BELOW);
+}
+
+TEST("AuthoredLayout/DeleteMeasureRetiresGraceBeam") {
+    constexpr auto graced = R"(<museScore version="5.00"><Score><Division>480</Division>
+<Part><Staff id="1"/><Instrument><trackName>Piano</trackName></Instrument></Part>
+<Staff id="1"><Measure><voice><Rest><durationType>measure</durationType></Rest></voice></Measure>
+<Measure><voice>
+<Chord><durationType>eighth</durationType><appoggiatura/><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+<Chord><durationType>eighth</durationType><appoggiatura/><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
+<Chord><durationType>eighth</durationType><grace8after/><Note><pitch>65</pitch><tpc>13</tpc></Note></Chord>
+<Chord><durationType>eighth</durationType><grace8after/><Note><pitch>67</pitch><tpc>15</tpc></Note></Chord>
+<Chord><durationType>whole</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>
+</voice></Measure></Staff></Score></museScore>)";
+    auto doc = open_text(graced);
+    REQUIRE(doc);
+    auto &score = master_of(**doc);
+    auto *measure = score.first_measure()->next_measure();
+    auto *main_chord = to_chord(measure->first(SegmentType::CHORD_REST)->element(0));
+    REQUIRE(main_chord);
+    const auto before = main_chord->grace_notes_before();
+    const auto after = main_chord->grace_notes_after();
+    REQUIRE(before.size() == 2u);
+    REQUIRE(after.size() == 2u);
+    const PairF pos(-1.0, -1.5);
+    REQUIRE(set_authored(score, ChildOverride{before.front()->source_handle(), {AuthoredChildRole::BEAM_FRAGMENT}}, Pid::BEAM_POS, pos));
+    REQUIRE(set_authored(score, ChildOverride{after.front()->source_handle(), {AuthoredChildRole::BEAM_FRAGMENT}}, Pid::BEAM_POS, pos));
+    REQUIRE(before.front()->authored_beam());
+    REQUIRE(after.front()->authored_beam());
+    const auto before_handle = before.front()->authored_beam()->source_handle();
+    const auto after_handle = after.front()->authored_beam()->source_handle();
+    CHECK(score.eid_register()->live_item(before_handle));
+    CHECK(score.eid_register()->live_item(after_handle));
+    REQUIRE((*doc)->render({.format = engrave::RenderFormat::SVG}));
+    const auto second = engrave::MeasureIndex{1};
+    auto erased = (*doc)->edit(engrave::harness::make_batch(engrave::RemoveMeasures{second, second}));
+    REQUIRE(erased);
+    REQUIRE(!erased->rejection);
+    CHECK(!score.eid_register()->live_item(before_handle));
+    CHECK(!score.eid_register()->live_item(after_handle));
+    CHECK(!score.eid_register()->item_from_handle(before_handle));
+    CHECK(!score.eid_register()->item_from_handle(after_handle));
+    REQUIRE((*doc)->render({.format = engrave::RenderFormat::SVG}));
+}
+
+TEST("AuthoredLayout/LinkedReplacementPreservesExcerptAppearance") {
+    auto doc = open_text(notes);
+    REQUIRE(doc);
+    auto &master = master_of(**doc);
+    const auto outline = (*doc)->outline();
+    REQUIRE(outline);
+    auto gen =
+        (*doc)->edit(engrave::harness::make_batch(engrave::GenerateExcerpts{loia::Vec<engrave::Ref>::of(outline->parts.front().id)}));
+    REQUIRE(gen);
+    REQUIRE(!gen->rejection);
+    REQUIRE(master.excerpts().size() == 1u);
+    Score *excerpt = master.excerpts().front()->excerpt_score();
+    REQUIRE(excerpt);
+
+    auto *m_seg0 = master.first_measure()->first(SegmentType::CHORD_REST);
+    auto *m_seg1 = m_seg0->next(SegmentType::CHORD_REST);
+    auto *e_seg0 = excerpt->first_measure()->first(SegmentType::CHORD_REST);
+    auto *e_seg1 = e_seg0->next(SegmentType::CHORD_REST);
+    auto *m_chord0 = to_chord(m_seg0->element(0));
+    auto *m_chord1 = to_chord(m_seg1->element(0));
+    auto *e_chord0 = to_chord(e_seg0->element(0));
+    auto *e_chord1 = to_chord(e_seg1->element(0));
+    REQUIRE((m_chord0 && m_chord1 && e_chord0 && e_chord1));
+
+    auto styled =
+        (*doc)->edit(engrave::harness::make_batch(engrave::SetProperty{engine_id(*m_chord0), "color", engrave::Color{10, 20, 30, 255}},
+                                                  engrave::SetProperty{engine_id(*m_chord1), "color", engrave::Color{15, 25, 35, 255}},
+                                                  engrave::SetProperty{engine_id(*e_chord0), "color", engrave::Color{200, 10, 20, 255}},
+                                                  engrave::SetProperty{engine_id(*e_chord0), "visible", false},
+                                                  engrave::SetProperty{engine_id(*e_chord1), "color", engrave::Color{20, 160, 40, 255}},
+                                                  engrave::SetProperty{engine_id(*e_chord1), "visible", false}));
+    REQUIRE(styled);
+    REQUIRE(!styled->rejection);
+    CHECK(!e_chord0->is_appearance_linked_to_master());
+    CHECK(!e_chord1->is_appearance_linked_to_master());
+
+    // Remove master chord directly and remove another master chord's sole note.
+    auto removed = (*doc)->edit(
+        engrave::harness::make_batch(engrave::Remove{engine_id(*m_chord0)}, engrave::Remove{engine_id(*m_chord1->notes().front())}));
+    REQUIRE(removed);
+    REQUIRE(!removed->rejection);
+
+    auto *m_rest0 = m_seg0->element(0);
+    auto *m_rest1 = m_seg1->element(0);
+    auto *e_rest0 = e_seg0->element(0);
+    auto *e_rest1 = e_seg1->element(0);
+    REQUIRE((m_rest0 && m_rest0->is_rest() && m_rest1 && m_rest1->is_rest()));
+    REQUIRE((e_rest0 && e_rest0->is_rest() && e_rest1 && e_rest1->is_rest()));
+    CHECK(m_rest0->color() == Color(10, 20, 30));
+    CHECK(m_rest0->visible());
+    CHECK(m_rest1->color() == Color(15, 25, 35));
+    CHECK(m_rest1->visible());
+    CHECK(e_rest0->color() == Color(200, 10, 20));
+    CHECK(!e_rest0->visible());
+    CHECK(!e_rest0->is_appearance_linked_to_master());
+    CHECK(e_rest1->color() == Color(20, 160, 40));
+    CHECK(!e_rest1->visible());
+    CHECK(!e_rest1->is_appearance_linked_to_master());
+}
 } // namespace

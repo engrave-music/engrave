@@ -16,10 +16,11 @@ loia::Vec<DroppedOverride> carry_overrides(const EngravingItem &from, EngravingI
     const bool same_kind = from.type() == to.type();
     const bool in_place = &from == &to;
     if (!in_place) {
-        for (Pid pid : loia::Array{Pid::VISIBLE, Pid::COLOR}) {
-            if (to.get_property(pid) != from.get_property(pid)) to.set_property(pid, from.get_property(pid));
-            to.set_property_flags(pid, from.property_flags(pid));
-        }
+        if (to.visible() != from.visible()) to.set_property(Pid::VISIBLE, from.visible());
+        to.set_property_flags(Pid::VISIBLE, from.property_flags(Pid::VISIBLE));
+        if (to.color() != from.color()) to.set_property(Pid::COLOR, PropertyValue::from_value(from.color()));
+        to.set_property_flags(Pid::COLOR, from.property_flags(Pid::COLOR));
+        to.set_appearance_linked_to_master(from.is_appearance_linked_to_master());
     }
 
     auto transfer = [&](const EngravingItem &source, EngravingItem *dest) {

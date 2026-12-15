@@ -145,6 +145,14 @@ ChordRest::~ChordRest() {
 
     if (authored) {
         authored->remove_element_id(dom_handle<ChordRest>());
+        if (authored->empty() && score() && Score::is_alive(score())) {
+            source_child_removed(*score(), authored);
+            if (!authored->generated() && !authored->is_layout_owned() && score()->master_score() &&
+                Score::is_alive(score()->master_score()) && score()->master_score()->mutation_session()) {
+                auto *master = score()->master_score();
+                master->mutation_session()->retire_source(*authored, master->eid_register()->enroll(*authored));
+            }
+        }
     }
     beam_ = {};
 }

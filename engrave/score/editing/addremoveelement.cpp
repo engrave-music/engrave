@@ -148,6 +148,19 @@ void engrave::score::prepare_element_removal(EngravingItem &item) {
         }
         if (e->is_chord()) {
             Chord *chord = to_chord(e);
+            const auto detach_grace_beams = [](auto &self, Chord *parent) -> void {
+                for (Chord *grace : parent->grace_notes_before()) {
+                    grace->detach_rendered_beam();
+                    if (grace->authored_beam()) grace->remove_delete_beam(false);
+                    self(self, grace);
+                }
+                for (Chord *grace : parent->grace_notes_after()) {
+                    grace->detach_rendered_beam();
+                    if (grace->authored_beam()) grace->remove_delete_beam(false);
+                    self(self, grace);
+                }
+            };
+            detach_grace_beams(detach_grace_beams, chord);
             // remove tremolo between 2 notes
             if (chord->tremolo_two_chord()) {
                 TremoloTwoChord *tremolo = chord->tremolo_two_chord();

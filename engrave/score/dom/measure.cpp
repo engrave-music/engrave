@@ -737,6 +737,10 @@ void Measure::reconcile_output_segments() {
     mutldata()->output_ticks = ticks();
     mutldata()->segment_output_invalid = false;
     rebuild_rendered_segments();
+    if (resized) {
+        check_header();
+        check_trailer();
+    }
 }
 
 void Measure::add_output_segment(Segment *segment) {
@@ -928,15 +932,6 @@ void Measure::add_impl(EngravingItem *e) {
             }
             seg->set_ownership_parent(this);
             segments_.insert(seg, s);
-            //
-            // update measure flags
-            //
-            if (seg->has_layout_data() && seg->mutldata()->header) {
-                seg->measure()->set_header(true);
-            }
-            if (seg->has_layout_data() && seg->mutldata()->trailer) {
-                seg->measure()->set_trailer(true);
-            }
         } break;
 
         case ElementType::MEASURE_NUMBER:
@@ -1026,15 +1021,6 @@ void Measure::remove_impl(EngravingItem *e) {
         case ElementType::SEGMENT: {
             Segment *s = to_segment(e);
             segments_.remove(s);
-            //
-            // update measure flags
-            //
-            if (s->has_layout_data() && s->mutldata()->header) {
-                s->measure()->check_header();
-            }
-            if (s->has_layout_data() && s->mutldata()->trailer) {
-                s->measure()->check_trailer();
-            }
         } break;
 
         case ElementType::SYMBOL:
@@ -2580,21 +2566,27 @@ void Measure::set_end_bar_line_type(BarLineType val, track_idx_t track, bool vis
 }
 
 void Measure::check_header() {
+    if (LayoutReadBarrier::active()) return;
+    bool has_header = false;
     for (Segment *seg = rendered_first(); seg; seg = seg->rendered_next()) {
         if (seg->enabled() && seg->header()) {
-            set_header(seg->header());
+            has_header = true;
             break;
         }
     }
+    set_header(has_header);
 }
 
 void Measure::check_trailer() {
+    if (LayoutReadBarrier::active()) return;
+    bool has_trailer = false;
     for (Segment *seg = rendered_last(); seg != rendered_first(); seg = seg->rendered_prev()) {
         if (seg->enabled() && seg->trailer()) {
-            set_trailer(seg->trailer());
+            has_trailer = true;
             break;
         }
     }
+    set_trailer(has_trailer);
 }
 
 void Measure::check_end_of_measure_change() {

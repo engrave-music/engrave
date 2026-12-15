@@ -206,13 +206,20 @@ void engrave::score::remove_measure_chain(MeasureBase *fm, MeasureBase *lm, bool
     }
 
     // A rendered beam can cross the cut. Only the removed measures lose source anchors.
-    const auto detach_beams = [](Measure *measure, bool removed) {
+    const auto detach_cr_beams = [](auto &self, ChordRest *cr, bool removed) -> void {
+        cr->detach_rendered_beam();
+        if (removed && cr->authored_beam()) cr->remove_delete_beam(false);
+        if (cr->is_chord()) {
+            auto *chord = to_chord(cr);
+            for (auto *grace : chord->grace_notes_before()) self(self, grace, removed);
+            for (auto *grace : chord->grace_notes_after()) self(self, grace, removed);
+        }
+    };
+    const auto detach_beams = [&](Measure *measure, bool removed) {
         for (auto *s = measure->first(SegmentType::CHORD_REST); s; s = s->next(SegmentType::CHORD_REST)) {
             for (auto *item : s->elist()) {
                 if (!item || !item->is_chord_rest()) continue;
-                auto *cr = to_chord_rest(item);
-                cr->detach_rendered_beam();
-                if (removed && cr->authored_beam()) cr->remove_delete_beam(false);
+                detach_cr_beams(detach_cr_beams, to_chord_rest(item), removed);
             }
         }
     };

@@ -32,13 +32,15 @@ import :text;
 using namespace engrave::score;
 using namespace engrave::score::rendering::score;
 
-void MeasureNumberLayout::layout_measure_number(MeasureNumber *item, MeasureNumber::LayoutData *ldata, const LayoutContext &ctx) {
-    MeasureNumberPlacement placement_mode = ctx.conf().style_v(Sid::MEASURE_NUMBER_PLACEMENT_MODE).value<MeasureNumberPlacement>();
-    if (placement_mode != MeasureNumberPlacement::ON_ALL_STAVES) {
-        item->set_placement(PlacementV::ABOVE);
-    }
+PlacementV MeasureNumberLayout::effective_placement(const MeasureNumber *item, const LayoutContext &ctx) {
+    const MeasureNumberPlacement placement_mode = ctx.conf().style_v(Sid::MEASURE_NUMBER_PLACEMENT_MODE).value<MeasureNumberPlacement>();
+    return placement_mode != MeasureNumberPlacement::ON_ALL_STAVES ? PlacementV::ABOVE : item->placement();
+}
 
-    layout_measure_number_base(item, ldata);
+void MeasureNumberLayout::layout_measure_number(MeasureNumber *item, MeasureNumber::LayoutData *ldata, const LayoutContext &ctx) {
+    const PlacementV placement = effective_placement(item, ctx);
+
+    layout_measure_number_base(item, ldata, placement);
 
     const RectF &item_b_box = ldata->bbox();
 
@@ -90,15 +92,22 @@ void MeasureNumberLayout::layout_measure_number(MeasureNumber *item, MeasureNumb
     }
 
     Staff *staff = item->staff();
-    PointF default_pos = item->default_pos() * (staff ? staff->staff_mag(item->tick()) : 1.0);
+    const OffsetSids offsets = text_style(item->text_style_type())->offset_sids;
+    const Sid default_pos_sid = placement == PlacementV::ABOVE ? offsets.above : offsets.below;
+    PointF default_pos;
+    if (default_pos_sid != Sid::NOSTYLE) {
+        default_pos = item->style().value(default_pos_sid).value<PointF>();
+        default_pos *= item->offset_is_spatium_dependent() ? item->spatium() : ::engrave::score::dpmm;
+    }
+    default_pos *= (staff ? staff->staff_mag(item->tick()) : 1.0);
 
     ldata->move(default_pos);
 
-    check_barline_collisions(item, barline_seg, h_placement, ldata);
+    check_barline_collisions(item, barline_seg, h_placement, placement, ldata);
 }
 
 void MeasureNumberLayout::layout_mm_rest_range(MMRestRange *item, MMRestRange::LayoutData *ldata, const LayoutContext &ctx) {
-    layout_measure_number_base(item, ldata);
+    layout_measure_number_base(item, ldata, item->placement());
 
     const Measure *measure = item->measure();
     const Segment *cr_seg = measure->first(SegmentType::CHORD_REST);
@@ -123,7 +132,7 @@ void MeasureNumberLayout::layout_mm_rest_range(MMRestRange *item, MMRestRange::L
     ldata->move(default_pos);
 }
 
-void MeasureNumberLayout::layout_measure_number_base(MeasureNumberBase *item, MeasureNumberBase::LayoutData *ldata) {
+void MeasureNumberLayout::layout_measure_number_base(MeasureNumberBase *item, MeasureNumberBase::LayoutData *ldata, PlacementV placement) {
     ldata->set_pos(PointF());
 
     TextLayout::layout_base_text_base1(item, ldata);
@@ -131,7 +140,7 @@ void MeasureNumberLayout::layout_measure_number_base(MeasureNumberBase *item, Me
     staff_idx_t effective_staff_idx = item->effective_staff_idx();
     Staff *staff = item->score()->staff(effective_staff_idx);
 
-    if (item->place_below()) {
+    if (placement == PlacementV::BELOW) {
         double yoff = ldata->bbox().height();
 
         // If there is only one line, the barline spans outside the staff lines, so the default position is not correct.
@@ -179,7 +188,7 @@ const Segment *MeasureNumberLayout::ref_barline_segment(const MeasureNumber *ite
 }
 
 void MeasureNumberLayout::check_barline_collisions(const MeasureNumber *item, const Segment *barline_seg, AlignH h_placement,
-                                                   MeasureNumber::LayoutData *ldata) {
+                                                   PlacementV placement, MeasureNumber::LayoutData *ldata) {
     if (h_placement == AlignH::HCENTER || !item->autoplace()) {
         return;
     }
@@ -188,7 +197,7 @@ void MeasureNumberLayout::check_barline_collisions(const MeasureNumber *item, co
     staff_idx_t staff_idx = item->staff_idx();
     staff_idx_t barline_staff = engrave::base::nidx;
     System *system = item->measure()->system();
-    if (item->get_property(Pid::PLACEMENT).value<PlacementV>() == PlacementV::ABOVE) {
+    if (placement == PlacementV::ABOVE) {
         barline_staff = system->prev_visible_staff(staff_idx);
     } else {
         barline_staff = staff_idx;

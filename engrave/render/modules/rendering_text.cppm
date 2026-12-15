@@ -164,14 +164,15 @@ private:
 };
 
 struct MeasureNumberLayout {
+    static PlacementV effective_placement(const MeasureNumber *item, const LayoutContext &ctx);
     static void layout_measure_number(MeasureNumber *item, MeasureNumber::LayoutData *ldata, const LayoutContext &ctx);
     static void layout_mm_rest_range(MMRestRange *item, MMRestRange::LayoutData *ldata, const LayoutContext &ctx);
 
 private:
-    static void layout_measure_number_base(MeasureNumberBase *item, MeasureNumberBase::LayoutData *ldata);
+    static void layout_measure_number_base(MeasureNumberBase *item, MeasureNumberBase::LayoutData *ldata, PlacementV placement);
 
     static const Segment *ref_barline_segment(const MeasureNumber *item, bool align_to_barline, AlignH h_placement);
-    static void check_barline_collisions(const MeasureNumber *item, const Segment *barline_seg, AlignH h_placement,
+    static void check_barline_collisions(const MeasureNumber *item, const Segment *barline_seg, AlignH h_placement, PlacementV placement,
                                          MeasureNumber::LayoutData *ldata);
 };
 
