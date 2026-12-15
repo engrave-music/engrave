@@ -504,8 +504,8 @@ Result<void> check_overlaps(loia::Vec<LaneInterval> &intervals) {
     return {};
 }
 
-Result<void> lower_lane(const PhraseLane &lane, const engrave::score::Score &score, engrave::score::MasterScore &master, loia::usize index,
-                        PhraseBatch &batch, loia::Vec<LaneInterval> &intervals) {
+Result<void> lower_lane(const PhraseLane &lane, engrave::score::Score &score, EditContext &context, loia::usize index, PhraseBatch &batch,
+                        loia::Vec<LaneInterval> &intervals) {
     const auto &start = lane.start;
     const PhraseLocation location{index};
     auto prefix_error = [](Error error, const PhraseLocation &at) {
@@ -521,11 +521,13 @@ Result<void> lower_lane(const PhraseLane &lane, const engrave::score::Score &sco
     if (start.staff < 0 || static_cast<loia::usize>(start.staff) >= score.nstaves() || start.voice < 0 ||
         start.voice >= engrave::score::voices)
         return invalid(location.prefix() + "the staff or voice is outside the score");
-    auto resolved = resolve(master, start.measure);
+    auto target = context.target(lane.start_measure.value_or(Ref{start.measure}), "start_measure", Selector::MEASURE);
+    if (!target) return prefix_error(loia::move(target.error()), location);
+    auto resolved = context.object(*target, &score);
     if (!resolved) return prefix_error(loia::move(resolved.error()), location);
-    if (!resolved->object->is_measure() || resolved->object->score() != &score)
+    if (!(*resolved)->is_measure() || (*resolved)->score() != &score)
         return invalid(location.prefix() + "the starting measure must belong to the selected score");
-    const auto *measure = engrave::score::to_measure(resolved->object);
+    const auto *measure = engrave::score::to_measure(*resolved);
     const auto offset = as_tick(start.offset);
     if (!offset || public_fraction(*offset) >= public_fraction(measure->ticks()))
         return invalid(location.prefix() + "the offset is outside the starting measure");
@@ -596,7 +598,7 @@ Result<PhrasePlan> plan_phrase(EditContext &context, const Phrase &phrase) {
     loia::Vec<LaneInterval> intervals;
     Result<void> lowered;
     for (loia::usize index = 0; index < phrase.lanes.size(); ++index) {
-        lowered = lower_lane(phrase.lanes[index], **score, master, index, batch, intervals);
+        lowered = lower_lane(phrase.lanes[index], **score, context, index, batch, intervals);
         if (!lowered) break;
     }
     if (auto overlap = check_overlaps(intervals); !overlap) return loia::Unexpected(loia::move(overlap.error()));

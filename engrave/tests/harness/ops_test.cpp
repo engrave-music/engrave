@@ -27,7 +27,7 @@ using engrave::harness::reopen_doc;
 auto &g_corpus = engrave::test::core_env().golden_corpus;
 auto &g_engine = engrave::test::core_env().engine;
 
-constexpr loia::StrView kFixture = "chordline_path.mscx";
+constexpr loia::StrView chordline_fixture = "chordline_path.mscx";
 
 loia::String corpus_path(loia::StrView name) {
     for (const auto &path : g_corpus)
@@ -71,7 +71,7 @@ void expect_rejected(const engrave::Result<engrave::EditResult> &res, loia::usiz
 // --- Named checkpoints & archive limits -------------------------------------
 
 TEST("Checkpoint/RestoresSourceAndIdsBeforeNativeSave") {
-    auto document = open_golden(kFixture);
+    auto document = open_golden(chordline_fixture);
     REQUIRE(document);
     const auto before = native_source(**document);
     loia::Vec<ElementId> ids;
@@ -116,7 +116,7 @@ TEST("Checkpoint/RestoresGoldenSourceBytesExactly") {
 }
 
 TEST("Checkpoint/LimitAndCancellationKeepExistingCheckpoint") {
-    auto document = open_golden(kFixture);
+    auto document = open_golden(chordline_fixture);
     REQUIRE(document);
     const auto before = native_source(**document);
     const auto revision = (*document)->revision();
@@ -149,7 +149,7 @@ TEST("Checkpoint/LimitAndCancellationKeepExistingCheckpoint") {
 TEST("Checkpoint/OversizedCaptureStopsOnBudgetAndReplacesNameNearLimit") {
     // 1. Oversized metadata stops early on byte limit and succeeds once budget grows.
     {
-        auto document = open_golden(kFixture);
+        auto document = open_golden(chordline_fixture);
         REQUIRE(document);
         auto &master = master_of(**document);
         master.meta_tags()["large metadata"] = loia::String::repeated('&', 48 * 1024);
@@ -176,7 +176,7 @@ TEST("Checkpoint/OversizedCaptureStopsOnBudgetAndReplacesNameNearLimit") {
 
     // 2. Large tempo timeline exhausts budget before serialization (single poll).
     {
-        auto document = open_golden(kFixture);
+        auto document = open_golden(chordline_fixture);
         REQUIRE(document);
         auto &state = engrave::DocAccess::impl(**document);
         state.checkpoint_byte_limit = 64 * 1024;
@@ -198,7 +198,7 @@ TEST("Checkpoint/OversizedCaptureStopsOnBudgetAndReplacesNameNearLimit") {
 
     // 3. Replacing an existing checkpoint name near the byte limit reuses its budget.
     {
-        auto document = open_golden(kFixture);
+        auto document = open_golden(chordline_fixture);
         REQUIRE(document);
         const auto &state = engrave::DocAccess::impl(**document);
         const auto baseline = state.capture_snapshot();
@@ -224,7 +224,7 @@ TEST("Checkpoint/PreservesWhitespaceRuntimeTempoSubToleranceOffsetAndInternalRes
     // Whitespace preservation across checkpoint + public MSCX.
     {
         using Prop = loia::Pair<loia::String, engrave::Value>;
-        auto document = open_golden(kFixture);
+        auto document = open_golden(chordline_fixture);
         REQUIRE(document);
         const engrave::RelativePosition at{};
         const auto added = (*document)->edit(batch_of(
@@ -250,7 +250,7 @@ TEST("Checkpoint/PreservesWhitespaceRuntimeTempoSubToleranceOffsetAndInternalRes
 
     // Runtime tempo override + sub-tolerance offset + internal snapshot restore with 0 named budget.
     {
-        auto document = open_golden(kFixture);
+        auto document = open_golden(chordline_fixture);
         REQUIRE(document);
         const auto note = find_id(**document, "Note");
         REQUIRE((*document)->edit(batch_of(SetProperty{note, "offset", engrave::Point{0.00005, -0.00003}})));
@@ -286,7 +286,7 @@ TEST("Checkpoint/PreservesWhitespaceRuntimeTempoSubToleranceOffsetAndInternalRes
 }
 
 TEST("Checkpoint/RestoresSnapshotAbovePublicImportLimit") {
-    auto document = open_golden(kFixture);
+    auto document = open_golden(chordline_fixture);
     REQUIRE(document);
     loia::String payload = loia::String::repeated(' ', 16 * 1024 * 1024);
     constexpr loia::StrView alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -428,7 +428,7 @@ TEST("EditAtomic/PublicRollbackSmokeCancellationAndCommitThrow") {
 
     // 2. Cancellation before capture/mutation (both empty and non-empty).
     {
-        auto document = open_golden(kFixture);
+        auto document = open_golden(chordline_fixture);
         REQUIRE(document);
         const auto revision = (*document)->revision();
         const auto measures = (*document)->outline()->measures.size();
@@ -453,7 +453,7 @@ TEST("EditAtomic/PublicRollbackSmokeCancellationAndCommitThrow") {
 
     // 3. Commit-phase rejection (exhausted source_revision) rolls back without poisoning.
     {
-        auto document = open_golden(kFixture);
+        auto document = open_golden(chordline_fixture);
         REQUIRE(document);
         constexpr auto exhausted = loia::max_value<loia::u64>();
         master_of(**document).restore_source_revisions(exhausted, 10);
@@ -476,7 +476,7 @@ TEST("EditAtomic/PublicRollbackSmokeCancellationAndCommitThrow") {
 // --- Edit semantics ---------------------------------------------------------
 
 TEST("Edit/RepeatedKeySignatureKeepsRevisionAndSource") {
-    auto document = open_golden(kFixture);
+    auto document = open_golden(chordline_fixture);
     REQUIRE(document);
     const auto first = (*document)->outline()->measures.front().id;
     REQUIRE((*document)->edit(batch_of(engrave::SetKeySig{first, 2, loia::nullopt})));
@@ -510,7 +510,8 @@ TEST("Edit/TupletAcrossNewBarRejectsAndCommitsPrefix") {
     const auto prefix = native_source(**document);
     REQUIRE((*document)->restore_checkpoint("prefix"));
     const auto result = (*document)->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}}, engrave::SetTimeSig{measure_id, {3, 16}},
-                                                   SetProperty{note, "color", Color{0, 0, 255}}));
+                                                   SetProperty{note, "color", Color{0, 0, 255}}),
+                                          engrave::EditOptions{.mode = engrave::EditMode::Prefix});
     expect_rejected(result, 1u, 1u, ErrorCode::EDIT_REJECTED);
     CHECK(native_source(**document) == prefix);
     CHECK((*document)->page_count());
@@ -547,7 +548,8 @@ TEST("Edit/RemovingTimeSigRejectsTupletAcrossRestoredBarBoundary") {
         REQUIRE((*document)->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}})));
         const auto prefix = native_source(**document);
         REQUIRE((*document)->restore_checkpoint("prefix"));
-        const auto result = (*document)->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}}, engrave::Remove{signature_id}));
+        const auto result = (*document)->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}}, engrave::Remove{signature_id}),
+                                              engrave::EditOptions{.mode = engrave::EditMode::Prefix});
         expect_rejected(result, 1u, 1u, ErrorCode::EDIT_REJECTED);
         CHECK(native_source(**document) == prefix);
         REQUIRE((*document)->edit(batch_of(SetProperty{note, "color", Color{0, 255, 0}})));
@@ -622,7 +624,8 @@ TEST("Edit/NonrepresentableRewritePoisonsAndCheckpointRestoresExactBytes") {
     const auto note = find_id(**document, "Note");
     const auto before = native_source(**document);
     REQUIRE((*document)->checkpoint("before"));
-    const auto failed = (*document)->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}}, engrave::SetTimeSig{measure_id, {1, 5}}));
+    const auto failed = (*document)->edit(batch_of(SetProperty{note, "color", Color{255, 0, 0}}, engrave::SetTimeSig{measure_id, {1, 5}}),
+                                          engrave::EditOptions{.mode = engrave::EditMode::Prefix});
     REQUIRE(!failed);
     CHECK(failed.error().poisoned);
     CHECK(failed.error().op_index == 1u);
@@ -640,7 +643,7 @@ TEST("Edit/NonrepresentableRewritePoisonsAndCheckpointRestoresExactBytes") {
 }
 
 TEST("Edit/StaticPreflightAndRevisionSemantics") {
-    auto document = open_golden(kFixture);
+    auto document = open_golden(chordline_fixture);
     REQUIRE(document);
     const auto note = find_id(**document, "Note");
     const auto before = native_source(**document);
@@ -837,7 +840,8 @@ TEST("Edit/DeferredNoteEntryMatchesSequentialIdDiffPrefixRejectionAndOverflowGua
             return engrave::EnterNotes{engrave::RelativePosition{engrave::MeasureIndex{m}, 0, 0, {0, 1}}, {1, 4}, pitches_of(p)};
         };
         const auto rev = document.revision();
-        const auto partial = document.edit(batch_of(entry(0, 66), entry(1, 62), entry(2, 64)));
+        const auto partial =
+            document.edit(batch_of(entry(0, 66), entry(1, 62), entry(2, 64)), engrave::EditOptions{.mode = engrave::EditMode::Prefix});
         REQUIRE((partial && partial->rejection));
         CHECK(partial->rejection->op_index == 1u);
         CHECK(!partial->rejection->error.poisoned);
@@ -870,7 +874,8 @@ TEST("Edit/DeferredNoteEntryMatchesSequentialIdDiffPrefixRejectionAndOverflowGua
             engrave::EnterNotes{engrave::RelativePosition{engrave::MeasureIndex{4}, 0, 0, {1, 1600000000}}, {1, 4}, pitches_of(60)},
             disjoint_ok);
         CHECK(!engrave::api::can_defer_note_entry(master, overflow_start));
-        expect_rejected(document.edit(overflow_start), 0u, 0u, ErrorCode::EDIT_REJECTED);
+        expect_rejected(document.edit(overflow_start, engrave::EditOptions{.mode = engrave::EditMode::Prefix}), 0u, 0u,
+                        ErrorCode::EDIT_REJECTED);
         CHECK(!engrave::api::can_defer_note_entry(
             master, batch_of(engrave::EnterNotes{engrave::RelativePosition{engrave::MeasureIndex{2}, 0, 0, {100000001, 1000000000}},
                                                  {1, 4},
@@ -1040,8 +1045,9 @@ TEST("Edit/PrefixRejectionAndTupletActualDurationEdgeCases") {
         REQUIRE((*made)->edit(batch_of(engrave::AddStaff{engrave::from_engine(master.parts().front()->eid())})));
         const auto staff = engrave::from_engine(master.staff(1)->eid());
         const engrave::SegmentAddress at{engrave::from_engine(master.first_measure()->eid()), 1, 0, {0, 1}, "ChordRest"};
-        expect_rejected((*made)->edit(batch_of(engrave::RemoveStaff{staff}, engrave::EnterNotes{at, {1, 4}, pitches_of(60)})), 1u, 1u,
-                        ErrorCode::INVALID_ARGUMENT);
+        expect_rejected((*made)->edit(batch_of(engrave::RemoveStaff{staff}, engrave::EnterNotes{at, {1, 4}, pitches_of(60)}),
+                                      engrave::EditOptions{.mode = engrave::EditMode::Prefix}),
+                        1u, 1u, ErrorCode::INVALID_ARGUMENT);
         CHECK(master.nstaves() == 1u);
         CHECK(!engrave::resolve(master, staff));
     }
@@ -1054,8 +1060,9 @@ TEST("Edit/PrefixRejectionAndTupletActualDurationEdgeCases") {
         const auto rest = engrave::from_engine(master.find_cr({0, 1}, 0)->eid());
         const engrave::SegmentAddress at{engrave::from_engine(master.first_measure()->eid()), 0, 0, {0, 1}, "ChordRest"};
         expect_rejected(
-            (*made)->edit(batch_of(SetProperty{rest, "color", Color{255, 0, 0}}, engrave::EnterNotes{at, {1, 3}, pitches_of(60, 64)})), 1u,
-            1u, ErrorCode::INVALID_ARGUMENT);
+            (*made)->edit(batch_of(SetProperty{rest, "color", Color{255, 0, 0}}, engrave::EnterNotes{at, {1, 3}, pitches_of(60, 64)}),
+                          engrave::EditOptions{.mode = engrave::EditMode::Prefix}),
+            1u, 1u, ErrorCode::INVALID_ARGUMENT);
         CHECK(master.first_measure()->is_full_measure_rest());
         CHECK(property(**made, rest, "color") == (engrave::Value{Color{255, 0, 0}}));
     }
@@ -1087,12 +1094,13 @@ TEST("Edit/PrefixRejectionAndTupletActualDurationEdgeCases") {
 
     // 4. Stale-handle rejection commits only the completed prefix and reports created ids.
     {
-        auto document = open_golden(kFixture);
+        auto document = open_golden(chordline_fixture);
         REQUIRE(document);
         const auto note = find_id(**document, "Note");
         const auto measures = (*document)->outline()->measures.size();
         const auto res = (*document)->edit(batch_of(engrave::InsertMeasures{loia::nullopt, 1}, engrave::Remove{note}, engrave::Remove{note},
-                                                    engrave::InsertMeasures{loia::nullopt, 2}));
+                                                    engrave::InsertMeasures{loia::nullopt, 2}),
+                                           engrave::EditOptions{.mode = engrave::EditMode::Prefix});
         expect_rejected(res, 2u, 2u, ErrorCode::STALE_HANDLE);
         CHECK((*document)->revision() == 2u);
         CHECK((*document)->outline()->measures.size() == measures + 1);
@@ -1121,7 +1129,7 @@ TEST("ChordLineEdit/PathRoundTripAndLinkedReset") {
 
     // 1. Legacy PATH assignment survives MSCX/MSCZ reopen and resets cleanly.
     {
-        auto document = open_golden(kFixture);
+        auto document = open_golden(chordline_fixture);
         REQUIRE(document);
         auto &line = line_of(**document);
         PainterPath path;

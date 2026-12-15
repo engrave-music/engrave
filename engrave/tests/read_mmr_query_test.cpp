@@ -79,8 +79,10 @@ TEST("Read/ActualMeasureLengthRefreshesFollowingTempo") {
     CHECK(following->tick().ticks() == 3840);
     CHECK_NEAR(master.tempo_timeline(false).tempo(3839).val, 2.0, 1e-9);
     CHECK_NEAR(master.tempo_timeline(false).tempo(3840).val, 1.0, 1e-9);
-    REQUIRE(document.edit({loia::Vec<engrave::Op>::of(
-        engrave::SetProperty{engrave::Ref{engrave::from_engine(measure->eid())}, "timesigActual", engrave::Fraction{1, 2}})}));
+    // Keep the shortened bar numbered so it does not inherit the following tempo as a pickup.
+    const auto id = engrave::from_engine(measure->eid());
+    const auto edit = document.edit({loia::Vec<engrave::Op>::of(engrave::SetPickup{{1, 2}, id}, engrave::ResetProperty{id, "irregular"})});
+    REQUIRE((edit && !edit->rejection));
     CHECK(following->tick().ticks() == 2880);
     CHECK_NEAR(master.tempo_timeline(false).tempo(2879).val, 2.0, 1e-9);
     CHECK_NEAR(master.tempo_timeline(false).tempo(2880).val, 1.0, 1e-9);

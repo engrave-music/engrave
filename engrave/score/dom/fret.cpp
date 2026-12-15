@@ -341,14 +341,6 @@ void FretDiagram::set_dot(int string, int fret, bool add /*= false*/, FretDotTyp
     }
 }
 
-void FretDiagram::add_dot_for_dot_style_barre(int string, int fret) {
-    if (dots_[string].empty()) {
-        dots_[string].push_back(FretItem::Dot(fret, FretDotType::NORMAL, /*isPartOfSlurBarre*/ true));
-    }
-}
-
-void FretDiagram::remove_dot_for_dot_style_barre(int string, int fret) { remove_dot(string, fret); }
-
 //    Removal of dots and barres if "Multiple dots" is inactive
 //    is handled in FretCanvas::mousePressEvent()
 
@@ -482,24 +474,9 @@ loia::String FretDiagram::pattern_from_diagram() const {
         }
 
         const auto it = dots_map.find(i);
-        loia::Vec<FretItem::Dot> dot_list;
-        if (it != dots_map.end()) {
-            const loia::Vec<FretItem::Dot> &dots = it->second;
-            for (const FretItem::Dot &dot : dots) {
-                if (!dot.is_part_of_slur_barre) { // Don't write dot if part of slur barré
-                    dot_list.push_back(dot);
-                }
-            }
-        }
-
-        if (!dot_list.empty()) {
-            const auto &dot_list2 = it->second;
+        if (it != dots_map.end() && !it->second.empty()) {
             loia::Vec<loia::String> dot_descriptions;
-            for (const auto &dot : dot_list2) {
-                if (dot.is_part_of_slur_barre) {
-                    continue;
-                }
-
+            for (const auto &dot : it->second) {
                 int actual_fret = dot.fret + offset;
                 char type_char = 'O';
 

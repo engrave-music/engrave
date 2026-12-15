@@ -95,7 +95,20 @@ Result<void> EditContext::stage_mix(const SetAudioMix &patch) {
     mix.reverb = patch.reverb.value_or(mix.reverb);
     mix.reverb_send = patch.reverb_send.value_or(mix.reverb_send);
     for (const auto &p : patch.tracks) {
-        auto it = loia::find_if(mix.tracks.begin(), mix.tracks.end(), [&](const auto &item) { return item.track == p.track; });
+        auto track = p.track;
+        if (p.part) {
+            auto operand = target(*p.part, "part", Selector::PART);
+            if (!operand) return loia::Unexpected(operand.error());
+            auto part = object(*operand, *selected);
+            if (!part) return loia::Unexpected(part.error());
+            if (!(*part)->is_part() || (*part)->score() != *selected)
+                return fail(ErrorCode::INVALID_ARGUMENT, "the part must belong to the selected score");
+            track.part = from_engine((*part)->eid());
+        }
+        auto it = loia::find_if(mix.tracks.begin(), mix.tracks.end(), [&](const auto &item) {
+            return item.track.part == track.part && item.track.chord_symbols == track.chord_symbols &&
+                   ((p.part && track.instrument_id.empty()) || item.track.instrument_id == track.instrument_id);
+        });
         if (it == mix.tracks.end()) return fail(ErrorCode::INVALID_ARGUMENT, "the selected track does not belong to this score");
         it->gain_db = p.gain_db.value_or(it->gain_db);
         it->pan = p.pan.value_or(it->pan);

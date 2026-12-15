@@ -99,6 +99,9 @@ struct TrackMixPatch {
     // Render-only instrument overrides.
     loia::Optional<AssetRef> soundfont;
     loia::String preset;
+    // SetAudioMix only. Overrides track.part at this step (ElementId, PartIndex or OpRef).
+    // Omit track.instrument_id to select the part's first matching track.
+    loia::Optional<Ref> part;
 };
 
 // One playback track of the selected score, in the order the engine plays and

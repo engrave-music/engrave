@@ -154,7 +154,7 @@ struct LayoutBaselineSlot {
     loia::u64 baseline_revision = 0;
     loia::u64 baseline_font_generation = 0;
     LayoutFingerprint baseline;
-    loia::Optional<loia::u64> cached_revision;
+    loia::Optional<loia::u64> cached_geometry_generation;
     loia::u64 cached_font_generation = 0;
     loia::Vec<LayoutDriftItem> cached_items;
 };
@@ -194,7 +194,7 @@ struct DocumentState {
     loia::Vec<ArchiveExtra> extras;
     Result<DocumentMix> mix_for(const ScoreSel &selection, loia::Span<const ScoreMix> edits = {}) const;
     void capture_extras(loia::StrView bytes, loia::Span<const loia::String> consumed);
-    bool write_extras(engrave::score::MscWriter &writer, ExportOutput &output) const;
+    bool write_extras(engrave::score::MscWriter &writer, ExportOutput &output, const ScoreSel &selection) const;
 
     struct SnapshotMeta {
         struct Versions {
@@ -246,6 +246,9 @@ struct DocumentState {
     // document from any other format, or from a template, has neutral values.
     engrave::runtime::ScoreAudioMixDefaults audio_defaults;
     loia::u64 revision = 1;
+    // All notation edits currently affect geometry. Mix changes never do.
+    loia::u64 geometry_generation = 1;
+    loia::u64 mix_generation = 1;
     loia::Vec<Diagnostic> diagnostics;
     // Source mutation failed after writing; reads remain available.
     bool poisoned = false;

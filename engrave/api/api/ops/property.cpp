@@ -207,9 +207,6 @@ Result<Step> prepare(EditContext &context, const SetProperty &op) {
         const auto object = settable_object(context, target, pid);
         if (!object) return loia::Unexpected(object.error());
         if (auto valid = validate_setting((*object)->type_name(), {pid, value}, *object); !valid) return valid;
-        if (pid == Pid::TIMESIG_ACTUAL && (*object)->is_measure())
-            return engrave::score::EditMeasure::resize(*engrave::score::to_measure(*object), value.value<engrave::score::Fraction>(),
-                                                       false);
         if (pid == Pid::BARLINE_TYPE && (*object)->is_bar_line()) {
             auto *bl = engrave::score::to_bar_line(*object);
             if (bl->segment() && bl->segment()->segment_type() != engrave::score::SegmentType::BAR_LINE) {
@@ -265,10 +262,6 @@ Result<Step> prepare(EditContext &context, const ResetProperty &op) {
     return [target = *target, pid = *pid](EditContext &context) -> Result<void> {
         const auto object = settable_object(context, target, pid, true);
         if (!object) return loia::Unexpected(object.error());
-        if (pid == Pid::TIMESIG_ACTUAL && (*object)->is_measure()) {
-            auto &bar = *engrave::score::to_measure(*object);
-            return engrave::score::EditMeasure::resize(bar, bar.timesig(), false);
-        }
         (*object)->reset_property_linked(pid);
         return {};
     };

@@ -725,7 +725,7 @@ Result<Outline> Document::outline(const ScoreSel &selection) {
     outline.timesig = loia::move(summary.timesig);
     outline.mscore_version = loia::move(summary.mscore_version);
     outline.file_version = summary.file_version;
-    outline.pages = current_pages(score, DocAccess::impl(*this).revision, DocAccess::impl(*this).engine->font_generation);
+    outline.pages = current_pages(score, DocAccess::impl(*this).geometry_generation, DocAccess::impl(*this).engine->font_generation);
     outline.measure_count = summary.measures;
     outline.key = summary.keysig;
     outline.duration = summary.duration;
@@ -733,7 +733,7 @@ Result<Outline> Document::outline(const ScoreSel &selection) {
     fill_parts(outline, score);
     fill_measures(outline, score);
     fill_signatures(outline, score);
-    fill_excerpts(outline, master, DocAccess::impl(*this).revision, DocAccess::impl(*this).engine->font_generation);
+    fill_excerpts(outline, master, DocAccess::impl(*this).geometry_generation, DocAccess::impl(*this).engine->font_generation);
     return outline;
 }
 

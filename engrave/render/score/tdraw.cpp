@@ -1485,7 +1485,7 @@ void TDraw::draw(const FretDiagram *item, Painter *painter) {
     double sym_pen_width = ldata->string_line_width * 1.2;
     sym_pen.set_width_f(sym_pen_width);
 
-    for (auto const &i : item->dots()) {
+    for (auto const &i : ldata->display_dots) {
         for (auto const &d : i.second) {
             if (!d.exists()) {
                 continue;

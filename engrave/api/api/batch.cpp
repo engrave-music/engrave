@@ -291,8 +291,8 @@ Result<Target> EditContext::target(const Ref &ref, loia::StrView field, Selector
             return Target{*position, field};
         }
         if (const auto *address = loia::get_if<Address>(&ref)) {
-            if (selector == Selector::MEASURE || selector == Selector::STAFF)
-                return fail(ErrorCode::INVALID_ARGUMENT, "an address cannot name a measure or staff");
+            if (selector == Selector::MEASURE || selector == Selector::STAFF || selector == Selector::PART)
+                return fail(ErrorCode::INVALID_ARGUMENT, "an address cannot name a measure, staff or part");
             const auto *segment = loia::get_if<SegmentAddress>(address);
             if (!segment) {
                 if (const auto *spanner_segment = loia::get_if<SpannerSegmentAddress>(address)) {
@@ -382,8 +382,8 @@ Result<void> EditContext::check_scope(const EngravingObject &object) const {
     return {};
 }
 
-Result<engrave::score::Measure *> EditContext::measure_at(MeasureIndex index) const {
-    auto &score = scoped_score_ ? *scoped_score_ : master_;
+Result<engrave::score::Measure *> EditContext::measure_at(MeasureIndex index, engrave::score::Score *ordinal_score) const {
+    auto &score = ordinal_score ? *ordinal_score : scoped_score_ ? *scoped_score_ : master_;
     auto *measure = score.first_measure();
     for (loia::i32 i = 0; measure && i < index.index; ++i) measure = measure->next_measure();
     if (measure) return measure;
@@ -501,7 +501,7 @@ Result<engrave::score::ChordRest *> EditContext::chord_rest_at(const Target &tar
     return fail(code, loia::format("{}: a chord or rest is required at the requested position", target.field));
 }
 
-Result<EngravingObject *> EditContext::object(const Target &target) const {
+Result<EngravingObject *> EditContext::object(const Target &target, engrave::score::Score *ordinal_score) const {
     if (target.is_position()) {
         const auto found = segment_track(target);
         if (!found) return loia::Unexpected(found.error());
@@ -509,7 +509,7 @@ Result<EngravingObject *> EditContext::object(const Target &target) const {
     }
     const auto locate = [&]() -> Result<EngravingObject *> {
         if (const auto *part = loia::get_if<PartIndex>(&target.ref)) {
-            const auto &parts = (scoped_score_ ? *scoped_score_ : master_).parts();
+            const auto &parts = (ordinal_score ? *ordinal_score : scoped_score_ ? *scoped_score_ : master_).parts();
             if (static_cast<loia::usize>(part->index) >= parts.size())
                 return fail(ErrorCode::EDIT_REJECTED, "part index outside the score");
             return parts[part->index];
@@ -520,7 +520,7 @@ Result<EngravingObject *> EditContext::object(const Target &target) const {
             return element_at(**measure, *element, target.selector, target.pitch_mode);
         }
         if (const auto *measure = loia::get_if<MeasureIndex>(&target.ref)) {
-            const auto found = measure_at(*measure);
+            const auto found = measure_at(*measure, ordinal_score);
             if (!found) return loia::Unexpected(found.error());
             return *found;
         }
@@ -752,6 +752,35 @@ Result<EditResult> BatchGuard::run(loia::Vec<Step> steps) {
     return execute(loia::move(steps), EditMode::Prefix);
 }
 
+// Mix steps only stage values in EditContext. Discarding the guard rolls back
+// the entire batch without opening a DOM mutation session or taking an ID diff.
+Result<EditResult> BatchGuard::execute_mix(loia::Vec<Step> steps, EditMode mode) {
+    auto &document = DocAccess::impl(document_);
+    if (document.revision == loia::max_value<loia::u64>()) return fail(ErrorCode::RESOURCE_LIMIT, "document revision exhausted");
+    engrave::score::LayoutReadBarrier barrier;
+    EditResult result{.revision = document.revision};
+    for (loia::usize i = 0; i < steps.size(); ++i) {
+        context_.op_ = i;
+        if (auto applied = steps[i](context_); !applied) {
+            applied.error().op_index = i;
+            result.rejection = BatchRejection{i, loia::move(applied.error())};
+            if (mode == EditMode::Atomic) {
+                result.applied = 0;
+                return result;
+            }
+            break;
+        }
+        ++result.applied;
+    }
+    if (context_.mixes_) {
+        document.mixes = loia::move(*context_.mixes_);
+        ++document.mix_generation;
+        result.revision = ++document.revision;
+    }
+    result.ops.resize(result.applied);
+    return result;
+}
+
 Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
     auto &document = DocAccess::impl(document_);
     EditResult result{.revision = document.revision};
@@ -781,6 +810,7 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
         document.poisoned = changed;
         if (changed) {
             ++document.revision;
+            ++document.geometry_generation;
             master.invalidate_repeat_list();
         }
         session->end(true);
@@ -877,8 +907,14 @@ Result<EditResult> BatchGuard::execute(loia::Vec<Step> steps, EditMode mode) {
                 failure = Error{ErrorCode::EDIT_REJECTED, loia::format("the engine refused to commit the batch: {}", committed.error())};
             } else {
                 if (changed || context_.mixes_) ++document.revision;
-                if (changed) document.record_edit_footprint(fp_start, fp_end, structural);
-                if (context_.mixes_) document.mixes = loia::move(*context_.mixes_);
+                if (changed) {
+                    ++document.geometry_generation;
+                    document.record_edit_footprint(fp_start, fp_end, structural);
+                }
+                if (context_.mixes_) {
+                    ++document.mix_generation;
+                    document.mixes = loia::move(*context_.mixes_);
+                }
                 if (changed) {
                     auto &selected = context_.scoped_score_ ? *context_.scoped_score_ : static_cast<engrave::score::Score &>(master);
                     int first = 0, last = -1, index = 0;

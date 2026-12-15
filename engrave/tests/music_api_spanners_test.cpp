@@ -330,7 +330,7 @@ TEST("MusicWrite/ExpandingAndResettingAPopulatedPickupFillsLinkedFirstVoices") {
     };
     REQUIRE(!refused((*doc)->edit(make_batch(SetPickup{{1, 2}}))));
     verify(1, 2);
-    REQUIRE(!refused((*doc)->edit(make_batch(single(1, 62), ResetProperty{MeasureIndex{0}, "timesigActual"}))));
+    REQUIRE(!refused((*doc)->edit(make_batch(single(1, 62), SetPickup{{1, 1}}))));
     verify(2, 4);
     REQUIRE(!refused((*doc)->edit(make_batch(single(2, 64)))));
 }
@@ -390,9 +390,11 @@ TEST("MusicWrite/ActualLengthAndStaleSourceGuards") {
     REQUIRE(doc);
     const auto bar = (*doc)->outline()->measures[0].id;
     expect_refusal(**doc, make_batch(SetProperty{bar, "timesigActual", Fraction{0, 1}}));
-    REQUIRE(!refused((*doc)->edit(make_batch(SetProperty{bar, "timesigActual", Fraction{1, 4}}))));
+    expect_refusal(**doc, make_batch(SetProperty{bar, "timesigActual", Fraction{1, 4}}), ErrorCode::INVALID_ARGUMENT, "structural");
+    expect_refusal(**doc, make_batch(ResetProperty{bar, "timesigActual"}), ErrorCode::INVALID_ARGUMENT, "structural");
+    REQUIRE(!refused((*doc)->edit(make_batch(SetPickup{{1, 4}, bar}))));
     auto &master = read_test::master_of(**doc);
-    CHECK(!master.first_measure()->exclude_from_numbering());
+    CHECK(master.first_measure()->exclude_from_numbering());
     auto *rest = master.find_cr({0, 1}, 0);
     REQUIRE((rest && rest->is_full_measure_rest()));
     CHECK(rest->ticks() == engrave::score::Fraction(1, 4));
@@ -401,8 +403,8 @@ TEST("MusicWrite/ActualLengthAndStaleSourceGuards") {
     read_test::master_of(**doc).find_cr({0, 1}, 0)->set_ticks({1, 1});
     expect_refusal(**doc, make_batch(SetDuration{onset(0), {1, 4}}), ErrorCode::EDIT_REJECTED, "source");
     expect_refusal(**doc, make_batch(single(0, 60)), ErrorCode::EDIT_REJECTED, "source");
-    REQUIRE(!refused((*doc)->edit(make_batch(SetProperty{bar, "timesigActual", Fraction{1, 4}}, single(0, 60)))));
-    expect_refusal(**doc, make_batch(SetProperty{bar, "timesigActual", Fraction{1, 8}}), ErrorCode::EDIT_REJECTED, "truncate");
+    REQUIRE(!refused((*doc)->edit(make_batch(SetPickup{{1, 4}, bar}, single(0, 60)))));
+    expect_refusal(**doc, make_batch(SetPickup{{1, 8}, bar}), ErrorCode::EDIT_REJECTED, "truncate");
     const auto *next = read_test::master_of(**doc).find_cr({1, 4}, 0);
     REQUIRE((next && next->is_full_measure_rest()));
     CHECK(next->ticks() == engrave::score::Fraction(1, 1));

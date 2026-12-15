@@ -171,6 +171,7 @@ Result<PreparedAudio> Document::prepare_audio(const AudioOptions &input) {
         tracks[i].mix = {m.gain_db, m.pan, m.mute, m.solo};
     }
     for (const auto &patch : options.tracks) {
+        if (patch.part) return fail(ErrorCode::INVALID_ARGUMENT, "live part selectors apply only to mix edits");
         if (!patch.preset.empty()) return fail(ErrorCode::UNSUPPORTED, "choosing a preset is not supported");
         auto it = loia::find_if(mix.tracks.begin(), mix.tracks.end(), [&](const auto &t) { return t.track == patch.track; });
         if (it == mix.tracks.end()) return fail(ErrorCode::INVALID_ARGUMENT, "the selected track does not belong to this score");

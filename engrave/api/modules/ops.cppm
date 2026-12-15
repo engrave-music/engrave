@@ -314,6 +314,22 @@ struct AddText {
     bool rich = false;
 };
 
+// One verse across consecutive chord attacks in the starting voice.
+// Hyphens divide syllables. Each underscore consumes one additional attack.
+struct AddLyrics {
+    Ref at;
+    loia::Optional<loia::i32> verse;
+    loia::String text;
+};
+
+struct SetScoreInfo {
+    loia::Optional<loia::String> title;
+    loia::Optional<loia::String> subtitle;
+    loia::Optional<loia::String> composer;
+    loia::Optional<loia::String> lyricist;
+    loia::Optional<loia::String> copyright;
+};
+
 // Adds a structured tempo marking at the chord or rest named by `at`.
 struct SetTempo {
     EditAddress at;
@@ -323,6 +339,7 @@ struct SetTempo {
     loia::Optional<loia::String> text; // optional display text (plain unless rich == true)
     bool rich = false;
     bool follow_text = false;
+    loia::Vec<loia::Pair<loia::String, Value>> props;
 };
 
 // Adds the item a type names to the element or position the anchor names.  type and
@@ -354,7 +371,7 @@ struct AddMark {
     bool rich = false; // Text fields hold engine XML markup.
 };
 
-using TextOps = loia::Tuple<AddText, Add, AddMark, SetTempo>;
+using TextOps = loia::Tuple<AddText, Add, AddMark, SetTempo, AddLyrics, SetScoreInfo>;
 
 // ---------------------------------------------------------------------------
 // Phrase operations

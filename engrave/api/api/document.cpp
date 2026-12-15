@@ -150,8 +150,8 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
     backend.midi_expand_repeats = options.midi_expand_repeats;
     backend.midi_export_rpns = options.midi_rpns;
     ExportOutput output;
-    const auto archive = [&](engrave::score::MscWriter &writer) { return st.write_extras(writer, output); };
-    if (options.format == Format::MSCZ && *excerpt == -1) backend.archive = loia::FnRef<bool(engrave::score::MscWriter &)>(archive);
+    const auto archive = [&](engrave::score::MscWriter &writer) { return st.write_extras(writer, output, options.score); };
+    if (options.format == Format::MSCZ) backend.archive = loia::FnRef<bool(engrave::score::MscWriter &)>(archive);
     const auto serialize = [&]() -> Result<ExportOutput> {
         auto data =
             options.native_version == "4.70" ?
@@ -185,7 +185,7 @@ Result<ExportOutput> Document::export_score_with_warnings(const ExportOptions &o
 }
 
 Result<EditResult> Document::edit(const Batch &batch, loia::Optional<loia::u64> expected_revision) {
-    return edit(batch, EditOptions{.expected_revision = expected_revision, .mode = EditMode::Prefix});
+    return edit(batch, EditOptions{.expected_revision = expected_revision});
 }
 
 Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options) {
@@ -199,16 +199,17 @@ Result<EditResult> Document::edit(const Batch &batch, const EditOptions &options
         if (auto admitted = guard.admit(options.expected_revision); !admitted) return loia::Unexpected(admitted.error());
         auto steps = guard.prepare_batch(batch);
         if (!steps) return loia::Unexpected(steps.error());
-        if (steps->empty() || options.mode == EditMode::Prefix) {
-            if (options.cancelled && (*options.cancelled)()) return loia::Unexpected(Error{ErrorCode::CANCELLED, "edit cancelled"});
-        } else if (options.mode == EditMode::Atomic) {
+        if (options.cancelled && (*options.cancelled)()) return loia::Unexpected(Error{ErrorCode::CANCELLED, "edit cancelled"});
+        if (!steps->empty() &&
+            loia::all_of(batch.ops.begin(), batch.ops.end(), [](const auto &op) { return loia::holds_alternative<SetAudioMix>(op); }))
+            return guard.execute_mix(loia::move(*steps), options.mode);
+        if (!steps->empty() && options.mode == EditMode::Atomic) {
             if (st.revision == loia::max_value<loia::u64>())
                 return loia::Unexpected(Error{ErrorCode::RESOURCE_LIMIT, "document revision exhausted"});
             auto &master = *st.master;
             if (master.source_revision() == loia::max_value<loia::u64>())
                 return loia::Unexpected(
                     Error{ErrorCode::EDIT_REJECTED, "the engine refused to commit the batch: source revision exhausted"});
-            if (options.cancelled && (*options.cancelled)()) return loia::Unexpected(Error{ErrorCode::CANCELLED, "edit cancelled"});
             saved_revision = st.revision;
             checkpoint.emplace(engrave::score::ScoreCheckpoint::capture(master));
             defer_cleanup.emplace(master.mutation_session());
@@ -296,7 +297,7 @@ Result<void> Document::capture_layout_baseline(const ScoreSel &selection) {
     updated.baseline_revision = st.revision;
     updated.baseline_font_generation = st.engine->font_generation;
     updated.baseline = loia::move(*fp);
-    updated.cached_revision = st.revision;
+    updated.cached_geometry_generation = st.geometry_generation;
     updated.cached_font_generation = st.engine->font_generation;
     if (found == st.layout_baselines.end())
         st.layout_baselines.push_back(loia::move(updated));
@@ -322,7 +323,7 @@ Result<LayoutDrift> Document::layout_drift(const ScoreSel &selection, bool rebas
         return LayoutDrift{.has_baseline = false, .baseline_revision = 0, .current_revision = st.revision};
     }
 
-    if (!rebase && found->cached_revision && *found->cached_revision == st.revision &&
+    if (!rebase && found->cached_geometry_generation && *found->cached_geometry_generation == st.geometry_generation &&
         found->cached_font_generation == st.engine->font_generation && !score.layout_state.dirty) {
         return LayoutDrift{
             .has_baseline = true,
@@ -342,11 +343,11 @@ Result<LayoutDrift> Document::layout_drift(const ScoreSel &selection, bool rebas
         found->baseline = loia::move(*current);
         found->baseline_revision = st.revision;
         found->baseline_font_generation = st.engine->font_generation;
-        found->cached_revision = st.revision;
+        found->cached_geometry_generation = st.geometry_generation;
         found->cached_font_generation = st.engine->font_generation;
         found->cached_items.clear();
     } else {
-        found->cached_revision = st.revision;
+        found->cached_geometry_generation = st.geometry_generation;
         found->cached_font_generation = st.engine->font_generation;
         found->cached_items = items;
     }

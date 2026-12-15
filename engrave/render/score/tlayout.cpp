@@ -1961,9 +1961,6 @@ void TLayout::layout_fingering(const Fingering *item, Fingering::LayoutData *lda
 
         double head_width = note->bbox_right_pos();
 
-        // temporarily exclude self from chord shape
-        const_cast<Fingering *>(item)->set_autoplace(false);
-
         if (item->layout_type() == ElementType::CHORD) {
             bool above = item->place_above();
             const Chord::StemData *stem = chord->stem();
@@ -2060,10 +2057,6 @@ void TLayout::layout_fingering(const Fingering *item, Fingering::LayoutData *lda
                 ldata->move_x(-note->x());
             }
         }
-        // for other fingering styles, do not autoplace
-
-        // restore autoplace
-        const_cast<Fingering *>(item)->set_autoplace(true);
     }
 }
 
@@ -2198,6 +2191,7 @@ void TLayout::layout_fret_diagram(const FretDiagram *item, FretDiagram::LayoutDa
         }
     }
 
+    ldata->display_dots = item->dots();
     ldata->slur_paths.clear();
     for (auto i : item->barres()) {
         FretItem::Barre barre = i.second;
@@ -2209,10 +2203,16 @@ void TLayout::layout_fret_diagram(const FretDiagram *item, FretDiagram::LayoutDa
         int fret = i.first;
         bool slur_style_barre = ctx.conf().style_b(Sid::BARRE_APPEARANCE_SLUR);
         for (int string = start_string; string <= end_string; ++string) {
+            auto &dots = ldata->display_dots[string];
             if (slur_style_barre) {
-                const_cast<FretDiagram *>(item)->add_dot_for_dot_style_barre(string, fret);
+                if (dots.empty()) dots.emplace_back(fret);
             } else {
-                const_cast<FretDiagram *>(item)->remove_dot_for_dot_style_barre(string, fret);
+                for (auto it = dots.begin(); it != dots.end();) {
+                    if (it->fret == fret)
+                        it = dots.erase(it);
+                    else
+                        ++it;
+                }
             }
         }
         int length = end_string - start_string;

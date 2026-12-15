@@ -78,6 +78,24 @@ TEST("AuthoredLayout/NativeParity") {
     }
 }
 
+TEST("AuthoredLayout/FretBarreAndFingeringNativeParity") {
+    constexpr auto score = R"(<museScore version="5.00"><Score><Division>480</Division>
+<Part><Staff id="1"/><Instrument><trackName>Guitar</trackName></Instrument></Part>
+<Staff id="1"><Measure><voice>
+<FretDiagram><fretDiagram><string no="1"><dot fret="2">cross</dot></string>
+<barre start="0" end="-1">2</barre></fretDiagram></FretDiagram>
+<Chord><durationType>whole</durationType><Note><pitch>60</pitch><tpc>14</tpc>
+<Fingering><text>2</text></Fingering></Note></Chord>
+</voice></Measure></Staff></Score></museScore>)";
+    auto doc = open_text(score);
+    REQUIRE(doc);
+    const auto xml = source_native(master_of(**doc));
+    REQUIRE(xml.contains(R"(<dot fret="2">cross</dot>)"));
+    REQUIRE(xml.contains("<barre "));
+    REQUIRE(xml.contains("<Fingering>"));
+    check_exports(**doc);
+}
+
 TEST("AuthoredLayout/LegacyDecoration") {
     auto doc = open_text(decorated);
     REQUIRE(doc);

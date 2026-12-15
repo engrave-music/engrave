@@ -88,8 +88,9 @@ TEST("Read/LayoutBreakReplacementAndImportConflicts") {
         CHECK(!preflight.error().poisoned);
         expect_s18_breaks(measure, {SECTION, PAGE});
 
-        const auto prefix = document.edit({loia::Vec<engrave::Op>::of(engrave::SetProperty{page_id, "LAYOUT_BREAK", engrave::Enum{"line"}},
-                                                                      engrave::Remove{section_id})});
+        const auto prefix = document.edit(
+            {loia::Vec<engrave::Op>::of(engrave::SetProperty{page_id, "LAYOUT_BREAK", engrave::Enum{"line"}}, engrave::Remove{section_id})},
+            engrave::EditOptions{.mode = engrave::EditMode::Prefix});
         REQUIRE(prefix);
         REQUIRE(prefix->rejection);
         CHECK(prefix->applied == 1u);

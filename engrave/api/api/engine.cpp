@@ -355,13 +355,16 @@ Result<loia::Box<Document>> Engine::open(loia::StrView file, const OpenOptions &
 
 Result<loia::Box<Document>> Engine::create_document(const CreateOptions &options) {
     impl_->state->check_thread();
-    if (options.template_id.empty() == options.template_path.empty())
+    if (options.measures && *options.measures < 1) return fail(ErrorCode::INVALID_ARGUMENT, "a score needs at least one measure");
+    const auto id = options.template_id.empty() && options.template_path.empty() && !options.parts.empty() ? loia::String("Treble_Clef") :
+                                                                                                             options.template_id;
+    if (id.empty() == options.template_path.empty())
         return fail(ErrorCode::INVALID_ARGUMENT, "set exactly one of template_id and template_path");
     loia::String mscx = options.template_path;
-    if (!options.template_id.empty()) {
+    if (!id.empty()) {
         const auto &all = impl_->template_catalog();
-        const auto it = loia::find_if(all.begin(), all.end(), [&](const TemplateInfo &t) { return t.id == options.template_id; });
-        if (it == all.end()) return fail(ErrorCode::NOT_FOUND, "no template '" + options.template_id + "'");
+        const auto it = loia::find_if(all.begin(), all.end(), [&](const TemplateInfo &t) { return t.id == id; });
+        if (it == all.end()) return fail(ErrorCode::NOT_FOUND, "no template '" + id + "'");
         mscx = it->path;
     }
     if (!fs::is_regular_file(mscx)) return fail(ErrorCode::NOT_FOUND, "no template file '" + mscx + "'");
@@ -377,7 +380,43 @@ Result<loia::Box<Document>> Engine::create_document(const CreateOptions &options
         if (loaded.error().code == ErrorCode::UNSUPPORTED) return loia::Unexpected(loia::move(loaded.error()));
         return fail(ErrorCode::INVALID_INPUT, loia::format("cannot read the template '{}': {}", mscx, loaded.error().message));
     }
-    return impl_->finalize_document(loia::move(*loaded), {}, {}, false);
+    auto document = impl_->finalize_document(loia::move(*loaded), {}, {}, false);
+    if (!document) return document;
+    auto &state = DocAccess::impl(**document);
+    auto &master = *state.master;
+    // The new score is still private. A failed setup discards it entirely.
+    const auto apply = [&](const Batch &batch) -> Result<void> {
+        if (batch.ops.empty()) return {};
+        auto result = (*document)->edit(batch, EditOptions{.mode = EditMode::Prefix});
+        if (!result) return loia::Unexpected(loia::move(result.error()));
+        if (result->rejection) return loia::Unexpected(loia::move(result->rejection->error));
+        return {};
+    };
+    Batch setup;
+    if (!options.parts.empty()) {
+        for (const auto &instrument : options.parts) setup.ops.emplace_back(AddPart{instrument});
+        for (const auto *part : master.parts()) setup.ops.emplace_back(RemovePart{from_engine(part->eid())});
+    }
+    if (options.meter) {
+        if (!master.first_measure()) return fail(ErrorCode::INVALID_ARGUMENT, "the template has no measures");
+        const auto sig = master.first_measure()->timesig();
+        if (sig.numerator64() != options.meter->num || sig.denominator64() != options.meter->den)
+            setup.ops.emplace_back(SetTimeSig{MeasureIndex{0}, *options.meter});
+    }
+    if (options.key) setup.ops.emplace_back(SetKeySig{MeasureIndex{0}, *options.key});
+    if (options.tempo) setup.ops.emplace_back(SetTempo{.at = RelativePosition{}, .bpm = options.tempo});
+    if (auto result = apply(setup); !result) return loia::Unexpected(loia::move(result.error()));
+
+    // A meter rewrite can change the number of bars.
+    if (options.measures) {
+        const auto count = static_cast<loia::i32>(master.nmeasures());
+        Batch resize;
+        if (*options.measures > count) resize.ops.emplace_back(InsertMeasures{.count = *options.measures - count});
+        if (*options.measures < count) resize.ops.emplace_back(RemoveMeasures{MeasureIndex{*options.measures}, MeasureIndex{count - 1}});
+        if (auto result = apply(resize); !result) return loia::Unexpected(loia::move(result.error()));
+    }
+    state.revision = 1;
+    return document;
 }
 
 } // namespace engrave

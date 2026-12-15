@@ -649,12 +649,9 @@ struct FretItem {
 
         Dot() = default;
 
-        inline Dot(int f, FretDotType t = FretDotType::NORMAL, bool is_part_of_slur_barre = false)
-            : fret(f), dtype(t), is_part_of_slur_barre(is_part_of_slur_barre) {}
+        inline Dot(int f, FretDotType t = FretDotType::NORMAL) : fret(f), dtype(t) {}
 
         inline bool exists() const { return fret > 0; }
-
-        bool is_part_of_slur_barre = false;
     };
 
     struct Marker {
@@ -741,8 +738,7 @@ public:
     inline void set_frets(int n) { frets_ = n; }
 
     void set_dot(int string, int fret, bool add = false, FretDotType dtype = FretDotType::NORMAL);
-    void add_dot_for_dot_style_barre(int string, int fret);
-    void remove_dot_for_dot_style_barre(int string, int fret);
+
     void set_barre(int start_string, int end_string, int fret);
     void set_barre(int string, int fret, bool add = false);
     void set_marker(int string, FretMarkerType marker);
@@ -847,6 +843,7 @@ public:
         double fret_num_padding = 0.0;
         double grid_height = 0.0;
         loia::Vec<FingeringItem> fingering_items;
+        DotMap display_dots;
         loia::Vec<PainterPath> slur_paths;
         loia::String fret_text = loia::String();
     };

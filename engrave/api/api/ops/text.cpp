@@ -179,6 +179,143 @@ Result<Step> prepare_lyric(EditContext &, Target anchor, loia::String text, cons
     };
 }
 
+Result<Step> prepare(EditContext &context, const AddLyrics &op) {
+    using engrave::score::Chord;
+    using engrave::score::EditLyrics;
+    using engrave::score::LyricsSyllabic;
+    auto target = context.target(op.at, "at", Selector::POSITION);
+    if (!target) return loia::Unexpected(target.error());
+    if (op.verse && (*op.verse < 0 || *op.verse >= EditLyrics::max_verses)) return invalid("lyric verse must be in 0..63");
+
+    struct Syllable {
+        loia::String xml;
+        LyricsSyllabic type;
+        loia::usize extensions = 0;
+    };
+
+    loia::Vec<Syllable> lane;
+    const auto text = op.text.view();
+    for (loia::usize pos = 0; pos < text.size();) {
+        if (loia::is_ascii_space(text[pos])) {
+            ++pos;
+            continue;
+        }
+        if (text[pos] == '_') {
+            if (lane.empty()) return invalid("a melisma needs a preceding syllable");
+            while (pos < text.size() && text[pos] == '_') {
+                ++lane.back().extensions;
+                ++pos;
+            }
+            if (pos < text.size() && !loia::is_ascii_space(text[pos])) return invalid("underscores must end a lyric token");
+            continue;
+        }
+        bool first = true;
+        for (;;) {
+            const auto begin = pos;
+            while (pos < text.size() && !loia::is_ascii_space(text[pos]) && text[pos] != '-' && text[pos] != '_') ++pos;
+            if (begin == pos) return invalid("a hyphen must separate two syllables");
+            const bool more = pos < text.size() && text[pos] == '-';
+            const auto type =
+                first ? (more ? LyricsSyllabic::BEGIN : LyricsSyllabic::SINGLE) : (more ? LyricsSyllabic::MIDDLE : LyricsSyllabic::END);
+            lane.push_back({TextBase::plain_to_xml_text(text.substr(begin, pos - begin)), type});
+            if (!more) break;
+            ++pos;
+            first = false;
+        }
+    }
+    if (lane.empty()) return invalid("a lyric lane needs at least one syllable");
+
+    return [target = *target, verse = op.verse, lane = loia::move(lane)](EditContext &context) -> Result<void> {
+        auto start = context.chord_rest_at(target);
+        if (!start) return loia::Unexpected(start.error());
+        if ((*start)->is_grace()) return rejected("a lyric lane needs a principal chord or rest");
+        const auto track = (*start)->track();
+        auto *segment = (*start)->segment();
+        const auto next_attack = [&]() -> Chord * {
+            while (segment) {
+                auto *item = segment->element(track);
+                segment = segment->next1(engrave::score::SegmentType::CHORD_REST);
+                if (!item || !item->is_chord()) continue;
+                auto *chord = engrave::score::to_chord(item);
+                const auto &notes = chord->notes();
+                if (loia::any_of(notes.begin(), notes.end(), [](const auto *note) { return !note->tie_back(); })) return chord;
+            }
+            return nullptr;
+        };
+        // Plan the entire lane before writing so even a Prefix rejection is clean.
+        loia::Vec<Chord *> anchors;
+        loia::Vec<engrave::score::Fraction> lengths;
+        loia::Array<bool, EditLyrics::max_verses> occupied{};
+        for (const auto &syllable : lane) {
+            Chord *first = nullptr;
+            Chord *last = nullptr;
+            for (loia::usize step = 0; step <= syllable.extensions; ++step) {
+                last = next_attack();
+                if (!last) return rejected("not enough chords in the voice for the lyric lane");
+                if (!first) first = last;
+                for (const auto *link : last->link_list()) {
+                    if (!link->is_chord_rest()) continue;
+                    for (const auto *lyric : engrave::score::to_chord_rest(link)->lyrics()) {
+                        const int number = lyric->verse();
+                        if (number >= 0 && number < EditLyrics::max_verses) occupied[number] = true;
+                    }
+                }
+            }
+            anchors.push_back(first);
+            lengths.push_back(last->tick() - first->tick());
+        }
+        int number = verse.value_or(0);
+        if (verse && occupied[number]) return rejected("the lyric verse is already occupied");
+        while (number < EditLyrics::max_verses && occupied[number]) ++number;
+        if (number == EditLyrics::max_verses) return rejected("no free verse for the lyric lane");
+        for (loia::usize i = 0; i < lane.size(); ++i) {
+            auto added = EditLyrics::insert(*anchors[i], {lane[i].xml, number, lane[i].type, lengths[i], {}});
+            if (!added) return loia::Unexpected(loia::move(added.error()));
+            context.created(*added);
+        }
+        return {};
+    };
+}
+
+Result<Step> prepare(EditContext &context, const SetScoreInfo &op) {
+    auto selection = context.style_selection({});
+    if (!selection) return loia::Unexpected(selection.error());
+    if (!op.title && !op.subtitle && !op.composer && !op.lyricist && !op.copyright) return invalid("no score information supplied");
+    return [selection = *selection, op](EditContext &context) -> Result<void> {
+        auto selected = context.score(selection);
+        if (!selected) return loia::Unexpected(selected.error());
+        auto &score = **selected;
+        auto *frame = score.first();
+        if (!frame || !frame->is_v_box()) {
+            auto made = score.insert_box(ElementType::VBOX, frame);
+            if (!made) return loia::Unexpected(loia::move(made.error()));
+            frame = *made;
+            context.created(frame);
+        }
+        const auto set = [&](TextStyleType style, const char *tag, const loia::Optional<loia::String> &value) {
+            if (!value) return;
+            auto *item = score.get_text(style);
+            const bool created = !item;
+            if (created)
+                item = engrave::score::Factory::create_text(frame, style);
+            else
+                engrave::score::note_change(item);
+            item->set_plain_text(engrave::score::PlainText{value->view()});
+            if (created) {
+                score.add_element_linked(item);
+                context.created(item);
+            }
+            score.set_meta_tag(tag, *value);
+        };
+        set(TextStyleType::TITLE, "workTitle", op.title);
+        set(TextStyleType::SUBTITLE, "subtitle", op.subtitle);
+        set(TextStyleType::COMPOSER, "composer", op.composer);
+        set(TextStyleType::LYRICIST, "lyricist", op.lyricist);
+        set(TextStyleType::COPYRIGHT, "copyright", op.copyright);
+        return {};
+    };
+}
+
 Result<Step> prepare(EditContext &context, const AddText &op) {
     auto target = context.position_target(op.at, true);
     if (!target) return loia::Unexpected(target.error());
@@ -236,7 +373,12 @@ Result<Step> prepare(EditContext &context, const SetTempo &op) {
     if (!op.text && engrave::score::TempoText::duration2tempo_text_string(beat_dur).empty())
         return invalid("unsupported tempo beat_unit/dots combination for generated display text");
 
-    return [target = *target, beat_dur, bpm = op.bpm, text = op.text, rich = op.rich,
+    auto props = settings(op.props, "Tempo");
+    if (!props) return loia::Unexpected(props.error());
+    for (const auto &setting : *props)
+        if (setting.pid != Pid::PLACEMENT && setting.pid != Pid::OFFSET && setting.pid != Pid::COLOR)
+            return invalid("tempo props support placement, offset and color");
+    return [target = *target, beat_dur, bpm = op.bpm, text = op.text, rich = op.rich, props = loia::move(*props),
             follow_text = op.follow_text](EditContext &context) -> Result<void> {
         const auto found = context.chord_rest_at(target);
         if (!found) return loia::Unexpected(found.error());
@@ -262,6 +404,7 @@ Result<Step> prepare(EditContext &context, const SetTempo &op) {
             if (auto ok = tempo->set_tempo_mark(mark); !ok) return loia::Unexpected(loia::move(ok.error()));
         }
 
+        for (const auto &setting : props) set_setting(*tempo, setting);
         guard.dismiss();
         score->add_element_linked(tempo);
         if (follow_text) {

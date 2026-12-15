@@ -391,6 +391,8 @@ struct PhraseLane {
     Position start;
     PitchDomain domain = PitchDomain::Concert;
     loia::Vec<PhraseItem> items;
+    // Overrides start.measure at this step (ElementId, MeasureIndex or OpRef).
+    loia::Optional<Ref> start_measure;
 };
 
 struct Phrase {

@@ -106,7 +106,7 @@ void DocumentState::capture_extras(loia::StrView bytes, loia::Span<const loia::S
     }
 }
 
-bool DocumentState::write_extras(engrave::score::MscWriter &writer, ExportOutput &output) const {
+bool DocumentState::write_extras(engrave::score::MscWriter &writer, ExportOutput &output, const ScoreSel &selection) const {
     using enum ArchiveAction;
     loia::Vec<loia::String> folders;
     for (const auto &path : writer.members()) {
@@ -131,6 +131,14 @@ bool DocumentState::write_extras(engrave::score::MscWriter &writer, ExportOutput
         output.archive.push_back({path, PATCHED});
         return writer.add_member(path, json->view().as_bytes());
     };
+    if (selection.excerpt) {
+        const auto original = loia::find_if(extras.begin(), extras.end(), [&](const auto &extra) {
+            return extra.excerpt == selection.excerpt && is_audio_settings(extra.path);
+        });
+        if (!write_audio("audiosettings.json", selection, original == extras.end() ? nullptr : &*original)) return false;
+        output.archive.push_back({"META-INF/container.xml", REGENERATED});
+        return true;
+    }
     for (const auto &extra : extras) {
         auto path = extra.path;
         if (path.starts_with("Thumbnails/") && revision != 1) {

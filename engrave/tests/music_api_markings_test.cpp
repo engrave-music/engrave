@@ -11,6 +11,160 @@ using namespace music_api_test;
 
 namespace {
 
+TEST("MusicWrite/LivePhraseMeasureAfterInsertion") {
+    for (const auto &ref : loia::Array{Ref{MeasureIndex{0}}, Ref{OpRef{0}}, Ref{MeasureIndex{4}}}) {
+        auto doc = blank_pair();
+        REQUIRE(doc);
+        const auto original = (*doc)->outline()->measures.front().id;
+        const bool append = loia::holds_alternative<MeasureIndex>(ref) && loia::get<MeasureIndex>(ref).index == 4;
+        auto lane = lane_of(original, {}, note_ev({1, 4}, c4));
+        lane.start_measure = ref;
+        const auto insert = append ? InsertMeasures{.count = 28} : InsertMeasures{Ref{MeasureIndex{0}}, 1};
+        auto edit = (*doc)->edit(make_batch(insert, WritePhrase{{.lanes = loia::Vec<PhraseLane>::of(lane)}}));
+        REQUIRE(!refused(edit));
+        auto &master = read_test::master_of(**doc);
+        auto *bar = master.cr_measure(append ? 4 : 0);
+        REQUIRE(bar);
+        CHECK(from_engine(bar->eid()) != original);
+        CHECK(bar->find_chord_rest(bar->tick(), 0)->is_chord());
+        CHECK(master.cr_measure(append ? 0 : 1)->is_full_measure_rest());
+    }
+}
+
+TEST("MusicWrite/LyricLaneWordsAndCommonVerse") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    REQUIRE(!refused((*doc)->edit(make_batch(single(0, 60), single(1, 62), single(2, 64), single(3, 65), single(0, 67, 1), single(1, 69, 1),
+                                             single(2, 71, 1), single(3, 72, 1), AddText{onset(2).at, "lyric", "existing"}))));
+    auto edit = (*doc)->edit(make_batch(AddLyrics{.at = onset(0), .text = "Twin-kle  beau-ti-ful\nstar__"}));
+    REQUIRE(!refused(edit));
+    CHECK(edit->ops[0].created.size() == 6u);
+    const auto verify = [](Document &document) {
+        auto window = document.read_music({.measure_count = 2});
+        REQUIRE(window);
+        const char *words[] = {"Twin", "kle", "beau", "ti", "ful", "star"};
+        const char *types[] = {"begin", "end", "begin", "middle", "end", "single"};
+        int i = 0;
+        for (const auto &bar : window->measures) {
+            for (const auto &mark : bar.markings) {
+                auto *lyric = loia::get_if<LyricMark>(&mark.body);
+                if (!lyric || lyric->verse == 0) continue;
+                REQUIRE(i < 6);
+                CHECK(lyric->verse == 1);
+                CHECK(lyric->text == words[i]);
+                CHECK(lyric->syllabic == types[i]);
+                if (i == 5) CHECK((lyric->melisma_ticks == Fraction{1, 2}));
+                ++i;
+            }
+        }
+        CHECK(i == 6);
+    };
+    verify(**doc);
+    auto saved = reload(**doc);
+    REQUIRE(saved);
+    verify(**saved);
+}
+
+TEST("MusicWrite/LyricLaneSkipsRestsAndTiesAcrossBars") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    const EnterNotes tied{onset(3).at, {1, 2}, loia::Vec<Pitch>::of(Pitch{62})};
+    auto result = (*doc)->edit(make_batch(single(1, 60), tied, single(2, 64, 1), single(3, 65, 1), AddLyrics{onset(0), 2, "Ah _ _ end"}));
+    REQUIRE(!refused(result));
+    auto &master = read_test::master_of(**doc);
+    const auto *first = chord_at(master, {1, 4}, 0);
+    REQUIRE((first && first->lyrics().size() == 1u));
+    CHECK(first->lyrics().front()->ticks() == engrave::score::Fraction(5, 4));
+    CHECK(chord_at(master, {1, 1}, 0)->lyrics().empty());
+    CHECK(chord_at(master, {7, 4}, 0)->lyrics().front()->plain_text() == "end");
+    const auto rev = (*doc)->revision();
+    const auto failed = (*doc)->edit(make_batch(AddLyrics{.at = onset(0), .text = "one two three four five"}), {.mode = EditMode::Prefix});
+    REQUIRE((failed && failed->rejection));
+    CHECK((*doc)->revision() == rev);
+    CHECK(first->lyrics().size() == 1u);
+    auto rollback = (*doc)->edit(make_batch(single(0, 58), AddLyrics{.at = onset(3, 1), .text = "too_"}));
+    REQUIRE((rollback && rollback->rejection));
+    CHECK(rollback->applied == 0u);
+    CHECK((*doc)->revision() == rev);
+    CHECK(master.find_cr({0, 1}, 0)->is_rest());
+}
+
+TEST("MusicWrite/ScoreInfoCreatesAndUpdatesPlainHeader") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    auto &master = read_test::master_of(**doc);
+    REQUIRE(!master.first()->is_v_box());
+    REQUIRE(!refused((*doc)->edit(make_batch(SetScoreInfo{"Original", "副题", "A & B", "L <P>", "© 2026"}))));
+    REQUIRE(master.first()->is_v_box());
+    auto *title = master.get_text(engrave::score::TextStyleType::TITLE);
+    REQUIRE(title);
+    const auto revision = (*doc)->revision();
+    REQUIRE(!refused((*doc)->edit(make_batch(SetScoreInfo{.title = "A & B <Live>"}))));
+    CHECK((*doc)->revision() == revision + 1);
+    CHECK(master.get_text(engrave::score::TextStyleType::TITLE) == title);
+    auto saved = reload(**doc);
+    REQUIRE(saved);
+    for (auto *score : {&master, &read_test::master_of(**saved)}) {
+        using enum engrave::score::TextStyleType;
+        CHECK(score->get_text(TITLE)->plain_text() == "A & B <Live>");
+        CHECK(score->get_text(SUBTITLE)->plain_text() == "副题");
+        CHECK(score->get_text(COMPOSER)->plain_text() == "A & B");
+        CHECK(score->get_text(LYRICIST)->plain_text() == "L <P>");
+        CHECK(score->get_text(COPYRIGHT)->plain_text() == "© 2026");
+    }
+}
+
+TEST("MusicWrite/CreateScoreWithPartsMeterKeyTempoAndHeader") {
+    auto doc = test::core_env().engine->create_document({.title = "Work",
+                                                         .parts = loia::Vec<loia::String>::of("violin", "violoncello"),
+                                                         .key = -2,
+                                                         .meter = Fraction{3, 4},
+                                                         .tempo = 96,
+                                                         .measures = 7});
+    REQUIRE(doc, "{}", doc.error().message);
+    CHECK((*doc)->revision() == 1u);
+    REQUIRE(!refused((*doc)->edit(make_batch(SetScoreInfo{.title = "A & B <Live>"}))));
+    auto info = (*doc)->outline();
+    REQUIRE(info);
+    CHECK(info->title == "A & B <Live>");
+    REQUIRE(info->parts.size() == 2u);
+    CHECK(info->parts[0].instrument_id == "violin");
+    CHECK(info->parts[1].instrument_id == "violoncello");
+    CHECK(info->timesig == "3/4");
+    CHECK(info->key == -2);
+    CHECK(info->measure_count == 7);
+    CHECK(any_of_in(info->signatures, [](const auto &s) { return s.type == "Tempo" && s.bpm == 96; }));
+    for (const auto &bar : info->measures) CHECK((bar.duration == Fraction{3, 4}));
+    auto saved = reload(**doc);
+    REQUIRE(saved);
+    const auto reopened = (*saved)->outline();
+    REQUIRE(reopened);
+    CHECK(reopened->title == info->title);
+    CHECK(reopened->parts.size() == info->parts.size());
+    CHECK(reopened->measure_count == info->measure_count);
+    CHECK(reopened->timesig == info->timesig);
+    CHECK(reopened->key == info->key);
+    CHECK(any_of_in(reopened->signatures, [](const auto &s) { return s.type == "Tempo" && s.bpm == 96; }));
+}
+
+TEST("MusicWrite/TempoVisualProperties") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    SetTempo tempo{.at = onset(0).at,
+                   .bpm = 84,
+                   .props =
+                       make_props(Prop{"color", Color{20, 30, 40}}, Prop{"placement", Enum{"below"}}, Prop{"offset", Point{1.0, 2.0}})};
+    auto edit = (*doc)->edit(make_batch(tempo));
+    REQUIRE(!refused(edit));
+    auto props = (*doc)->get(*edit->ops[0].created.front(), loia::Vec<loia::String>::of("color", "placement", "offset"));
+    REQUIRE((props && props->size() == 3u));
+    CHECK(((*props)[0].value == Value{Color{20, 30, 40}}));
+    CHECK((*props)[1].value == Value{Enum{"below"}});
+    CHECK(((*props)[2].value == Value{Point{1.0, 2.0}}));
+    tempo.props = make_props(Prop{"tempo", 3.0});
+    expect_refusal(**doc, make_batch(tempo));
+}
+
 TEST("MusicWrite/ShrinkProtectsHarmonyOnOtherwiseEmptySegment") {
     auto doc = blank_pair();
     REQUIRE(doc);

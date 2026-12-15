@@ -152,7 +152,7 @@ struct EditContext {
     Result<engrave::score::ChordRest *> chord_rest_at(const Target &target) const;
     // While running: the live element. A target is resolved again when an earlier
     // operation changed more than properties, since it may have removed it.
-    Result<engrave::score::EngravingObject *> object(const Target &target) const;
+    Result<engrave::score::EngravingObject *> object(const Target &target, engrave::score::Score *ordinal_score = nullptr) const;
     Result<void> check_scope(const engrave::score::EngravingObject &object) const;
     Result<ScoreSel> style_selection(const loia::Optional<ScoreSel> &selection) const;
     Result<engrave::score::Score *> score(const ScoreSel &selection) const;
@@ -184,7 +184,7 @@ private:
     friend struct BatchGuard;
 
     Result<Step> prepare_op(const Op &op);
-    Result<engrave::score::Measure *> measure_at(MeasureIndex index) const;
+    Result<engrave::score::Measure *> measure_at(MeasureIndex index, engrave::score::Score *ordinal_score = nullptr) const;
     Result<engrave::score::EngravingObject *> narrowed(const Target &target, engrave::score::EngravingObject *object) const;
 
     const DocumentState *document_ = nullptr;
@@ -242,6 +242,8 @@ Result<Step> prepare(EditContext &context, const AddTie &op);
 Result<Step> prepare(EditContext &context, const AddTuplet &op);
 Result<Step> prepare(EditContext &context, const AddText &op);
 Result<Step> prepare(EditContext &context, const SetTempo &op);
+Result<Step> prepare(EditContext &context, const AddLyrics &op);
+Result<Step> prepare(EditContext &context, const SetScoreInfo &op);
 Result<Step> prepare(EditContext &context, const Add &op);
 Result<Step> prepare(EditContext &context, const AddMark &op);
 Result<Step> prepare(EditContext &context, const WritePhrase &op);
@@ -275,6 +277,7 @@ private:
 
     Result<void> admit(loia::Optional<loia::u64> expected_revision) const;
     Result<loia::Vec<Step>> prepare_batch(const Batch &batch);
+    Result<EditResult> execute_mix(loia::Vec<Step> steps, EditMode mode);
     Result<EditResult> execute(loia::Vec<Step> steps, EditMode mode);
 
     Document &document_;

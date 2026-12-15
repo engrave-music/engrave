@@ -121,6 +121,59 @@ TEST("Archive/LinkedPartMixSurvivesSave") {
     CHECK((*reopened)->audio_mix()->master.volume_db == 0);
 }
 
+TEST("AudioMix/LivePartOrdinalAndCreatedPart") {
+    for (const auto &part : loia::Array{Ref{PartIndex{0}}, Ref{OpRef{0}}}) {
+        auto doc = blank_pair();
+        REQUIRE(doc);
+        const auto old = (*doc)->outline()->parts.front().id;
+        SetAudioMix patch;
+        patch.tracks.push_back({.mute = true, .part = part});
+        const auto result = (*doc)->edit(make_batch(AddPart{"violin", Ref{PartIndex{0}}}, patch));
+        REQUIRE(!refused(result));
+        auto mix = (*doc)->audio_mix();
+        REQUIRE((mix && mix->tracks.size() == 2u));
+        CHECK(mix->tracks[0].track.part == *result->ops.front().created.front());
+        CHECK(mix->tracks[0].mute);
+        CHECK(mix->tracks[1].track.part == old);
+        CHECK(!mix->tracks[1].mute);
+    }
+}
+
+TEST("AudioMix/CommitAndAtomicRollbackReuseLayout") {
+    auto doc = blank_pair();
+    REQUIRE(doc);
+    REQUIRE((*doc)->layout());
+    REQUIRE((*doc)->capture_layout_baseline());
+    const auto revision = (*doc)->revision();
+    const auto &master = read_test::master_of(**doc);
+    const auto source = master.source_revision();
+    const auto before = *(*doc)->layout_stats();
+    auto *bar = master.first_measure();
+    REQUIRE(!refused((*doc)->set_audio_mix({.master = MixPatch{.mute = true}})));
+    const auto committed = *(*doc)->audio_mix();
+    CHECK(committed.master.mute);
+    CHECK((*doc)->revision() == revision + 1);
+    CHECK((*doc)->outline()->pages.has_value());
+    REQUIRE((*doc)->layout());
+    SetAudioMix invalid;
+    invalid.tracks.push_back({.mute = true, .part = Ref{PartIndex{55}}});
+    auto failed = (*doc)->edit(make_batch(SetAudioMix{.master = MixPatch{.mute = false}}, invalid));
+    REQUIRE((failed && failed->rejection && failed->applied == 0u));
+    CHECK(failed->rejection->op_index == 1u);
+    CHECK((*doc)->revision() == revision + 1);
+    CHECK(*(*doc)->audio_mix() == committed);
+    CHECK(master.first_measure() == bar);
+    CHECK(master.source_revision() == source);
+    REQUIRE((*doc)->layout());
+    auto drift = (*doc)->layout_drift();
+    REQUIRE(drift);
+    CHECK(drift->current_revision == revision + 1);
+    CHECK(drift->items.empty());
+    const auto after = *(*doc)->layout_stats();
+    CHECK(after.whole_layout_count == before.whole_layout_count);
+    CHECK(after.range_layout_count == before.range_layout_count);
+}
+
 TEST("AudioMix/ImportedExcerptDefaultsSurviveCheckpointFolderRename") {
     loia::Vec<loia::u8> input;
     base::io::Buffer buffer(&input);
@@ -128,7 +181,7 @@ TEST("AudioMix/ImportedExcerptDefaultsSurviveCheckpointFolderRename") {
     base::ZipWriter writer(&buffer);
     const auto add = [&](loia::StrView name, loia::StrView text) { writer.add_file(name, text.as_bytes()); };
     add_linked_score(writer, "Violin", "Violin", "violin");
-    add("Excerpts/Violin/audiosettings.json", R"({"master":{"volumeDb":-7},"reverb":false,
+    add("Excerpts/Violin/audiosettings.json", R"({"plugin":42,"master":{"volumeDb":-7},"reverb":false,
 "tracks":[{"partId":"1","instrumentId":"violin","out":{"balance":0.5},"soloMuteState":{"solo":true}}]})");
     writer.close();
     buffer.close();
@@ -164,6 +217,17 @@ TEST("AudioMix/ImportedExcerptDefaultsSurviveCheckpointFolderRename") {
     CHECK(live->master.mute);
     CHECK(live->tracks.front().gain_db == -6);
     CHECK(live->tracks.front().pan == 0.5);
+    auto standalone = (*doc)->export_score({.format = Format::MSCZ, .score = part});
+    REQUIRE(standalone);
+    base::io::ByteView bytes(*standalone);
+    REQUIRE(bytes.open(base::io::IODevice::READ_ONLY));
+    base::ZipReader zip(&bytes);
+    auto root = loia::parse_json(member(zip, "audiosettings.json"));
+    REQUIRE(root);
+    CHECK((*root)["plugin"].try_f64().value_or(0) == 42);
+    auto exported = test::core_env().engine->open(*standalone);
+    REQUIRE(exported);
+    CHECK(*(*exported)->audio_mix() == *live);
     auto reopened = reload(**doc);
     REQUIRE(reopened);
     CHECK(*(*reopened)->audio_mix(part) == *live);
@@ -189,6 +253,11 @@ TEST("AudioMix/UntouchedExcerptInheritsCurrentMasterUntilEdited") {
     REQUIRE(independent);
     CHECK(independent->master.mute);
     CHECK(independent->master.volume_db == -4);
+    auto bytes = (*doc)->export_score({.format = Format::MSCZ, .score = excerpt});
+    REQUIRE(bytes);
+    auto standalone = test::core_env().engine->open(*bytes);
+    REQUIRE(standalone);
+    CHECK(*(*standalone)->audio_mix() == *independent);
     auto saved = reload(**doc);
     REQUIRE(saved);
     CHECK(*(*saved)->audio_mix(excerpt) == *independent);

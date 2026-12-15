@@ -125,8 +125,8 @@ struct OpenOptions {
     bool strict_ids = false;
 };
 
-// Exactly one of template_id and template_path must be set. Parts, measures,
-// key and tempo come from the template.
+// Select a template by id or path. With parts alone, start from Treble_Clef.
+// Nonempty parts replace the template instrumentation in the given order.
 struct CreateOptions {
     loia::String template_id;   // a TemplateInfo::id
     loia::String template_path; // UTF-8 path to an .mscx in an MSCX directory
@@ -134,6 +134,11 @@ struct CreateOptions {
     loia::String subtitle;
     loia::String composer;
     loia::String lyricist;
+    loia::Vec<loia::String> parts;
+    loia::Optional<loia::i32> key; // fifths
+    loia::Optional<Fraction> meter;
+    loia::Optional<double> tempo; // quarter notes per minute
+    loia::Optional<loia::i32> measures;
 };
 
 // A process can use one engine runtime at a time. Every call on an Engine

@@ -182,19 +182,11 @@ struct Document {
     Result<loia::Vec<PropertyRead>> get(const Ref &target, const loia::Vec<loia::String> &props = {});
 
     // Validate independent inputs before writing, then apply operations in order.
-    // Execution rejections commit the applied prefix and return EditResult::rejection.
-    // An engine failure after the failing op starts writing poisons the
-    // document and reports completed ops in Error::applied_ops. Reads and non-native
-    // exports remain available; restore_checkpoint or reopen permits edits and native save.
-    // Each batch that changed source advances the revision once, including failed batches.
-    // Legacy shorthand for EditOptions{expected_revision, EditMode::Prefix}; the engine
-    // tests use it for Prefix semantics. New callers pass EditOptions (default Atomic).
-    Result<EditResult> edit(const Batch &batch, loia::Optional<loia::u64> expected_revision = {});
-
-    // Atomic edits restore the pre-batch source after an execution failure.
-    // An indexed rejection reports zero applied operations and no ID changes.
-    // A failed restore poisons the document. Prefix selects the legacy behavior above.
-    Result<EditResult> edit(const Batch &batch, const EditOptions &options);
+    // Atomic edits restore pre-batch source on execution failure. An indexed
+    // rejection reports zero applied operations and no ID changes. Prefix commits
+    // completed steps, and a partial write in a failed step poisons the document.
+    Result<EditResult> edit(const Batch &batch, const EditOptions &options = {});
+    Result<EditResult> edit(const Batch &batch, loia::Optional<loia::u64> expected_revision);
 
     // Named in-memory native snapshots share a 64 MiB budget. Replacing a name
     // never evicts another checkpoint; ResourceLimit leaves existing snapshots intact.

@@ -321,7 +321,6 @@ engrave::Result<loia::Vec<loia::u8>> export_native_score(const EngineContext &co
             engrave::score::write::WriteContext write_ctx(&master);
             write_ctx.set_transaction_snapshot(options.transaction_snapshot);
             success = engrave::score::MscSaver().write_mscz(&master, writer, options.transaction_snapshot ? &write_ctx : nullptr);
-            if (success && options.archive) success = (*options.archive)(writer);
         } else {
             loia::Vec<loia::u8> style_data, score_data;
             engrave::base::io::Buffer style_buffer(&style_data), score_buffer(&score_data);
@@ -338,6 +337,7 @@ engrave::Result<loia::Vec<loia::u8>> export_native_score(const EngineContext &co
                 success = true;
             }
         }
+        if (success && options.archive) success = (*options.archive)(writer);
         writer.close();
         success = success && !writer.has_error();
     } else if (format == Format::MIDI) {

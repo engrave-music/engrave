@@ -93,7 +93,7 @@ loia::Box<Document> DocumentState::make(const loia::Arc<EngineState> &engine, lo
     state->bind_layout_boundary(*state->master, state->layout_outputs);
     for (auto *score : state->master->score_list()) {
         score->layout_state.font_generation = engine->font_generation;
-        score->layout_state.revision = state->revision;
+        score->layout_state.revision = state->geometry_generation;
     }
     state->audio_defaults = loia::move(audio_defaults);
     state->diagnostics = loia::move(diagnostics);
@@ -297,7 +297,7 @@ void DocumentState::refresh_incremental_baselines() {
     if (!enable_incremental_layout) return;
     for (const auto *score : master->score_list()) {
         auto &inc = incremental_states[score];
-        if (score->layout_state.whole_count > 0 && !score->layout_state.dirty && score->layout_state.revision == revision &&
+        if (score->layout_state.whole_count > 0 && !score->layout_state.dirty && score->layout_state.revision == geometry_generation &&
             score->layout_state.font_generation == engine->font_generation && !score->pages().empty()) {
             inc.baseline_sig = compute_layout_range_signature(*score, *engine);
             inc.footprint = {};
@@ -317,7 +317,7 @@ void DocumentState::ensure_layout(engrave::score::Score &score) {
         score.invalidate_layout(engrave::score::Fraction(0, 1), engrave::score::Fraction(-1, 1));
         score.layout_if_dirty();
         score.layout_state.font_generation = engine->font_generation;
-    } else if (score.layout_state.revision != revision) {
+    } else if (score.layout_state.revision != geometry_generation) {
         engrave::score::Fraction range_start{0, 1};
         engrave::score::Fraction range_end{-1, 1};
         const auto inc_it = incremental_states.find(&score);
@@ -332,7 +332,7 @@ void DocumentState::ensure_layout(engrave::score::Score &score) {
     } else {
         score.layout_if_dirty();
     }
-    score.layout_state.revision = revision;
+    score.layout_state.revision = geometry_generation;
     if (enable_incremental_layout) {
         auto &inc = incremental_states[&score];
         inc.baseline_sig = compute_layout_range_signature(score, *engine);
@@ -447,9 +447,11 @@ Result<void> DocumentState::apply_restored_score(loia::Box<engrave::score::Maste
     score_master.restore_source_revisions(meta.source_revision, meta.saved_revision);
     assign_missing_ids(score_master);
     bind_layout_boundary(score_master, restored_outputs);
+    ++geometry_generation;
+    ++mix_generation;
     const auto restored_revision = advance_revision ? revision + 1 : meta.revision;
     for (auto *score : scores) {
-        score->layout_state.revision = restored_revision;
+        score->layout_state.revision = geometry_generation;
         score->layout_state.font_generation = engine->font_generation;
         score->invalidate_layout(engrave::score::Fraction(0, 1), engrave::score::Fraction(-1, 1));
     }
@@ -460,7 +462,7 @@ Result<void> DocumentState::apply_restored_score(loia::Box<engrave::score::Maste
     revision = restored_revision;
     poisoned = false;
     reset_incremental_states();
-    for (auto &slot : layout_baselines) slot.cached_revision.reset();
+    for (auto &slot : layout_baselines) slot.cached_geometry_generation.reset();
     return {};
 }
 
@@ -489,10 +491,10 @@ void DocumentState::rollback_score_checkpoint(engrave::score::ScoreCheckpoint ch
     revision = saved_revision;
     poisoned = false;
     reset_incremental_states();
-    for (auto &slot : layout_baselines) slot.cached_revision.reset();
+    for (auto &slot : layout_baselines) slot.cached_geometry_generation.reset();
     score_master.eid_register()->end_id_diff();
     for (auto *score : live_scores) {
-        score->layout_state.revision = saved_revision;
+        score->layout_state.revision = geometry_generation;
         score->layout_state.font_generation = engine->font_generation;
         score->invalidate_layout(engrave::score::Fraction(0, 1), engrave::score::Fraction(-1, 1));
     }

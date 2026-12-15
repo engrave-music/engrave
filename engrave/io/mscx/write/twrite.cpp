@@ -1638,7 +1638,7 @@ void TWrite::write(const FretDiagram *item, XmlWriter &xml, WriteContext &ctx) {
 
             bool dot_exists = false;
             for (auto const &d : all_dots) {
-                if (d.exists() && !d.is_part_of_slur_barre) { // Don't write dot if part of slur barré (will be generate during layout)
+                if (d.exists()) {
                     dot_exists = true;
                     break;
                 }

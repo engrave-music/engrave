@@ -70,7 +70,7 @@ static constexpr PropertySpec property_list[] = {
     {Pid::DEAD, PType::BOOL, PropertyGroup::APPEARANCE, true, MC::INDEPENDENT, "dead", "dead"},
     {Pid::PLAY, PType::BOOL, PropertyGroup::NONE, false, MC::INDEPENDENT, "play", "play"},
     {Pid::TIMESIG_NOMINAL, PType::FRACTION, PropertyGroup::APPEARANCE, false, MC::STRUCTURAL, "timesigNominal", "timesigNominal"},
-    {Pid::TIMESIG_ACTUAL, PType::FRACTION, PropertyGroup::APPEARANCE, true, MC::INDEPENDENT, "timesigActual", "timesigActual"},
+    {Pid::TIMESIG_ACTUAL, PType::FRACTION, PropertyGroup::APPEARANCE, true, MC::STRUCTURAL, "timesigActual", "timesigActual"},
     {Pid::NUMBER_TYPE, PType::INT, PropertyGroup::APPEARANCE, false, MC::STYLE_OVERRIDE, "numberType", "numberType"},
     {Pid::BRACKET_TYPE, PType::INT, PropertyGroup::APPEARANCE, false, MC::STYLE_OVERRIDE, "bracketType", "bracketType"},
     {Pid::NORMAL_NOTES, PType::INT, PropertyGroup::APPEARANCE, false, MC::STRUCTURAL, "normalNotes", "normalNotes"},
