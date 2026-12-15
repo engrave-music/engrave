@@ -1,10 +1,10 @@
-module engrave.engraving.rendering;
+module engrave.render;
 
 import loia;
-import muse.global;
-import muse.draw;
-import engrave.engraving.types;
-import engrave.engraving.dom;
+import engrave.base;
+import engrave.draw;
+import engrave.score.types;
+import engrave.score.dom;
 import :text;
 import :system;
 import :paint;

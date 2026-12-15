@@ -1,7 +1,7 @@
-module engrave.internal;
+module engrave.api.internal;
 
 import loia;
-import muse.global;
+import engrave.base;
 import engrave.fs;
 
 namespace engrave {

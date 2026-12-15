@@ -4,7 +4,7 @@ module;
 
 #include "engrave/base/macros/global.h"
 
-module muse.global;
+module engrave.base;
 
 import loia;
 

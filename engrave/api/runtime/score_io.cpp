@@ -2,19 +2,19 @@ module;
 
 #include <loia/macros/try.h>
 
-module engrave.internal;
+module engrave.api.internal;
 
 import loia;
-import muse.global;
+import engrave.base;
 import engrave;
-import engrave.engraving.dom;
-import engrave.engraving.editing;
-import engrave.engraving.rw;
-import engrave.iex.guitarpro;
-import engrave.iex.midi;
-import engrave.iex.mnx;
-import engrave.iex.musicxml;
-import engrave.mnx.model;
+import engrave.score.dom;
+import engrave.score.editing;
+import engrave.io.mscx;
+import engrave.io.guitarpro;
+import engrave.io.midi;
+import engrave.io.mnx;
+import engrave.io.musicxml;
+import engrave.io.mnx.model;
 
 using namespace engrave::base;
 

@@ -3,12 +3,12 @@ module;
 
 #include "engrave/base/macros/global.h"
 
-module muse.audio;
+module engrave.audio;
 
 import loia;
 import loia.initializer_list;
-import muse.global;
-import muse.mpe;
+import engrave.base;
+import engrave.mpe;
 
 namespace engrave::base::audio::synth {
 

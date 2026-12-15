@@ -3,12 +3,12 @@ module;
 
 #include "engrave/base/macros/global.h"
 
-export module muse.audio:types;
+export module engrave.audio:types;
 
 import :midi;
 import loia;
-import muse.global;
-import muse.mpe;
+import engrave.base;
+import engrave.mpe;
 
 export namespace engrave::base::audio {
 using AutomationEnvelope = mpe::AutomationCurve<engrave::base::secs_t>;

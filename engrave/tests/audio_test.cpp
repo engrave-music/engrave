@@ -16,12 +16,12 @@ import loia;
 import loia.initializer_list;
 import engrave.fs;
 import loia.test;
-import muse.global;
+import engrave.base;
 import engrave;
-import engrave.engraving.dom;
-import engrave.engraving.rendering;
-import engrave.audio.internal;
-import engrave.internal;
+import engrave.score.dom;
+import engrave.render;
+import engrave.api.internal.audio;
+import engrave.api.internal;
 import engrave.test_output;
 import engrave.test_source;
 

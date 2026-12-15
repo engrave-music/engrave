@@ -20,10 +20,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-module engrave.engraving.types.units;
+module engrave.score.types.units;
 
 import loia;
-import muse.global;
+import engrave.base;
 
 namespace engrave::score {
 loia::String Fraction::to_string() const { return engrave::base::text_ops::arg("%1/%2", numerator_, denominator_); }

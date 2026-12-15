@@ -2,7 +2,7 @@
 // Semantic rules ported from mnxdom's SemanticValidate.cpp and EntityMap (MIT, Robert
 // Patterson), restated over the generated model; see docs/mnx.md.
 
-module engrave.mnx.model;
+module engrave.io.mnx.model;
 
 import loia;
 

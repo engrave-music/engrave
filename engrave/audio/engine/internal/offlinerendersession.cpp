@@ -6,12 +6,12 @@ module;
 
 #include "engrave/base/macros/global.h"
 
-module muse.audio;
+module engrave.audio;
 
 import :reverb;
 import loia;
-import muse.global;
-import muse.mpe;
+import engrave.base;
+import engrave.mpe;
 
 using namespace engrave::base;
 using namespace engrave::base::audio;

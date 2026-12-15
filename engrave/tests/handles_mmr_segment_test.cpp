@@ -2,11 +2,11 @@
 
 import loia;
 import loia.test;
-import muse.global;
+import engrave.base;
 import engrave;
-import engrave.engraving.types;
-import engrave.engraving.dom;
-import engrave.engraving.rw;
+import engrave.score.types;
+import engrave.score.dom;
+import engrave.io.mscx;
 import engrave.test_core;
 
 using namespace handles_test;

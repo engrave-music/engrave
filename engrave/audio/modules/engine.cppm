@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-export module muse.audio:engine;
+export module engrave.audio:engine;
 
 import :midi;
 import :types;
@@ -8,8 +8,8 @@ import :resources;
 import :sequencer;
 import :smooth;
 import loia;
-import muse.global;
-import muse.mpe;
+import engrave.base;
+import engrave.mpe;
 
 namespace engrave::base::audio::fx {
 struct ReverbProcessor;

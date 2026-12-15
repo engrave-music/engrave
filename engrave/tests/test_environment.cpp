@@ -4,9 +4,9 @@ module engrave.test_env;
 import loia;
 import engrave.fs;
 #if defined(TEST_HAS_ENGRAVING)
-import engrave.engraving.dom;
-import engrave.internal;
-import engrave.engraving.test_utils;
+import engrave.score.dom;
+import engrave.api.internal;
+import engrave.score.test_utils;
 #endif
 
 namespace engrave::runtime::test {

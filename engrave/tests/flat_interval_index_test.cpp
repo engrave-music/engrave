@@ -5,7 +5,7 @@
 import loia;
 import loia.initializer_list;
 import loia.test;
-import engrave.engraving.dom;
+import engrave.score.dom;
 
 using engrave::score::FlatInterval;
 using engrave::score::FlatIntervalIndex;

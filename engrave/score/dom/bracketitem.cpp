@@ -1,10 +1,10 @@
-module engrave.engraving.dom;
+module engrave.score.dom;
 
 import loia;
-import muse.global;
-import muse.draw;
-import engrave.engraving.types;
-import engrave.engraving.editing;
+import engrave.base;
+import engrave.draw;
+import engrave.score.types;
+import engrave.score.editing;
 
 /*
  * SPDX-License-Identifier: GPL-3.0-only

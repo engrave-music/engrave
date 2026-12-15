@@ -1,8 +1,8 @@
-module engrave.internal;
+module engrave.api.internal;
 
 import loia;
-import muse.global;
-import engrave.engraving.types;
+import engrave.base;
+import engrave.score.types;
 
 using namespace engrave::score;
 

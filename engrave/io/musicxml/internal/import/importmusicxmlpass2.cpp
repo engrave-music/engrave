@@ -26,20 +26,20 @@ module;
 
 #include "engrave/base/macros/global.h"
 
-module engrave.iex.musicxml;
+module engrave.io.musicxml;
 
 import :common;
 import :pass1;
 import :pass2;
 
 import loia;
-import muse.global;
+import engrave.base;
 import engrave;
-import engrave.engraving.types;
-import engrave.engraving.dom;
-import engrave.engraving.rendering;
-import engrave.engraving.editing;
-import engrave.iex.effects;
+import engrave.score.types;
+import engrave.score.dom;
+import engrave.render;
+import engrave.score.editing;
+import engrave.io.effects;
 
 using namespace engrave::base;
 using namespace engrave::score;

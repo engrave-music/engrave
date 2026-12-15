@@ -29,11 +29,11 @@ module;
 #endif
 #include "engrave/base/macros/global.h"
 
-module muse.audio;
+module engrave.audio;
 
 import :encoders;
 import loia;
-import muse.global;
+import engrave.base;
 
 using namespace engrave::base::audio;
 using namespace engrave::base::audio::encode;

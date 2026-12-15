@@ -13,9 +13,9 @@
 
 import loia;
 import loia.test;
-import muse.global;
+import engrave.base;
 import engrave.fs;
-import engrave.engraving.dom;
+import engrave.score.dom;
 
 namespace {
 

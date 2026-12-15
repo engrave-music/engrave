@@ -1,9 +1,9 @@
-module engrave.engraving.types.automation;
+module engrave.score.types.automation;
 
 import loia;
-import muse.global;
-import muse.draw;
-import muse.mpe;
+import engrave.base;
+import engrave.draw;
+import engrave.mpe;
 
 /*
  * SPDX-License-Identifier: GPL-3.0-only

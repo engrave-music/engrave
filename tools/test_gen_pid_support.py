@@ -74,7 +74,7 @@ static constexpr auto element_types = std::to_array<ElementItem>({
         sources = {
             "engrave/score/modules/dom_leaf_c.cppm": gen.strip_code(
                 """
-                export module engrave.engraving.dom:leaf_c;
+                export module engrave.score.dom:leaf_c;
                 export namespace mu::engraving {
                 class Marker : public TextBase {
                     DECLARE_CLASSOF(ElementType::MARKER)
@@ -85,7 +85,7 @@ static constexpr auto element_types = std::to_array<ElementItem>({
             ),
             "engrave/score/modules/dom_leaf_d.cppm": gen.strip_code(
                 """
-                export module engrave.engraving.dom:leaf_d;
+                export module engrave.score.dom:leaf_d;
                 export namespace mu::engraving {
                 class FretDiagram : public EngravingItem {
                     struct Marker { int x; };

@@ -20,10 +20,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-module engrave.internal;
+module engrave.api.internal;
 
 import loia;
-import engrave.engraving.dom;
+import engrave.score.dom;
 
 // Adapted for the native host from
 // webmscore-4.7.5-1 src/converter/internal/compat/notationmeta.cpp

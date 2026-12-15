@@ -1,9 +1,9 @@
 module engrave;
 
 import loia;
-import engrave.engraving.dom;
-import engrave.engraving.types;
-import engrave.internal;
+import engrave.score.dom;
+import engrave.score.types;
+import engrave.api.internal;
 
 namespace engrave {
 namespace {

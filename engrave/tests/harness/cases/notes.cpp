@@ -1,8 +1,8 @@
 // Evidence cases of EnterNotes, SetPitch, SetDuration and Remove.
 
 import loia;
-import engrave.engraving.dom;
-import engrave.internal;
+import engrave.score.dom;
+import engrave.api.internal;
 import engrave.test_core;
 
 namespace engrave::harness { namespace {

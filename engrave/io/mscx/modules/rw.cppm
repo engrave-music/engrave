@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-export module engrave.engraving.rw;
+export module engrave.io.mscx;
 
 export import :xml;
 export import :read;

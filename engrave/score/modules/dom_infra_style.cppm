@@ -23,12 +23,12 @@
 module;
 #include <loia/macros/assert.h>
 
-export module engrave.engraving.dom:infra_style;
+export module engrave.score.dom:infra_style;
 
 import loia;
-import muse.global;
-import muse.draw;
-import engrave.engraving.types;
+import engrave.base;
+import engrave.draw;
+import engrave.score.types;
 import :fwd;
 import :infra_id;
 import :infra_geom;

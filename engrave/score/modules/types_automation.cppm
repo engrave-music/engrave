@@ -20,12 +20,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export module engrave.engraving.types.automation;
+export module engrave.score.types.automation;
 
 import loia;
-import muse.global;
-import muse.mpe;
-import engrave.engraving.types.core;
+import engrave.base;
+import engrave.mpe;
+import engrave.score.types.core;
 
 export namespace engrave::score {
 struct AutomationPoint {

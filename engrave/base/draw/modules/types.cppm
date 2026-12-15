@@ -3,10 +3,10 @@ module;
 
 #include "engrave/base/macros/global.h"
 
-export module muse.draw:types;
+export module engrave.draw:types;
 
 import loia;
-import muse.global;
+import engrave.base;
 
 // === color ===
 /*

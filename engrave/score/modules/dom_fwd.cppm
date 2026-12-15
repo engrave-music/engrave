@@ -20,11 +20,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export module engrave.engraving.dom:fwd;
+export module engrave.score.dom:fwd;
 
 import loia;
-import muse.global;
-import engrave.engraving.types;
+import engrave.base;
+import engrave.score.types;
 export import loia.new_ops;
 
 export extern "C++" {

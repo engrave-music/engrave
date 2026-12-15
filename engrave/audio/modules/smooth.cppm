@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-export module muse.audio:smooth;
+export module engrave.audio:smooth;
 
 import loia;
 

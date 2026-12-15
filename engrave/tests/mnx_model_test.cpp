@@ -7,7 +7,7 @@
 import loia;
 import loia.test;
 import engrave.fs;
-import engrave.mnx.model;
+import engrave.io.mnx.model;
 import engrave.test_source;
 
 namespace model = engrave::io::mnx::model;

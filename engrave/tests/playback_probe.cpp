@@ -5,13 +5,13 @@
 #endif
 
 import loia;
-import muse.audio;
-import muse.mpe;
+import engrave.audio;
+import engrave.mpe;
 import engrave;
 import engrave.fs;
-import engrave.engraving.playback;
-import engrave.audio.internal;
-import engrave.internal;
+import engrave.score.playback;
+import engrave.api.internal.audio;
+import engrave.api.internal;
 import engrave.test_playback;
 import engrave.test_score;
 

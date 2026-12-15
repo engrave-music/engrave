@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // MuseScore-Studio-CLA-applies
 // Copyright (C) 2021-2024 MuseScore Limited and others
-export module engrave.iex.musicxml:text;
+export module engrave.io.musicxml:text;
 
 import loia;
-import muse.global;
-import muse.draw;
-import engrave.engraving.types;
-import engrave.engraving.dom;
-import engrave.engraving.rw;
+import engrave.base;
+import engrave.draw;
+import engrave.score.types;
+import engrave.score.dom;
+import engrave.io.mscx;
 
 export namespace engrave::io::musicxml {
 struct RepeatDirection {

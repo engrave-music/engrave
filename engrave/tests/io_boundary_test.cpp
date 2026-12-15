@@ -4,7 +4,7 @@
 
 import loia;
 import loia.test;
-import muse.global;
+import engrave.base;
 import engrave.fs;
 
 static_assert(!__is_polymorphic(engrave::base::TextStream));

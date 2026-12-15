@@ -26,18 +26,18 @@ module;
 
 #include "engrave/base/macros/global.h"
 
-module engrave.iex.midi;
+module engrave.io.midi;
 
 import :meter_quant;
 import :operations;
 import :passes;
 
 import loia;
-import muse.global;
-import engrave.engraving.types;
-import engrave.engraving.dom;
-import engrave.engraving.editing;
-import engrave.engraving.rw;
+import engrave.base;
+import engrave.score.types;
+import engrave.score.dom;
+import engrave.score.editing;
+import engrave.io.mscx;
 
 using namespace engrave::score;
 

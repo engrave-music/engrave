@@ -20,10 +20,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-module muse.draw;
+module engrave.draw;
 
 import loia;
-import muse.global;
+import engrave.base;
 
 using namespace engrave::base;
 using namespace engrave::base::draw;

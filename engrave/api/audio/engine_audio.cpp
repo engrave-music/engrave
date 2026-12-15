@@ -6,16 +6,16 @@ module;
 
 #include <loia/macros/try.h>
 
-module engrave.audio.internal;
+module engrave.api.internal.audio;
 
 import loia;
-import muse.global;
-import muse.mpe;
-import muse.audio;
+import engrave.base;
+import engrave.mpe;
+import engrave.audio;
 import engrave.fs;
-import engrave.engraving.dom;
-import engrave.engraving.playback;
-import engrave.internal;
+import engrave.score.dom;
+import engrave.score.playback;
+import engrave.api.internal;
 
 using namespace engrave::base;
 using namespace engrave::base::audio;

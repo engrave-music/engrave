@@ -1,8 +1,8 @@
 // Evidence cases of AddText and Add.
 
 import loia;
-import engrave.engraving.types;
-import engrave.engraving.dom;
+import engrave.score.types;
+import engrave.score.dom;
 import engrave.test_core;
 
 namespace engrave::harness { namespace {

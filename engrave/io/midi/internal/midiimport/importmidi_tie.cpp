@@ -24,13 +24,13 @@ module;
 
 #include "engrave/base/macros/global.h"
 
-module engrave.iex.midi;
+module engrave.io.midi;
 
 import :passes;
 
 import loia;
-import muse.global;
-import engrave.engraving.dom;
+import engrave.base;
+import engrave.score.dom;
 
 #ifndef NDEBUG
 #endif

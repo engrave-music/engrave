@@ -2,7 +2,7 @@
 
 import loia;
 import loia.test;
-import engrave.iex.midi;
+import engrave.io.midi;
 import engrave.test_core;
 
 using namespace read_test;

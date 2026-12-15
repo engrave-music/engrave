@@ -3,7 +3,7 @@ module;
 
 #include <loia/macros/assert.h>
 
-export module engrave.iex.midi:timeline;
+export module engrave.io.midi:timeline;
 
 import loia;
 import :fraction;

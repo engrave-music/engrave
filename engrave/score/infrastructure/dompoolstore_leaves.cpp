@@ -1,7 +1,7 @@
-module engrave.engraving.dom:impl_dompoolstore_leaves;
+module engrave.score.dom:impl_dompoolstore_leaves;
 
 import loia;
-import engrave.engraving.types;
+import engrave.score.types;
 import :fwd;
 import :infra_id;
 import :infra_geom;

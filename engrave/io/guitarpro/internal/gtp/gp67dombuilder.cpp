@@ -2,16 +2,16 @@ module;
 
 #include "engrave/base/macros/global.h"
 
-module engrave.iex.guitarpro;
+module engrave.io.guitarpro;
 
 import :gp67_xml;
 
 import loia;
 import loia.xml;
-import muse.global;
+import engrave.base;
 import engrave;
-import engrave.engraving.types;
-import engrave.iex.effects;
+import engrave.score.types;
+import engrave.io.effects;
 
 using namespace engrave::base;
 

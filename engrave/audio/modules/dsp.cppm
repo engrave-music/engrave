@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-module muse.audio:dsp;
+module engrave.audio:dsp;
 
 import :types;
 import loia;
-import muse.global;
+import engrave.base;
 
 namespace engrave::base::audio::dsp {
 inline float balance_gain(const balance_t balance, const int audio_channel_number) {

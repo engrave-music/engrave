@@ -4,12 +4,12 @@
 
 import loia;
 import loia.test;
-import muse.global;
-import muse.mpe;
-import engrave.engraving.types;
-import engrave.engraving.dom;
-import engrave.engraving.rw;
-import engrave.engraving.playback;
+import engrave.base;
+import engrave.mpe;
+import engrave.score.types;
+import engrave.score.dom;
+import engrave.io.mscx;
+import engrave.score.playback;
 import engrave.test_core;
 
 TEST("AutomationJson/ReadsLegacyFieldsAndWritesSixDecimalPlaces") {

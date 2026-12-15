@@ -20,7 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-module engrave.iex.musicxml;
+module engrave.io.musicxml;
 
 using namespace engrave::io::musicxml;
 

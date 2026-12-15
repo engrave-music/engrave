@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // MuseScore-Studio-CLA-applies
 // Copyright (C) 2021-2025 MuseScore Limited and others
-export module engrave.iex.midi:file;
+export module engrave.io.midi:file;
 
 import loia;
-import muse.global;
-import engrave.engraving.types;
-import engrave.engraving.dom;
+import engrave.base;
+import engrave.score.types;
+import engrave.score.dom;
 
 namespace engrave::io::midi {
 // General MIDI Level 1 program numbers (internal to MIDI import/export).

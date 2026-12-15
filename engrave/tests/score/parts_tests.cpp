@@ -6,10 +6,10 @@
 import loia;
 import loia.initializer_list;
 import loia.test;
-import engrave.engraving.types;
-import engrave.engraving.dom;
-import engrave.engraving.editing;
-import engrave.engraving.test_utils;
+import engrave.score.types;
+import engrave.score.dom;
+import engrave.score.editing;
+import engrave.score.test_utils;
 
 using namespace engrave::score;
 

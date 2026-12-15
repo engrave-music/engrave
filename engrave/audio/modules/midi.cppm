@@ -3,10 +3,10 @@ module;
 
 #include "engrave/base/macros/global.h"
 
-export module muse.audio:midi;
+export module engrave.audio:midi;
 
 import loia;
-import muse.global;
+import engrave.base;
 
 export namespace engrave::base::midi {
 using channel_t = loia::u8;

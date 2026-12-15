@@ -13,7 +13,7 @@ cc_module_library(
     copts = ENGINE_COPTS,
     interface = "modules/rendering_api.cppm",
     interface_copts = PURE_IFACE_COPTS,
-    module_name = "engrave.engraving.rendering:api",
+    module_name = "engrave.render:api",
     two_phase = True,
     visibility = ["//visibility:private"],
     deps = MODULE_DEPS.get("engraving_rendering_api", []),
@@ -24,13 +24,13 @@ cc_module_library(
     copts = ENGINE_COPTS,
     interface = "modules/rendering.cppm",
     interface_copts = PURE_IFACE_COPTS,
-    module_name = "engrave.engraving.rendering",
+    module_name = "engrave.render",
     two_phase = True,
     deps = MODULE_DEPS.get("engraving_rendering_iface", []),
 )
 
 # Implementation partitions: imported only by rendering implementation units, so
-# editing them never invalidates importers of engrave.engraving.rendering.
+# editing them never invalidates importers of engrave.render.
 _RENDERING_IMPL_PARTITIONS = [
     "spacing",
     "items",
@@ -45,7 +45,7 @@ _RENDERING_IMPL_PARTITIONS = [
         copts = ENGINE_COPTS,
         interface = "modules/rendering_%s.cppm" % part,
         interface_copts = PURE_IFACE_COPTS,
-        module_name = "engrave.engraving.rendering:" + part,
+        module_name = "engrave.render:" + part,
         two_phase = True,
         visibility = ["//visibility:private"],
         deps = MODULE_DEPS.get("engraving_rendering_" + part, []),

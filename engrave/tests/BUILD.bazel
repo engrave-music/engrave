@@ -113,7 +113,7 @@ cc_module_library(
     copts = ENGINE_COPTS,
     interface = "score/utils/test_utils.cppm",
     interface_copts = PURE_IFACE_COPTS,
-    module_name = "engrave.engraving.test_utils",
+    module_name = "engrave.score.test_utils",
     visibility = ["//visibility:private"],
     deps = MODULE_DEPS.get("engraving_test_utils_iface", []),
 )
@@ -123,7 +123,7 @@ cc_module_library(
     copts = ENGINE_COPTS,
     interface = "mpe/utils/articulation_utils.cppm",
     interface_copts = PURE_IFACE_COPTS,
-    module_name = "muse.mpe.test_utils",
+    module_name = "engrave.mpe.test_utils",
     visibility = ["//visibility:private"],
     deps = MODULE_DEPS.get("mpe_test_utils_iface", []),
 )

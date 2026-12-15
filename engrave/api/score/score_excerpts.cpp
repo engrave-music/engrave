@@ -3,10 +3,10 @@
 // Native excerpt selection helper, adapted from partitioncloud/webmscore
 // (tag webmscore-4.7.5-1, web/score.cpp, MainScore::maybeUseExcerpt()).
 
-module engrave.internal;
+module engrave.api.internal;
 
 import loia;
-import engrave.engraving.dom;
+import engrave.score.dom;
 
 namespace engrave::runtime {
 namespace {

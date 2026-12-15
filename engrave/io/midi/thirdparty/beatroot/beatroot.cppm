@@ -11,7 +11,7 @@
   COPYING included with this distribution for more information.
 */
 
-export module engrave.iex.midi.beatroot;
+export module engrave.io.midi.beatroot;
 
 import loia;
 

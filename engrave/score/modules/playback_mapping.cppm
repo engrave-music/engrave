@@ -2,14 +2,14 @@
 module;
 #include <loia/macros/assert.h>
 
-module engrave.engraving.playback:mapping;
+module engrave.score.playback:mapping;
 
 import loia;
 import loia.initializer_list;
-import muse.global;
-import muse.mpe;
-import engrave.engraving.types;
-import engrave.engraving.dom;
+import engrave.base;
+import engrave.mpe;
+import engrave.score.types;
+import engrave.score.dom;
 
 namespace engrave::score {
 

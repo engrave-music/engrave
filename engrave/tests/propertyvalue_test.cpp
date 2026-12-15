@@ -5,11 +5,11 @@
 import loia;
 import loia.initializer_list;
 import loia.test;
-import muse.global;
-import engrave.engraving.types;
-import engrave.engraving.dom;
-import engrave.engraving.rw;
-import engrave.iex.musicxml;
+import engrave.base;
+import engrave.score.types;
+import engrave.score.dom;
+import engrave.io.mscx;
+import engrave.io.musicxml;
 
 using namespace engrave::score;
 

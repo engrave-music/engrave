@@ -26,15 +26,15 @@ module;
 
 #include "engrave/base/macros/global.h"
 
-module engrave.iex.midi;
+module engrave.io.midi;
 
 import :meter_quant;
 import :operations;
 import :passes;
 
 import loia;
-import muse.global;
-import engrave.engraving.dom;
+import engrave.base;
+import engrave.score.dom;
 
 namespace engrave::io::midi { namespace MChord {
 bool is_grand_staff_program(GM1Program program) {

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
-export module engrave.internal:state;
+export module engrave.api.internal:state;
 
 import loia;
 import engrave;
-import engrave.engraving.types;
-import engrave.engraving.dom;
-import engrave.audio.internal;
+import engrave.score.types;
+import engrave.score.dom;
+import engrave.api.internal.audio;
 import :runtime;
 
 export namespace engrave {

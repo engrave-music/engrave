@@ -272,17 +272,17 @@ class GenerateTests(unittest.TestCase):
     def test_unconditional_playback_iface_on_audio_internal_iface_is_rejected(self):
         """Regression: comparing the union of all select() branches let this miswiring pass with 0 errors."""
         (self.root / "engraving_playback.cppm").write_text(
-            "export module engrave.engraving.playback;\n", encoding="utf-8"
+            "export module engrave.score.playback;\n", encoding="utf-8"
         )
         (self.root / "audio_internal.cppm").write_text(
-            "export module engrave.audio.internal;\nimport ext;\n"
-            "#ifdef HARNESS\nimport engrave.engraving.playback;\n#endif\n",
+            "export module engrave.api.internal.audio;\nimport ext;\n"
+            "#ifdef HARNESS\nimport engrave.score.playback;\n#endif\n",
             encoding="utf-8",
         )
         self.rules["engraving_playback_iface"] = dict(
-            interface="engraving_playback.cppm", module_name="engrave.engraving.playback"
+            interface="engraving_playback.cppm", module_name="engrave.score.playback"
         )
-        audio = dict(interface="audio_internal.cppm", module_name="engrave.audio.internal")
+        audio = dict(interface="audio_internal.cppm", module_name="engrave.api.internal.audio")
         self.rules["engrave_audio_internal_iface"] = audio
         # BUILD: deps = MODULE_DEPS.get("engrave_audio_internal_iface", []) + [":engraving_playback_iface"]
         audio["deps"] = _Select(

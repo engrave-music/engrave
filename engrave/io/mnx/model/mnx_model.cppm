@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-export module engrave.mnx.model;
+export module engrave.io.mnx.model;
 
 export import :support;
 export import :schema;

@@ -23,13 +23,13 @@
 module;
 #include <loia/macros/assert.h>
 
-export module engrave.engraving.dom:infra_rhythm;
+export module engrave.score.dom:infra_rhythm;
 
 import loia;
-import muse.global;
-import muse.draw;
-import muse.mpe;
-import engrave.engraving.types;
+import engrave.base;
+import engrave.draw;
+import engrave.mpe;
+import engrave.score.types;
 import :fwd;
 import :infra_id;
 

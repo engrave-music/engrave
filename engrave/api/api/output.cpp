@@ -5,9 +5,9 @@ module;
 module engrave;
 
 import loia;
-import muse.global;
-import engrave.engraving.dom;
-import engrave.internal;
+import engrave.base;
+import engrave.score.dom;
+import engrave.api.internal;
 
 namespace engrave {
 

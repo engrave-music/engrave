@@ -5,11 +5,11 @@ module;
 
 #include <loia/macros/assert.h>
 
-module engrave.iex.midi:operations;
+module engrave.io.midi:operations;
 
 import loia;
-import engrave.engraving.types;
-import engrave.engraving.dom;
+import engrave.score.types;
+import engrave.score.dom;
 import :fraction;
 import :file;
 import :timeline;

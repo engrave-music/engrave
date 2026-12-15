@@ -5,8 +5,8 @@
 
 import loia;
 import loia.test;
-import muse.mpe;
-import muse.mpe.test_utils;
+import engrave.mpe;
+import engrave.mpe.test_utils;
 
 using namespace engrave::base::mpe;
 using namespace engrave::base::mpe::tests;

@@ -6,7 +6,7 @@ module;
 #include <xmmintrin.h>
 #endif
 
-module muse.audio;
+module engrave.audio;
 
 import loia;
 

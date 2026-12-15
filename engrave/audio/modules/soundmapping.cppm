@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-export module muse.audio:soundmapping;
+export module engrave.audio:soundmapping;
 
 import :midi;
 import loia;
 import loia.initializer_list;
-import muse.mpe;
+import engrave.mpe;
 
 export namespace engrave::base::audio::synth {
 struct SoundMappingKey {

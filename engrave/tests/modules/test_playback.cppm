@@ -2,11 +2,11 @@
 export module engrave.test_playback;
 
 import loia;
-import muse.global;
-import muse.mpe;
-import engrave.engraving.types;
-import engrave.engraving.dom;
-import engrave.engraving.playback;
+import engrave.base;
+import engrave.mpe;
+import engrave.score.types;
+import engrave.score.dom;
+import engrave.score.playback;
 
 // SPDX-License-Identifier: GPL-3.0-only
 

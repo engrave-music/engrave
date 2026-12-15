@@ -1,4 +1,4 @@
-module engrave.iex.guitarpro;
+module engrave.io.guitarpro;
 
 namespace engrave::io::guitarpro {
 void GPTrack::add_sound(Sound sound) {

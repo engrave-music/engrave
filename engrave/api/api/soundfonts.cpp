@@ -5,10 +5,10 @@ module;
 module engrave;
 
 import loia;
-import muse.draw;
+import engrave.draw;
 import engrave.fs;
-import engrave.audio.internal;
-import engrave.internal;
+import engrave.api.internal.audio;
+import engrave.api.internal;
 
 namespace engrave {
 namespace {

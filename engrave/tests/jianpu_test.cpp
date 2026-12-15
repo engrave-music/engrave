@@ -5,11 +5,11 @@
 
 import loia;
 import loia.test;
-import muse.draw;
-import engrave.engraving.types;
-import engrave.engraving.dom;
-import engrave.engraving.rendering;
-import engrave.internal;
+import engrave.draw;
+import engrave.score.types;
+import engrave.score.dom;
+import engrave.render;
+import engrave.api.internal;
 import engrave.test_core;
 
 using namespace handles_test;

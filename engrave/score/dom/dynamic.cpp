@@ -1,12 +1,12 @@
 module;
 #include "engrave/base/macros/global.h"
 
-module engrave.engraving.dom;
+module engrave.score.dom;
 
 import loia;
-import muse.global;
-import muse.draw;
-import engrave.engraving.types;
+import engrave.base;
+import engrave.draw;
+import engrave.score.types;
 
 /*
  * SPDX-License-Identifier: GPL-3.0-only

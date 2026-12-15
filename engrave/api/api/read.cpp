@@ -7,10 +7,10 @@
 module engrave;
 
 import loia;
-import muse.global;
-import engrave.engraving.types;
-import engrave.engraving.dom;
-import engrave.internal;
+import engrave.base;
+import engrave.score.types;
+import engrave.score.dom;
+import engrave.api.internal;
 
 namespace engrave {
 namespace {

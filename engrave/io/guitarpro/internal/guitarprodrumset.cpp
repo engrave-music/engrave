@@ -20,12 +20,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-module engrave.iex.guitarpro;
+module engrave.io.guitarpro;
 
 import :drumset;
 
-import engrave.engraving.types;
-import engrave.engraving.dom;
+import engrave.score.types;
+import engrave.score.dom;
 
 namespace engrave::io::guitarpro::drumset {
 //---------------------------------------------------------

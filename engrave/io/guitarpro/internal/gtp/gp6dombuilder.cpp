@@ -1,12 +1,12 @@
 module;
 
-module engrave.iex.guitarpro;
+module engrave.io.guitarpro;
 
 import :gp67_xml;
 
 import loia;
 import loia.xml;
-import muse.global;
+import engrave.base;
 
 using namespace engrave::base;
 

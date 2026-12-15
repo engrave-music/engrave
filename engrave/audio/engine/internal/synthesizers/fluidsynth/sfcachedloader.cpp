@@ -7,7 +7,7 @@ module;
 
 #include "fluid_defsfont_shim.h"
 
-module muse.audio;
+module engrave.audio;
 
 import :internal_synth;
 import loia;

@@ -24,11 +24,11 @@ module;
 
 #include "engrave/base/macros/global.h"
 
-module engrave.iex.midi;
+module engrave.io.midi;
 
 import loia;
-import muse.global;
-import engrave.engraving.types;
+import engrave.base;
+import engrave.score.types;
 
 using namespace engrave::score;
 

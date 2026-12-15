@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-export module muse.audio:runtime;
+export module engrave.audio:runtime;
 
 import :types;
 import loia;
-import muse.global;
-import muse.mpe;
+import engrave.base;
+import engrave.mpe;
 
 export namespace engrave::base::audio {
 // Owner-thread only. The driver catches callback exceptions before entering C

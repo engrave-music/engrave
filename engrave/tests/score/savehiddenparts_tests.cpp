@@ -5,14 +5,14 @@
 
 import loia;
 import loia.test;
-import muse.global;
+import engrave.base;
 import engrave;
-import engrave.engraving.types;
-import engrave.engraving.dom;
-import engrave.engraving.editing;
-import engrave.engraving.rw;
-import engrave.internal;
-import engrave.engraving.test_utils;
+import engrave.score.types;
+import engrave.score.dom;
+import engrave.score.editing;
+import engrave.io.mscx;
+import engrave.api.internal;
+import engrave.score.test_utils;
 
 using namespace engrave::score;
 using namespace engrave::base::io;

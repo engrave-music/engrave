@@ -19,12 +19,12 @@
 #endif
 
 import loia;
-import muse.audio;
+import engrave.audio;
 import engrave;
 import engrave.fs;
-import engrave.engraving.dom;
-import engrave.audio.internal;
-import engrave.internal;
+import engrave.score.dom;
+import engrave.api.internal.audio;
+import engrave.api.internal;
 import engrave.test_json;
 import engrave.test_score;
 

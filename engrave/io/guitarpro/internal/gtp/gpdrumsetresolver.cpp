@@ -2,10 +2,10 @@ module;
 
 #include "engrave/base/macros/global.h"
 
-module engrave.iex.guitarpro;
+module engrave.io.guitarpro;
 
 import loia;
-import muse.global;
+import engrave.base;
 
 namespace engrave::io::guitarpro {
 void GPDrumSetResolver::init_gp_drum() {

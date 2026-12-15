@@ -20,7 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export module engrave.engraving.types.symid;
+export module engrave.score.types.symid;
 
 import loia;
 

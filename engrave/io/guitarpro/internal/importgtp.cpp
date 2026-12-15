@@ -24,18 +24,18 @@ module;
 
 #include "engrave/base/macros/global.h"
 
-module engrave.iex.guitarpro;
+module engrave.io.guitarpro;
 
 import :drumset;
 import :importptb;
 import :utils;
 
 import loia;
-import muse.global;
-import engrave.engraving.types;
-import engrave.engraving.dom;
-import engrave.engraving.editing;
-import engrave.engraving.rw;
+import engrave.base;
+import engrave.score.types;
+import engrave.score.dom;
+import engrave.score.editing;
+import engrave.io.mscx;
 
 using namespace engrave::base;
 using namespace engrave::base::io;

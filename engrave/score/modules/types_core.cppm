@@ -20,11 +20,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export module engrave.engraving.types.core;
+export module engrave.score.types.core;
 
 import loia;
-import muse.global;
-import muse.draw;
+import engrave.base;
+import engrave.draw;
 
 export namespace engrave::score {
 enum class Err {

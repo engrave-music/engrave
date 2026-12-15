@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-export module muse.audio;
+export module engrave.audio;
 
 export import :midi;
 export import :types;

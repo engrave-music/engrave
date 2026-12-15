@@ -2,13 +2,13 @@
 module;
 #include "engrave/base/macros/global.h"
 
-export module engrave.engraving.playback:renderer_api;
+export module engrave.score.playback:renderer_api;
 
 import loia;
-import muse.global;
-import muse.mpe;
-import engrave.engraving.types;
-import engrave.engraving.dom;
+import engrave.base;
+import engrave.mpe;
+import engrave.score.types;
+import engrave.score.dom;
 import :utils;
 import :context;
 

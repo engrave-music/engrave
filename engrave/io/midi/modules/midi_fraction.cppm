@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // MuseScore-Studio-CLA-applies
 // Copyright (C) 2021 MuseScore Limited and others
-export module engrave.iex.midi:fraction;
+export module engrave.io.midi:fraction;
 
 import loia;
-import engrave.engraving.types;
+import engrave.score.types;
 
 namespace engrave::io::midi {
 export struct ReducedFraction {

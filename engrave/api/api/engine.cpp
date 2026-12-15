@@ -5,13 +5,13 @@ module;
 module engrave;
 
 import loia;
-import muse.global;
-import muse.draw;
+import engrave.base;
+import engrave.draw;
 import engrave.fs;
-import engrave.engraving.types;
-import engrave.engraving.dom;
-import engrave.internal;
-import engrave.audio.internal;
+import engrave.score.types;
+import engrave.score.dom;
+import engrave.api.internal;
+import engrave.api.internal.audio;
 
 namespace engrave {
 namespace {

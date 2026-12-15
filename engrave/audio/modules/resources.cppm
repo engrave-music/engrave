@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-export module muse.audio:resources;
+export module engrave.audio:resources;
 
 import :midi;
 import :types;
 import loia;
-import muse.global;
+import engrave.base;
 
 export namespace engrave::base::audio::synth {
 struct FluidSoundFontParser {

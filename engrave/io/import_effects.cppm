@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-export module engrave.iex.effects;
+export module engrave.io.effects;
 
 import loia.core;
 import engrave;

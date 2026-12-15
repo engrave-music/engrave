@@ -10,9 +10,9 @@
 import loia;
 import loia.test;
 import engrave;
-import engrave.engraving.types;
-import engrave.engraving.dom;
-import engrave.engraving.rendering;
+import engrave.score.types;
+import engrave.score.dom;
+import engrave.render;
 import engrave.test_core;
 
 using namespace read_test;

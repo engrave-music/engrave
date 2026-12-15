@@ -24,13 +24,13 @@ module;
 
 #include "engrave/base/macros/global.h"
 
-module engrave.iex.mnx;
+module engrave.io.mnx;
 
 import :internal;
 import loia;
-import muse.global;
-import engrave.engraving.dom;
-import engrave.engraving.editing;
+import engrave.base;
+import engrave.score.dom;
+import engrave.score.editing;
 
 using namespace engrave::score;
 

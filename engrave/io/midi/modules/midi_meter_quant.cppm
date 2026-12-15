@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // MuseScore-Studio-CLA-applies
 // Copyright (C) 2021 MuseScore Limited and others
-module engrave.iex.midi:meter_quant;
+module engrave.io.midi:meter_quant;
 
 import loia;
-import engrave.engraving.types;
-import engrave.engraving.dom;
+import engrave.score.types;
+import engrave.score.dom;
 import :fraction;
 import :timeline;
 import :chord;

@@ -3,7 +3,7 @@ export module engrave.test_score;
 
 import loia;
 import engrave;
-import engrave.engraving.dom;
+import engrave.score.dom;
 import engrave.test_json;
 
 // Test-only score inspection, JSON metadata/position builders, semantic dump,

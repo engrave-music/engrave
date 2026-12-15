@@ -24,12 +24,12 @@ module;
 
 #include <loia/macros/assert.h>
 
-module engrave.iex.midi;
+module engrave.io.midi;
 
 import :meter_quant;
 
 import loia;
-import engrave.engraving.dom;
+import engrave.score.dom;
 
 namespace engrave::io::midi { namespace MidiTuplet {
 bool is_more_tuplet_voices_allowed(int voices_in_use, int available_voices) {

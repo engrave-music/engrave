@@ -3,8 +3,8 @@
 import loia;
 import loia.test;
 import engrave.fs;
-import engrave.engraving.dom;
-import engrave.internal;
+import engrave.score.dom;
+import engrave.api.internal;
 import engrave.test_core;
 
 namespace {

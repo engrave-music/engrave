@@ -6,8 +6,8 @@ module engrave.test_core;
 
 import loia;
 import loia.test;
-import engrave.engraving.dom;
-import engrave.internal;
+import engrave.score.dom;
+import engrave.api.internal;
 
 namespace read_test {
 

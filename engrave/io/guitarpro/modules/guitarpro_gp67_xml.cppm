@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Internal XML DOM seam for GP6/GP7 parsing. Not re-exported by the primary interface.
-module engrave.iex.guitarpro:gp67_xml;
+module engrave.io.guitarpro:gp67_xml;
 
 import loia;
 import loia.xml;
-import muse.global;
-import engrave.engraving.types;
-import engrave.engraving.dom;
+import engrave.base;
+import engrave.score.types;
+import engrave.score.dom;
 import :gtp_model;
 import :gp67_builder;
 

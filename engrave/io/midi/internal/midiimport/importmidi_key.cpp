@@ -20,14 +20,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-module engrave.iex.midi;
+module engrave.io.midi;
 
 import :operations;
 import :passes;
 
 import loia;
-import engrave.engraving.dom;
-import engrave.engraving.editing;
+import engrave.score.dom;
+import engrave.score.editing;
 
 // This simple key detection algorithm is from thesis
 // "Inferring Score Level Musical Information From Low-Level Musical Data", 2004

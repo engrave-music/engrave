@@ -17,7 +17,7 @@ def write(root: Path, rel: str, text: str) -> Path:
     return path
 
 
-WIDGET_MODULE = """export module engrave.engraving.widget;
+WIDGET_MODULE = """export module engrave.score.widget;
 export namespace mu {
 struct Widget {
     Widget();
@@ -36,7 +36,7 @@ struct Widget {
 }
 """
 
-WIDGET_SOURCE = """module engrave.engraving.widget;
+WIDGET_SOURCE = """module engrave.score.widget;
 namespace mu {
 Widget::Widget() {}
 Widget::~Widget() {}

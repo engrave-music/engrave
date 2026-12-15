@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-export module engrave.engraving.rw:read;
+export module engrave.io.mscx:read;
 
 import loia;
-import muse.global;
-import engrave.engraving.types;
-import engrave.engraving.dom;
+import engrave.base;
+import engrave.score.types;
+import engrave.score.dom;
 import :xml;
 
 export namespace engrave::score {

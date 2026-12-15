@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-module engrave.mnx.model;
+module engrave.io.mnx.model;
 
-import engrave.mnx.model.codecs;
+import engrave.io.mnx.model.codecs;
 import loia;
 import loia.reflect;
 

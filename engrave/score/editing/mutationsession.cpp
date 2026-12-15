@@ -1,10 +1,10 @@
-module engrave.engraving.editing;
+module engrave.score.editing;
 
 import loia;
-import muse.global;
-import muse.draw;
-import engrave.engraving.types;
-import engrave.engraving.dom;
+import engrave.base;
+import engrave.draw;
+import engrave.score.types;
+import engrave.score.dom;
 
 extern "C++" {
 namespace engrave::score {

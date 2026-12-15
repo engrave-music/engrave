@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-export module engrave.iex.guitarpro;
+export module engrave.io.guitarpro;
 
 // Public surface: `import_gtp`, `gp_max_track_number`, and `GuitarPro3` (exported from `:importgtp`).
 // `:continuous`, `:gtp_model`, `:gp67_builder`, and `:bend_import` contain no exported declarations

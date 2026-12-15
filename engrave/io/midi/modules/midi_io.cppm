@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // MuseScore-Studio-CLA-applies
 // Copyright (C) 2021 MuseScore Limited and others
-export module engrave.iex.midi:io;
+export module engrave.io.midi:io;
 
 import loia;
-import muse.global;
-import muse.mpe;
-import engrave.engraving.types;
-import engrave.engraving.dom;
+import engrave.base;
+import engrave.mpe;
+import engrave.score.types;
+import engrave.score.dom;
 import :file;
 
 export namespace engrave::io::midi {

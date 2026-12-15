@@ -4,10 +4,10 @@
 
 import loia;
 import loia.test;
-import engrave.engraving.dom;
-import engrave.engraving.rendering;
-import engrave.engraving.editing;
-import engrave.internal;
+import engrave.score.dom;
+import engrave.render;
+import engrave.score.editing;
+import engrave.api.internal;
 import engrave.test_core;
 
 using namespace engrave::score;

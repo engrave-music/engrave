@@ -26,7 +26,7 @@ module;
 
 #include <loia/macros/assert.h>
 
-module muse.global;
+module engrave.base;
 
 import loia;
 

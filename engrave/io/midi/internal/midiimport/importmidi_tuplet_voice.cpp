@@ -24,14 +24,14 @@ module;
 
 #include <loia/macros/assert.h>
 
-module engrave.iex.midi;
+module engrave.io.midi;
 
 import :meter_quant;
 import :operations;
 import :passes;
 
 import loia;
-import engrave.engraving.dom;
+import engrave.score.dom;
 
 namespace engrave::io::midi { namespace MidiTuplet {
 int tuplet_voice_limit() {

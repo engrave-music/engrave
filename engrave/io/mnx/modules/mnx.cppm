@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // MuseScore-Studio-CLA-applies
 // Copyright (C) 2021-2026 MuseScore Limited and others
-export module engrave.iex.mnx;
+export module engrave.io.mnx;
 
 import loia;
-import engrave.mnx.model;
-import engrave.engraving.types;
-import engrave.engraving.dom;
+import engrave.io.mnx.model;
+import engrave.score.types;
+import engrave.score.dom;
 
 export namespace engrave::io::mnx {
 

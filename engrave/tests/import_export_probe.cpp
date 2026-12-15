@@ -1,8 +1,8 @@
 import loia;
 import engrave;
 import engrave.fs;
-import engrave.engraving.dom;
-import engrave.internal;
+import engrave.score.dom;
+import engrave.api.internal;
 
 // Imports a MusicXML file, lays it out and exports MusicXML and MIDI through the
 // engine context.

@@ -3,12 +3,12 @@ module;
 
 #include "engrave/base/macros/global.h"
 
-module muse.audio:reverb_dsp;
+module engrave.audio:reverb_dsp;
 
 import :smooth;
 import :reverb;
 import loia;
-import muse.global;
+import engrave.base;
 
 //
 // This header is provided for convenience, to easily wrap vector operations around

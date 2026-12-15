@@ -1,13 +1,13 @@
 module;
 #include "engrave/base/macros/global.h"
 
-module engrave.engraving.dom:impl_mscwriter;
+module engrave.score.dom:impl_mscwriter;
 
 import loia;
 import engrave;
-import muse.global;
-import muse.draw;
-import engrave.engraving.types;
+import engrave.base;
+import engrave.draw;
+import engrave.score.types;
 import :fwd;
 import :infra_id;
 import :infra_geom;

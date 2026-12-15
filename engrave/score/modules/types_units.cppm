@@ -20,11 +20,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export module engrave.engraving.types.units;
+export module engrave.score.types.units;
 
 import loia;
 import loia.compare;
-import muse.global;
+import engrave.base;
 
 export namespace engrave::score {
 struct BeatsPerMinute // beats per minute

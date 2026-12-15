@@ -3,8 +3,8 @@
 module engrave.test_score;
 
 import loia;
-import engrave.engraving.types;
-import engrave.engraving.dom;
+import engrave.score.types;
+import engrave.score.dom;
 import engrave.test_json;
 
 using namespace engrave::score;

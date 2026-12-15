@@ -2,7 +2,7 @@
 
 import loia;
 import loia.test;
-import engrave.internal;
+import engrave.api.internal;
 import engrave.test_core;
 
 using namespace read_test;

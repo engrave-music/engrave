@@ -14,14 +14,14 @@
 
 import loia;
 import loia.test;
-import muse.global;
+import engrave.base;
 import engrave;
-import engrave.engraving.types;
+import engrave.score.types;
 import engrave.fs;
-import engrave.engraving.dom;
-import engrave.iex.effects;
-import engrave.iex.guitarpro;
-import engrave.internal;
+import engrave.score.dom;
+import engrave.io.effects;
+import engrave.io.guitarpro;
+import engrave.api.internal;
 import engrave.test_core;
 
 namespace {

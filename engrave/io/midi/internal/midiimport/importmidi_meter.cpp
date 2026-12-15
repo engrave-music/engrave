@@ -20,13 +20,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-module engrave.iex.midi;
+module engrave.io.midi;
 
 import :meter_quant;
 import :passes;
 
 import loia;
-import engrave.engraving.dom;
+import engrave.score.dom;
 
 namespace engrave::io::midi { namespace Meter {
 bool is_simple(const ReducedFraction &bar_fraction) // 2/2, 3/4, 4/4, ...

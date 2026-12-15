@@ -1,9 +1,9 @@
-module engrave.engraving.dom:impl_rtti;
+module engrave.score.dom:impl_rtti;
 
 import loia;
-import muse.global;
-import muse.draw;
-import engrave.engraving.types;
+import engrave.base;
+import engrave.draw;
+import engrave.score.types;
 import :fwd;
 import :infra_id;
 

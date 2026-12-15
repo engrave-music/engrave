@@ -24,16 +24,16 @@ module;
 
 #include <loia/macros/assert.h>
 
-module engrave.iex.midi;
+module engrave.io.midi;
 
 import :meter_quant;
 import :operations;
 import :passes;
 
 import loia;
-import muse.global;
-import engrave.engraving.types;
-import engrave.engraving.dom;
+import engrave.base;
+import engrave.score.types;
+import engrave.score.dom;
 
 using namespace engrave::score;
 

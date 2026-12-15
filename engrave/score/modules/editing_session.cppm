@@ -2,12 +2,12 @@
 module;
 #include <loia/macros/assert.h>
 
-export module engrave.engraving.editing:session;
+export module engrave.score.editing:session;
 
 import loia;
-import muse.global;
-import engrave.engraving.types;
-import engrave.engraving.dom;
+import engrave.base;
+import engrave.score.types;
+import engrave.score.dom;
 
 export extern "C++" {
 

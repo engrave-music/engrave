@@ -4,13 +4,13 @@
 
 import loia;
 import loia.test;
-import muse.global;
+import engrave.base;
 import engrave;
-import engrave.engraving.types;
-import engrave.engraving.dom;
-import engrave.engraving.playback;
-import engrave.iex.midi;
-import engrave.internal;
+import engrave.score.types;
+import engrave.score.dom;
+import engrave.score.playback;
+import engrave.io.midi;
+import engrave.api.internal;
 import engrave.test_core;
 
 using namespace engrave::score;

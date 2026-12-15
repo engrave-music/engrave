@@ -3,9 +3,9 @@
 import loia;
 import loia.test;
 import loia.xml;
-import muse.global;
-import engrave.engraving.dom;
-import engrave.engraving.rw;
+import engrave.base;
+import engrave.score.dom;
+import engrave.io.mscx;
 import engrave.test_json;
 import engrave.test_core;
 

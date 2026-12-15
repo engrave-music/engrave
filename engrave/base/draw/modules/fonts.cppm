@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-export module muse.draw:fonts;
+export module engrave.draw:fonts;
 
 import :types;
 import loia;
-import muse.global;
+import engrave.base;
 
 // === fontfacetypes ===
 /*

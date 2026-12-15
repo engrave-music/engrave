@@ -7,10 +7,10 @@ import loia;
 import loia.test;
 import engrave;
 import engrave.fs;
-import engrave.mnx.model;
-import engrave.engraving.dom;
-import engrave.iex.mnx;
-import engrave.internal;
+import engrave.io.mnx.model;
+import engrave.score.dom;
+import engrave.io.mnx;
+import engrave.api.internal;
 import engrave.test_json;
 import engrave.test_core;
 

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-export module engrave.iex.guitarpro:gp67_builder;
+export module engrave.io.guitarpro:gp67_builder;
 
 import loia;
-import muse.global;
-import engrave.engraving.types;
-import engrave.engraving.dom;
+import engrave.base;
+import engrave.score.types;
+import engrave.score.dom;
 import :gtp_model;
 
 namespace engrave::io::guitarpro {

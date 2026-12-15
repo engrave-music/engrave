@@ -24,7 +24,7 @@ module;
 
 #include <stb/stb_vorbis.h>
 
-module muse.audio;
+module engrave.audio;
 
 import :dsp;
 import loia;

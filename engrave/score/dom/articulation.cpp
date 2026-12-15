@@ -1,12 +1,12 @@
 module;
 #include <loia/macros/assert.h>
 
-module engrave.engraving.dom:impl_articulation;
+module engrave.score.dom:impl_articulation;
 
 import loia;
-import muse.global;
-import muse.draw;
-import engrave.engraving.types;
+import engrave.base;
+import engrave.draw;
+import engrave.score.types;
 import :fwd;
 import :infra_id;
 import :infra_geom;

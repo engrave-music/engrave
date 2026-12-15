@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-module muse.audio:encoders;
+module engrave.audio:encoders;
 
 import :types;
 import loia;
-import muse.global;
+import engrave.base;
 
 namespace engrave::base::audio::encode {
 struct WavEncoder {

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-module muse.audio:reverb;
+module engrave.audio:reverb;
 
 import :types;
 import loia;
-import muse.global;
+import engrave.base;
 
 namespace engrave::base::audio::fx {
 extern const float ivn15_gn[64][15];

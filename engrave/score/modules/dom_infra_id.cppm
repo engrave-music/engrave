@@ -25,13 +25,13 @@ module;
 
 #include "engrave/base/macros/global.h"
 
-export module engrave.engraving.dom:infra_id;
+export module engrave.score.dom:infra_id;
 
 import loia;
-import muse.global;
-import muse.draw;
-import muse.mpe;
-import engrave.engraving.types;
+import engrave.base;
+import engrave.draw;
+import engrave.mpe;
+import engrave.score.types;
 import :fwd;
 
 export namespace engrave::score {

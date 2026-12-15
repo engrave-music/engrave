@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-module muse.audio:internal_synth;
+module engrave.audio:internal_synth;
 
 import loia;
 

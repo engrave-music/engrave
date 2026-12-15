@@ -6,10 +6,10 @@ module;
 
 #include <loia/macros/try.h>
 
-module engrave.internal;
+module engrave.api.internal;
 
 import loia;
-import engrave.engraving.dom;
+import engrave.score.dom;
 
 using namespace engrave::score;
 

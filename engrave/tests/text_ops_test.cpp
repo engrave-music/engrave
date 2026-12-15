@@ -4,7 +4,7 @@
 
 import loia;
 import loia.test;
-import muse.global;
+import engrave.base;
 
 namespace text_ops = engrave::base::text_ops;
 

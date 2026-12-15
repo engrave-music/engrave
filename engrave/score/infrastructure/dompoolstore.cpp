@@ -1,10 +1,10 @@
 module;
 #include <loia/macros/assert.h>
 
-module engrave.engraving.dom;
+module engrave.score.dom;
 
 import loia;
-import engrave.engraving.types;
+import engrave.score.types;
 
 namespace engrave::score {
 namespace {

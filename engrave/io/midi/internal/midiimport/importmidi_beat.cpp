@@ -24,15 +24,15 @@ module;
 
 #include <loia/macros/assert.h>
 
-module engrave.iex.midi;
+module engrave.io.midi;
 
 import :meter_quant;
 import :operations;
 import :passes;
 
 import loia;
-import engrave.engraving.dom;
-import engrave.iex.midi.beatroot;
+import engrave.score.dom;
+import engrave.io.midi.beatroot;
 
 namespace engrave::io::midi { namespace MidiBeat {
 int beats_in_bar(const ReducedFraction &bar_fraction) {

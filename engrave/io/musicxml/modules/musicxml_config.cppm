@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // MuseScore-Studio-CLA-applies
 // Copyright (C) 2021-2024 MuseScore Limited and others
-export module engrave.iex.musicxml:config;
+export module engrave.io.musicxml:config;
 
 import loia;
 

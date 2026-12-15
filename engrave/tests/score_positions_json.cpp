@@ -9,8 +9,8 @@ module;
 module engrave.test_score;
 
 import loia;
-import engrave.engraving.dom;
-import engrave.internal;
+import engrave.score.dom;
+import engrave.api.internal;
 import engrave.test_json;
 
 namespace engrave::runtime {

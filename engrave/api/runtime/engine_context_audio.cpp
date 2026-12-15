@@ -1,8 +1,8 @@
-module engrave.internal;
+module engrave.api.internal;
 
 import loia;
-import muse.draw;
-import engrave.audio.internal;
+import engrave.draw;
+import engrave.api.internal.audio;
 
 namespace engrave::runtime {
 EngineAudio &EngineContext::audio() const {

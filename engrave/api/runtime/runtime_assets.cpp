@@ -5,11 +5,11 @@ module;
 
 #include <zlib.h>
 
-module engrave.internal;
+module engrave.api.internal;
 
 import loia;
-import muse.global;
-import muse.draw;
+import engrave.base;
+import engrave.draw;
 import engrave.fs;
 
 namespace engrave::runtime {

@@ -20,10 +20,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-module engrave.engraving.types.core;
+module engrave.score.types.core;
 
 import loia;
-import muse.global;
+import engrave.base;
 
 namespace engrave::score {
 loia::Unexpected<EngravingError> make_error(Err err, loia::StrView file_path) {

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-export module muse.mpe;
+export module engrave.mpe;
 
 import loia;
-import muse.global;
+import engrave.base;
 
 // === flatmap ===
 // SPDX-License-Identifier: GPL-3.0-only

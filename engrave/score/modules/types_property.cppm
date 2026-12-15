@@ -23,15 +23,15 @@
 module;
 #include <loia/macros/assert.h>
 
-export module engrave.engraving.types.property;
+export module engrave.score.types.property;
 
 import loia;
-import muse.global;
-import muse.draw;
-import engrave.engraving.types.core;
-import engrave.engraving.types.units;
-import engrave.engraving.types.symid;
-import engrave.engraving.types.sid;
+import engrave.base;
+import engrave.draw;
+import engrave.score.types.core;
+import engrave.score.types.units;
+import engrave.score.types.symid;
+import engrave.score.types.sid;
 
 export namespace engrave::score {
 

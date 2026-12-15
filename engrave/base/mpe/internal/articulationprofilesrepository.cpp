@@ -24,10 +24,10 @@ module;
 
 #include "engrave/base/macros/global.h"
 
-module muse.mpe;
+module engrave.mpe;
 
 import loia;
-import muse.global;
+import engrave.base;
 
 using namespace engrave::base;
 using namespace engrave::base::mpe;

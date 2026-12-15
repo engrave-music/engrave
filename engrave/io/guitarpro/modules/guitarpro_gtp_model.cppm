@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
-export module engrave.iex.guitarpro:gtp_model;
+export module engrave.io.guitarpro:gtp_model;
 
 import loia;
-import muse.global;
-import engrave.engraving.types;
-import engrave.engraving.dom;
-import engrave.engraving.rw;
+import engrave.base;
+import engrave.score.types;
+import engrave.score.dom;
+import engrave.io.mscx;
 
 namespace engrave::io::guitarpro {
 struct GPDrum {

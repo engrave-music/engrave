@@ -5,12 +5,12 @@
 // process. This file keeps the deterministic track description and the MSCZ
 // audiosettings.json default mix.
 
-module engrave.audio.internal;
+module engrave.api.internal.audio;
 
 import loia;
-import muse.global;
-import engrave.engraving.dom;
-import engrave.engraving.playback;
+import engrave.base;
+import engrave.score.dom;
+import engrave.score.playback;
 
 namespace engrave::runtime {
 namespace {

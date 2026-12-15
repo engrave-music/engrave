@@ -4,12 +4,12 @@
 #include FT_FREETYPE_H
 
 import loia;
-import muse.global;
-import muse.draw;
+import engrave.base;
+import engrave.draw;
 import engrave;
 import engrave.fs;
-import engrave.audio.internal;
-import engrave.internal;
+import engrave.api.internal.audio;
+import engrave.api.internal;
 import engrave.test_json;
 
 namespace {

@@ -2,13 +2,13 @@ module;
 #include "engrave/base/macros/global.h"
 #include "engrave/score/macros.h"
 
-module engrave.engraving.rendering;
+module engrave.render;
 
 import loia;
-import muse.global;
-import muse.draw;
-import engrave.engraving.types;
-import engrave.engraving.dom;
+import engrave.base;
+import engrave.draw;
+import engrave.score.types;
+import engrave.score.dom;
 import :items;
 
 /*

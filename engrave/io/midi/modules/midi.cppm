@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-export module engrave.iex.midi;
+export module engrave.io.midi;
 
 // Public surface: SMF file/event types (`:file`), import/export entry points (`:io`), and the
 // fraction/timeline/chord/tuplet types exercised directly by unit tests.

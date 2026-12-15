@@ -24,10 +24,10 @@ module;
 
 #include "engrave/base/macros/global.h"
 
-module engrave.engraving.test_utils;
+module engrave.score.test_utils;
 
 import loia;
-import muse.global;
+import engrave.base;
 
 using namespace engrave::score;
 using namespace engrave::base;

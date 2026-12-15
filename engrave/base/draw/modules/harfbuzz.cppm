@@ -3,7 +3,7 @@ module;
 #include <hb-ft.h>
 #include <hb.h>
 
-export module muse.draw.harfbuzz;
+export module engrave.draw.harfbuzz;
 
 export namespace engrave::base::draw {
 

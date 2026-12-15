@@ -20,11 +20,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-module engrave.iex.musicxml;
+module engrave.io.musicxml;
 
 import :common;
 
-import muse.global;
+import engrave.base;
 
 using namespace engrave::score;
 using namespace engrave::io::musicxml;

@@ -24,13 +24,13 @@ module;
 
 #include "engrave/base/macros/global.h"
 
-module engrave.iex.musicxml;
+module engrave.io.musicxml;
 
 import :common;
 
 import loia;
-import muse.global;
-import engrave.engraving.rw;
+import engrave.base;
+import engrave.io.mscx;
 
 /**
  MusicXML font handling support.

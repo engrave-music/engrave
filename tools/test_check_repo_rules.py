@@ -99,7 +99,7 @@ class CppRulesTest(unittest.TestCase):
             write(
                 tree.root,
                 "engrave/score/modules/good.cppm",
-                "module;\n#include <loia/macros/try.h>\nexport module engrave.engraving.good;\nimport loia;\n"
+                "module;\n#include <loia/macros/try.h>\nexport module engrave.score.good;\nimport loia;\n"
                 "enum class Mode : unsigned char { A, B };\n"
                 "template <class T, typename U>\nstruct Boxed { T t; U u; };\n"
                 "inline auto pick() { return [&]<class T>(const T &v) { return v; }; }\n"
@@ -108,7 +108,7 @@ class CppRulesTest(unittest.TestCase):
                 'inline const char *note = "namespace { class X; std::string s; }";\n',
             )
             write(
-                tree.root, "engrave/score/dom/good.cpp", "module engrave.engraving.good;\nnamespace { int helper; }\n"
+                tree.root, "engrave/score/dom/good.cpp", "module engrave.score.good;\nnamespace { int helper; }\n"
             )
             self.assertEqual(tree.audit(), [])
 
@@ -189,7 +189,7 @@ class AntiRegressionRulesTest(unittest.TestCase):
             write(
                 tree.root,
                 "engrave/io/mnx/internal/import/mnximporter.cpp",
-                "module engrave.iex.mnx;\n"
+                "module engrave.io.mnx;\n"
                 "void f(const Index &i) { auto m = i.measure_ids.at(id); }\n"
                 'void g() { loia::panic("unmapped"); }\n'
                 "void h(const Index &i) { auto e = i.event_of . at(&event); }\n",
@@ -197,7 +197,7 @@ class AntiRegressionRulesTest(unittest.TestCase):
             write(
                 tree.root,
                 "engrave/io/mnx/model/mnx_model.cppm",
-                "export module engrave.mnx.model;\ninline int f(const Map &m) { return m.at(1); }\n",
+                "export module engrave.io.mnx.model;\ninline int f(const Map &m) { return m.at(1); }\n",
             )
             errors = tree.audit()
             self.assertEqual(
@@ -233,7 +233,7 @@ class AntiRegressionRulesTest(unittest.TestCase):
 
     def test_production_code_must_not_import_test_modules(self) -> None:
         with EngineTree() as tree:
-            write(tree.root, "engrave/api/api/a.cpp", "module engrave.internal;\nimport engrave.testing;\n")
+            write(tree.root, "engrave/api/api/a.cpp", "module engrave.api.internal;\nimport engrave.testing;\n")
             write(tree.root, "engrave/score/dom/b.cpp", "module x;\n  export import engrave.test_json;\n")
             write(tree.root, "engrave/tests/c.cpp", "import engrave.testing;\nimport engrave.test_core;\n")
             write(
@@ -273,11 +273,15 @@ class PublicModuleTest(unittest.TestCase):
             "loia.dyn",
             "loia",
             "loia.containers.hash",
-            "muse.global",
-            "engrave.engraving.dom",
-            "engrave.iex.musicxml",
-            "engrave.internal",
-            "engrave.internal.audio",
+            "engrave.base",
+            "engrave.draw",
+            "engrave.mpe",
+            "engrave.audio",
+            "engrave.score.dom",
+            "engrave.render",
+            "engrave.io.musicxml",
+            "engrave.api.internal",
+            "engrave.api.internal.audio",
             "engrave.unknown",
             "glaze",
         ):
@@ -355,7 +359,7 @@ class MarkdownTest(unittest.TestCase):
             doc = write(
                 tree.root,
                 "docs/guide.md",
-                "See `engrave/score/dom/line.cpp`, `../tools/gen.py`, `engrave.engraving.dom`, `loia/macros/try.h`\n"
+                "See `engrave/score/dom/line.cpp`, `../tools/gen.py`, `engrave.score.dom`, `loia/macros/try.h`\n"
                 "and `tools/*.py`, `a/b c.cpp`, `README.md`.\n"
                 "```\n`engrave/fenced/missing.cpp`\n```\n",
             )

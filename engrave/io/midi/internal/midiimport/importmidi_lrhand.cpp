@@ -24,7 +24,7 @@ module;
 
 #include <loia/macros/assert.h>
 
-module engrave.iex.midi;
+module engrave.io.midi;
 
 import :meter_quant;
 import :operations;

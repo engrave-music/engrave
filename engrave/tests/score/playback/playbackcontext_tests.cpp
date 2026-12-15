@@ -24,13 +24,13 @@
 
 import loia;
 import loia.initializer_list;
-import muse.global;
-import muse.mpe;
-import engrave.engraving.types;
+import engrave.base;
+import engrave.mpe;
+import engrave.score.types;
 import loia.test;
-import engrave.engraving.dom;
-import engrave.engraving.playback;
-import engrave.engraving.test_utils;
+import engrave.score.dom;
+import engrave.score.playback;
+import engrave.score.test_utils;
 
 using namespace engrave::score;
 using namespace engrave::base::mpe;

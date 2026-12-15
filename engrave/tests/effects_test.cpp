@@ -7,11 +7,11 @@
 
 import loia;
 import loia.test;
-import muse.global;
-import muse.draw;
-import engrave.engraving.dom;
-import engrave.engraving.rw;
-import engrave.iex.effects;
+import engrave.base;
+import engrave.draw;
+import engrave.score.dom;
+import engrave.io.mscx;
+import engrave.io.effects;
 import engrave.test_core;
 
 using namespace read_test;

@@ -1,13 +1,13 @@
-module engrave.internal;
+module engrave.api.internal;
 
 import loia;
-import muse.global;
-import muse.draw;
-import muse.mpe;
+import engrave.base;
+import engrave.draw;
+import engrave.mpe;
 import engrave.fs;
-import engrave.engraving.dom;
-import engrave.engraving.rendering;
-import engrave.iex.musicxml;
+import engrave.score.dom;
+import engrave.render;
+import engrave.io.musicxml;
 
 using namespace engrave::base;
 using engrave::base::io::NativeFileSystem;

@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
-export module engrave.internal:runtime;
+export module engrave.api.internal:runtime;
 
 import loia;
-import muse.global;
-import muse.draw;
-import muse.mpe;
+import engrave.base;
+import engrave.draw;
+import engrave.mpe;
 import engrave;
 import engrave.fs;
-import engrave.engraving.types;
-import engrave.engraving.dom;
-import engrave.iex.musicxml;
-import engrave.audio.internal;
+import engrave.score.types;
+import engrave.score.dom;
+import engrave.io.musicxml;
+import engrave.api.internal.audio;
 
 extern "C" {
 struct _cairo_surface;

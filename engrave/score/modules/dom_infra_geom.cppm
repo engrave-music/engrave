@@ -23,12 +23,12 @@
 module;
 #include "engrave/base/macros/global.h"
 
-export module engrave.engraving.dom:infra_geom;
+export module engrave.score.dom:infra_geom;
 
 import loia;
-import muse.global;
-import muse.draw;
-import engrave.engraving.types;
+import engrave.base;
+import engrave.draw;
+import engrave.score.types;
 import :fwd;
 import :infra_id;
 

@@ -4,13 +4,13 @@ module;
 #include <cairo/cairo-svg.h>
 #include <cairo/cairo.h>
 
-module engrave.internal;
+module engrave.api.internal;
 
 import loia;
 import engrave;
-import muse.draw;
-import engrave.engraving.dom;
-import engrave.engraving.rendering;
+import engrave.draw;
+import engrave.score.dom;
+import engrave.render;
 
 namespace engrave::runtime {
 using engrave::RenderFormat;

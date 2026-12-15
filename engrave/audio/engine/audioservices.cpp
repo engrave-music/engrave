@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-module muse.audio;
+module engrave.audio;
 
 import loia;
-import muse.global;
+import engrave.base;
 
 using namespace engrave::base::audio;
 using namespace engrave::base::audio::engine;

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-module muse.mpe;
+module engrave.mpe;
 
 import loia;
-import muse.global;
+import engrave.base;
 
 namespace engrave::base::mpe {
 namespace {

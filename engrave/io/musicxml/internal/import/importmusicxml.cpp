@@ -20,16 +20,16 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-module engrave.iex.musicxml;
+module engrave.io.musicxml;
 
 import :common;
 import :pass1;
 import :pass2;
 
 import loia;
-import muse.global;
-import engrave.engraving.types;
-import engrave.engraving.dom;
+import engrave.base;
+import engrave.score.types;
+import engrave.score.dom;
 
 using namespace engrave::base;
 using namespace engrave::score;

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-module engrave.internal;
+module engrave.api.internal;
 
 import loia;
 import engrave;
-import engrave.engraving.types;
-import engrave.engraving.dom;
+import engrave.score.types;
+import engrave.score.dom;
 
 namespace engrave {
 namespace {

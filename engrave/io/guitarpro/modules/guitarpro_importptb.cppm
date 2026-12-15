@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
-module engrave.iex.guitarpro:importptb;
+module engrave.io.guitarpro:importptb;
 
 import loia;
-import muse.global;
-import engrave.engraving.types;
-import engrave.engraving.dom;
-import engrave.engraving.rw;
+import engrave.base;
+import engrave.score.types;
+import engrave.score.dom;
+import engrave.io.mscx;
 
 /*
  * SPDX-License-Identifier: GPL-3.0-only

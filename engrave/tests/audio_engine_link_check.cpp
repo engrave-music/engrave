@@ -5,7 +5,7 @@
 // output tests and engine_audio_probe.
 
 import loia;
-import muse.audio;
+import engrave.audio;
 
 int main() {
     engrave::base::audio::engine::AudioResources resources;

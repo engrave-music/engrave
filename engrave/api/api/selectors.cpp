@@ -1,8 +1,8 @@
-module engrave.internal;
+module engrave.api.internal;
 
 import loia;
-import engrave.engraving.dom;
-import engrave.engraving.types;
+import engrave.score.dom;
+import engrave.score.types;
 
 namespace engrave::api {
 namespace {

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // MuseScore-Studio-CLA-applies
 // Copyright (C) 2021 MuseScore Limited and others
-export module engrave.iex.midi:tuplet;
+export module engrave.io.midi:tuplet;
 
 import loia;
-import engrave.engraving.dom;
+import engrave.score.dom;
 import :fraction;
 import :timeline;
 import :chord;

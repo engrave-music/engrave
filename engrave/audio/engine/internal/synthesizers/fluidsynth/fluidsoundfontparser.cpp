@@ -26,10 +26,10 @@ module;
 
 #include "fluid_defsfont_shim.h"
 
-module muse.audio;
+module engrave.audio;
 
 import loia;
-import muse.global;
+import engrave.base;
 
 using namespace engrave::base;
 using namespace engrave::base::audio::synth;

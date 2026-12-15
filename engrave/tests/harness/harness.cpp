@@ -7,8 +7,8 @@ module engrave.test_core;
 import loia;
 import loia.test;
 import engrave.fs;
-import engrave.engraving.dom;
-import engrave.internal;
+import engrave.score.dom;
+import engrave.api.internal;
 
 namespace engrave::harness {
 namespace {

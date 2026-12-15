@@ -4,8 +4,8 @@
  */
 #pragma once
 
-// Zero-include companion macro header for `engrave.engraving.*` modules.
-// Include inside `module;` GMF (or before `import engrave.engraving.*;`).
+// Zero-include companion macro header for `engrave.score.*` modules.
+// Include inside `module;` GMF (or before `import engrave.score.*;`).
 
 #define DECLARE_CLASSOF(Type)                                                                                 \
 public:                                                                                                       \

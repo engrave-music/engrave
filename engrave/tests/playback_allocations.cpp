@@ -11,7 +11,7 @@
 #include "win32_probe.h"
 
 import loia;
-import muse.audio;
+import engrave.audio;
 
 using Metrics = engrave::base::audio::test::AllocationMetrics;
 

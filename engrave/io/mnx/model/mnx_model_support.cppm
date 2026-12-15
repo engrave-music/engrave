@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
-export module engrave.mnx.model:support;
+export module engrave.io.mnx.model:support;
 
 import loia;
 import loia.json_meta;
 import loia.compare;
 
 // Hand-written types used by the generated MNX schema (:schema).
-// JSON codecs live privately in engrave.mnx.model.codecs so non-codec MNX TUs
+// JSON codecs live privately in engrave.io.mnx.model.codecs so non-codec MNX TUs
 // do not import loia.reflect.
 
 export namespace engrave::io::mnx::model {

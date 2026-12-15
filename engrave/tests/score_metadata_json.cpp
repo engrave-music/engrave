@@ -27,11 +27,11 @@ module;
 module engrave.test_score;
 
 import loia;
-import muse.global;
-import engrave.engraving.types;
-import engrave.engraving.dom;
-import engrave.audio.internal;
-import engrave.internal;
+import engrave.base;
+import engrave.score.types;
+import engrave.score.dom;
+import engrave.api.internal.audio;
+import engrave.api.internal;
 import engrave.test_json;
 
 // Test-only JSON metadata builders adapted from

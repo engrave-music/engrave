@@ -4,9 +4,9 @@
 
 import loia;
 import loia.test;
-import muse.global;
-import engrave.engraving.types;
-import engrave.engraving.dom;
+import engrave.base;
+import engrave.score.types;
+import engrave.score.dom;
 
 using namespace engrave::score;
 using loia::String;

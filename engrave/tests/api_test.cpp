@@ -10,12 +10,12 @@
 
 import loia;
 import loia.test;
-import muse.global;
-import muse.draw;
+import engrave.base;
+import engrave.draw;
 import engrave;
 import engrave.fs;
-import engrave.engraving.dom;
-import engrave.internal;
+import engrave.score.dom;
+import engrave.api.internal;
 import engrave.test_core;
 
 namespace {

@@ -1,4 +1,4 @@
-module engrave.iex.guitarpro;
+module engrave.io.guitarpro;
 
 import loia;
 

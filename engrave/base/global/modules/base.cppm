@@ -3,7 +3,7 @@ module;
 
 #include "engrave/base/macros/global.h"
 
-export module muse.global:base;
+export module engrave.base:base;
 
 import loia;
 import loia.compare;

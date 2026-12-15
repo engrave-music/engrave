@@ -24,12 +24,12 @@ module;
 
 #include "engrave/base/macros/global.h"
 
-module muse.audio;
+module engrave.audio;
 
 import :dsp;
 import :encoders;
 import loia;
-import muse.global;
+import engrave.base;
 
 namespace engrave::base::audio::encode {
 namespace {

@@ -26,14 +26,14 @@ module;
 
 #include "engrave/base/macros/global.h"
 
-module engrave.iex.midi;
+module engrave.io.midi;
 
 import :meter_quant;
 import :operations;
 
 import loia;
-import muse.global;
-import engrave.engraving.dom;
+import engrave.base;
+import engrave.score.dom;
 
 namespace engrave::io::midi {
 MTrack::MTrack(const MTrack &other)

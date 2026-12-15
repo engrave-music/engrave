@@ -29,11 +29,11 @@ module;
 
 #include "engrave/base/macros/global.h"
 
-module muse.draw;
+module engrave.draw;
 
 import loia;
-import muse.draw.harfbuzz;
-import muse.global;
+import engrave.draw.harfbuzz;
+import engrave.base;
 
 #include "internal/fontfaceutils.inc"
 

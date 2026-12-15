@@ -2,11 +2,11 @@
 
 import loia;
 import loia.test;
-import muse.global;
+import engrave.base;
 import engrave.fs;
-import engrave.engraving.dom;
-import engrave.engraving.editing;
-import engrave.internal;
+import engrave.score.dom;
+import engrave.score.editing;
+import engrave.api.internal;
 import engrave.test_core;
 
 namespace {

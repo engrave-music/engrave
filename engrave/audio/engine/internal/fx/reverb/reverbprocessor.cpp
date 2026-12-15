@@ -28,13 +28,13 @@ module;
 #include "engrave/base/macros/global.h"
 #include "simdtypes.h"
 
-module muse.audio;
+module engrave.audio;
 
 import :smooth;
 import :reverb;
 import :reverb_dsp;
 import loia;
-import muse.global;
+import engrave.base;
 
 namespace engrave::base::audio::fx {
 float from_decibel(float d_b) { return loia::pow(10.f, d_b / 20.f); }

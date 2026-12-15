@@ -2,10 +2,10 @@
 
 import loia;
 import loia.test;
-import muse.global;
-import engrave.engraving.dom;
-import engrave.engraving.editing;
-import engrave.internal;
+import engrave.base;
+import engrave.score.dom;
+import engrave.score.editing;
+import engrave.api.internal;
 import engrave.test_core;
 
 using namespace read_test;

@@ -26,10 +26,10 @@ module;
 
 #include "engrave/base/macros/global.h"
 
-module muse.draw;
+module engrave.draw;
 
 import loia;
-import muse.global;
+import engrave.base;
 
 namespace engrave::base::draw {
 static constexpr double pi = 3.14159265358979323846;

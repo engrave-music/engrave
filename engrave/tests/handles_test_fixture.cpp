@@ -6,8 +6,8 @@ module engrave.test_core;
 
 import loia;
 import loia.test;
-import muse.global;
-import engrave.internal;
+import engrave.base;
+import engrave.api.internal;
 
 namespace handles_test {
 

@@ -3,9 +3,9 @@
 
 import loia;
 import loia.test;
-import muse.global;
-import muse.draw;
-import engrave.internal;
+import engrave.base;
+import engrave.draw;
+import engrave.api.internal;
 import engrave.test_core;
 
 namespace engrave::base::draw {

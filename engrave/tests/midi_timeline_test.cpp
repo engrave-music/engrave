@@ -5,7 +5,7 @@
 import loia;
 import loia.initializer_list;
 import loia.test;
-import engrave.iex.midi;
+import engrave.io.midi;
 
 namespace {
 

@@ -20,10 +20,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-module engrave.iex.guitarpro;
+module engrave.io.guitarpro;
 
 import loia;
-import muse.global;
+import engrave.base;
 
 using namespace engrave::score;
 

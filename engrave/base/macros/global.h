@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-// Pure-#define companion macro header for `muse.global` (ZERO #include directives,
-// ZERO C++ declarations). Consumers must `import muse.global;` (and `import loia.core;`
+// Pure-#define companion macro header for `engrave.base` (ZERO #include directives,
+// ZERO C++ declarations). Consumers must `import engrave.base;` (and `import loia.core;`
 // or `import loia;` for debug assert failure runtime).
 
 #define CONCAT_IMPL(x, y) x##y

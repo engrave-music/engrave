@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
-export module muse.audio:sequencer;
+export module engrave.audio:sequencer;
 
 import :midi;
 import :types;
 import :soundmapping;
 import loia;
-import muse.global;
-import muse.mpe;
+import engrave.base;
+import engrave.mpe;
 
 export namespace engrave::base::audio::engine {
 // The checked uint32 buffer helpers are shared with the flat MPE store

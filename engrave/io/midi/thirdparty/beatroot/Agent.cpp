@@ -13,7 +13,7 @@
   COPYING included with this distribution for more information.
 */
 
-module engrave.iex.midi.beatroot;
+module engrave.io.midi.beatroot;
 
 import loia;
 

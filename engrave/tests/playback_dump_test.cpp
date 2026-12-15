@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import loia;
-import muse.mpe;
+import engrave.mpe;
 import engrave.test_playback;
 
 int main() {

@@ -2,7 +2,7 @@
 module engrave;
 
 import loia;
-import engrave.internal;
+import engrave.api.internal;
 
 namespace engrave {
 

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-export module muse.mpe.test_utils;
+export module engrave.mpe.test_utils;
 
 import loia;
-import muse.mpe;
+import engrave.mpe;
 
 /*
  * SPDX-License-Identifier: GPL-3.0-only

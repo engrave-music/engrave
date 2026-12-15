@@ -26,14 +26,14 @@ module;
 
 #include "engrave/base/macros/global.h"
 
-module engrave.iex.midi;
+module engrave.io.midi;
 
 import :meter_quant;
 import :operations;
 import :passes;
 
 import loia;
-import muse.global;
+import engrave.base;
 
 namespace engrave::io::midi {
 MidiOperations::Data midi_import_operations;

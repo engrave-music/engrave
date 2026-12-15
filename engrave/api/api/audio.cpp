@@ -18,9 +18,9 @@ module engrave;
 
 import loia;
 import engrave.fs;
-import engrave.engraving.dom;
-import engrave.audio.internal;
-import engrave.internal;
+import engrave.score.dom;
+import engrave.api.internal.audio;
+import engrave.api.internal;
 
 namespace engrave {
 namespace {

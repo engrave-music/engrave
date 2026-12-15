@@ -1,9 +1,9 @@
 // Evidence cases of AddSpanner, AddTie and AddTuplet.
 
 import loia;
-import engrave.engraving.types;
-import engrave.engraving.dom;
-import engrave.internal;
+import engrave.score.types;
+import engrave.score.dom;
+import engrave.api.internal;
 import engrave.test_core;
 
 namespace engrave::harness { namespace {

@@ -20,7 +20,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-module muse.global;
+module engrave.base;
 
 import loia;
 

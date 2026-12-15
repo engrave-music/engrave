@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-export module muse.global;
+export module engrave.base;
 
 export import :base;
 export import :io;

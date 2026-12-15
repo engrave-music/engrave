@@ -37,10 +37,14 @@ PUBLIC_FORBIDDEN_IMPORT_PREFIXES = (
     "loia.json",
     "loia.reflect",
     "loia.dyn",
-    "muse.",
-    "engrave.engraving.",
-    "engrave.iex.",
-    "engrave.internal",
+    "engrave.base",
+    "engrave.draw",
+    "engrave.mpe",
+    "engrave.audio",
+    "engrave.score.",
+    "engrave.render",
+    "engrave.io.",
+    "engrave.api.internal",
 )
 
 BANNED_STD_IDENTIFIERS = (

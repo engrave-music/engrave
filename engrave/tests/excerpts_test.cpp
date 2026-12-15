@@ -2,17 +2,17 @@
 
 import loia;
 import loia.initializer_list;
-import muse.mpe;
+import engrave.mpe;
 import engrave;
-import engrave.engraving.types;
-import muse.global;
+import engrave.score.types;
+import engrave.base;
 import engrave.fs;
-import engrave.engraving.dom;
-import engrave.engraving.editing;
-import engrave.engraving.playback;
-import engrave.iex.musicxml;
-import engrave.iex.midi;
-import engrave.internal;
+import engrave.score.dom;
+import engrave.score.editing;
+import engrave.score.playback;
+import engrave.io.musicxml;
+import engrave.io.midi;
+import engrave.api.internal;
 import engrave.test_json;
 import engrave.test_score;
 

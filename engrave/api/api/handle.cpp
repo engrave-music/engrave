@@ -1,7 +1,7 @@
 module engrave;
 
-import engrave.engraving.types;
-import engrave.engraving.dom;
+import engrave.score.types;
+import engrave.score.dom;
 
 namespace engrave {
 

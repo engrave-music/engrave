@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import loia;
-import muse.global;
+import engrave.base;
 import engrave.fs;
 import engrave.test_json;
 

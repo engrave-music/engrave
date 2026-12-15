@@ -1,9 +1,9 @@
-module engrave.engraving.types.property;
+module engrave.score.types.property;
 
 import loia;
-import muse.global;
-import muse.draw;
-import engrave.engraving.dom;
+import engrave.base;
+import engrave.draw;
+import engrave.score.dom;
 
 /*
  * SPDX-License-Identifier: GPL-3.0-only

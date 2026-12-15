@@ -20,9 +20,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-module engrave.iex.guitarpro;
+module engrave.io.guitarpro;
 
-import engrave.engraving.dom;
+import engrave.score.dom;
 
 using namespace engrave::score;
 
